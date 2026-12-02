@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type WheelEvent } from "react";
-import { ACTIVE, FRAME_PREFIX, type QuestState } from "../export/contract";
+import { ACTIVE, type QuestState } from "../export/contract";
 import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
 import { useEditor, polylineFor, currentEdges } from "../store/editorStore";
-import { questShape } from "../schema/quest";
 
 export function GraphCanvas() {
   const config = useEditor((state) => state.config);
@@ -11,7 +10,6 @@ export function GraphCanvas() {
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
   const preview = useEditor((state) => state.preview);
-  const skinId = useEditor((state) => state.skinId);
   const zoom = useEditor((state) => state.zoom);
   const pan = useEditor((state) => state.pan);
   const selection = useEditor((state) => state.selection);
@@ -79,16 +77,10 @@ export function GraphCanvas() {
   };
 
   return (
-    <div className="grid h-full place-items-center overflow-auto p-8">
-    <div className="page-frame">
-      <div className="page-frame-bar">
-        <span>{page.id}</span>
-        <span>{page.width}×{page.height}</span>
-      </div>
     <div
       ref={viewport}
-      className="page-stage"
-      style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none", width: page.width * zoom + 48, height: page.height * zoom + 48 }}
+      className="quest-map-stage"
+      style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
       onWheel={onWheel}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
@@ -136,14 +128,9 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <div style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "0 0" }}>
-        <svg ref={svgRef} width={page.width} height={page.height} viewBox={`0 0 ${page.width} ${page.height}`} className="bg-stone-800 shadow-lg">
-          <defs>
-            <pattern id="grid" width="8" height="8" patternUnits="userSpaceOnUse">
-              <path d="M 8 0 L 0 0 0 8" fill="none" stroke="#44403c" strokeWidth="0.5" />
-            </pattern>
-          </defs>
-          <rect width={page.width} height={page.height} fill="url(#grid)" />
+      <div style={{ width: "100%", height: "100%", transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "0 0" }}>
+        <svg ref={svgRef} width="100%" height="100%" viewBox={`0 0 ${page.width} ${page.height}`} preserveAspectRatio="xMidYMid meet" className="quest-map-svg">
+          <rect width={page.width} height={page.height} fill="transparent" />
           {edges.map((edge, index) => {
             const points = polylineFor({ config, campaignId }, edge).map((point, pointIndex, all) => {
               if (draftNode && pointIndex === 0 && edge.from === draftNode.id) return { x: draftNode.x, y: draftNode.y };
@@ -156,7 +143,7 @@ export function GraphCanvas() {
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
             const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
-            const color = visual === "complete" ? "#40a860" : visual === "active" ? "#d6a83e" : "#6b7280";
+            const color = visual === "locked" ? "#6e6e6e" : "#d5d5d5";
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
@@ -164,7 +151,9 @@ export function GraphCanvas() {
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
                   stroke={color}
-                  strokeWidth={selected ? 4 : 2}
+                  strokeWidth={selected ? 3 : 2}
+                  strokeLinejoin="miter"
+                  strokeLinecap="square"
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     select({ kind: "edge", index });
@@ -194,7 +183,7 @@ export function GraphCanvas() {
               <g
                 key={quest.id}
                 data-quest={quest.id}
-                transform={`translate(${placed.x - 17} ${placed.y - 17})`}
+                transform={`translate(${placed.x - 16} ${placed.y - 16})`}
                 onPointerDown={(event) => {
                   if (space.current || event.button === 1) return;
                   event.stopPropagation();
@@ -208,25 +197,26 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x, oy: quest.y };
                 }}
               >
-                <image href={frameUrl(skinId, questShape(quest), state)} width="34" height="34" />
-                <image href={publicUrl(`template/Quests_RP/textures/tzgq/${quest.icon}_${ACTIVE}.png`)} x="7" y="7" width="20" height="20" />
-                {state === "claimable" && <image href={publicUrl("template/Quests_RP/textures/tzgq/start_badge_claimable.png")} x="24" y="0" width="10" height="10" />}
-                {state === "complete" && <image href={publicUrl("template/Quests_RP/textures/tzgq/start_badge_complete.png")} x="24" y="0" width="10" height="10" />}
-                {selected && <rect width="34" height="34" fill="none" stroke="#f5f5f4" strokeWidth="1" />}
-                <circle data-port="1" cx="34" cy="17" r="3" fill="#e7e5e4" />
+                <svg x="0" y="0" width="32" height="32" viewBox="315 315 394 394">
+                  <image href={circleFrame(state)} width="1024" height="1024" />
+                  <image href={iconArt(quest.icon)} x="432" y="432" width="160" height="160" />
+                </svg>
+                {selected && <circle cx="16" cy="16" r="16" fill="none" stroke="#ffffff" strokeWidth="1" />}
+                <circle data-port="1" cx="32" cy="16" r="2.5" fill="#f4f4f4" />
               </g>
             );
           })}
         </svg>
       </div>
     </div>
-    </div>
-    </div>
   );
 }
 
-function frameUrl(skinId: string, shape: string, state: string) {
-  if (skinId === "prototype") return publicUrl(`template/Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`);
-  const mapped = state === "claimable" || state === "active" ? "uncomplete" : state === "complete" ? "complete" : "locked";
-  return publicUrl(`assets/quests/background_${mapped}_${shape}.png`);
+function circleFrame(state: QuestState) {
+  const file = state === "locked" ? "background_locked_circle.png" : state === "complete" ? "background_complete_circle.png" : "background_uncomplete_circle.png";
+  return publicUrl(`skin/quests/${file}`);
+}
+
+function iconArt(icon: string) {
+  return publicUrl(`template/Quests_RP/textures/tzgq/${icon}_${ACTIVE}.png`);
 }

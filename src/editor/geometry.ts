@@ -25,7 +25,11 @@ export function edgePolyline(
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
-  return [{ x: from.x, y: from.y }, ...(edge.waypoints ?? []), { x: to.x, y: to.y }];
+  const start = { x: from.x, y: from.y };
+  const end = { x: to.x, y: to.y };
+  if (edge.waypoints?.length) return [start, ...edge.waypoints, end];
+  if (start.x === end.x || start.y === end.y) return [start, end];
+  return [start, { x: end.x, y: start.y }, end];
 }
 
 export function boxesOverlap(

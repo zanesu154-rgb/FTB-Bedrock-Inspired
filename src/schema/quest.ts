@@ -78,6 +78,8 @@ const chapter = z
     icon: z.string(),
     order: positiveInt,
     pages: z.array(page).min(1),
+    /** Editor grouping only. Omitted from quests_config.js. */
+    branch: z.enum(["main", "side"]).optional(),
   })
   .strict();
 
