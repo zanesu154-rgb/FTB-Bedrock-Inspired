@@ -1,0 +1,288 @@
+import { pageEdges, samePageDepEdges } from "./edges";
+import { boxesOverlap, NODE_HALF } from "../editor/geometry";
+import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
+import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
+import { samePlaceholders, type LangPack } from "./lang";
+
+export type Issue = {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  loc?: {
+    campaignId?: string;
+    chapterId?: string;
+    pageId?: string;
+    questId?: string;
+    edgeIndex?: number;
+  };
+};
+
+export type SkinView = {
+  shapes: ReadonlySet<string>;
+  icons: ReadonlySet<string>;
+  vanilla: ReadonlySet<string>;
+};
+
+export type ValidateContext = {
+  lang: LangPack;
+  skin: SkinView;
+  progressModeLocked?: boolean;
+  lockedModes?: Record<string, "solo" | "team">;
+};
+
+export function teamPropertyKey(campaignId: string, questId: string): string {
+  const teamId = "a".repeat(CONFIG_ID_MAX);
+  return `tzgq:v1:team:${campaignId}:${teamId}:${questId}`;
+}
+
+function dupes(ids: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) out.push(id);
+    seen.add(id);
+  }
+  return out;
+}
+
+export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
+  const issues: Issue[] = [];
+  const push = (issue: Issue) => issues.push(issue);
+
+  for (const id of dupes(config.campaigns.map((campaign) => campaign.id))) {
+    push({ severity: "error", code: "id.duplicate", message: `系列 ID 重复：${id}` });
+  }
+
+  for (const campaign of config.campaigns) {
+    const loc = { campaignId: campaign.id };
+    if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
+      push({
+        severity: "error",
+        code: "mode.frozen",
+        message: `系列 ${campaign.id} 已导出，进度模式已锁定`,
+        loc,
+      });
+    }
+    if (!campaign.titleKey.startsWith(`tzgq.campaign.${campaign.id}.`)) {
+      push({ severity: "error", code: "id.syntax", message: `系列标题键必须从 tzgq.campaign.${campaign.id}. 开始`, loc });
+    }
+    for (const id of dupes(campaign.chapters.map((chapter) => chapter.id))) {
+      push({ severity: "error", code: "id.duplicate", message: `章节 ID 重复：${id}`, loc });
+    }
+    for (const id of dupes(campaign.quests.map((quest) => quest.id))) {
+      push({ severity: "error", code: "id.duplicate", message: `任务 ID 重复：${id}`, loc });
+    }
+    const questById = new Map(campaign.quests.map((quest) => [quest.id, quest]));
+    const color = new Map<string, number>();
+    let cycleAt: string | undefined;
+    const visit = (id: string) => {
+      const mark = color.get(id) ?? 0;
+      if (mark === 1) {
+        cycleAt = id;
+        return;
+      }
+      if (mark === 2) return;
+      color.set(id, 1);
+      const quest = questById.get(id);
+      if (quest) for (const dep of quest.deps) if (questById.has(dep)) visit(dep);
+      color.set(id, 2);
+    };
+    for (const quest of campaign.quests) visit(quest.id);
+    if (cycleAt) {
+      push({ severity: "error", code: "dep.cycle", message: `依赖成环，涉及 ${cycleAt}`, loc: { ...loc, questId: cycleAt } });
+    }
+
+    for (const chapter of campaign.chapters) {
+      for (const id of dupes(chapter.pages.map((page) => page.id))) {
+        push({ severity: "error", code: "id.duplicate", message: `页面 ID 重复：${id}`, loc: { ...loc, chapterId: chapter.id } });
+      }
+      if (!chapter.titleKey.startsWith(`tzgq.campaign.${campaign.id}.`)) {
+        push({ severity: "error", code: "id.syntax", message: `章节标题键不在系列前缀下`, loc: { ...loc, chapterId: chapter.id } });
+      }
+      considerIcon(chapter.icon, ctx.skin, { ...loc, chapterId: chapter.id }, push);
+    }
+
+    for (const quest of campaign.quests) {
+      const qloc = { ...loc, chapterId: quest.chapterId, pageId: quest.pageId, questId: quest.id };
+      const chapter = campaign.chapters.find((entry) => entry.id === quest.chapterId);
+      const page = chapter?.pages.find((entry) => entry.id === quest.pageId);
+      if (!chapter || !page) {
+        push({ severity: "error", code: "node.orphan", message: `任务 ${quest.id} 没有对应的章节或页面`, loc: qloc });
+      }
+      if (!isConfigId(quest.id)) push({ severity: "error", code: "id.syntax", message: `任务 ID 非法：${quest.id}`, loc: qloc });
+      if (teamPropertyKey(campaign.id, quest.id).length > DP_KEY_MAX) {
+        push({
+          severity: "error",
+          code: "id.keylength",
+          message: `任务 ${quest.id} 的队伍动态属性键超过 DP_KEY_MAX（${DP_KEY_MAX}，尚未在目标客户端实测）`,
+          loc: qloc,
+        });
+      }
+      for (const dep of quest.deps) {
+        if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: qloc });
+        else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: qloc });
+      }
+      if (quest.conditions.length === 0) {
+        push({ severity: "error", code: "condition.empty", message: `任务 ${quest.id} 没有条件`, loc: qloc });
+      }
+      for (const id of dupes(quest.conditions.map((condition) => condition.id))) {
+        push({ severity: "error", code: "id.duplicate", message: `条件 ID 重复：${id}`, loc: qloc });
+      }
+      for (const id of dupes(quest.rewards.map((reward) => reward.id))) {
+        push({ severity: "error", code: "id.duplicate", message: `奖励 ID 重复：${id}`, loc: qloc });
+      }
+      for (const condition of quest.conditions) {
+        if (!knownCondition(condition.type)) {
+          push({ severity: "error", code: "type.unknown", message: `未知条件类型：${condition.type}`, loc: qloc });
+        }
+        if ("count" in condition && !isPositiveInt(condition.count)) {
+          push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的数量必须是有限正整数`, loc: qloc });
+        }
+        for (const field of ["itemId", "entityId", "dimensionId", "biomeId"] as const) {
+          if (field in condition) {
+            const value = (condition as Record<string, unknown>)[field];
+            if (typeof value === "string" && !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(value)) {
+              push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${value}`, loc: qloc });
+            }
+          }
+        }
+        if (condition.textKey && !isLangKey(condition.textKey)) {
+          push({ severity: "error", code: "id.syntax", message: `条件文案键非法`, loc: qloc });
+        }
+      }
+      for (const reward of quest.rewards) {
+        if (reward.type !== "item" && reward.type !== "xp") {
+          push({ severity: "error", code: "type.unknown", message: `未知奖励类型：${(reward as { type: string }).type}`, loc: qloc });
+        }
+        if (reward.type === "xp" && reward.unit !== "points" && reward.unit !== "levels") {
+          push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: qloc });
+        }
+        const amount = reward.type === "item" ? reward.count : reward.amount;
+        if (!isPositiveInt(amount)) push({ severity: "error", code: "count.invalid", message: `奖励 ${reward.id} 的数量必须是有限正整数`, loc: qloc });
+      }
+      if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
+        push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
+      } else if (page && (quest.x < NODE_HALF || quest.y < NODE_HALF || quest.x > page.width - NODE_HALF || quest.y > page.height - NODE_HALF)) {
+        push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 超出页面`, loc: qloc });
+      }
+      if (!ctx.skin.shapes.has(questShape(quest))) {
+        push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
+      }
+      considerIcon(quest.icon, ctx.skin, qloc, push);
+      for (const key of [quest.titleKey, quest.descriptionKey]) {
+        if (!key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
+          push({ severity: "error", code: "id.syntax", message: `文案键 ${key} 不在系列前缀下`, loc: qloc });
+        }
+      }
+    }
+
+    for (const chapter of campaign.chapters) {
+      for (const [pageIndex, page] of chapter.pages.entries()) {
+        const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
+        const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        for (let i = 0; i < onPage.length; i++) {
+          for (let j = i + 1; j < onPage.length; j++) {
+            if (boxesOverlap(onPage[i], onPage[j])) {
+              push({ severity: "error", code: "layout.overlap", message: `${onPage[i].id} 与 ${onPage[j].id} 重叠`, loc: { ...ploc, questId: onPage[i].id } });
+            }
+          }
+        }
+        const edges = page.edges ?? pageEdges(config, campaign.id, chapter.id, page.id);
+        if (onPage.length > NODE_BUDGET) {
+          push({ severity: "warning", code: "budget.nodes", message: `页面 ${page.id} 有 ${onPage.length} 个节点，超过 ${NODE_BUDGET}，建议拆页`, loc: ploc });
+        }
+        if (edges.length > EDGE_BUDGET) {
+          push({ severity: "warning", code: "budget.edges", message: `页面 ${page.id} 有 ${edges.length} 条边，超过 ${EDGE_BUDGET}，建议拆页`, loc: ploc });
+        }
+        const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
+        if (campaign.chapters.length + onPage.length + chrome + edges.length > BUTTON_WARN) {
+          push({ severity: "warning", code: "budget.buttons", message: `页面 ${page.id} 的表单按钮较多，需在目标客户端确认上限`, loc: ploc });
+        }
+        const seen = new Set<string>();
+        edges.forEach((edge, index) => {
+          const eloc = { ...ploc, edgeIndex: index };
+          const key = `${edge.from}->${edge.to}`;
+          if (edge.from === edge.to) push({ severity: "error", code: "edge.illegal", message: `连线自环`, loc: eloc });
+          if (seen.has(key)) push({ severity: "error", code: "edge.illegal", message: `重复连线 ${key}`, loc: eloc });
+          seen.add(key);
+          const from = onPage.find((quest) => quest.id === edge.from);
+          const to = onPage.find((quest) => quest.id === edge.to);
+          if (!from || !to) push({ severity: "error", code: "edge.illegal", message: `连线 ${key} 的端点不在本页`, loc: eloc });
+          for (const point of edge.waypoints ?? []) {
+            if (!Number.isInteger(point.x) || !Number.isInteger(point.y) || point.x < 0 || point.y < 0 || point.x > page.width || point.y > page.height) {
+              push({ severity: "error", code: "edge.illegal", message: `拐点越界或不是整数`, loc: eloc });
+            }
+          }
+        });
+        if (page.edges) {
+          const auto = samePageDepEdges(config, campaign.id, chapter.id, page.id);
+          const left = edges.map((edge) => `${edge.from}->${edge.to}`).sort().join("|");
+          const right = auto.map((edge) => `${edge.from}->${edge.to}`).sort().join("|");
+          if (left !== right) {
+            push({ severity: "warning", code: "edge.diverge", message: `页面 ${page.id} 的连线和同页依赖不一致`, loc: ploc });
+          }
+        }
+      }
+    }
+  }
+
+  const keys = referencedKeys(config);
+  for (const key of keys) {
+    if (!(key in ctx.lang.en_US) || ctx.lang.en_US[key] === "") {
+      push({ severity: "error", code: "lang.missing", message: `en_US 缺少 ${key}` });
+    } else if (key in ctx.lang.zh_CN && !samePlaceholders(ctx.lang.en_US[key], ctx.lang.zh_CN[key])) {
+      push({ severity: "error", code: "lang.placeholder", message: `${key} 的中英文占位符不一致` });
+    } else if (!(key in ctx.lang.zh_CN)) {
+      push({ severity: "warning", code: "lang.optional", message: `zh_CN 缺少 ${key}` });
+    }
+  }
+  return issues;
+}
+
+function isPositiveInt(value: unknown): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
+function knownCondition(type: string): boolean {
+  return ["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].includes(type);
+}
+
+function considerIcon(
+  icon: string,
+  skin: SkinView,
+  loc: Issue["loc"],
+  push: (issue: Issue) => void,
+) {
+  if (icon.includes(":")) {
+    if (!skin.vanilla.has(icon)) {
+      push({ severity: "warning", code: "texture.vanilla", message: `原版 ID ${icon} 不在图标表中，请改为上传贴图`, loc });
+    }
+    return;
+  }
+  if (!skin.icons.has(icon)) {
+    push({ severity: "error", code: "texture.unknown", message: `逻辑图标 ${icon} 没有素材`, loc });
+  }
+}
+
+function referencedKeys(config: QuestConfig): string[] {
+  const keys: string[] = [];
+  for (const campaign of config.campaigns) {
+    keys.push(campaign.titleKey);
+    for (const chapter of campaign.chapters) keys.push(chapter.titleKey);
+    for (const quest of campaign.quests) {
+      keys.push(quest.titleKey, quest.descriptionKey);
+      for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
+      for (const reward of quest.rewards) if (reward.textKey) keys.push(reward.textKey);
+    }
+  }
+  return [...new Set(keys)];
+}
+
+export function exportGate(issues: Issue[], confirmOverLimit: boolean): { ok: boolean; reason?: string; ignored: number; overLimit: Issue[] } {
+  const errors = issues.filter((issue) => issue.severity === "error");
+  const overLimit = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
+  const ignored = issues.filter((issue) => issue.severity === "warning").length;
+  if (errors.length) return { ok: false, reason: "error", ignored, overLimit };
+  if (overLimit.length && !confirmOverLimit) return { ok: false, reason: "confirm", ignored, overLimit };
+  return { ok: true, ignored, overLimit };
+}

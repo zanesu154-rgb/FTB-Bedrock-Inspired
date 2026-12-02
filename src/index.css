@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #1c1917;
+  color: #f5f5f4;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+svg image {
+  image-rendering: pixelated;
+}

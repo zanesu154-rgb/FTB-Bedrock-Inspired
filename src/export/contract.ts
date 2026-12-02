@@ -1,0 +1,62 @@
+/**
+ * Template literals the generator must stay aligned with.
+ * Schema, preview, and export import these. Do not copy the words elsewhere.
+ */
+
+export const LOCKED = "locked";
+export const ACTIVE = "active";
+export const CLAIMABLE = "claimable";
+export const COMPLETE = "complete";
+
+export const QUEST_STATES = [LOCKED, ACTIVE, CLAIMABLE, COMPLETE] as const;
+export type QuestState = (typeof QUEST_STATES)[number];
+export type EdgeState = typeof LOCKED | typeof ACTIVE | typeof COMPLETE;
+
+export const FRAME_PREFIX = "start_frame_";
+export const EDGES_DEFINED_CHECK = "layout.edges !== undefined";
+export const PROGRESS_MODE_MIGRATION = "Progress mode migration required";
+
+export const UNLOCK_WARNING =
+  `Existing saves may hit "${PROGRESS_MODE_MIGRATION}". 已有世界里的进度可能因此读不了。解锁不会更换附加包 UUID。`;
+
+export const DETAIL_TOKEN = "TZGQ/v1/starter_detail";
+
+export const DEPENDENCY_DONE_SNIPPET = 'state === "complete" || state === "claimable"';
+export const DEPENDENCY_LOCKED_SNIPPET = 'from === "locked" || to === "locked"';
+export const STATE_FOR_REWARD_SNIPPET = '? "claimable" : "complete"';
+export const STATE_FOR_UNLOCK_SNIPPET = '? "active" : "locked"';
+export const CONFIG_DEPS_SNIPPET = "for (const dependency of quest.deps)";
+export const CONFIG_KILL_SNIPPET = "condition.entityId";
+export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
+
+export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
+  {
+    file: "Quests_BP/scripts/ui/index.js",
+    snippets: [FRAME_PREFIX, EDGES_DEFINED_CHECK, ACTIVE, COMPLETE],
+  },
+  {
+    file: "Quests_BP/scripts/ui/graph.js",
+    snippets: [DEPENDENCY_DONE_SNIPPET, DEPENDENCY_LOCKED_SNIPPET, LOCKED, ACTIVE, CLAIMABLE, COMPLETE],
+  },
+  {
+    file: "Quests_BP/scripts/progress/store.js",
+    snippets: [PROGRESS_MODE_MIGRATION, STATE_FOR_REWARD_SNIPPET, STATE_FOR_UNLOCK_SNIPPET, LOCKED, ACTIVE, CLAIMABLE, COMPLETE],
+  },
+  {
+    file: "Quests_BP/scripts/config/index.js",
+    snippets: [CONFIG_DEPS_SNIPPET, CONFIG_KILL_SNIPPET, CONFIG_ORDER_SNIPPET],
+  },
+];
+
+export function dependencyState(from: QuestState, to: QuestState): EdgeState {
+  const done = (state: QuestState) => state === COMPLETE || state === CLAIMABLE;
+  if (done(from) && done(to)) return COMPLETE;
+  if (from === LOCKED || to === LOCKED) return LOCKED;
+  return ACTIVE;
+}
+
+/** Mirrors progress/store.js stateFor for preview labels. Rewards still claimable count as claimable. */
+export function stateFor(complete: boolean, pendingReward: boolean, unlocked: boolean): QuestState {
+  if (complete) return pendingReward ? CLAIMABLE : COMPLETE;
+  return unlocked ? ACTIVE : LOCKED;
+}

@@ -1,0 +1,1941 @@
+{
+  "namespace": "tzgq_ui",
+  "tzgq_layout_dcf6754cb385a058": {
+    "type": "panel",
+    "size": [
+      252,
+      198
+    ],
+    "collection_name": "form_buttons",
+    "controls": [
+      {
+        "tzgq_background": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_shell",
+          "offset": [
+            0,
+            0
+          ],
+          "size": [
+            252,
+            198
+          ],
+          "layer": 0
+        }
+      },
+      {
+        "tzgq_title": {
+          "type": "label",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            8,
+            4
+          ],
+          "size": [
+            220,
+            18
+          ],
+          "layer": 1,
+          "text": "#form_text",
+          "bindings": [
+            {
+              "binding_name": "#form_text"
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_sidebar": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_sidebar",
+          "offset": [
+            3,
+            23
+          ],
+          "size": [
+            81,
+            120
+          ],
+          "layer": 0
+        }
+      },
+      {
+        "tzgq_canvas": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_canvas",
+          "offset": [
+            86,
+            23
+          ],
+          "size": [
+            158,
+            120
+          ],
+          "layer": 0
+        }
+      },
+      {
+        "tzgq_edge_0": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_edge_dcf6754cb385a058_0_locked",
+          "offset": [
+            86,
+            23
+          ],
+          "size": [
+            158,
+            120
+          ],
+          "layer": 1,
+          "collection_index": 9,
+          "bindings": [
+            {
+              "binding_type": "collection",
+              "binding_name": "#form_button_texture",
+              "binding_name_override": "#texture",
+              "binding_collection_name": "form_buttons"
+            },
+            {
+              "binding_type": "collection",
+              "binding_name": "#form_button_texture_file_system",
+              "binding_name_override": "#texture_file_system",
+              "binding_collection_name": "form_buttons"
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_edge_1": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_edge_dcf6754cb385a058_1_locked",
+          "offset": [
+            86,
+            23
+          ],
+          "size": [
+            158,
+            120
+          ],
+          "layer": 1,
+          "collection_index": 10,
+          "bindings": [
+            {
+              "binding_type": "collection",
+              "binding_name": "#form_button_texture",
+              "binding_name_override": "#texture",
+              "binding_collection_name": "form_buttons"
+            },
+            {
+              "binding_type": "collection",
+              "binding_name": "#form_button_texture_file_system",
+              "binding_name_override": "#texture_file_system",
+              "binding_collection_name": "form_buttons"
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_0": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            46
+          ],
+          "size": [
+            76,
+            21
+          ],
+          "collection_index": 0,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 0,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  61,
+                  18
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$hover_button_texture": "textures/tzgq/start_hover",
+                "$default_button_texture": "textures/tzgq/start_hover"
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 0,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_1": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            69
+          ],
+          "size": [
+            76,
+            21
+          ],
+          "collection_index": 1,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 1,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  61,
+                  18
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$hover_button_texture": "textures/tzgq/start_hover"
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 1,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_2": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            105,
+            66
+          ],
+          "size": [
+            34,
+            34
+          ],
+          "collection_index": 2,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 4,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 2,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  30,
+                  31
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$button_type_panel": "common.empty_panel",
+                "$default_button_alpha": 0,
+                "$hover_button_texture": "textures/tzgq/start_hover",
+                "$default_hover_alpha": 0.38,
+                "$default_pressed_alpha": 0.45
+              }
+            },
+            {
+              "tzgq_frame": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_frame_milestone_locked",
+                "offset": [
+                  0,
+                  0
+                ],
+                "size": [
+                  34,
+                  34
+                ],
+                "layer": 2,
+                "collection_index": 2,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/items/book_written",
+                "offset": [
+                  7,
+                  7
+                ],
+                "size": [
+                  20,
+                  20
+                ],
+                "layer": 3
+              }
+            },
+            {
+              "tzgq_claimable": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_claimable",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_milestone_claimable')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_complete": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_complete",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_milestone_complete')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_3": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            181,
+            36
+          ],
+          "size": [
+            34,
+            34
+          ],
+          "collection_index": 3,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 4,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 3,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  30,
+                  31
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$button_type_panel": "common.empty_panel",
+                "$default_button_alpha": 0,
+                "$hover_button_texture": "textures/tzgq/start_hover",
+                "$default_hover_alpha": 0.38,
+                "$default_pressed_alpha": 0.45
+              }
+            },
+            {
+              "tzgq_frame": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_frame_normal_locked",
+                "offset": [
+                  0,
+                  0
+                ],
+                "size": [
+                  34,
+                  34
+                ],
+                "layer": 2,
+                "collection_index": 3,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/blocks/planks_oak",
+                "offset": [
+                  7,
+                  7
+                ],
+                "size": [
+                  20,
+                  20
+                ],
+                "layer": 3
+              }
+            },
+            {
+              "tzgq_claimable": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_claimable",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_normal_claimable')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_complete": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_complete",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_normal_complete')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_4": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            181,
+            97
+          ],
+          "size": [
+            34,
+            34
+          ],
+          "collection_index": 4,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 4,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 4,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  30,
+                  31
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$button_type_panel": "common.empty_panel",
+                "$default_button_alpha": 0,
+                "$hover_button_texture": "textures/tzgq/start_hover",
+                "$default_hover_alpha": 0.38,
+                "$default_pressed_alpha": 0.45
+              }
+            },
+            {
+              "tzgq_frame": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_frame_normal_locked",
+                "offset": [
+                  0,
+                  0
+                ],
+                "size": [
+                  34,
+                  34
+                ],
+                "layer": 2,
+                "collection_index": 4,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/items/iron_sword",
+                "offset": [
+                  7,
+                  7
+                ],
+                "size": [
+                  20,
+                  20
+                ],
+                "layer": 3
+              }
+            },
+            {
+              "tzgq_claimable": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_claimable",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_normal_claimable')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_complete": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_badge_complete",
+                "offset": [
+                  24,
+                  0
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 3,
+                "bindings": [
+                  {
+                    "binding_type": "view",
+                    "source_control_name": "tzgq_frame",
+                    "resolve_sibling_scope": true,
+                    "source_property_name": "(#texture = 'textures/tzgq/start_frame_normal_complete')",
+                    "target_property_name": "#visible"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_5": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 5,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 5,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_6": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            54,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 6,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 6,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_7": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            102,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 7,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 7,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_8": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            232,
+            4
+          ],
+          "size": [
+            16,
+            16
+          ],
+          "collection_index": 8,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 8,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  12,
+                  13
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ],
+                "$button_type_panel": "common.empty_panel",
+                "$default_button_alpha": 0,
+                "$hover_button_texture": "textures/tzgq/start_hover"
+              }
+            },
+            {
+              "tzgq_close_glyph": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "texture": "textures/tzgq/start_close",
+                "offset": [
+                  3,
+                  3
+                ],
+                "size": [
+                  10,
+                  10
+                ],
+                "layer": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tzgq_layout_f2f799017946a30a": {
+    "type": "panel",
+    "size": [
+      252,
+      198
+    ],
+    "collection_name": "form_buttons",
+    "controls": [
+      {
+        "tzgq_background": {
+          "type": "image",
+          "size": [
+            "100%",
+            "100%"
+          ],
+          "color": [
+            0.08,
+            0.13,
+            0.2
+          ],
+          "texture": "textures/tzgq/panel"
+        }
+      },
+      {
+        "tzgq_title": {
+          "type": "label",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            8,
+            4
+          ],
+          "size": [
+            235,
+            18
+          ],
+          "layer": 1,
+          "text": "#form_text",
+          "bindings": [
+            {
+              "binding_name": "#form_text"
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_edges": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            86,
+            23
+          ],
+          "size": [
+            158,
+            120
+          ],
+          "texture": "textures/tzgq/layout_f2f799017946a30a"
+        }
+      },
+      {
+        "tzgq_action_0": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            23
+          ],
+          "size": [
+            76,
+            21
+          ],
+          "collection_index": 0,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 0,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  61,
+                  18
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 0,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_1": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            46
+          ],
+          "size": [
+            76,
+            21
+          ],
+          "collection_index": 1,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 1,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  61,
+                  18
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 1,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_2": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            98,
+            65
+          ],
+          "size": [
+            48,
+            36
+          ],
+          "collection_index": 2,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 2,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  33,
+                  33
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 2,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_3": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            174,
+            65
+          ],
+          "size": [
+            48,
+            36
+          ],
+          "collection_index": 3,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 3,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  33,
+                  33
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 3,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_4": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 4,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 4,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_5": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            54,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 5,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 5,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_6": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            102,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 6,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 6,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tzgq_layout_d7b5b89a7f6cad49": {
+    "type": "panel",
+    "size": [
+      252,
+      198
+    ],
+    "collection_name": "form_buttons",
+    "controls": [
+      {
+        "tzgq_background": {
+          "type": "image",
+          "size": [
+            "100%",
+            "100%"
+          ],
+          "color": [
+            0.08,
+            0.13,
+            0.2
+          ],
+          "texture": "textures/tzgq/panel"
+        }
+      },
+      {
+        "tzgq_title": {
+          "type": "label",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            8,
+            4
+          ],
+          "size": [
+            235,
+            18
+          ],
+          "layer": 1,
+          "text": "#form_text",
+          "bindings": [
+            {
+              "binding_name": "#form_text"
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_edges": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            86,
+            23
+          ],
+          "size": [
+            158,
+            120
+          ],
+          "texture": "textures/tzgq/layout_d7b5b89a7f6cad49"
+        }
+      },
+      {
+        "tzgq_action_0": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            23
+          ],
+          "size": [
+            76,
+            21
+          ],
+          "collection_index": 0,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 0,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  61,
+                  18
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 0,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_1": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            98,
+            65
+          ],
+          "size": [
+            48,
+            36
+          ],
+          "collection_index": 1,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 1,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  33,
+                  33
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 1,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_2": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            174,
+            65
+          ],
+          "size": [
+            48,
+            36
+          ],
+          "collection_index": 2,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 2,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  33,
+                  33
+                ],
+                "$button_text_offset": [
+                  6,
+                  0
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            },
+            {
+              "tzgq_icon": {
+                "type": "image",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "offset": [
+                  1,
+                  2
+                ],
+                "size": [
+                  12,
+                  12
+                ],
+                "layer": 2,
+                "collection_index": 2,
+                "bindings": [
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture",
+                    "binding_name_override": "#texture",
+                    "binding_collection_name": "form_buttons"
+                  },
+                  {
+                    "binding_type": "collection",
+                    "binding_name": "#form_button_texture_file_system",
+                    "binding_name_override": "#texture_file_system",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_3": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            6,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 3,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 3,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_4": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            54,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 4,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 4,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tzgq_action_5": {
+          "type": "panel",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            102,
+            173
+          ],
+          "size": [
+            46,
+            21
+          ],
+          "collection_index": 5,
+          "controls": [
+            {
+              "tzgq_press@common_buttons.light_text_button": {
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
+                "layer": 1,
+                "size": [
+                  "100%",
+                  "100%"
+                ],
+                "collection_index": 5,
+                "$pressed_button_name": "button.form_button_click",
+                "$button_text": "#form_button_text",
+                "$button_text_binding_type": "collection",
+                "$button_text_grid_collection_name": "form_buttons",
+                "$button_text_max_size": [
+                  42,
+                  18
+                ],
+                "bindings": [
+                  {
+                    "binding_type": "collection_details",
+                    "binding_collection_name": "form_buttons"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tzgq_starter_detail": {
+    "type": "panel",
+    "size": [
+      246,
+      194
+    ],
+    "controls": [
+      {
+        "tzgq_detail_background": {
+          "type": "image",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "texture": "textures/tzgq/start_canvas",
+          "offset": [
+            0,
+            0
+          ],
+          "size": [
+            246,
+            194
+          ],
+          "layer": 0
+        }
+      },
+      {
+        "tzgq_detail_content@server_form.long_form_panel": {
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            9,
+            25
+          ],
+          "size": [
+            228,
+            159
+          ],
+          "layer": 1
+        }
+      }
+    ]
+  }
+}

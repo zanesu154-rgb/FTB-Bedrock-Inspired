@@ -1,0 +1,160 @@
+import { pageEdges } from "../schema/edges";
+import { CANVAS_X, CANVAS_Y, NODE_SIZE, screenSize, SHELL_VERSION } from "../editor/geometry";
+import { questShape, type QuestConfig } from "../schema/quest";
+import { DETAIL_TOKEN } from "./contract";
+
+export type Action = { kind: string; id?: string };
+
+export type PlacedAction = Action & {
+  index: number;
+  offset: [number, number];
+  size: [number, number];
+  shape?: string;
+  icon?: string;
+};
+
+export type BuiltPage = {
+  campaignId: string;
+  chapterId: string;
+  pageId: string;
+  layoutId: string;
+  token: string;
+  width: number;
+  height: number;
+  actions: Action[];
+  edges: { from: string; to: string; texture: string }[];
+  placed: PlacedAction[];
+  screen: { width: number; height: number; footerY: number };
+};
+
+export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string }> {
+  const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string }[] }; payload: unknown }[] = [];
+  for (const campaign of config.campaigns) {
+    const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
+    for (const chapter of chapters) {
+      for (const page of chapter.pages) {
+        const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        const actions = actionsFor(chapters, chapter, page, onPage);
+        const edges = pageEdges(config, campaign.id, chapter.id, page.id);
+        const screen = screenSize(page.width, page.height, chapters.length);
+        const placed = place(actions, onPage, screen);
+        drafts.push({
+          page: {
+            campaignId: campaign.id,
+            chapterId: chapter.id,
+            pageId: page.id,
+            width: page.width,
+            height: page.height,
+            actions,
+            edges,
+            placed,
+            screen,
+          },
+          payload: {
+            shell: SHELL_VERSION,
+            campaignId: campaign.id,
+            chapterId: chapter.id,
+            pageId: page.id,
+            width: page.width,
+            height: page.height,
+            nodes: onPage
+              .map((quest) => ({ id: quest.id, x: quest.x, y: quest.y, shape: questShape(quest) }))
+              .sort((left, right) => left.id.localeCompare(right.id)),
+            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, waypoints: edge.waypoints ?? [] })),
+          },
+        });
+      }
+    }
+  }
+  const used = new Set<string>();
+  const pages: BuiltPage[] = [];
+  for (const draft of drafts) {
+    let layoutId = (await sha256Hex(JSON.stringify(draft.payload))).slice(0, 16);
+    let salt = 1;
+    while (used.has(layoutId)) {
+      layoutId = (await sha256Hex(JSON.stringify({ ...draft.payload as object, salt }))).slice(0, 16);
+      salt++;
+    }
+    used.add(layoutId);
+    const edges = draft.page.edges.map((edge, index) => ({
+      from: edge.from,
+      to: edge.to,
+      texture: `edge_${layoutId}_${index}`,
+    }));
+    pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
+  }
+  const tree: Record<string, Record<string, Record<string, unknown>>> = {};
+  for (const page of pages) {
+    tree[page.campaignId] ??= {};
+    tree[page.campaignId][page.chapterId] ??= {};
+    tree[page.campaignId][page.chapterId][page.pageId] = {
+      token: page.token,
+      actions: page.actions.map((action) => (action.id ? { kind: action.kind, id: action.id } : { kind: action.kind })),
+      edges: page.edges,
+    };
+  }
+  const json = JSON.stringify(tree);
+  const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\n`;
+  return { pages, tree, source };
+}
+
+function actionsFor(
+  chapters: { id: string; order: number }[],
+  chapter: { id: string; pages: { id: string }[] },
+  page: { id: string },
+  quests: { id: string }[],
+): Action[] {
+  const actions: Action[] = chapters.map((entry) => ({ kind: "chapter", id: entry.id }));
+  for (const quest of quests) actions.push({ kind: "quest", id: quest.id });
+  const index = chapter.pages.findIndex((entry) => entry.id === page.id);
+  if (index > 0) actions.push({ kind: "prev" });
+  if (index < chapter.pages.length - 1) actions.push({ kind: "next" });
+  actions.push({ kind: "back" }, { kind: "list" }, { kind: "claim_all" }, { kind: "close" });
+  return actions;
+}
+
+function place(
+  actions: Action[],
+  quests: { id: string; x: number; y: number; shape?: string; icon: string }[],
+  screen: { width: number; footerY: number },
+): PlacedAction[] {
+  let chapterIndex = 0;
+  let footerIndex = 0;
+  return actions.map((action, index) => {
+    const quest = action.kind === "quest" ? quests.find((entry) => entry.id === action.id) : undefined;
+    let offset: [number, number] = [6, 173];
+    let size: [number, number] = [46, 21];
+    if (action.kind === "chapter") {
+      offset = [6, CANVAS_Y + 23 + chapterIndex * 23];
+      size = [76, 21];
+      chapterIndex++;
+    } else if (action.kind === "quest" && quest) {
+      offset = [CANVAS_X + quest.x - 17, CANVAS_Y + quest.y - 17];
+      size = [NODE_SIZE, NODE_SIZE];
+    } else if (action.kind === "close") {
+      offset = [screen.width - 20, 4];
+      size = [16, 16];
+    } else {
+      offset = [6 + footerIndex * 48, screen.footerY];
+      size = [46, 21];
+      footerIndex++;
+    }
+    return {
+      ...action,
+      index,
+      offset,
+      size,
+      shape: quest ? questShapeSafe(quest.shape) : undefined,
+      icon: quest?.icon,
+    };
+  });
+}
+
+function questShapeSafe(shape: string | undefined): string {
+  return shape ?? "normal";
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}

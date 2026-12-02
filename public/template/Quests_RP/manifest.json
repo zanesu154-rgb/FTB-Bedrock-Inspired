@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Graph Quests RP",
+    "description": "Configurable quest campaigns for Minecraft Bedrock",
+    "uuid": "b1c0cd84-0095-4d42-9cd9-d735187753bc",
+    "version": [
+      1,
+      0,
+      3
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "f4c6e715-7a12-4d70-a6a3-e99b79599dc7",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    }
+  ]
+}
