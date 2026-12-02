@@ -118,7 +118,7 @@ function Center() {
         ))}
         {marked && <span style={{ marginLeft: "auto", color: "var(--accent)" }}>本页超限</span>}
       </div>
-      <div style={{ minHeight: 0, flex: 1 }}>{display === "graph" ? <GraphCanvas /> : <ListPreview />}</div>
+      <div style={{ minHeight: 0, flex: 1 }}>{display === "graph" ? <QuestBook /> : <ListPreview />}</div>
     </main>
   );
 }
@@ -153,6 +153,59 @@ function ListPreview() {
   );
 }
 
+function QuestBook() {
+  const config = useEditor((state) => state.config);
+  const campaignId = useEditor((state) => state.campaignId);
+  const chapterId = useEditor((state) => state.chapterId);
+  const lang = useEditor((state) => state.lang);
+  const campaign = config.campaigns.find((entry) => entry.id === campaignId);
+  const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
+  const title = chapter ? lang.en_US[chapter.titleKey] || chapter.id : "";
+  const frame = publicUrl("skin/quests/main_view_background.png");
+  const side = publicUrl("skin/quests/chapter_view_background.png");
+  return (
+    <div
+      className="quest-book"
+      style={{ borderImageSource: `url("${frame}")` }}
+    >
+      <div className="quest-book-heading">章节</div>
+      <div className="quest-book-heading quest-map-title">
+        <span>{title}</span>
+        <img alt="" src={publicUrl("skin/quests/close_panel.png")} width={14} height={14} />
+      </div>
+      <aside className="quest-book-side" style={{ borderImageSource: `url("${side}")` }}>
+        <BookGroup label="漂泊世界任务" chapters={(campaign?.chapters ?? []).filter((item) => item.branch !== "side")} campaignId={campaignId} />
+        <BookGroup label="支线任务" chapters={(campaign?.chapters ?? []).filter((item) => item.branch === "side")} campaignId={campaignId} />
+      </aside>
+      <section className="quest-map">
+        <GraphCanvas />
+      </section>
+    </div>
+  );
+}
+
+function BookGroup({ label: heading, chapters, campaignId }: { label: string; chapters: { id: string; titleKey: string; icon: string; pages: { id: string }[] }[]; campaignId: string }) {
+  const lang = useEditor((state) => state.lang);
+  const chapterId = useEditor((state) => state.chapterId);
+  const openPage = useEditor((state) => state.openPage);
+  if (!chapters.length && heading.startsWith("支线")) return <div className="quest-group">{heading}</div>;
+  return (
+    <div>
+      <div className="quest-group">{heading}</div>
+      {chapters.map((chapter) => (
+        <button
+          key={chapter.id}
+          className={`quest-chapter ${chapter.id === chapterId ? "on" : ""}`}
+          onClick={() => openPage(campaignId, chapter.id, chapter.pages[0].id)}
+        >
+          <img alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/${chapter.icon}_active.png`)} />
+          <span>{lang.en_US[chapter.titleKey] || chapter.id}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Tree() {
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
@@ -160,7 +213,9 @@ function Tree() {
   const pageId = useEditor((state) => state.pageId);
   const openPage = useEditor((state) => state.openPage);
   const addChapter = useEditor((state) => state.addChapter);
-  const addPage = useEditor((state) => state.addPage);
+  const setChapterBranch = useEditor((state) => state.setChapterBranch);
+  const lang = useEditor((state) => state.lang);
+  const setLang = useEditor((state) => state.setLang);
   const moveChapter = useEditor((state) => state.moveChapter);
   const issues = useIssues();
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
@@ -169,22 +224,26 @@ function Tree() {
       <p className="pack-label">资源包</p>
       <div className="mb-3 text-sm">{useEditor((state) => state.name)}</div>
       <div className="mb-3 flex gap-2">
-        <button className="ghost" onClick={addChapter}>加章节</button>
-        <button className="ghost" onClick={addPage}>加页面</button>
+        <button className="ghost" onClick={() => addChapter("main")}>加章节</button>
+        <button className="ghost" onClick={() => addChapter("side")}>加支线</button>
       </div>
       {config.campaigns.map((entry) => (
         <div key={entry.id} className="mb-3">
-          <div className="text-stone-400">{entry.id} · {entry.progressMode}</div>
-          {[...entry.chapters].sort((a, b) => a.order - b.order).map((chapter) => (
+          <div className="text-stone-400">{entry.id}</div>
+          {(["main", "side"] as const).map((branch) => (
+            <div key={branch}>
+              <p className="pack-label">{branch === "main" ? "章节" : "支线"}</p>
+              {entry.chapters.filter((chapter) => (chapter.branch ?? "main") === branch).sort((a, b) => a.order - b.order).map((chapter) => (
             <div key={chapter.id} className="mt-2" draggable onDragStart={(event) => event.dataTransfer.setData("text/chapter", chapter.id)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               const source = event.dataTransfer.getData("text/chapter");
               if (!source || source === chapter.id) return;
               moveChapter(source, chapter.order > (entry.chapters.find((item) => item.id === source)?.order ?? 0) ? 1 : -1);
             }}>
               <div className="flex items-center gap-1">
-                <span>{chapter.id}</span>
-                <button className="text-stone-500" onClick={() => moveChapter(chapter.id, -1)}>上</button>
-                <button className="text-stone-500" onClick={() => moveChapter(chapter.id, 1)}>下</button>
+                <input className="chapter-name" defaultValue={lang.en_US[chapter.titleKey] || chapter.id} key={`${chapter.id}-${lang.en_US[chapter.titleKey] ?? ""}`} onBlur={(event) => setLang("en_US", chapter.titleKey, event.target.value)} />
+                <button className="ghost" onClick={() => moveChapter(chapter.id, -1)}>上</button>
+                <button className="ghost" onClick={() => moveChapter(chapter.id, 1)}>下</button>
+                <button className="ghost" onClick={() => setChapterBranch(chapter.id, branch === "side" ? "main" : "side")}>{branch === "side" ? "主线" : "支线"}</button>
               </div>
               {chapter.pages.map((page) => {
                 const hot = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === page.id);
@@ -195,6 +254,8 @@ function Tree() {
                   </button>
                 );
               })}
+            </div>
+          ))}
             </div>
           ))}
         </div>
@@ -246,9 +307,9 @@ function Inspector() {
   if (!campaign || !chapter) return null;
   return (
     <div>
-      <p className="pack-label">资源包</p>
+      <p className="pack-label">章节</p>
+      <Field label="标题" value={lang.en_US[chapter.titleKey] ?? ""} onCommit={(value) => setLang("en_US", chapter.titleKey, value)} />
       <Field label="名称" value={name} onCommit={setName} />
-      <Field label="说明" value={lang.en_US[campaign.titleKey] ?? ""} onCommit={(value) => setLang("en_US", campaign.titleKey, value)} />
       <label className="field">图标
         <span className="icon-row">
           <img className="icon-swatch" alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/${chapter.icon}_active.png`)} />

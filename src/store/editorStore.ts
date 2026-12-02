@@ -75,7 +75,8 @@ type EditorState = {
   setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
   unlockModes: () => void;
-  addChapter: () => void;
+  addChapter: (branch?: "main" | "side") => void;
+  setChapterBranch: (chapterId: string, branch: "main" | "side") => void;
   addPage: () => void;
   moveChapter: (id: string, direction: -1 | 1) => void;
   rename: (kind: "chapter" | "page" | "quest", id: string, next: string) => void;
@@ -132,8 +133,8 @@ export const useEditor = create<EditorState>((set, get) => {
     dismissedGuide: false,
     ...firstLocation(loadSampleConfig()),
     selection: null,
-    zoom: 2,
-    pan: { x: 24, y: 24 },
+    zoom: 1,
+    pan: { x: 0, y: 0 },
     preview: "derived",
     display: "graph",
     history: [{ config: loadSampleConfig(), lang: sampleLang }],
@@ -176,8 +177,8 @@ export const useEditor = create<EditorState>((set, get) => {
         campaignId: session?.campaignId || loc.campaignId,
         chapterId: session?.chapterId || loc.chapterId,
         pageId: session?.pageId || loc.pageId,
-        zoom: session?.zoom ?? 2,
-        pan: { x: session?.panX ?? 24, y: session?.panY ?? 24 },
+        zoom: session?.zoom ?? 1,
+        pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
         selection: session?.selection ? { kind: "quest", id: session.selection } : null,
@@ -250,7 +251,7 @@ export const useEditor = create<EditorState>((set, get) => {
       void persistSession(get());
     },
     resetView() {
-      set({ zoom: 2, pan: { x: 24, y: 24 } });
+      set({ zoom: 1, pan: { x: 0, y: 0 } });
       void persistSession(get());
     },
     select(selection) {
@@ -402,7 +403,7 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ progressModeLocked: unlocked.progressModeLocked });
       scheduleProject();
     },
-    addChapter() {
+    addChapter(branch = "main") {
       const state = get();
       const campaign = state.config.campaigns.find((entry) => entry.id === state.campaignId);
       if (!campaign) return;
@@ -412,10 +413,18 @@ export const useEditor = create<EditorState>((set, get) => {
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
-        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, pages: [{ id: pageId, width: 158, height: 120 }] }],
+        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, width: 158, height: 120 }] }],
       }));
       const lang = addKeys(state.lang, titleKey, id);
       commit(config, lang, { chapterId: id, pageId });
+    },
+    setChapterBranch(chapterId, branch) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+        ...campaign,
+        chapters: campaign.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, branch } : chapter),
+      }));
+      commit(config, state.lang);
     },
     addPage() {
       const state = get();

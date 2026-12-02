@@ -265,3 +265,105 @@ svg image {
   object-fit: contain;
   image-rendering: pixelated;
 }
+
+.canvas-col > div:last-child {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.quest-book {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-rows: 28px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  margin: 10px;
+  border-style: solid;
+  border-width: 23px 8px 8px 7px;
+  border-image-slice: 23 8 8 7 fill;
+  border-image-repeat: stretch;
+  background: #1b2836;
+  color: #1e1e1e;
+}
+
+.quest-book-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2b2b2b;
+  font-size: 14px;
+}
+
+.quest-map-title img {
+  position: absolute;
+  right: 10px;
+  image-rendering: pixelated;
+}
+
+.quest-book-side {
+  overflow: auto;
+  border-style: solid;
+  border-width: 18px 0 8px 8px;
+  border-image-slice: 23 0 8 8 fill;
+  border-image-repeat: stretch;
+}
+
+.quest-group {
+  padding: 8px 10px 2px;
+  font-size: 13px;
+}
+
+.quest-chapter {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 3px 8px;
+  text-align: left;
+  color: #1e1e1e;
+}
+
+.quest-chapter.on {
+  background: rgb(255 255 255 / 55%);
+}
+
+.quest-chapter span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-chapter img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.quest-map {
+  min-width: 0;
+  min-height: 0;
+}
+
+.quest-map-stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 30% 20%, #31465f 0, #1a2838 42%, #121820 100%);
+}
+
+.quest-map-svg {
+  display: block;
+}
+
+.chapter-name {
+  width: 7rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #0e131a;
+  color: var(--text);
+  padding: 2px 6px;
+}
