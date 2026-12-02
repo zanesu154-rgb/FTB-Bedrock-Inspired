@@ -274,7 +274,7 @@ svg image {
 
 .quest-book {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 28px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
@@ -295,56 +295,27 @@ svg image {
   font-size: 14px;
 }
 
+.quest-map-title {
+  position: relative;
+}
+
 .quest-map-title img {
   position: absolute;
   right: 10px;
   image-rendering: pixelated;
 }
 
-.quest-book-side {
-  overflow: auto;
-  border-style: solid;
-  border-width: 18px 0 8px 8px;
-  border-image-slice: 23 0 8 8 fill;
-  border-image-repeat: stretch;
-}
-
-.quest-group {
-  padding: 8px 10px 2px;
-  font-size: 13px;
-}
-
-.quest-chapter {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  background: transparent;
-  padding: 3px 8px;
-  text-align: left;
-  color: #1e1e1e;
-}
-
-.quest-chapter.on {
-  background: rgb(255 255 255 / 55%);
-}
-
-.quest-chapter span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quest-chapter img {
-  width: 16px;
-  height: 16px;
-  image-rendering: pixelated;
-}
-
 .quest-map {
   min-width: 0;
   min-height: 0;
+  height: 100%;
+}
+
+.tree-icon {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  flex: none;
 }
 
 .quest-map-stage {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type WheelEvent } from "react";
-import { ACTIVE, type QuestState } from "../export/contract";
+import { type QuestState } from "../export/contract";
+import { editorIconUrl } from "../skin/itemArt";
 import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
 import { useEditor, polylineFor, currentEdges } from "../store/editorStore";
@@ -199,7 +200,7 @@ export function GraphCanvas() {
               >
                 <svg x="0" y="0" width="32" height="32" viewBox="315 315 394 394">
                   <image href={circleFrame(state)} width="1024" height="1024" />
-                  <image href={iconArt(quest.icon)} x="432" y="432" width="160" height="160" />
+                  {editorIconUrl(quest.icon) && <image href={editorIconUrl(quest.icon) ?? ""} x="432" y="432" width="160" height="160" />}
                 </svg>
                 {selected && <circle cx="16" cy="16" r="16" fill="none" stroke="#ffffff" strokeWidth="1" />}
                 <circle data-port="1" cx="32" cy="16" r="2.5" fill="#f4f4f4" />
@@ -215,8 +216,4 @@ export function GraphCanvas() {
 function circleFrame(state: QuestState) {
   const file = state === "locked" ? "background_locked_circle.png" : state === "complete" ? "background_complete_circle.png" : "background_uncomplete_circle.png";
   return publicUrl(`skin/quests/${file}`);
-}
-
-function iconArt(icon: string) {
-  return publicUrl(`template/Quests_RP/textures/tzgq/${icon}_${ACTIVE}.png`);
 }
