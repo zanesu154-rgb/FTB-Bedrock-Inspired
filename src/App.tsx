@@ -6,7 +6,8 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { exportGate, validate, type Issue, type SkinView } from "./schema/validate";
 import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
-import { LOGICAL_VANILLA, VANILLA_ICONS, prototypeSkin } from "./skin/vanilla-icons";
+import { editorIconChoices, editorIconUrl } from "./skin/itemArt";
+import { VANILLA_ICONS, prototypeSkin } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { publicUrl } from "./publicUrl";
@@ -162,46 +163,15 @@ function QuestBook() {
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
   const title = chapter ? lang.en_US[chapter.titleKey] || chapter.id : "";
   const frame = publicUrl("skin/quests/main_view_background.png");
-  const side = publicUrl("skin/quests/chapter_view_background.png");
   return (
-    <div
-      className="quest-book"
-      style={{ borderImageSource: `url("${frame}")` }}
-    >
-      <div className="quest-book-heading">章节</div>
+    <div className="quest-book" style={{ borderImageSource: `url("${frame}")` }}>
       <div className="quest-book-heading quest-map-title">
         <span>{title}</span>
         <img alt="" src={publicUrl("skin/quests/close_panel.png")} width={14} height={14} />
       </div>
-      <aside className="quest-book-side" style={{ borderImageSource: `url("${side}")` }}>
-        <BookGroup label="漂泊世界任务" chapters={(campaign?.chapters ?? []).filter((item) => item.branch !== "side")} campaignId={campaignId} />
-        <BookGroup label="支线任务" chapters={(campaign?.chapters ?? []).filter((item) => item.branch === "side")} campaignId={campaignId} />
-      </aside>
       <section className="quest-map">
         <GraphCanvas />
       </section>
-    </div>
-  );
-}
-
-function BookGroup({ label: heading, chapters, campaignId }: { label: string; chapters: { id: string; titleKey: string; icon: string; pages: { id: string }[] }[]; campaignId: string }) {
-  const lang = useEditor((state) => state.lang);
-  const chapterId = useEditor((state) => state.chapterId);
-  const openPage = useEditor((state) => state.openPage);
-  if (!chapters.length && heading.startsWith("支线")) return <div className="quest-group">{heading}</div>;
-  return (
-    <div>
-      <div className="quest-group">{heading}</div>
-      {chapters.map((chapter) => (
-        <button
-          key={chapter.id}
-          className={`quest-chapter ${chapter.id === chapterId ? "on" : ""}`}
-          onClick={() => openPage(campaignId, chapter.id, chapter.pages[0].id)}
-        >
-          <img alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/${chapter.icon}_active.png`)} />
-          <span>{lang.en_US[chapter.titleKey] || chapter.id}</span>
-        </button>
-      ))}
     </div>
   );
 }
@@ -240,6 +210,7 @@ function Tree() {
               moveChapter(source, chapter.order > (entry.chapters.find((item) => item.id === source)?.order ?? 0) ? 1 : -1);
             }}>
               <div className="flex items-center gap-1">
+                {editorIconUrl(chapter.icon) && <img className="tree-icon" alt="" src={editorIconUrl(chapter.icon) ?? ""} />}
                 <input className="chapter-name" defaultValue={lang.en_US[chapter.titleKey] || chapter.id} key={`${chapter.id}-${lang.en_US[chapter.titleKey] ?? ""}`} onBlur={(event) => setLang("en_US", chapter.titleKey, event.target.value)} />
                 <button className="ghost" onClick={() => moveChapter(chapter.id, -1)}>上</button>
                 <button className="ghost" onClick={() => moveChapter(chapter.id, 1)}>下</button>
@@ -312,7 +283,7 @@ function Inspector() {
       <Field label="名称" value={name} onCommit={setName} />
       <label className="field">图标
         <span className="icon-row">
-          <img className="icon-swatch" alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/${chapter.icon}_active.png`)} />
+          {editorIconUrl(chapter.icon) && <img className="icon-swatch" alt="" src={editorIconUrl(chapter.icon) ?? ""} />}
           <input list="icon-options" defaultValue={chapter.icon} key={chapter.icon} onBlur={(event) => setChapterIcon(chapter.id, event.target.value)} />
         </span>
       </label>
@@ -526,7 +497,7 @@ function SkinPanel() {
 }
 
 function IconOptions() {
-  const icons = useMemo(() => [...Object.keys(LOGICAL_VANILLA), ...Object.keys(VANILLA_ICONS)].sort(), []);
+  const icons = useMemo(() => editorIconChoices(), []);
   return (
     <datalist id="icon-options">
       {icons.map((icon) => <option key={icon} value={icon} />)}
