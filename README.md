@@ -8,6 +8,8 @@ npm test
 npm run dev
 ```
 
+GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/FTB-Bedrock-Inspired/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
+
 ## 素材
 
 `public/assets/` 由你在本机放入，**不要提交到公开仓库**，网站也不会联网下载。

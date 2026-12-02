@@ -11,7 +11,9 @@ describe("production build", () => {
     fs.writeFileSync(marker, "do-not-ship");
     try {
       execFileSync("npx", ["vite", "build"], { stdio: "inherit", env: { ...process.env, COPY_PUBLIC_ASSETS: "" } });
-      expect(fs.existsSync(path.resolve("dist/index.html"))).toBe(true);
+      const index = fs.readFileSync(path.resolve("dist/index.html"), "utf8");
+      expect(index).toContain("/FTB-Bedrock-Inspired/assets/");
+      expect(fs.readFileSync(path.resolve("dist/404.html"), "utf8")).toBe(index);
       expect(fs.existsSync(path.resolve("dist/assets/quests/ci-marker.txt"))).toBe(false);
       expect(fs.existsSync(path.resolve("dist/assets/ci-marker.txt"))).toBe(false);
     } finally {

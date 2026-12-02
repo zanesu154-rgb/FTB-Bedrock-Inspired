@@ -11,6 +11,9 @@ function excludePublicAssets(): Plugin {
     name: "exclude-public-assets",
     apply: "build",
     closeBundle() {
+      const dist = path.resolve("dist");
+      const index = path.join(dist, "index.html");
+      if (fs.existsSync(index)) fs.copyFileSync(index, path.join(dist, "404.html"));
       if (keep) return;
       const from = path.resolve("public/assets");
       const dest = path.resolve("dist/assets");
@@ -22,6 +25,8 @@ function excludePublicAssets(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // Project site: https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/
+  base: command === "build" ? "/FTB-Bedrock-Inspired/" : "/",
   plugins: [react(), tailwindcss(), excludePublicAssets()],
-});
+}));
