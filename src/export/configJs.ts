@@ -1,0 +1,80 @@
+import { pageEdges } from "../schema/edges";
+import { questDepMode, questShape, type Condition, type Quest, type QuestConfig, type Reward } from "../schema/quest";
+
+export function configSource(config: QuestConfig): string {
+  return `export default ${JSON.stringify(canonicalize(config), null, 2)};\n`;
+}
+
+export function canonicalize(config: QuestConfig): unknown {
+  return {
+    schemaVersion: 1,
+    campaigns: config.campaigns.map((campaign) => ({
+      id: campaign.id,
+      titleKey: campaign.titleKey,
+      progressMode: campaign.progressMode,
+      chapters: [...campaign.chapters]
+        .sort((left, right) => left.order - right.order)
+        .map((chapter) => ({
+          id: chapter.id,
+          titleKey: chapter.titleKey,
+          icon: chapter.icon,
+          order: chapter.order,
+          pages: chapter.pages.map((page) => ({
+            id: page.id,
+            width: page.width,
+            height: page.height,
+            edges: (page.edges ?? pageEdges(config, campaign.id, chapter.id, page.id)).map((edge) => ({
+              from: edge.from,
+              to: edge.to,
+              ...(edge.waypoints?.length ? { waypoints: edge.waypoints.map((point) => ({ x: point.x, y: point.y })) } : {}),
+            })),
+          })),
+        })),
+      quests: campaign.quests.map(canonQuest),
+    })),
+  };
+}
+
+function canonQuest(quest: Quest): unknown {
+  return {
+    id: quest.id,
+    chapterId: quest.chapterId,
+    pageId: quest.pageId,
+    x: quest.x,
+    y: quest.y,
+    titleKey: quest.titleKey,
+    descriptionKey: quest.descriptionKey,
+    icon: quest.icon,
+    shape: questShape(quest),
+    deps: [...quest.deps],
+    depMode: questDepMode(quest),
+    conditions: quest.conditions.map(canonCondition),
+    rewards: quest.rewards.map(canonReward),
+  };
+}
+
+function canonCondition(condition: Condition): unknown {
+  const base: Record<string, unknown> = { id: condition.id, type: condition.type };
+  if (condition.type === "collect") {
+    base.itemId = condition.itemId;
+    base.count = condition.count;
+    if (condition.consume) base.consume = true;
+  } else if (condition.type === "kill") {
+    base.entityId = condition.entityId;
+    base.count = condition.count;
+  } else if (condition.type === "reach_dimension") {
+    base.dimensionId = condition.dimensionId;
+  } else if (condition.type === "reach_biome") {
+    base.biomeId = condition.biomeId;
+    if (condition.dimensionId) base.dimensionId = condition.dimensionId;
+  }
+  if (condition.textKey) base.textKey = condition.textKey;
+  return base;
+}
+
+function canonReward(reward: Reward): unknown {
+  if (reward.type === "item") {
+    return { id: reward.id, type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+  }
+  return { id: reward.id, type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+}

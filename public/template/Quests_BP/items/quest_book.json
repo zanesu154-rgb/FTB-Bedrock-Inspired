@@ -1,0 +1,12 @@
+{
+  "format_version": "1.26.0",
+  "minecraft:item": {
+    "description": { "identifier": "tzgq:quest_book", "menu_category": { "category": "items" } },
+    "components": {
+      "minecraft:display_name": { "value": "tzgq.ui.book" },
+      "minecraft:icon": "tzgq_quest_book",
+      "minecraft:max_stack_size": 1,
+      "tzgq:open_book": {}
+    }
+  }
+}

@@ -1,0 +1,83 @@
+import { ACTIVE } from "../export/contract";
+import { GENERATED_VANILLA_ICONS } from "./vanilla-icons.generated";
+
+/** Logical quest icons used by the sample, drawn with vanilla paths inside JSON UI. */
+export const LOGICAL_VANILLA: Record<string, string> = {
+  book: "textures/items/book_written",
+  wood: "textures/blocks/planks_oak",
+  sword: "textures/items/iron_sword",
+  fire: "textures/items/blaze_powder",
+  portal: "textures/items/ender_pearl",
+};
+
+const COMMON_VANILLA_ICONS: Record<string, string> = {
+  "minecraft:book": "textures/items/book_normal",
+  "minecraft:written_book": "textures/items/book_written",
+  "minecraft:oak_planks": "textures/blocks/planks_oak",
+  "minecraft:iron_sword": "textures/items/iron_sword",
+  "minecraft:torch": "textures/items/torch_on",
+  "minecraft:coal": "textures/items/coal",
+  "minecraft:netherrack": "textures/blocks/netherrack",
+  "minecraft:compass": "textures/items/compass_item",
+  "minecraft:apple": "textures/items/apple",
+  "minecraft:diamond": "textures/items/diamond",
+  "minecraft:stick": "textures/items/stick",
+  "minecraft:cobblestone": "textures/blocks/cobblestone",
+  "minecraft:stone": "textures/blocks/stone",
+  "minecraft:dirt": "textures/blocks/dirt",
+  "minecraft:oak_log": "textures/blocks/log_oak",
+  "minecraft:crafting_table": "textures/blocks/crafting_table_front",
+  "minecraft:furnace": "textures/blocks/furnace_front_off",
+  "minecraft:chest": "textures/blocks/chest_front",
+  "minecraft:glass": "textures/blocks/glass",
+  "minecraft:obsidian": "textures/blocks/obsidian",
+  "minecraft:ender_pearl": "textures/items/ender_pearl",
+  "minecraft:blaze_powder": "textures/items/blaze_powder",
+  "minecraft:arrow": "textures/items/arrow",
+  "minecraft:bow": "textures/items/bow_standby",
+  "minecraft:bread": "textures/items/bread",
+  "minecraft:cooked_beef": "textures/items/beef_cooked",
+  "minecraft:bucket": "textures/items/bucket_empty",
+  "minecraft:iron_ingot": "textures/items/iron_ingot",
+  "minecraft:gold_ingot": "textures/items/gold_ingot",
+  "minecraft:diamond_pickaxe": "textures/items/diamond_pickaxe",
+  "minecraft:shears": "textures/items/shears",
+  "minecraft:string": "textures/items/string",
+  "minecraft:feather": "textures/items/feather",
+  "minecraft:gunpowder": "textures/items/gunpowder",
+  "minecraft:bone": "textures/items/bone",
+  "minecraft:rotten_flesh": "textures/items/rotten_flesh",
+  "minecraft:spider_eye": "textures/items/spider_eye",
+  "minecraft:sand": "textures/blocks/sand",
+  "minecraft:gravel": "textures/blocks/gravel",
+  "minecraft:water_bucket": "textures/items/bucket_water",
+  "minecraft:lava_bucket": "textures/items/bucket_lava",
+  "minecraft:flint_and_steel": "textures/items/flint_and_steel",
+  "minecraft:clock": "textures/items/clock_item",
+  "minecraft:elytra": "textures/items/elytra",
+  "minecraft:totem_of_undying": "textures/items/totem",
+  "minecraft:nether_star": "textures/items/nether_star",
+  "minecraft:ender_eye": "textures/items/ender_eye",
+  "minecraft:experience_bottle": "textures/items/experience_bottle",
+  "minecraft:oak_sapling": "textures/blocks/sapling_oak",
+  "minecraft:wheat": "textures/items/wheat",
+  "minecraft:wheat_seeds": "textures/items/seeds_wheat",
+};
+
+export const VANILLA_ICONS: Record<string, string> = { ...COMMON_VANILLA_ICONS, ...GENERATED_VANILLA_ICONS };
+
+export function foregroundTexture(icon: string): string {
+  if (icon.includes(":")) return VANILLA_ICONS[icon] ?? `textures/items/${icon.slice(icon.indexOf(":") + 1)}`;
+  return LOGICAL_VANILLA[icon] ?? `textures/tzgq/${icon}_${ACTIVE}`;
+}
+
+export const PROTOTYPE_SHAPES = ["normal", "milestone"] as const;
+export const PROTOTYPE_ICONS = ["book", "wood", "sword", "fire", "portal"] as const;
+
+export function prototypeSkin(extraIcons: Iterable<string> = []) {
+  return {
+    shapes: new Set<string>(PROTOTYPE_SHAPES),
+    icons: new Set<string>([...PROTOTYPE_ICONS, ...extraIcons]),
+    vanilla: new Set(Object.keys(VANILLA_ICONS)),
+  };
+}

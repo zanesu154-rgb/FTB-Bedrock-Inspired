@@ -1,0 +1,58 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Graph Quests BP",
+    "description": "Configurable quest campaigns for Minecraft Bedrock",
+    "uuid": "7a7c435a-8c55-4b99-b169-09cd28ea699e",
+    "version": [
+      1,
+      0,
+      3
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "f3b2f822-074e-4a74-8be3-5343e39d1bcd",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "d22e30ab-408b-45c0-b843-7ef40ea4c2f6",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "b1c0cd84-0095-4d42-9cd9-d735187753bc",
+      "version": [
+        1,
+        0,
+        3
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.4.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.0.0"
+    }
+  ]
+}
