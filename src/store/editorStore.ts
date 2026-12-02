@@ -9,6 +9,7 @@ import { loadSampleConfig, sampleLang } from "../schema/sample";
 import type { Quest, QuestConfig } from "../schema/quest";
 import { db, type ProjectRow } from "./db";
 import { shouldShowImportGuide } from "./guide";
+import { publicUrl } from "../publicUrl";
 import {
   duplicateProject,
   lockAfterExport,
@@ -70,6 +71,8 @@ type EditorState = {
   deleteSelection: () => void;
   setLang: (locale: "en_US" | "zh_CN", key: string, value: string) => void;
   setSkin: (skinId: "prototype" | "adrift") => void;
+  setName: (name: string) => void;
+  setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
   unlockModes: () => void;
   addChapter: () => void;
@@ -370,6 +373,22 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ skinId });
       scheduleProject();
     },
+    setName(name) {
+      const projectId = get().projectId;
+      set({
+        name,
+        projects: get().projects.map((project) => project.id === projectId ? { ...project, name } : project),
+      });
+      scheduleProject();
+    },
+    setChapterIcon(chapterId, icon) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+        ...campaign,
+        chapters: campaign.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, icon } : chapter),
+      }));
+      commit(config, state.lang);
+    },
     setProgress(mode) {
       const state = get();
       const result = trySetProgressMode(modeOf(state), state.campaignId, mode);
@@ -490,7 +509,7 @@ async function openEditor() {
   const boot = useEditor.getState();
   let publicAssets = false;
   try {
-    const response = await fetch("/assets/quests/uncollected.png", { method: "HEAD" });
+    const response = await fetch(publicUrl("assets/quests/uncollected.png"), { method: "HEAD" });
     publicAssets = response.ok && (response.headers.get("content-type") ?? "").startsWith("image/");
   } catch {
     publicAssets = false;

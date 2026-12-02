@@ -9,6 +9,7 @@ import { questDepMode, questShape, type Condition, type Quest } from "./schema/q
 import { LOGICAL_VANILLA, VANILLA_ICONS, prototypeSkin } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
+import { publicUrl } from "./publicUrl";
 
 const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
   { id: "derived", label: "按依赖" },
@@ -54,10 +55,10 @@ function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
   if (corrupt) return <Corrupt />;
   return (
-    <div className="flex h-full flex-col">
+    <div className="shell">
       <TopBar />
       {guide ? <ImportGuide /> : (
-        <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_22rem]">
+        <div className="workspace">
           <Tree />
           <Center />
           <Aside />
@@ -79,20 +80,20 @@ function TopBar() {
   const redo = useEditor((state) => state.redo);
   const [exporting, setExporting] = useState(false);
   return (
-    <header className="flex items-center gap-2 border-b border-stone-700 bg-stone-950 px-3 py-2">
-      <strong className="text-sm tracking-wide">TZGQ</strong>
-      <select className="rounded bg-stone-800 px-2 py-1" value={projectId ?? ""} onChange={(event) => void selectProject(event.target.value)}>
+    <header className="topbar">
+      <strong className="wordmark">TZGQ</strong>
+      <select value={projectId ?? ""} onChange={(event) => void selectProject(event.target.value)}>
         {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
       </select>
-      <span className="text-stone-400">{name}</span>
-      <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={() => void createProject()}>新建</button>
-      <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={() => void duplicate()}>复制</button>
-      <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={() => { if (confirm("删除这个项目？此操作不能撤销。")) void removeProject(); }}>删除</button>
-      <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={undo}>撤销</button>
-      <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={redo}>重做</button>
-      <span className="flex-1" />
+      <span style={{ color: "var(--muted)" }}>{name}</span>
+      <button className="ghost" onClick={() => void createProject()}>新建</button>
+      <button className="ghost" onClick={() => void duplicate()}>复制</button>
+      <button className="ghost" onClick={() => { if (confirm("删除这个项目？此操作不能撤销。")) void removeProject(); }}>删除</button>
+      <button className="ghost" onClick={undo}>撤销</button>
+      <button className="ghost" onClick={redo}>重做</button>
+      <span style={{ flex: 1 }} />
       <Backup />
-      <button className="rounded bg-amber-700 px-3 py-1 text-amber-50" onClick={() => setExporting(true)}>导出附加包</button>
+      <button className="primary" onClick={() => setExporting(true)}>导出附加包</button>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </header>
   );
@@ -107,17 +108,17 @@ function Center() {
   const issues = useIssues();
   const marked = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === pageId);
   return (
-    <main className="flex min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-stone-800 px-3 py-1 text-sm">
-        <button className={display === "graph" ? "text-amber-300" : "text-stone-400"} onClick={() => setDisplay("graph")}>画布</button>
-        <button className={display === "list" ? "text-amber-300" : "text-stone-400"} onClick={() => setDisplay("list")}>列表</button>
-        <span className="mx-2 text-stone-600">|</span>
+    <main className="canvas-col">
+      <div className="canvas-tools">
+        <button className={display === "graph" ? "on" : ""} onClick={() => setDisplay("graph")}>画布</button>
+        <button className={display === "list" ? "on" : ""} onClick={() => setDisplay("list")}>列表</button>
+        <span>|</span>
         {PREVIEW.map((item) => (
-          <button key={item.id} className={preview === item.id ? "text-amber-300" : "text-stone-400"} onClick={() => setPreview(item.id)}>{item.label}</button>
+          <button key={item.id} className={preview === item.id ? "on" : ""} onClick={() => setPreview(item.id)}>{item.label}</button>
         ))}
-        {marked && <span className="ml-auto rounded bg-amber-900 px-2 text-amber-100">本页超限</span>}
+        {marked && <span style={{ marginLeft: "auto", color: "var(--accent)" }}>本页超限</span>}
       </div>
-      <div className="min-h-0 flex-1">{display === "graph" ? <GraphCanvas /> : <ListPreview />}</div>
+      <div style={{ minHeight: 0, flex: 1 }}>{display === "graph" ? <GraphCanvas /> : <ListPreview />}</div>
     </main>
   );
 }
@@ -164,10 +165,12 @@ function Tree() {
   const issues = useIssues();
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   return (
-    <aside className="overflow-auto border-r border-stone-800 p-3 text-sm">
-      <div className="mb-2 flex gap-2">
-        <button className="rounded bg-stone-800 px-2 py-1" onClick={addChapter}>加章节</button>
-        <button className="rounded bg-stone-800 px-2 py-1" onClick={addPage}>加页面</button>
+    <aside className="pack-col">
+      <p className="pack-label">资源包</p>
+      <div className="mb-3 text-sm">{useEditor((state) => state.name)}</div>
+      <div className="mb-3 flex gap-2">
+        <button className="ghost" onClick={addChapter}>加章节</button>
+        <button className="ghost" onClick={addPage}>加页面</button>
       </div>
       {config.campaigns.map((entry) => (
         <div key={entry.id} className="mb-3">
@@ -187,7 +190,7 @@ function Tree() {
                 const hot = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === page.id);
                 const active = entry.id === campaignId && chapter.id === chapterId && page.id === pageId;
                 return (
-                  <button key={page.id} className={`block w-full rounded px-2 py-1 text-left ${active ? "bg-stone-700" : "hover:bg-stone-800"}`} onClick={() => openPage(entry.id, chapter.id, page.id)}>
+                  <button key={page.id} className={`page-btn ${active ? "active" : ""}`} onClick={() => openPage(entry.id, chapter.id, page.id)}>
                     {page.id} {hot && <span className="text-amber-400">超限</span>}
                   </button>
                 );
@@ -206,14 +209,14 @@ function Aside() {
   const issues = useIssues();
   const errors = issues.filter((issue) => issue.severity === "error").length;
   return (
-    <aside className="flex min-h-0 flex-col border-l border-stone-800">
-      <div className="flex gap-2 border-b border-stone-800 px-2 py-1 text-sm">
-        <button onClick={() => setTab("quest")}>属性</button>
-        <button onClick={() => setTab("issues")}>校验 {errors ? `(${errors})` : ""}</button>
-        <button onClick={() => setTab("lang")}>语言</button>
-        <button onClick={() => setTab("skin")}>皮肤</button>
+    <aside className="prop-col">
+      <div className="prop-tabs">
+        <button className={tab === "quest" ? "on" : ""} onClick={() => setTab("quest")}>属性</button>
+        <button className={tab === "issues" ? "on" : ""} onClick={() => setTab("issues")}>校验 {errors ? `(${errors})` : ""}</button>
+        <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}>语言</button>
+        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>皮肤</button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-3 text-sm">
+      <div className="prop">
         {tab === "quest" && <Inspector />}
         {tab === "issues" && <Issues issues={issues} />}
         {tab === "lang" && <LangEditor />}
@@ -232,22 +235,46 @@ function Inspector() {
   const progressModeLocked = useEditor((state) => state.progressModeLocked);
   const [unlocking, setUnlocking] = useState(false);
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
+  const chapterId = useEditor((state) => state.chapterId);
+  const lang = useEditor((state) => state.lang);
+  const setLang = useEditor((state) => state.setLang);
+  const setName = useEditor((state) => state.setName);
+  const setChapterIcon = useEditor((state) => state.setChapterIcon);
+  const name = useEditor((state) => state.name);
   const quest = selection?.kind === "quest" ? campaign?.quests.find((entry) => entry.id === selection.id) : undefined;
-  if (!campaign) return null;
+  const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
+  if (!campaign || !chapter) return null;
   return (
-    <div className="space-y-3">
-      <label className="block">进度模式
-        <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={campaign.progressMode} onChange={(event) => {
-          const message = setProgress(event.target.value as "solo" | "team");
-          if (message) alert(message);
-        }}>
-          <option value="solo">单人</option>
-          <option value="team">队伍</option>
-        </select>
+    <div>
+      <p className="pack-label">资源包</p>
+      <Field label="名称" value={name} onCommit={setName} />
+      <Field label="说明" value={lang.en_US[campaign.titleKey] ?? ""} onCommit={(value) => setLang("en_US", campaign.titleKey, value)} />
+      <label className="field">图标
+        <span className="icon-row">
+          <img className="icon-swatch" alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/${chapter.icon}_active.png`)} />
+          <input list="icon-options" defaultValue={chapter.icon} key={chapter.icon} onBlur={(event) => setChapterIcon(chapter.id, event.target.value)} />
+        </span>
       </label>
-      {progressModeLocked && <button className="text-amber-300" onClick={() => setUnlocking(true)}>解锁进度模式</button>}
+      <IconOptions />
+      <div className="tech">
+        <p className="pack-label">技术</p>
+        <label className="field">系列 ID
+          <input readOnly value={campaign.id} />
+        </label>
+        <label className="field">进度模式
+          <select value={campaign.progressMode} onChange={(event) => {
+            const message = setProgress(event.target.value as "solo" | "team");
+            if (message) alert(message);
+          }}>
+            <option value="solo">单人</option>
+            <option value="team">队伍</option>
+          </select>
+        </label>
+        <p className="pack-label">页面 {chapter.id} / schema 1</p>
+      </div>
+      {progressModeLocked && <button className="ghost" onClick={() => setUnlocking(true)}>解锁进度模式</button>}
       {unlocking && <Unlock onClose={() => setUnlocking(false)} />}
-      {quest ? <QuestForm quest={quest} campaignId={campaignId} quests={campaign.quests} onChange={(patch) => updateQuest(quest.id, patch)} /> : <p className="text-stone-500">选中一个节点后编辑条件、奖励和图标。选中连线后可删除。</p>}
+      {quest ? <QuestForm quest={quest} campaignId={campaignId} quests={campaign.quests} onChange={(patch) => updateQuest(quest.id, patch)} /> : <p style={{ color: "var(--muted)" }}>选中一个节点后编辑条件、奖励和坐标。选中连线后可删除。</p>}
     </div>
   );
 }
@@ -257,7 +284,11 @@ function QuestForm({ quest, quests, campaignId, onChange }: { quest: Quest; ques
   const setLang = useEditor((state) => state.setLang);
   return (
     <div className="space-y-2">
+      <div className="tech">
+        <p className="pack-label">节点</p>
       <Field label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
+      <Field label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
+      <Field label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       <Field label="标题" value={lang.en_US[quest.titleKey] ?? ""} onCommit={(value) => setLang("en_US", quest.titleKey, value)} />
       <Field label="说明" value={lang.en_US[quest.descriptionKey] ?? ""} onCommit={(value) => setLang("en_US", quest.descriptionKey, value)} />
       <label className="block">图标
@@ -293,8 +324,9 @@ function QuestForm({ quest, quests, campaignId, onChange }: { quest: Quest; ques
       </div>
       <Conditions quest={quest} onChange={onChange} />
       <Rewards quest={quest} onChange={onChange} />
-      <p className="text-xs text-stone-500">键 {quest.titleKey}</p>
-      <p className="text-xs text-stone-500">系列 {campaignId}</p>
+      <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
+      <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p>
+      </div>
     </div>
   );
 }
@@ -547,8 +579,8 @@ function Backup() {
 
 function Field({ label, value, onCommit }: { label: string; value: string; onCommit: (value: string) => void }) {
   return (
-    <label className="block">{label}
-      <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
+    <label className="field">{label}
+      <input defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
     </label>
   );
 }
@@ -613,10 +645,10 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
 }
 
 async function loadTemplate() {
-  const list = await fetch("/template/manifest.json").then((response) => response.json()) as string[];
+  const list = await fetch(publicUrl("template/manifest.json")).then((response) => response.json()) as string[];
   const map = new Map<string, Uint8Array>();
   for (const file of list) {
-    const response = await fetch(`/template/${file}`);
+    const response = await fetch(publicUrl(`template/${file}`));
     map.set(file, new Uint8Array(await response.arrayBuffer()));
   }
   return map;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type WheelEvent } from "react";
-import { FRAME_PREFIX, type QuestState } from "../export/contract";
+import { ACTIVE, FRAME_PREFIX, type QuestState } from "../export/contract";
+import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
 import { useEditor, polylineFor, currentEdges } from "../store/editorStore";
 import { questShape } from "../schema/quest";
@@ -78,10 +79,16 @@ export function GraphCanvas() {
   };
 
   return (
+    <div className="grid h-full place-items-center overflow-auto p-8">
+    <div className="page-frame">
+      <div className="page-frame-bar">
+        <span>{page.id}</span>
+        <span>{page.width}×{page.height}</span>
+      </div>
     <div
       ref={viewport}
-      className="relative h-full overflow-hidden bg-stone-900"
-      style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
+      className="page-stage"
+      style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none", width: page.width * zoom + 48, height: page.height * zoom + 48 }}
       onWheel={onWheel}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
@@ -202,9 +209,9 @@ export function GraphCanvas() {
                 }}
               >
                 <image href={frameUrl(skinId, questShape(quest), state)} width="34" height="34" />
-                <image href={`/template/Quests_RP/textures/tzgq/${quest.icon}_active.png`} x="7" y="7" width="20" height="20" />
-                {state === "claimable" && <image href="/template/Quests_RP/textures/tzgq/start_badge_claimable.png" x="24" y="0" width="10" height="10" />}
-                {state === "complete" && <image href="/template/Quests_RP/textures/tzgq/start_badge_complete.png" x="24" y="0" width="10" height="10" />}
+                <image href={publicUrl(`template/Quests_RP/textures/tzgq/${quest.icon}_${ACTIVE}.png`)} x="7" y="7" width="20" height="20" />
+                {state === "claimable" && <image href={publicUrl("template/Quests_RP/textures/tzgq/start_badge_claimable.png")} x="24" y="0" width="10" height="10" />}
+                {state === "complete" && <image href={publicUrl("template/Quests_RP/textures/tzgq/start_badge_complete.png")} x="24" y="0" width="10" height="10" />}
                 {selected && <rect width="34" height="34" fill="none" stroke="#f5f5f4" strokeWidth="1" />}
                 <circle data-port="1" cx="34" cy="17" r="3" fill="#e7e5e4" />
               </g>
@@ -213,11 +220,13 @@ export function GraphCanvas() {
         </svg>
       </div>
     </div>
+    </div>
+    </div>
   );
 }
 
 function frameUrl(skinId: string, shape: string, state: string) {
-  if (skinId === "prototype") return `/template/Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`;
+  if (skinId === "prototype") return publicUrl(`template/Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`);
   const mapped = state === "claimable" || state === "active" ? "uncomplete" : state === "complete" ? "complete" : "locked";
-  return `/assets/quests/background_${mapped}_${shape}.png`;
+  return publicUrl(`assets/quests/background_${mapped}_${shape}.png`);
 }
