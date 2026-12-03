@@ -8,6 +8,8 @@ npm test
 npm run dev
 ```
 
+响应式布局可以用 `npm run build` 后执行 `npm run test:browser` 验证。测试默认使用 `/usr/bin/chromium`，也可用 `CHROMIUM_PATH` 指定 Chromium 路径。
+
 GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/FTB-Bedrock-Inspired/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
 
 ## 素材

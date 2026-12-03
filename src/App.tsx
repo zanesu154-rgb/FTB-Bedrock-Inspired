@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { GraphCanvas } from "./editor/GraphCanvas";
 import { nodeVisual } from "./editor/preview";
@@ -27,6 +28,7 @@ export function App() {
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector(".modal-root[open]")) return;
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement;
       const store = useEditor.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
@@ -52,18 +54,65 @@ export function App() {
   return <Shell />;
 }
 
+type Panel = "tree" | "details";
+type DetailsTab = "quest" | "issues" | "lang" | "skin";
+
 function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
+  const selection = useEditor((state) => state.selection);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [tab, setTab] = useState<DetailsTab>("quest");
+  useEffect(() => {
+    if (selection?.kind === "quest" && window.matchMedia("(max-width: 900px)").matches) {
+      setTab("quest");
+      setPanel("details");
+    }
+  }, [selection]);
   if (corrupt) return <Corrupt />;
+  const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
     <div className="shell">
       <TopBar />
+      <nav className="mobile-panel-tabs" aria-label="编辑面板">
+        <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>项目 / 章节</button>
+        <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}>属性 / 校验</button>
+      </nav>
       <div className="workspace">
-        <Tree />
+        <BottomPanel id="tree-panel" title="项目 / 章节" open={panel === "tree"} onClose={() => setPanel(null)}>
+          <Tree onNavigate={() => setPanel(null)} />
+        </BottomPanel>
         <Center />
-        <Aside />
+        <BottomPanel id="details-panel" title="编辑面板" open={panel === "details"} onClose={() => setPanel(null)}>
+          <Aside tab={tab} setTab={setTab} />
+        </BottomPanel>
       </div>
     </div>
+  );
+}
+
+function BottomPanel({ id, title, open, onClose, children }: {
+  id: string; title: string; open: boolean; onClose: () => void; children: ReactNode;
+}) {
+  const swipeStart = useRef<number | null>(null);
+  return (
+    <section id={id} className="bottom-panel" data-open={open} aria-label={title}>
+      <div className="bottom-panel-header"
+        onPointerDown={(event) => {
+          if (event.pointerType !== "touch" || (event.target as Element).closest("button")) return;
+          swipeStart.current = event.clientY;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={(event) => {
+          if (swipeStart.current !== null && event.clientY - swipeStart.current > 48) onClose();
+          swipeStart.current = null;
+        }}
+        onPointerCancel={() => { swipeStart.current = null; }}
+      >
+        <span>{title}</span>
+        <button className="ghost" onClick={onClose}>收起</button>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -78,22 +127,35 @@ function TopBar() {
   const undo = useEditor((state) => state.undo);
   const redo = useEditor((state) => state.redo);
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [more, setMore] = useState(false);
   return (
     <header className="topbar">
       <strong className="wordmark">TZGQ</strong>
-      <select value={projectId ?? ""} onChange={(event) => void selectProject(event.target.value)}>
-        {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-      </select>
-      <span style={{ color: "var(--muted)" }}>{name}</span>
-      <button className="ghost" onClick={() => void createProject()}>新建</button>
-      <button className="ghost" onClick={() => void duplicate()}>复制</button>
-      <button className="ghost" onClick={() => { if (confirm("删除这个项目？此操作不能撤销。")) void removeProject(); }}>删除</button>
-      <button className="ghost" onClick={undo}>撤销</button>
-      <button className="ghost" onClick={redo}>重做</button>
-      <span style={{ flex: 1 }} />
-      <Backup />
-      <button className="primary" onClick={() => setExporting(true)}>导出附加包</button>
+      <button className="mobile-more" aria-expanded={more} aria-controls="project-tools" onClick={() => setMore(!more)}>更多</button>
+      <div id="project-tools" className="project-tools" data-open={more}>
+        <select aria-label="项目" value={projectId ?? ""} onChange={(event) => { setMore(false); void selectProject(event.target.value); }}>
+          {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select>
+        <span className="project-name">{name}</span>
+        <button className="ghost" onClick={() => { setMore(false); void createProject(); }}>新建</button>
+        <button className="ghost" onClick={() => { setMore(false); void duplicate(); }}>复制</button>
+        <button className="ghost" onClick={() => setDeleting(true)}>删除</button>
+        <Backup />
+      </div>
+      <div className="topbar-actions">
+        <button className="ghost" onClick={undo}>撤销</button>
+        <button className="ghost" onClick={redo}>重做</button>
+        <button className="primary" onClick={() => { setMore(false); setExporting(true); }}>导出附加包</button>
+      </div>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {deleting && <Modal title="删除项目" onClose={() => setDeleting(false)} onSubmit={() => {
+        setDeleting(false);
+        setMore(false);
+        void removeProject();
+      }} footer={<button className="modal-action">删除</button>}>
+        <p>确定删除这个项目？此操作不能撤销。</p>
+      </Modal>}
     </header>
   );
 }
@@ -117,7 +179,7 @@ function Center() {
         ))}
         {marked && <span style={{ marginLeft: "auto", color: "var(--accent)" }}>本页超限</span>}
       </div>
-      <div style={{ minHeight: 0, flex: 1 }}>{display === "graph" ? <QuestBook /> : <ListPreview />}</div>
+      <div className="canvas-content">{display === "graph" ? <QuestBook /> : <ListPreview />}</div>
     </main>
   );
 }
@@ -156,13 +218,20 @@ function QuestBook() {
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
+  const pageId = useEditor((state) => state.pageId);
   const lang = useEditor((state) => state.lang);
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
+  const page = chapter?.pages.find((entry) => entry.id === pageId);
   const title = chapter ? lang.en_US[chapter.titleKey] || chapter.id : "";
   const frame = publicUrl("skin/quests/main_view_background.png");
   return (
-    <div className="quest-book" style={{ borderImageSource: `url("${frame}")` }}>
+    <div
+      className="quest-book"
+      data-page-width={page?.width}
+      data-page-height={page?.height}
+      style={{ borderImageSource: `url("${frame}")`, "--page-ratio": page ? `${page.width} / ${page.height}` : undefined } as CSSProperties}
+    >
       <div className="quest-book-heading quest-map-title">
         <span>{title}</span>
         <img alt="" src={publicUrl("skin/quests/close_panel.png")} width={14} height={14} />
@@ -174,7 +243,7 @@ function QuestBook() {
   );
 }
 
-function Tree() {
+function Tree({ onNavigate }: { onNavigate: () => void }) {
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
@@ -219,7 +288,7 @@ function Tree() {
                 const hot = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === page.id);
                 const active = entry.id === campaignId && chapter.id === chapterId && page.id === pageId;
                 return (
-                  <button key={page.id} className={`page-btn ${active ? "active" : ""}`} onClick={() => openPage(entry.id, chapter.id, page.id)}>
+                  <button key={page.id} className={`page-btn ${active ? "active" : ""}`} onClick={() => { openPage(entry.id, chapter.id, page.id); onNavigate(); }}>
                     {page.id} {hot && <span className="text-amber-400">超限</span>}
                   </button>
                 );
@@ -235,8 +304,14 @@ function Tree() {
   );
 }
 
-function Aside() {
-  const [tab, setTab] = useState<"quest" | "issues" | "lang" | "skin">("quest");
+function Aside({ tab, setTab }: { tab: DetailsTab; setTab: (tab: DetailsTab) => void }) {
+  const prop = useRef<HTMLDivElement>(null);
+  const selectedQuest = useEditor((state) => state.selection?.kind === "quest" ? state.selection.id : null);
+  useEffect(() => {
+    if (tab === "quest" && selectedQuest && window.matchMedia("(max-width: 900px)").matches) {
+      prop.current?.scrollTo({ top: 0 });
+    }
+  }, [tab, selectedQuest]);
   const issues = useIssues();
   const errors = issues.filter((issue) => issue.severity === "error").length;
   return (
@@ -247,7 +322,7 @@ function Aside() {
         <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}>语言</button>
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>皮肤</button>
       </div>
-      <div className="prop">
+      <div className="prop" ref={prop}>
         {tab === "quest" && <Inspector />}
         {tab === "issues" && <Issues issues={issues} />}
         {tab === "lang" && <LangEditor />}
@@ -265,6 +340,7 @@ function Inspector() {
   const setProgress = useEditor((state) => state.setProgress);
   const progressModeLocked = useEditor((state) => state.progressModeLocked);
   const [unlocking, setUnlocking] = useState(false);
+  const [progressMessage, setProgressMessage] = useState<string | null>(null);
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const chapterId = useEditor((state) => state.chapterId);
   const lang = useEditor((state) => state.lang);
@@ -277,7 +353,7 @@ function Inspector() {
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
   if (!campaign || !chapter) return null;
   return (
-    <div>
+    <div className="inspector-content">
       <p className="pack-label">章节</p>
       <Field label="标题" value={lang.en_US[chapter.titleKey] ?? ""} onCommit={(value) => setLang("en_US", chapter.titleKey, value)} />
       <Field label="名称" value={name} onCommit={setName} />
@@ -295,18 +371,18 @@ function Inspector() {
         </label>
         <label className="field">进度模式
           <select value={campaign.progressMode} onChange={(event) => {
-            const message = setProgress(event.target.value as "solo" | "team");
-            if (message) alert(message);
+            setProgressMessage(setProgress(event.target.value as "solo" | "team"));
           }}>
             <option value="solo">单人</option>
             <option value="team">队伍</option>
           </select>
         </label>
+        {progressMessage && <p role="alert">{progressMessage}</p>}
         <p className="pack-label">页面 {chapter.id} / schema 1</p>
       </div>
       {progressModeLocked && <button className="ghost" onClick={() => setUnlocking(true)}>解锁进度模式</button>}
       {unlocking && <Unlock onClose={() => setUnlocking(false)} />}
-      {quest ? <QuestForm quest={quest} campaignId={campaignId} quests={campaign.quests} onChange={(patch) => updateQuest(quest.id, patch)} /> : <p style={{ color: "var(--muted)" }}>选中一个节点后编辑条件、奖励和坐标。选中连线后可删除。</p>}
+      {quest ? <div className="inspector-quest"><QuestForm quest={quest} campaignId={campaignId} quests={campaign.quests} onChange={(patch) => updateQuest(quest.id, patch)} /></div> : <p style={{ color: "var(--muted)" }}>选中一个节点后编辑条件、奖励和坐标。选中连线后可删除。</p>}
     </div>
   );
 }
@@ -474,6 +550,10 @@ function SkinPanel() {
   const skinId = useEditor((state) => state.skinId);
   const setSkin = useEditor((state) => state.setSkin);
   const importBlobs = useEditor((state) => state.importBlobs);
+  const [upload, setUpload] = useState<File | null>(null);
+  const [iconId, setIconId] = useState("custom_icon");
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   return (
     <div className="space-y-3">
       <label className="block">皮肤
@@ -491,19 +571,36 @@ function SkinPanel() {
           <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
         </label>
       </div>
-      <input type="file" accept="image/png" onChange={async (event) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        const logicalId = prompt("逻辑图标 ID", "custom_icon");
-        if (!logicalId) return;
-        if (!isUploadIconId(logicalId)) {
-          alert("请输入 1–32 位小写字母、数字或下划线，且避开系统贴图前缀。");
-          return;
-        }
-        await importBlobs([{ logicalId, blob: file }]);
-        const selected = useEditor.getState().selection;
-        if (selected?.kind === "quest") useEditor.getState().updateQuest(selected.id, { icon: logicalId });
+      <input aria-label="上传 PNG 图标" type="file" accept="image/png" onChange={(event) => {
+        setUpload(event.target.files?.[0] ?? null);
+        event.target.value = "";
+        setIconId("custom_icon");
+        setUploadError("");
       }} />
+      {upload && <Modal title="上传图标" onClose={() => setUpload(null)} busy={uploadBusy}
+        onSubmit={async () => {
+          if (!isUploadIconId(iconId)) return;
+          setUploadBusy(true);
+          setUploadError("");
+          try {
+            await importBlobs([{ logicalId: iconId, blob: upload }]);
+            const selected = useEditor.getState().selection;
+            if (selected?.kind === "quest") useEditor.getState().updateQuest(selected.id, { icon: iconId });
+            setUpload(null);
+          } catch (error) {
+            setUploadError(errorMessage(error));
+          } finally {
+            setUploadBusy(false);
+          }
+        }}
+        footer={<button className="modal-action" disabled={uploadBusy || !isUploadIconId(iconId)}>上传</button>}
+      >
+        <label className="field">逻辑图标 ID
+          <input value={iconId} onChange={(event) => setIconId(event.target.value)} />
+        </label>
+        {!isUploadIconId(iconId) && <p>请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。</p>}
+        {uploadError && <p role="alert">{uploadError}</p>}
+      </Modal>}
     </div>
   );
 }
@@ -530,30 +627,23 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
-    <div className="fixed inset-0 grid place-items-center bg-black/60 p-4">
-      <form className="max-h-[80vh] w-[32rem] overflow-auto rounded bg-stone-900 p-4" onSubmit={(event) => {
-        event.preventDefault();
-        void runExport(name, version, confirmOver, setMessage, setBusy, onClose);
-      }}>
-        <h2 className="mb-3 text-lg">导出 .mcaddon</h2>
-        <label className="mb-2 block">包名 <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="mb-2 block">版本 <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
-        {over.length > 0 && (
-          <div className="mb-3 rounded border border-amber-700 p-2">
-            <p className="mb-2">超限页面：</p>
-            <ul className="mb-2 list-disc pl-4">{over.map((issue) => <li key={issue.message}>{issue.loc?.chapterId}/{issue.loc?.pageId}：{issue.message}</li>)}</ul>
-            <label className="flex gap-2"><input type="checkbox" checked={confirmOver} onChange={(event) => setConfirmOver(event.target.checked)} />我知道超限，仍然导出</label>
-          </div>
-        )}
-        <p className="mb-3 text-stone-400">将忽略 {warnings.length} 条警告。</p>
-        {issues.some((issue) => issue.severity === "error") && <ul className="mb-3 text-red-300">{issues.filter((issue) => issue.severity === "error").map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>}
-        {message && <p className="mb-3 whitespace-pre-wrap text-red-300">{message}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" disabled={busy} onClick={onClose}>取消</button>
-          <button className="rounded bg-amber-700 px-3 py-1 disabled:opacity-40" disabled={!gate.ok || busy}>{busy ? "打包中…" : "下载"}</button>
+    <Modal title="导出 .mcaddon" onClose={onClose} busy={busy}
+      onSubmit={() => { if (gate.ok) void runExport(name, version, confirmOver, setMessage, setBusy, onClose); }}
+      footer={<button className="modal-action" disabled={!gate.ok || busy}>{busy ? "打包中…" : "下载"}</button>}
+    >
+      <label className="mb-2 block">包名 <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label className="mb-2 block">版本 <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
+      {over.length > 0 && (
+        <div className="mb-3 rounded border border-amber-700 p-2">
+          <p className="mb-2">超限页面：</p>
+          <ul className="mb-2 list-disc pl-4">{over.map((issue) => <li key={issue.message}>{issue.loc?.chapterId}/{issue.loc?.pageId}：{issue.message}</li>)}</ul>
+          <label className="modal-check"><input type="checkbox" checked={confirmOver} onChange={(event) => setConfirmOver(event.target.checked)} />我知道超限，仍然导出</label>
         </div>
-      </form>
-    </div>
+      )}
+      <p className="mb-3 text-stone-400">将忽略 {warnings.length} 条警告。</p>
+      {issues.some((issue) => issue.severity === "error") && <ul className="mb-3 text-red-300">{issues.filter((issue) => issue.severity === "error").map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>}
+      {message && <p className="mb-3 whitespace-pre-wrap text-red-300">{message}</p>}
+    </Modal>
   );
 }
 
@@ -561,16 +651,13 @@ function Unlock({ onClose }: { onClose: () => void }) {
   const [armed, setArmed] = useState(false);
   const unlockModes = useEditor((state) => state.unlockModes);
   return (
-    <div className="fixed inset-0 grid place-items-center bg-black/60 p-4">
-      <div className="w-[28rem] rounded bg-stone-900 p-4">
-        <p className="mb-3">{UNLOCK_WARNING}</p>
-        <label className="mb-3 flex gap-2"><input type="checkbox" checked={armed} onChange={(event) => setArmed(event.target.checked)} />我已阅读，确认解锁</label>
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose}>取消</button>
-          <button className="rounded bg-amber-700 px-3 py-1 disabled:opacity-40" disabled={!armed} onClick={() => { unlockModes(); onClose(); }}>仍然解锁</button>
-        </div>
-      </div>
-    </div>
+    <Modal title="解锁进度模式" onClose={onClose}
+      onSubmit={() => { if (armed) { unlockModes(); onClose(); } }}
+      footer={<button className="modal-action" disabled={!armed}>仍然解锁</button>}
+    >
+      <p className="mb-3">{UNLOCK_WARNING}</p>
+      <label className="modal-check"><input type="checkbox" checked={armed} onChange={(event) => setArmed(event.target.checked)} />我已阅读，确认解锁</label>
+    </Modal>
   );
 }
 
@@ -590,10 +677,12 @@ function Backup() {
   const restoreProject = useEditor((state) => state.restoreProject);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
 
   return (
     <>
-      <button className="ghost" disabled={busy} onClick={async () => {
+      <button className="ghost backup-start" disabled={busy} onClick={async () => {
         setBusy(true);
         setMessage("");
         try {
@@ -605,24 +694,33 @@ function Backup() {
           setBusy(false);
         }
       }}>备份 JSON</button>
-      <label className="ghost">导入备份
-        <input className="hidden" type="file" accept=".json,application/json" disabled={busy} onChange={async (event) => {
-          const input = event.currentTarget;
-          const file = input.files?.[0];
-          input.value = "";
+      <button className="ghost backup-import" disabled={busy} onClick={() => {
+        setMessage("");
+        setFile(null);
+        setImporting(true);
+      }}>导入备份</button>
+      {importing && <Modal title="导入备份" onClose={() => { setImporting(false); setMessage(""); }} busy={busy}
+        onSubmit={async () => {
           if (!file) return;
           setBusy(true);
           setMessage("");
           try {
             await restoreProject(await file.text());
+            setImporting(false);
           } catch (error) {
             setMessage(`导入失败，原备份已保留：${errorMessage(error)}`);
           } finally {
             setBusy(false);
           }
-        }} />
-      </label>
-      {message && <span role="alert" title={message}>{message}</span>}
+        }}
+        footer={<button className="modal-action" disabled={!file || busy}>{busy ? "导入中…" : "导入"}</button>}
+      >
+        <label className="field">备份文件
+          <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        </label>
+        {message && <p role="alert">{message}</p>}
+      </Modal>}
+      {!importing && message && <span role="alert" title={message}>{message}</span>}
     </>
   );
 }

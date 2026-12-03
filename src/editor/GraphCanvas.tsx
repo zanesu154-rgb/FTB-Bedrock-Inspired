@@ -25,7 +25,6 @@ export function GraphCanvas() {
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const viewport = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
   const space = useRef(false);
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point"; id?: string; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
@@ -42,7 +41,9 @@ export function GraphCanvas() {
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      if (event.code === "Space" && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) {
+      if (document.querySelector(".modal-root[open]")) return;
+      const control = event.target instanceof Element && event.target.closest("button, input, textarea, select");
+      if (event.code === "Space" && !control) {
         space.current = true;
         setSpaceDown(true);
         event.preventDefault();
@@ -65,7 +66,10 @@ export function GraphCanvas() {
   useEffect(() => {
     const node = viewport.current;
     if (!node) return;
-    const measure = () => setStage({ w: node.clientWidth, h: node.clientHeight });
+    const measure = () => {
+      const { width, height } = node.getBoundingClientRect();
+      setStage({ w: width, h: height });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -148,8 +152,8 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <svg ref={svgRef} width="100%" height="100%" viewBox={`${camera.viewX} ${camera.viewY} ${camera.viewW} ${camera.viewH}`} preserveAspectRatio="none" className="quest-map-svg">
-          <rect x={camera.viewX} y={camera.viewY} width={camera.viewW} height={camera.viewH} fill="transparent" />
+      <svg width="100%" height="100%" viewBox={`0 0 ${stageW} ${stageH}`} className="quest-map-svg">
+        <g transform={`translate(${camera.originX} ${camera.originY}) scale(${camera.scale})`}>
           {edges.map((edge, index) => {
             const points = polylineFor({ config, campaignId }, edge).map((point, pointIndex, all) => {
               if (draftNode && pointIndex === 0 && edge.from === draftNode.id) return { x: draftNode.x, y: draftNode.y };
@@ -227,7 +231,8 @@ export function GraphCanvas() {
               </g>
             );
           })}
-        </svg>
+        </g>
+      </svg>
     </div>
   );
 }
