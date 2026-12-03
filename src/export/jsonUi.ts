@@ -1,6 +1,6 @@
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { foregroundTexture } from "../skin/vanilla-icons";
-import { CLAIMABLE, COMPLETE, DETAIL_TOKEN, FRAME_PREFIX, LOCKED } from "./contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, DETAIL_TOKEN, FRAME_PREFIX, LOCKED } from "./contract";
 import type { BuiltPage } from "./layout";
 
 const textureBinding = [
@@ -18,9 +18,9 @@ const textureBinding = [
   },
 ];
 
-export function buildJsonUi(pages: BuiltPage[]): { layouts: unknown; serverForm: unknown; uiDefs: unknown } {
+export function buildJsonUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string> = new Set()): { layouts: unknown; serverForm: unknown; uiDefs: unknown } {
   const layouts: Record<string, unknown> = { namespace: "tzgq_ui" };
-  for (const page of pages) layouts[`tzgq_layout_${page.layoutId}`] = pagePanel(page);
+  for (const page of pages) layouts[`tzgq_layout_${page.layoutId}`] = pagePanel(page, uploadedIcons);
   layouts.tzgq_starter_detail = {
     type: "panel",
     size: [246, 194],
@@ -43,7 +43,7 @@ export function buildJsonUi(pages: BuiltPage[]): { layouts: unknown; serverForm:
   return { layouts, serverForm: serverForm(pages, tokens), uiDefs: { ui_defs: ["ui/tzgq/layouts.json"] } };
 }
 
-function pagePanel(page: BuiltPage): unknown {
+function pagePanel(page: BuiltPage, uploadedIcons: ReadonlySet<string>): unknown {
   const controls: Record<string, unknown>[] = [
     { tzgq_background: image("textures/tzgq/start_shell", [0, 0], [page.screen.width, page.screen.height], 0) },
     {
@@ -70,7 +70,7 @@ function pagePanel(page: BuiltPage): unknown {
       },
     });
   });
-  for (const action of page.placed) controls.push({ [`tzgq_action_${action.index}`]: actionControl(action) });
+  for (const action of page.placed) controls.push({ [`tzgq_action_${action.index}`]: actionControl(action, uploadedIcons) });
   return {
     type: "panel",
     size: [page.screen.width, page.screen.height],
@@ -79,7 +79,7 @@ function pagePanel(page: BuiltPage): unknown {
   };
 }
 
-function actionControl(action: BuiltPage["placed"][number]): unknown {
+function actionControl(action: BuiltPage["placed"][number], uploadedIcons: ReadonlySet<string>): unknown {
   const base = {
     type: "panel",
     anchor_from: "top_left",
@@ -115,8 +115,10 @@ function actionControl(action: BuiltPage["placed"][number]): unknown {
         bindings: textureBinding,
       },
     });
+    const icon = action.icon ?? "book";
+    const foreground = uploadedIcons.has(icon) ? `textures/tzgq/${icon}_${ACTIVE}` : foregroundTexture(icon);
     base.controls.push({
-      tzgq_icon: image(foregroundTexture(action.icon ?? "book"), [7, 7], [20, 20], 3),
+      tzgq_icon: image(foreground, [7, 7], [20, 20], 3),
     });
     base.controls.push({
       tzgq_claimable: {

@@ -8,6 +8,9 @@ import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import type { Quest, QuestConfig } from "../schema/quest";
 import { db, type ProjectRow } from "./db";
+import { decodeBackup, encodeBackup } from "./backup";
+import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
+import type { SkinId } from "../skin/frames";
 import { shouldShowImportGuide } from "./guide";
 import {
   duplicateProject,
@@ -30,7 +33,8 @@ type EditorState = {
   name: string;
   config: QuestConfig;
   lang: LangPack;
-  skinId: "prototype" | "adrift";
+  skinId: SkinId;
+  skinOverrides: SkinOverrides;
   identity: ExportIdentity | null;
   progressModeLocked: boolean;
   lockedModes: Record<string, ProgressMode>;
@@ -83,10 +87,13 @@ type EditorState = {
   noteIdentity: (identity: ExportIdentity) => void;
   noteExported: () => void;
   importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>;
+  backupProject: () => Promise<string>;
+  restoreProject: (text: string) => Promise<void>;
+  readUploads: () => Promise<Map<string, Uint8Array>>;
   downloadCorrupt: () => void;
 };
 
-let projectTimer = 0;
+const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let booting: Promise<void> | null = null;
 
 function snapshot(config: QuestConfig, lang: LangPack): string {
@@ -127,6 +134,7 @@ export const useEditor = create<EditorState>((set, get) => {
     config: loadSampleConfig(),
     lang: sampleLang,
     skinId: "prototype",
+    skinOverrides: {},
     identity: null,
     progressModeLocked: false,
     lockedModes: {},
@@ -160,7 +168,7 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const iconUrls = await readIconUrls(id);
+      const iconUrls = await readIconUrls(id, row.skinOverrides ?? {});
       const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
@@ -172,6 +180,7 @@ export const useEditor = create<EditorState>((set, get) => {
         config,
         lang,
         skinId: row.skinId,
+        skinOverrides: row.skinOverrides ?? {},
         identity: row.identity,
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
@@ -183,7 +192,7 @@ export const useEditor = create<EditorState>((set, get) => {
         pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
-        selection: session?.selection ? { kind: "quest", id: session.selection } : null,
+        selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
         history: session?.history?.length ? session.history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
@@ -200,18 +209,26 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async duplicate() {
       const current = get();
-      if (!current.projectId) return;
+      const sourceId = current.projectId;
+      if (!sourceId) return;
       const id = crypto.randomUUID();
       const copied = duplicateProject(modeOf(current));
       const name = `${current.name} 副本`;
-      await db.projects.add({
-        ...rowFrom(id, name, copied.config, current.lang),
-        identity: copied.identity,
-        progressModeLocked: false,
-        lockedModes: {},
-        skinId: current.skinId,
+      await db.transaction("rw", db.projects, db.blobs, async () => {
+        const blobs = await readBlobs(sourceId);
+        await db.projects.add({
+          ...rowFrom(id, name, copied.config, current.lang),
+          identity: copied.identity,
+          progressModeLocked: copied.progressModeLocked,
+          lockedModes: copied.lockedModes,
+          skinId: current.skinId,
+          skinOverrides: current.skinOverrides,
+        });
+        await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
+          id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
+        })));
       });
-      set({ projects: [...current.projects, { id, name }] });
+      set((state) => ({ projects: [...state.projects, { id, name }] }));
       await get().selectProject(id);
     },
     async removeProject() {
@@ -302,8 +319,8 @@ export const useEditor = create<EditorState>((set, get) => {
         campaigns: state.config.campaigns.map((campaign) => campaign.id === state.campaignId ? { ...campaign, quests: [...campaign.quests, quest] } : campaign),
       };
       const lang = {
-        en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "" },
-        zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: "" },
+        en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "Complete the task conditions." },
+        zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: "完成任务条件。" },
       };
       commit(config, lang, { selection: { kind: "quest", id } });
     },
@@ -487,13 +504,50 @@ export const useEditor = create<EditorState>((set, get) => {
       const projectId = get().projectId;
       if (!projectId) return;
       await db.blobs.bulkPut(files.map((file) => ({ id: `${projectId}:${file.logicalId}`, projectId, logicalId: file.logicalId, blob: file.blob })));
-      const iconUrls = await readIconUrls(projectId);
+      const iconUrls = await readIconUrls(projectId, get().skinOverrides);
+      if (get().projectId !== projectId) {
+        replaceIconUrls(iconUrls, {});
+        return;
+      }
       const blobCount = Object.keys(iconUrls).length;
       set({
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
         guide: shouldShowImportGuide({ dismissed: get().dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
+    },
+    async backupProject() {
+      const state = get();
+      if (!state.projectId) throw new Error("没有打开的项目");
+      return encodeBackup(
+        { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
+        viewFrom(state),
+        await readBlobs(state.projectId),
+      );
+    },
+    async restoreProject(text) {
+      const restored = await decodeBackup(text);
+      const { view, blobs, ...project } = restored;
+      const id = crypto.randomUUID();
+      await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
+        await db.projects.add({ ...rowFrom(id, project.name, project.config, project.lang), ...project });
+        if (view) await db.sessions.add({
+          ...view, projectId: id, history: [{ config: project.config, lang: project.lang }], historyIndex: 0,
+        });
+        await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
+          id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
+        })));
+      });
+      set((state) => ({ projects: [...state.projects, { id, name: project.name }] }));
+      await get().selectProject(id);
+    },
+    async readUploads() {
+      const { projectId, skinOverrides } = get();
+      const uploads = new Map<string, Uint8Array>();
+      if (!projectId) return uploads;
+      const icons = await resolveIconBlobs(await readBlobs(projectId), skinOverrides);
+      for (const [id, blob] of icons) uploads.set(id, new Uint8Array(await blob.arrayBuffer()));
+      return uploads;
     },
     downloadCorrupt() {
       const blob = new Blob([get().corrupt ?? ""], { type: "application/json" });
@@ -519,11 +573,13 @@ async function bootOnce() {
   }
 }
 
-async function readIconUrls(projectId: string): Promise<Record<string, string>> {
-  const rows = await db.blobs.where("projectId").equals(projectId).toArray();
-  const urls: Record<string, string> = {};
-  for (const row of rows) urls[row.logicalId] = URL.createObjectURL(row.blob);
-  return urls;
+function readBlobs(projectId: string) {
+  return db.blobs.where("projectId").equals(projectId).toArray();
+}
+
+async function readIconUrls(projectId: string, overrides: SkinOverrides): Promise<Record<string, string>> {
+  const icons = await resolveIconBlobs(await readBlobs(projectId), overrides);
+  return Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
 }
 
 function replaceIconUrls(previous: Record<string, string>, next: Record<string, string>) {
@@ -546,20 +602,24 @@ async function openEditor() {
 }
 
 function scheduleProject() {
-  window.clearTimeout(projectTimer);
-  projectTimer = window.setTimeout(() => { void persistProject(useEditor.getState()); }, 300);
+  const state = useEditor.getState();
+  if (!state.projectId) return;
+  const id = state.projectId;
+  clearTimeout(projectTimers.get(id));
+  projectTimers.set(id, setTimeout(() => {
+    projectTimers.delete(id);
+    void persistProject(state);
+  }, 300));
 }
 
 async function persistProject(state: EditorState) {
   if (!state.projectId) return;
-  const existing = await db.projects.get(state.projectId);
-  if (!existing) return;
-  await db.projects.put({
-    ...existing,
+  await db.projects.update(state.projectId, {
     name: state.name,
     config: state.config,
     lang: state.lang,
     skinId: state.skinId,
+    skinOverrides: state.skinOverrides,
     identity: state.identity,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
@@ -568,10 +628,8 @@ async function persistProject(state: EditorState) {
   });
 }
 
-async function persistSession(state: EditorState) {
-  if (!state.projectId) return;
-  await db.sessions.put({
-    projectId: state.projectId,
+function viewFrom(state: EditorState) {
+  return {
     campaignId: state.campaignId,
     chapterId: state.chapterId,
     pageId: state.pageId,
@@ -580,7 +638,15 @@ async function persistSession(state: EditorState) {
     panY: state.pan.y,
     preview: state.preview,
     display: state.display,
-    selection: state.selection?.kind === "quest" ? state.selection.id : null,
+    selection: state.selection,
+  };
+}
+
+async function persistSession(state: EditorState) {
+  if (!state.projectId) return;
+  await db.sessions.put({
+    ...viewFrom(state),
+    projectId: state.projectId,
     history: state.history,
     historyIndex: state.historyIndex,
   });

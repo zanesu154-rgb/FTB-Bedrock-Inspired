@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { EDITOR_SCHEMA_VERSION } from "./limits";
 import type { LangPack } from "./lang";
 import { parseConfig, type QuestConfig } from "./quest";
@@ -8,19 +9,21 @@ export type StoredProject = {
   lang: LangPack;
 };
 
+const languages = z.object({
+  en_US: z.record(z.string()).default({}),
+  zh_CN: z.record(z.string()).default({}),
+}).strict();
+
 export function migrateProject(raw: unknown): StoredProject {
   if (!raw || typeof raw !== "object") throw new Error("项目数据损坏");
-  const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: LangPack };
+  const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: unknown };
   if (record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
     throw new Error(`无法迁移的编辑器版本：${String(record.editorSchemaVersion)}`);
   }
   return {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     config: parseConfig(record.config),
-    lang: {
-      en_US: { ...(record.lang?.en_US ?? {}) },
-      zh_CN: { ...(record.lang?.zh_CN ?? {}) },
-    },
+    lang: languages.parse(record.lang ?? {}),
   };
 }
 

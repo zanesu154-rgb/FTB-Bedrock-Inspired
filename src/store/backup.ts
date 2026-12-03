@@ -1,0 +1,144 @@
+import { z } from "zod";
+import { QUEST_STATES } from "../export/contract";
+import { migrateProject, type StoredProject } from "../schema/migrate";
+import { validate } from "../schema/validate";
+import { isUploadIconId, resolveIconBlobs } from "../skin/uploads";
+import { skinView } from "../skin/vanilla-icons";
+import type { BlobRow, ProjectRow, SessionRow } from "./db";
+
+const mode = z.enum(["solo", "team"]);
+const uuid = z.string().uuid();
+const part = z.number().int().nonnegative().safe();
+const identity = z.object({
+  name: z.string(),
+  version: z.tuple([part, part, part]),
+  bpHeader: uuid,
+  bpData: uuid,
+  bpScript: uuid,
+  rpHeader: uuid,
+  rpModule: uuid,
+}).strict().refine((value) => new Set([value.bpHeader, value.bpData, value.bpScript, value.rpHeader, value.rpModule]).size === 5, "导出 UUID 重复");
+
+const selection = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("quest"), id: z.string() }).strict(),
+  z.object({ kind: z.literal("edge"), index: part }).strict(),
+]);
+
+const view = z.object({
+  campaignId: z.string(),
+  chapterId: z.string(),
+  pageId: z.string(),
+  zoom: z.number().finite().positive(),
+  panX: z.number().finite(),
+  panY: z.number().finite(),
+  preview: z.enum(["derived", ...QUEST_STATES]),
+  display: z.enum(["graph", "list"]),
+  selection: selection.nullable(),
+}).strict();
+
+const documentFields = {
+  editorSchemaVersion: z.number().int(),
+  config: z.unknown(),
+  lang: z.unknown(),
+};
+
+const legacy = z.object(documentFields).strict();
+const current = legacy.extend({
+  backupVersion: z.literal(1),
+  name: z.string(),
+  exportIdentity: identity.nullable(),
+  progressModeLocked: z.boolean(),
+  lockedModes: z.record(mode),
+  skinId: z.enum(["prototype", "adrift"]),
+  skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), "皮肤覆盖图标 ID 非法"),
+  view,
+  blobs: z.array(z.object({
+    logicalId: z.string().min(1),
+    type: z.string(),
+    base64: z.string(),
+  }).strict()),
+}).strict();
+
+type ProjectBackupFields = Pick<ProjectRow, "name" | "identity" | "progressModeLocked" | "lockedModes" | "skinId" | "skinOverrides">;
+type BackupView = Omit<SessionRow, "projectId" | "history" | "historyIndex" | "selection"> & {
+  selection: z.infer<typeof selection> | null;
+};
+type BackupBlob = Pick<BlobRow, "logicalId" | "blob">;
+
+export async function encodeBackup(
+  project: StoredProject & ProjectBackupFields,
+  view: BackupView,
+  blobs: BackupBlob[],
+): Promise<string> {
+  return JSON.stringify({
+    backupVersion: 1,
+    editorSchemaVersion: project.editorSchemaVersion,
+    name: project.name,
+    config: project.config,
+    lang: project.lang,
+    exportIdentity: project.identity,
+    progressModeLocked: project.progressModeLocked,
+    lockedModes: project.lockedModes,
+    skinId: project.skinId,
+    skinOverrides: project.skinOverrides ?? {},
+    view,
+    blobs: await Promise.all(blobs.map(async ({ logicalId, blob }) => ({
+      logicalId, type: blob.type, base64: encodeBytes(new Uint8Array(await blob.arrayBuffer())),
+    }))),
+  }, null, 2);
+}
+
+export async function decodeBackup(text: string) {
+  const raw: unknown = JSON.parse(text);
+  const document = migrateProject(raw);
+  const full = raw && typeof raw === "object" && "backupVersion" in raw ? current.parse(raw) : null;
+  if (!full) legacy.parse(raw);
+
+  const blobs = full?.blobs.map(({ logicalId, type, base64 }) => ({
+    logicalId,
+    blob: new Blob([decodeBytes(base64)], { type }),
+  })) ?? [];
+  const blobIds = new Set(blobs.map(({ logicalId }) => logicalId));
+  if (blobIds.size !== blobs.length) throw new Error("备份含有重复的素材 ID");
+  const skinId = full?.skinId ?? "prototype";
+  const skinOverrides = full?.skinOverrides ?? {};
+  const icons = await resolveIconBlobs(blobs, skinOverrides);
+  for (const [id, source] of Object.entries(skinOverrides)) {
+    if (!icons.has(id)) throw new Error(`皮肤覆盖 ${id} 缺少 PNG 素材 ${source}`);
+  }
+
+  const progressModeLocked = full?.progressModeLocked ?? false;
+  const lockedModes = full?.lockedModes ?? {};
+  const errors = validate(document.config, {
+    lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes,
+  }).filter((issue) => issue.severity === "error");
+  if (errors.length) throw new Error(errors.map((issue) => issue.message).join("\n"));
+
+  return {
+    ...document,
+    name: full?.name ?? "导入的项目",
+    identity: full?.exportIdentity ?? null,
+    progressModeLocked,
+    lockedModes,
+    skinId,
+    skinOverrides,
+    view: full?.view,
+    blobs,
+  };
+}
+
+function encodeBytes(bytes: Uint8Array): string {
+  const chunks: string[] = [];
+  // Keep all chunks except the last a multiple of three for base64 concatenation.
+  const chunkSize = 3 * 8192;
+  for (let start = 0; start < bytes.length; start += chunkSize) {
+    chunks.push(btoa(String.fromCharCode(...bytes.subarray(start, start + chunkSize))));
+  }
+  return chunks.join("");
+}
+
+function decodeBytes(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  if (btoa(binary) !== base64) throw new Error("素材 base64 编码损坏");
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}

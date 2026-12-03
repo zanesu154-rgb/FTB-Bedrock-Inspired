@@ -1,0 +1,57 @@
+import "fake-indexeddb/auto";
+import { expect, it } from "vitest";
+import { encodePNG } from "../../src/export/png";
+import { useEditor } from "../../src/store/editorStore";
+import { db } from "../../src/store/db";
+import { newIdentity } from "../../src/store/progressMode";
+
+it("round-trips the complete backup and leaves the database intact when import fails", async () => {
+  await useEditor.getState().createProject();
+  const editor = useEditor.getState();
+  const originalId = editor.projectId!;
+  const identity = { ...newIdentity("任务包"), version: [2, 3, 4] as [number, number, number] };
+  const png = new Uint8Array(encodePNG(new Uint8Array([20, 40, 60, 255]), 1, 1));
+  useEditor.setState({ skinOverrides: { custom_icon: "assets/test.png" } });
+  await editor.importBlobs([{ logicalId: "assets/test.png", blob: new Blob([png], { type: "image/png" }) }]);
+  editor.updateQuest("ready", { icon: "custom_icon" });
+  editor.setLang("en_US", "tzgq.campaign.trail.ready", "Edited title");
+  editor.setName("备份示例");
+  editor.setSkin("adrift");
+  editor.setZoom(1.5, { x: -25, y: 12 });
+  editor.setDisplay("list");
+  editor.setPreview("claimable");
+  editor.select({ kind: "edge", index: 0 });
+  editor.noteIdentity(identity);
+  editor.noteExported();
+
+  const text = await editor.backupProject();
+  await editor.restoreProject(text);
+  const restored = useEditor.getState();
+  expect(restored.projectId).not.toBe(originalId);
+  expect(restored.identity).toEqual(identity);
+  expect(await restored.readUploads()).toEqual(new Map([["custom_icon", png]]));
+  expect(JSON.parse(await restored.backupProject())).toEqual(JSON.parse(text));
+
+  const projects = await db.projects.count();
+  const blobs = await db.blobs.count();
+  const bad = JSON.parse(text);
+  bad.blobs[0].base64 = "invalid!!!";
+  await expect(restored.restoreProject(JSON.stringify(bad))).rejects.toThrow();
+  expect(await db.projects.count()).toBe(projects);
+  expect(await db.blobs.count()).toBe(blobs);
+  expect(useEditor.getState().projectId).toBe(restored.projectId);
+  expect(await restored.backupProject()).toBe(text);
+
+  await restored.duplicate();
+  const copy = useEditor.getState();
+  expect(copy.projectId).not.toBe(restored.projectId);
+  expect(copy.config).toEqual(restored.config);
+  expect(copy.lang).toEqual(restored.lang);
+  expect(copy.skinOverrides).toEqual(restored.skinOverrides);
+  expect(await copy.readUploads()).toEqual(new Map([["custom_icon", png]]));
+  expect(copy.progressModeLocked).toBe(false);
+  expect(copy.lockedModes).toEqual({});
+  const uuidKeys = ["bpHeader", "bpData", "bpScript", "rpHeader", "rpModule"] as const;
+  expect(new Set(uuidKeys.flatMap((key) => [copy.identity?.[key], restored.identity?.[key]])).size).toBe(10);
+  expect(await db.projects.get(originalId)).toBeDefined();
+});

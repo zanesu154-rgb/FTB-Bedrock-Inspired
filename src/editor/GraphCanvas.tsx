@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { type QuestState } from "../export/contract";
+import { questShape } from "../schema/quest";
+import { resolveFrame } from "../skin/frames";
 import { screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { publicUrl } from "../publicUrl";
@@ -21,6 +22,7 @@ export function GraphCanvas() {
   const addQuest = useEditor((state) => state.addQuest);
   const addDep = useEditor((state) => state.addDep);
   const setWaypoint = useEditor((state) => state.setWaypoint);
+  const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const viewport = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -194,7 +196,9 @@ export function GraphCanvas() {
           })}
           {quests.map((quest) => {
             const placed = draftNode?.id === quest.id ? { ...quest, x: draftNode.x, y: draftNode.y } : quest;
-            const state = nodeVisual(preview, quest.deps) as QuestState;
+            const state = nodeVisual(preview, quest.deps);
+            const frame = resolveFrame(skinId, questShape(quest), state);
+            const icon = shownIcon(quest.icon, iconUrls[quest.icon]);
             const selected = selection?.kind === "quest" && selection.id === quest.id;
             return (
               <g
@@ -214,9 +218,9 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x, oy: quest.y };
                 }}
               >
-                <svg x="0" y="0" width="32" height="32" viewBox="315 315 394 394">
-                  <image href={circleFrame(state)} width="1024" height="1024" />
-                  {shownIcon(quest.icon, iconUrls[quest.icon]) && <image href={shownIcon(quest.icon, iconUrls[quest.icon]) ?? ""} x="432" y="432" width="160" height="160" />}
+                <svg x="0" y="0" width="32" height="32" viewBox="0 0 32 32">
+                  {frame && <image href={publicUrl(frame)} width="32" height="32" />}
+                  {icon && <image href={icon} x="9.5" y="9.5" width="13" height="13" />}
                 </svg>
                 {selected && <circle cx="16" cy="16" r="16" fill="none" stroke="#ffffff" strokeWidth="1" />}
                 <circle data-port="1" cx="32" cy="16" r="2.5" fill="#f4f4f4" />
@@ -226,9 +230,4 @@ export function GraphCanvas() {
         </svg>
     </div>
   );
-}
-
-function circleFrame(state: QuestState) {
-  const file = state === "locked" ? "background_locked_circle.png" : state === "complete" ? "background_complete_circle.png" : "background_uncomplete_circle.png";
-  return publicUrl(`skin/quests/${file}`);
 }

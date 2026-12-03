@@ -1,9 +1,11 @@
+import { isPng, isUploadIconId } from "../skin/uploads";
+import { resolveFrame } from "../skin/frames";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/geometry";
 import { renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
-import { questShape, type QuestConfig } from "../schema/quest";
+import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import { configSource } from "./configJs";
 import { buildJsonUi } from "./jsonUi";
@@ -24,6 +26,7 @@ export type PackInput = {
   identity: ExportIdentity;
   skin: SkinView;
   template: Map<string, Uint8Array>;
+  loadFrame?: (path: string) => Promise<Uint8Array>;
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
@@ -33,12 +36,15 @@ export type PackInput = {
 export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
-  const issues = validate(input.config, {
+  const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
+  const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
+  const context = {
     lang: input.lang,
-    skin: input.skin,
+    skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
-  } satisfies ValidateContext);
+  } satisfies ValidateContext;
+  const issues = validate(input.config, context);
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
@@ -46,6 +52,15 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
       : issues.filter((issue) => issue.severity === "error").map((issue) => issue.message).join("\n");
     throw new Error(detail || "校验未通过");
   }
+  const availableIcons = new Set([...iconsForValidation].filter((id) =>
+    uploads.has(id) || STATES.every((state) => input.template.has(`Quests_RP/textures/tzgq/${id}_${state}.png`)),
+  ));
+  if (availableIcons.size !== iconsForValidation.size) {
+    const missing = validate(input.config, { ...context, skin: { ...context.skin, icons: availableIcons } })
+      .filter((issue) => issue.code === "texture.unknown");
+    if (missing.length) throw new Error(missing.map((issue) => issue.message).join("\n"));
+  }
+
   const files = new Map<string, Uint8Array>();
   for (const [path, bytes] of input.template) {
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
@@ -53,7 +68,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     }
   }
   const built = await buildLayouts(input.config);
-  const ui = buildJsonUi(built.pages);
+  const ui = buildJsonUi(built.pages, new Set(uploads.keys()));
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -73,7 +88,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
-  const shapes = new Set<string>();
+  const shapes = new Set<Shape>();
   const icons = new Set<string>();
   for (const campaign of input.config.campaigns) {
     for (const chapter of campaign.chapters) if (!chapter.icon.includes(":")) icons.add(chapter.icon);
@@ -82,11 +97,28 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
       if (!quest.icon.includes(":")) icons.add(quest.icon);
     }
   }
+  const frames = new Map<string, Uint8Array>();
   for (const shape of shapes) {
-    for (const state of STATES) copyTexture(input, put, `${FRAME_PREFIX}${shape}_${state}.png`);
+    for (const state of STATES) {
+      const source = resolveFrame(input.skin.id, shape, state);
+      if (!source) throw new Error(`形状 ${shape} 缺少 ${state} 底框`);
+      let bytes = frames.get(source);
+      if (!bytes) {
+        bytes = source.startsWith("template/") ? input.template.get(source.slice("template/".length)) : undefined;
+        bytes ??= await input.loadFrame?.(source);
+        if (!bytes || !isPng(bytes)) throw new Error(`缺少可用的 PNG 底框素材 ${source}`);
+        frames.set(source, bytes);
+      }
+      put(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`, bytes);
+    }
   }
   for (const icon of icons) {
-    for (const state of STATES) copyTexture(input, put, `${icon}_${state}.png`, icon);
+    for (const state of STATES) {
+      const name = `${icon}_${state}.png`;
+      const uploaded = uploads.get(icon);
+      if (uploaded) put(`Quests_RP/textures/tzgq/${name}`, uploaded);
+      else copyTexture(input, put, name);
+    }
   }
   for (const name of SHELL) {
     copyTexture(input, put, `${name}.png`);
@@ -117,9 +149,8 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   return { bytes: await zipBytes(files), ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
-function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string, uploadKey?: string) {
-  const uploaded = uploadKey ? input.uploads?.get(uploadKey) : undefined;
-  const bytes = uploaded ?? input.template.get(`Quests_RP/textures/tzgq/${name}`);
+function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
+  const bytes = input.template.get(`Quests_RP/textures/tzgq/${name}`);
   if (!bytes) throw new Error(`缺少素材 ${name}`);
   put(`Quests_RP/textures/tzgq/${name}`, bytes);
 }

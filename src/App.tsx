@@ -4,10 +4,11 @@ import { GraphCanvas } from "./editor/GraphCanvas";
 import { nodeVisual } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
-import { exportGate, validate, type Issue, type SkinView } from "./schema/validate";
+import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
-import { VANILLA_ICONS, prototypeSkin } from "./skin/vanilla-icons";
+import { skinView } from "./skin/vanilla-icons";
+import { isUploadIconId } from "./skin/uploads";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { publicUrl } from "./publicUrl";
@@ -495,6 +496,10 @@ function SkinPanel() {
         if (!file) return;
         const logicalId = prompt("逻辑图标 ID", "custom_icon");
         if (!logicalId) return;
+        if (!isUploadIconId(logicalId)) {
+          alert("请输入 1–32 位小写字母、数字或下划线，且避开系统贴图前缀。");
+          return;
+        }
         await importBlobs([{ logicalId, blob: file }]);
         const selected = useEditor.getState().selection;
         if (selected?.kind === "quest") useEditor.getState().updateQuest(selected.id, { icon: logicalId });
@@ -519,7 +524,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const skin = skinView(state.skinId, state.publicAssets || state.blobCount > 0);
+  const skin = skinView(state.skinId, Object.keys(state.iconUrls));
   const issues = validate(state.config, { lang: state.lang, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
@@ -544,7 +549,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         {issues.some((issue) => issue.severity === "error") && <ul className="mb-3 text-red-300">{issues.filter((issue) => issue.severity === "error").map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>}
         {message && <p className="mb-3 whitespace-pre-wrap text-red-300">{message}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose}>取消</button>
+          <button type="button" disabled={busy} onClick={onClose}>取消</button>
           <button className="rounded bg-amber-700 px-3 py-1 disabled:opacity-40" disabled={!gate.ok || busy}>{busy ? "打包中…" : "下载"}</button>
         </div>
       </form>
@@ -581,19 +586,58 @@ function Corrupt() {
 }
 
 function Backup() {
-  const config = useEditor((state) => state.config);
-  const lang = useEditor((state) => state.lang);
+  const backupProject = useEditor((state) => state.backupProject);
+  const restoreProject = useEditor((state) => state.restoreProject);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
   return (
-    <button className="rounded px-2 py-1 hover:bg-stone-800" onClick={() => {
-      const blob = new Blob([JSON.stringify({ editorSchemaVersion: 1, config, lang }, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "tzgq-project.json";
-      link.click();
-      URL.revokeObjectURL(url);
-    }}>备份 JSON</button>
+    <>
+      <button className="ghost" disabled={busy} onClick={async () => {
+        setBusy(true);
+        setMessage("");
+        try {
+          const json = await backupProject();
+          downloadFile(new Blob([json], { type: "application/json" }), "tzgq-project.json");
+        } catch (error) {
+          setMessage(`备份失败：${errorMessage(error)}`);
+        } finally {
+          setBusy(false);
+        }
+      }}>备份 JSON</button>
+      <label className="ghost">导入备份
+        <input className="hidden" type="file" accept=".json,application/json" disabled={busy} onChange={async (event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          input.value = "";
+          if (!file) return;
+          setBusy(true);
+          setMessage("");
+          try {
+            await restoreProject(await file.text());
+          } catch (error) {
+            setMessage(`导入失败，原备份已保留：${errorMessage(error)}`);
+          } finally {
+            setBusy(false);
+          }
+        }} />
+      </label>
+      {message && <span role="alert" title={message}>{message}</span>}
+    </>
   );
+}
+
+function downloadFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function Field({ label, value, onCommit }: { label: string; value: string; onCommit: (value: string) => void }) {
@@ -610,67 +654,57 @@ function useIssues(): Issue[] {
   const progressModeLocked = useEditor((state) => state.progressModeLocked);
   const lockedModes = useEditor((state) => state.lockedModes);
   const skinId = useEditor((state) => state.skinId);
-  const assets = useEditor((state) => state.publicAssets || state.blobCount > 0);
-  return validate(config, { lang, skin: skinView(skinId, assets), progressModeLocked, lockedModes });
-}
-
-function skinView(skinId: "prototype" | "adrift", _assets: boolean): SkinView {
-  if (skinId === "prototype") return prototypeSkin();
-  return {
-    shapes: new Set(["circle", "square", "star", "star_small"]),
-    icons: new Set(["book", "wood", "sword", "fire", "portal"]),
-    vanilla: new Set(Object.keys(VANILLA_ICONS)),
-  };
+  const iconUrls = useEditor((state) => state.iconUrls);
+  return validate(config, { lang, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes });
 }
 
 async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void, onClose: () => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
-  if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
+  if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
     setMessage("版本要写成 1.0.0 这样的三个整数");
     return;
   }
   setBusy(true);
   try {
-    const identity = state.identity ?? newIdentity(name);
-    identity.name = name;
-    identity.version = parts as [number, number, number];
-    state.noteIdentity(identity);
-    const template = await loadTemplate();
+    const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number] };
+    const [template, uploads] = await Promise.all([loadTemplate(), state.readUploads()]);
     const result = await buildPack({
       config: state.config,
       lang: state.lang,
       identity,
-      skin: skinView(state.skinId, state.publicAssets || state.blobCount > 0),
+      skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
+      uploads,
+      loadFrame: fetchAsset,
       confirmOverLimit,
       progressModeLocked: state.progressModeLocked,
       lockedModes: state.lockedModes,
     });
-    state.noteExported();
-    const blob = new Blob([result.bytes], { type: "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${name}.mcaddon`;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (useEditor.getState().projectId === state.projectId) {
+      state.noteIdentity(identity);
+      state.noteExported();
+    }
+    downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
     onClose();
   } catch (error) {
-    setMessage(error instanceof Error ? error.message : String(error));
+    setMessage(errorMessage(error));
   } finally {
     setBusy(false);
   }
 }
 
 async function loadTemplate() {
-  const list = await fetch(publicUrl("template/manifest.json")).then((response) => response.json()) as string[];
-  const map = new Map<string, Uint8Array>();
-  for (const file of list) {
-    const response = await fetch(publicUrl(`template/${file}`));
-    map.set(file, new Uint8Array(await response.arrayBuffer()));
-  }
-  return map;
+  const response = await fetch(publicUrl("template/manifest.json"));
+  if (!response.ok) throw new Error("无法读取模板清单");
+  const list = await response.json() as string[];
+  return new Map(await Promise.all(list.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
+}
+
+async function fetchAsset(path: string): Promise<Uint8Array<ArrayBuffer>> {
+  const response = await fetch(publicUrl(path));
+  if (!response.ok) throw new Error(`无法读取素材 ${path}（HTTP ${response.status}）`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function importZip(file: File | undefined, importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>) {

@@ -1,3 +1,5 @@
+import { QUEST_STATES } from "../export/contract";
+import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { boxesOverlap, NODE_HALF } from "../editor/geometry";
 import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
@@ -18,7 +20,7 @@ export type Issue = {
 };
 
 export type SkinView = {
-  shapes: ReadonlySet<string>;
+  id: SkinId;
   icons: ReadonlySet<string>;
   vanilla: ReadonlySet<string>;
 };
@@ -165,7 +167,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       } else if (page && (quest.x < NODE_HALF || quest.y < NODE_HALF || quest.x > page.width - NODE_HALF || quest.y > page.height - NODE_HALF)) {
         push({ severity: "warning", code: "layout.bounds", message: `任务 ${quest.id} 超出页面 ${page.width}×${page.height}，导出坐标仍是整数`, loc: qloc });
       }
-      if (!ctx.skin.shapes.has(questShape(quest))) {
+      if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
       }
       considerIcon(quest.icon, ctx.skin, qloc, push);
@@ -262,7 +264,7 @@ function considerIcon(
     return;
   }
   if (!skin.icons.has(icon)) {
-    push({ severity: "error", code: "texture.unknown", message: `逻辑图标 ${icon} 没有素材`, loc });
+    push({ severity: "error", code: "texture.unknown", message: `${loc?.questId ? `任务 ${loc.questId}` : `章节 ${loc?.chapterId}`} 的图标 ${icon} 缺少素材`, loc });
   }
 }
 

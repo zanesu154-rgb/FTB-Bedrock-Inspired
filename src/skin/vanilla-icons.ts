@@ -1,3 +1,4 @@
+import type { SkinId } from "./frames";
 import { ACTIVE } from "../export/contract";
 import { GENERATED_VANILLA_ICONS } from "./vanilla-icons.generated";
 
@@ -71,13 +72,16 @@ export function foregroundTexture(icon: string): string {
   return LOGICAL_VANILLA[icon] ?? `textures/tzgq/${icon}_${ACTIVE}`;
 }
 
-export const PROTOTYPE_SHAPES = ["normal", "milestone"] as const;
 export const PROTOTYPE_ICONS = ["book", "wood", "sword", "fire", "portal"] as const;
 
-export function prototypeSkin(extraIcons: Iterable<string> = []) {
+export function skinView(id: SkinId, extraIcons: Iterable<string> = []) {
   return {
-    shapes: new Set<string>(PROTOTYPE_SHAPES),
+    id,
     icons: new Set<string>([...PROTOTYPE_ICONS, ...extraIcons]),
     vanilla: new Set(Object.keys(VANILLA_ICONS)),
   };
+}
+
+export function prototypeSkin(extraIcons: Iterable<string> = []) {
+  return skinView("prototype", extraIcons);
 }

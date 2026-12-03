@@ -1,3 +1,5 @@
+import type { SkinOverrides } from "../skin/uploads";
+import type { SkinId } from "../skin/frames";
 import Dexie, { type EntityTable } from "dexie";
 import type { LangPack } from "../schema/lang";
 import type { QuestConfig } from "../schema/quest";
@@ -9,7 +11,8 @@ export type ProjectRow = {
   editorSchemaVersion: number;
   config: QuestConfig;
   lang: LangPack;
-  skinId: "prototype" | "adrift";
+  skinId: SkinId;
+  skinOverrides?: SkinOverrides;
   identity: ExportIdentity | null;
   progressModeLocked: boolean;
   lockedModes: Record<string, ProgressMode>;
@@ -28,7 +31,7 @@ export type SessionRow = {
   panY: number;
   preview: string;
   display: "graph" | "list";
-  selection: string | null;
+  selection: string | { kind: "quest"; id: string } | { kind: "edge"; index: number } | null;
   history: { config: QuestConfig; lang: LangPack }[];
   historyIndex: number;
 };
