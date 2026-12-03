@@ -85,3 +85,15 @@ export function skinView(id: SkinId, extraIcons: Iterable<string> = []) {
 export function prototypeSkin(extraIcons: Iterable<string> = []) {
   return skinView("prototype", extraIcons);
 }
+
+/** The pack uses the engine texture ID. The editor can supply local artwork for IDs
+ *  that Minecraft resolves from its own resource packs. */
+export function resolveForeground(icon: string, uploaded: boolean) {
+  const texture = uploaded ? `textures/tzgq/${icon}_${ACTIVE}` : foregroundTexture(icon);
+  return {
+    texture,
+    local: texture.startsWith("textures/tzgq/") && !uploaded
+      ? `template/Quests_RP/${texture}.png`
+      : undefined,
+  };
+}

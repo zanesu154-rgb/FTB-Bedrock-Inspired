@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { anchorOffset, arrangePoints, canPlace, chainPoints, pastePoints, pointsInMarquee, previewScale, snapToAxes } from "../../src/editor/editGeometry";
+import { edgePolyline } from "../../src/editor/geometry";
+import { pagePlacement } from "../../src/export/layout";
+import { loadSampleConfig } from "../../src/schema/sample";
+
+describe("package and editing geometry", () => {
+  it("uses the same top-left and centre anchor formula without changing starter placements", () => {
+    const { campaigns: [campaign] } = loadSampleConfig();
+    const [chapter] = campaign.chapters;
+    const { screen, placed } = pagePlacement(campaign.chapters, chapter, chapter.pages[0], campaign.quests);
+    expect(screen).toMatchObject({ width: 252, height: 198, footerY: 173 });
+    const ready = placed.find(({ id }) => id === "ready")!;
+    expect(anchorOffset({ x: 0, y: 0, ...screen }, ready.size, ready.offset)).toEqual({ x: 105, y: 66 });
+    expect(anchorOffset({ x: 0, y: 0, ...screen }, [16, 16], [0, 0], [.5, .5], [.5, .5])).toEqual({ x: 118, y: 91 });
+    expect([previewScale(390, 252), previewScale(390, 606), previewScale(800, 252)]).toEqual([1, 1, 3]);
+  });
+
+  it("joins node boundaries on both axes and retains explicit waypoints", () => {
+    const quests = [{ id: "a", x: 48, y: 48, shape: "circle" }, { id: "b", x: 88, y: 48, shape: "circle" }, { id: "c", x: 48, y: 8, shape: "circle" }];
+    expect(edgePolyline(quests, { from: "a", to: "b" })).toEqual([{ x: 65, y: 48 }, { x: 71, y: 48 }]);
+    expect(edgePolyline(quests, { from: "a", to: "c" })).toEqual([{ x: 48, y: 31 }, { x: 48, y: 25 }]);
+    expect(edgePolyline(quests, { from: "a", to: "b", waypoints: [{ x: 48, y: 70 }, { x: 88, y: 70 }] }))
+      .toEqual([{ x: 48, y: 65 }, { x: 48, y: 70 }, { x: 88, y: 70 }, { x: 88, y: 65 }]);
+    expect(edgePolyline([{ ...quests[0], shape: "normal" }, quests[1]], { from: "a", to: "b" })[0]).toEqual({ x: 58, y: 48 });
+    expect(snapToAxes({ x: 49, y: 44 }, quests)).toEqual({ x: 48, y: 44 });
+  });
+
+  it("makes chains, box selects in either direction, aligns, distributes and pastes safely", () => {
+    const row = chainPoints({ x: 20, y: 32 }, 3, "x", false);
+    expect(row).toEqual([{ x: 20, y: 32 }, { x: 60, y: 32 }, { x: 100, y: 32 }]);
+    expect(chainPoints(row[0], 1, "y", true)).toEqual([{ x: 20, y: 72 }]);
+    expect(pointsInMarquee(row, { x: 74, y: 50 }, { x: 2, y: 13 })).toEqual(row.slice(0, 2));
+    const page = { width: 140, height: 120 };
+    expect(canPlace(row, [], page)).toBe(true);
+    expect(canPlace(row, [row[0]], page)).toBe(false);
+    expect(arrangePoints([{ x: 0, y: 4 }, { x: 25, y: 7 }, { x: 100, y: 9 }], "x", true).map(({ x }) => x))
+      .toEqual([0, 50, 100]);
+    expect(arrangePoints([{ x: 1, y: 1 }, { x: 3, y: 5 }], "y", false).map(({ y }) => y)).toEqual([1, 1]);
+    expect(pastePoints(row, row, page)).toEqual([{ x: 17, y: 85 }, { x: 57, y: 85 }, { x: 97, y: 85 }]);
+    expect(pastePoints(row, [], { width: 30, height: 30 })).toBeUndefined();
+  });
+});

@@ -1,6 +1,6 @@
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
-import { foregroundTexture } from "../skin/vanilla-icons";
-import { ACTIVE, CLAIMABLE, COMPLETE, DETAIL_TOKEN, FRAME_PREFIX, LOCKED } from "./contract";
+import { resolveForeground } from "../skin/vanilla-icons";
+import { CLAIMABLE, COMPLETE, DETAIL_TOKEN, FRAME_PREFIX, LOCKED } from "./contract";
 import type { BuiltPage } from "./layout";
 
 const textureBinding = [
@@ -116,7 +116,7 @@ function actionControl(action: BuiltPage["placed"][number], uploadedIcons: Reado
       },
     });
     const icon = action.icon ?? "book";
-    const foreground = uploadedIcons.has(icon) ? `textures/tzgq/${icon}_${ACTIVE}` : foregroundTexture(icon);
+    const foreground = resolveForeground(icon, uploadedIcons.has(icon)).texture;
     base.controls.push({
       tzgq_icon: image(foreground, [7, 7], [20, 20], 3),
     });

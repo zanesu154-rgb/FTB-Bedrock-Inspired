@@ -22,6 +22,10 @@ const identity = z.object({
 const selection = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("quest"), id: z.string() }).strict(),
   z.object({ kind: z.literal("edge"), index: part }).strict(),
+  z.object({ kind: z.literal("quests"), ids: z.array(z.string()).min(2) }).strict(),
+  z.object({ kind: z.literal("campaign") }).strict(),
+  z.object({ kind: z.literal("chapter") }).strict(),
+  z.object({ kind: z.literal("page") }).strict(),
 ]);
 
 const view = z.object({
@@ -32,8 +36,9 @@ const view = z.object({
   panX: z.number().finite(),
   panY: z.number().finite(),
   preview: z.enum(["derived", ...QUEST_STATES]),
-  display: z.enum(["graph", "list"]),
+  display: z.enum(["graph", "list", "package"]),
   selection: selection.nullable(),
+  locale: z.enum(["en_US", "zh_CN"]).optional(),
 }).strict();
 
 const documentFields = {

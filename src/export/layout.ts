@@ -1,6 +1,6 @@
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, NODE_SIZE, screenSize, SHELL_VERSION } from "../editor/geometry";
-import { questShape, type QuestConfig } from "../schema/quest";
+import { questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_TOKEN } from "./contract";
 
 export type Action = { kind: string; id?: string };
@@ -34,10 +34,8 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
     for (const chapter of chapters) {
       for (const page of chapter.pages) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
-        const actions = actionsFor(chapters, chapter, page, onPage);
+        const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
-        const screen = screenSize(page.width, page.height, chapters.length);
-        const placed = place(actions, onPage, screen);
         drafts.push({
           page: {
             campaignId: campaign.id,
@@ -96,6 +94,12 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
   const json = JSON.stringify(tree);
   const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\n`;
   return { pages, tree, source };
+}
+
+export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[]) {
+  const actions = actionsFor([...chapters].sort((a, b) => a.order - b.order), chapter, page, quests);
+  const screen = screenSize(page.width, page.height, chapters.length);
+  return { actions, screen, placed: place(actions, quests, screen) };
 }
 
 function actionsFor(

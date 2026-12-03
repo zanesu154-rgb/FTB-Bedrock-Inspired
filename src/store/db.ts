@@ -1,3 +1,4 @@
+import type { Selection } from "./editorStore";
 import type { SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
 import Dexie, { type EntityTable } from "dexie";
@@ -30,8 +31,9 @@ export type SessionRow = {
   panX: number;
   panY: number;
   preview: string;
-  display: "graph" | "list";
-  selection: string | { kind: "quest"; id: string } | { kind: "edge"; index: number } | null;
+  display: "graph" | "list" | "package";
+  selection: string | Selection;
+  locale?: keyof LangPack;
   history: { config: QuestConfig; lang: LangPack }[];
   historyIndex: number;
 };

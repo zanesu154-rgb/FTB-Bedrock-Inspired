@@ -111,7 +111,30 @@ try {
     assert(await desktop.locator(".prop-col").isVisible());
     assert.equal(await desktop.locator(".mobile-panel-tabs").isVisible(), false);
     assert.equal(await desktop.locator('[data-quest="ready"]').getAttribute("transform"), worldPosition);
-    console.log("Responsive canvas, panels, modal and download checks passed.");
+    await desktop.getByRole("button", { name: "包内预览" }).click();
+    const shell = desktop.locator(".package-shell");
+    await shell.waitFor();
+    assert.equal(await shell.locator(".package-chapter[aria-current=true]").textContent(), "Overworld Preparations");
+    await shell.getByRole("button", { name: "Through the Portal" }).click();
+    await shell.locator(".package-chapter[aria-current=true]").filter({ hasText: "Through the Portal" }).waitFor();
+    await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
+    await shell.locator(".package-group").filter({ hasText: "远征" }).waitFor();
+    await shell.getByRole("button", { name: "跨过门槛" }).click();
+    await shell.getByText("完成任一准备路线后进入下界。").waitFor();
+    await desktop.getByRole("button", { name: "编辑", exact: true }).click();
+    await desktop.locator(".editor-tree").getByRole("button", { name: "加页面" }).click();
+    await desktop.getByRole("button", { name: "横向宽页 512×200" }).click();
+    await desktop.getByText("此页超过起步尺寸，需实机验证。").waitFor();
+    await desktop.getByRole("button", { name: "整行生成" }).click();
+    const generator = desktop.getByRole("dialog", { name: "整行生成" });
+    await generator.getByRole("spinbutton", { name: "数量" }).fill("1");
+    await generator.getByRole("button", { name: "生成", exact: true }).click();
+    await desktop.locator("[data-quest] svg").click();
+    for (let i = 0; i < 8; i++) await desktop.keyboard.press("Tab");
+    assert.equal(await desktop.locator("[data-quest]").count(), 9);
+    await desktop.keyboard.press("Shift+Tab");
+    assert.equal(await desktop.locator("[data-quest]").count(), 10);
+    console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();
   }

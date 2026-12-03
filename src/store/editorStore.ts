@@ -1,12 +1,13 @@
 import { create } from "zustand";
-import { edgePolyline, boxesOverlap } from "../editor/geometry";
+import { boxesOverlap } from "../editor/geometry";
+import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import type { Quest, QuestConfig } from "../schema/quest";
+import { isConfigId, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow } from "./db";
 import { decodeBackup, encodeBackup } from "./backup";
 import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
@@ -22,7 +23,8 @@ import {
 } from "./progressMode";
 
 type HistoryEntry = { config: QuestConfig; lang: LangPack };
-export type Selection = { kind: "quest"; id: string } | { kind: "edge"; index: number } | null;
+export type Selection = { kind: "quest"; id: string } | { kind: "edge"; index: number } | { kind: "quests"; ids: string[] } | { kind: "campaign" | "chapter" | "page" } | null;
+type Clipboard = { nodes: Quest[]; edges: Edge[]; lang: LangPack };
 
 type EditorState = {
   ready: boolean;
@@ -43,10 +45,21 @@ type EditorState = {
   chapterId: string;
   pageId: string;
   selection: Selection;
+  placementMessage: string;
+  notifyPlacement: () => void;
+  locale: keyof LangPack;
+  clipboard: Clipboard | null;
+  setLocale: (locale: keyof LangPack) => void;
+  resizePage: (width: number, height: number) => void;
+  generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
+  copyNodes: () => void;
+  pasteNodes: () => boolean;
+  arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
+  reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string) => void;
   zoom: number;
   pan: { x: number; y: number };
   preview: PreviewMode;
-  display: "graph" | "list";
+  display: "graph" | "list" | "package";
   history: HistoryEntry[];
   historyIndex: number;
   publicAssets: boolean;
@@ -61,7 +74,7 @@ type EditorState = {
   undo: () => void;
   redo: () => void;
   setPreview: (preview: PreviewMode) => void;
-  setDisplay: (display: "graph" | "list") => void;
+  setDisplay: (display: "graph" | "list" | "package") => void;
   setZoom: (zoom: number, pan: { x: number; y: number }) => void;
   resetView: () => void;
   select: (selection: Selection) => void;
@@ -119,7 +132,7 @@ function firstLocation(config: QuestConfig) {
 export const useEditor = create<EditorState>((set, get) => {
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}) => {
     const history = pushHistory(get().history, get().historyIndex, config, lang);
-    set({ config, lang, ...history, ...extra });
+    set({ config, lang, ...history, placementMessage: "", ...extra });
     void persistSession(get());
     scheduleProject();
   };
@@ -141,6 +154,129 @@ export const useEditor = create<EditorState>((set, get) => {
     dismissedGuide: false,
     ...firstLocation(loadSampleConfig()),
     selection: null,
+    placementMessage: "",
+    notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
+    locale: "en_US",
+    clipboard: null,
+    setLocale(locale) { set({ locale }); void persistSession(get()); },
+    resizePage(width, height) {
+      if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0 && value <= 4096)) return;
+      const state = get();
+      commit(mapPages(state.config, state.campaignId, state.chapterId, (page) =>
+        page.id === state.pageId ? { ...page, width, height } : page), state.lang);
+    },
+    generateChain(count, axis = "x", after, at) {
+      const state = get();
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      const occupied = pageQuests(state);
+      const parent = occupied.find((quest) => quest.id === after);
+      if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
+      const points = chainPoints(parent ?? at ?? { x: 20, y: 20 }, count, axis, !!parent);
+      if (!canPlace(points, occupied, page)) return false;
+      const used = new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id));
+      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      let previous = parent?.id;
+      const edges: Edge[] = [];
+      const nodes = points.map(({ x, y }) => {
+        const id = uniqueId("quest", used);
+        used.add(id);
+        const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
+        const descriptionKey = `${titleKey}_desc`;
+        lang.en_US[titleKey] = id;
+        lang.zh_CN[titleKey] = `任务 ${id.split("_").at(-1)}`;
+        lang.en_US[descriptionKey] = "Complete the task conditions.";
+        lang.zh_CN[descriptionKey] = "完成任务条件。";
+        const node: Quest = {
+          id, chapterId: state.chapterId, pageId: state.pageId, x, y, titleKey, descriptionKey,
+          icon: "book", shape: "circle", deps: previous ? [previous] : [], depMode: "all",
+          conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
+        };
+        if (previous) edges.push({ from: previous, to: id });
+        previous = id;
+        return node;
+      });
+      commit(appendNodes(state, nodes, edges), lang, { selection: { kind: "quest", id: nodes[nodes.length - 1].id } });
+      return true;
+    },
+    copyNodes() {
+      const state = get();
+      const ids = selectedIds(state.selection);
+      const nodes = pageQuests(state).filter((quest) => ids.includes(quest.id));
+      if (!nodes.length) return;
+      const edges = currentEdges(state).filter((edge) => ids.includes(edge.from) && ids.includes(edge.to));
+      set({ clipboard: structuredClone({ nodes, edges, lang: state.lang }) });
+    },
+    pasteNodes() {
+      const state = get();
+      const clip = state.clipboard;
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      if (!clip || !page) return false;
+      const points = pastePoints(clip.nodes, pageQuests(state), page);
+      if (!points) return false;
+      const used = new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id));
+      const ids = new Map(clip.nodes.map((node) => {
+        const id = uniqueId("quest", used);
+        used.add(id);
+        return [node.id, id];
+      }));
+      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      const nodes = points.map((node) => {
+        const id = ids.get(node.id)!;
+        const prefix = `tzgq.campaign.${state.campaignId}.${id}`;
+        const copyKey = (old: string, suffix: string) => {
+          const key = `${prefix}${suffix}`;
+          lang.en_US[key] = clip.lang.en_US[old] || id;
+          if (Object.hasOwn(clip.lang.zh_CN, old)) lang.zh_CN[key] = clip.lang.zh_CN[old];
+          return key;
+        };
+        return {
+          ...node, id, chapterId: state.chapterId, pageId: state.pageId,
+          titleKey: copyKey(node.titleKey, ""), descriptionKey: copyKey(node.descriptionKey, "_desc"),
+          deps: node.deps.flatMap((dep) => ids.has(dep) ? [ids.get(dep)!] : []),
+          conditions: node.conditions.map((entry, index) => entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) } : entry),
+          rewards: node.rewards.map((entry, index) => entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_r${index}`) } : entry),
+        };
+      });
+      const dx = points[0].x - clip.nodes[0].x;
+      const dy = points[0].y - clip.nodes[0].y;
+      const edges = clip.edges.map((edge) => ({
+        from: ids.get(edge.from)!, to: ids.get(edge.to)!,
+        ...(edge.waypoints ? { waypoints: edge.waypoints.map(({ x, y }) => ({ x: x + dx, y: y + dy })) } : {}),
+      }));
+      const selection: Selection = nodes.length === 1 ? { kind: "quest", id: nodes[0].id } : { kind: "quests", ids: nodes.map(({ id }) => id) };
+      commit(appendNodes(state, nodes, edges), lang, { selection });
+      return true;
+    },
+    arrangeNodes(axis, distribute) {
+      const state = get();
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      const ids = selectedIds(state.selection);
+      const quests = pageQuests(state);
+      const nodes = arrangePoints(quests.filter(({ id }) => ids.includes(id)), axis, distribute);
+      if (!page || nodes.length < (distribute ? 3 : 2) || !canPlace(nodes, quests.filter(({ id }) => !ids.includes(id)), page)) return false;
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      commit(mapQuests(state.config, state.campaignId, (quest) => byId.get(quest.id) ?? quest), state.lang);
+      return true;
+    },
+    reorder(kind, from, to) {
+      const state = get();
+      const move = <T extends { id: string }>(items: T[]) => {
+        const source = items.findIndex(({ id }) => id === from);
+        const target = items.findIndex(({ id }) => id === to);
+        if (source < 0 || target < 0 || source === target) return items;
+        const next = [...items];
+        next.splice(target, 0, ...next.splice(source, 1));
+        return next;
+      };
+      const config = kind === "campaign" ? { ...state.config, campaigns: move(state.config.campaigns) }
+        : mapCampaign(state.config, state.campaignId, (campaign) => ({
+          ...campaign,
+          chapters: kind === "chapter"
+            ? move([...campaign.chapters].sort((a, b) => a.order - b.order)).map((chapter, index) => ({ ...chapter, order: index + 1 }))
+            : campaign.chapters.map((chapter) => chapter.id === state.chapterId ? { ...chapter, pages: move(chapter.pages) } : chapter),
+        }));
+      commit(config, state.lang);
+    },
     zoom: 1,
     pan: { x: 0, y: 0 },
     preview: "derived",
@@ -192,6 +328,7 @@ export const useEditor = create<EditorState>((set, get) => {
         pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
+        locale: session?.locale ?? "en_US",
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
         history: session?.history?.length ? session.history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
@@ -276,9 +413,10 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     select(selection) {
       set({ selection });
+      void persistSession(get());
     },
     openPage(campaignId, chapterId, pageId) {
-      set({ campaignId, chapterId, pageId, selection: null });
+      set({ campaignId, chapterId, pageId, selection: null, placementMessage: "" });
       void persistSession(get());
     },
     moveQuest(id, x, y) {
@@ -290,13 +428,13 @@ export const useEditor = create<EditorState>((set, get) => {
       const ny = Math.round(y);
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
       if (quests.some((quest) => quest.id !== id && boxesOverlap(quest, { x: nx, y: ny }))) return false;
-      commit(patchQuest(config, id, { x: nx, y: ny }), get().lang);
+      commit(mapQuests(config, campaignId, (quest) => quest.id === id ? { ...quest, x: nx, y: ny } : quest), get().lang);
       return true;
     },
     nudge(dx, dy) {
       const selection = get().selection;
       if (selection?.kind !== "quest") return;
-      const quest = findQuest(get().config, selection.id);
+      const quest = pageQuests(get()).find(({ id }) => id === selection.id);
       if (!quest) return;
       get().moveQuest(quest.id, quest.x + dx, quest.y + dy);
     },
@@ -331,8 +469,9 @@ export const useEditor = create<EditorState>((set, get) => {
         if (quest.id !== toId || quest.deps.includes(fromId)) return quest;
         return { ...quest, deps: [...quest.deps, fromId] };
       });
-      const from = findQuest(config, fromId);
-      const to = findQuest(config, toId);
+      const quests = currentQuests(config, state.campaignId);
+      const from = quests.find(({ id }) => id === fromId);
+      const to = quests.find(({ id }) => id === toId);
       let next = config;
       if (from && to && from.pageId === to.pageId && from.chapterId === to.chapterId) {
         next = mapPages(config, state.campaignId, to.chapterId, (page) => {
@@ -359,7 +498,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     updateQuest(id, patch) {
       const state = get();
-      commit(patchQuest(state.config, id, patch), state.lang);
+      commit(mapQuests(state.config, state.campaignId, (quest) => quest.id === id ? { ...quest, ...patch } : quest), state.lang);
     },
     deleteSelection() {
       const state = get();
@@ -374,14 +513,16 @@ export const useEditor = create<EditorState>((set, get) => {
         commit(config, state.lang, { selection: null });
         return;
       }
+      const ids = selectedIds(selection);
+      if (!ids.length) return;
       const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
         ...campaign,
         quests: campaign.quests
-          .filter((quest) => quest.id !== selection.id)
-          .map((quest) => ({ ...quest, deps: quest.deps.filter((dep) => dep !== selection.id) })),
+          .filter((quest) => !ids.includes(quest.id))
+          .map((quest) => ({ ...quest, deps: quest.deps.filter((dep) => !ids.includes(dep)) })),
         chapters: campaign.chapters.map((chapter) => ({
           ...chapter,
-          pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.filter((edge) => edge.from !== selection.id && edge.to !== selection.id) } : page),
+          pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.filter((edge) => !ids.includes(edge.from) && !ids.includes(edge.to)) } : page),
         })),
       }));
       commit(config, state.lang, { selection: null });
@@ -433,7 +574,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
-        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, width: 158, height: 120 }] }],
+        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...STARTER_PAGE }] }],
       }));
       const lang = addKeys(state.lang, titleKey, id);
       commit(config, lang, { chapterId: id, pageId });
@@ -454,7 +595,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const config = mapPages(state.config, state.campaignId, state.chapterId, (page) => page);
       const next = mapCampaign(config, state.campaignId, (campaign) => ({
         ...campaign,
-        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, width: 158, height: 120 }] } : entry),
+        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...STARTER_PAGE }] } : entry),
       }));
       commit(next, state.lang, { pageId });
     },
@@ -473,9 +614,17 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(config, state.lang);
     },
     rename(kind, id, next) {
-      if (!/^[a-z0-9_]+$/.test(next)) return;
+      if (id === next || !isConfigId(next)) return;
       const state = get();
+      if (kind === "page") {
+        const chapter = currentChapter(state.config, state.campaignId, state.chapterId);
+        if (!chapter || chapter.pages.some((page) => page.id === next)) return;
+        const config = mapPages(state.config, state.campaignId, chapter.id, (page) => page.id === id ? { ...page, id: next } : page);
+        commit(mapQuests(config, state.campaignId, (quest) => quest.chapterId === chapter.id && quest.pageId === id ? { ...quest, pageId: next } : quest),
+          state.lang, { pageId: state.pageId === id ? next : state.pageId });
+      }
       if (kind === "quest") {
+        if (currentQuests(state.config, state.campaignId).some((quest) => quest.id === next)) return;
         const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
           ...campaign,
           quests: campaign.quests.map((quest) => ({
@@ -639,6 +788,7 @@ function viewFrom(state: EditorState) {
     preview: state.preview,
     display: state.display,
     selection: state.selection,
+    locale: state.locale,
   };
 }
 
@@ -674,24 +824,12 @@ function currentQuests(config: QuestConfig, campaignId: string) {
   return config.campaigns.find((campaign) => campaign.id === campaignId)?.quests ?? [];
 }
 
-function findQuest(config: QuestConfig, id: string) {
-  for (const campaign of config.campaigns) {
-    const quest = campaign.quests.find((entry) => entry.id === id);
-    if (quest) return quest;
-  }
-  return undefined;
-}
-
 function currentChapter(config: QuestConfig, campaignId: string, chapterId: string) {
   return config.campaigns.find((campaign) => campaign.id === campaignId)?.chapters.find((chapter) => chapter.id === chapterId);
 }
 
 function currentPage(config: QuestConfig, campaignId: string, chapterId: string, pageId: string) {
   return currentChapter(config, campaignId, chapterId)?.pages.find((page) => page.id === pageId);
-}
-
-function patchQuest(config: QuestConfig, id: string, patch: Partial<Quest>): QuestConfig {
-  return mapQuests(config, "", (quest) => quest.id === id ? { ...quest, ...patch } : quest);
 }
 
 function mapQuests(config: QuestConfig, campaignId: string, map: (quest: Quest) => Quest): QuestConfig {
@@ -730,7 +868,16 @@ export function currentEdges(state: Pick<EditorState, "config" | "campaignId" | 
   return pageEdges(state.config, state.campaignId, state.chapterId, state.pageId);
 }
 
-export function polylineFor(state: Pick<EditorState, "config" | "campaignId">, edge: { from: string; to: string; waypoints?: { x: number; y: number }[] }) {
-  const quests = currentQuests(state.config, state.campaignId);
-  return edgePolyline(quests, edge);
+function pageQuests(state: Pick<EditorState, "config" | "campaignId" | "chapterId" | "pageId">) {
+  return currentQuests(state.config, state.campaignId).filter((quest) => quest.chapterId === state.chapterId && quest.pageId === state.pageId);
+}
+
+export function selectedIds(selection: Selection): string[] {
+  if (selection?.kind === "quest") return [selection.id];
+  return selection?.kind === "quests" ? selection.ids : [];
+}
+
+function appendNodes(state: EditorState, nodes: Quest[], edges: Edge[]) {
+  const config = mapCampaign(state.config, state.campaignId, (campaign) => ({ ...campaign, quests: [...campaign.quests, ...nodes] }));
+  return edges.length ? writeEdges(config, state.campaignId, state.chapterId, state.pageId, [...currentEdges(state), ...edges]) : config;
 }

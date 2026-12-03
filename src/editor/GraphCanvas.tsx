@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { resolveFrame } from "../skin/frames";
-import { screenToWorld, viewCamera, zoomAt } from "./geometry";
+import { NODE_HALF, NODE_SIZE, edgePolyline, screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
-import { useEditor, polylineFor, currentEdges } from "../store/editorStore";
+import { pointsInMarquee, snapToAxes } from "./editGeometry";
+import { EDGE_COLORS, STROKE } from "../export/raster";
+import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
   const config = useEditor((state) => state.config);
@@ -26,12 +28,13 @@ export function GraphCanvas() {
   const iconUrls = useEditor((state) => state.iconUrls);
   const viewport = useRef<HTMLDivElement>(null);
   const space = useRef(false);
-  const drag = useRef<{ kind: "pan" | "node" | "link" | "point"; id?: string; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee"; id?: string; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [draftNode, setDraftNode] = useState<{ id: string; x: number; y: number } | null>(null);
   const [draftPoint, setDraftPoint] = useState<{ index: number; point: number; x: number; y: number } | null>(null);
   const draftNodeRef = useRef(draftNode);
   const draftPointRef = useRef(draftPoint);
+  const [marquee, setMarquee] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
   const [stage, setStage] = useState({ w: 0, h: 0 });
 
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
@@ -105,10 +108,16 @@ export function GraphCanvas() {
     <div
       ref={viewport}
       className="quest-map-stage"
+      tabIndex={0}
+      aria-label="任务画布"
       style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
           drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: pan.x, oy: pan.y };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } else if (event.button === 0) {
+          const point = pointOf(event);
+          drag.current = { kind: "marquee", px: event.clientX, py: event.clientY, ox: point.x, oy: point.y };
           event.currentTarget.setPointerCapture(event.pointerId);
         }
       }}
@@ -117,10 +126,15 @@ export function GraphCanvas() {
         if (!current) return;
         if (current.kind === "pan") setZoom(zoom, { x: current.ox + event.clientX - current.px, y: current.oy + event.clientY - current.py });
         if (current.kind === "node" && current.id) {
+          if (Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
           const point = pointOf(event);
-          const next = { id: current.id, x: Math.round(point.x), y: Math.round(point.y) };
+          const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => id !== current.id));
+          const next = { id: current.id, ...snapped };
           draftNodeRef.current = next;
           setDraftNode(next);
+        }
+        if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
+          setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });
         }
         if (current.kind === "point" && current.index !== undefined && current.point !== undefined) {
           const point = pointOf(event);
@@ -131,6 +145,12 @@ export function GraphCanvas() {
       }}
       onPointerUp={(event) => {
         const current = drag.current;
+        if (current?.kind === "marquee") {
+          const moved = Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4;
+          const ids = moved ? pointsInMarquee(quests, { x: current.ox, y: current.oy }, pointOf(event)).map(({ id }) => id) : [];
+          select(ids.length > 1 ? { kind: "quests", ids } : ids.length ? { kind: "quest", id: ids[0] } : null);
+          setMarquee(null);
+        }
         if (current?.kind === "link" && current.id) {
           const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-quest]");
           const target = hit?.getAttribute("data-quest");
@@ -146,6 +166,14 @@ export function GraphCanvas() {
         setDraftPoint(null);
         drag.current = null;
       }}
+      onPointerCancel={() => {
+        drag.current = null;
+        draftNodeRef.current = null;
+        draftPointRef.current = null;
+        setDraftNode(null);
+        setDraftPoint(null);
+        setMarquee(null);
+      }}
       onDoubleClick={(event) => {
         if ((event.target as Element).closest("[data-quest]")) return;
         const point = pointOf(event);
@@ -155,18 +183,16 @@ export function GraphCanvas() {
       <svg width="100%" height="100%" viewBox={`0 0 ${stageW} ${stageH}`} className="quest-map-svg">
         <g transform={`translate(${camera.originX} ${camera.originY}) scale(${camera.scale})`}>
           {edges.map((edge, index) => {
-            const points = polylineFor({ config, campaignId }, edge).map((point, pointIndex, all) => {
-              if (draftNode && pointIndex === 0 && edge.from === draftNode.id) return { x: draftNode.x, y: draftNode.y };
-              if (draftNode && pointIndex === all.length - 1 && edge.to === draftNode.id) return { x: draftNode.x, y: draftNode.y };
-              if (draftPoint?.index === index && pointIndex > 0 && pointIndex < all.length - 1 && pointIndex - 1 === draftPoint.point) {
-                return { x: draftPoint.x, y: draftPoint.y };
-              }
-              return point;
-            });
+            const waypoints = edge.waypoints?.map((point, pointIndex) =>
+              draftPoint?.index === index && draftPoint.point === pointIndex ? draftPoint : point);
+            const points = edgePolyline(
+              draftNode ? quests.map((quest) => quest.id === draftNode.id ? { ...quest, ...draftNode } : quest) : quests,
+              { ...edge, waypoints },
+            );
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
             const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
-            const color = visual === "locked" ? "#6e6e6e" : "#d5d5d5";
+            const color = `rgb(${EDGE_COLORS[visual].slice(0, 3).join(" ")})`;
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
@@ -174,15 +200,20 @@ export function GraphCanvas() {
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
                   stroke={color}
-                  strokeWidth={selected ? 3 : 2}
+                  strokeWidth={selected ? STROKE + 1 : STROKE}
                   strokeLinejoin="miter"
                   strokeLinecap="square"
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     select({ kind: "edge", index });
                   }}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    const point = pointOf(event);
+                    setWaypoint(index, edge.waypoints?.length ?? 0, point.x, point.y);
+                  }}
                 />
-                {selected && points.slice(1, -1).map((point, pointIndex) => (
+                {selected && waypoints?.map((point, pointIndex) => (
                   <circle
                     key={pointIndex}
                     cx={point.x}
@@ -191,6 +222,7 @@ export function GraphCanvas() {
                     fill="#fafaf9"
                     onPointerDown={(event) => {
                       event.stopPropagation();
+                      viewport.current?.setPointerCapture(event.pointerId);
                       drag.current = { kind: "point", index, point: pointIndex, px: event.clientX, py: event.clientY, ox: point.x, oy: point.y };
                     }}
                   />
@@ -203,34 +235,54 @@ export function GraphCanvas() {
             const state = nodeVisual(preview, quest.deps);
             const frame = resolveFrame(skinId, questShape(quest), state);
             const icon = shownIcon(quest.icon, iconUrls[quest.icon]);
-            const selected = selection?.kind === "quest" && selection.id === quest.id;
+            const selected = selectedIds(selection).includes(quest.id);
             return (
               <g
                 key={quest.id}
                 data-quest={quest.id}
-                transform={`translate(${placed.x - 16} ${placed.y - 16})`}
+                transform={`translate(${placed.x - NODE_HALF} ${placed.y - NODE_HALF})`}
                 onPointerDown={(event) => {
                   if (space.current || event.button === 1) return;
                   event.stopPropagation();
+                  const target = event.target as Element;
+                  if (target.closest("[data-successor]")) return;
+                  viewport.current?.focus({ preventScroll: true });
+                  if (event.shiftKey) {
+                    const existing = selectedIds(selection);
+                    const ids = selected ? existing.filter((id) => id !== quest.id) : [...existing, quest.id];
+                    select(ids.length > 1 ? { kind: "quests", ids } : ids.length === 1 ? { kind: "quest", id: ids[0] } : null);
+                    return;
+                  }
                   viewport.current?.setPointerCapture(event.pointerId);
                   select({ kind: "quest", id: quest.id });
-                  const target = event.target as Element;
-                  if (target.getAttribute("data-port")) {
+                  if (target.closest("[data-port]")) {
                     drag.current = { kind: "link", id: quest.id, px: event.clientX, py: event.clientY, ox: 0, oy: 0 };
                     return;
                   }
-                  drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x, oy: quest.y };
+                  const point = pointOf(event);
+                  drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                <svg x="0" y="0" width="32" height="32" viewBox="0 0 32 32">
-                  {frame && <image href={publicUrl(frame)} width="32" height="32" />}
-                  {icon && <image href={icon} x="9.5" y="9.5" width="13" height="13" />}
+                <svg x="0" y="0" width={NODE_SIZE} height={NODE_SIZE} viewBox={`0 0 ${NODE_SIZE} ${NODE_SIZE}`}>
+                  {frame && <image href={publicUrl(frame)} width={NODE_SIZE} height={NODE_SIZE} />}
+                  {icon && <image href={icon} x="7" y="7" width="20" height="20" />}
                 </svg>
-                {selected && <circle cx="16" cy="16" r="16" fill="none" stroke="#ffffff" strokeWidth="1" />}
-                <circle data-port="1" cx="32" cy="16" r="2.5" fill="#f4f4f4" />
+                {selected && <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} fill="none" stroke="#ffffff" strokeWidth="1" />}
+                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>拖到另一个节点建立依赖</title></circle>}
+                {selected && <g data-successor="true" className="quest-successor" onClick={() => {
+                  const store = useEditor.getState();
+                  if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
+                }}>
+                  <title>添加后继（Tab）</title>
+                  <circle cx={NODE_SIZE + 2} cy={NODE_HALF} r="5" fill="#192432" stroke="white" />
+                  <path d={`M${NODE_SIZE - 1} ${NODE_HALF}h6m-3-3v6`} stroke="white" />
+                </g>}
               </g>
             );
           })}
+          {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
+            width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
+            fill="#8eb6ff33" stroke="#8eb6ff" strokeWidth={1 / camera.scale} />}
         </g>
       </svg>
     </div>

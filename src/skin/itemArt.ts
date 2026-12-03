@@ -1,3 +1,5 @@
+import { resolveStateIcon } from "./frames";
+import { PROTOTYPE_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
 
 /** Sample quest icon ids drawn with Adrift item sprites. */
@@ -147,4 +149,13 @@ export function shownIcon(icon: string, imported?: string | null): string | null
 export function editorIconChoices(): string[] {
   const names = ADRIFT_ITEM_FILES.map((file) => file.replace(/\.png$/, ""));
   return [...new Set([...Object.keys(ADRIFT_ICON_FILE), ...names])].sort();
+}
+
+export function packageIconUrl(icon: string, imported?: string, chapter = false): string | undefined {
+  if (imported) return imported;
+  if (chapter && PROTOTYPE_ICONS.some((entry) => entry === icon)) return publicUrl(resolveStateIcon(icon, "active").local);
+  const asset = resolveForeground(icon, false);
+  if (asset.local && PROTOTYPE_ICONS.some((entry) => entry === icon)) return publicUrl(asset.local);
+  if (asset.texture.startsWith("textures/tzgq/") && !editorIconUrl(icon)) return undefined;
+  return editorIconUrl(icon) ?? undefined;
 }

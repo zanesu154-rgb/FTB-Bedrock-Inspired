@@ -1,0 +1,61 @@
+import { readFile } from "node:fs/promises";
+import { expect, it } from "vitest";
+import { useEditor } from "../../src/store/editorStore";
+import { pageEdges } from "../../src/schema/edges";
+import { loadSampleConfig, sampleLang } from "../../src/schema/sample";
+import { WIDE_PAGE } from "../../src/editor/editGeometry";
+import { buildPack } from "../../src/export/mcaddon";
+import { newIdentity } from "../../src/store/progressMode";
+import { prototypeSkin } from "../../src/skin/vanilla-icons";
+import { loadTemplate } from "../helpers";
+
+it("builds three chains and a cross on an explicit wide page, and exports the result", async () => {
+  const config = loadSampleConfig();
+  const state = useEditor.getState();
+  useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: "trail", chapterId: "start", pageId: "route",
+    history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  state.addPage();
+  state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height);
+  expect(state.generateChain(1, "x", undefined, { x: 30, y: 60 })).toBe(true);
+  const selected = () => {
+    const selection = useEditor.getState().selection;
+    if (selection?.kind !== "quest") throw new Error("Expected a selected node");
+    return selection.id;
+  };
+  const chain = [selected()];
+  for (let step = 0; step < 8; step++) {
+    expect(state.generateChain(1, "x", selected())).toBe(true);
+    chain.push(selected());
+  }
+  const hub = chain[4];
+  expect(state.generateChain(1, "y", hub)).toBe(true);
+  const down = selected();
+  expect(state.generateChain(1, "x", undefined, { x: 190, y: 20 })).toBe(true);
+  const up = selected();
+  state.addDep(hub, up);
+  expect(state.generateChain(5, "x", undefined, { x: 30, y: 140 })).toBe(true);
+  expect(state.generateChain(5, "x", undefined, { x: 30, y: 180 })).toBe(true);
+  const result = useEditor.getState();
+  const edges = pageEdges(result.config, "trail", "start", result.pageId);
+  expect(edges.filter((edge) => edge.from === hub).map(({ to }) => to)).toEqual([chain[5], down, up]);
+  for (let index = 1; index < chain.length; index++) {
+    const node = result.config.campaigns[0].quests.find(({ id }) => id === chain[index]);
+    expect(node?.deps).toEqual([chain[index - 1]]);
+    expect(edges).toContainEqual({ from: chain[index - 1], to: chain[index] });
+  }
+  const pack = await buildPack({
+    config: result.config, lang: result.lang, identity: newIdentity(), skin: prototypeSkin(),
+    template: loadTemplate(), loadFrame: (path) => readFile(`public/${path}`),
+  });
+  expect(pack.bytes.length).toBeGreaterThan(0);
+
+  state.select({ kind: "quests", ids: chain.slice(0, 2) });
+  state.copyNodes();
+  expect(state.pasteNodes()).toBe(true);
+  const pasted = useEditor.getState().selection;
+  if (pasted?.kind !== "quests") throw new Error("Expected pasted nodes");
+  const nodes = useEditor.getState().config.campaigns[0].quests.filter(({ id }) => pasted.ids.includes(id));
+  expect(nodes[1].deps).toEqual([nodes[0].id]);
+  state.undo();
+  expect(useEditor.getState().config).toEqual(result.config);
+});

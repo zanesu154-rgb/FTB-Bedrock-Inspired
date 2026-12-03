@@ -1,5 +1,5 @@
 import { isPng, isUploadIconId } from "../skin/uploads";
-import { resolveFrame } from "../skin/frames";
+import { PANEL_TEXTURES, resolveFrame, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/geometry";
 import { renderLang, type LangPack } from "../schema/lang";
@@ -18,7 +18,7 @@ import type { ExportIdentity } from "../store/progressMode";
 const ZIP_EPOCH = new Date(1980, 0, 1, 0, 0, 0);
 const STATES = [LOCKED, ACTIVE, CLAIMABLE, COMPLETE] as const;
 const EDGE_STATES = [LOCKED, ACTIVE, COMPLETE] as const;
-const SHELL = ["start_shell", "start_sidebar", "start_canvas", "start_hover"] as const;
+const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 
 export type PackInput = {
   config: QuestConfig;
@@ -53,7 +53,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     throw new Error(detail || "校验未通过");
   }
   const availableIcons = new Set([...iconsForValidation].filter((id) =>
-    uploads.has(id) || STATES.every((state) => input.template.has(`Quests_RP/textures/tzgq/${id}_${state}.png`)),
+    uploads.has(id) || STATES.every((state) => input.template.has(resolveStateIcon(id, state).local.slice("template/".length))),
   ));
   if (availableIcons.size !== iconsForValidation.size) {
     const missing = validate(input.config, { ...context, skin: { ...context.skin, icons: availableIcons } })
@@ -114,19 +114,19 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   }
   for (const icon of icons) {
     for (const state of STATES) {
-      const name = `${icon}_${state}.png`;
+      const { name } = resolveStateIcon(icon, state);
       const uploaded = uploads.get(icon);
       if (uploaded) put(`Quests_RP/textures/tzgq/${name}`, uploaded);
       else copyTexture(input, put, name);
     }
   }
-  for (const name of SHELL) {
-    copyTexture(input, put, `${name}.png`);
-    copyTexture(input, put, `${name}.json`);
+  for (const part of [...SHELL, "claimable", "complete", "close"] as const) {
+    const source = resolvePanelTexture(part);
+    const bytes = input.template.get(source.slice("template/".length));
+    if (!bytes) throw new Error(`缺少素材 ${source}`);
+    put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
-  copyTexture(input, put, "start_badge_claimable.png");
-  copyTexture(input, put, "start_badge_complete.png");
-  copyTexture(input, put, "start_close.png");
+  for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
   const book = input.template.get("Quests_RP/textures/tzgq/start_quest_book.png");
   if (book) put("Quests_RP/textures/tzgq/quest_book.png", book);
   else throw new Error("模板缺少任务书图标");
