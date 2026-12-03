@@ -85,4 +85,6 @@ export function loadTemplate(): Map<string, Uint8Array> {
   return map;
 }
 
+export const loadPublicFrame = (source: string) => fs.promises.readFile(path.join("public", source));
+
 export { loadSampleConfig };

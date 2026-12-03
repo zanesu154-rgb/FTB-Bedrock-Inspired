@@ -18,40 +18,10 @@ export function screenSize(pageWidth: number, pageHeight: number, chapterCount: 
 
 export type Point = { x: number; y: number };
 
-export function edgePolyline(
-  quests: { id: string; x: number; y: number; shape?: string }[],
-  edge: { from: string; to: string; waypoints?: Point[] },
-): Point[] {
-  const from = quests.find((quest) => quest.id === edge.from);
-  const to = quests.find((quest) => quest.id === edge.to);
-  if (!from || !to) return [];
-  const middle = edge.waypoints ?? [];
-  const start = { x: from.x, y: from.y };
-  const end = { x: to.x, y: to.y };
-  // Without waypoints the segment follows the node centres, including exact
-  // horizontal and vertical alignment, and terminates at the frame edges.
-  const points = [start, ...middle, end];
-  const next = points[1];
-  const previous = points[points.length - 2];
-  return [
-    edgeEndpoint(start, next, from.shape, !middle.length),
-    ...middle,
-    edgeEndpoint(end, previous, to.shape, !middle.length),
-  ];
-}
-
-function edgeEndpoint(from: Point, toward: Point, shape: string | undefined, direct: boolean): Point {
-  const dx = toward.x - from.x;
-  const dy = toward.y - from.y;
-  const distance = Math.hypot(dx, dy);
-  if (!distance) return from;
-  const rectangular = shape === "square" || !shape || shape === "normal" || shape === "milestone";
-  // The template's normal and milestone artwork has transparent padding.
-  // Its visible footprint is bounded by the 20px foreground icon.
-  const half = !shape || shape === "normal" || shape === "milestone" ? 10 : NODE_HALF;
-  const radius = rectangular ? half * distance / Math.max(Math.abs(dx), Math.abs(dy)) : half;
-  const trim = Math.min(radius, distance / (direct ? 2 : 1)) / distance;
-  return { x: from.x + dx * trim, y: from.y + dy * trim };
+/** Prefer integer pixels when the stage can fit at least one native pixel per page pixel. */
+export function fitPageScale(stageW: number, stageH: number, pageW: number, pageH: number): number {
+  const fit = Math.min(stageW / pageW, stageH / pageH);
+  return fit >= 1 ? Math.floor(fit) : fit;
 }
 
 /** Fit the page in the stage at zoom 1, then let pan and zoom move past that box. */
@@ -63,7 +33,7 @@ export function viewCamera(
   zoom: number,
   pan: { x: number; y: number },
 ) {
-  const fit = Math.min(stageW / pageW, stageH / pageH);
+  const fit = fitPageScale(stageW, stageH, pageW, pageH);
   const scale = fit * zoom;
   const originX = (stageW - pageW * scale) / 2 + pan.x;
   const originY = (stageH - pageH * scale) / 2 + pan.y;
@@ -105,7 +75,7 @@ export function zoomAt(
   const camera = viewCamera(stageW, stageH, pageW, pageH, zoom, pan);
   const worldX = (mx - camera.originX) / camera.scale;
   const worldY = (my - camera.originY) / camera.scale;
-  const fit = Math.min(stageW / pageW, stageH / pageH);
+  const fit = fitPageScale(stageW, stageH, pageW, pageH);
   const scale = fit * nextZoom;
   const originX = mx - worldX * scale;
   const originY = my - worldY * scale;

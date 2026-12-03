@@ -1,7 +1,7 @@
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
-import { edgePolyline } from "../editor/geometry";
+import { edgePolyline } from "../editor/edgeGeometry";
 import { renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";

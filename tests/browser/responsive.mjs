@@ -111,9 +111,32 @@ try {
     assert(await desktop.locator(".prop-col").isVisible());
     assert.equal(await desktop.locator(".mobile-panel-tabs").isVisible(), false);
     assert.equal(await desktop.locator('[data-quest="ready"]').getAttribute("transform"), worldPosition);
+    await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
+    assert.equal(await desktop.locator("[data-quest]").count(), 23);
+    const firstDemo = desktop.locator('[data-quest="demo_1_1"]');
+    await firstDemo.locator("svg").click();
+    assert.equal(await firstDemo.locator(".node-ring circle").count(), 1);
+    assert.match(await firstDemo.locator(".node-frame").getAttribute("href"), /background_uncomplete_circle\.png$/);
+    await firstDemo.locator(".node-artwork").hover();
+    assert.equal(await firstDemo.locator(".node-hover").evaluate((image) => getComputedStyle(image).opacity), "0.38");
+    await desktop.getByRole("button", { name: "可领", exact: true }).click();
+    assert.equal(await firstDemo.locator(".node-badge").getAttribute("x"), "24");
+    await desktop.getByRole("button", { name: "按依赖", exact: true }).click();
+    const editorLines = await desktop.locator(".quest-map-svg [data-edge]").evaluateAll((lines) => lines.map((line) => line.getAttribute("points")));
+    assert.equal(editorLines.length, 20);
+    if (process.env.SCREENSHOT_DIR) {
+      await desktop.locator(".quest-book").screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-editor.png` });
+    }
     await desktop.getByRole("button", { name: "包内预览" }).click();
     const shell = desktop.locator(".package-shell");
     await shell.waitFor();
+    const previewLines = await shell.locator("[data-edge]").evaluateAll((lines) => lines.map((line) => line.getAttribute("points")));
+    assert.deepEqual(previewLines, editorLines);
+    assert.equal(await shell.locator(".package-node").count(), 23);
+    if (process.env.SCREENSHOT_DIR) {
+      await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
+    }
+
     assert.equal(await shell.locator(".package-chapter[aria-current=true]").textContent(), "Overworld Preparations");
     await shell.getByRole("button", { name: "Through the Portal" }).click();
     await shell.locator(".package-chapter[aria-current=true]").filter({ hasText: "Through the Portal" }).waitFor();
@@ -123,7 +146,8 @@ try {
     await shell.getByText("完成任一准备路线后进入下界。").waitFor();
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.locator(".editor-tree").getByRole("button", { name: "加页面" }).click();
-    await desktop.getByRole("button", { name: "横向宽页 512×200" }).click();
+    assert.equal(await desktop.locator(".quest-book").getAttribute("data-page-width"), "512");
+    assert.equal(await desktop.locator(".quest-book").getAttribute("data-page-height"), "200");
     await desktop.getByText("此页超过起步尺寸，需实机验证。").waitFor();
     await desktop.getByRole("button", { name: "整行生成" }).click();
     const generator = desktop.getByRole("dialog", { name: "整行生成" });

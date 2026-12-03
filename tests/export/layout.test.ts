@@ -9,7 +9,7 @@ describe("layout.js", () => {
     const built = await buildLayouts(loadSampleConfig());
     const route = built.pages.find((page) => page.pageId === "route")!;
     expect(route.edges).toHaveLength(2);
-    expect(route.actions).toHaveLength(9);
+    expect(route.actions).toHaveLength(10);
     expect(route.placed.find((action) => action.id === "ready")?.offset).toEqual(nodeOffset(36, 60));
     expect(route.placed.find((action) => action.id === "supplies")?.offset).toEqual(nodeOffset(112, 30));
     expect(route.placed.find((action) => action.id === "hunter")?.offset).toEqual(nodeOffset(112, 91));

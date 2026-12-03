@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { buildPack } from "../../src/export/mcaddon";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadSampleConfig, loadTemplate } from "../helpers";
+import { context, loadSampleConfig, loadTemplate, loadPublicFrame } from "../helpers";
 
 describe("mcaddon", () => {
   it("builds two byte-identical packs and includes generated edge pngs", async () => {
@@ -11,7 +11,7 @@ describe("mcaddon", () => {
       lang: context().lang,
       identity: newIdentity("Graph Quests"),
       skin: context().skin,
-      template: loadTemplate(),
+      template: loadTemplate(), loadFrame: loadPublicFrame,
       confirmOverLimit: false,
     };
     const first = await buildPack(input);

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
-import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE } from "../editor/editGeometry";
+import { arrangePoints, canPlace, chainPoints, pastePoints, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -107,6 +107,7 @@ type EditorState = {
 };
 
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
 
 function snapshot(config: QuestConfig, lang: LangPack): string {
@@ -146,7 +147,7 @@ export const useEditor = create<EditorState>((set, get) => {
     name: "远征",
     config: loadSampleConfig(),
     lang: sampleLang,
-    skinId: "prototype",
+    skinId: "adrift",
     skinOverrides: {},
     identity: null,
     progressModeLocked: false,
@@ -408,7 +409,7 @@ export const useEditor = create<EditorState>((set, get) => {
       void persistSession(get());
     },
     resetView() {
-      set({ zoom: 1, pan: { x: 0, y: 0 } });
+      set(resetCamera);
       void persistSession(get());
     },
     select(selection) {
@@ -416,7 +417,9 @@ export const useEditor = create<EditorState>((set, get) => {
       void persistSession(get());
     },
     openPage(campaignId, chapterId, pageId) {
-      set({ campaignId, chapterId, pageId, selection: null, placementMessage: "" });
+      const current = get();
+      const changed = current.campaignId !== campaignId || current.chapterId !== chapterId || current.pageId !== pageId;
+      set({ campaignId, chapterId, pageId, selection: null, placementMessage: "", ...(changed ? resetCamera : {}) });
       void persistSession(get());
     },
     moveQuest(id, x, y) {
@@ -574,10 +577,10 @@ export const useEditor = create<EditorState>((set, get) => {
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
-        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...STARTER_PAGE }] }],
+        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...WIDE_PAGE }] }],
       }));
       const lang = addKeys(state.lang, titleKey, id);
-      commit(config, lang, { chapterId: id, pageId });
+      commit(config, lang, { chapterId: id, pageId, ...resetCamera });
     },
     setChapterBranch(chapterId, branch) {
       const state = get();
@@ -592,12 +595,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const chapter = currentChapter(state.config, state.campaignId, state.chapterId);
       if (!chapter) return;
       const pageId = uniqueId("page", new Set(chapter.pages.map((page) => page.id)));
-      const config = mapPages(state.config, state.campaignId, state.chapterId, (page) => page);
-      const next = mapCampaign(config, state.campaignId, (campaign) => ({
+      const next = mapCampaign(state.config, state.campaignId, (campaign) => ({
         ...campaign,
-        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...STARTER_PAGE }] } : entry),
+        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...WIDE_PAGE }] } : entry),
       }));
-      commit(next, state.lang, { pageId });
+      commit(next, state.lang, { pageId, ...resetCamera });
     },
     moveChapter(id, direction) {
       const state = get();
@@ -806,7 +808,7 @@ function rowFrom(id: string, name: string, config: QuestConfig, lang: LangPack):
   const now = Date.now();
   return {
     id, name, editorSchemaVersion: EDITOR_SCHEMA_VERSION, config, lang,
-    skinId: "prototype", identity: null, progressModeLocked: false, lockedModes: {},
+    skinId: "adrift", identity: null, progressModeLocked: false, lockedModes: {},
     dismissedGuide: false, createdAt: now, updatedAt: now,
   };
 }

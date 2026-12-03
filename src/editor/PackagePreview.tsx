@@ -1,10 +1,12 @@
+import { NodeArtwork } from "./NodeArtwork";
+import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CANVAS_X, CANVAS_Y, edgePolyline } from "./geometry";
+import { CANVAS_X, CANVAS_Y } from "./geometry";
 import { anchorOffset, previewScale } from "./editGeometry";
 import { edgeVisual, localized, nodeVisual } from "./preview";
 import { pagePlacement, type PlacedAction } from "../export/layout";
 import { EDGE_COLORS, STROKE } from "../export/raster";
-import { resolveFrame, resolvePanelTexture } from "../skin/frames";
+import { resolvePanelTexture } from "../skin/frames";
 import { packageIconUrl } from "../skin/itemArt";
 import { currentEdges, selectedIds, useEditor } from "../store/editorStore";
 import { questShape } from "../schema/quest";
@@ -97,7 +99,7 @@ export function PackagePreview({ reference }: { reference: string | null }) {
               const to = quests.find(({ id }) => id === edge.to);
               if (!from || !to) return null;
               const color = EDGE_COLORS[edgeVisual(state.preview, from.deps, to.deps)];
-              return <polyline key={i} points={points.map(({ x, y }) => `${x},${y}`).join(" ")} fill="none" stroke={`rgb(${color.slice(0, 3).join(" ")})`} strokeWidth={STROKE} />;
+              return <polyline key={i} data-edge={`${edge.from}:${edge.to}`} points={points.map(({ x, y }) => `${x},${y}`).join(" ")} fill="none" stroke={`rgb(${color.slice(0, 3).join(" ")})`} strokeWidth={STROKE} />;
             })}
           </svg>
         </div>
@@ -113,14 +115,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           }
           if (action.kind === "quest" && quest) {
             const phase = nodeVisual(state.preview, quest.deps);
-            const resolved = resolveFrame(state.skinId, questShape(quest), phase);
             const icon = packageIconUrl(quest.icon, state.iconUrls[quest.icon]);
-            const badge = phase === "claimable" || phase === "complete" ? publicUrl(resolvePanelTexture(phase)) : null;
             return <button key={action.index} className="package-node" style={box} title={text(quest.titleKey)}
               aria-label={text(quest.titleKey)} aria-pressed={selected.includes(quest.id)} onClick={() => handleAction(action)}>
-              {resolved && <img className="package-node-frame" src={publicUrl(resolved)} alt="" />}
-              {icon && <img className="package-node-icon" src={icon} alt="" />}
-              {badge && <img className="package-node-badge" src={badge} alt="" />}
+              <NodeArtwork skin={state.skinId} shape={questShape(quest)} state={phase} icon={icon} selected={selected.includes(quest.id)} />
             </button>;
           }
           const label = labels[action.kind as keyof typeof labels];

@@ -8,7 +8,7 @@ import { useEditor } from "../../src/store/editorStore";
 import { newIdentity } from "../../src/store/progressMode";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { validate } from "../../src/schema/validate";
-import { loadTemplate } from "../helpers";
+import { loadTemplate, loadPublicFrame } from "../helpers";
 
 it("exports the project's uploaded icon with four states and its JSON UI reference", async () => {
   await useEditor.getState().createProject();
@@ -21,7 +21,7 @@ it("exports the project's uploaded icon with four states and its JSON UI referen
   const state = useEditor.getState();
   const input = {
     config: state.config, lang: state.lang, identity: newIdentity(),
-    skin: skinView(state.skinId, Object.keys(state.iconUrls)), template: loadTemplate(),
+    skin: skinView(state.skinId, Object.keys(state.iconUrls)), template: loadTemplate(), loadFrame: loadPublicFrame,
   };
   expect(validate(state.config, input)).not.toContainEqual(expect.objectContaining({ code: "texture.unknown" }));
   await expect(buildPack(input)).rejects.toThrow("任务 ready 的图标 custom_icon 缺少素材");

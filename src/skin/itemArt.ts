@@ -122,10 +122,20 @@ export const ADRIFT_ITEM_FILES: readonly string[] = [
   "wooden_fishing_rod_cast.png"
 ];
 
+// Local preview substitutes for engine-provided textures used by layout_demo.
+const VANILLA_PREVIEW_ART: Readonly<Record<string, string>> = {
+  "minecraft:coal": "coal_nugget.png",
+  "minecraft:diamond": "diamond_nugget.png",
+  "minecraft:emerald": "emerald_nugget.png",
+  "minecraft:gold_ingot": "treasure_chest.png",
+  "minecraft:iron_ingot": "scrap.png",
+  "minecraft:obsidian": "cobblestone_rock.png",
+};
+
 const FILE_SET = new Set(ADRIFT_ITEM_FILES);
 
 function shippedFile(icon: string): string | null {
-  const mapped = ADRIFT_ICON_FILE[icon];
+  const mapped = ADRIFT_ICON_FILE[icon] ?? VANILLA_PREVIEW_ART[icon];
   if (mapped && FILE_SET.has(mapped)) return mapped;
   const bare = icon.includes(":") ? icon.slice(icon.lastIndexOf(":") + 1) : icon;
   if (!/^[\w./-]+$/.test(bare) || bare.split("/").includes("..")) return null;

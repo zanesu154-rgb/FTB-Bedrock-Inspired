@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anchorOffset, arrangePoints, canPlace, chainPoints, pastePoints, pointsInMarquee, previewScale, snapToAxes } from "../../src/editor/editGeometry";
-import { edgePolyline } from "../../src/editor/geometry";
+import { edgePolyline } from "../../src/editor/edgeGeometry";
 import { pagePlacement } from "../../src/export/layout";
 import { loadSampleConfig } from "../../src/schema/sample";
 

@@ -238,6 +238,16 @@ function Center() {
           {reference && <button onClick={() => setReference(null)}>清除底图</button>}
         </>}
         {state.display === "graph" && <button onClick={() => { setError(""); setGenerator(true); }}>整行生成</button>}
+        {state.display === "graph" && state.selection?.kind === "quests" && <details className="alignment-menu">
+          <summary>对齐</summary>
+          <div>
+            {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
+              .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                if (!state.arrangeNodes(axis, distribute)) state.notifyPlacement();
+              }}>{label}</button>)}
+          </div>
+        </details>}
         {marked && <span className="page-budget">本页超限</span>}
       </div>
       {state.placementMessage && <p role="status" className="editor-status">{state.placementMessage}</p>}
@@ -432,10 +442,7 @@ function Inspector() {
     <p>已选中 {selection.ids.length} 个节点</p>
     <button className="ghost" onClick={state.copyNodes}>复制节点</button>
     <button className="ghost" onClick={() => { if (!state.pasteNodes()) state.notifyPlacement(); }}>粘贴节点</button>
-    {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
-      .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
-        if (!state.arrangeNodes(axis, distribute)) state.notifyPlacement();
-      }}>{label}</button>)}
+
   </div>;
   if (selection?.kind === "edge") return <div>
     <p className="pack-label">连线</p>
