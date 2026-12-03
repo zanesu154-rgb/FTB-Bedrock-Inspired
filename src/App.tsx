@@ -6,7 +6,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { exportGate, validate, type Issue, type SkinView } from "./schema/validate";
 import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
-import { editorIconChoices, editorIconUrl } from "./skin/itemArt";
+import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { VANILLA_ICONS, prototypeSkin } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
@@ -52,19 +52,16 @@ export function App() {
 }
 
 function Shell() {
-  const guide = useEditor((state) => state.guide);
   const corrupt = useEditor((state) => state.corrupt);
   if (corrupt) return <Corrupt />;
   return (
     <div className="shell">
       <TopBar />
-      {guide ? <ImportGuide /> : (
-        <div className="workspace">
-          <Tree />
-          <Center />
-          <Aside />
-        </div>
-      )}
+      <div className="workspace">
+        <Tree />
+        <Center />
+        <Aside />
+      </div>
     </div>
   );
 }
@@ -187,6 +184,7 @@ function Tree() {
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
   const moveChapter = useEditor((state) => state.moveChapter);
+  const iconUrls = useEditor((state) => state.iconUrls);
   const issues = useIssues();
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   return (
@@ -210,7 +208,7 @@ function Tree() {
               moveChapter(source, chapter.order > (entry.chapters.find((item) => item.id === source)?.order ?? 0) ? 1 : -1);
             }}>
               <div className="flex items-center gap-1">
-                {editorIconUrl(chapter.icon) && <img className="tree-icon" alt="" src={editorIconUrl(chapter.icon) ?? ""} />}
+                {shownIcon(chapter.icon, iconUrls[chapter.icon]) && <img className="tree-icon" alt="" src={shownIcon(chapter.icon, iconUrls[chapter.icon]) ?? ""} />}
                 <input className="chapter-name" defaultValue={lang.en_US[chapter.titleKey] || chapter.id} key={`${chapter.id}-${lang.en_US[chapter.titleKey] ?? ""}`} onBlur={(event) => setLang("en_US", chapter.titleKey, event.target.value)} />
                 <button className="ghost" onClick={() => moveChapter(chapter.id, -1)}>上</button>
                 <button className="ghost" onClick={() => moveChapter(chapter.id, 1)}>下</button>
@@ -272,6 +270,7 @@ function Inspector() {
   const setLang = useEditor((state) => state.setLang);
   const setName = useEditor((state) => state.setName);
   const setChapterIcon = useEditor((state) => state.setChapterIcon);
+  const iconUrls = useEditor((state) => state.iconUrls);
   const name = useEditor((state) => state.name);
   const quest = selection?.kind === "quest" ? campaign?.quests.find((entry) => entry.id === selection.id) : undefined;
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
@@ -283,7 +282,7 @@ function Inspector() {
       <Field label="名称" value={name} onCommit={setName} />
       <label className="field">图标
         <span className="icon-row">
-          {editorIconUrl(chapter.icon) && <img className="icon-swatch" alt="" src={editorIconUrl(chapter.icon) ?? ""} />}
+          {shownIcon(chapter.icon, iconUrls[chapter.icon]) && <img className="icon-swatch" alt="" src={shownIcon(chapter.icon, iconUrls[chapter.icon]) ?? ""} />}
           <input list="icon-options" defaultValue={chapter.icon} key={chapter.icon} onBlur={(event) => setChapterIcon(chapter.id, event.target.value)} />
         </span>
       </label>
@@ -482,7 +481,15 @@ function SkinPanel() {
           <option value="adrift">漂泊世界素材</option>
         </select>
       </label>
-      <p className="text-xs text-stone-500">逻辑图标和布局分开保存。原版物品只写路径，不打包 PNG。未知原版 ID 会提示改成上传贴图。</p>
+      <p className="text-xs text-stone-500">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
+      <div className="flex flex-wrap gap-2">
+        <label className="ghost">导入 zip
+          <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
+        </label>
+        <label className="ghost">导入文件夹
+          <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
+        </label>
+      </div>
       <input type="file" accept="image/png" onChange={async (event) => {
         const file = event.target.files?.[0];
         if (!file) return;
@@ -502,26 +509,6 @@ function IconOptions() {
     <datalist id="icon-options">
       {icons.map((icon) => <option key={icon} value={icon} />)}
     </datalist>
-  );
-}
-
-function ImportGuide() {
-  const dismissGuide = useEditor((state) => state.dismissGuide);
-  const importBlobs = useEditor((state) => state.importBlobs);
-  return (
-    <div className="mx-auto max-w-xl p-8">
-      <h1 className="mb-3 text-xl">导入素材</h1>
-      <p className="mb-3 text-stone-300">还没有任务图素材。选择本机的 zip 或文件夹，文件会留在这个浏览器的 IndexedDB 里，不会上传。没有素材时也可以先用模板里的原型皮肤编辑示例。</p>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <label className="rounded bg-amber-700 px-3 py-2">导入 zip
-          <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
-        </label>
-        <label className="rounded bg-stone-700 px-3 py-2">导入文件夹
-          <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
-        </label>
-      </div>
-      <button className="rounded border border-stone-600 px-3 py-2" onClick={dismissGuide}>先用原型皮肤继续</button>
-    </div>
   );
 }
 
@@ -627,10 +614,10 @@ function useIssues(): Issue[] {
   return validate(config, { lang, skin: skinView(skinId, assets), progressModeLocked, lockedModes });
 }
 
-function skinView(skinId: "prototype" | "adrift", assets: boolean): SkinView {
+function skinView(skinId: "prototype" | "adrift", _assets: boolean): SkinView {
   if (skinId === "prototype") return prototypeSkin();
   return {
-    shapes: new Set(assets ? ["circle", "square", "star", "star_small"] : []),
+    shapes: new Set(["circle", "square", "star", "star_small"]),
     icons: new Set(["book", "wood", "sword", "fire", "portal"]),
     vanilla: new Set(Object.keys(VANILLA_ICONS)),
   };

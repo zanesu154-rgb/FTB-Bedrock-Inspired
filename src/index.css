@@ -273,9 +273,10 @@ svg image {
 }
 
 .quest-book {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 28px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   margin: 10px;
@@ -284,15 +285,23 @@ svg image {
   border-image-slice: 23 8 8 7 fill;
   border-image-repeat: stretch;
   background: #1b2836;
-  color: #1e1e1e;
+  color: #161616;
 }
 
 .quest-book-heading {
+  position: absolute;
+  top: -20px;
+  left: 28px;
+  right: 28px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #2b2b2b;
+  height: 18px;
+  background: #c6c6c6;
+  color: #161616;
   font-size: 14px;
+  pointer-events: none;
 }
 
 .quest-map-title {
