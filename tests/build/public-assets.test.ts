@@ -16,6 +16,15 @@ describe("production build", () => {
       expect(fs.readFileSync(path.resolve("dist/404.html"), "utf8")).toBe(index);
       expect(fs.existsSync(path.resolve("dist/assets/quests/ci-marker.txt"))).toBe(false);
       expect(fs.existsSync(path.resolve("dist/assets/ci-marker.txt"))).toBe(false);
+      const css = index.match(/href="(\/FTB-Bedrock-Inspired\/assets\/index-[^"]+\.css)"/);
+      const js = index.match(/src="(\/FTB-Bedrock-Inspired\/assets\/index-[^"]+\.js)"/);
+      expect(css?.[1]).toBeTruthy();
+      expect(js?.[1]).toBeTruthy();
+      expect(fs.existsSync(path.resolve("dist", css![1].replace("/FTB-Bedrock-Inspired/", "")))).toBe(true);
+      expect(fs.existsSync(path.resolve("dist", js![1].replace("/FTB-Bedrock-Inspired/", "")))).toBe(true);
+      const bundle = fs.readFileSync(path.resolve("dist", js![1].replace("/FTB-Bedrock-Inspired/", "")), "utf8");
+      expect(bundle).not.toContain("assets/quests/uncollected");
+      expect(bundle).not.toContain("minecraft:book_active");
     } finally {
       fs.rmSync(marker, { force: true });
     }

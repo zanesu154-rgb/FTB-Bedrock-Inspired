@@ -19,6 +19,7 @@ function excludePublicAssets(): Plugin {
       const dest = path.resolve("dist/assets");
       if (!fs.existsSync(from) || !fs.existsSync(dest)) return;
       for (const name of fs.readdirSync(from)) {
+        if (/^index-.*\.(css|js)$/.test(name)) continue;
         fs.rmSync(path.join(dest, name), { recursive: true, force: true });
       }
     },

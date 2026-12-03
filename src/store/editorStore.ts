@@ -9,7 +9,6 @@ import { loadSampleConfig, sampleLang } from "../schema/sample";
 import type { Quest, QuestConfig } from "../schema/quest";
 import { db, type ProjectRow } from "./db";
 import { shouldShowImportGuide } from "./guide";
-import { publicUrl } from "../publicUrl";
 import {
   duplicateProject,
   lockAfterExport,
@@ -48,6 +47,7 @@ type EditorState = {
   historyIndex: number;
   publicAssets: boolean;
   blobCount: number;
+  iconUrls: Record<string, string>;
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
@@ -141,6 +141,7 @@ export const useEditor = create<EditorState>((set, get) => {
     historyIndex: 0,
     publicAssets: false,
     blobCount: 0,
+    iconUrls: {},
     async boot() {
       if (booting) return booting;
       booting = bootOnce();
@@ -159,7 +160,8 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const blobCount = await db.blobs.where("projectId").equals(id).count();
+      const iconUrls = await readIconUrls(id);
+      const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
       const loc = firstLocation(config);
@@ -185,6 +187,7 @@ export const useEditor = create<EditorState>((set, get) => {
         history: session?.history?.length ? session.history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
+        iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -484,9 +487,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const projectId = get().projectId;
       if (!projectId) return;
       await db.blobs.bulkPut(files.map((file) => ({ id: `${projectId}:${file.logicalId}`, projectId, logicalId: file.logicalId, blob: file.blob })));
-      const blobCount = await db.blobs.where("projectId").equals(projectId).count();
+      const iconUrls = await readIconUrls(projectId);
+      const blobCount = Object.keys(iconUrls).length;
       set({
         blobCount,
+        iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
         guide: shouldShowImportGuide({ dismissed: get().dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -514,15 +519,20 @@ async function bootOnce() {
   }
 }
 
+async function readIconUrls(projectId: string): Promise<Record<string, string>> {
+  const rows = await db.blobs.where("projectId").equals(projectId).toArray();
+  const urls: Record<string, string> = {};
+  for (const row of rows) urls[row.logicalId] = URL.createObjectURL(row.blob);
+  return urls;
+}
+
+function replaceIconUrls(previous: Record<string, string>, next: Record<string, string>) {
+  for (const url of Object.values(previous)) URL.revokeObjectURL(url);
+  return next;
+}
+
 async function openEditor() {
   const boot = useEditor.getState();
-  let publicAssets = false;
-  try {
-    const response = await fetch(publicUrl("assets/quests/uncollected.png"), { method: "HEAD" });
-    publicAssets = response.ok && (response.headers.get("content-type") ?? "").startsWith("image/");
-  } catch {
-    publicAssets = false;
-  }
   let rows = await db.projects.toArray();
   if (!rows.length) {
     const id = crypto.randomUUID();
@@ -530,7 +540,7 @@ async function openEditor() {
     await db.projects.add(rowFrom(id, "远征示例", config, sampleLang));
     rows = await db.projects.toArray();
   }
-  useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name })), publicAssets });
+  useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name })), publicAssets: true });
   await boot.selectProject(rows.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
   useEditor.setState({ ready: true });
 }

@@ -17,4 +17,10 @@ describe("adrift item art", () => {
   it("does not invent a url for an unknown icon", () => {
     expect(editorIconUrl("not_a_real_item")).toBeNull();
   });
+
+  it("never puts a colon in an icon url", () => {
+    expect(editorIconUrl("minecraft:book")).toContain("skin/items/book.png");
+    expect(editorIconUrl("minecraft:book")).not.toContain(":");
+    expect(editorIconUrl("minecraft:book_active")).toBeNull();
+  });
 });

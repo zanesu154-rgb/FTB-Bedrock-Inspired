@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type WheelEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type QuestState } from "../export/contract";
-import { editorIconUrl } from "../skin/itemArt";
+import { shownIcon } from "../skin/itemArt";
 import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
 import { useEditor, polylineFor, currentEdges } from "../store/editorStore";
@@ -20,6 +20,7 @@ export function GraphCanvas() {
   const addQuest = useEditor((state) => state.addQuest);
   const addDep = useEditor((state) => state.addDep);
   const setWaypoint = useEditor((state) => state.setWaypoint);
+  const iconUrls = useEditor((state) => state.iconUrls);
   const viewport = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const space = useRef(false);
@@ -57,6 +58,22 @@ export function GraphCanvas() {
     };
   }, []);
 
+  useEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = node.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
+      const ratio = next / zoom;
+      setZoom(next, { x: mx - (mx - pan.x) * ratio, y: my - (my - pan.y) * ratio });
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [page, pan.x, pan.y, setZoom, zoom]);
+
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
@@ -67,22 +84,11 @@ export function GraphCanvas() {
     };
   };
 
-  const onWheel = (event: WheelEvent) => {
-    event.preventDefault();
-    const rect = viewport.current!.getBoundingClientRect();
-    const mx = event.clientX - rect.left;
-    const my = event.clientY - rect.top;
-    const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-    const ratio = next / zoom;
-    setZoom(next, { x: mx - (mx - pan.x) * ratio, y: my - (my - pan.y) * ratio });
-  };
-
   return (
     <div
       ref={viewport}
       className="quest-map-stage"
       style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
-      onWheel={onWheel}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
           drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: pan.x, oy: pan.y };
@@ -200,7 +206,7 @@ export function GraphCanvas() {
               >
                 <svg x="0" y="0" width="32" height="32" viewBox="315 315 394 394">
                   <image href={circleFrame(state)} width="1024" height="1024" />
-                  {editorIconUrl(quest.icon) && <image href={editorIconUrl(quest.icon) ?? ""} x="432" y="432" width="160" height="160" />}
+                  {shownIcon(quest.icon, iconUrls[quest.icon]) && <image href={shownIcon(quest.icon, iconUrls[quest.icon]) ?? ""} x="432" y="432" width="160" height="160" />}
                 </svg>
                 {selected && <circle cx="16" cy="16" r="16" fill="none" stroke="#ffffff" strokeWidth="1" />}
                 <circle data-port="1" cx="32" cy="16" r="2.5" fill="#f4f4f4" />

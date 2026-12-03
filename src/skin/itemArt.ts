@@ -122,14 +122,25 @@ export const ADRIFT_ITEM_FILES: readonly string[] = [
 
 const FILE_SET = new Set(ADRIFT_ITEM_FILES);
 
+function shippedFile(icon: string): string | null {
+  const mapped = ADRIFT_ICON_FILE[icon];
+  if (mapped && FILE_SET.has(mapped)) return mapped;
+  const bare = icon.includes(":") ? icon.slice(icon.lastIndexOf(":") + 1) : icon;
+  if (!/^[\w./-]+$/.test(bare) || bare.split("/").includes("..")) return null;
+  const file = bare.endsWith(".png") ? bare : `${bare}.png`;
+  return FILE_SET.has(file) ? file : null;
+}
+
 /** URL of a real Adrift item texture, or null when this id has no shipped art. */
 export function editorIconUrl(icon: string): string | null {
-  const mapped = ADRIFT_ICON_FILE[icon];
-  if (mapped && FILE_SET.has(mapped)) return publicUrl(`skin/items/${mapped}`);
-  const bare = icon.includes(":") ? icon.slice(icon.indexOf(":") + 1) : icon;
-  const file = bare.endsWith(".png") ? bare : `${bare}.png`;
-  if (!FILE_SET.has(file)) return null;
-  return publicUrl(`skin/items/${file}`);
+  const file = shippedFile(icon);
+  return file ? publicUrl(`skin/items/${file}`) : null;
+}
+
+/** Built-in item art, unless the player imported a replacement image. */
+export function shownIcon(icon: string, imported?: string | null): string | null {
+  if (imported) return imported;
+  return editorIconUrl(icon);
 }
 
 /** Icon ids the picker can offer without pointing at a missing file. */

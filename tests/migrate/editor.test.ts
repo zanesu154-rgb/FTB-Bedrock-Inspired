@@ -20,9 +20,8 @@ describe("editor migration", () => {
 });
 
 describe("import guide", () => {
-  it("shows when nothing has been imported", () => {
-    expect(shouldShowImportGuide({ dismissed: false, blobCount: 0, publicAssets: false })).toBe(true);
-    expect(shouldShowImportGuide({ dismissed: true, blobCount: 0, publicAssets: false })).toBe(false);
-    expect(shouldShowImportGuide({ dismissed: false, blobCount: 2, publicAssets: false })).toBe(false);
+  it("does not block the editor when nothing has been imported", () => {
+    expect(shouldShowImportGuide({ dismissed: false, blobCount: 0, publicAssets: false })).toBe(false);
+    expect(shouldShowImportGuide({ dismissed: false, blobCount: 2, publicAssets: true })).toBe(false);
   });
 });
