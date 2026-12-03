@@ -163,7 +163,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
       } else if (page && (quest.x < NODE_HALF || quest.y < NODE_HALF || quest.x > page.width - NODE_HALF || quest.y > page.height - NODE_HALF)) {
-        push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 超出页面`, loc: qloc });
+        push({ severity: "warning", code: "layout.bounds", message: `任务 ${quest.id} 超出页面 ${page.width}×${page.height}，导出坐标仍是整数`, loc: qloc });
       }
       if (!ctx.skin.shapes.has(questShape(quest))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
@@ -209,8 +209,10 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           const to = onPage.find((quest) => quest.id === edge.to);
           if (!from || !to) push({ severity: "error", code: "edge.illegal", message: `连线 ${key} 的端点不在本页`, loc: eloc });
           for (const point of edge.waypoints ?? []) {
-            if (!Number.isInteger(point.x) || !Number.isInteger(point.y) || point.x < 0 || point.y < 0 || point.x > page.width || point.y > page.height) {
-              push({ severity: "error", code: "edge.illegal", message: `拐点越界或不是整数`, loc: eloc });
+            if (!Number.isInteger(point.x) || !Number.isInteger(point.y)) {
+              push({ severity: "error", code: "edge.illegal", message: `拐点不是整数`, loc: eloc });
+            } else if (point.x < 0 || point.y < 0 || point.x > page.width || point.y > page.height) {
+              push({ severity: "warning", code: "layout.bounds", message: `拐点超出页面 ${page.width}×${page.height}`, loc: eloc });
             }
           }
         });

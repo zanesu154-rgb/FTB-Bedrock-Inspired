@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type QuestState } from "../export/contract";
+import { screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
 import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
@@ -30,6 +31,7 @@ export function GraphCanvas() {
   const [draftPoint, setDraftPoint] = useState<{ index: number; point: number; x: number; y: number } | null>(null);
   const draftNodeRef = useRef(draftNode);
   const draftPointRef = useRef(draftPoint);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
 
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
@@ -61,27 +63,36 @@ export function GraphCanvas() {
   useEffect(() => {
     const node = viewport.current;
     if (!node) return;
+    const measure = () => setStage({ w: node.clientWidth, h: node.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [page]);
+
+  useEffect(() => {
+    const node = viewport.current;
+    if (!node || !page) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const rect = node.getBoundingClientRect();
-      const mx = event.clientX - rect.left;
-      const my = event.clientY - rect.top;
       const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      const ratio = next / zoom;
-      setZoom(next, { x: mx - (mx - pan.x) * ratio, y: my - (my - pan.y) * ratio });
+      const framed = zoomAt(rect.width, rect.height, page.width, page.height, zoom, pan, event.clientX - rect.left, event.clientY - rect.top, next);
+      setZoom(framed.zoom, framed.pan);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [page, pan.x, pan.y, setZoom, zoom]);
+  }, [page, pan, setZoom, zoom]);
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
+  const stageW = stage.w || page.width;
+  const stageH = stage.h || page.height;
+  const camera = viewCamera(stageW, stageH, page.width, page.height, zoom, pan);
+
   const pointOf = (event: { clientX: number; clientY: number }) => {
-    const rect = svgRef.current!.getBoundingClientRect();
-    return {
-      x: ((event.clientX - rect.left) / rect.width) * page.width,
-      y: ((event.clientY - rect.top) / rect.height) * page.height,
-    };
+    const rect = viewport.current!.getBoundingClientRect();
+    return screenToWorld(event.clientX, event.clientY, rect, camera);
   };
 
   return (
@@ -135,9 +146,8 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <div style={{ width: "100%", height: "100%", transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "0 0" }}>
-        <svg ref={svgRef} width="100%" height="100%" viewBox={`0 0 ${page.width} ${page.height}`} preserveAspectRatio="xMidYMid meet" className="quest-map-svg">
-          <rect width={page.width} height={page.height} fill="transparent" />
+      <svg ref={svgRef} width="100%" height="100%" viewBox={`${camera.viewX} ${camera.viewY} ${camera.viewW} ${camera.viewH}`} preserveAspectRatio="none" className="quest-map-svg">
+          <rect x={camera.viewX} y={camera.viewY} width={camera.viewW} height={camera.viewH} fill="transparent" />
           {edges.map((edge, index) => {
             const points = polylineFor({ config, campaignId }, edge).map((point, pointIndex, all) => {
               if (draftNode && pointIndex === 0 && edge.from === draftNode.id) return { x: draftNode.x, y: draftNode.y };
@@ -214,7 +224,6 @@ export function GraphCanvas() {
             );
           })}
         </svg>
-      </div>
     </div>
   );
 }

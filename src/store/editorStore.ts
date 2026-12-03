@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { edgePolyline, boxesOverlap, NODE_HALF } from "../editor/geometry";
+import { edgePolyline, boxesOverlap } from "../editor/geometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -271,7 +271,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!page) return false;
       const nx = Math.round(x);
       const ny = Math.round(y);
-      if (nx < NODE_HALF || ny < NODE_HALF || nx > page.width - NODE_HALF || ny > page.height - NODE_HALF) return false;
+      if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
       if (quests.some((quest) => quest.id !== id && boxesOverlap(quest, { x: nx, y: ny }))) return false;
       commit(patchQuest(config, id, { x: nx, y: ny }), get().lang);
       return true;
@@ -292,8 +292,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const descriptionKey = `${titleKey}_desc`;
       const quest: Quest = {
         id, chapterId: state.chapterId, pageId: state.pageId,
-        x: Math.round(Math.min(page.width - NODE_HALF, Math.max(NODE_HALF, x))),
-        y: Math.round(Math.min(page.height - NODE_HALF, Math.max(NODE_HALF, y))),
+        x: Math.round(x),
+        y: Math.round(y),
         titleKey, descriptionKey, icon: "book", shape: "circle", deps: [], depMode: "all",
         conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
       };
