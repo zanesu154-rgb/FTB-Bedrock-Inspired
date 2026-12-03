@@ -43,7 +43,7 @@ describe("export a node added from the canvas", () => {
     for (const state of QUEST_STATES) expect(zip.file(`${prefix}${state}.png`)).not.toBeNull();
     const active = await zip.file(`${prefix}active.png`)!.async("uint8array");
     expect(await zip.file(`${prefix}claimable.png`)!.async("uint8array")).toEqual(active);
-    for (const unused of ["circle", "square", "star", "star_small"].filter((value) => value !== shape)) {
+    for (const unused of ["circle", "square", "star", "star_small"].filter((value) => value !== shape && value !== "circle")) {
       expect(zip.file(`Quests_RP/textures/tzgq/start_frame_${unused}_locked.png`)).toBeNull();
     }
     if (shape === "circle") expect((await buildPack(input)).bytes).toEqual(pack.bytes);

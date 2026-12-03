@@ -1,9 +1,9 @@
+import { edgePolyline } from "./edgeGeometry";
 import { useEffect, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
-import { resolveFrame } from "../skin/frames";
-import { NODE_HALF, NODE_SIZE, edgePolyline, screenToWorld, viewCamera, zoomAt } from "./geometry";
+import { NodeArtwork } from "./NodeArtwork";
+import { NODE_HALF, NODE_SIZE, screenToWorld, viewCamera, zoomAt } from "./geometry";
 import { shownIcon } from "../skin/itemArt";
-import { publicUrl } from "../publicUrl";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { EDGE_COLORS, STROKE } from "../export/raster";
@@ -197,6 +197,7 @@ export function GraphCanvas() {
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
                 <polyline
+                  data-edge={`${edge.from}:${edge.to}`}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
                   stroke={color}
@@ -233,7 +234,6 @@ export function GraphCanvas() {
           {quests.map((quest) => {
             const placed = draftNode?.id === quest.id ? { ...quest, x: draftNode.x, y: draftNode.y } : quest;
             const state = nodeVisual(preview, quest.deps);
-            const frame = resolveFrame(skinId, questShape(quest), state);
             const icon = shownIcon(quest.icon, iconUrls[quest.icon]);
             const selected = selectedIds(selection).includes(quest.id);
             return (
@@ -263,11 +263,7 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                <svg x="0" y="0" width={NODE_SIZE} height={NODE_SIZE} viewBox={`0 0 ${NODE_SIZE} ${NODE_SIZE}`}>
-                  {frame && <image href={publicUrl(frame)} width={NODE_SIZE} height={NODE_SIZE} />}
-                  {icon && <image href={icon} x="7" y="7" width="20" height="20" />}
-                </svg>
-                {selected && <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} fill="none" stroke="#ffffff" strokeWidth="1" />}
+                <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected} />
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>拖到另一个节点建立依赖</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();

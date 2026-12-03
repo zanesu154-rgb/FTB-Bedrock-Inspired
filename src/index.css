@@ -964,35 +964,24 @@ dialog.modal-root[open] {
   background: #ffffff36;
 }
 
-.package-node img {
-  position: absolute;
+.node-artwork {
+  display: block;
+  overflow: visible;
 }
 
-.package-node-frame {
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.node-hover {
+  opacity: 0;
+  pointer-events: none;
 }
 
-.package-node-icon {
-  inset: 7px;
-  width: 20px;
-  height: 20px;
+[data-quest]:hover .node-hover,
+.package-node:hover .node-hover {
+  opacity: .38;
 }
 
-.package-node-badge {
-  top: 0;
-  right: 0;
-  width: 10px;
-  height: 10px;
-}
-
-.package-node[aria-pressed="true"]::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid white;
-  border-radius: 50%;
-  content: "";
+.node-ring,
+.node-badge {
+  pointer-events: none;
 }
 
 .package-close img {
@@ -1040,5 +1029,43 @@ dialog.modal-root[open] {
 
   .canvas-col .package-shell button {
     min-height: 0;
+  }
+}
+
+.alignment-menu {
+  position: relative;
+}
+
+.alignment-menu summary {
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.alignment-menu > div {
+  position: absolute;
+  z-index: 3;
+  inset: 100% auto auto 0;
+  min-width: 104px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.alignment-menu button {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  text-align: left;
+}
+
+.alignment-menu button:hover {
+  background: var(--accent-2);
+}
+
+@media (max-width: 900px) {
+  .alignment-menu summary {
+    min-height: 40px;
+    align-content: center;
   }
 }

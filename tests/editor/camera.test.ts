@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { screenToWorld, viewCamera, zoomAt } from "../../src/editor/geometry";
+import { fitPageScale, screenToWorld, viewCamera, zoomAt } from "../../src/editor/geometry";
 
 describe("quest camera", () => {
   const stage = { w: 800, h: 500 };
   const page = { w: 158, h: 120 };
+
+  it("uses integer fit above native size and fits oversized pages on a phone", () => {
+    expect(fitPageScale(800, 500, 158, 120)).toBe(4);
+    expect(fitPageScale(390, 600, 512, 200)).toBe(390 / 512);
+  });
 
   it("shows world past the page box when the stage is wider", () => {
     const camera = viewCamera(stage.w, stage.h, page.w, page.h, 1, { x: 0, y: 0 });

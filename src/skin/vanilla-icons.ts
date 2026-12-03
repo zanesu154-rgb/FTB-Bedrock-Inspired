@@ -22,6 +22,7 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:compass": "textures/items/compass_item",
   "minecraft:apple": "textures/items/apple",
   "minecraft:diamond": "textures/items/diamond",
+  "minecraft:emerald": "textures/items/emerald",
   "minecraft:stick": "textures/items/stick",
   "minecraft:cobblestone": "textures/blocks/cobblestone",
   "minecraft:stone": "textures/blocks/stone",
