@@ -32,6 +32,70 @@ export function edgePolyline(
   return [start, { x: end.x, y: start.y }, end];
 }
 
+/** Fit the page in the stage at zoom 1, then let pan and zoom move past that box. */
+export function viewCamera(
+  stageW: number,
+  stageH: number,
+  pageW: number,
+  pageH: number,
+  zoom: number,
+  pan: { x: number; y: number },
+) {
+  const fit = Math.min(stageW / pageW, stageH / pageH);
+  const scale = fit * zoom;
+  const originX = (stageW - pageW * scale) / 2 + pan.x;
+  const originY = (stageH - pageH * scale) / 2 + pan.y;
+  return {
+    scale,
+    originX,
+    originY,
+    viewX: -originX / scale,
+    viewY: -originY / scale,
+    viewW: stageW / scale,
+    viewH: stageH / scale,
+  };
+}
+
+export function screenToWorld(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number },
+  camera: { scale: number; originX: number; originY: number },
+) {
+  return {
+    x: (clientX - rect.left - camera.originX) / camera.scale,
+    y: (clientY - rect.top - camera.originY) / camera.scale,
+  };
+}
+
+/** Zoom toward a stage point and keep the world point under it. */
+export function zoomAt(
+  stageW: number,
+  stageH: number,
+  pageW: number,
+  pageH: number,
+  zoom: number,
+  pan: { x: number; y: number },
+  mx: number,
+  my: number,
+  nextZoom: number,
+) {
+  const camera = viewCamera(stageW, stageH, pageW, pageH, zoom, pan);
+  const worldX = (mx - camera.originX) / camera.scale;
+  const worldY = (my - camera.originY) / camera.scale;
+  const fit = Math.min(stageW / pageW, stageH / pageH);
+  const scale = fit * nextZoom;
+  const originX = mx - worldX * scale;
+  const originY = my - worldY * scale;
+  return {
+    zoom: nextZoom,
+    pan: {
+      x: originX - (stageW - pageW * scale) / 2,
+      y: originY - (stageH - pageH * scale) / 2,
+    },
+  };
+}
+
 export function boxesOverlap(
   a: { x: number; y: number },
   b: { x: number; y: number },
