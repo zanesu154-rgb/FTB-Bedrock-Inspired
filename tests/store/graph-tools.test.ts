@@ -16,7 +16,7 @@ it("builds three chains and a cross on an explicit wide page, and exports the re
     history: [{ config, lang: sampleLang }], historyIndex: 0 });
   state.addPage();
   state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height);
-  expect(state.generateChain(1, "x", undefined, { x: 30, y: 60 })).toBe(true);
+  expect(state.generateChain(1, "x", undefined, { x: 30, y: 80 })).toBe(true);
   const selected = () => {
     const selection = useEditor.getState().selection;
     if (selection?.kind !== "quest") throw new Error("Expected a selected node");
@@ -30,11 +30,11 @@ it("builds three chains and a cross on an explicit wide page, and exports the re
   const hub = chain[4];
   expect(state.generateChain(1, "y", hub)).toBe(true);
   const down = selected();
-  expect(state.generateChain(1, "x", undefined, { x: 190, y: 20 })).toBe(true);
+  expect(state.generateChain(1, "x", undefined, { x: 190, y: 40 })).toBe(true);
   const up = selected();
   state.addDep(hub, up);
-  expect(state.generateChain(5, "x", undefined, { x: 30, y: 140 })).toBe(true);
-  expect(state.generateChain(5, "x", undefined, { x: 30, y: 180 })).toBe(true);
+  expect(state.generateChain(5, "x", undefined, { x: 30, y: 154 })).toBe(true);
+  expect(state.generateChain(5, "x", undefined, { x: 260, y: 175 })).toBe(true);
   const result = useEditor.getState();
   const edges = pageEdges(result.config, "trail", "start", result.pageId);
   expect(edges.filter((edge) => edge.from === hub).map(({ to }) => to)).toEqual([chain[5], down, up]);

@@ -1,61 +1,93 @@
-import { ACTIVE, COMPLETE, LOCKED, type EdgeState } from "./contract";
+import tiles from "./edgeTiles.json";
+import type { EdgeState } from "./contract";
 import type { Point } from "../editor/geometry";
+import { encodePNG } from "./png";
 
-export const STROKE = 3;
+export const STROKE = 8;
+const MAX_SCALE = 4;
+const MAX_SIDE = 2048;
+const MAX_PIXELS = 2_097_152;
+const HALF_STROKE = STROKE / 2;
+const PERIOD = 8;
+const SAMPLE_OFFSETS = [.25, .75];
 
-export const EDGE_COLORS: Record<EdgeState, readonly [number, number, number, number]> = {
-  [LOCKED]: [70, 74, 82, 255],
-  [ACTIVE]: [214, 168, 62, 255],
-  [COMPLETE]: [64, 168, 96, 255],
-};
+type Area = { x: number; y: number; width: number; height: number };
 
-export function rasterPolyline(width: number, height: number, points: Point[], color: readonly [number, number, number, number]): Uint8Array {
-  const buffer = new Uint8Array(width * height * 4);
-  const radius = (STROKE - 1) >> 1;
-  for (let index = 1; index < points.length; index++) {
-    for (const point of bresenham(points[index - 1], points[index])) {
-      for (let dy = -radius; dy <= radius; dy++) {
-        for (let dx = -radius; dx <= radius; dx++) {
-          stamp(buffer, width, height, point.x + dx, point.y + dy, color);
-        }
+export function edgePixelSize(width: number, height: number) {
+  const limit = Math.min(MAX_SCALE, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_PIXELS / (width * height)));
+  const scale = limit >= 1 ? Math.floor(limit) : limit;
+  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+}
+
+export function edgeTexture(width: number, height: number, points: Point[], state: EdgeState, crop = false) {
+  const pixels = edgePixelSize(width, height);
+  const scaleX = pixels.width / width;
+  const scaleY = pixels.height / height;
+  const page = { x: 0, y: 0, width: pixels.width, height: pixels.height };
+  const clipped = crop && points.length ? bounds(points, scaleX, scaleY, page) : page;
+  const area = clipped.width && clipped.height ? clipped : { ...clipped, width: 1, height: 1 };
+  const rgba = rasterize(points, state, scaleX, scaleY, area);
+  return {
+    bytes: encodePNG(rgba, area.width, area.height, 3), pixelWidth: area.width, pixelHeight: area.height,
+    x: area.x / scaleX, y: area.y / scaleY, width: area.width / scaleX, height: area.height / scaleY,
+  };
+}
+
+function bounds(points: readonly Point[], sx: number, sy: number, clip: Area): Area {
+  const x = Math.max(clip.x, Math.floor((Math.min(...points.map(p => p.x)) - HALF_STROKE) * sx));
+  const y = Math.max(clip.y, Math.floor((Math.min(...points.map(p => p.y)) - HALF_STROKE) * sy));
+  const right = Math.min(clip.x + clip.width, Math.ceil((Math.max(...points.map(p => p.x)) + HALF_STROKE) * sx));
+  const bottom = Math.min(clip.y + clip.height, Math.ceil((Math.max(...points.map(p => p.y)) + HALF_STROKE) * sy));
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}
+
+function rasterize(points: readonly Point[], state: EdgeState, sx: number, sy: number, area: Area) {
+  const pixels = new Uint8Array(area.width * area.height * 4);
+  let distance = 0;
+  function paint(box: Area, sample: (x: number, y: number) => number[] | undefined) {
+    for (let y = box.y; y < box.y + box.height; y++) for (let x = box.x; x < box.x + box.width; x++) {
+      const i = ((y - area.y) * area.width + x - area.x) * 4;
+      if (pixels[i + 3] === 255) continue;
+      let count = 0, red = 0, green = 0, blue = 0;
+      for (const dy of SAMPLE_OFFSETS) for (const dx of SAMPLE_OFFSETS) {
+        const color = sample((x + dx) / sx, (y + dy) / sy);
+        if (!color) continue;
+        count++;
+        red += color[0];
+        green += color[1];
+        blue += color[2];
       }
+      const alpha = Math.round(count * 255 / 4);
+      if (!count || alpha <= pixels[i + 3]) continue;
+      pixels[i] = Math.round(red / count);
+      pixels[i + 1] = Math.round(green / count);
+      pixels[i + 2] = Math.round(blue / count);
+      pixels[i + 3] = alpha;
     }
   }
-  return buffer;
-}
 
-function stamp(buffer: Uint8Array, width: number, height: number, x: number, y: number, color: readonly [number, number, number, number]) {
-  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= width || y >= height) return;
-  const offset = (y * width + x) * 4;
-  buffer[offset] = color[0];
-  buffer[offset + 1] = color[1];
-  buffer[offset + 2] = color[2];
-  buffer[offset + 3] = color[3];
-}
-
-function bresenham(from: Point, to: Point): Point[] {
-  let x0 = Math.round(from.x);
-  let y0 = Math.round(from.y);
-  const x1 = Math.round(to.x);
-  const y1 = Math.round(to.y);
-  const points: Point[] = [];
-  const dx = Math.abs(x1 - x0);
-  const dy = Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1;
-  const sy = y0 < y1 ? 1 : -1;
-  let err = dx - dy;
-  for (;;) {
-    points.push({ x: x0, y: y0 });
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 > -dy) {
-      err -= dy;
-      x0 += sx;
-    }
-    if (e2 < dx) {
-      err += dx;
-      y0 += sy;
-    }
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (!length) continue;
+    const ux = dx / length, uy = dy / length;
+    const tile = tiles[state][dx === 0 ? "vertical" : "horizontal"];
+    paint(bounds([a, b], sx, sy, area), (x, y) => {
+      const along = (x - a.x) * ux + (y - a.y) * uy;
+      const across = -(x - a.x) * uy + (y - a.y) * ux + HALF_STROKE;
+      if (along < 0 || along > length || across < 0 || across >= STROKE) return;
+      const period = dx && dy ? 6 * Math.SQRT2 : PERIOD;
+      const column = Math.min(PERIOD - 1, Math.floor((distance + along) % period / period * PERIOD));
+      return tile[Math.floor(across)][column];
+    });
+    distance += length;
   }
-  return points;
+
+  const joint = tiles[state].vertical[0][5];
+  for (const vertex of points.slice(1, -1)) {
+    paint(bounds([vertex], sx, sy, area),
+      (x, y) => (x - vertex.x) ** 2 + (y - vertex.y) ** 2 <= HALF_STROKE ** 2 ? joint : undefined);
+  }
+  return pixels;
 }

@@ -45,10 +45,22 @@ export type BlobRow = {
   blob: Blob;
 };
 
+export type ScreenshotComparison = {
+  projectId: string;
+  screenshot?: Blob;
+  width: number;
+  height: number;
+  scale: 1 | 2 | 3 | 4;
+  opacity: number;
+  difference: boolean;
+  enabled: boolean;
+};
+
 class TzgqDB extends Dexie {
   projects!: EntityTable<ProjectRow, "id">;
   sessions!: EntityTable<SessionRow, "projectId">;
   blobs!: EntityTable<BlobRow, "id">;
+  comparisons!: EntityTable<ScreenshotComparison, "projectId">;
 
   constructor() {
     super("tzgq");
@@ -57,6 +69,7 @@ class TzgqDB extends Dexie {
       sessions: "projectId",
       blobs: "id, projectId",
     });
+    this.version(2).stores({ comparisons: "projectId" });
   }
 }
 

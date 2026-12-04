@@ -1,7 +1,10 @@
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
+import { canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
-import { boxesOverlap, NODE_HALF } from "../editor/geometry";
+import { inPageSafeArea } from "../editor/safeArea";
+import { boxesOverlap } from "../editor/geometry";
 import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
@@ -124,6 +127,21 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: qloc });
         else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: qloc });
       }
+      if (quest.conditions.length > DETAIL_LIMIT || quest.rewards.length > DETAIL_LIMIT) {
+        push({ severity: "error", code: "detail.limit", message: `任务 ${quest.id} 的条件和奖励各最多 ${DETAIL_LIMIT} 项`, loc: qloc });
+      }
+      for (const [locale, strings] of Object.entries(ctx.lang)) {
+        if ([...(strings[quest.descriptionKey] ?? "")].length > DESCRIPTION_LIMIT) {
+          push({ severity: "error", code: "detail.description", message: `任务 ${quest.id} 的 ${locale} 描述超过 ${DESCRIPTION_LIMIT} 字符`, loc: qloc });
+        }
+      }
+      for (const entry of [...quest.conditions, ...quest.rewards]) {
+        const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
+          "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : undefined;
+        if (target && !entry.textKey && !detailName(target, entry.type)) {
+          push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`, loc: qloc });
+        }
+      }
       if (quest.conditions.length === 0) {
         push({ severity: "error", code: "condition.empty", message: `任务 ${quest.id} 没有条件`, loc: qloc });
       }
@@ -164,8 +182,8 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       }
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
-      } else if (page && (quest.x < NODE_HALF || quest.y < NODE_HALF || quest.x > page.width - NODE_HALF || quest.y > page.height - NODE_HALF)) {
-        push({ severity: "warning", code: "layout.bounds", message: `任务 ${quest.id} 超出页面 ${page.width}×${page.height}，导出坐标仍是整数`, loc: qloc });
+      } else if (page && !inPageSafeArea(quest, page)) {
+        push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的安全区`, loc: qloc });
       }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
@@ -181,6 +199,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
+        const overflows = canvasOverflows(page);
+        if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
+          message: `页面 ${page.id}（${page.width}×${page.height}）超出画布：` +
+            overflows.map(({ width, height, scale, canvas }) =>
+              `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
+        });
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {

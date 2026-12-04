@@ -2,8 +2,8 @@ import { zlibSync } from "fflate";
 
 const SIGNATURE = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 
-/** Fixed filter 0 and fflate zlib level 9. Same RGBA bytes always encode the same PNG. */
-export function encodePNG(rgba: Uint8Array, width: number, height: number): Uint8Array {
+/** Fixed filter 0. The same RGBA bytes and compression level always encode the same PNG. */
+export function encodePNG(rgba: Uint8Array, width: number, height: number, level: 3 | 9 = 9): Uint8Array {
   if (rgba.length !== width * height * 4) throw new Error("RGBA buffer does not match dimensions");
   const raw = new Uint8Array(height * (1 + width * 4));
   for (let y = 0; y < height; y++) {
@@ -16,7 +16,7 @@ export function encodePNG(rgba: Uint8Array, width: number, height: number): Uint
   ihdr.set(u32(height), 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
-  const compressed = zlibSync(raw, { level: 9 });
+  const compressed = zlibSync(raw, { level });
   return concat([SIGNATURE, chunk("IHDR", ihdr), chunk("IDAT", compressed), chunk("IEND", new Uint8Array())]);
 }
 

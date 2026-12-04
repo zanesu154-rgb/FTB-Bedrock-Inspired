@@ -3,16 +3,22 @@ import { shapes, type Shape } from "../schema/quest";
 
 export type SkinId = "prototype" | "adrift";
 
+export function visualFrameShape(skin: SkinId, shape: Shape): Shape {
+  if (skin === "adrift" && shape === "normal") return "circle";
+  if (skin === "adrift" && shape === "milestone") return "star";
+  return shape;
+}
+
 export function resolveFrame(skin: SkinId, shape: Shape, state: QuestState): string | undefined {
   if (!shapes.includes(shape)) return undefined;
+  const frame = visualFrameShape(skin, shape);
   const phase = state === "claimable" ? "active" : state;
-  if (shape === "normal" || shape === "milestone") {
-    return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${shape}_${phase}.png`;
+  if (frame === "normal" || frame === "milestone") {
+    return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_${phase}.png`;
   }
   // Both skins use the stock frames for the four standard shapes.
   const fileState = phase === "active" ? "uncomplete" : phase;
-  const source = skin === "prototype" ? "adrift" : skin;
-  if (source === "adrift") return `skin/quests/background_${fileState}_${shape}.png`;
+  return `skin/quests/background_${fileState}_${frame}.png`;
 }
 
 export const PANEL_TEXTURES = {
@@ -34,4 +40,8 @@ export function resolvePanelTexture(part: keyof typeof PANEL_TEXTURES) {
 export function resolveStateIcon(icon: string, state: QuestState) {
   const name = `${icon}_${state}.png`;
   return { name, local: `${TEMPLATE_TEXTURES}${name}` };
+}
+
+export function resolveChapterBackground() {
+  return "skin/quests/chapter_view_background.png";
 }

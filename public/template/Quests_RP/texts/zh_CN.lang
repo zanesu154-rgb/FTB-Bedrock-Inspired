@@ -64,3 +64,10 @@ tzgq.campaign.rangers.lighting=点亮营地
 tzgq.campaign.rangers.lighting_desc=带煤来点亮营地。火把由第一位领取奖励的队员获得。
 
 tzgq.ui.close=关闭
+
+tzgq.ui.chapters=章节
+tzgq.ui.chest_inventory_space=请留一个物品栏空位，再打开任务书。
+tzgq.ui.chest_page_ready=再次使用任务书打开选中的页面。
+tzgq.ui.claim_all_short=全部领取
+tzgq.ui.detail_goals=任务目标
+tzgq.ui.detail_rewards=任务奖励

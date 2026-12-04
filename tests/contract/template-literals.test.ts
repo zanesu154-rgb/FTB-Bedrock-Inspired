@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { EDGES_DEFINED_CHECK, FRAME_PREFIX, PROGRESS_MODE_MIGRATION, TEMPLATE_CHECKS } from "../../src/export/contract";
+import { FRAME_PREFIX, PROGRESS_MODE_MIGRATION, TEMPLATE_CHECKS } from "../../src/export/contract";
 
 describe("template contract", () => {
   it("fails with the drifted literal when the template no longer matches the generator", () => {
@@ -26,7 +26,7 @@ describe("template contract", () => {
     for (const file of files) {
       if (file.endsWith(`${path.sep}contract.ts`)) continue;
       const text = fs.readFileSync(file, "utf8");
-      for (const snippet of [FRAME_PREFIX, EDGES_DEFINED_CHECK, PROGRESS_MODE_MIGRATION]) {
+      for (const snippet of [FRAME_PREFIX, PROGRESS_MODE_MIGRATION]) {
         expect(text.includes(snippet), `${file} 复制了合同字面量 ${JSON.stringify(snippet)}。请从 contract.ts 引入。若模板已变更，请更新生成器。`).toBe(false);
       }
     }

@@ -13,7 +13,6 @@ export type QuestState = (typeof QUEST_STATES)[number];
 export type EdgeState = typeof LOCKED | typeof ACTIVE | typeof COMPLETE;
 
 export const FRAME_PREFIX = "start_frame_";
-export const EDGES_DEFINED_CHECK = "layout.edges !== undefined";
 export const PROGRESS_MODE_MIGRATION = "Progress mode migration required";
 
 export const UNLOCK_WARNING =
@@ -32,7 +31,11 @@ export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
   {
     file: "Quests_BP/scripts/ui/index.js",
-    snippets: [FRAME_PREFIX, EDGES_DEFINED_CHECK, ACTIVE, COMPLETE],
+    snippets: [ACTIVE, COMPLETE],
+  },
+  {
+    file: "Quests_BP/scripts/ui/chestSlots.js",
+    snippets: [FRAME_PREFIX],
   },
   {
     file: "Quests_BP/scripts/ui/graph.js",

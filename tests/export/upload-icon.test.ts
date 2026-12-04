@@ -33,5 +33,5 @@ it("exports the project's uploaded icon with four states and its JSON UI referen
     expect(await file?.async("uint8array")).toEqual(png);
   }
   expect(zip.file("Quests_RP/textures/tzgq/unused_icon_active.png")).toBeNull();
-  expect(await zip.file("Quests_RP/ui/tzgq/layouts.json")?.async("string")).toContain("textures/tzgq/custom_icon_active");
+  expect(await zip.file("Quests_RP/ui/chest_screen.json")?.async("string")).toContain("textures/tzgq/custom_icon_active");
 });

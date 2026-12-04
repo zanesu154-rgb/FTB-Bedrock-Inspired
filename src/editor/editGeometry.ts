@@ -1,3 +1,4 @@
+import { firstSafeCenter, inPageSafeArea } from "./safeArea";
 import { NODE_HALF, NODE_SIZE, boxesOverlap, type Point } from "./geometry";
 
 export const NODE_STEP = NODE_SIZE + 6;
@@ -12,10 +13,6 @@ export function anchorOffset(parent: Point & { width: number; height: number }, 
   };
 }
 
-export function previewScale(availableWidth: number, width: number): number {
-  return Math.max(1, Math.floor(availableWidth / width));
-}
-
 export function pointsInMarquee<T extends Point>(nodes: T[], start: Point, end: Point): T[] {
   return nodes.filter(({ x, y }) => x >= Math.min(start.x, end.x) - NODE_HALF
     && x <= Math.max(start.x, end.x) + NODE_HALF
@@ -24,8 +21,7 @@ export function pointsInMarquee<T extends Point>(nodes: T[], start: Point, end: 
 
 export function canPlace(points: Point[], occupied: Point[], page: { width: number; height: number }): boolean {
   return points.every((point, index) => Number.isInteger(point.x) && Number.isInteger(point.y)
-    && point.x >= NODE_HALF && point.y >= NODE_HALF
-    && point.x <= page.width - NODE_HALF && point.y <= page.height - NODE_HALF
+    && inPageSafeArea(point, page)
     && !occupied.some((other) => boxesOverlap(point, other))
     && !points.slice(0, index).some((other) => boxesOverlap(point, other)));
 }
@@ -51,15 +47,15 @@ export function pastePoints<T extends Point>(nodes: T[], occupied: Point[], page
   const minY = Math.min(...nodes.map(({ y }) => y));
   const width = Math.max(...nodes.map(({ x }) => x)) - minX;
   const height = Math.max(...nodes.map(({ y }) => y)) - minY;
-  for (let y = NODE_HALF; y + height <= page.height - NODE_HALF; y += NODE_SIZE) {
-    for (let x = NODE_HALF; x + width <= page.width - NODE_HALF; x += NODE_SIZE) {
+  for (let y = firstSafeCenter.y; y + height <= page.height - NODE_HALF; y += NODE_SIZE) {
+    for (let x = firstSafeCenter.x; x + width <= page.width - NODE_HALF; x += NODE_SIZE) {
       const translated = nodes.map((node) => ({ ...node, x: x + node.x - minX, y: y + node.y - minY }));
       if (canPlace(translated, occupied, page)) return translated;
     }
   }
 }
 
-export function snapToAxes(point: Point, candidates: Point[], tolerance = 3): Point {
+export function snapToAxes(point: Point, candidates: readonly Point[], tolerance = 3): Point {
   const nearest = (axis: "x" | "y") => candidates.reduce((best, candidate) =>
     Math.abs(candidate[axis] - point[axis]) < Math.abs(best - point[axis]) ? candidate[axis] : best, Infinity);
   const x = nearest("x");

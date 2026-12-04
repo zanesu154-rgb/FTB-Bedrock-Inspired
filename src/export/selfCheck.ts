@@ -1,3 +1,6 @@
+import { checkChestUi } from "./checkChestUi";
+import { type LayoutIndex } from "./checkJsonUi";
+
 const TEMPLATE_UUIDS = [
   "7a7c435a-8c55-4b99-b169-09cd28ea699e",
   "f3b2f822-074e-4a74-8be3-5343e39d1bcd",
@@ -37,35 +40,16 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     if (new Set(uuids).size !== uuids.length) errors.push("manifest UUID 有重复");
     if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push("最低引擎版本被改掉了");
   }
-  const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
-  const ui = readJson(files, "Quests_RP/ui/tzgq/layouts.json", errors) as Record<string, unknown> | undefined;
-  if (layouts && ui) {
-    for (const campaign of Object.values(layouts)) {
-      for (const chapter of Object.values(campaign as Record<string, unknown>)) {
-        for (const page of Object.values(chapter as Record<string, unknown>)) {
-          const record = page as { token?: string; actions?: unknown[]; edges?: unknown[] };
-          const count = (record.actions?.length ?? 0) + (record.edges?.length ?? 0);
-          const id = record.token?.split("/").pop();
-          const panel = ui[`tzgq_layout_${id}`] as { controls?: Record<string, { collection_index?: number; layer?: number; controls?: Record<string, { layer?: number }>[] }>[] } | undefined;
-          const indexes = new Set<number>();
-          let edgeLayer: number | undefined;
-          let frameLayer = -1;
-          for (const entry of panel?.controls ?? []) {
-            for (const [name, control] of Object.entries(entry)) {
-              if (typeof control.collection_index === "number") indexes.add(control.collection_index);
-              if (name.startsWith("tzgq_edge_") && typeof control.layer === "number") edgeLayer = control.layer;
-              for (const child of control.controls ?? []) {
-                const frame = child.tzgq_frame;
-                if (frame && typeof frame.layer === "number") frameLayer = Math.max(frameLayer, frame.layer);
-              }
-            }
-          }
-          for (let index = 0; index < count; index++) if (!indexes.has(index)) errors.push(`${record.token} 缺少 collection_index ${index}`);
-          if (edgeLayer !== undefined && frameLayer >= 0 && edgeLayer > frameLayer) errors.push(`${record.token} 的连线层高于节点底框`);
-        }
-      }
-    }
+  const entityPath = "Quests_BP/entities/quest_book_view.json";
+  const entityFile = readJson(files, entityPath, errors) as {
+    "minecraft:entity"?: { description?: { identifier?: string; is_summonable?: boolean; is_spawnable?: boolean } };
+  } | undefined;
+  const entity = entityFile?.["minecraft:entity"]?.description;
+  if (entity?.identifier !== "tzgq:quest_book_view" || entity.is_summonable !== true || entity.is_spawnable !== false) {
+    errors.push(`${entityPath}：任务书实体必须允许脚本召唤，且不能生成刷怪蛋`);
   }
+  const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
+  errors.push(...checkChestUi(files, layouts));
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
     if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);
@@ -78,7 +62,6 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     } else if (!requiredPng.includes(rel)) errors.push(`多余素材 ${rel}`);
   }
   const referenced = new Set<string>();
-  if (ui) collectTextures(ui, referenced);
   const itemTexture = readJson(files, "Quests_RP/textures/item_texture.json", errors);
   if (itemTexture) collectTextures(itemTexture, referenced);
   for (const texture of referenced) {
@@ -115,7 +98,7 @@ function readJson(files: Map<string, Uint8Array>, path: string, errors: string[]
   }
 }
 
-function readLayouts(source: string, errors: string[]): Record<string, unknown> | undefined {
+function readLayouts(source: string, errors: string[]): LayoutIndex | undefined {
   const marker = "JSON.parse(";
   const start = source.indexOf(marker);
   if (start < 0) {
@@ -124,7 +107,7 @@ function readLayouts(source: string, errors: string[]): Record<string, unknown> 
   }
   const arg = source.slice(start + marker.length, source.lastIndexOf(")"));
   try {
-    return JSON.parse(JSON.parse(arg)) as Record<string, unknown>;
+    return JSON.parse(JSON.parse(arg)) as LayoutIndex;
   } catch (error) {
     errors.push(`layout.js 无法解析：${error instanceof Error ? error.message : error}`);
     return undefined;

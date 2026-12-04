@@ -3,7 +3,7 @@ import { campaigns } from "./config/index.js";
 import { creditKill, inspect } from "./conditions/index.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
-import { open } from "./ui/index.js";
+import { openBookList, trackQuestBooks } from "./ui/chest.js";
 import { invalidate, ui } from "./ui/session.js";
 
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -23,7 +23,7 @@ function forPlayer(player, operation) {
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandRegistry }) => {
   itemComponentRegistry.registerCustomComponent("tzgq:open_book", {
     onUse: ({ source }) => system.run(() => {
-      if (source.isValid && source.typeId === "minecraft:player") void open(source);
+      if (source.isValid && source.typeId === "minecraft:player" && source.isSneaking) openBookList(source);
     })
   });
   customCommandRegistry.registerCommand({
@@ -34,7 +34,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
     if (origin.sourceType !== CustomCommandSource.Entity || player?.typeId !== "minecraft:player") {
       return { status: CustomCommandStatus.Failure };
     }
-    system.run(() => { if (player.isValid) void open(player); });
+    system.run(() => { if (player.isValid) openBookList(player); });
     return { status: CustomCommandStatus.Success };
   });
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);
@@ -81,3 +81,5 @@ world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   if (initialSpawn) forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
 });
+
+trackQuestBooks();

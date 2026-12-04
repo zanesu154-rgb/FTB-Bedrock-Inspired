@@ -2,16 +2,17 @@ import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
-import { renderLang, type LangPack } from "../schema/lang";
+import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
 import { configSource } from "./configJs";
-import { buildJsonUi } from "./jsonUi";
+import { buildChestUi, CHEST_TITLE } from "./chestUi";
+import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
-import { EDGE_COLORS, rasterPolyline } from "./raster";
+import { edgeTexture } from "./raster";
 import { selfCheck } from "./selfCheck";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -33,9 +34,14 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number };
+export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; shared: number; warning: boolean } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
+  const { files, ignoredWarnings, overLimit, uiStats } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), ignoredWarnings, overLimit, uiStats };
+}
+
+export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
@@ -44,7 +50,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
   } satisfies ValidateContext;
-  const issues = validate(input.config, context);
+  const issues = validate(input.config, context).filter((issue) => !forPreview || issue.code !== "layout.margin");
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
@@ -68,7 +74,6 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     }
   }
   const built = await buildLayouts(input.config);
-  const ui = buildJsonUi(built.pages, new Set(uploads.keys()));
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -76,14 +81,28 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   };
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
-  putText(files, "Quests_RP/ui/tzgq/layouts.json", `${JSON.stringify(ui.layouts, null, 2)}\n`);
-  putText(files, "Quests_RP/ui/server_form.json", `${JSON.stringify(ui.serverForm, null, 2)}\n`);
-  putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify(ui.uiDefs, null, 2)}\n`);
+  putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()));
+  const uiSource = `${JSON.stringify(chestUi)}\n`;
+  const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const bytes = (part: string) => new TextEncoder().encode(part).length;
+  const total = bytes(uiSource);
+  const sectionSize = (prefix: string) => groups.filter(group => Object.keys(group)[0].startsWith(prefix))
+    .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
+  const graph = sectionSize("tzgq_page_");
+  const detail = sectionSize("tzgq_detail_");
+  const uiStats = { total, graph, detail, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES };
+  putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
+  putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
-  putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, input.lang.en_US));
-  putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, input.lang.zh_CN));
+  const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
+    en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
+    zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
+  });
+  putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
+  putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
@@ -126,27 +145,27 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
+  const shade = new Uint8Array(3 * 3 * 4);
+  for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
+  put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));
+  putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", '{"nineslice_size":1,"base_size":[3,3]}\n');
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
-  const book = input.template.get("Quests_RP/textures/tzgq/start_quest_book.png");
-  if (book) put("Quests_RP/textures/tzgq/quest_book.png", book);
-  else throw new Error("模板缺少任务书图标");
-
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     page.edges.forEach((edge, index) => {
-      const points = edgePolyline(quests, geometry[index] ?? edge);
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id);
       for (const state of EDGE_STATES) {
-        const rgba = rasterPolyline(page.width, page.height, points, EDGE_COLORS[state]);
-        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, encodePNG(rgba, page.width, page.height));
+        const texture = edgeTexture(page.width, page.height, points, state);
+        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
       }
     });
   }
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { bytes: await zipBytes(files), ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, uiStats, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
@@ -206,6 +225,7 @@ function bpManifest(identity: ExportIdentity) {
 function rpManifest(identity: ExportIdentity) {
   return {
     format_version: 2,
+    capabilities: ["pbr"],
     header: { ...versioned(identity), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],
   };
@@ -215,7 +235,7 @@ function itemTexture() {
   return {
     resource_pack_name: "tzgq",
     texture_name: "atlas.items",
-    texture_data: { tzgq_quest_book: { textures: "textures/tzgq/quest_book" } },
+    texture_data: { tzgq_quest_book: { textures: "textures/items/book_written" } },
   };
 }
 

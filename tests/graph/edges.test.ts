@@ -20,11 +20,12 @@ describe("edge geometry", () => {
 });
 
 describe("orthogonal edge routing", () => {
-  const from = { id: "a", shape: "circle", x: 40, y: 70 };
+  const from = { id: "a", shape: "circle", x: 40, y: 70 } as const;
   const points = (x: number, y: number) => edgePolyline([from, { id: "b", shape: "circle", x, y }], { from: "a", to: "b" });
 
   it("connects aligned nodes directly, and uses a horizontal-first elbow when offset", () => {
     expect(points(100, 70)).toEqual([{ x: 57, y: 70 }, { x: 83, y: 70 }]);
+    expect(points(90, 20)).toEqual([{ x: 52, y: 58 }, { x: 78, y: 32 }]);
     expect(points(40, 20)).toEqual([{ x: 40, y: 53 }, { x: 40, y: 37 }]);
     expect(points(100, 20)).toEqual([{ x: 57, y: 70 }, { x: 100, y: 70 }, { x: 100, y: 37 }]);
   });

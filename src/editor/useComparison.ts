@@ -1,0 +1,38 @@
+import { useEffect, useState } from "react";
+import { db, type ScreenshotComparison } from "../store/db";
+
+export function useComparison(projectId: string | null) {
+  const [saved, setSaved] = useState<ScreenshotComparison>();
+  const [error, setError] = useState("");
+  const [image, setImage] = useState<{ blob: Blob; url: string }>();
+  const settings = saved?.projectId === projectId ? saved : undefined;
+  const screenshot = settings?.screenshot;
+
+  useEffect(() => {
+    let canceled = false;
+    if (!projectId) return;
+    setError("");
+    void db.comparisons.get(projectId).then(row => {
+      if (!canceled) setSaved(row ?? {
+        projectId, width: 1920, height: 1080, scale: 4, opacity: .5, difference: false, enabled: false,
+      });
+    }).catch(() => { if (!canceled) setError("读取叠图设置失败。"); });
+    return () => { canceled = true; };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!screenshot) return;
+    const url = URL.createObjectURL(screenshot);
+    setImage({ blob: screenshot, url });
+    return () => URL.revokeObjectURL(url);
+  }, [screenshot]);
+
+  function update(patch: Partial<Omit<ScreenshotComparison, "projectId">>) {
+    if (!settings) return;
+    const next = { ...settings, ...patch };
+    setSaved(next);
+    void db.comparisons.put(next).catch(() => setError("保存叠图设置失败。"));
+  }
+
+  return { settings, error, update, url: image && image.blob === screenshot ? image.url : undefined };
+}

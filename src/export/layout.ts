@@ -1,6 +1,7 @@
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, NODE_SIZE, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
+import { DETAIL_SLOTS } from "./detailUi";
 import { DETAIL_TOKEN } from "./contract";
 
 export type Action = { kind: string; id?: string };
@@ -14,8 +15,13 @@ export type PlacedAction = Action & {
 };
 
 export type BuiltPage = {
+  detailStart?: number;
+  details?: { id: string; quest: Quest }[];
   campaignId: string;
+  campaignTitleKey: string;
   chapterId: string;
+  chapterTitleKey: string;
+  chapterTitles: Record<string, string>;
   pageId: string;
   layoutId: string;
   token: string;
@@ -24,7 +30,7 @@ export type BuiltPage = {
   actions: Action[];
   edges: { from: string; to: string; texture: string }[];
   placed: PlacedAction[];
-  screen: { width: number; height: number; footerY: number };
+  screen: { width: number; height: number; footerY: number; sidebarH: number };
 };
 
 export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string }> {
@@ -39,7 +45,10 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
         drafts.push({
           page: {
             campaignId: campaign.id,
+            campaignTitleKey: campaign.titleKey,
             chapterId: chapter.id,
+            chapterTitleKey: chapter.titleKey,
+            chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             pageId: page.id,
             width: page.width,
             height: page.height,
@@ -81,12 +90,24 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
     }));
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
+  const detailStart = Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
+  if (detailStart + DETAIL_SLOTS > 500 && pages.some(page => page.actions.some(action => action.kind === "quest"))) {
+    throw Error("详情槽超出容器的 500 槽上限");
+  }
+  for (const page of pages) {
+    const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
+    page.detailStart = detailStart;
+    page.details = page.actions.flatMap((action, index) => action.kind === "quest" ?
+      [{ id: `${page.layoutId}-${index}`, quest: quests.find(quest => quest.id === action.id)! }] : []);
+  }
   const tree: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const page of pages) {
     tree[page.campaignId] ??= {};
     tree[page.campaignId][page.chapterId] ??= {};
     tree[page.campaignId][page.chapterId][page.pageId] = {
       token: page.token,
+      detailStart,
+      details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map((action) => (action.id ? { kind: action.kind, id: action.id } : { kind: action.kind })),
       edges: page.edges,
     };
@@ -99,7 +120,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
 export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[]) {
   const actions = actionsFor([...chapters].sort((a, b) => a.order - b.order), chapter, page, quests);
   const screen = screenSize(page.width, page.height, chapters.length);
-  return { actions, screen, placed: place(actions, quests, screen) };
+  return { actions, screen, placed: place(actions, quests, chapters, screen) };
 }
 
 function actionsFor(
@@ -120,6 +141,7 @@ function actionsFor(
 function place(
   actions: Action[],
   quests: { id: string; x: number; y: number; shape?: string; icon: string }[],
+  chapters: Chapter[],
   screen: { width: number; footerY: number },
 ): PlacedAction[] {
   let chapterIndex = 0;
@@ -149,7 +171,7 @@ function place(
       offset,
       size,
       shape: quest ? questShapeSafe(quest.shape) : undefined,
-      icon: quest?.icon,
+      icon: quest?.icon ?? (action.kind === "chapter" ? chapters.find(({ id }) => id === action.id)?.icon : undefined),
     };
   });
 }

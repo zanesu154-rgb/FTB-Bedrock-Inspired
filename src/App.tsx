@@ -1,3 +1,4 @@
+import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
@@ -7,6 +8,7 @@ import { GraphCanvas } from "./editor/GraphCanvas";
 import { localized, nodeVisual } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
+import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
@@ -14,7 +16,6 @@ import { skinView } from "./skin/vanilla-icons";
 import { isUploadIconId } from "./skin/uploads";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
-import { publicUrl } from "./publicUrl";
 
 const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
   { id: "derived", label: "按依赖" },
@@ -211,7 +212,7 @@ function Center() {
   const issues = useIssues();
   const [reference, setReference] = useState<string | null>(null);
   const [generator, setGenerator] = useState(false);
-  const [row, setRow] = useState({ count: 5, x: 20, y: 20 });
+  const [row, setRow] = useState({ count: 5, ...firstSafeCenter });
   const [error, setError] = useState("");
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
   const marked = issues.some((issue) => (issue.code === "budget.nodes" || issue.code === "budget.edges") && issue.loc?.pageId === state.pageId);
@@ -301,28 +302,20 @@ function ListPreview() {
 }
 
 function QuestBook() {
-  const locale = useEditor((state) => state.locale);
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
-  const lang = useEditor((state) => state.lang);
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const chapter = campaign?.chapters.find((entry) => entry.id === chapterId);
   const page = chapter?.pages.find((entry) => entry.id === pageId);
-  const title = chapter ? localized(lang, locale, chapter.titleKey) : "";
-  const frame = publicUrl("skin/quests/main_view_background.png");
   return (
     <div
       className="quest-book"
       data-page-width={page?.width}
       data-page-height={page?.height}
-      style={{ borderImageSource: `url("${frame}")`, "--page-ratio": page ? `${page.width} / ${page.height}` : undefined } as CSSProperties}
+      style={{ "--page-ratio": page ? `${page.width} / ${page.height}` : undefined, "--page-aspect": page ? page.width / page.height : 1 } as CSSProperties}
     >
-      <div className="quest-book-heading quest-map-title">
-        <span>{title}</span>
-        <img alt="" src={publicUrl("skin/quests/close_panel.png")} width={14} height={14} />
-      </div>
       <section className="quest-map">
         <GraphCanvas />
       </section>
@@ -735,7 +728,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title="导出 .mcaddon" onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok) void runExport(name, version, confirmOver, setMessage, setBusy, onClose); }}
+      onSubmit={() => { if (gate.ok) void runExport(name, version, confirmOver, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy}>{busy ? "打包中…" : "下载"}</button>}
     >
       <label className="mb-2 block">包名 <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -863,7 +856,7 @@ function useIssues(): Issue[] {
   return validate(config, { lang, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes });
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void, onClose: () => void) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -891,25 +884,13 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       state.noteExported();
     }
     downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
-    onClose();
+    const { total, shared, graph, detail, warning } = result.uiStats;
+    setMessage(`导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {
     setBusy(false);
   }
-}
-
-async function loadTemplate() {
-  const response = await fetch(publicUrl("template/manifest.json"));
-  if (!response.ok) throw new Error("无法读取模板清单");
-  const list = await response.json() as string[];
-  return new Map(await Promise.all(list.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
-}
-
-async function fetchAsset(path: string): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await fetch(publicUrl(path));
-  if (!response.ok) throw new Error(`无法读取素材 ${path}（HTTP ${response.status}）`);
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function importZip(file: File | undefined, importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>) {

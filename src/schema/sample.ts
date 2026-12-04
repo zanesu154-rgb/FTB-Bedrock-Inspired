@@ -3,9 +3,9 @@ import { parseConfig, type QuestConfig, type Quest } from "./quest";
 import type { LangPack } from "./lang";
 
 const demoRows = [
-  { y: 56, icons: ["wood", "book", "fire", "minecraft:iron_ingot", "minecraft:gold_ingot", "portal", "minecraft:diamond"] },
-  { y: 132, icons: ["fire", "minecraft:iron_ingot", "minecraft:gold_ingot", "portal", "minecraft:emerald", "minecraft:obsidian", "wood", "book"] },
-  { y: 174, icons: ["sword", "minecraft:iron_ingot", "minecraft:coal", "minecraft:gold_ingot", "minecraft:diamond", "wood"] },
+  { y: 76, icons: ["wood", "book", "fire", "minecraft:iron_ingot", "minecraft:gold_ingot", "portal", "minecraft:diamond"] },
+  { y: 141, icons: ["fire", "minecraft:iron_ingot", "minecraft:gold_ingot", "portal", "minecraft:emerald", "minecraft:obsidian", "wood", "book"] },
+  { y: 175, icons: ["sword", "minecraft:iron_ingot", "minecraft:coal", "minecraft:gold_ingot", "minecraft:diamond", "wood"] },
 ];
 const demoPrefix = "tzgq.campaign.trail";
 function demoQuest(id: string, x: number, y: number, icon: string, parent?: string): Quest {
@@ -17,9 +17,9 @@ function demoQuest(id: string, x: number, y: number, icon: string, parent?: stri
 }
 const demo = [
   ...demoRows.flatMap(({ y, icons }, row) => icons.map((icon, col) =>
-    demoQuest(`demo_${row + 1}_${col + 1}`, 156 + col * 40, y, icon, col ? `demo_${row + 1}_${col}` : undefined))),
-  demoQuest("demo_up", 356, 17, "minecraft:obsidian", "demo_1_6"),
-  demoQuest("demo_down", 356, 95, "wood", "demo_1_6"),
+    demoQuest(`demo_${row + 1}_${col + 1}`, (row === 1 ? 32 : 156) + col * 40, y, icon, col ? `demo_${row + 1}_${col}` : undefined))),
+  demoQuest("demo_up", 356, 40, "minecraft:obsidian", "demo_1_6"),
+  demoQuest("demo_down", 356, 112, "wood", "demo_1_6"),
 ];
 
 function demoLabels(zh: boolean) {
@@ -50,10 +50,10 @@ export const rawSample = {
         {
           id: "ready", chapterId: "start", pageId: "route", x: 36, y: 60,
           titleKey: "tzgq.campaign.trail.ready", descriptionKey: "tzgq.campaign.trail.ready_desc",
-          icon: "book", shape: "milestone" as const, deps: [], conditions: [{ id: "confirm", type: "checkmark" as const }], rewards: [],
+          icon: "book", shape: "normal" as const, deps: [], conditions: [{ id: "confirm", type: "checkmark" as const }], rewards: [],
         },
         {
-          id: "supplies", chapterId: "start", pageId: "route", x: 112, y: 30,
+          id: "supplies", chapterId: "start", pageId: "route", x: 112, y: 40,
           titleKey: "tzgq.campaign.trail.supplies", descriptionKey: "tzgq.campaign.trail.supplies_desc",
           icon: "wood", shape: "circle" as const, deps: ["ready"],
           conditions: [{ id: "planks", type: "collect" as const, itemId: "minecraft:oak_planks", count: 4, consume: true }],

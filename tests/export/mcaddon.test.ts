@@ -28,6 +28,9 @@ describe("mcaddon", () => {
     expect([...bytes.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect(names.some((name) => name.includes("arrow_1"))).toBe(false);
     expect(names.some((name) => name.includes("book_written"))).toBe(false);
+    const atlas = JSON.parse(await zip.file("Quests_RP/textures/item_texture.json")!.async("string"));
+    expect(atlas.texture_data.tzgq_quest_book.textures).toBe("textures/items/book_written");
+    expect(names.some((name) => name.endsWith("/quests_background.png"))).toBe(false);
     const script = await zip.file("Quests_BP/scripts/main.js")!.async("string");
     expect(script).toContain("tzgq:open_book");
   });

@@ -1,0 +1,49 @@
+// Slot data and action selection are derived from the authoritative quest record.
+export function detailSlots(quest, record, state, pending) {
+  const slots = Array.from({ length: 31 }, () => undefined);
+  const data = (index, text) => { slots[index] = { text }; };
+  const button = (index, kind, entry) => {
+    slots[index] = { text: "|enabled|", action: { kind, entry } };
+  };
+  data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : ""}`);
+  quest.conditions.forEach((entry, i) => {
+    const saved = Object.hasOwn(record.conditions, entry.id) ? record.conditions[entry.id] : { count: 0 };
+    data(5 + i, `${saved.count}/${entry.count ?? 1}${saved.intent ? "|pending|" : saved.done ? "|done|" : ""}`);
+    if (!pending && state === "active" && !saved.done && !saved.intent &&
+        (entry.type === "checkmark" || entry.type === "collect" && entry.consume)) {
+      button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
+    }
+  });
+  quest.rewards.forEach((entry, i) => {
+    const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
+    const status = saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
+    data(11 + i, `|${status === "available" && pending ? "reward" : status}|`);
+    if (!pending && status === "available") button(23 + i, "claim", entry);
+  });
+  if (pending) {
+    button(29, "confirm");
+    button(30, "cancel");
+  } else {
+    button(0, "back");
+    button(1, "inspect");
+  }
+  return slots;
+}
+
+export function detailAction(action, pending, revision) {
+  if (action.kind === "cancel") return {};
+  if (action.kind === "confirm") return { execute: pending?.revision === revision ? pending : undefined };
+  if (action.kind === "claim" || action.kind === "consume") return { pending: { ...action, revision } };
+  return { execute: action };
+}
+
+export function detailPageTag(pageTag, id) {
+  return `${pageTag}|detail:${id}|panel:01|`;
+}
+
+export function resetDetail(view, restorePage) {
+  const { start, slots } = view.detail;
+  view.detail = undefined;
+  slots.forEach((_, i) => view.container.setItem(start + i));
+  restorePage(view);
+}

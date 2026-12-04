@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { QuestState } from "../export/contract";
 import type { Shape } from "../schema/quest";
-import { resolveFrame, resolvePanelTexture, type SkinId } from "../skin/frames";
+import { resolveFrame, resolvePanelTexture, visualFrameShape, type SkinId } from "../skin/frames";
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
@@ -16,6 +16,7 @@ export function NodeArtwork({ skin, shape, state, icon, selected }: {
   selected: boolean;
 }) {
   const id = useId();
+  const visualShape = visualFrameShape(skin, shape);
   const source = resolveFrame(skin, shape, state);
   const frame = source && publicUrl(source);
   const badge = state === "claimable" || state === "complete" ? publicUrl(resolvePanelTexture(state)) : null;
@@ -32,10 +33,10 @@ export function NodeArtwork({ skin, shape, state, icon, selected }: {
     {icon && <image className="node-icon" href={icon} x={7} y={7} width={20} height={20} />}
     {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
     {selected && <g className="node-ring" fill="none" stroke="white" strokeWidth="1" strokeLinejoin="round">
-      {shape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} />
-        : shape === "square" ? <rect x={0.5} y={0.5} width={NODE_SIZE - 1} height={NODE_SIZE - 1} />
-        : shape === "normal" ? <rect x={6.5} y={6.5} width={21} height={21} />
-        : <polygon points={shape === "milestone" ? SMALL_STAR : LARGE_STAR} />}
+      {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} />
+        : visualShape === "square" ? <rect x={0.5} y={0.5} width={NODE_SIZE - 1} height={NODE_SIZE - 1} />
+        : visualShape === "normal" ? <rect x={6.5} y={6.5} width={21} height={21} />
+        : <polygon points={visualShape === "milestone" ? SMALL_STAR : LARGE_STAR} />}
     </g>}
   </svg>;
 }

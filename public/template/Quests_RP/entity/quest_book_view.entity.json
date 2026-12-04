@@ -1,0 +1,21 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "tzgq:quest_book_view",
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "enable_attachables": false,
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/tzgq_entity/quest_book_view"
+      },
+      "geometry": {
+        "default": "geometry.tzgq_quest_book_view"
+      }
+    }
+  }
+}

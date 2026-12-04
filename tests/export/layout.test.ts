@@ -11,7 +11,7 @@ describe("layout.js", () => {
     expect(route.edges).toHaveLength(2);
     expect(route.actions).toHaveLength(10);
     expect(route.placed.find((action) => action.id === "ready")?.offset).toEqual(nodeOffset(36, 60));
-    expect(route.placed.find((action) => action.id === "supplies")?.offset).toEqual(nodeOffset(112, 30));
+    expect(route.placed.find((action) => action.id === "supplies")?.offset).toEqual(nodeOffset(112, 40));
     expect(route.placed.find((action) => action.id === "hunter")?.offset).toEqual(nodeOffset(112, 91));
     expect(nodeOffset(36, 60)).toEqual([105, 66]);
     expect(new Set(built.pages.map((page) => page.token)).size).toBe(built.pages.length);

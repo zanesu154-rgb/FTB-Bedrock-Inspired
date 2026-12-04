@@ -4,8 +4,7 @@ import { edgePolyline } from "../../src/editor/edgeGeometry";
 import { LOCKED } from "../../src/export/contract";
 import { buildLayouts } from "../../src/export/layout";
 import { buildPack } from "../../src/export/mcaddon";
-import { encodePNG } from "../../src/export/png";
-import { EDGE_COLORS, rasterPolyline } from "../../src/export/raster";
+import { edgeTexture } from "../../src/export/raster";
 import { pageEdges } from "../../src/schema/edges";
 import { sampleLang } from "../../src/schema/sample";
 import { skinView } from "../../src/skin/vanilla-icons";
@@ -32,7 +31,7 @@ it("exports layout_demo and rasterizes the same edge point lists drawn by the ed
   for (const [index, edge] of edges.entries()) {
     const points = edgePolyline(quests, edge);
     expect(points).toHaveLength(2);
-    const expected = encodePNG(rasterPolyline(page.width, page.height, points, EDGE_COLORS[LOCKED]), page.width, page.height);
+    const expected = edgeTexture(page.width, page.height, points, LOCKED).bytes;
     const path = `Quests_RP/textures/tzgq/${page.edges[index].texture}_${LOCKED}.png`;
     expect(await zip.file(path)!.async("uint8array")).toEqual(expected);
   }
