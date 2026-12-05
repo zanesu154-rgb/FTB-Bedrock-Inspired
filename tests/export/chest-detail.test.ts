@@ -62,7 +62,7 @@ it("derives slots from persistent progress on reopen and discards stale confirma
   expect(detailAction(confirmation[29].action, pending, 1).execute).toMatchObject(request);
   const claimed = { complete: true, conditions: { collect: { count: 10, done: true } }, rewards: { reward: { state: "claimed" } } };
   const pageTag = "page:route";
-  expect(detailPageTag(pageTag, "example")).toBe("page:route|detail:example|panel:01|");
+  expect(detailPageTag(pageTag, "example")).toBe("page:route|detail:example|panel:01||overlay|");
   const stacks = new Map(initial.map((entry: unknown, i: number) => [20 + i, entry]));
   stacks.set(0, detailPageTag(pageTag, "example"));
   stacks.set(1, "original graph slot");

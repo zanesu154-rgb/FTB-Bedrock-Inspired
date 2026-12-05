@@ -18,7 +18,6 @@
   "Quests_BP/scripts/ui/chestSlots.js",
   "Quests_BP/scripts/ui/chestTitleGuard.js",
   "Quests_BP/scripts/ui/graph.js",
-  "Quests_BP/scripts/ui/index.js",
   "Quests_BP/scripts/ui/session.js",
   "Quests_RP/entity/quest_book_view.entity.json",
   "Quests_RP/manifest.json",

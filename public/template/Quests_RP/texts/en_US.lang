@@ -75,3 +75,4 @@ tzgq.ui.detail_rewards=Task rewards
 
 tzgq.ui.detail_click_claim=Click to claim
 tzgq.ui.detail_click_submit=Click to submit
+tzgq.ui.open_book_hint=Hold the quest book and use it to open.

@@ -1,7 +1,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
-import { layouts } from "../generated/layout.js";
+import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
@@ -9,8 +9,7 @@ import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDe
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
-import { open } from "./index.js";
-import { session, tr, ui } from "./session.js";
+import { ui } from "./session.js";
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -20,7 +19,6 @@ const PREFERENCE = key("book", "chest");
 const MAX_RECENT_CAMPAIGNS = 4;
 const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
-const paused = new Set();
 
 const inventory = entity => entity.getComponent("minecraft:inventory")?.container;
 const held = player => inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
@@ -34,15 +32,10 @@ function forget(playerId) {
   }
 }
 
-async function withForms(player, operation) {
-  paused.add(player.id);
-  forget(player.id);
-  try {
-    await system.waitTicks(2);
-    if (player.isValid) await operation();
-  } finally {
-    paused.delete(player.id);
-  }
+export function invalidateQuestBook(playerId) {
+  const player = views.get(playerId)?.player;
+  if (player?.isValid) clearButtons(player);
+  forget(playerId);
 }
 
 const preferenceId = id => typeof id === "string" && /^[a-z0-9_]{1,32}$/.test(id);
@@ -95,11 +88,11 @@ function rememberedPage(chapter, preference) {
   return chapter.pages.find(entry => entry.id === preference.pages?.[chapter.id]) ?? chapter.pages[0];
 }
 
-function selectPage(player) {
+function selectPage(player, preferredCampaign) {
   const saved = readPreference(player);
   const available = [...campaigns.values()].map(campaign => ({ campaign, scope: scopeFor(player, campaign) }))
     .filter(({ scope }) => scope);
-  const chosen = available.find(({ campaign }) => campaign.id === saved.campaign) ?? available[0];
+  const chosen = available.find(({ campaign }) => campaign.id === (preferredCampaign ?? saved.campaign)) ?? available[0];
   if (!chosen) return;
   const { campaign } = chosen;
   const preference = campaignPreference(saved, campaign.id);
@@ -149,6 +142,91 @@ function syncSlot(container, index, entry) {
   return true;
 }
 
+const MODAL_ROWS = 8;
+
+function openModal(view, tag, returnTo) {
+  const definition = bookModals.find(entry => entry.tag === tag);
+  if (!definition) return;
+  const underlay = view.modal?.underlay ?? view.container.getItem(0)?.nameTag ?? "";
+  if (view.modal) closeModal(view);
+  const entries = [
+    ...definition.rows.map((entry, offset) => ({ ...entry, offset })),
+    ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
+  ];
+  for (const entry of entries) {
+    if (entry.action.kind === "modal_quest") {
+      const quest = view.campaign.questsById.get(entry.action.id);
+      if (quest) entry.text = `|${stateFor(view.scope, view.campaign, quest)}|`;
+    }
+    if (entry.action.kind !== "modal_campaign") continue;
+    const campaign = campaigns.get(entry.action.id);
+    entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
+      campaign.id === view.campaign?.id ? "|selected|" : undefined;
+  }
+  view.modal = { tag, underlay, entries, returnTo };
+  for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry);
+  syncSlot(view.container, 0, { text: underlay + tag + "|overlay|" });
+}
+
+function closeModal(view) {
+  const { modal, container } = view;
+  if (!modal) return;
+  for (const entry of modal.entries) syncSlot(container, modalStart + entry.offset);
+  // Restore the underlying controls before enabling them again.
+  view.slots?.forEach((entry, index) => { if (index > 0 && entry.action) syncSlot(container, index, entry); });
+  view.detail?.slots.forEach((entry, index) => syncSlot(container, view.detail.start + index, entry));
+  syncSlot(container, 0, modal.underlay ? { text: modal.underlay } : undefined);
+  view.modal = undefined;
+}
+
+function pollModal(view) {
+  const { player, container, modal } = view;
+  const clicked = modal.entries.find(entry => {
+    const item = container.getItem(modalStart + entry.offset);
+    return item?.typeId !== BUTTON || item.amount !== 2;
+  });
+  if (clicked) {
+    clearButtons(player);
+    syncSlot(container, modalStart + clicked.offset, clicked);
+    activateModal(view, clicked.action);
+  }
+  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.tag + "|overlay|" });
+}
+
+function activateModal(view, action) {
+  if (action.kind === "modal_close") {
+    if (!view.campaign) {
+      closeModal(view);
+      return forget(view.player.id);
+    }
+    const prior = view.modal.returnTo;
+    closeModal(view);
+    if (prior) openModal(view, prior);
+  }
+  if (action.kind === "modal_page") openModal(view, action.id);
+  if (action.kind === "modal_quest") {
+    const live = scopeFor(view.player, view.campaign);
+    if (live?.id !== view.scope.id || live?.revision !== view.scope.revision) return;
+    const origin = view.modal.tag;
+    closeModal(view);
+    showQuest(view, action.id, origin);
+  }
+  if (action.kind === "modal_claim_all") {
+    closeModal(view);
+    claimChapter(view);
+    populate(view);
+  }
+  if (action.kind === "modal_campaign") {
+    const campaign = campaigns.get(action.id);
+    if (!campaign || !scopeFor(view.player, campaign)) return openModal(view, "|modal:no_team|", view.modal.tag);
+    const chosen = selectPage(view.player, campaign.id);
+    if (!chosen || chosen.campaign.id !== campaign.id) return;
+    closeModal(view);
+    Object.assign(view, chosen);
+    populate(view);
+  }
+}
+
 function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
   const { detail, container, scope, campaign } = view;
   const state = stateFor(scope, campaign, detail.quest, record);
@@ -193,7 +271,12 @@ function pollDetail(view) {
     detail.pending = undefined;
   } else if (clicked >= 0) {
     const action = detail.slots[clicked].action;
-    if (action.kind === "back") return resetDetail(view, populate);
+    if (action.kind === "back") {
+      const origin = detail.returnModal;
+      resetDetail(view, populate);
+      if (origin) openModal(view, origin);
+      return;
+    }
     const { pending, execute } = detailAction(action, detail.pending, record.revision);
     detail.pending = pending;
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest);
@@ -219,24 +302,9 @@ function activate(view, action) {
     forget(player.id);
     return;
   }
-  if (action.kind === "quest") {
-    const layout = layouts[campaign.id][view.chapter.id][view.page.id];
-    const id = layout.details?.[action.id];
-    const quest = campaign.questsById.get(action.id);
-    if (!id || !quest) return;
-    inspect(player, campaign, scope, false, quest);
-    view.detail = { id, quest, start: layout.detailStart };
-    updateDetail(view);
-    return;
-  }
-  if (action.kind === "list") return withForms(player, () => open(player));
-  if (action.kind === "back") return withForms(player, () => session(player, async client => {
-    const entries = [...campaigns.values()].filter(entry => scopeFor(player, entry)).map(entry => ({
-      label: tr(entry.titleKey), action: entry.id,
-    }));
-    const selected = await client.show(ui("book"), ui("choose_campaign"), entries);
-    if (selected) savePreference(player, campaignPreference(readPreference(player), selected));
-  }));
+  if (action.kind === "quest") return showQuest(view, action.id);
+  if (action.kind === "list") return openModal(view, `|modal:list:${campaign.id}:${view.chapter.id}|`);
+  if (action.kind === "back") return openModal(view, "|modal:campaign|");
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
     if (chapter && chapter !== view.chapter) {
@@ -248,46 +316,52 @@ function activate(view, action) {
     const index = view.chapter.pages.indexOf(view.page) + (action.kind === "next" ? 1 : -1);
     view.page = view.chapter.pages[index] ?? view.page;
   }
-  if (action.kind === "claim_all") return withForms(player, () => session(player, async client => {
-    const accepted = await client.show(ui("claim_all"), ui("batch_prompt"), [
-      { label: ui("confirm"), action: "confirm" }, { label: ui("back"), action: "back" },
-    ]);
-    const liveScope = scopeFor(player, campaign);
-    if (accepted !== "confirm" || liveScope?.id !== scope.id || liveScope?.revision !== scope.revision) return;
-    for (const quest of campaign.quests.filter(entry => entry.chapterId === view.chapter.id)) {
-      const record = recordFor(scope, quest);
-      if (!record.complete) continue;
-      for (const reward of quest.rewards) {
-        if (!Object.hasOwn(record.rewards, reward.id)) {
-          const result = claim(player, campaign, scope, quest, reward);
-          if (result) player.sendMessage(ui(result));
-        }
-      }
-    }
-  }));
+  if (action.kind === "claim_all") return openModal(view, "|modal:claim_all|");
   if (action.kind === "chapter" || action.kind === "prev" || action.kind === "next") {
     populate(view);
   }
 }
 
-export function openBookList(player) {
-  if (!paused.has(player.id)) void withForms(player, () => open(player));
+function showQuest(view, questId, returnModal) {
+  const { player, campaign, scope } = view;
+  const quest = campaign.questsById.get(questId);
+  if (!quest || quest.chapterId !== view.chapter.id) return;
+  const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
+  const id = layout.details?.[questId];
+  if (!id) return;
+  inspect(player, campaign, scope, false, quest);
+  view.detail = { id, quest, start: layout.detailStart, returnModal };
+  updateDetail(view);
+}
+
+function claimChapter(view) {
+  const { player, campaign, scope, chapter } = view;
+  const live = scopeFor(player, campaign);
+  if (live?.id !== scope.id || live?.revision !== scope.revision) return;
+  for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
+    const record = recordFor(scope, quest);
+    if (!record.complete) continue;
+    for (const reward of quest.rewards) {
+      if (Object.hasOwn(record.rewards, reward.id)) continue;
+      const result = claim(player, campaign, scope, quest, reward);
+      if (result) player.sendMessage(ui(result));
+    }
+  }
 }
 
 function markOpened(player, entity) {
   if (!player?.isValid || player.typeId !== "minecraft:player" || entity.typeId !== VIEW) return;
   const view = views.get(player.id);
-  if (view?.entity.id !== entity.id) return;
-  if (view.open) {
-    if (view.detail) {
-      clearButtons(player);
-      resetDetail(view, populate);
-    }
-    return;
-  }
-  view.open = true;
-  try { if (view.campaign && view.container) populate(view); }
-  catch (error) {
+  if (view?.entity.id !== entity.id || !view.container) return;
+  try {
+    view.openRevision = (view.openRevision ?? 0) + 1;
+    if (view.open) clearButtons(player);
+    if (view.modal) closeModal(view);
+    view.open = true;
+    if (!view.campaign) openModal(view, "|modal:no_team|");
+    else if (view.detail) resetDetail(view, populate);
+    else populate(view);
+  } catch (error) {
     forget(player.id);
     console.warn("[TZGQ] Chest open: " + error);
   }
@@ -316,12 +390,9 @@ function bookTarget(player) {
 
 export function trackQuestBooks() {
   const { entityContainerOpened, entityContainerClosed } = world.afterEvents;
-  const tracksContainers = Boolean(entityContainerOpened && entityContainerClosed);
-  world.afterEvents.playerLeave.subscribe(({ playerId }) => {
-    paused.delete(playerId);
-    forget(playerId);
-  });
-  world.afterEvents.playerDimensionChange.subscribe(({ player }) => forget(player.id));
+  const tracksContainers = Boolean(entityContainerOpened?.subscribe && entityContainerClosed?.subscribe);
+  world.afterEvents.playerLeave.subscribe(({ playerId }) => forget(playerId));
+  world.afterEvents.playerDimensionChange.subscribe(({ player }) => invalidateQuestBook(player.id));
   world.afterEvents.entityLoad.subscribe(({ entity }) => {
     if (entity.typeId === VIEW && ![...views.values()].some(view => view.entity.id === entity.id)) entity.remove();
   });
@@ -329,50 +400,60 @@ export function trackQuestBooks() {
     if (event.target.typeId !== VIEW) return;
     const { player, target } = event;
     const view = views.get(player.id);
-    if (!view || view.entity.id !== target.id || !held(player) || player.isSneaking || !view.campaign ||
-        !inventory(player)?.emptySlotsCount) {
+    if (!view || view.entity.id !== target.id || !held(player) || !view.container) {
       event.cancel = true;
-      if (view?.entity.id === target.id && (player.isSneaking || !view.campaign)) {
-        system.run(() => openBookList(player));
-      } else if (view?.entity.id === target.id && !inventory(player)?.emptySlotsCount) {
-        system.run(() => player.sendMessage(ui("chest_inventory_space")));
+      return;
+    }
+    if (player.isSneaking || !inventory(player)?.emptySlotsCount) {
+      event.cancel = true;
+      system.run(() => {
+        if (player.isValid) player.sendMessage(ui(player.isSneaking ? "open_book_hint" : "chest_inventory_space"));
+      });
+      return;
+    }
+    // Some clients expose the event without emitting it for the quest-book entity.
+    const revision = view.openRevision;
+    system.run(() => {
+      if (views.get(player.id) === view && revision === view.openRevision) markOpened(player, target);
+    });
+  });
+  if (tracksContainers) {
+    const findView = entity => [...views.values()].find(view => view.entity.id === entity.id);
+    entityContainerOpened.subscribe(({ entity, openSource }) => {
+      const view = findView(entity);
+      if (view && !view.open && (!openSource?.entity || openSource.entity.id === view.player.id)) markOpened(view.player, entity);
+    });
+    entityContainerClosed.subscribe(({ entity, closeSource }) => {
+      const view = findView(entity);
+      if (!view || (closeSource?.entity && closeSource.entity.id !== view.player.id)) return;
+      try {
+        if (view.player.isValid) clearButtons(view.player);
+        if (view.entity.isValid) closeModal(view);
+      } finally {
+        view.modal = undefined;
+        view.open = false;
+        forget(view.player.id);
       }
-    } else if (!tracksContainers) {
-      system.run(() => markOpened(player, target));
-    }
-  });
-  if (tracksContainers) entityContainerOpened.subscribe(({ entity, openSource }) => {
-    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
-    markOpened(openSource?.entity ?? owner, entity);
-  });
-  if (tracksContainers) entityContainerClosed.subscribe(({ entity, closeSource }) => {
-    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
-    const player = closeSource?.entity ?? owner;
-    if (player?.typeId !== "minecraft:player") return;
-    const view = views.get(player.id);
-    if (view?.entity.id === entity.id) {
-      clearButtons(player);
-      forget(player.id);
-    }
-  });
+    });
+  }
   system.runInterval(() => {
     for (const player of world.getAllPlayers()) {
       const id = player.id;
       try {
         if (!player.isValid || !held(player)) {
-          forget(id);
+          invalidateQuestBook(id);
           continue;
         }
-        if (paused.has(id)) continue;
         let view = views.get(id);
         const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
-          protectChestTitle(view.entity, view.campaign && view.container ? chestTitle : "§r");
+          protectChestTitle(view.entity, view.container ? chestTitle : "§r");
           const current = view.entity.location;
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
-          if (view.open && view.detail) pollDetail(view);
+          if (view.open && view.modal) pollModal(view);
+          else if (view.open && view.detail) pollDetail(view);
           else if (view.open) {
             const index = view.slots.findIndex(({ action }, slot) => {
               if (!action) return false;
@@ -392,9 +473,10 @@ export function trackQuestBooks() {
         protectChestTitle(entity, "§r");
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
-        if (view.campaign && view.container) {
+        if (view.container) {
           protectChestTitle(entity, chestTitle);
-          populate(view);
+          if (view.campaign) populate(view);
+          else openModal(view, "|modal:no_team|");
         }
       } catch (error) {
         forget(id);

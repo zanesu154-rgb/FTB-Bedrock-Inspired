@@ -1,3 +1,4 @@
+import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
 import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
 import { CHEST_TITLE } from "./chestUi";
@@ -35,7 +36,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       const qualified = prefix + name;
       if (control.collection_index === 0) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
-        for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:)[^']+)'/g)) {
+        for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
         }
       }
@@ -132,6 +133,31 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       };
       for (const [child, value] of children(detail)) visitDetail(child, value);
     }
+  }
+  for (const [name, modal] of controls) {
+    if (!name.startsWith("tzgq_modal_")) continue;
+    const start = detailStart + DETAIL_SLOTS;
+    if (start + MODAL_SLOTS > CONTAINER_SLOTS || modal.collection_index !== 0 ||
+        !markers.some(marker => marker.name === name && marker.text.startsWith("|modal:"))) {
+      fail(`${name} 的弹窗标记或槽位范围无效`);
+    }
+    const buttons = new Set<number>();
+    const visit = (key: string, control: UiControl) => {
+      const slot = control.collection_index;
+      if ((slot !== undefined || control.type === "button") &&
+          (typeof slot !== "number" || !Number.isInteger(slot) || slot < start || slot >= start + MODAL_SLOTS)) {
+        fail(`${name}/${key} 的弹窗槽 ${slot} 无效`);
+      }
+      if (control.type === "button" && typeof slot === "number") {
+        if (buttons.has(slot)) fail(`${name}/${key} 重复使用按钮槽 ${slot}`);
+        buttons.add(slot);
+      }
+      if (control.texture && !vanilla.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+        fail(`${name}/${key} 缺少贴图 ${control.texture}`);
+      }
+      for (const [child, value] of children(control)) visit(child, value);
+    };
+    for (const [child, value] of children(modal)) visit(child, value);
   }
   for (const [file, bytes] of files) {
     if (!file.startsWith("Quests_RP/textures/tzgq/") || !file.endsWith(".json")) continue;

@@ -1,3 +1,5 @@
+import { OVERLAY_MARKER } from "../export/contract";
+import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -104,7 +106,7 @@ async function generatePreview({ config, lang, itemNames, skinId, iconUrls, read
   const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
     .filter(([name]) => name.startsWith("tzgq_page_"))
     .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
-      ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
+      ...entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_")),
     ] }]));
   const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
     url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
@@ -151,6 +153,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [modal, setModal] = useState<string | null>(null);
+  const [modalReturn, setModalReturn] = useState<string | null>(null);
+  const [detailReturn, setDetailReturn] = useState<string | null>(null);
+  useEffect(() => {
+    setModal(null);
+    setModalReturn(null);
+    setDetailReturn(null);
+  }, [editing, state.campaignId, state.chapterId, state.pageId]);
   const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
@@ -192,7 +202,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   } : undefined;
   const page = editPage ?? artifact?.built.pages.find((entry) =>
     entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
-  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
+  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
@@ -227,14 +237,26 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       slots.push({ index: page.actions.length + index, label: "",
         texture: `textures/tzgq/${edge.texture}_${edgeVisual(state.preview, from.deps, to.deps) ?? LOCKED}` });
     }
-    const detailEntry = page.details?.find(({ quest }) => quest.id === (activeDetail && activeDetail.id));
+    const detailEntry = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
+      ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.[0]?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
-    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "");
+    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === modal);
+    const modalStart = artifact?.built.modalStart ?? Infinity;
+    const controls = activeModal ? modalButtons(activeModal) : [];
+    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "") => {
       slots[index - 1] = { index: index - 1, data, label };
     };
+    for (const entry of controls) {
+      const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
+      const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
+      const data = quest ? `|${nodeVisual(state.preview, quest.deps)}|` :
+        target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
+      addData(modalStart + entry.offset, data, text(entry.label));
+    }
     if (detailEntry) {
       const { quest } = detailEntry;
       const status = nodeVisual(state.preview, quest.deps);
@@ -260,8 +282,36 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
       setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
+      if (activeModal) {
+        const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
+        if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
+        if (action?.kind === "modal_quest" && action.id) {
+          setDetailReturn(activeModal.tag);
+          setModal(null);
+          setDetail(action.id);
+        }
+        if (action?.kind === "modal_claim_all") setModal(null);
+        if (action?.kind === "modal_page") setModal(action.id ?? null);
+        if (action?.kind === "modal_campaign") {
+          const target = config.campaigns.find(entry => entry.id === action.id);
+          if (target?.progressMode === "team" && target.id !== campaign.id) {
+            setModalReturn(activeModal.tag);
+            setModal(modalTag("no_team"));
+          } else if (target) {
+            const first = [...target.chapters].sort((a, b) => a.order - b.order)[0];
+            state.openPage(target.id, first.id, first.pages[0].id);
+            setModal(null);
+            setDetail(null);
+          }
+        }
+        return;
+      }
       if (detailEntry) {
-        if (slot.index + 1 === d) setDetail(null);
+        if (slot.index + 1 === d) {
+          setDetail(null);
+          setModal(detailReturn);
+          setDetailReturn(null);
+        }
         return;
       }
       const action = page.actions[slot.index];
@@ -279,7 +329,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         setDetail(null);
         setClosed(true);
       }
-      else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
+      else if (action.kind === "claim_all") setModal(modalTag("claim_all"));
+      else if (action.kind === "back") setModal(modalTag("campaign"));
+      else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
     if (isControl(control)) {
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
@@ -301,7 +353,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -397,6 +449,8 @@ type Scene = {
   slots: Slot[];
   rootData: string;
   detailOpen: boolean;
+  modalOpen: boolean;
+  modalStart: number;
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
   text: (key: string) => string;
@@ -461,7 +515,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      style={buttonStyle} disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}

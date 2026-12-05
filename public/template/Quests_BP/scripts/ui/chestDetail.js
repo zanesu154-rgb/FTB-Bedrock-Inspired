@@ -41,7 +41,7 @@ export function detailAction(action, pending, revision) {
 }
 
 export function detailPageTag(pageTag, id) {
-  return `${pageTag}|detail:${id}|panel:01|`;
+  return `${pageTag}|detail:${id}|panel:01||overlay|`;
 }
 
 export function resetDetail(view, restorePage) {

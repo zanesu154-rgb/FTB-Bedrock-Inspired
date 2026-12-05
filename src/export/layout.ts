@@ -2,7 +2,9 @@ import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
-import { DETAIL_TOKEN } from "./contract";
+import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
+
+import { createBookModals, type BookModal } from "./bookModals";
 
 export type Action = { kind: string; id?: string };
 
@@ -33,7 +35,7 @@ export type BuiltPage = {
   screen: { width: number; height: number; footerY: number; sidebarH: number };
 };
 
-export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string }> {
+export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
@@ -91,9 +93,9 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
   const detailStart = Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
-  if (detailStart + DETAIL_SLOTS > 500 && pages.some(page => page.actions.some(action => action.kind === "quest"))) {
-    throw Error("详情槽超出容器的 500 槽上限");
-  }
+  const modalStart = detailStart + DETAIL_SLOTS;
+  const modals = createBookModals(config);
+  if (modalStart + MODAL_SLOTS > CONTAINER_SLOTS) throw Error("任务书弹窗超出容器的 500 槽上限");
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;
@@ -114,7 +116,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
   }
   const json = JSON.stringify(tree);
   const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\n`;
-  return { pages, tree, source };
+  return { pages, tree, source: source + `export const modalStart = ${modalStart};\nexport const bookModals = ${JSON.stringify(modals)};\n`, modals, modalStart };
 }
 
 export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[]) {
