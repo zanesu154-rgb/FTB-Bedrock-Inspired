@@ -1,3 +1,4 @@
+import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
@@ -13,6 +14,7 @@ import { edgeTexture, STROKE } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
+  const highlighted = useDependencyHighlight(state => state.id);
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
@@ -282,6 +284,7 @@ export function GraphCanvas() {
               <g
                 key={quest.id}
                 data-quest={quest.id}
+                data-dependency-highlight={highlighted === quest.id || undefined}
                 transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
                 onPointerDown={(event) => {
                   if (space.current || event.button === 1) return;
@@ -305,7 +308,7 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected} />
+                <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();

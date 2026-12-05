@@ -1,6 +1,38 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "显示文字": "Display text",
+  "显示文字键": "Display text key",
+  "条件 {n} ID": "Condition {n} ID",
+  "无": "None", "全部完成": "All complete", "任一完成": "Any complete",
+  "{count} 个，{mode}": "{count}, {mode}", "{shape} · {icon}图标": "{shape} · {icon} icon",
+  "{first} 等 {count} 项": "{first} ({count} total)",
+  "前置任务": "Prerequisite quests", "搜索标题或 ID": "Search titles or IDs", "其他章": "Other chapter", "其他页": "Other page",
+  "移除依赖 {name}": "Remove prerequisite {name}", "没有匹配的任务": "No matching quests",
+  "后继": "Successor", "分支": "Branch",
+  "取消": "Cancel", "选择…": "Choose…", "上传…": "Upload…", "选择图标": "Choose icon",
+  "搜索图标": "Search icons", "没有匹配的图标": "No matching icons", "显示更多": "Show more",
+  "请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。": "Use 1–32 lowercase letters, digits, or underscores. Avoid reserved texture prefixes.",
+  "{errors} 项错误，{warnings} 项警告": "{errors} errors, {warnings} warnings",
+  "请输入有效的资源标识符。": "Enter a valid resource identifier.",
+  "请输入有效的任务 ID。": "Enter a valid quest ID.",
+  "请选择有效的经验单位。": "Choose a valid experience unit.",
+  "数量必须为正整数。": "Enter a positive whole number.",
+  "缺少名称映射，任务详情会显示标识符。": "No display name found. Quest details will show the identifier.",
+  "收集": "Collect", "击杀": "Defeat", "到达维度": "Reach dimension", "到达群系": "Reach biome", "手动勾选": "Manual check",
+  "检查玩家背包中的指定物品。": "Checks for the specified items in the player's inventory.",
+  "记录玩家击败指定实体的次数。": "Counts defeats of the specified entity.",
+  "检测玩家是否进入目标维度。": "Checks whether the player enters the target dimension.",
+  "检测玩家是否进入目标群系。": "Checks whether the player enters the target biome.",
+  "由玩家在任务书中手动完成。": "The player checks off this objective in the quest book.",
+  "发放指定物品。": "Grants the specified items.", "发放经验点数或等级。": "Grants experience points or levels.",
+  "更换": "Change", "选择类型": "Choose type", "上移": "Move up", "下移": "Move down",
+  "提交 {count} 个 {name}（会被消耗）": "Submit {count} × {name} (consumed)",
+  "收集 {count} 个 {name}": "Collect {count} × {name}", "击杀 {count} 只 {name}": "Defeat {count} × {name}",
+  "到达 {name}": "Reach {name}", "到达 {name} 群系": "Reach the {name} biome", "手动勾选完成": "Check off manually",
+  "{count} 个 {name}": "{count} × {name}", "{count} 点经验": "{count} XP points", "{count} 级经验": "{count} XP levels",
+  "文案键": "Text key", "留空时使用上面的默认文案。": "Leave blank to use the default text above.",
+  "添加条件": "Add condition", "添加奖励": "Add reward",
   "圆形": "Circle",
   "方形": "Square",
   "菱形": "Diamond",
@@ -232,6 +264,6 @@ const english: Record<string, string> = {
   "网站语言": "Site language"
 };
 
-export function uiText(text: string) {
-  return useEditor.getState().siteLocale === "en_US" ? english[text] ?? text : text;
+export function uiText(text: string, locale = useEditor.getState().siteLocale) {
+  return locale === "en_US" ? english[text] ?? text : text;
 }

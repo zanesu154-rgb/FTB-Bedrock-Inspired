@@ -1,4 +1,9 @@
-import { ItemPicker } from "./editor/ItemPicker";
+import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
+import { Dependencies } from "./editor/forms/Dependencies";
+import { Appearance, IconUpload, shapeLabels } from "./editor/forms/Appearance";
+import { FieldIssues } from "./editor/forms/FieldIssues";
+import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
@@ -14,10 +19,9 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { shapes, questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
+import { questDepMode, questShape, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
-import { isUploadIconId } from "./skin/uploads";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 
@@ -112,6 +116,27 @@ function Shell() {
     }
   }, [display, selection]);
   if (corrupt) return <Corrupt />;
+  const jumpToIssue = (issue: Issue) => {
+    const field = issue.loc?.field;
+    navigatingIssue.current = !!issue.loc;
+    locateIssue(issue);
+    if (field === "id" || field === "x" || field === "y") setAdvanced(true);
+    setTab(field ? "quest" : "issues");
+    setPanel("details");
+    requestAnimationFrame(() => {
+      const target = field && document.querySelector<HTMLElement>(`#details-panel [data-issue-field="${CSS.escape(field)}"]`);
+      if (!target) {
+        setTab("issues");
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
+        return;
+      }
+      for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+      }
+      target.focus();
+      target.scrollIntoView({ block: "nearest" });
+    });
+  };
   const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
     <div className="shell">
@@ -120,10 +145,8 @@ function Shell() {
         localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
         const first = issues.find(issue => issue.severity === "error") ?? issues[0];
-        if (first?.loc) { navigatingIssue.current = true; locateIssue(first); }
-        setTab("issues");
-        setPanel("details");
-        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
+        if (first) jumpToIssue(first);
+        else { setTab("issues"); setPanel("details"); }
       }} />
       <nav className="mobile-panel-tabs" aria-label={uiText("编辑面板")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("项目 / 章节")}</button>
@@ -135,7 +158,7 @@ function Shell() {
         </BottomPanel>
         <Center />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
       </div>
     </div>
@@ -315,6 +338,9 @@ function Center() {
             {reference && <button onClick={() => setReference(null)}>{uiText("清除底图")}</button>}
           </>} />}
       </div>
+      {state.display === "graph" && <div className="canvas-actionbar quest-actions">
+        <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />
+      </div>}
     </main>
   );
 }
@@ -377,7 +403,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const [name, setName] = useState("");
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
-    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, flagged = false, renameCaption = caption) => {
+    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
     const key = `${kind}/${parent}/${id}`;
     if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={(event) => setName(event.target.value)}
       onBlur={() => { if (name.trim()) rename(name.trim()); setRenaming(null); }}
@@ -401,7 +427,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       }}
       onClick={(event) => { activate(); if (event.detail <= 1) onNavigate(true); }}
       onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
-    >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}{flagged && <i className="tree-warning" title={uiText("本页有校验问题")} />}</button>;
+    >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const go = (campaign: string, chapter: string, page: string, kind: "campaign" | "chapter" | "page") => {
     state.openPage(campaign, chapter, page);
@@ -427,21 +453,21 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       return <div key={campaign.id} className="tree-campaign">
         {entry("campaign", "", campaign.id, localized(state.lang, state.locale, campaign.titleKey),
           () => go(campaign.id, first.id, first.pages[0].id, "campaign"), (title) => state.setLang(state.editLocale, campaign.titleKey, title),
-          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, false,
+          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, [],
           localized(state.lang, state.editLocale, campaign.titleKey))}
         <div className="tree-children">
           {chapters.map((chapter) => <div key={chapter.id}>
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              shownIcon(chapter.icon, state.iconUrls[chapter.icon]), undefined, false,
+              shownIcon(chapter.icon, state.iconUrls[chapter.icon]), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
               localized(state.lang, state.editLocale, chapter.titleKey))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id, undefined,
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
-                issues.some(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
+                issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
           </div>)}
         </div>
@@ -456,13 +482,25 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
           state.select({ kind: "quest", id: quest.id });
           onNavigate(true);
           requestAnimationFrame(() => document.querySelector(`[data-quest="${CSS.escape(quest.id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        }}>{localized(state.lang, state.locale, quest.titleKey)}</button>) :
+        }}>{localized(state.lang, state.locale, quest.titleKey)}<IssueBadge issues={issues.filter(({ loc }) => loc?.campaignId === state.campaignId && loc.questId === quest.id)} /></button>) :
         <p>{uiText("添加任务后会出现在这里")}</p>}
     </section>
   </aside>;
 }
 
-function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolean }) {
+  if (!issues.length) return null;
+  const errors = issues.filter(issue => issue.severity === "error").length;
+  const warnings = issues.length - errors;
+  const label = uiText("{errors} 项错误，{warnings} 项警告").replace("{errors}", String(errors)).replace("{warnings}", String(warnings));
+  return <span className="outline-issues" title={label} aria-label={label}>
+    {errors > 0 && <i className="tree-warning" data-severity="error" />}
+    {warnings > 0 && <i className="tree-warning" data-severity="warning" />}
+    {count && <small>{issues.length}</small>}
+  </span>;
+}
+
+function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
   const selectedQuest = useEditor((state) => state.selection?.kind === "quest" ? state.selection.id : null);
   useEffect(() => {
@@ -481,8 +519,8 @@ function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (ta
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("皮肤")}</button>
       </div>
       <div className="prop" ref={prop}>
-        {tab === "quest" && <Inspector advanced={advanced} />}
-        {tab === "issues" && <Issues issues={issues} />}
+        {tab === "quest" && <Inspector advanced={advanced} issues={issues} />}
+        {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
         <p className="next-version">{uiText("下次导出版本号")} {(version ?? [1, 0, 0]).join(".")}</p>
@@ -491,7 +529,7 @@ function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (ta
   );
 }
 
-function Inspector({ advanced }: { advanced: boolean }) {
+function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -502,9 +540,9 @@ function Inspector({ advanced }: { advanced: boolean }) {
   const text = (key: string) => localized(state.lang, state.editLocale, key);
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
-  if (quest) return <div className="inspector-quest">
-    <QuestForm key={quest.id} quest={quest} quests={campaign.quests} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
-  </div>;
+  if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
+    <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+  </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
@@ -544,7 +582,7 @@ function Inspector({ advanced }: { advanced: boolean }) {
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("任务系列")}</p>
     <Field hint={uiText("显示在章节列表的分组标题。")} label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.editLocale, campaign.titleKey, value)} />
-    {advanced && <details><summary>{uiText("技术")}</summary><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
+    {advanced && <details><SectionSummary label="技术" value={campaign.id} /><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
     <label className="field">{uiText("进度模式")}
       <select aria-label={uiText("进度模式")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
         <option value="solo">{uiText("单人")}</option><option value="team">{uiText("队伍")}</option>
@@ -558,7 +596,7 @@ function Inspector({ advanced }: { advanced: boolean }) {
   </>;
   return <>
     <p className="pack-label">{uiText("页面")}</p>
-    {advanced && <details><summary>{uiText("技术")}</summary><Field label={uiText("页面 ID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
+    {advanced && <details><SectionSummary label="技术" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("页面 ID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
     <Field hint={uiText("页面横向可摆放节点的范围。")} label={uiText("宽度")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("页面纵向可摆放节点的范围。")} label={uiText("高度")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />
     <div className="multi-tools">
@@ -570,56 +608,31 @@ function Inspector({ advanced }: { advanced: boolean }) {
   </>;
 }
 
-function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Quest; quests: Quest[]; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
-  const clipboard = useEditor((state) => state.clipboard);
+function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
+  const siteLocale = useEditor(state => state.siteLocale);
+  const itemNames = useEditor(state => state.itemNames);
+  const summaryContext = { locale: siteLocale, lang, itemNames };
+  const title = localized(lang, locale, quest.titleKey);
+  const icon = resourceName(quest.icon, "item", summaryContext);
+  const appearance = uiText("{shape} · {icon}图标").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
+  const mode = uiText(questDepMode(quest) === "all" ? "全部完成" : "任一完成");
+  const dependency = quest.deps.length
+    ? uiText("{count} 个，{mode}").replace("{count}", String(quest.deps.length)).replace("{mode}", () => mode)
+    : uiText("无");
   return (
     <div className="space-y-2">
-      <details open><summary>{uiText("内容")}</summary>
+      <details open><SectionSummary label="内容" value={title || uiText("无")} />
       <Field hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={(value) => setLang(locale, quest.titleKey, value)} />
-      <Field hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
-      <button className="ghost" onClick={() => useEditor.getState().copyNodes()}>{uiText("复制节点")}</button>
-      {clipboard && <button className="ghost" onClick={() => {
-        const state = useEditor.getState();
-        if (!state.pasteNodes()) state.notifyPlacement();
-      }}>{uiText("粘贴节点")}</button>}
+      <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       </details>
-      {advanced && <details><summary>{uiText("依赖")}</summary>
-      <label className="block">{uiText("依赖组合")}
-        <select aria-label={uiText("依赖组合")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
-          <option value="all">{uiText("全部")}</option>
-          <option value="any">{uiText("任一")}</option>
-        </select>
-        <Caption text="选择完成全部还是任一依赖后解锁。" />
-      </label>
-      <div>
-        <div className="mb-1">{uiText("依赖")}</div>
-        <Caption text="勾选此任务的前置任务。" />
-        {quests.filter((entry) => entry.id !== quest.id).map((entry) => {
-          const cross = entry.chapterId !== quest.chapterId || entry.pageId !== quest.pageId;
-          const on = quest.deps.includes(entry.id);
-          return (
-            <label key={entry.id} className="flex items-center gap-2 py-0.5">
-              <input type="checkbox" checked={on} onChange={(event) => {
-                const deps = event.target.checked ? [...quest.deps, entry.id] : quest.deps.filter((id) => id !== entry.id);
-                onChange({ deps });
-              }} />
-              {entry.id} {cross && <span className="text-xs text-amber-400">{uiText("跨页/跨章")}</span>}
-            </label>
-          );
-        })}
-      </div>
-      </details>}
-      <details><summary>{uiText("条件")}</summary><Conditions quest={quest} onChange={onChange} /></details>
-      <details><summary>{uiText("奖励")}</summary><Rewards quest={quest} onChange={onChange} /></details>
-      <details><summary>{uiText("外观")}</summary>
-      <label className="block">{uiText("图标")}
-        <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" list="icon-options" defaultValue={quest.icon} key={quest.icon} onBlur={(event) => onChange({ icon: event.target.value })} />
-        <small className="field-hint">{uiText("可输入原版标识符或选择已导入图标。")}</small>
-      </label>
-      <IconOptions />
+      <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="外观" value={appearance} />
+      <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
         <input type="number" min={16} max={96} step={1} key={quest.frameSize ?? 34} defaultValue={quest.frameSize ?? 34}
           onBlur={event => {
@@ -630,86 +643,46 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
         <small className="field-hint">{uiText("以 GUI 单位调整节点的显示尺寸。")}</small>
       </label>}
 
-      <label className="block">{uiText("形状")}
-        <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questShape(quest)} onChange={(event) => onChange({ shape: event.target.value as Quest["shape"] })}>
-          {shapes.map((shape) => <option key={shape} value={shape}>{uiText(({ circle: "圆形", square: "方形", diamond: "菱形" })[shape])}</option>)}
-        </select>
-        <small className="field-hint">{uiText("控制任务节点边框的样式。")}</small>
-      </label>
       </details>
-      {advanced && <details><summary>{uiText("技术")}</summary>
-      <Field label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
-      <Field label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
-      <Field label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${quest.x}, ${quest.y}`} />
+      <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
+      <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
+      <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      {quest.conditions.map((entry, index) => <div key={entry.id} className="condition-technical">
+        <Field label={uiText("条件 {n} ID").replace("{n}", String(index + 1))} value={entry.id}
+          onCommit={id => useEditor.getState().rename("condition", entry.id, id, quest.id)} />
+        {entry.textKey && <label className="field">{uiText("显示文字键")}<input readOnly value={entry.textKey} /></label>}
+      </div>)}
       <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
       <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p></details>}
+      <div className="quest-actions">
+        <QuestChainButtons id={quest.id} />
+        <button className="ghost" title={`${shortcut("C")} / ${shortcut("V")}`} onClick={() => {
+          const state = useEditor.getState();
+          state.copyNodes();
+          if (!state.pasteNodes()) state.notifyPlacement();
+        }}>{uiText("复制")}</button>
+        <button className="ghost" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
+      </div>
     </div>
   );
 }
 
-function Conditions({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  return (
-    <div>
-      <div className="mb-1 flex justify-between">{uiText("条件")} <button onClick={() => onChange({ conditions: [...quest.conditions, { id: `cond_${quest.conditions.length + 1}`, type: "checkmark" }] })}>{uiText("添加")}</button></div>
-      {quest.conditions.map((condition, index) => (
-        <div key={condition.id} className="mb-2 rounded border border-stone-700 p-2">
-          <label className="field">{uiText("条件类型")}<select aria-label={uiText("条件类型")} className="w-full bg-stone-800" value={condition.type} onChange={(event) => {
-            const type = event.target.value as Condition["type"];
-            const next = { ...blankCondition(condition.id, type) };
-            const conditions = quest.conditions.slice();
-            conditions[index] = next;
-            onChange({ conditions });
-          }}>
-            {["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].map((type) => <option key={type}>{type}</option>)}
-          </select><Caption text="选择玩家如何满足这项目标。" /></label>
-          {"itemId" in condition && <ItemPicker value={condition.itemId} onCommit={(itemId) => replaceCondition(quest, index, { ...condition, itemId }, onChange)} />}
-          {"entityId" in condition && <Field label={uiText("实体")} value={condition.entityId} onCommit={(entityId) => replaceCondition(quest, index, { ...condition, entityId }, onChange)} />}
-          {"dimensionId" in condition && <Field label={uiText("维度")} value={condition.dimensionId ?? ""} onCommit={(dimensionId) => replaceCondition(quest, index, { ...condition, dimensionId }, onChange)} />}
-          {"biomeId" in condition && <Field label={uiText("群系")} value={condition.biomeId} onCommit={(biomeId) => replaceCondition(quest, index, { ...condition, biomeId }, onChange)} />}
-          {"count" in condition && <Field label={uiText("数量")} value={String(condition.count)} onCommit={(value) => replaceCondition(quest, index, { ...condition, count: Number(value) }, onChange)} />}
-          {condition.type === "collect" && <div><label className="mt-1 flex gap-2"><input type="checkbox" checked={condition.consume === true} onChange={(event) => replaceCondition(quest, index, { ...condition, consume: event.target.checked }, onChange)} />{uiText("消耗")}</label><Caption text="提交时从背包扣除所需物品。" /></div>}
-          <button className="mt-1 text-stone-500" onClick={() => onChange({ conditions: quest.conditions.filter((_, item) => item !== index) })}>{uiText("删除")}</button>
-        </div>
-      ))}
-    </div>
-  );
+function SectionSummary({ label, value }: { label: string; value: string }) {
+  return <summary><span className="section-summary">
+    <span>{uiText(label)}</span><span className="section-summary-value" title={value}>{value}</span>
+  </span></summary>;
 }
 
-function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  return (
-    <div>
-      <div className="mb-1 flex justify-between">{uiText("奖励")} <button onClick={() => onChange({ rewards: [...quest.rewards, { id: `reward_${quest.rewards.length + 1}`, type: "item", itemId: "minecraft:torch", count: 1 }] })}>{uiText("添加")}</button></div>
-      {quest.rewards.map((reward, index) => (
-        <div key={reward.id} className="mb-2 rounded border border-stone-700 p-2">
-          <label className="field">{uiText("奖励类型")}<select aria-label={uiText("奖励类型")} className="w-full bg-stone-800" value={reward.type} onChange={(event) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = event.target.value === "xp"
-              ? { id: reward.id, type: "xp", amount: 1, unit: "points" }
-              : { id: reward.id, type: "item", itemId: "minecraft:torch", count: 1 };
-            onChange({ rewards });
-          }}>
-            <option value="item">{uiText("物品")}</option>
-            <option value="xp">{uiText("经验")}</option>
-          </select><Caption text="选择领取后发放物品或经验。" /></label>
-          {reward.type === "item" && <ItemPicker value={reward.itemId} onCommit={(itemId) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = { ...reward, itemId };
-            onChange({ rewards });
-          }} />}
-          <Field label={uiText("数量")} value={String(reward.type === "item" ? reward.count : reward.amount)} onCommit={(value) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = reward.type === "item" ? { ...reward, count: Number(value) } : { ...reward, amount: Number(value) };
-            onChange({ rewards });
-          }} />
-          {reward.type === "xp" && <label className="field">{uiText("经验单位")}<select aria-label={uiText("经验单位")} className="mt-1 w-full bg-stone-800" value={reward.unit} onChange={(event) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = { ...reward, unit: event.target.value as "points" | "levels" };
-            onChange({ rewards });
-          }}><option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option></select><Caption text="经验点数与玩家等级按不同单位计算。" /></label>}
-        </div>
-      ))}
-    </div>
-  );
+function QuestChainButtons({ id }: { id?: string }) {
+  const add = (axis: "x" | "y") => {
+    const state = useEditor.getState();
+    if (id && !state.generateChain(1, axis, id)) state.notifyPlacement();
+  };
+  return <>
+    <button className="ghost" disabled={!id} title="Tab" onClick={() => add("x")}>+ {uiText("后继")}</button>
+    <button className="ghost" disabled={!id} title="Shift + Tab" onClick={() => add("y")}>+ {uiText("分支")}</button>
+  </>;
 }
 
 function locateIssue(issue: Issue) {
@@ -724,11 +697,11 @@ function locateIssue(issue: Issue) {
   if (loc?.edgeIndex !== undefined) state.select({ kind: "edge", index: loc.edgeIndex });
 }
 
-function Issues({ issues }: { issues: Issue[] }) {
+function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
   if (!issues.length) return <p className="text-stone-500">{uiText("没有问题。")}</p>;
   const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning")];
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
-    <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => locateIssue(issue)}>
+    <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
       <span className={issue.severity === "error" ? "text-red-300" : "text-amber-300"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
     </button></li>
   ))}</ul>;
@@ -749,10 +722,6 @@ function SkinPanel() {
   const skinId = useEditor((state) => state.skinId);
   const setSkin = useEditor((state) => state.setSkin);
   const importBlobs = useEditor((state) => state.importBlobs);
-  const [upload, setUpload] = useState<File | null>(null);
-  const [iconId, setIconId] = useState("custom_icon");
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadError, setUploadError] = useState("");
   return (
     <div className="space-y-3">
       <label className="block">{uiText("皮肤")}
@@ -770,36 +739,10 @@ function SkinPanel() {
           <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
         </label>
       </div>
-      <input aria-label={uiText("上传 PNG 图标")} type="file" accept="image/png" onChange={(event) => {
-        setUpload(event.target.files?.[0] ?? null);
-        event.target.value = "";
-        setIconId("custom_icon");
-        setUploadError("");
+      <IconUpload standalone onSelect={icon => {
+        const state = useEditor.getState();
+        if (state.selection?.kind === "quest") state.updateQuest(state.selection.id, { icon });
       }} />
-      {upload && <Modal title={uiText("上传图标")} onClose={() => setUpload(null)} busy={uploadBusy}
-        onSubmit={async () => {
-          if (!isUploadIconId(iconId)) return;
-          setUploadBusy(true);
-          setUploadError("");
-          try {
-            await importBlobs([{ logicalId: iconId, blob: upload }]);
-            const selected = useEditor.getState().selection;
-            if (selected?.kind === "quest") useEditor.getState().updateQuest(selected.id, { icon: iconId });
-            setUpload(null);
-          } catch (error) {
-            setUploadError(errorMessage(error));
-          } finally {
-            setUploadBusy(false);
-          }
-        }}
-        footer={<button className="modal-action" disabled={uploadBusy || !isUploadIconId(iconId)}>{uiText("上传")}</button>}
-      >
-        <label className="field">{uiText("逻辑图标 ID")}
-          <input value={iconId} onChange={(event) => setIconId(event.target.value)} />
-        </label>
-        {!isUploadIconId(iconId) && <p>请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。</p>}
-        {uploadError && <p role="alert">{uploadError}</p>}
-      </Modal>}
     </div>
   );
 }
@@ -970,32 +913,6 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-const fieldHelp: Record<string, string> = {
-  ID: "用于依赖和存档识别。", X: "节点中心的横向 GUI 坐标。", Y: "节点中心的纵向 GUI 坐标。",
-  "物品": "填写物品标识符，例如 minecraft:torch。",
-  "实体": "填写需要击败的实体标识符。",
-  "维度": "填写目标维度的标识符。",
-  "群系": "填写目标生物群系的标识符。",
-  "数量": "填写目标数量或奖励数量。",
-  "页面 ID": "用于识别此页及其依赖。",
-  "章节名称": "显示在游戏的章节列表。",
-  "重命名项目": "只用于本浏览器的项目列表。",
-};
-
-function Caption({ text }: { text: string }) {
-  return <small className="field-hint">{uiText(text)}</small>;
-}
-
-function Field({ label, value, onCommit, hint }: { label: string; value: string; hint?: string; onCommit: (value: string) => void }) {
-  const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
-  return (
-    <label className="field">{label}
-      <input aria-label={label} defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
-      {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
-    </label>
-  );
-}
-
 function useIssues(): Issue[] {
   const config = useEditor((state) => state.config);
   const lang = useEditor((state) => state.lang);
@@ -1060,18 +977,4 @@ async function importZip(file: File | undefined, importBlobs: (files: { logicalI
 async function importDirectory(list: FileList | null, importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>) {
   if (!list) return;
   await importBlobs([...list].map((file) => ({ logicalId: file.webkitRelativePath || file.name, blob: file })));
-}
-
-function blankCondition(id: string, type: Condition["type"]): Condition {
-  if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
-  if (type === "kill") return { id, type, entityId: "minecraft:zombie", count: 1 };
-  if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
-  if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
-  return { id, type: "checkmark" };
-}
-
-function replaceCondition(quest: Quest, index: number, condition: Condition, onChange: (patch: Partial<Quest>) => void) {
-  const conditions = quest.conditions.slice();
-  conditions[index] = condition;
-  onChange({ conditions });
 }
