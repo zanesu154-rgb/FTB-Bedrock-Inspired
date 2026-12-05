@@ -91,6 +91,21 @@ try {
     await handle.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "重新打开任务书", exact: true }).click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+
+    await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
+    await footer.locator('button').first().waitFor();
+    await page.getByText("校对工具", { exact: true }).click();
+    await page.getByLabel("屏幕模拟").selectOption("phone");
+    const mobileShell = await control("shell").boundingBox();
+    const mobileScreen = await page.locator(".simulated-screen").boundingBox();
+    assert.ok(mobileShell.width <= mobileScreen.width && mobileShell.height <= mobileScreen.height);
+    await footer.getByRole("button", { name: "下一页", exact: true }).click();
+    const port = control("graph_port");
+    await port.locator("[data-preview-quest]").first().waitFor({ state: "attached" });
+    assert.ok(await port.evaluate(element => {
+      element.scrollTop = 24;
+      return element.scrollTop > 0;
+    }));
   } finally {
     await browser.close();
   }

@@ -49,6 +49,7 @@ try {
       assert.ok(row && title.y + title.height <= row.y + 0.5);
     };
 
+    await shell.locator("[data-preview-quest]").first().waitFor();
     await footer.getByRole("button", { name: "切换战役" }).click();
     await checkHeading();
     await modal.getByRole("button", { name: /巡林小队/ }).click();
@@ -92,11 +93,12 @@ try {
       const backdrop = await shell.locator('[data-ui-control="btb_fullscreen"]').boundingBox();
       assert.ok(screen && backdrop && Math.abs(screen.width / screen.height - ratio) < 0.01);
       assert.ok(Math.abs(backdrop.width - screen.width) < 1 && Math.abs(backdrop.height - screen.height) < 1);
-      const graphBefore = await graph.boundingBox();
+      const graphLayout = () => graph.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
+      const graphBefore = await graphLayout();
       await toggle.focus();
       await toggle.press("Enter");
       await drawer.waitFor();
-      assert.deepEqual(await graph.boundingBox(), graphBefore);
+      assert.deepEqual(await graphLayout(), graphBefore);
       assert.equal(await modal.count(), 0);
       await shell.locator('[data-ui-control="btb_drawer_toggle_close"]').click();
       await drawer.waitFor({ state: "hidden" });

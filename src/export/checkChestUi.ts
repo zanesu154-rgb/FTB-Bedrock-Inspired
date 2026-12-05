@@ -71,12 +71,14 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         !root.bindings?.some(binding => binding.target_property_name === "#visible" &&
           binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
     const graph = new Map(children(root)).get("graph");
-    const layer = new Map(children(graph)).get("page_layer");
+    const graphChildren = new Map(children(graph));
+    const port = new Map(children(graphChildren.get("canvas_scroll"))).get("graph_port");
+    const layer = graphChildren.get("page_layer") ?? new Map(children(port)).get("page_layer");
     const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
         !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
-        graph.size.some((size, axis) => Number(size) < Number(layer.size![axis]))) {
-      fail(`${name} 的外框尺寸必须与其他页一致，且画布必须容纳页面`);
+        [...graph.size, ...layer.size].some(size => !Number.isFinite(Number(size)) || Number(size) <= 0)) {
+      fail(`${name} 的外框尺寸必须与其他页一致，且画布与页面必须有有效尺寸`);
     }
     const clicks = new Set<number>();
     const edges = new Set<number>();

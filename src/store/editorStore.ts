@@ -8,11 +8,11 @@ import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
-import { projectBook, pageInset } from "../editor/canvasFit";
+import { DESKTOP_TARGET, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { boxesOverlap, type Point } from "../editor/geometry";
+import { boxesOverlap, frameSize, type Point } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
@@ -72,6 +72,8 @@ type EditorState = {
   frozenQuestIds: string[];
   grantStarterBook: boolean;
   edgeWidth: EdgeWidth;
+  bookTarget: BookTarget;
+  setBookTarget: (target: BookTarget) => void;
   setEdgeWidth: (width: EdgeWidth) => void;
   appearancePresets: AppearancePreset[];
   setAppearancePresets: (presets: AppearancePreset[]) => void;
@@ -130,6 +132,7 @@ type EditorState = {
   insertWaypoint: (edgeIndex: number, point: Point) => void;
   removeWaypoint: (edgeIndex: number, waypointIndex: number) => void;
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
+  resizeSelectedNodes: (steps: number, now?: number) => boolean;
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
   deleteSelection: () => void;
   setLang: (locale: keyof LangPack, key: string, value: string | undefined, draft?: HistoryEntry) => void;
@@ -178,10 +181,15 @@ function firstLocation(config: QuestConfig) {
   return { campaignId: campaign.id, chapterId: chapter.id, pageId: chapter.pages[0].id };
 }
 
+export const NODE_RESIZE_GAP_MS = 400;
+
 export const useEditor = create<EditorState>((set, get) => {
-  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"]) => {
+  let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
+  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false) => {
     const previous = get();
-    const history = pushHistory(previous.history, previous.historyIndex, config, lang, rename);
+    const history = replaceLast
+      ? { history: [...previous.history.slice(0, previous.historyIndex), { config, lang }], historyIndex: previous.historyIndex }
+      : pushHistory(previous.history, previous.historyIndex, config, lang, rename);
     if (history.history === previous.history) {
       if (Object.keys(extra).length) {
         set(extra);
@@ -200,7 +208,9 @@ export const useEditor = create<EditorState>((set, get) => {
     questNaming: {},
     frozenQuestIds: [],
     grantStarterBook: true,
-    edgeWidth: 4,
+    edgeWidth: 6,
+    bookTarget: DESKTOP_TARGET,
+    setBookTarget(bookTarget) { set({ bookTarget }); scheduleProject(); },
     setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
     appearancePresets: [],
     setAppearancePresets(appearancePresets) {
@@ -425,6 +435,7 @@ export const useEditor = create<EditorState>((set, get) => {
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
         edgeWidth: row.edgeWidth ?? STROKE,
+        bookTarget: row.bookTarget ?? DESKTOP_TARGET,
         appearancePresets: row.appearancePresets ?? [],
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
@@ -483,6 +494,7 @@ export const useEditor = create<EditorState>((set, get) => {
           lockedModes: copied.lockedModes,
           skinId: current.skinId,
           edgeWidth: current.edgeWidth,
+          bookTarget: current.bookTarget,
           skinOverrides: current.skinOverrides,
         });
         await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
@@ -505,6 +517,7 @@ export const useEditor = create<EditorState>((set, get) => {
       else await get().createProject();
     },
     undo() {
+      resizeGesture = undefined;
       const { history, historyIndex } = get();
       if (historyIndex <= 0) return;
       const index = historyIndex - 1;
@@ -513,6 +526,7 @@ export const useEditor = create<EditorState>((set, get) => {
       scheduleProject();
     },
     redo() {
+      resizeGesture = undefined;
       const { history, historyIndex } = get();
       if (historyIndex >= history.length - 1) return;
       const index = historyIndex + 1;
@@ -537,10 +551,12 @@ export const useEditor = create<EditorState>((set, get) => {
       void persistSession(get());
     },
     select(selection) {
+      resizeGesture = undefined;
       set({ selection });
       void persistSession(get());
     },
     openPage(campaignId, chapterId, pageId) {
+      resizeGesture = undefined;
       const current = get();
       const changed = current.campaignId !== campaignId || current.chapterId !== chapterId || current.pageId !== pageId;
       set({ campaignId, chapterId, pageId, selection: null, placementMessage: "", ...(changed ? resetCamera : {}) });
@@ -735,6 +751,27 @@ export const useEditor = create<EditorState>((set, get) => {
         return { ...edge, route: "manual" as const, waypoints };
       });
       commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang, { selection: { kind: "edge", index: edgeIndex } });
+    },
+    resizeSelectedNodes(steps, now = Date.now()) {
+      const state = get();
+      const ids = [...selectedIds(state.selection)].sort();
+      if (!ids.length || !Number.isInteger(steps) || !steps) return false;
+      const onPage = (quest: Quest) => quest.chapterId === state.chapterId && quest.pageId === state.pageId && ids.includes(quest.id);
+      const selected = currentQuests(state.config, state.campaignId).filter(onPage);
+      if (!selected.length) return false;
+      const key = JSON.stringify([state.projectId, state.campaignId, state.chapterId, state.pageId, ids]);
+      const merge = resizeGesture?.key === key && resizeGesture.history === state.history &&
+        state.historyIndex === state.history.length - 1 && now >= resizeGesture.time && now - resizeGesture.time <= NODE_RESIZE_GAP_MS;
+      const sizes = selected.map(quest => Math.max(20, Math.min(64, frameSize(quest) + steps * 2)));
+      const changes = new Map(selected.flatMap((quest, index) =>
+        sizes[index] === frameSize(quest) ? [] : [[quest.id, sizes[index]] as const]));
+      if (changes.size) {
+        const config = mapQuests(state.config, state.campaignId, quest => changes.has(quest.id) ?
+          { ...quest, frameSize: changes.get(quest.id) } : quest);
+        commit(config, state.lang, {}, undefined, merge);
+      }
+      if (changes.size || merge) resizeGesture = { time: now, key, history: get().history };
+      return true;
     },
     async updateQuest(id, patch, initialResource = false) {
       const state = get();
@@ -1135,6 +1172,7 @@ async function persistProject(state: EditorState) {
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
     edgeWidth: state.edgeWidth,
+    bookTarget: state.bookTarget,
     appearancePresets: state.appearancePresets,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
@@ -1172,7 +1210,7 @@ function rowFrom(id: string, name: string, config: QuestConfig, lang: LangPack):
   const now = Date.now();
   return {
     id, name, editorSchemaVersion: EDITOR_SCHEMA_VERSION, config, lang,
-    skinId: "adrift", edgeWidth: 4, identity: null, progressModeLocked: false, lockedModes: {},
+    skinId: "adrift", edgeWidth: 6, identity: null, progressModeLocked: false, lockedModes: {},
     dismissedGuide: false, createdAt: now, updatedAt: now,
   };
 }
@@ -1202,7 +1240,8 @@ function currentPage(config: QuestConfig, campaignId: string, chapterId: string,
 function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, state.bookTarget);
+  if (book.target.kind !== "desktop" && (page.width > book.width || page.height > book.height)) return;
   const offset = pageInset(book, page);
   const x = node.x + offset.x, y = node.y + offset.y;
   if (!inPageSafeArea({ ...node, x, y }, book)) return;

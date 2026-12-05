@@ -2,7 +2,7 @@ import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
-import { projectBook } from "../editor/canvasFit";
+import { projectBook, type BookTarget } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
@@ -29,6 +29,7 @@ const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 export type PackInput = {
   config: QuestConfig;
   edgeWidth?: EdgeWidth;
+  bookTarget?: BookTarget;
   lang: LangPack;
   itemNames?: ItemNames;
   identity: ExportIdentity;
@@ -58,6 +59,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const context = {
     lang: input.lang,
     itemNames: input.itemNames,
+    bookTarget: input.bookTarget,
     skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
@@ -137,7 +139,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns, input.bookTarget), built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;

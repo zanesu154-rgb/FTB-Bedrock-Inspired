@@ -1,6 +1,12 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "目标设备": "Target device",
+  "电脑": "Desktop",
+  "手机": "Phone",
+  "画布宽度": "Canvas width",
+  "画布高度": "Canvas height",
+  "手机（GUI 约 427×240）": "Phone (approx. 427×240 GUI)",
   "BTB 极简": "BTB Minimal",
   "章节抽屉背景": "Chapter drawer background",
   "展开章节抽屉": "Open chapter drawer",

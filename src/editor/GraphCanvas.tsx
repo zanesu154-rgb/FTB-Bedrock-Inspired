@@ -15,7 +15,7 @@ import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, type EdgeWidth } from "../export/raster";
-import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
+import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
   const release = useReleaseArt();
@@ -37,6 +37,7 @@ export function GraphCanvas() {
   const addDep = useEditor((state) => state.addDep);
   const insertWaypoint = useEditor(state => state.insertWaypoint);
   const removeWaypoint = useEditor(state => state.removeWaypoint);
+  const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
@@ -45,6 +46,9 @@ export function GraphCanvas() {
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
   const [showIds, setShowIds] = useState(false);
+  const [resizing, setResizing] = useState(false);
+  const resizeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(resizeTimer.current), []);
   const [clipboardStatus, setClipboardStatus] = useState("");
   useEffect(() => {
     const keys = (event: KeyboardEvent) => setShowIds(event.ctrlKey && event.shiftKey && !document.querySelector(".modal-root[open]"));
@@ -118,6 +122,17 @@ export function GraphCanvas() {
     const node = viewport.current;
     if (!node || !page) return;
     const onWheel = (event: WheelEvent) => {
+      if (event.shiftKey) {
+        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        const steps = Math.sign(-delta) * Math.max(1, event.deltaMode === 0 ? Math.round(Math.abs(delta) / 100) : 1);
+        if (useEditor.getState().resizeSelectedNodes(steps)) {
+          event.preventDefault();
+          setResizing(true);
+          clearTimeout(resizeTimer.current);
+          resizeTimer.current = setTimeout(() => setResizing(false), NODE_RESIZE_GAP_MS);
+          return;
+        }
+      }
       event.preventDefault();
       const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
       setZoom(next, pan);
@@ -128,7 +143,7 @@ export function GraphCanvas() {
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, bookTarget);
   const inset = pageInset(book, page);
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.getBoundingClientRect();
@@ -346,7 +361,7 @@ export function GraphCanvas() {
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} stroke={edgeWidth} />
+                <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
@@ -434,8 +449,10 @@ export function GraphCanvas() {
                 }}
               >
                 <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
-                {selected && dragPreview?.kind === "nodes" && dragPreview.positions[quest.id] &&
-                  <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{placed.x}, {placed.y}</text>}
+                {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
+                  <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
+                    {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
+                  </text>}
                 {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
