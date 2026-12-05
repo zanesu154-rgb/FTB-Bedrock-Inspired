@@ -1,6 +1,7 @@
 import { factorChestDetails } from "../../src/export/chestTemplates";
 import { questDetailUi, tooltipBounds } from "../../src/export/detailUi";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { parseLang } from "../../src/schema/lang";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { selfCheck } from "../../src/export/selfCheck";
@@ -47,6 +48,17 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(surfaces.shell.size).toEqual(["100% - 96px", 332]);
   expect(surfaces.sidebar.size).toEqual([104, "100%"]);
   expect(surfaces.sidebar_shade.alpha).toBe(0.8);
+  const backIndex = route.actions.findIndex(({ kind }) => kind === "back");
+  expect(backIndex).toBeGreaterThanOrEqual(0);
+  const footerActions = Object.assign({}, ...surfaces.footer.controls);
+  const back = Object.assign({}, ...footerActions[`action_${backIndex}`].controls);
+  expect(back.caption).toMatchObject({ text: "tzgq.ui.switch_campaign", localize: true });
+  expect(back.press.collection_index).toBe(backIndex + 1);
+  for (const [locale, campaigns, cancel] of [["en_US", "Campaigns", "Back"], ["zh_CN", "切换战役", "返回"]]) {
+    const strings = parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
+    expect(strings["tzgq.ui.switch_campaign"]).toBe(campaigns);
+    expect(strings["tzgq.ui.back"]).toBe(cancel);
+  }
   const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
   const { page_layer: layer, canvas_shade: shade } = Object.assign({}, ...graph.controls);
   expect(layer.size).toEqual([route.width, route.height]);

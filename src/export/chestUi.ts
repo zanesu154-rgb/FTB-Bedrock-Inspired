@@ -175,7 +175,8 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
     } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
-    controls.push({ caption: label(kind === "claim_all" ? "tzgq.ui.claim_all_short" : `tzgq.ui.${kind}`, [2, 4], ["100% - 4px", 13], true) });
+    const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
+    controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
   controls.push({ press: {
     ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],

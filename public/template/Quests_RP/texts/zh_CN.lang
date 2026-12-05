@@ -7,6 +7,7 @@ tzgq.ui.page=第 %1 / %2 页
 tzgq.ui.prev=上一页
 tzgq.ui.next=下一页
 tzgq.ui.back=返回
+tzgq.ui.switch_campaign=切换战役
 tzgq.ui.list=使用列表
 tzgq.ui.graph=使用任务图
 tzgq.ui.locked=未解锁

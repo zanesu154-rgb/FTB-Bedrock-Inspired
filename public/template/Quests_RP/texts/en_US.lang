@@ -7,6 +7,7 @@ tzgq.ui.page=Page %1 / %2
 tzgq.ui.prev=Previous page
 tzgq.ui.next=Next page
 tzgq.ui.back=Back
+tzgq.ui.switch_campaign=Campaigns
 tzgq.ui.list=Use list
 tzgq.ui.graph=Use graph
 tzgq.ui.locked=Locked
