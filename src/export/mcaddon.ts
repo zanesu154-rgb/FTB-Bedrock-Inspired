@@ -1,3 +1,4 @@
+import { alertBadge } from "./alertBadge";
 import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
@@ -183,6 +184,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
+  const alert = resolvePanelTexture("alert").slice("template/".length);
+  put(alert, input.template.get(alert) ?? alertBadge());
   for (const name of ["detail_check_incomplete", "detail_check_ready", "vanilla_torch"]) copyTexture(input, put, `${name}.png`);
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;

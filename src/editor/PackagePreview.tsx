@@ -38,7 +38,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
 type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
-const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
+const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).filter(part => part !== "alert").map(part => {
   const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
   return [`textures/tzgq/${PANEL_TEXTURES[part]}`, {
     url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,

@@ -10,6 +10,6 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Updated intentionally when starter-book settings changed the behavior pack.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"dfec97427013475aa9129b765cf3bdfea18131621c310e5716c28171fbed5001"`);
+  // Updated intentionally when starter-book settings and the chapter alert changed the pack.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"c3d9eeaa2869a497d9bf9aa27d52d533a42edf8e5d12b8bfa8c865c2a1ee51cf"`);
 });
