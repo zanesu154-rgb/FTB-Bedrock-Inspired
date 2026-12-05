@@ -1443,3 +1443,11 @@ dialog.modal-root[open] {
 .quest-detail-editor .entry-toolbar-row:nth-child(2) > span { color: #ffd08a; }
 .quest-detail-editor-deps { margin-top: 8px; overflow-wrap: anywhere; color: var(--muted); }
 .entry-error-dot { position: absolute; inset: -3px -3px auto auto; background: #ff5f71; width: 8px; height: 8px; border-radius: 50%; }
+
+
+.json-ui-label-text {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  line-height: inherit;
+}
