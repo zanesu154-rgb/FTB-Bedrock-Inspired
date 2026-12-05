@@ -1,3 +1,4 @@
+import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
 import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
@@ -8,7 +9,7 @@ import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
 
 const path = "Quests_RP/ui/chest_screen.json";
-const vanilla = new Set([VANILLA_TOOLTIP, ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
+const vanilla = new Set([VANILLA_TOOLTIP, ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 

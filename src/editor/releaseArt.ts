@@ -43,10 +43,18 @@ export async function loadPackReleaseIcons(config: QuestConfig) {
   const icons = new Map<string, Uint8Array>();
   let unavailable = !index;
   const ids = [...usedVanillaIcons(config)];
+  const independentIcons = new Set(config.campaigns.flatMap(campaign => [
+    ...campaign.chapters.map(chapter => chapter.icon),
+    ...campaign.quests.flatMap(quest => [quest.icon,
+      ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
+      ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
+  ]));
   // Keep large projects from opening a request per icon at the same time.
   for (let offset = 0; index && offset < ids.length; offset += 16) {
     await Promise.all(ids.slice(offset, offset + 16).map(async id => {
-      const url = releaseIcon(index, id);
+      const url = id.startsWith("entity:") ? releaseEntityIcon(index, id.slice("entity:".length)) : releaseIcon(index, id);
+      if (id.endsWith("_spawn_egg") && ids.includes("entity:" + id.slice(0, -10)) &&
+          releaseEntityIcon(index, id.slice(0, -10)) && !independentIcons.has(id)) return;
       if (!url) return;
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });

@@ -58,7 +58,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     <div className={`resource-options resource-${kind}`}>
       {results.slice(0, limit).map(entry => <button key={entry.id} type="button" title={entry[locale] + "\n" + entry.id}
         aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
-        {kind !== "biome" && <ResourceArt icon={entry.icon} label={entry[locale]} />}
+        <ResourceArt icon={entry.icon} label={entry[locale]} />
         {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
       </button>)}
     </div>
