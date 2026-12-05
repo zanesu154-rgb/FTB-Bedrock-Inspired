@@ -15,13 +15,14 @@ describe("edge geometry", () => {
     const afterHunter = edgePolyline(quests, { ...toHunter, route: "orthogonal" });
     expect(afterSupplies[afterSupplies.length - 1]).not.toEqual(beforeSupplies[beforeSupplies.length - 1]);
     expect(afterHunter).toEqual(beforeHunter);
-    expect(afterSupplies[0]).toEqual(beforeSupplies[0]);
+    expect(afterSupplies[0].x).toBeCloseTo(beforeSupplies[0].x, 4);
+    expect(afterSupplies[0].y).toBeCloseTo(beforeSupplies[0].y, 4);
   });
 });
 
 describe("orthogonal edge routing", () => {
   const from = { id: "a", shape: "circle", x: 40, y: 70 } as const;
-  const points = (x: number, y: number) => edgePolyline([from, { id: "b", shape: "circle", x, y }], { from: "a", to: "b", route: "orthogonal" });
+  const points = (x: number, y: number) => edgePolyline([from, { id: "b", shape: "circle", x, y }], { from: "a", to: "b", route: "orthogonal" }).map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
 
   it("connects aligned nodes directly, and uses a horizontal-first elbow when offset", () => {
     expect(points(100, 70)).toEqual([{ x: 57, y: 70 }, { x: 83, y: 70 }]);
@@ -31,7 +32,7 @@ describe("orthogonal edge routing", () => {
   });
 
   it("drops a bend inside a node and omits a segment between overlapping frames", () => {
-    expect(points(48, 20)).toEqual([{ x: 48, y: 55 }, { x: 48, y: 37 }]);
+    expect(points(48, 20)).toEqual([{ x: 48, y: 53 }, { x: 48, y: 37 }]);
     expect(points(58, 70)).toEqual([]);
   });
 });
@@ -60,5 +61,22 @@ it("shares a trunk before fanning out to each node rim", () => {
   for (const [path, node] of [[a, nodes[1]], [b, nodes[2]]] as const) {
     const end = path.at(-1)!;
     expect(Math.abs(Math.hypot(end.x - node.x, end.y - node.y) - 17)).toBeLessThan(1);
+  }
+});
+
+it.each(["circle", "square", "diamond"])("clips both corners of an 8-unit line outside the %s frame", shape => {
+  for (const degrees of [0, 90, 45, 15]) {
+    const angle = degrees * Math.PI / 180;
+    const a = { id: "a", shape, x: 0, y: 0, frameSize: 34 };
+    const b = { ...a, id: "b", x: 100 * Math.cos(angle), y: 100 * Math.sin(angle) };
+    const [start, end] = edgePolyline([a, b], { from: "a", to: "b", route: "manual" });
+    for (const [node, point] of [[a, start], [b, end]] as const) {
+      for (const sign of [-1, 1]) {
+        const x = Math.abs(point.x - node.x - sign * 4 * Math.sin(angle));
+        const y = Math.abs(point.y - node.y + sign * 4 * Math.cos(angle));
+        const distance = shape === "square" ? Math.max(x, y) : shape === "diamond" ? x + y : Math.hypot(x, y);
+        expect(distance).toBeGreaterThanOrEqual(17);
+      }
+    }
   }
 });
