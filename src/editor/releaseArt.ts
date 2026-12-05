@@ -1,3 +1,4 @@
+import entityAliases from "./entityArtAliases.json";
 import type { SkinId } from "../skin/frames";
 import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
@@ -6,7 +7,7 @@ import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 
-export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string> };
+export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string> };
 let art: ReleaseArt | undefined;
 let pending: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -21,7 +22,7 @@ async function loadReleaseArt() {
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) return;
-      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []) };
+      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases };
       for (const listener of listeners) listener();
     }).catch(() => { /* The bundled art remains usable offline. */ });
   await pending;
@@ -81,15 +82,9 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
   return { icons, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
 }
 
-const entityVariants: Record<string, string> = {
-  bogged: "bogged_right_handed", cat: "tabby_cat_adult", guardian: "guardian_retracted", mooshroom: "mooshroom_red", piglin: "piglin_sword",
-  rabbit: "rabbit_brown", skeleton: "skeleton_aiming", stray: "stray_idle", tropical_fish: "tropical_fish_anemone", villager: "villager_plains", wolf: "wolf_pale_adult",
-  zombie_villager: "zombie_villager_adult_plains", zombified_piglin: "zombified_piglin_adult",
-};
-
 export function releaseEntityIcon(art: ReleaseArt | undefined, id: string) {
   if (!art?.entities || !/^minecraft:[a-z0-9_]+$/.test(id)) return;
   const name = id.slice("minecraft:".length);
-  const variant = [name, name + "_adult", entityVariants[name]].find(candidate => candidate && art.entities!.has(candidate));
+  const variant = [name, art.entityAliases?.[name] ?? (entityAliases as Record<string, string>)[name], name + "_adult"].find(candidate => candidate && art.entities!.has(candidate));
   return variant ? publicUrl(`editor-art/entities/${variant}.png`) : undefined;
 }

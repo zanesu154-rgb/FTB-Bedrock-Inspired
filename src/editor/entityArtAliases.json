@@ -1,0 +1,20 @@
+{
+  "bogged": "bogged_right_handed",
+  "cat": "tabby_cat_adult",
+  "guardian": "guardian_retracted",
+  "mooshroom": "mooshroom_red",
+  "piglin": "piglin_sword",
+  "rabbit": "rabbit_brown",
+  "skeleton": "skeleton_right_handed",
+  "stray": "stray_idle",
+  "tropical_fish": "tropical_fish_anemone",
+  "villager": "villager_plains",
+  "wolf": "wolf_pale_adult",
+  "zombie_villager": "zombie_villager_adult_plains",
+  "zombified_piglin": "zombified_piglin_adult",
+  "zombie": "zombie_adult",
+  "cow": "cow_adult",
+  "pig": "pig_adult",
+  "chicken": "chicken_adult",
+  "sheep": "sheep_adult"
+}
