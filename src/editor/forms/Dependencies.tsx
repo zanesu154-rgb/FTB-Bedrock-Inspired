@@ -1,3 +1,4 @@
+import { blockedPrerequisites } from "../../schema/dependencies";
 import { useEffect, useState } from "react";
 import { localized } from "../preview";
 import { shownIcon } from "../../skin/itemArt";
@@ -9,7 +10,7 @@ import { useDependencyHighlight } from "./dependencyHighlight";
 import { useFieldIssues } from "./FieldIssues";
 
 export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { config, campaignId, iconUrls, editLocale, lang } = useEditor();
+  const { config, campaignId, iconUrls, editLocale, lang, addDep, removeDep } = useEditor();
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   const all = campaign?.quests ?? [];
   const [query, setQuery] = useState("");
@@ -17,13 +18,13 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
   const { attributes, feedback } = useFieldIssues("deps");
   const title = (entry: Quest) => localized(lang, editLocale, entry.titleKey) || entry.id;
   const icon = (entry: Quest) => shownIcon(entry.icon, iconUrls[entry.icon]);
-  const update = (deps: string[]) => onChange({ deps });
   const highlight = (id: string | null) => useDependencyHighlight.setState({ id });
   useEffect(() => () => useDependencyHighlight.setState({ id: null }), []);
   const needle = query.trim().toLowerCase();
-  const candidates = all.filter(entry => entry.id !== quest.id && !quest.deps.includes(entry.id) &&
+  const blocked = blockedPrerequisites(all, quest.id);
+  const candidates = all.filter(entry => !blocked.has(entry.id) && !quest.deps.includes(entry.id) &&
     (entry.id.toLowerCase().includes(needle) || title(entry).toLowerCase().includes(needle)));
-  const add = (id: string) => { update([...quest.deps, id]); setQuery(""); };
+  const add = (id: string) => { addDep(id, quest.id); setQuery(""); };
   return <div className="dependency-picker" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setShow(false);
   }}>
@@ -38,7 +39,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         <span>{label}</span>
         <button type="button" aria-label={uiText("移除依赖 {name}").replace("{name}", () => label)} onClick={() => {
           highlight(null);
-          update(quest.deps.filter(dep => dep !== id));
+          removeDep(id, quest.id);
         }}>×</button>
       </span>;
     })}</div>

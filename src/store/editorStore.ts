@@ -1,3 +1,4 @@
+import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
@@ -96,6 +97,7 @@ type EditorState = {
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number) => void;
   addDep: (fromId: string, toId: string) => void;
+  removeDep: (fromId: string, toId: string) => void;
   setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
   insertWaypoint: (edgeIndex: number, point: Point) => void;
   removeWaypoint: (edgeIndex: number, waypointIndex: number) => void;
@@ -542,24 +544,14 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(config, lang, { selection: { kind: "quest", id } });
     },
     addDep(fromId, toId) {
-      if (fromId === toId) return;
       const state = get();
-      const config = mapQuests(state.config, state.campaignId, (quest) => {
-        if (quest.id !== toId || quest.deps.includes(fromId)) return quest;
-        return { ...quest, deps: [...quest.deps, fromId] };
-      });
-      const quests = currentQuests(config, state.campaignId);
-      const from = quests.find(({ id }) => id === fromId);
-      const to = quests.find(({ id }) => id === toId);
-      let next = config;
-      if (from && to && from.pageId === to.pageId && from.chapterId === to.chapterId) {
-        next = mapPages(config, state.campaignId, to.chapterId, (page) => {
-          if (page.id !== to.pageId || !page.edges) return page;
-          if (page.edges.some((edge) => edge.from === fromId && edge.to === toId)) return page;
-          return { ...page, edges: [...page.edges, { from: fromId, to: toId }] };
-        });
-      }
-      commit(next, state.lang);
+      const next = updateDependency(state, fromId, toId, true);
+      if (next !== state.config) commit(next, state.lang);
+    },
+    removeDep(fromId, toId) {
+      const state = get();
+      const next = updateDependency(state, fromId, toId, false);
+      if (next !== state.config) commit(next, state.lang);
     },
     setEdgeRoute(index, route) {
       const state = get();
@@ -1087,4 +1079,23 @@ function rekeyCondition(entry: Quest["conditions"][number], campaign: string, fr
     }
   }
   return { ...entry, textKey };
+}
+
+function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fromId: string, toId: string, add: boolean) {
+  const { config, campaignId } = state;
+  const quests = currentQuests(config, campaignId);
+  const from = quests.find(quest => quest.id === fromId);
+  const to = quests.find(quest => quest.id === toId);
+  if (!to || (add && (!from || blockedPrerequisites(quests, toId).has(fromId)))) return config;
+
+  const next = to.deps.includes(fromId) === add ? config : mapQuests(config, campaignId, quest => quest.id !== toId ? quest : {
+    ...quest, deps: add ? [...quest.deps, fromId] : quest.deps.filter(id => id !== fromId),
+  });
+  if (from?.chapterId !== to.chapterId || from.pageId !== to.pageId) return next;
+  const page = currentPage(next, campaignId, to.chapterId, to.pageId);
+  if (!page?.edges) return next;
+  const matches = (edge: Edge) => edge.from === fromId && edge.to === toId;
+  if (page.edges.some(matches) === add) return next;
+  const edges = add ? [...page.edges, { from: fromId, to: toId }] : page.edges.filter(edge => !matches(edge));
+  return writeEdges(next, campaignId, to.chapterId, to.pageId, edges);
 }

@@ -51,7 +51,9 @@ try {
       assert.equal(await page.locator('[data-quest="ready"]').getAttribute("data-dependency-highlight"), "true");
       const deps = form.getByLabel("前置任务");
       await deps.fill("nether");
-      await form.locator(".dependency-options").getByText("其他章", { exact: false }).waitFor();
+      await form.locator(".dependency-options").getByText("没有匹配的任务").waitFor();
+      await deps.fill("demo");
+      await form.locator(".dependency-options").getByText("其他页", { exact: false }).first().waitFor();
       await deps.fill("hunter");
       await form.locator(".dependency-options button").click();
       assert.equal(await form.locator(".dependency-tag").count(), 2);
