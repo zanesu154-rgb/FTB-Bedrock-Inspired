@@ -1,3 +1,4 @@
+import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
 import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
@@ -439,13 +440,14 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         { label: uiText("上移"), disabled: index === 0, run: () => { activate(); state.reorder(kind, id, siblings[index - 1].id); } },
         { label: uiText("下移"), disabled: index === siblings.length - 1, run: () => { activate(); state.reorder(kind, id, siblings[index + 1].id); } },
         { label: uiText("重命名"), run: () => { activate(); setName(renameCaption); setRenaming(key); } },
-        { label: uiText("设置图标"), run: () => {
+        ...(kind === "chapter" ? [{ label: uiText("设置图标"), run: () => {
           activate();
-          setIconPicker({ value: kind === "chapter" ? chapter.icon : state.pageIcons[key] ?? "",
-            choose: selected => kind === "chapter" ? state.setChapterIcon(id, selected) : state.setPageIcon(key, selected) });
-        } },
+          setIconPicker({ value: chapter.icon, choose: selected => state.setChapterIcon(id, selected) });
+        } }] : []),
         { label: uiText("删除"), disabled: siblings.length < 2, run: () => {
-          if (window.confirm(uiText("删除此条目及其中的任务？"))) { activate(); state.deleteTreeEntry(kind); }
+          const message = uiText("删除此条目及其中的任务？") + (state.progressModeLocked || state.frozenQuestIds.length
+            ? "\n\n" + uiText("已发布的存档中这些任务的进度将失效。") : "");
+          if (window.confirm(message)) { activate(); state.deleteTreeEntry(kind); }
         } },
       ]);
     };
@@ -524,7 +526,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
-                shownIcon(state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`] ?? "", state.iconUrls[state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`]]),
+                undefined,
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
@@ -684,13 +686,14 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     : uiText("无");
   return (
     <div className="space-y-2">
-      <details open><SectionSummary label="内容" value={title || uiText("无")} />
+      <EntryToolbar quest={quest} onChange={onChange} />
+    <details open><SectionSummary label="内容" value={title || uiText("无")} />
       <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}

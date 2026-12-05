@@ -1401,3 +1401,25 @@ dialog.modal-root[open] {
 .tree-entry[data-insertion="before"]::after { top: 0; }
 .tree-entry[data-insertion="after"]::after { bottom: 0; }
 .dependency-tag button.dependency-location { width: auto; padding: 0 4px; text-decoration: underline; }
+
+.resource-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: min(42vh, 360px); overflow: auto; }
+.resource-options button, .resource-trigger { display: flex; align-items: center; gap: 8px; padding: 5px; border: 1px solid #34455b; border-radius: 5px; text-align: left; }
+.resource-options button:is(:hover, [aria-pressed="true"]) { background: #2d4560; border-color: #84adf6; }
+.resource-item button { justify-content: center; }
+.resource-entity, .resource-dimension { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.resource-biome { grid-template-columns: 1fr; }
+.resource-selected { display: flex; gap: 10px; align-items: center; margin-block: 10px; padding: 8px; background: #1b2636; border-radius: 6px; }
+.resource-selected small, .resource-biome small { display: block; color: var(--muted); }
+.resource-selected > .field { margin-left: auto; width: 85px; }
+.resource-art { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; background: #253144; border-radius: 3px; }
+.resource-art img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.resource-selected > .resource-art { width: 44px; height: 44px; }
+.entry-toolbar { display: grid; gap: 6px; margin-bottom: 10px; padding: 8px; border: 1px solid #273448; border-radius: 6px; }
+.entry-toolbar-row { display: grid; grid-template-columns: 42px 1fr; gap: 6px; align-items: start; }
+.entry-toolbar-row > span { align-self: start; padding-top: 6px; color: var(--muted); }
+.entry-toolbar-icons { display: flex; flex-wrap: wrap; gap: 5px; }
+.entry-toolbar-icons button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #3b4e69; border-radius: 4px; }
+.entry-toolbar-icons button:is(:hover, :focus-visible) { border-color: #92baff; }
+.entry-toolbar-icons small { position: absolute; inset: auto 0 0 auto; background: #111927; padding: 0 2px; border-radius: 3px; line-height: 1; }
+.entry-toolbar-icons .entry-toolbar-add { border-style: dashed; font-size: 18px; }
+.entry-card:focus { outline: 1px solid #8bb6ff; }

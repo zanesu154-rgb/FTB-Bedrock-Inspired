@@ -17,11 +17,13 @@ import { GUI_SCALES, SCREEN_PRESETS, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
-import { edgeVisual, nodeVisual } from "./preview";
+import { simulatedNodeVisual } from "./preview";
+import { openContextMenu } from "./ContextMenu";
+import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
 import { DETAIL_PROGRESS_START, detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
-import { FRAME_PREFIX, LOCKED } from "../export/contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -37,7 +39,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   textures: Map<string, Texture>;
   language: LangPack;
 };
-type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
+type Slot = { index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
@@ -148,6 +150,24 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [inspect, setInspect] = useState(false);
   const editing = state.display === "graph";
   const [closed, setClosed] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, QuestState>>({});
+  useEffect(() => setOverrides({}), [state.projectId]);
+  const questStatus = (quest: Quest) => simulatedNodeVisual(editing ? "derived" : state.preview, quest.deps,
+    editing ? undefined : overrides[`${state.campaignId}/${quest.id}`]);
+  const contextQuest = editing ? undefined : (id: string, x: number, y: number) => {
+    const key = `${state.campaignId}/${id}`;
+    const options = [[LOCKED, "锁定"], [ACTIVE, "进行中"], [CLAIMABLE, "可领取"], [COMPLETE, "已完成"]] as const;
+    openContextMenu(x, y, [
+      ...options.map(([status, label]) => ({
+        label: uiText(label), run: () => setOverrides(current => ({ ...current, [key]: status })),
+      })),
+      { label: uiText("清除模拟"), disabled: !overrides[key], run: () => setOverrides(current => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      }) },
+    ]);
+  };
   useEffect(() => { if (editing) setClosed(false); }, [editing]);
   const loadPack = !editing || inspect;
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
@@ -218,12 +238,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
-        return { index, label: text(quest.titleKey), icon: quest.icon,
-          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${nodeVisual(state.preview, quest.deps)}` };
+        return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
+          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${questStatus(quest)}` };
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
-          nodeVisual(editing ? "derived" : state.preview, quest.deps) === "claimable");
+          questStatus(quest) === "claimable");
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
           data: claimable ? "|chapter_claimable|" : undefined };
 
@@ -235,7 +255,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const to = quests.get(edge.to);
       if (!from || !to) continue;
       slots.push({ index: page.actions.length + index, label: "",
-        texture: `textures/tzgq/${edge.texture}_${edgeVisual(state.preview, from.deps, to.deps) ?? LOCKED}` });
+        texture: `textures/tzgq/${edge.texture}_${dependencyState(questStatus(from), questStatus(to))}` });
     }
     const detailEntry = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
@@ -247,19 +267,19 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const controls = activeModal ? modalButtons(activeModal) : [];
     const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
-    const addData = (index: number, data: string, label = "") => {
-      slots[index - 1] = { index: index - 1, data, label };
+    const addData = (index: number, data: string, label = "", questId?: string) => {
+      slots[index - 1] = { index: index - 1, data, label, questId };
     };
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
       const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
-      const data = quest ? `|${nodeVisual(state.preview, quest.deps)}|` :
+      const data = quest ? `|${questStatus(quest)}|` :
         target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
-      addData(modalStart + entry.offset, data, text(entry.label));
+      addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
     if (detailEntry) {
       const { quest } = detailEntry;
-      const status = nodeVisual(state.preview, quest.deps);
+      const status = questStatus(quest);
       addData(d, "|enabled|", text("tzgq.ui.back"));
       addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
       addData(d + 4, `|${status}|`);
@@ -353,7 +373,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
+              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -453,6 +473,7 @@ type Scene = {
   modalStart: number;
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
+  contextQuest?: (id: string, x: number, y: number) => void;
   text: (key: string) => string;
 };
 
@@ -515,7 +536,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      style={buttonStyle} data-preview-quest={slot?.questId}
+      onContextMenu={slot?.questId && scene.contextQuest ? event => {
+        event.preventDefault();
+        scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
+      } : undefined}
+      disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}

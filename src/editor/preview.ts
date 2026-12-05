@@ -15,3 +15,7 @@ export function edgeVisual(mode: PreviewMode, fromDeps: readonly string[], toDep
 export function localized(lang: LangPack, locale: keyof LangPack, key: string) {
   return lang[locale][key] || lang.en_US[key] || key;
 }
+
+export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState): QuestState {
+  return override ?? nodeVisual(mode, deps);
+}

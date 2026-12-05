@@ -3,7 +3,8 @@ import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
-import { ItemPicker } from "../ItemPicker";
+import { ResourceField } from "../ResourcePicker";
+import { entryTarget, withResource } from "../resourceCatalog";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -15,20 +16,20 @@ export const conditionChoices = {
   reach_biome: ["♧", "到达群系", "检测玩家是否进入目标群系。"],
   checkmark: ["✓", "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
-const rewards = {
+export const rewardChoices = {
   item: ["▣", "物品", "发放指定物品。"],
   xp: ["✦", "经验", "发放经验点数或等级。"],
 } as const;
 type Choice = readonly [string, string, string];
-type EntryProps = { quest: Quest; onChange: (patch: Partial<Quest>) => void };
+type EntryProps = { quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
 
-function EntryCard<T extends string>({ index, count, kind, options, summary, onType, onMove, onRemove, children }: {
-  index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
+function EntryCard<T extends string>({ entryKey, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
+  entryKey: string; index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
   onMove: (index: number) => void; onRemove: () => void; children: ReactNode;
 }) {
   const [picking, setPicking] = useState(false);
   const [icon, title] = options[kind];
-  return <article className="entry-card">
+  return <article className="entry-card" data-entry-key={entryKey} tabIndex={-1}>
     <header><span className="entry-ordinal">{index + 1}</span><span className="entry-type-icon" aria-hidden="true">{icon}</span>
       <strong>{uiText(title)}</strong><button className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
     <p className="entry-summary">{summary}</p>
@@ -60,7 +61,7 @@ function move<T>(entries: T[], index: number, next: number) {
   return copy;
 }
 
-function nextId(entries: { id: string }[], prefix: string) {
+export function nextEntryId(entries: { id: string }[], prefix: string) {
   let suffix = entries.length + 1;
   while (entries.some(entry => entry.id === `${prefix}_${suffix}`)) suffix++;
   return `${prefix}_${suffix}`;
@@ -73,7 +74,7 @@ function useContextForSummary() {
   return { locale, lang, itemNames };
 }
 
-export function Conditions({ quest, onChange }: EntryProps) {
+export function Conditions({ quest, advanced, onChange }: EntryProps) {
   const context = useContextForSummary();
   const issue = useFieldIssues("conditions");
   const editLocale = useEditor(state => state.editLocale);
@@ -85,13 +86,12 @@ export function Conditions({ quest, onChange }: EntryProps) {
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
-      return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
+      return <EntryCard key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "collect" && <ItemPicker field={`conditions.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
-        {entry.type === "kill" && <Field field={`conditions.${index}.entityId`} label={uiText("实体")} value={entry.entityId} onCommit={entityId => replace({ ...entry, entityId })} />}
-        {entry.type === "reach_dimension" && <Field field={`conditions.${index}.dimensionId`} label={uiText("维度")} value={entry.dimensionId} onCommit={dimensionId => replace({ ...entry, dimensionId })} />}
-        {entry.type === "reach_biome" && <Field field={`conditions.${index}.biomeId`} label={uiText("群系")} value={entry.biomeId} onCommit={biomeId => replace({ ...entry, biomeId })} />}
+        {entry.type !== "checkmark" && <ResourceField advanced={advanced} target={entryTarget(entry)!}
+          field={`conditions.${index}.${entry.type === "collect" ? "itemId" : entry.type === "kill" ? "entityId" : entry.type === "reach_biome" ? "biomeId" : "dimensionId"}`}
+          onCommit={(id, count) => replace(withResource(entry, id, count))} />}
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
@@ -101,23 +101,21 @@ export function Conditions({ quest, onChange }: EntryProps) {
       </EntryCard>;
     })}
     {issue.feedback}
-    <button {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>
+    <button {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>
   </div>;
 }
 
-export function Rewards({ quest, onChange }: EntryProps) {
+export function Rewards({ quest, advanced, onChange }: EntryProps) {
   const context = useContextForSummary();
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
-  const blank = (id: string, type: Reward["type"]): Reward => type === "item"
-    ? { id, type, itemId: "minecraft:torch", count: 1 } : { id, type, amount: 1, unit: "points" };
   return <div>
     {entries.map((entry, index) => {
       const replace = (value: Reward) => change(changeAt(entries, index, value));
-      return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={rewards}
-        summary={rewardSummary(entry, context)} onType={kind => replace({ ...blank(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
+      return <EntryCard key={entry.id} entryKey={`rewards/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={rewardChoices}
+        summary={rewardSummary(entry, context)} onType={kind => replace({ ...blankReward(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "item" && <ItemPicker field={`rewards.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
+        {entry.type === "item" && <ResourceField advanced={advanced} target={entryTarget(entry)!} field={`rewards.${index}.itemId`} onCommit={(id, count) => replace(withResource(entry, id, count))} />}
         <Field field={`rewards.${index}.${entry.type === "item" ? "count" : "amount"}`} label={uiText("数量")} value={String(entry.type === "item" ? entry.count : entry.amount)}
           onCommit={value => replace(entry.type === "item" ? { ...entry, count: Number(value) } : { ...entry, amount: Number(value) })} />
         {entry.type === "xp" && <label className="field">{uiText("经验单位")}
@@ -125,7 +123,7 @@ export function Rewards({ quest, onChange }: EntryProps) {
         </label>}
       </EntryCard>;
     })}
-    <button className="ghost" onClick={() => change([...entries, blank(nextId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>
+    <button className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>
   </div>;
 }
 
@@ -144,3 +142,7 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   return { id, type: "checkmark" };
 }
 
+
+export function blankReward(id: string, type: Reward["type"]): Reward {
+  return type === "item" ? { id, type, itemId: "minecraft:torch", count: 1 } : { id, type, amount: 1, unit: "points" };
+}

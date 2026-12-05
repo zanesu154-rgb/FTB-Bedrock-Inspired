@@ -1,3 +1,4 @@
+import oakLog from "../editor/oak-log.png";
 import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
 
@@ -130,6 +131,7 @@ const VANILLA_WEB_TEXTURES = new Set([
 ]);
 
 export function vanillaTextureUrl(texture: string): string | undefined {
+  if (texture === "textures/blocks/log_oak") return oakLog;
   return VANILLA_WEB_TEXTURES.has(texture) ? publicUrl(`skin/vanilla/${texture.split("/").at(-1)}.png`) : undefined;
 }
 

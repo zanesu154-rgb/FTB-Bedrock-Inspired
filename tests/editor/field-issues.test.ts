@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ItemPicker } from "../../src/editor/ItemPicker";
+import { ResourceField } from "../../src/editor/ResourcePicker";
 import { FieldIssues } from "../../src/editor/forms/FieldIssues";
 import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
@@ -15,7 +15,7 @@ it("locates a missing condition item identifier and renders feedback right under
     code: "id.syntax", severity: "error", loc: expect.objectContaining({ field: "conditions.0.itemId" }),
   }));
   const html = renderToStaticMarkup(createElement(FieldIssues.Provider, { value: issues },
-    createElement(ItemPicker, { value: "", field: "conditions.0.itemId", onCommit: () => undefined })));
+    createElement(ResourceField, { target: { id: "", kind: "item" }, advanced: true, field: "conditions.0.itemId", onCommit: () => undefined })));
   const describedBy = /aria-describedby="([^"]+)"/.exec(html)?.[1];
   expect(describedBy).toBeTruthy();
   expect(html).toContain('data-issue-field="conditions.0.itemId" aria-invalid="true"');

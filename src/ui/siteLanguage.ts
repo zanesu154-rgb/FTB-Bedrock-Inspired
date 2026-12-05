@@ -1,6 +1,16 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "已发布的存档中这些任务的进度将失效。": "Progress for these quests will be lost in published worlds.",
+  "进行中": "In progress",
+  "可领取": "Claimable",
+  "已完成": "Completed",
+  "清除模拟": "Clear simulation",
+  "用作任务图标": "Use as quest icon",
+  "已复制条目 ID": "Entry ID copied",
+  "选择资源": "Choose resource",
+  "搜索中文名、英文名或 ID": "Search Chinese names, English names, or IDs",
+  "没有匹配的资源": "No matching resources",
   "普通": "Standard",
   "里程碑": "Milestone",
   "小": "Small",
