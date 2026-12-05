@@ -12,7 +12,7 @@ import { DESKTOP_TARGET, projectBook, pageInset, type BookTarget } from "../edit
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { boxesOverlap, type Point } from "../editor/geometry";
+import { boxesOverlap, frameSize, type Point } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
@@ -132,6 +132,7 @@ type EditorState = {
   insertWaypoint: (edgeIndex: number, point: Point) => void;
   removeWaypoint: (edgeIndex: number, waypointIndex: number) => void;
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
+  resizeSelectedNodes: (steps: number, now?: number) => boolean;
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
   deleteSelection: () => void;
   setLang: (locale: keyof LangPack, key: string, value: string | undefined, draft?: HistoryEntry) => void;
@@ -180,10 +181,15 @@ function firstLocation(config: QuestConfig) {
   return { campaignId: campaign.id, chapterId: chapter.id, pageId: chapter.pages[0].id };
 }
 
+export const NODE_RESIZE_GAP_MS = 400;
+
 export const useEditor = create<EditorState>((set, get) => {
-  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"]) => {
+  let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
+  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false) => {
     const previous = get();
-    const history = pushHistory(previous.history, previous.historyIndex, config, lang, rename);
+    const history = replaceLast
+      ? { history: [...previous.history.slice(0, previous.historyIndex), { config, lang }], historyIndex: previous.historyIndex }
+      : pushHistory(previous.history, previous.historyIndex, config, lang, rename);
     if (history.history === previous.history) {
       if (Object.keys(extra).length) {
         set(extra);
@@ -511,6 +517,7 @@ export const useEditor = create<EditorState>((set, get) => {
       else await get().createProject();
     },
     undo() {
+      resizeGesture = undefined;
       const { history, historyIndex } = get();
       if (historyIndex <= 0) return;
       const index = historyIndex - 1;
@@ -519,6 +526,7 @@ export const useEditor = create<EditorState>((set, get) => {
       scheduleProject();
     },
     redo() {
+      resizeGesture = undefined;
       const { history, historyIndex } = get();
       if (historyIndex >= history.length - 1) return;
       const index = historyIndex + 1;
@@ -543,10 +551,12 @@ export const useEditor = create<EditorState>((set, get) => {
       void persistSession(get());
     },
     select(selection) {
+      resizeGesture = undefined;
       set({ selection });
       void persistSession(get());
     },
     openPage(campaignId, chapterId, pageId) {
+      resizeGesture = undefined;
       const current = get();
       const changed = current.campaignId !== campaignId || current.chapterId !== chapterId || current.pageId !== pageId;
       set({ campaignId, chapterId, pageId, selection: null, placementMessage: "", ...(changed ? resetCamera : {}) });
@@ -741,6 +751,27 @@ export const useEditor = create<EditorState>((set, get) => {
         return { ...edge, route: "manual" as const, waypoints };
       });
       commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang, { selection: { kind: "edge", index: edgeIndex } });
+    },
+    resizeSelectedNodes(steps, now = Date.now()) {
+      const state = get();
+      const ids = [...selectedIds(state.selection)].sort();
+      if (!ids.length || !Number.isInteger(steps) || !steps) return false;
+      const onPage = (quest: Quest) => quest.chapterId === state.chapterId && quest.pageId === state.pageId && ids.includes(quest.id);
+      const selected = currentQuests(state.config, state.campaignId).filter(onPage);
+      if (!selected.length) return false;
+      const key = JSON.stringify([state.projectId, state.campaignId, state.chapterId, state.pageId, ids]);
+      const merge = resizeGesture?.key === key && resizeGesture.history === state.history &&
+        state.historyIndex === state.history.length - 1 && now >= resizeGesture.time && now - resizeGesture.time <= NODE_RESIZE_GAP_MS;
+      const sizes = selected.map(quest => Math.max(20, Math.min(64, frameSize(quest) + steps * 2)));
+      const changes = new Map(selected.flatMap((quest, index) =>
+        sizes[index] === frameSize(quest) ? [] : [[quest.id, sizes[index]] as const]));
+      if (changes.size) {
+        const config = mapQuests(state.config, state.campaignId, quest => changes.has(quest.id) ?
+          { ...quest, frameSize: changes.get(quest.id) } : quest);
+        commit(config, state.lang, {}, undefined, merge);
+      }
+      if (changes.size || merge) resizeGesture = { time: now, key, history: get().history };
+      return true;
     },
     async updateQuest(id, patch, initialResource = false) {
       const state = get();
