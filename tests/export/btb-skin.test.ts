@@ -59,6 +59,17 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(footer.controls!.map(group => Object.values(group)[0].size![0])).toEqual(Array(4).fill("25%"));
   expect(drawer.offset).toEqual(graph.offset);
   expect(drawer.size![1]).toBe(height);
+  const blocker = drawer.controls!.find(group => group.drawer_input_blocker)!.drawer_input_blocker;
+  const drawerBackground = drawer.controls!.find(group => group.drawer_background)!.drawer_background;
+  expect(blocker).toMatchObject({ type: "button", size: ["100%", "100%"], consume_hover_events: true, focus_enabled: true });
+  expect(blocker.collection_index).toBeUndefined();
+  expect(blocker.layer).toBeGreaterThan(drawerBackground.layer!);
+  expect(blocker.layer).toBeLessThan(Object.values(drawerPages[0])[0].layer!);
+  expect(chrome.layer).toBeGreaterThan(Object.values(page)[0].layer!);
+  expect(blocker.button_mappings).toEqual([
+    expect.objectContaining({ from_button_id: "button.menu_select", consume_event: true }),
+    expect.objectContaining({ from_button_id: "button.menu_ok", consume_event: true }),
+  ]);
   expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
   expect(toggle.size).toEqual([8, 16]);
   const handle = drawerControl("btb_drawer_toggle_close");

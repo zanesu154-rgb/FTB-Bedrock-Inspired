@@ -46,6 +46,10 @@ try {
       near(d.y, g.y);
       near(d.y + d.height, f.y);
       assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+      const blank = { x: d.x + d.width / 2, y: d.y + d.height - 5 };
+      assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-ui-control"), blank), "drawer_input_blocker");
+      await page.mouse.click(blank.x, blank.y);
+      assert.equal(await shell.locator('[data-ui-control^="tzgq_detail_"]').count(), 0);
       const h = await handle.boundingBox();
       near(h.x, d.x + d.width);
       near(h.y + h.height / 2, d.y + d.height / 2);
@@ -61,6 +65,14 @@ try {
     await footer.getByRole("button", { name: "使用列表" }).click();
     const modal = control("modal_body");
     await modal.getByRole("button", { name: "返回", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+
+    await graph.locator('[data-preview-quest="ready"]').click();
+    const detail = shell.locator('[data-ui-control^="tzgq_detail_"]');
+    await detail.getByRole("button", { name: "返回", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+    await footer.getByRole("button", { name: "下一页", exact: true }).click();
+    await footer.getByRole("button", { name: "上一页", exact: true }).click();
     assert.equal(await handle.getAttribute("aria-expanded"), "true");
 
     const title = control("title");

@@ -94,7 +94,7 @@ function sidebarContent(page: BuiltPage, foreground: (id: string) => string): Ui
   };
 }
 
-export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string) {
+export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string): Record<string, UiControl> {
   const frame = btbFrame(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
   return { btb_drawer_chrome: {
@@ -109,6 +109,15 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
         collection_name: COLLECTION, clips_children: true, bindings: [drawerVisibility(true)],
         controls: [
           { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
+          { drawer_input_blocker: {
+            ...box([0, 0], FULL_SCREEN, 1), type: "button", consume_event: true, consume_hover_events: true,
+            focus_enabled: true, focus_magnet_enabled: false,
+            button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+              from_button_id, to_button_id: "button.tzgq_drawer_block",
+              mapping_type: from_button_id === "button.menu_ok" ? "focused" : "pressed",
+              consume_event: true,
+            })),
+          } },
           ...pages.map(page => ({ [`drawer_page_${page.layoutId}`]: {
             ...sidebarContent(page, foreground), ...box([8, 0], [width - 9, "100%"], 2),
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
