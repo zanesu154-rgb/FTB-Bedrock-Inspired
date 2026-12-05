@@ -15,6 +15,7 @@ export type BtbPart = keyof typeof BTB_TEXTURES;
 export const BTB_PARTS = Object.keys(BTB_TEXTURES) as BtbPart[];
 export const btbFile = (part: BtbPart) => `skin/btb/btb_${part}`;
 export const btbTexture = (part: BtbPart) => `textures/tzgq/btb_${part}`;
+export const BTB_CLOSE = "textures/ui/close_button_default_light";
 export const BTB_CHECK = "textures/ui/realms_slot_check";
 export const BTB_ERROR = "textures/ui/realms_red_x";
 

@@ -1,9 +1,10 @@
+import { BTB_CLOSE } from "./btb";
 import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
 
 // Engine texture paths with corresponding Mojang PNGs bundled for browser rendering.
 const VANILLA_WEB_TEXTURES = new Set([
-  "textures/ui/realms_slot_check", "textures/ui/realms_red_x",
+  BTB_CLOSE, "textures/ui/realms_slot_check", "textures/ui/realms_red_x",
   ...Object.values(LOGICAL_VANILLA), "textures/items/book_normal",
   "textures/items/coal", "textures/items/diamond", "textures/items/emerald",
   "textures/items/experience_bottle", "textures/items/gold_ingot", "textures/items/iron_ingot",

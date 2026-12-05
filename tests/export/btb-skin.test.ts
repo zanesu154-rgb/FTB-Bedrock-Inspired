@@ -1,15 +1,20 @@
+import { parseLang } from "../../src/schema/lang";
+import { sidebarKey } from "../../src/export/sidebarText";
+import { readFileSync } from "node:fs";
+import { parseConfig } from "../../src/schema/quest";
 import { expect, it } from "vitest";
-import { BTB_CHECK, BTB_ERROR, BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../../src/skin/btb";
+import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../../src/skin/btb";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import type { UiControl } from "../../src/export/jsonUi";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { loadPublicFrame, loadTemplate } from "../helpers";
 
 it("exports the full-screen BTB skin with a client-side drawer and nine-slice defaults", async () => {
-  const { files } = await buildPackFiles({
-    config: loadSampleConfig(), lang: context().lang, skin: skinView("btb"),
+  const backup = JSON.parse(readFileSync("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
+  const { files, built } = await buildPackFiles({
+    config: parseConfig(backup.config), lang: backup.lang, skin: skinView("btb"),
     template: loadTemplate(), identity: newIdentity(),
     loadFrame: path => path.startsWith("skin/btb/") && path.endsWith(".json")
       ? Promise.reject(Error("metadata unavailable")) : loadPublicFrame(path),
@@ -20,7 +25,8 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   const root: UiControl = document.tzgq_quest_book.controls![0].tzgq_data;
   expect(root.size).toEqual(["100%", "100%"]);
   expect(document.tzgq_quest_book.size).toEqual(["100%", "100%"]);
-  const page = root.controls!.find(group => Object.keys(group)[0].startsWith("tzgq_page_"))!;
+  const trail = built.pages.find(page => page.campaignId === "trail")!;
+  const page = root.controls!.find(group => group[`tzgq_page_${trail.layoutId}`])!;
   const controls = Object.values(page)[0].controls!;
   const find = (name: string): UiControl => controls.find(group => group[name])![name];
   const toggle = find("btb_drawer_toggle");
@@ -30,8 +36,31 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(find("btb_drawer").bindings).toContainEqual(expect.objectContaining({
     source_control_name: "btb_drawer_toggle", source_property_name: "#toggle_state", target_property_name: "#visible",
   }));
-  expect(find("btb_drawer").controls![0].drawer_slide.offset).toBe("@chest.btb_drawer_slide");
-  expect(find("graph").size).toBeDefined();
+  expect(packed).not.toHaveProperty("btb_drawer_slide");
+  expect(find("btb_drawer").controls!.some(group => group.sidebar_content)).toBe(true);
+  const graph = find("graph");
+  const footer = find("footer");
+  const drawer = find("btb_drawer");
+  const rail = find("btb_drawer_rail");
+  const height = Number(graph.size![1]);
+  expect(rail.size).toEqual([12, height + Number(footer.size![1])]);
+  expect(rail.texture).toBe(btbTexture("drawer_bg"));
+  expect(graph.offset).toEqual([Number(rail.offset![0]) + 12, rail.offset![1]]);
+  expect(footer.offset).toEqual([graph.offset![0], Number(graph.offset![1]) + height]);
+  expect(footer.size![0]).toBe(graph.size![0]);
+  expect(drawer.offset).toEqual(graph.offset);
+  expect(drawer.size![1]).toBe(height);
+  expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
+  expect(toggle.size).toEqual([8, 16]);
+  expect(toggle.offset).toEqual([Number(rail.offset![0]) + 2, Number(rail.offset![1]) + (Number(rail.size![1]) - 16) / 2]);
+  const close = find(`action_${trail.actions.findIndex(action => action.kind === "close")}`);
+  expect(close).toMatchObject({ anchor_to: "top_right", anchor_from: "top_right", offset: [-4, 4] });
+  expect(close.layer).toBeGreaterThan(toggle.layer!);
+  expect(close.controls).toContainEqual({ close_icon: expect.objectContaining({ texture: BTB_CLOSE, size: [15, 15] }) });
+  const press = close.controls!.find(group => group.press)!.press;
+  expect(press.controls![0].highlight.texture).toBe(btbTexture("btn_hover"));
+  expect(press.layer).toBeLessThan(close.controls![0].close_icon.layer!);
+  expect(files.has(`Quests_RP/${BTB_CLOSE}.png`)).toBe(false);
   expect(JSON.stringify(packed)).toContain(BTB_CHECK);
   expect(JSON.stringify(packed)).toContain(BTB_ERROR);
   for (const part of BTB_PARTS) {
@@ -39,4 +68,33 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
     expect(files.get(`${stem}.png`)).toEqual(await loadPublicFrame(`${btbFile(part)}.png`));
     if (btbMetadata(part)) expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
   }
+});
+
+it("resolves every sidebar caption in both languages of the Trail backup export", async () => {
+  const backup = JSON.parse(readFileSync("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
+  const { files } = await buildPackFiles({
+    config: parseConfig(backup.config), lang: backup.lang, skin: skinView("btb"),
+    template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame,
+  });
+  const decode = (path: string) => new TextDecoder().decode(files.get(path));
+  const keys = new Set(decode("Quests_RP/ui/chest_screen.json").match(/tzgq\.campaign\.[\w.]+\.sidebar_(?:chapter|campaign)_[01]/g));
+  expect(keys.size).toBeGreaterThan(0);
+  const text = (locale: string) => parseLang(decode(`Quests_RP/texts/${locale}.lang`));
+  for (const strings of [text("en_US"), text("zh_CN")]) {
+    for (const key of keys) {
+      expect(strings).toHaveProperty([key]);
+      expect(strings[key].length).toBeGreaterThan(0);
+    }
+  }
+  const zh = text("zh_CN");
+  const en = text("en_US");
+  const chapter = "tzgq.campaign.trail.start";
+  const campaign = "tzgq.campaign.trail.title";
+  expect(zh[sidebarKey(chapter, "chapter", 0)]).toBe("主世界的准备");
+  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("\u00a0");
+  expect(en[sidebarKey(chapter, "chapter", 1)].trim()).not.toBe("");
+  expect(zh[sidebarKey(campaign, "campaign", 0)]).toBe("远征");
+  expect(en[sidebarKey(campaign, "campaign", 0)]).toBe("The Expedition");
+  expect(zh[sidebarKey(campaign, "campaign", 1)]).toBe("\u00a0");
+  expect(en[sidebarKey(campaign, "campaign", 1)]).toBe("\u00a0");
 });

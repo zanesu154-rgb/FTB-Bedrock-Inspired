@@ -1,4 +1,4 @@
-import { BTB_CHECK, BTB_ERROR, btbTexture } from "../skin/btb";
+import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
@@ -42,10 +42,13 @@ export function btbFullscreen() {
   return { btb_fullscreen: { ...image(btbTexture("fullscreen_bg"), [0, 0], FULL_SCREEN), alpha: 0.8, keep_ratio: false } };
 }
 
-function drawerToggle(): Record<string, UiControl> {
-  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [12, 24]);
+const DRAWER_RAIL_WIDTH = 12;
+const FOOTER_HEIGHT = 21;
+
+function drawerToggle(railHeight: number): Record<string, UiControl> {
+  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
   return { btb_drawer_toggle: {
-    ...box([2, 2], [12, 24], 32), type: "toggle", toggle_name: "btb_drawer",
+    ...box([9, CANVAS_Y + (railHeight - 16) / 2], [8, 16], 32), type: "toggle", toggle_name: "btb_drawer",
     focus_identifier: "btb_drawer_toggle", focus_magnet_enabled: true,
     toggle_default_state: false, focus_enabled: true, consume_hover_events: true,
     checked_control: "checked", unchecked_control: "unchecked",
@@ -62,6 +65,9 @@ function drawerToggle(): Record<string, UiControl> {
 function btbChrome(root: UiControl) {
   for (const group of root.controls ?? []) for (const [name, control] of Object.entries(group)) {
     if (name === "heading" || name === "modal_title") control.color = [0.92, 0.94, 0.97];
+    if (name === "close_icon") {
+      Object.assign(control, image(BTB_CLOSE, [0, 0], [15, 15], 3), { anchor_from: "center", anchor_to: "center" });
+    }
     if (name === "frame" && control.texture === "textures/tzgq/start_canvas") control.texture = btbTexture("panel_bg");
     if (name === "badge_complete" || (control.texture === "textures/tzgq/start_badge_complete")) control.texture = BTB_CHECK;
     if (name === "unavailable") {
@@ -72,7 +78,7 @@ function btbChrome(root: UiControl) {
       delete control.alpha;
     }
     if (control.type === "button" && group.press && control.controls?.[0]?.highlight?.texture === "textures/tzgq/start_hover" &&
-        root.controls?.some(item => item.face || item.background)) {
+        root.controls?.some(item => item.face || item.background || item.close_icon)) {
       control.layer = 2;
       control.hover_control = "highlight";
       control.pressed_control = "pressed";
@@ -112,10 +118,6 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const templates = factorChestDetails(details);
   return { ...templates,
     namespace: "chest",
-    ...(skin === "btb" ? { btb_drawer_slide: {
-      anim_type: "offset", duration: 0.18, easing: "out_quad",
-      from: [-BOOK_SIDEBAR_WIDTH, 0], to: [0, 0], resettable: true,
-    } } : {}),
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
       modifications: [{
@@ -152,10 +154,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
   const minimal = skin === "btb";
-  const frame = minimal ? { width: book.width + 14, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
+  const frame = minimal ? { width: book.width + 14 + DRAWER_RAIL_WIDTH, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
   const inset = pageInset(book, page);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
-  const canvasX = minimal ? 7 : sidebarWidth + 7;
+  const canvasX = 7 + (minimal ? DRAWER_RAIL_WIDTH : sidebarWidth);
   const sidebarContent: UiControl = {
     ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
     controls: [
@@ -165,11 +167,16 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     ],
   };
   const footerControl: UiControl = {
-    ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3), type: "panel",
+    ...box([canvasX, CANVAS_Y + book.height], [book.width, FOOTER_HEIGHT], 3), type: "panel",
     controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
       [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
   };
-  if (minimal) btbChrome(footerControl);
+  const closeControl = actionUi(close, page, foreground, [-4, 4]);
+  if (minimal) {
+    btbChrome(footerControl);
+    btbChrome(closeControl);
+    closeControl.layer = 33;
+  }
   return {
     ...box([0, 0], [frame.width, frame.height], 2),
     anchor_from: "center", anchor_to: "center",
@@ -180,17 +187,15 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
       { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
       ...(minimal ? [
+        { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height + FOOTER_HEIGHT], 30), keep_ratio: false } },
         { btb_drawer: {
-          ...box([0, CANVAS_Y], [sidebarWidth, "100% - 31px"], 31), type: "panel",
+          ...box([canvasX, CANVAS_Y], [Math.min(sidebarWidth, book.width), book.height], 31), type: "panel", clips_children: true,
           bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
-          controls: [{ drawer_slide: {
-            ...box([0, 0], FULL_SCREEN), type: "panel", offset: "@chest.btb_drawer_slide", disable_anim_fast_forward: true,
-            controls: [
-              { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
-              { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
-            ],
-          } }],
-        } }, drawerToggle(),
+          controls: [
+            { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
+            { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
+          ],
+        } }, drawerToggle(book.height + FOOTER_HEIGHT),
       ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
@@ -221,7 +226,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       } },
       { footer: footerControl },
       { [`action_${close.index}`]: {
-        ...actionUi(close, page, foreground, [-4, 4]),
+        ...closeControl,
         anchor_from: "top_right", anchor_to: "top_right",
       } },
     ],

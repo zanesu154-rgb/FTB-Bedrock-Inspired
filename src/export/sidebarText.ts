@@ -1,6 +1,10 @@
 import type { LangPack } from "../schema/lang";
 import { BOOK_SIDEBAR_WIDTH } from "../editor/canvasFit";
 
+// Bedrock can treat an empty translation as missing. NBSP keeps the row blank
+// while ensuring it resolves in the active locale.
+const EMPTY_SIDEBAR_LINE = "\u00a0";
+
 export function sidebarLines(text: string, width: number): [string, string] {
   const glyphWidth = (char: string) => /[^\x00-\x7f]/u.test(char) ? 8 : char === " " ? 3 : 5;
   const remaining = [...text];
@@ -41,7 +45,7 @@ export function addSidebarLanguage(language: LangPack, pages: readonly { campaig
   for (const strings of Object.values(language)) {
     const write = (key: string, kind: "chapter" | "campaign") => {
       sidebarLabel(strings[key] ?? language.en_US[key] ?? key, kind).forEach((line, index) => {
-        strings[sidebarKey(key, kind, index)] = line;
+        strings[sidebarKey(key, kind, index)] = line || EMPTY_SIDEBAR_LINE;
       });
     };
     for (const page of pages) {
