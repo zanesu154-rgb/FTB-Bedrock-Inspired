@@ -1,6 +1,10 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "进行中": "In progress",
+  "可领取": "Claimable",
+  "已完成": "Completed",
+  "清除模拟": "Clear simulation",
   "用作任务图标": "Use as quest icon",
   "已复制条目 ID": "Entry ID copied",
   "选择资源": "Choose resource",
