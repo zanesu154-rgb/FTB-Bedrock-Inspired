@@ -202,7 +202,7 @@ export const useEditor = create<EditorState>((set, get) => {
     questNaming: {},
     frozenQuestIds: [],
     grantStarterBook: true,
-    edgeWidth: 4,
+    edgeWidth: 6,
     bookTarget: DESKTOP_TARGET,
     setBookTarget(bookTarget) { set({ bookTarget }); scheduleProject(); },
     setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
@@ -1179,7 +1179,7 @@ function rowFrom(id: string, name: string, config: QuestConfig, lang: LangPack):
   const now = Date.now();
   return {
     id, name, editorSchemaVersion: EDITOR_SCHEMA_VERSION, config, lang,
-    skinId: "adrift", edgeWidth: 4, identity: null, progressModeLocked: false, lockedModes: {},
+    skinId: "adrift", edgeWidth: 6, identity: null, progressModeLocked: false, lockedModes: {},
     dismissedGuide: false, createdAt: now, updatedAt: now,
   };
 }
