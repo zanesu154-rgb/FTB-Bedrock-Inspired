@@ -55,7 +55,7 @@ const current = legacy.extend({
   progressModeLocked: z.boolean(),
   lockedModes: z.record(mode),
   edgeWidth: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
-  skinId: z.enum(["prototype", "adrift"]),
+  skinId: z.enum(["prototype", "adrift", "btb"]),
   skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), "皮肤覆盖图标 ID 非法"),
   view,
   blobs: z.array(z.object({

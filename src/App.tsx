@@ -1,3 +1,4 @@
+import type { SkinId } from "./skin/frames";
 import { QuestDetailEditor } from "./editor/QuestDetailEditor";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
@@ -530,7 +531,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds, state.skinId), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
+              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
               localized(state.lang, state.editLocale, chapter.titleKey))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
@@ -819,9 +820,10 @@ function SkinPanel() {
         </select>
       </label>
       <label className="block">{uiText("皮肤")}
-        <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as "prototype" | "adrift")}>
+        <select aria-label={uiText("皮肤")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="prototype">{uiText("原型（模板四态框）")}</option>
           <option value="adrift">{uiText("默认")}</option>
+          <option value="btb">{uiText("BTB 极简")}</option>
         </select>
       </label>
       <p className="text-xs text-stone-500">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
@@ -878,6 +880,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
+      <label className="mb-2 block">{uiText("皮肤")}
+        <select aria-label={uiText("皮肤")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
+          <option value="prototype">{uiText("原型（模板四态框）")}</option>
+          <option value="adrift">{uiText("默认")}</option>
+          <option value="btb">{uiText("BTB 极简")}</option>
+        </select>
+      </label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
       {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}

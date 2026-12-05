@@ -391,7 +391,7 @@ export function GraphCanvas() {
           {quests.map((quest) => {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
-            const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
+            const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             return (
               <g

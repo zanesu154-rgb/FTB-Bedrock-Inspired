@@ -1,6 +1,5 @@
 import entityAliases from "./entityArtAliases.json";
-import type { SkinId } from "../skin/frames";
-import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
+import { releaseIdFor } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import type { QuestConfig } from "../schema/quest";
 import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
@@ -43,11 +42,10 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
   return folder ? publicUrl(`editor-art/${folder}/${name}.png`) : undefined;
 }
 
-export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>, skin?: SkinId) {
+export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const custom = urls[icon];
-  const skinPath = skinIconPath(icon, skin);
   return (custom && (!uploadedIds || uploadedIds.has(icon)) ? custom : undefined) ??
-    releaseIcon(art, icon) ?? custom ?? (skinPath ? publicUrl(skinPath) : shownIcon(icon));
+    releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
 }
 
 export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {

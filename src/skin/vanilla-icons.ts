@@ -16,15 +16,6 @@ const RELEASE_ALIASES: Record<string, string> = {
   fire: "minecraft:blaze_powder", portal: "minecraft:ender_pearl",
 };
 
-export const ADRIFT_ICON_FILE: Record<string, string> = {
-  book: "book.png", wood: "driftwood.png", sword: "guardian_sword.png",
-  fire: "fire_clam.png", portal: "recall_orb.png",
-};
-
-export function skinIconPath(icon: string, skin?: SkinId) {
-  return skin === "adrift" && Object.hasOwn(ADRIFT_ICON_FILE, icon) ? `skin/items/${ADRIFT_ICON_FILE[icon]}` : undefined;
-}
-
 export function releaseIdFor(icon: string) {
   return Object.hasOwn(RELEASE_ALIASES, icon) ? RELEASE_ALIASES[icon]
     : /^minecraft:[a-z0-9_]+$/.test(icon) ? icon : undefined;

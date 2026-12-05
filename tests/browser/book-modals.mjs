@@ -76,6 +76,31 @@ try {
     await checkHeading();
     await modal.getByRole("button", { name: "确认", exact: true }).click();
     await modal.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "皮肤", exact: true }).click();
+    await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    const toggle = shell.locator('[data-ui-control="btb_drawer_toggle"]');
+    const drawer = shell.locator('[data-ui-control="btb_drawer"]');
+    const graph = shell.locator('[data-ui-control="graph"]');
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    const proof = page.getByText("校对工具", { exact: true });
+    await proof.click();
+    const presets = page.getByLabel("屏幕模拟");
+    for (const [resolution, ratio] of [["1920x1080", 16 / 9], ["2340x1080", 19.5 / 9], ["1440x1080", 4 / 3]]) {
+      await presets.selectOption(resolution);
+      const screen = await page.locator(".simulated-screen").boundingBox();
+      const backdrop = await shell.locator('[data-ui-control="btb_fullscreen"]').boundingBox();
+      assert.ok(screen && backdrop && Math.abs(screen.width / screen.height - ratio) < 0.01);
+      assert.ok(Math.abs(backdrop.width - screen.width) < 1 && Math.abs(backdrop.height - screen.height) < 1);
+      const graphBefore = await graph.boundingBox();
+      await toggle.focus();
+      await toggle.press("Enter");
+      await drawer.waitFor();
+      assert.deepEqual(await graph.boundingBox(), graphBefore);
+      assert.equal(await modal.count(), 0);
+      await toggle.click();
+      await drawer.waitFor({ state: "hidden" });
+    }
   } finally {
     await browser.close();
   }

@@ -7,7 +7,7 @@ import { localized } from "./preview";
 import { jumpToQuest, searchQuests } from "./questSearch";
 
 export function QuestSearch({ close }: { close: () => void }) {
-  const { config, campaignId, lang, editLocale, itemNames, iconUrls, uploadedIconIds, skinId } = useEditor();
+  const { config, campaignId, lang, editLocale, itemNames, iconUrls, uploadedIconIds } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -30,7 +30,7 @@ export function QuestSearch({ close }: { close: () => void }) {
     </label>
     <div className="quest-search-results">{results.map((quest, index) => {
       const chapter = campaign?.chapters.find(entry => entry.id === quest.chapterId);
-      const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
+      const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
       return <button key={quest.id} type="button" id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
         {icon && <img src={icon} alt="" />}
         <span><strong>{localized(lang, editLocale, quest.titleKey) || quest.id}</strong>

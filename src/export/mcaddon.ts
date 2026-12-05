@@ -1,5 +1,5 @@
 import { addSidebarLanguage } from "./sidebarText";
-import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
+import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
@@ -127,16 +127,19 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.count++;
     iconStats.bytes += bytes.byteLength;
   }
-  const skinIcons = new Map<string, Uint8Array>();
-  const logicalIcons = new Set(input.config.campaigns.flatMap(campaign =>
-    [...campaign.chapters.map(chapter => chapter.icon), ...campaign.quests.map(quest => quest.icon)]));
-  for (const id of logicalIcons) {
-    const source = skinIconPath(id, input.skin.id);
-    if (!source || !input.loadFrame || uploads.has(id) || releaseTextures.has(releaseIdFor(id) ?? "")) continue;
-    const png = await input.loadFrame(source).catch(() => undefined);
-    if (png && isPng(png)) skinIcons.set(id, png);
+  if (input.skin.id === "btb") for (const part of BTB_PARTS) {
+    const path = `Quests_RP/${btbTexture(part)}`;
+    const png = await input.loadFrame?.(`${btbFile(part)}.png`);
+    if (!png || !isPng(png)) throw Error(`缺少素材 ${btbFile(part)}.png`);
+    put(`${path}.png`, png);
+    const metadata = btbMetadata(part);
+    if (metadata) {
+      const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
+      if (source) put(`${path}.json`, source);
+      else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
+    }
   }
-  const chestUi = buildChestUi(built.pages, new Set([...uploads.keys(), ...skinIcons.keys()]), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures, uploadedIconIds);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
@@ -202,7 +205,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const icon of icons) {
     for (const state of STATES) {
       const { name } = resolveStateIcon(icon, state);
-      const uploaded = uploads.get(icon) ?? skinIcons.get(icon);
+      const uploaded = uploads.get(icon);
       if (uploaded) put(`Quests_RP/textures/tzgq/${name}`, uploaded);
       else copyTexture(input, put, name);
     }

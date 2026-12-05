@@ -19,7 +19,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
   const { skinId, iconUrls, uploadedIconIds } = useEditor();
   const release = useReleaseArt();
   const [picking, setPicking] = useState(false);
-  const source = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
+  const source = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
   return <>
     <div className="appearance-icon">
       <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>
@@ -51,7 +51,7 @@ export function IconGrid({ value, close, choose }: { value: string; close: () =>
   const [limit, setLimit] = useState(60);
   const options = useMemo(() => [...new Set([...editorIconChoices(), ...Object.keys(VANILLA_ICONS), ...Object.keys(iconUrls)])]
     .flatMap(id => {
-      const url = editorArtwork(id, iconUrls, release, uploadedIconIds, skinId);
+      const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
       const label = detailName(id, "item", itemNames)?.[siteLocale === "zh_CN" ? 1 : 0] ?? id;
       return url ? [{ id, url, label }] : [];
     }), [iconUrls, siteLocale, itemNames, release, uploadedIconIds, skinId]);

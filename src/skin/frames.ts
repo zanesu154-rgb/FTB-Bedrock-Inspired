@@ -1,7 +1,7 @@
 import { FRAME_PREFIX, type QuestState } from "../export/contract";
 import { normalizeShape } from "../schema/quest";
 
-export type SkinId = "prototype" | "adrift";
+export type SkinId = "prototype" | "adrift" | "btb";
 
 export function visualFrameShape(_skin: SkinId, shape: string) {
   return normalizeShape(shape);
@@ -11,7 +11,7 @@ export function resolveFrame(skin: SkinId, shape: string, state: QuestState): st
   const frame = visualFrameShape(skin, shape);
   if (frame === "diamond" || state === "claimable") return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_${state}.png`;
   const phase = state;
-  // Both skins use the stock frames for the circle and square frames.
+  // The skins use the stock frames for the circle and square frames.
   const fileState = phase === "active" ? "uncomplete" : phase;
   return `skin/quests/background_${fileState}_${frame}.png`;
 }

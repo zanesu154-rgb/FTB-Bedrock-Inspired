@@ -28,7 +28,7 @@ export function QuestDetailEditor({ onClose }: { onClose: () => void }) {
   if (!quest) return null;
   const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
   const title = localized(lang, editLocale, quest.titleKey);
-  const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
+  const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
   const dependencyTitles = quest.deps.map(id => {
     const required = campaign!.quests.find(row => row.id === id);
     return required ? localized(lang, editLocale, required.titleKey) : id;

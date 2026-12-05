@@ -1,3 +1,5 @@
+import { BTB_CHECK, BTB_ERROR, btbTexture } from "../skin/btb";
+import type { SkinId } from "../skin/frames";
 import { sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
@@ -35,6 +37,54 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
 }));
 
 export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "100% - 16px"];
+export const FULL_SCREEN: NonNullable<UiControl["size"]> = ["100%", "100%"];
+export function btbFullscreen() {
+  return { btb_fullscreen: { ...image(btbTexture("fullscreen_bg"), [0, 0], FULL_SCREEN), alpha: 0.8, keep_ratio: false } };
+}
+
+function drawerToggle(): Record<string, UiControl> {
+  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [12, 24]);
+  return { btb_drawer_toggle: {
+    ...box([2, 2], [12, 24], 32), type: "toggle", toggle_name: "btb_drawer",
+    focus_identifier: "btb_drawer_toggle", focus_magnet_enabled: true,
+    toggle_default_state: false, focus_enabled: true, consume_hover_events: true,
+    checked_control: "checked", unchecked_control: "unchecked",
+    checked_hover_control: "checked_hover", unchecked_hover_control: "unchecked_hover",
+    button_mappings: [
+      { from_button_id: "button.menu_select", to_button_id: "button.menu_select", mapping_type: "pressed" },
+      { from_button_id: "button.menu_ok", to_button_id: "button.menu_ok", mapping_type: "focused" },
+    ],
+    controls: [{ checked: thumb(true) }, { unchecked: thumb(false) },
+      { checked_hover: thumb(true) }, { unchecked_hover: thumb(false) }],
+  } };
+}
+
+function btbChrome(root: UiControl) {
+  for (const group of root.controls ?? []) for (const [name, control] of Object.entries(group)) {
+    if (name === "heading" || name === "modal_title") control.color = [0.92, 0.94, 0.97];
+    if (name === "frame" && control.texture === "textures/tzgq/start_canvas") control.texture = btbTexture("panel_bg");
+    if (name === "badge_complete" || (control.texture === "textures/tzgq/start_badge_complete")) control.texture = BTB_CHECK;
+    if (name === "unavailable") {
+      (control.controls ??= []).push({ error_icon: image(BTB_ERROR, [2, 4], [9, 9], 5) });
+    }
+    if ((name === "face" || name === "background") && control.texture === "textures/tzgq/start_hover") {
+      control.texture = btbTexture("btn_default");
+      delete control.alpha;
+    }
+    if (control.type === "button" && group.press && control.controls?.[0]?.highlight?.texture === "textures/tzgq/start_hover" &&
+        root.controls?.some(item => item.face || item.background)) {
+      control.layer = 2;
+      control.hover_control = "highlight";
+      control.pressed_control = "pressed";
+      control.controls = [
+        { highlight: image(btbTexture("btn_hover"), [0, 0], FULL_SCREEN) },
+        { pressed: image(btbTexture("btn_pressed"), [0, 0], FULL_SCREEN) },
+      ];
+    }
+    btbChrome(control);
+  }
+}
+
 export const CHEST_TITLE = "§r§0§f§d§r";
 const percent = (value: number) => `${Number(value.toFixed(6))}%`;
 
@@ -49,7 +99,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype") {
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = releaseIdFor(id);
@@ -58,9 +108,14 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures),
   })));
+  if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
   return { ...templates,
     namespace: "chest",
+    ...(skin === "btb" ? { btb_drawer_slide: {
+      anim_type: "offset", duration: 0.18, easing: "out_quad",
+      from: [-BOOK_SIDEBAR_WIDTH, 0], to: [0, 0], resettable: true,
+    } } : {}),
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
       modifications: [{
@@ -72,16 +127,18 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     },
     tzgq_quest_book: {
       type: "screen", gamepad_cursor: true,
+      ...(skin === "btb" ? { size: FULL_SCREEN } : {}),
       button_mappings: [
         { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
       controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: CHEST_ROOT_SIZE,
+        type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE,
         controls: [
-          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground) })),
+          ...(skin === "btb" ? [btbFullscreen()] : []),
+          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin) })),
           ...details,
-          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground) })),
+          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
         ],
       } }],
     },
@@ -89,15 +146,30 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype"): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
-  const frame = bookSize(book, book.chapterCount);
+  const minimal = skin === "btb";
+  const frame = minimal ? { width: book.width + 14, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
   const inset = pageInset(book, page);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
-  const canvasX = sidebarWidth + 7;
+  const canvasX = minimal ? 7 : sidebarWidth + 7;
+  const sidebarContent: UiControl = {
+    ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
+    controls: [
+      ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
+      ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
+        [2, 23 + index * 23], ["100% - 4px", 21]) })),
+    ],
+  };
+  const footerControl: UiControl = {
+    ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3), type: "panel",
+    controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
+      [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
+  };
+  if (minimal) btbChrome(footerControl);
   return {
     ...box([0, 0], [frame.width, frame.height], 2),
     anchor_from: "center", anchor_to: "center",
@@ -105,16 +177,21 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      ...viewportSurfaces(book.height),
-      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },
-      { sidebar_content: {
-        ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
-        controls: [
-          ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
-          ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-            [2, 23 + index * 23], ["100% - 4px", 21]) })),
-        ],
-      } },
+      ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
+      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
+      ...(minimal ? [
+        { btb_drawer: {
+          ...box([0, CANVAS_Y], [sidebarWidth, "100% - 31px"], 31), type: "panel",
+          bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
+          controls: [{ drawer_slide: {
+            ...box([0, 0], FULL_SCREEN), type: "panel", offset: "@chest.btb_drawer_slide", disable_anim_fast_forward: true,
+            controls: [
+              { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
+              { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
+            ],
+          } }],
+        } }, drawerToggle(),
+      ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
@@ -142,12 +219,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           } },
         ],
       } },
-      { footer: {
-        ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3),
-        type: "panel",
-        controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-          [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
-      } },
+      { footer: footerControl },
       { [`action_${close.index}`]: {
         ...actionUi(close, page, foreground, [-4, 4]),
         anchor_from: "top_right", anchor_to: "top_right",
@@ -199,12 +271,12 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   return { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string) => string): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;
   const footerWidth = Math.floor((width - 14) / modal.footer.length);
-  return {
+  const control: UiControl = {
     ...box([0, 0], ["100%", "100%"], 90), type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
@@ -262,4 +334,6 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
       } },
     ],
   };
+  if (skin === "btb") btbChrome(control);
+  return control;
 }

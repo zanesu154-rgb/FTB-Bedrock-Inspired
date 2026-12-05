@@ -24,7 +24,7 @@ export function controlRect(parent: Rect, control: UiControl, intrinsic?: { widt
   const from = anchors[control.anchor_from ?? "center"];
   const to = anchors[control.anchor_to ?? "center"];
   if (!from || !to) throw new Error("不支持的 JSON UI 锚点");
-  const [x, y] = control.offset ?? [0, 0];
+  const [x, y] = Array.isArray(control.offset) ? control.offset : [0, 0];
   return {
     x: parent.x + parent.width * from[0] - width * to[0] + dimension(x, parent.width),
     y: parent.y + parent.height * from[1] - height * to[1] + dimension(y, parent.height),
