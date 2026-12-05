@@ -33,7 +33,9 @@ try {
     const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);
     const [g, f, r, t] = await Promise.all([graph, footer, rail, toggle].map(node => node.boundingBox()));
     near(r.x + r.width, g.x);
-    near(r.y + r.height, f.y + f.height);
+    near(r.y + r.height, f.y);
+    near(r.x, f.x);
+    near(f.x + f.width, g.x + g.width);
     near(t.y + t.height / 2, r.y + r.height / 2);
     for (let attempt = 0; attempt < 2; attempt++) {
       await toggle.click();

@@ -167,9 +167,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     ],
   };
   const footerControl: UiControl = {
-    ...box([canvasX, CANVAS_Y + book.height], [book.width, FOOTER_HEIGHT], 3), type: "panel",
+    ...box([minimal ? 7 : canvasX, CANVAS_Y + book.height], [book.width + (minimal ? DRAWER_RAIL_WIDTH : 0), FOOTER_HEIGHT], 3), type: "panel",
     controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-      [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
+      [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, 21]) })),
   };
   const closeControl = actionUi(close, page, foreground, [-4, 4]);
   if (minimal) {
@@ -187,7 +187,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
       { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
       ...(minimal ? [
-        { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height + FOOTER_HEIGHT], 30), keep_ratio: false } },
+        { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false } },
         { btb_drawer: {
           ...box([canvasX, CANVAS_Y], [Math.min(sidebarWidth, book.width), book.height], 31), type: "panel", clips_children: true,
           bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
@@ -195,7 +195,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
             { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
             { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
           ],
-        } }, drawerToggle(book.height + FOOTER_HEIGHT),
+        } }, drawerToggle(book.height),
       ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),

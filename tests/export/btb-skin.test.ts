@@ -43,11 +43,12 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   const drawer = find("btb_drawer");
   const rail = find("btb_drawer_rail");
   const height = Number(graph.size![1]);
-  expect(rail.size).toEqual([12, height + Number(footer.size![1])]);
+  expect(rail.size).toEqual([12, height]);
   expect(rail.texture).toBe(btbTexture("drawer_bg"));
   expect(graph.offset).toEqual([Number(rail.offset![0]) + 12, rail.offset![1]]);
-  expect(footer.offset).toEqual([graph.offset![0], Number(graph.offset![1]) + height]);
-  expect(footer.size![0]).toBe(graph.size![0]);
+  expect(footer.offset).toEqual([7, Number(graph.offset![1]) + height]);
+  expect(footer.size![0]).toBe(Number(graph.size![0]) + 12);
+  expect(footer.controls!.map(group => Object.values(group)[0].size![0])).toEqual(Array(4).fill("25%"));
   expect(drawer.offset).toEqual(graph.offset);
   expect(drawer.size![1]).toBe(height);
   expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
