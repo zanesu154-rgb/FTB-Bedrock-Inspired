@@ -1,3 +1,4 @@
+import { loadPackReleaseIcons } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
@@ -827,6 +828,14 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const release = useMemo(() => loadPackReleaseIcons(state.config), [state.config]);
+  const [art, setArt] = useState<Awaited<typeof release>>();
+  useEffect(() => {
+    let canceled = false;
+    setArt(undefined);
+    void release.then(result => { if (!canceled) setArt(result); });
+    return () => { canceled = true; };
+  }, [release]);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
   const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
@@ -834,13 +843,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, setMessage, setBusy); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
+      {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
+        {art.unavailable && <><br />{uiText(art.icons.size ? "部分立体图标不可用，使用平面贴图" : "立体图标不可用，使用平面贴图")}</>}</p>}
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("超限页面：")}</p>
@@ -991,7 +1002,11 @@ function useIssues(): Issue[] {
     [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
+function iconPackSummary(count: number, bytes: number) {
+  return uiText("立体图标 {count} 张，共 {bytes} 字节").replace("{count}", String(count)).replace("{bytes}", String(bytes));
+}
+
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1001,7 +1016,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
   setBusy(true);
   try {
     const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number] };
-    const [template, uploads] = await Promise.all([loadTemplate(), state.readUploads()]);
+    const [template, uploads, art] = await Promise.all([loadTemplate(), state.readUploads(), release]);
     const result = await buildPack({
       config: state.config,
       lang: state.lang,
@@ -1010,6 +1025,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
       uploads,
+      releaseIcons: art.icons,
       loadFrame: fetchAsset,
       confirmOverLimit,
       grantStarterBook,
@@ -1022,7 +1038,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     }
     downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
     const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
-    setMessage(`导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
+    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

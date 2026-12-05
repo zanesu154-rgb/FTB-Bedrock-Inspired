@@ -1,3 +1,4 @@
+import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
@@ -31,6 +32,7 @@ export type PackInput = {
   skin: SkinView;
   template: Map<string, Uint8Array>;
   loadFrame?: (path: string) => Promise<Uint8Array>;
+  releaseIcons?: ReadonlyMap<string, Uint8Array>;
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
   grantStarterBook?: boolean;
@@ -38,11 +40,11 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
-  const { files, ignoredWarnings, overLimit, uiStats } = await buildPackFiles(input);
-  return { bytes: await zipBytes(files), ignoredWarnings, overLimit, uiStats };
+  const { files, ignoredWarnings, overLimit, uiStats, iconStats } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), ignoredWarnings, overLimit, uiStats, iconStats };
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
@@ -108,7 +110,18 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       }
     });
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart);
+  const releaseTextures = new Map<string, string>();
+  const iconStats = { count: 0, bytes: 0 };
+  for (const id of usedVanillaIcons(input.config)) {
+    const bytes = input.releaseIcons?.get(id);
+    if (!bytes || !isReleasePng(bytes)) continue;
+    const texture = releaseIconTexture(id);
+    put(`Quests_RP/${texture}.png`, bytes);
+    releaseTextures.set(id, texture);
+    iconStats.count++;
+    iconStats.bytes += bytes.byteLength;
+  }
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
@@ -194,7 +207,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { files, built, uiStats, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, uiStats, iconStats, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {

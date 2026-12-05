@@ -1,4 +1,3 @@
-import oakLog from "../editor/oak-log.png";
 import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
 
@@ -130,9 +129,11 @@ const VANILLA_WEB_TEXTURES = new Set([
   "textures/blocks/obsidian",
 ]);
 
+const bundledVanillaArt = import.meta.glob<string>("../editor/resource-art/**/*.png", { eager: true, query: "?url", import: "default" });
+
 export function vanillaTextureUrl(texture: string): string | undefined {
-  if (texture === "textures/blocks/log_oak") return oakLog;
-  return VANILLA_WEB_TEXTURES.has(texture) ? publicUrl(`skin/vanilla/${texture.split("/").at(-1)}.png`) : undefined;
+  if (VANILLA_WEB_TEXTURES.has(texture)) return publicUrl(`skin/vanilla/${texture.split("/").at(-1)}.png`);
+  return texture.startsWith("textures/") ? bundledVanillaArt[`../editor/resource-art/${texture.slice("textures/".length)}.png`] : undefined;
 }
 
 const FILE_SET = new Set(ADRIFT_ITEM_FILES);

@@ -131,7 +131,7 @@ function button(text: string, slot: number, x: number, y: number, width: number,
 }
 const states = ["locked", "active", "claimable", "complete"];
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const screen = gate(detailMarker(id), 0, {
@@ -166,7 +166,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const x = iconX(259, i, quest.rewards.length);
             const y = 65;
             const slot = d + 11 + i;
-            const texture = reward.type === "item" ? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
+            const texture = reward.type === "item" ? releaseTextures?.get(reward.itemId) ?? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
             return [
               { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {

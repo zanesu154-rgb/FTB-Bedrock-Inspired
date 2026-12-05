@@ -1,3 +1,4 @@
+import { loadPackReleaseIcons } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
@@ -96,10 +97,10 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 
 async function generatePreview({ config, lang, itemNames, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-  const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
+  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config)]);
   const result = await buildPackFiles({
     config, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-    template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
+    template, uploads, releaseIcons: release.icons, loadFrame: fetchAsset, confirmOverLimit: true,
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
