@@ -760,6 +760,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
   const [name, setName] = useState(state.identity?.name ?? "Graph Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
+  const [grantStarterBook, setGrantStarterBook] = useState(true);
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -770,11 +771,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, setMessage, setBusy); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
+      <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
+        onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("超限页面：")}</p>
@@ -925,7 +928,7 @@ function useIssues(): Issue[] {
     [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -946,6 +949,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       uploads,
       loadFrame: fetchAsset,
       confirmOverLimit,
+      grantStarterBook,
       progressModeLocked: state.progressModeLocked,
       lockedModes: state.lockedModes,
     });
