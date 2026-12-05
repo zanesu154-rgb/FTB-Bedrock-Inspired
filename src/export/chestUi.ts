@@ -42,10 +42,13 @@ export function btbFullscreen() {
   return { btb_fullscreen: { ...image(btbTexture("fullscreen_bg"), [0, 0], FULL_SCREEN), alpha: 0.8, keep_ratio: false } };
 }
 
-function drawerToggle(): Record<string, UiControl> {
-  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [12, 24]);
+const DRAWER_RAIL_WIDTH = 12;
+const FOOTER_HEIGHT = 21;
+
+function drawerToggle(railHeight: number): Record<string, UiControl> {
+  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
   return { btb_drawer_toggle: {
-    ...box([2, 2], [12, 24], 32), type: "toggle", toggle_name: "btb_drawer",
+    ...box([9, CANVAS_Y + (railHeight - 16) / 2], [8, 16], 32), type: "toggle", toggle_name: "btb_drawer",
     focus_identifier: "btb_drawer_toggle", focus_magnet_enabled: true,
     toggle_default_state: false, focus_enabled: true, consume_hover_events: true,
     checked_control: "checked", unchecked_control: "unchecked",
@@ -152,10 +155,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
   const minimal = skin === "btb";
-  const frame = minimal ? { width: book.width + 14, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
+  const frame = minimal ? { width: book.width + 14 + DRAWER_RAIL_WIDTH, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
   const inset = pageInset(book, page);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
-  const canvasX = minimal ? 7 : sidebarWidth + 7;
+  const canvasX = 7 + (minimal ? DRAWER_RAIL_WIDTH : sidebarWidth);
   const sidebarContent: UiControl = {
     ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
     controls: [
@@ -165,7 +168,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     ],
   };
   const footerControl: UiControl = {
-    ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3), type: "panel",
+    ...box([canvasX, CANVAS_Y + book.height], [book.width, FOOTER_HEIGHT], 3), type: "panel",
     controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
       [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
   };
@@ -180,8 +183,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
       { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
       ...(minimal ? [
+        { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height + FOOTER_HEIGHT], 30), keep_ratio: false } },
         { btb_drawer: {
-          ...box([0, CANVAS_Y], [sidebarWidth, "100% - 31px"], 31), type: "panel",
+          ...box([canvasX, CANVAS_Y], [Math.min(sidebarWidth, book.width), book.height], 31), type: "panel", clips_children: true,
           bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
           controls: [{ drawer_slide: {
             ...box([0, 0], FULL_SCREEN), type: "panel", offset: "@chest.btb_drawer_slide", disable_anim_fast_forward: true,
@@ -190,7 +194,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
               { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
             ],
           } }],
-        } }, drawerToggle(),
+        } }, drawerToggle(book.height + FOOTER_HEIGHT),
       ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),

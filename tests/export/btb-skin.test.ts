@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseConfig } from "../../src/schema/quest";
 import { expect, it } from "vitest";
 import { BTB_CHECK, BTB_ERROR, BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../../src/skin/btb";
 import { skinView } from "../../src/skin/vanilla-icons";
@@ -5,11 +7,12 @@ import { buildPackFiles } from "../../src/export/mcaddon";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import type { UiControl } from "../../src/export/jsonUi";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { loadPublicFrame, loadTemplate } from "../helpers";
 
 it("exports the full-screen BTB skin with a client-side drawer and nine-slice defaults", async () => {
-  const { files } = await buildPackFiles({
-    config: loadSampleConfig(), lang: context().lang, skin: skinView("btb"),
+  const backup = JSON.parse(readFileSync("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
+  const { files, built } = await buildPackFiles({
+    config: parseConfig(backup.config), lang: backup.lang, skin: skinView("btb"),
     template: loadTemplate(), identity: newIdentity(),
     loadFrame: path => path.startsWith("skin/btb/") && path.endsWith(".json")
       ? Promise.reject(Error("metadata unavailable")) : loadPublicFrame(path),
@@ -20,7 +23,8 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   const root: UiControl = document.tzgq_quest_book.controls![0].tzgq_data;
   expect(root.size).toEqual(["100%", "100%"]);
   expect(document.tzgq_quest_book.size).toEqual(["100%", "100%"]);
-  const page = root.controls!.find(group => Object.keys(group)[0].startsWith("tzgq_page_"))!;
+  const trail = built.pages.find(page => page.campaignId === "trail")!;
+  const page = root.controls!.find(group => group[`tzgq_page_${trail.layoutId}`])!;
   const controls = Object.values(page)[0].controls!;
   const find = (name: string): UiControl => controls.find(group => group[name])![name];
   const toggle = find("btb_drawer_toggle");
@@ -31,7 +35,21 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
     source_control_name: "btb_drawer_toggle", source_property_name: "#toggle_state", target_property_name: "#visible",
   }));
   expect(find("btb_drawer").controls![0].drawer_slide.offset).toBe("@chest.btb_drawer_slide");
-  expect(find("graph").size).toBeDefined();
+  const graph = find("graph");
+  const footer = find("footer");
+  const drawer = find("btb_drawer");
+  const rail = find("btb_drawer_rail");
+  const height = Number(graph.size![1]);
+  expect(rail.size).toEqual([12, height + Number(footer.size![1])]);
+  expect(rail.texture).toBe(btbTexture("drawer_bg"));
+  expect(graph.offset).toEqual([Number(rail.offset![0]) + 12, rail.offset![1]]);
+  expect(footer.offset).toEqual([graph.offset![0], Number(graph.offset![1]) + height]);
+  expect(footer.size![0]).toBe(graph.size![0]);
+  expect(drawer.offset).toEqual(graph.offset);
+  expect(drawer.size![1]).toBe(height);
+  expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
+  expect(toggle.size).toEqual([8, 16]);
+  expect(toggle.offset).toEqual([Number(rail.offset![0]) + 2, Number(rail.offset![1]) + (Number(rail.size![1]) - 16) / 2]);
   expect(JSON.stringify(packed)).toContain(BTB_CHECK);
   expect(JSON.stringify(packed)).toContain(BTB_ERROR);
   for (const part of BTB_PARTS) {
