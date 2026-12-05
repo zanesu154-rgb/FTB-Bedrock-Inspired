@@ -1,3 +1,4 @@
+import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { controlRect } from "../editor/uiLayout";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
 import { VANILLA_ICONS, LOGICAL_VANILLA } from "../skin/vanilla-icons";
@@ -12,7 +13,7 @@ const VANILLA_CONTROLS = new Set([
   "common_dialogs.standard_title_label", "server_form.long_form_panel",
 ]);
 const TYPES = new Set(["panel", "collection_panel", "label", "image", "button"]);
-const VANILLA_TEXTURES = new Set([...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
+const VANILLA_TEXTURES = new Set([...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 
 export type LayoutIndex = Record<string, Record<string, Record<string, { token: string; actions: unknown[]; edges: unknown[]; detailStart?: number; details?: Record<string, string> }>>>;
 

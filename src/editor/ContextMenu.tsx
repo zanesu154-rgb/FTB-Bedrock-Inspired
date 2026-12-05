@@ -96,5 +96,5 @@ export function ContextMenu() {
         if (item.children) setChild(item);
         else { if (!child || item !== items[0]) close(); item.run?.(); }
       }}>{item.label}{item.children && <span aria-hidden="true">›</span>}</button>)}
-  </div>, document.body);
+  </div>, [...document.querySelectorAll("dialog.modal-root[open]")].at(-1) ?? document.body);
 }

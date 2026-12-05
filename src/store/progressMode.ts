@@ -21,7 +21,7 @@ export type ModeState = {
   identity: ExportIdentity | null;
 };
 
-export function newIdentity(name = "Graph Quests"): ExportIdentity {
+export function newIdentity(name = "BTB Quests"): ExportIdentity {
   return {
     name,
     version: [1, 0, 0],
@@ -59,7 +59,7 @@ export function trySetProgressMode(state: ModeState, campaignId: string, mode: P
 export function duplicateProject<T extends ModeState>(state: T): T {
   return {
     ...structuredClone(state),
-    identity: newIdentity(state.identity?.name ?? "Graph Quests"),
+    identity: newIdentity(state.identity?.name ?? "BTB Quests"),
     progressModeLocked: false,
     lockedModes: {},
   };

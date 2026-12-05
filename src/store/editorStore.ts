@@ -38,6 +38,11 @@ type HistoryEntry = SessionRow["history"][number];
 export type Selection = { kind: "quest"; id: string } | { kind: "edge"; index: number } | { kind: "quests"; ids: string[] } | { kind: "campaign" | "chapter" | "page" } | null;
 type Clipboard = { nodes: Quest[]; edges: Edge[]; lang: LangPack };
 
+export type DragPreview = { pointer: Point } & (
+  { kind: "nodes"; positions: Record<string, Point>; delta: Point } |
+  { kind: "waypoint"; edge: number; index: number; point: Point }
+);
+
 type EditorState = {
   ready: boolean;
   guide: boolean;
@@ -107,6 +112,9 @@ type EditorState = {
   resetView: () => void;
   select: (selection: Selection) => void;
   openPage: (campaignId: string, chapterId: string, pageId: string) => void;
+  dragPreview: DragPreview | null;
+  setDragPreview: (preview: DragPreview | null) => void;
+  finishDrag: () => void;
   moveQuest: (id: string, x: number, y: number) => boolean;
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
@@ -527,6 +535,36 @@ export const useEditor = create<EditorState>((set, get) => {
       const changed = current.campaignId !== campaignId || current.chapterId !== chapterId || current.pageId !== pageId;
       set({ campaignId, chapterId, pageId, selection: null, placementMessage: "", ...(changed ? resetCamera : {}) });
       void persistSession(get());
+    },
+    dragPreview: null,
+    setDragPreview(dragPreview) { set({ dragPreview }); },
+    finishDrag() {
+      const state = get();
+      const draft = state.dragPreview;
+      if (!draft) return;
+      set({ dragPreview: null });
+      if (draft.kind === "waypoint") {
+        state.setWaypoint(draft.edge, draft.index, draft.point.x, draft.point.y);
+        return;
+      }
+      const { config, campaignId, chapterId, pageId } = state;
+      const page = currentPage(config, campaignId, chapterId, pageId);
+      if (!page || (!draft.delta.x && !draft.delta.y)) return;
+      const quests = pageQuests(state);
+      const moving = quests.filter(quest => Object.hasOwn(draft.positions, quest.id))
+        .map(quest => ({ ...quest, ...draft.positions[quest.id] }));
+      if (!moving.length) return;
+      const outside = moving.find(quest => !inPageSafeArea(quest, page));
+      const fit = outside ? placementInBook(state, page, outside) : undefined;
+      const offset = outside && fit ? { x: fit.x - outside.x, y: fit.y - outside.y } : { x: 0, y: 0 };
+      const translate = (point: Point) => ({ x: point.x + offset.x, y: point.y + offset.y });
+      const next = moving.map(quest => ({ ...quest, ...translate(quest) }));
+      const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id))
+        .map(quest => ({ ...quest, ...translate(quest) }));
+      const nextPage = currentPage(fit?.config ?? config, campaignId, chapterId, pageId)!;
+      if (!canPlace(next, occupied, nextPage)) { state.notifyPlacement(); return; }
+      const byId = new Map(next.map(quest => [quest.id, quest]));
+      commit(mapQuests(fit?.config ?? config, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();

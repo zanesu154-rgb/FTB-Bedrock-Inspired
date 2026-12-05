@@ -27,9 +27,11 @@ try {
     }
     await mobile.setViewportSize({ width: 390, height: 844 });
     const node = mobile.locator('[data-quest="ready"]');
-    const screenNode = await node.boundingBox();
-    const frame = await book.boundingBox();
-    assert(screenNode && frame && screenNode.y >= frame.y && screenNode.y + screenNode.height <= frame.y + frame.height);
+    await mobile.waitForFunction(() => {
+      const task = document.querySelector('[data-quest="ready"]')?.getBoundingClientRect();
+      const frame = document.querySelector(".package-shell")?.getBoundingClientRect();
+      return task && frame && task.width > 0 && task.y >= frame.y && task.bottom <= frame.bottom;
+    });
     const worldPosition = await node.getAttribute("transform");
 
     await mobile.getByRole("button", { name: "项目 / 章节" }).tap();
@@ -115,7 +117,7 @@ try {
       releaseTemplate();
     }
     const downloaded = await downloadEvent;
-    assert.equal(downloaded.suggestedFilename(), "Graph Quests.mcaddon");
+    assert.equal(downloaded.suggestedFilename(), "BTB Quests.mcaddon");
     const pack = await JSZip.loadAsync(await readFile(await downloaded.path()));
     assert(pack.file("Quests_BP/manifest.json") && pack.file("Quests_RP/manifest.json"));
     await dialog.getByText(/chest_screen.json 共 .*详情/).waitFor();
@@ -141,6 +143,7 @@ try {
     }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
     await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
+    assert.equal(await desktop.title(), "BTB Quest Editor");
     await desktop.getByRole("button", { name: "Site language" }).click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     await desktop.locator(".package-shell").waitFor();
@@ -477,16 +480,19 @@ try {
     await desktop.getByText("文件", { exact: true }).click();
     await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
-    const rewardPicker = desktop.locator(".inspector-quest .item-picker").first();
-    await rewardPicker.getByLabel("物品").fill("Trial Token");
-    await rewardPicker.getByRole("button", { name: "Trial Token", exact: true }).click();
-    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
-    assert.equal(await rewardPicker.locator("code").textContent(), "demo:token");
+    const rewardCard = desktop.locator('.inspector-quest [data-entry-key^="rewards/"]').first();
+    const rewardPicker = rewardCard.locator(".resource-trigger");
+    await rewardPicker.click();
+    const resourceDialog = desktop.getByRole("dialog", { name: /选择资源/ });
+    await resourceDialog.getByRole("textbox").fill("Trial Token");
+    await resourceDialog.getByRole("button", { name: /demo:token/ }).click();
+    await resourceDialog.getByRole("button", { name: "确认" }).click();
+    assert.match(await rewardPicker.textContent(), /Trial Token|试炼令/);
     await desktop.locator(".save-status").filter({ hasText: "已保存到本浏览器" }).waitFor();
     await desktop.reload();
     await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
-    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
+    assert.match(await rewardPicker.textContent(), /Trial Token|试炼令/);
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();

@@ -1,3 +1,4 @@
+import { QuestDetailEditor } from "./editor/QuestDetailEditor";
 import { loadPackReleaseIcons } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
@@ -43,7 +44,7 @@ export function App() {
   const ready = useEditor((state) => state.ready);
   const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
-  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; }, [siteLocale]);
+  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; document.title = uiText("BTB 任务编辑器", siteLocale); }, [siteLocale]);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -114,6 +115,12 @@ function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
+  const [editingDetail, setEditingDetail] = useState(false);
+  useEffect(() => {
+    const edit = () => setEditingDetail(true);
+    window.addEventListener("tzgq:edit-detail", edit);
+    return () => window.removeEventListener("tzgq:edit-detail", edit);
+  }, []);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<DetailsTab>("quest");
   const navigatingIssue = useRef(false);
@@ -157,6 +164,7 @@ function Shell() {
   return (
     <div className="shell">
       <ContextMenu />
+      {editingDetail && <QuestDetailEditor onClose={() => setEditingDetail(false)} />}
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
@@ -229,7 +237,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
   return (
     <header className="topbar">
-      <strong className="wordmark">TZGQ</strong>
+      <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
         <summary>{uiText("文件")}</summary>
         <div className="file-menu-items">
@@ -607,6 +615,15 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
+    {state.dragPreview?.kind === "nodes" && <>
+      <output>Δx {state.dragPreview.delta.x}, Δy {state.dragPreview.delta.y}</output>
+      {Object.entries(state.dragPreview.positions).map(([id, point]) => <fieldset key={id} className="multi-tools">
+        <legend>{id}</legend>
+        {(["x", "y"] as const).map(axis => <label className="field" key={axis}>{axis.toUpperCase()}
+          <input readOnly value={point[axis]} />
+        </label>)}
+      </fieldset>)}
+    </>}
     <AppearancePresets />
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
       .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
@@ -620,6 +637,9 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     const edge = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)[selection.index];
     return <div>
     <p className="pack-label">{uiText("连线")}</p>
+    {state.dragPreview?.kind === "waypoint" && state.dragPreview.edge === selection.index &&
+      <div className="multi-tools">{(["x", "y"] as const).map(axis =>
+        <label key={axis} className="field">{axis.toUpperCase()}<input readOnly value={state.dragPreview?.kind === "waypoint" ? state.dragPreview.point[axis] : ""} /></label>)}</div>}
     <label className="field">{uiText("路径类型")}
       <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "tree")} onChange={event => {
         const route = event.target.value;
@@ -672,6 +692,8 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
 }
 
 function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+  const drag = useEditor(state => state.dragPreview);
+  const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
@@ -708,10 +730,10 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </label>}
 
       </details>
-      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${quest.x}, ${quest.y}`} />
+      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${position.x}, ${position.y}`} />
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
-      <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
-      <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      <Field field="x" label="X" value={String(position.x)} onCommit={(value) => onChange({ x: Number(value) })} />
+      <Field field="y" label="Y" value={String(position.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       {quest.conditions.map((entry, index) => <div key={entry.id} className="condition-technical">
         <Field label={uiText("条件 {n} ID").replace("{n}", String(index + 1))} value={entry.id}
           onCommit={id => useEditor.getState().rename("condition", entry.id, id, quest.id)} />
@@ -822,7 +844,7 @@ function IconOptions() {
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
-  const [name, setName] = useState(state.identity?.name ?? "Graph Quests");
+  const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
   const { grantStarterBook, setGrantStarterBook } = state;
   const [confirmOver, setConfirmOver] = useState(false);
