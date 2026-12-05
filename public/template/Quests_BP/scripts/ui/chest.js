@@ -10,7 +10,7 @@ import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { open } from "./index.js";
-import { session, tr, ui } from "./session.js";
+import { ui } from "./session.js";
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -200,6 +200,11 @@ function activateModal(view, action) {
     if (prior) openModal(view, prior);
   }
   if (action.kind === "modal_page") openModal(view, action.id);
+  if (action.kind === "modal_claim_all") {
+    closeModal(view);
+    claimChapter(view);
+    populate(view);
+  }
   if (action.kind === "modal_campaign") {
     const campaign = campaigns.get(action.id);
     if (!campaign || !scopeFor(view.player, campaign)) return openModal(view, "|modal:no_team|", view.modal.tag);
@@ -304,25 +309,24 @@ function activate(view, action) {
     const index = view.chapter.pages.indexOf(view.page) + (action.kind === "next" ? 1 : -1);
     view.page = view.chapter.pages[index] ?? view.page;
   }
-  if (action.kind === "claim_all") return withForms(player, () => session(player, async client => {
-    const accepted = await client.show(ui("claim_all"), ui("batch_prompt"), [
-      { label: ui("confirm"), action: "confirm" }, { label: ui("back"), action: "back" },
-    ]);
-    const liveScope = scopeFor(player, campaign);
-    if (accepted !== "confirm" || liveScope?.id !== scope.id || liveScope?.revision !== scope.revision) return;
-    for (const quest of campaign.quests.filter(entry => entry.chapterId === view.chapter.id)) {
-      const record = recordFor(scope, quest);
-      if (!record.complete) continue;
-      for (const reward of quest.rewards) {
-        if (!Object.hasOwn(record.rewards, reward.id)) {
-          const result = claim(player, campaign, scope, quest, reward);
-          if (result) player.sendMessage(ui(result));
-        }
-      }
-    }
-  }));
+  if (action.kind === "claim_all") return openModal(view, "|modal:claim_all|");
   if (action.kind === "chapter" || action.kind === "prev" || action.kind === "next") {
     populate(view);
+  }
+}
+
+function claimChapter(view) {
+  const { player, campaign, scope, chapter } = view;
+  const live = scopeFor(player, campaign);
+  if (live?.id !== scope.id || live?.revision !== scope.revision) return;
+  for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
+    const record = recordFor(scope, quest);
+    if (!record.complete) continue;
+    for (const reward of quest.rewards) {
+      if (Object.hasOwn(record.rewards, reward.id)) continue;
+      const result = claim(player, campaign, scope, quest, reward);
+      if (result) player.sendMessage(ui(result));
+    }
   }
 }
 

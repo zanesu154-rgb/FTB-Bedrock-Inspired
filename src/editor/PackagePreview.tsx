@@ -275,6 +275,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
         if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
+        if (action?.kind === "modal_claim_all") setModal(null);
         if (action?.kind === "modal_page") setModal(action.id ?? null);
         if (action?.kind === "modal_campaign") {
           const target = config.campaigns.find(entry => entry.id === action.id);
@@ -309,6 +310,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         setDetail(null);
         setClosed(true);
       }
+      else if (action.kind === "claim_all") setModal(modalTag("claim_all"));
       else if (action.kind === "back") setModal(modalTag("campaign"));
       else if (action.kind === "list") state.setDisplay("list");
     };
@@ -494,7 +496,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      style={buttonStyle} disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}
