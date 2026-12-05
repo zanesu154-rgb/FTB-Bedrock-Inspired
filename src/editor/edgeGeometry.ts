@@ -121,3 +121,17 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
     return { segment, fraction: low, point: pointAt(low) };
   }
 }
+
+export function edgeLabelPoint(points: readonly Point[]): Point | undefined {
+  const lengths = points.slice(1).map((point, index) => Math.hypot(point.x - points[index].x, point.y - points[index].y));
+  let middle = lengths.reduce((total, length) => total + length, 0) / 2;
+  for (const [index, length] of lengths.entries()) {
+    if (length && middle <= length) {
+      const start = points[index];
+      const end = points[index + 1];
+      return { x: start.x + (end.x - start.x) * middle / length, y: start.y + (end.y - start.y) * middle / length };
+    }
+    middle -= length;
+  }
+  return points[0];
+}

@@ -1379,3 +1379,13 @@ dialog.modal-root[open] {
 .quest-search-results img { width: 25px; height: 25px; image-rendering: pixelated; }
 .quest-search-results small { display: block; color: var(--muted); }
 .quest-search-results code { margin-left: auto; color: var(--muted); }
+.canvas-id-label {
+  font-size: 7px;
+  fill: #f4f6fa;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #0b1220;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}

@@ -6,7 +6,7 @@ import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
-import { edgePolyline } from "./edgeGeometry";
+import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
@@ -40,6 +40,25 @@ export function GraphCanvas() {
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
+  const [showIds, setShowIds] = useState(false);
+  const [clipboardStatus, setClipboardStatus] = useState("");
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => setShowIds(event.ctrlKey && event.shiftKey && !document.querySelector(".modal-root[open]"));
+    const reset = () => setShowIds(false);
+    window.addEventListener("keydown", keys);
+    window.addEventListener("keyup", keys);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      window.removeEventListener("keyup", keys);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+  useEffect(() => {
+    if (!clipboardStatus) return;
+    const timer = setTimeout(() => setClipboardStatus(""), 2400);
+    return () => clearTimeout(timer);
+  }, [clipboardStatus]);
   useEffect(() => { setLinkFrom(undefined); }, [campaignId, chapterId, pageId]);
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => { if (event.key === "Escape") setLinkFrom(undefined); };
@@ -122,7 +141,14 @@ export function GraphCanvas() {
       openContextMenu(x, y, [
         ...multi ? [] : [
           { label: uiText("编辑"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
-          { label: uiText("复制 ID"), run: () => { void navigator.clipboard.writeText(id).catch(() => {}); } },
+          { label: uiText("复制 ID"), run: async () => {
+            try {
+              await navigator.clipboard.writeText(id);
+              setClipboardStatus(uiText("已复制任务 ID"));
+            } catch {
+              setClipboardStatus(uiText("无法访问系统剪贴板"));
+            }
+          } },
           { label: uiText("添加后继"), run: () => chain(id, "x") },
           { label: uiText("添加分支"), run: () => chain(id, "y") },
           { label: uiText("从这里拉依赖线"), run: () => setLinkFrom(id) },
@@ -307,6 +333,7 @@ export function GraphCanvas() {
             const to = quests.find((quest) => quest.id === edge.to);
             const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
 
+            const labelPoint = showIds ? edgeLabelPoint(points) : undefined;
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
@@ -329,6 +356,7 @@ export function GraphCanvas() {
                     insertWaypoint(index, pointOf(event));
                   }}
                 />
+                {labelPoint && <text className="canvas-id-label" x={labelPoint.x} y={labelPoint.y - 5}>{edge.from} → {edge.to}</text>}
                 {selected && (!edge.route || edge.route === "manual") && waypoints?.map((point, pointIndex) => (
                   <circle
                     key={pointIndex} data-edge-index={index}
@@ -396,6 +424,7 @@ export function GraphCanvas() {
                 }}
               >
                 <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
@@ -415,7 +444,8 @@ export function GraphCanvas() {
             fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>
-      {linkFrom && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
+      {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
+      {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] })} />}
     </div>

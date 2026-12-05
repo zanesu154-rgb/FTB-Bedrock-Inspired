@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "暂时显示任务和连线 ID": "Temporarily show quest and connection IDs",
+  "已复制任务 ID": "Quest ID copied",
+  "无法访问系统剪贴板": "Could not access the system clipboard",
   "查找任务": "Find quests",
   "搜索标题、ID、物品或实体": "Search titles, IDs, items, or entities",
   "粘贴节点（保留内部依赖）": "Paste nodes with internal dependencies",
