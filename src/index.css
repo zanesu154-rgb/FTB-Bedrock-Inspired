@@ -1326,3 +1326,5 @@ dialog.modal-root[open] {
 [data-dependency-highlight] .node-ring { stroke: #ffd169; stroke-width: 2; }
 .quest-actions { padding: 6px 0; }
 .canvas-actionbar { padding-inline: 12px; border-top: 1px solid #293344; }
+.section-summary { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; width: calc(100% - 1.2em); vertical-align: middle; }
+.section-summary-value { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .82em; }

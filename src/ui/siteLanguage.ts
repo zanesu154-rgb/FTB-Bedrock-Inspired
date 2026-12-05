@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "无": "None", "全部完成": "All complete", "任一完成": "Any complete",
+  "{count} 个，{mode}": "{count}, {mode}", "{shape} · {icon}图标": "{shape} · {icon} icon",
+  "{first} 等 {count} 项": "{first} ({count} total)",
   "前置任务": "Prerequisite quests", "搜索标题或 ID": "Search titles or IDs", "其他章": "Other chapter", "其他页": "Other page",
   "移除依赖 {name}": "Remove prerequisite {name}", "没有匹配的任务": "No matching quests",
   "后继": "Successor", "分支": "Branch",

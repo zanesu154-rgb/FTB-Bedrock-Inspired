@@ -7,7 +7,7 @@ import type { ItemNames } from "../mainPack";
 type Locale = keyof LangPack;
 export type SummaryContext = { locale: Locale; itemNames?: ItemNames; lang?: LangPack };
 
-function resourceName(id: string, type: string, { lang, locale, itemNames }: SummaryContext) {
+export function resourceName(id: string, type: string, { lang, locale, itemNames }: SummaryContext) {
   const categories = type === "kill" ? ["entity"] : type === "reach_biome" ? ["biome"] :
     type === "reach_dimension" ? ["dimension"] : ["item", "tile"];
   for (const category of categories) {
@@ -58,4 +58,11 @@ export function rewardSummary(reward: Reward, context: SummaryContext) {
   }
   return uiText(reward.unit === "points" ? "{count} 点经验" : "{count} 级经验", context.locale)
     .replace("{count}", String(reward.amount));
+}
+
+export function listSummary<T>(entries: readonly T[], describe: (entry: T) => string, locale: Locale) {
+  if (!entries.length) return uiText("无", locale);
+  const first = describe(entries[0]);
+  return entries.length === 1 ? first :
+    uiText("{first} 等 {count} 项", locale).replace("{count}", String(entries.length)).replace("{first}", () => first);
 }

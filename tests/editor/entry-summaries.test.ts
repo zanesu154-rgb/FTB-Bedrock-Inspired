@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { conditionSummary, rewardSummary } from "../../src/editor/forms/summaries";
+import { conditionSummary, listSummary, rewardSummary } from "../../src/editor/forms/summaries";
 import type { Condition, Reward } from "../../src/schema/quest";
 
 const conditions: [Condition, string, string][] = [
@@ -25,4 +25,13 @@ it.each(conditions)("summarizes condition %j in both languages", (entry, zh, en)
 it.each(rewards)("summarizes reward %j in both languages", (entry, zh, en) => {
   expect(rewardSummary(entry, { locale: "zh_CN", itemNames })).toBe(zh);
   expect(rewardSummary(entry, { locale: "en_US", itemNames })).toBe(en);
+});
+
+it("summarizes empty, single and multiple entries under collapsed headings", () => {
+  const describe = (entry: string) => entry;
+  expect(listSummary([], describe, "zh_CN")).toBe("无");
+  expect(listSummary([], describe, "en_US")).toBe("None");
+  expect(listSummary(["收集 3 个 火把"], describe, "zh_CN")).toBe("收集 3 个 火把");
+  expect(listSummary(["火把", "钻石"], describe, "zh_CN")).toBe("火把 等 2 项");
+  expect(listSummary(["Torch", "Diamond"], describe, "en_US")).toBe("Torch (2 total)");
 });

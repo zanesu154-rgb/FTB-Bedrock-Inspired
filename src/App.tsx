@@ -1,5 +1,6 @@
+import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
-import { Appearance, IconUpload } from "./editor/forms/Appearance";
+import { Appearance, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
@@ -18,7 +19,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import type { Quest } from "./schema/quest";
+import { questDepMode, questShape, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
@@ -581,7 +582,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("任务系列")}</p>
     <Field hint={uiText("显示在章节列表的分组标题。")} label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.editLocale, campaign.titleKey, value)} />
-    {advanced && <details><summary>{uiText("技术")}</summary><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
+    {advanced && <details><SectionSummary label="技术" value={campaign.id} /><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
     <label className="field">{uiText("进度模式")}
       <select aria-label={uiText("进度模式")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
         <option value="solo">{uiText("单人")}</option><option value="team">{uiText("队伍")}</option>
@@ -595,7 +596,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   return <>
     <p className="pack-label">{uiText("页面")}</p>
-    {advanced && <details><summary>{uiText("技术")}</summary><Field label={uiText("页面 ID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
+    {advanced && <details><SectionSummary label="技术" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("页面 ID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
     <Field hint={uiText("页面横向可摆放节点的范围。")} label={uiText("宽度")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("页面纵向可摆放节点的范围。")} label={uiText("高度")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />
     <div className="multi-tools">
@@ -611,16 +612,26 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
+  const siteLocale = useEditor(state => state.siteLocale);
+  const itemNames = useEditor(state => state.itemNames);
+  const summaryContext = { locale: siteLocale, lang, itemNames };
+  const title = localized(lang, locale, quest.titleKey);
+  const icon = resourceName(quest.icon, "item", summaryContext);
+  const appearance = uiText("{shape} · {icon}图标").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
+  const mode = uiText(questDepMode(quest) === "all" ? "全部完成" : "任一完成");
+  const dependency = quest.deps.length
+    ? uiText("{count} 个，{mode}").replace("{count}", String(quest.deps.length)).replace("{mode}", () => mode)
+    : uiText("无");
   return (
     <div className="space-y-2">
-      <details open><summary>{uiText("内容")}</summary>
+      <details open><SectionSummary label="内容" value={title || uiText("无")} />
       <Field hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={(value) => setLang(locale, quest.titleKey, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       </details>
-      <details><summary>{uiText("依赖")}</summary><Dependencies quest={quest} onChange={onChange} /></details>
-      <details><summary>{uiText("条件")}</summary><Conditions quest={quest} onChange={onChange} /></details>
-      <details><summary>{uiText("奖励")}</summary><Rewards quest={quest} onChange={onChange} /></details>
-      <details><summary>{uiText("外观")}</summary>
+      <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
         <input type="number" min={16} max={96} step={1} key={quest.frameSize ?? 34} defaultValue={quest.frameSize ?? 34}
@@ -633,7 +644,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </label>}
 
       </details>
-      {advanced && <details><summary>{uiText("技术")}</summary>
+      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${quest.x}, ${quest.y}`} />
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
       <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
       <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
@@ -650,6 +661,12 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </div>
     </div>
   );
+}
+
+function SectionSummary({ label, value }: { label: string; value: string }) {
+  return <summary><span className="section-summary">
+    <span>{uiText(label)}</span><span className="section-summary-value" title={value}>{value}</span>
+  </span></summary>;
 }
 
 function QuestChainButtons({ id }: { id?: string }) {

@@ -309,6 +309,20 @@ try {
     });
     await desktop.getByLabel("差异高亮").check();
     await desktop.locator(".screenshot-overlay").waitFor();
+    // Reload after IndexedDB has committed the setting, rather than after the UI's optimistic update.
+    await desktop.waitForFunction(() => new Promise(resolve => {
+      const open = indexedDB.open("tzgq");
+      open.onerror = () => resolve(false);
+      open.onsuccess = () => {
+        const connection = open.result;
+        const tx = connection.transaction("comparisons", "readonly");
+        const request = tx.objectStore("comparisons").getAll();
+        tx.oncomplete = () => {
+          connection.close();
+          resolve(request.result.some(row => row.difference === true && row.screenshot));
+        };
+      };
+    }));
     await desktop.reload();
     await desktop.locator(".screenshot-overlay").waitFor();
     assert.equal(await desktop.getByLabel("差异高亮").isChecked(), true);

@@ -8,7 +8,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1600 } });
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.locator('[data-quest="supplies"] svg').click();
     const form = page.locator(".inspector-quest");
@@ -17,9 +17,11 @@ try {
       await form.locator("summary").filter({ hasText: new RegExp(`^${label}`) }).click();
     }
     await page.evaluate(() => document.fonts.ready);
+    await page.locator(".prop").evaluate(panel => { panel.scrollTop = 0; });
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], animations: "disabled" });
     if (process.env.BASELINE !== "1") {
       assert(await form.locator(".entry-card").count() >= 2);
+      assert.match(await form.locator("summary").filter({ hasText: /^条件/ }).locator(".section-summary-value").textContent(), /提交/);
       const square = form.getByRole("button", { name: "方形" });
       await square.click();
       assert.equal(await square.getAttribute("aria-pressed"), "true");
