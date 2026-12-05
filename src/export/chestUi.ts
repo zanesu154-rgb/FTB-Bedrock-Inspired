@@ -249,7 +249,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
+          { canvas_shade: {
+            ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [0, 0], FULL_SCREEN),
+            ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
+          } },
           { page_layer: {
             ...box([inset.x, inset.y], [page.width, page.height], 1),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,

@@ -7,9 +7,9 @@ export const BTB_TEXTURES = {
   btn_default: 3,
   btn_hover: 3,
   btn_pressed: 3,
-  drawer_toggle_open: null,
-  drawer_toggle_close: null,
-} satisfies Record<string, TextureMetadata["nineslice_size"] | null>;
+  drawer_toggle_open: 0,
+  drawer_toggle_close: 0,
+} satisfies Record<string, TextureMetadata["nineslice_size"]>;
 
 export type BtbPart = keyof typeof BTB_TEXTURES;
 export const BTB_PARTS = Object.keys(BTB_TEXTURES) as BtbPart[];
@@ -19,7 +19,7 @@ export const BTB_CLOSE = "textures/ui/close_button_default_light";
 export const BTB_CHECK = "textures/ui/realms_slot_check";
 export const BTB_ERROR = "textures/ui/realms_red_x";
 
-export function btbMetadata(part: BtbPart): TextureMetadata | undefined {
-  const slice = BTB_TEXTURES[part];
-  return slice === null ? undefined : { base_size: [16, 16], nineslice_size: slice };
+export function btbMetadata(part: BtbPart): TextureMetadata {
+  const base_size = part.startsWith("drawer_toggle") ? [8, 16] as const : [16, 16] as const;
+  return { base_size, nineslice_size: BTB_TEXTURES[part] };
 }

@@ -48,6 +48,8 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   }
   const graph = find("graph");
   const footer = find("footer");
+  expect(graph.controls![0].canvas_shade.texture).toBe(btbTexture("panel_bg"));
+  expect(find("shell").texture).toBe(btbTexture("panel_bg"));
   const drawer = drawerControl("btb_drawer");
   const rail = drawerControl("btb_drawer_rail");
   const height = Number(graph.size![1]);
@@ -91,8 +93,10 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   for (const part of BTB_PARTS) {
     const stem = `Quests_RP/${btbTexture(part)}`;
     expect(files.get(`${stem}.png`)).toEqual(await loadPublicFrame(`${btbFile(part)}.png`));
-    if (btbMetadata(part)) expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
+    expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
+    expect(JSON.stringify(packed)).toContain(`"${btbTexture(part)}"`);
   }
+  expect(json(`Quests_RP/${btbTexture("drawer_bg")}.json`)).toEqual({ base_size: [16, 16], nineslice_size: [0, 2, 2, 2] });
 });
 
 it("resolves every sidebar caption in both languages of the Trail backup export", async () => {
@@ -102,6 +106,12 @@ it("resolves every sidebar caption in both languages of the Trail backup export"
     template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame,
   });
   const decode = (path: string) => new TextDecoder().decode(files.get(path));
+  for (const part of BTB_PARTS) {
+    const asset = `Quests_RP/${btbTexture(part)}.json`;
+    const authored = await loadPublicFrame(`${btbFile(part)}.json`);
+    expect(files.get(asset)).toEqual(authored);
+    expect(JSON.parse(decode(asset))).toEqual(btbMetadata(part));
+  }
   const keys = new Set(decode("Quests_RP/ui/chest_screen.json").match(/tzgq\.campaign\.[\w.]+\.sidebar_(?:chapter|campaign)_[01]/g));
   expect(keys.size).toBeGreaterThan(0);
   const text = (locale: string) => parseLang(decode(`Quests_RP/texts/${locale}.lang`));
