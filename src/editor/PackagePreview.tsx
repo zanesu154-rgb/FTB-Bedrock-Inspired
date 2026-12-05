@@ -1,4 +1,4 @@
-import { modalButtons, modalTag } from "../export/bookModals";
+import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -105,7 +105,7 @@ async function generatePreview({ config, lang, itemNames, skinId, iconUrls, read
   const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
     .filter(([name]) => name.startsWith("tzgq_page_"))
     .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
-      ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
+      ...entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_")),
     ] }]));
   const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
     url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
@@ -154,7 +154,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [detail, setDetail] = useState<string | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
-  useEffect(() => { if (editing) setModal(null); }, [editing]);
+  const [detailReturn, setDetailReturn] = useState<string | null>(null);
+  useEffect(() => {
+    setModal(null);
+    setModalReturn(null);
+    setDetailReturn(null);
+  }, [editing, state.campaignId, state.chapterId, state.pageId]);
   const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
@@ -196,7 +201,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   } : undefined;
   const page = editPage ?? artifact?.built.pages.find((entry) =>
     entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
-  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
+  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
@@ -231,7 +236,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       slots.push({ index: page.actions.length + index, label: "",
         texture: `textures/tzgq/${edge.texture}_${edgeVisual(state.preview, from.deps, to.deps) ?? LOCKED}` });
     }
-    const detailEntry = page.details?.find(({ quest }) => quest.id === (activeDetail && activeDetail.id));
+    const detailEntry = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
+      ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.[0]?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === modal);
@@ -244,7 +251,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     };
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
-      const data = target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
+      const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
+      const data = quest ? `|${nodeVisual(state.preview, quest.deps)}|` :
+        target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label));
     }
     if (detailEntry) {
@@ -275,6 +284,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
         if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
+        if (action?.kind === "modal_quest" && action.id) {
+          setDetailReturn(activeModal.tag);
+          setModal(null);
+          setDetail(action.id);
+        }
         if (action?.kind === "modal_claim_all") setModal(null);
         if (action?.kind === "modal_page") setModal(action.id ?? null);
         if (action?.kind === "modal_campaign") {
@@ -292,7 +306,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         return;
       }
       if (detailEntry) {
-        if (slot.index + 1 === d) setDetail(null);
+        if (slot.index + 1 === d) {
+          setDetail(null);
+          setModal(detailReturn);
+          setDetailReturn(null);
+        }
         return;
       }
       const action = page.actions[slot.index];
@@ -312,7 +330,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       }
       else if (action.kind === "claim_all") setModal(modalTag("claim_all"));
       else if (action.kind === "back") setModal(modalTag("campaign"));
-      else if (action.kind === "list") state.setDisplay("list");
+      else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
     if (isControl(control)) {
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);

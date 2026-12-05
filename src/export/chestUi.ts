@@ -7,7 +7,7 @@ import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { hasTag, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
-import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
+import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
 
 const COLLECTION = "container_items";
@@ -215,7 +215,7 @@ function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<str
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [3, 2], [14, 14], 3) }] : []),
-                { caption: label(caption, [icon ? 21 : 2, 4], [size[0] - (icon ? 45 : 4), 13], !row) },
+                { caption: label(caption, [icon ? 21 : 2, 4], [size[0] - (action.kind === "modal_quest" ? 88 : icon ? 28 : 4), 13], !row) },
                 { press: {
                   ...box([0, 0], size, 5), type: "button", collection_index: slot, bindings: [details],
                   button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
@@ -231,6 +231,20 @@ function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<str
                 ...image("textures/tzgq/chest_panel_shade", [0, 0], size, 4), alpha: 0.55, keep_ratio: false,
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
               } });
+            }
+            if (action.kind === "modal_quest") {
+              for (const state of QUEST_STATES) {
+                const visibility = [hover, bind(hasTag(`|${state}|`), "#visible")];
+                controls.push({ [`status_${state}`]: {
+                  ...label(`tzgq.ui.${state}`, [size[0] - 62, 4], [51, 13], true),
+                  collection_index: slot, bindings: visibility,
+                  color: state === CLAIMABLE ? [1, 0.5, 0.5] : state === COMPLETE ? [0.53, 0.88, 0.55] : [0.85, 0.85, 0.85],
+                } });
+                if (state === CLAIMABLE || state === COMPLETE) controls.push({ [`badge_${state}`]: {
+                  ...image(`textures/tzgq/${state === CLAIMABLE ? PANEL_TEXTURES.alert : PANEL_TEXTURES.complete}`, [size[0] - 13, 3], [10, 10], 4),
+                  collection_index: slot, bindings: visibility,
+                } });
+              }
             }
             return { [`modal_button_${offset}`]: { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls } };
           }),

@@ -22,7 +22,17 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
     icon: [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
     action: { kind: "modal_campaign", id: campaign.id },
   })) ?? [];
-  return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns)];
+  const lists = config?.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter => {
+    const rows = chapter.pages.flatMap(page => campaign.quests
+      .filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)
+      .map(quest => ({ label: quest.titleKey, icon: quest.icon, action: { kind: "modal_quest", id: quest.id } })));
+    return paginateModal(listName(campaign.id, chapter.id), chapter.titleKey, rows);
+  })) ?? [];
+  return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns), ...lists];
+}
+
+export function listName(campaignId: string, chapterId: string) {
+  return `list:${campaignId}:${chapterId}`;
 }
 
 export function paginateModal(name: string, title: string, rows: ModalButton[]): BookModal[] {

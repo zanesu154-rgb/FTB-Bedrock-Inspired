@@ -161,6 +161,10 @@ function openModal(view, tag, returnTo) {
     ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
   ];
   for (const entry of entries) {
+    if (entry.action.kind === "modal_quest") {
+      const quest = view.campaign.questsById.get(entry.action.id);
+      if (quest) entry.text = `|${stateFor(view.scope, view.campaign, quest)}|`;
+    }
     if (entry.action.kind !== "modal_campaign") continue;
     const campaign = campaigns.get(entry.action.id);
     entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
@@ -200,6 +204,13 @@ function activateModal(view, action) {
     if (prior) openModal(view, prior);
   }
   if (action.kind === "modal_page") openModal(view, action.id);
+  if (action.kind === "modal_quest") {
+    const live = scopeFor(view.player, view.campaign);
+    if (live?.id !== view.scope.id || live?.revision !== view.scope.revision) return;
+    const origin = view.modal.tag;
+    closeModal(view);
+    showQuest(view, action.id, origin);
+  }
   if (action.kind === "modal_claim_all") {
     closeModal(view);
     claimChapter(view);
@@ -260,7 +271,12 @@ function pollDetail(view) {
     detail.pending = undefined;
   } else if (clicked >= 0) {
     const action = detail.slots[clicked].action;
-    if (action.kind === "back") return resetDetail(view, populate);
+    if (action.kind === "back") {
+      const origin = detail.returnModal;
+      resetDetail(view, populate);
+      if (origin) openModal(view, origin);
+      return;
+    }
     const { pending, execute } = detailAction(action, detail.pending, record.revision);
     detail.pending = pending;
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest);
@@ -286,17 +302,8 @@ function activate(view, action) {
     forget(player.id);
     return;
   }
-  if (action.kind === "quest") {
-    const layout = layouts[campaign.id][view.chapter.id][view.page.id];
-    const id = layout.details?.[action.id];
-    const quest = campaign.questsById.get(action.id);
-    if (!id || !quest) return;
-    inspect(player, campaign, scope, false, quest);
-    view.detail = { id, quest, start: layout.detailStart };
-    updateDetail(view);
-    return;
-  }
-  if (action.kind === "list") return withForms(player, () => open(player));
+  if (action.kind === "quest") return showQuest(view, action.id);
+  if (action.kind === "list") return openModal(view, `|modal:list:${campaign.id}:${view.chapter.id}|`);
   if (action.kind === "back") return openModal(view, "|modal:campaign|");
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
@@ -313,6 +320,18 @@ function activate(view, action) {
   if (action.kind === "chapter" || action.kind === "prev" || action.kind === "next") {
     populate(view);
   }
+}
+
+function showQuest(view, questId, returnModal) {
+  const { player, campaign, scope } = view;
+  const quest = campaign.questsById.get(questId);
+  if (!quest || quest.chapterId !== view.chapter.id) return;
+  const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
+  const id = layout.details?.[questId];
+  if (!id) return;
+  inspect(player, campaign, scope, false, quest);
+  view.detail = { id, quest, start: layout.detailStart, returnModal };
+  updateDetail(view);
 }
 
 function claimChapter(view) {

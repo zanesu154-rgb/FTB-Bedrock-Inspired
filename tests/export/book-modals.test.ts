@@ -32,3 +32,19 @@ it("builds campaign choices with static titles and selected and unavailable mark
   expect(ui).toContain("|selected|");
   expect(ui).toContain("|unavailable|");
 });
+
+it("paginates chapter tasks at eight rows and reuses slots and existing artwork", async () => {
+  const { lang, skin } = context();
+  const config = loadSampleConfig();
+  const { files, built } = await buildPackFiles({
+    config, lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const lists = built.modals.filter(modal => modal.tag.startsWith("|modal:list:trail:start"));
+  expect(lists.map(modal => modal.rows.length)).toEqual([8, 8, 8, 2]);
+  const index = built.modals.indexOf(lists[0]);
+  const parsed = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const first = parsed.tzgq_quest_book.controls[0].tzgq_data.controls.find((row: Record<string, unknown>) => row[`tzgq_modal_${index}`]);
+  expect(JSON.stringify(first)).toContain("start_badge_alert");
+  expect(lists[0].footer).toContainEqual(expect.objectContaining({ action: { kind: "modal_page", id: lists[1].tag } }));
+  expect([...files.keys()].some(path => /textures\/tzgq\/modal_/.test(path))).toBe(false);
+});
