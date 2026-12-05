@@ -154,7 +154,10 @@ export function GraphCanvas() {
           if (created) setCreation({ id: created, condition });
         },
       })) },
-      { label: uiText("粘贴"), disabled: !store.clipboard, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
+      { label: uiText("粘贴"), disabled: !store.clipboard, children: [
+        { label: `${uiText("粘贴节点（保留内部依赖）")} · Ctrl/⌘ V`, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
+        { label: `${uiText("粘贴节点（不带依赖）")} · Ctrl/⌘ Shift V`, run: () => { if (!store.pasteNodes(false)) store.notifyPlacement(); } },
+      ] },
     ]);
   };
 

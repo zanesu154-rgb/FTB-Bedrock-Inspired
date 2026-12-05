@@ -73,7 +73,7 @@ type EditorState = {
   resizePage: (width: number, height: number) => void;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
   copyNodes: () => void;
-  pasteNodes: () => boolean;
+  pasteNodes: (withDependencies?: boolean) => boolean;
   arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
   reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string) => void;
   zoom: number;
@@ -266,7 +266,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const edges = currentEdges(state).filter((edge) => ids.includes(edge.from) && ids.includes(edge.to));
       set({ clipboard: structuredClone({ nodes, edges, lang: state.lang }) });
     },
-    pasteNodes() {
+    pasteNodes(withDependencies = true) {
       const state = get();
       const clip = state.clipboard;
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
@@ -292,7 +292,7 @@ export const useEditor = create<EditorState>((set, get) => {
         return {
           ...node, id, chapterId: state.chapterId, pageId: state.pageId,
           titleKey: copyKey(node.titleKey, ""), descriptionKey: copyKey(node.descriptionKey, "_desc"),
-          deps: node.deps.flatMap((dep) => ids.has(dep) ? [ids.get(dep)!] : []),
+          deps: withDependencies ? node.deps.flatMap(dep => ids.has(dep) ? [ids.get(dep)!] : []) : [],
           conditions: node.conditions.map((entry, index) => {
             if (!entry.textKey) return entry;
             if (!isConditionTextKey(entry.textKey)) return { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) };
@@ -307,10 +307,11 @@ export const useEditor = create<EditorState>((set, get) => {
       });
       const dx = points[0].x - clip.nodes[0].x;
       const dy = points[0].y - clip.nodes[0].y;
-      const edges = clip.edges.map((edge) => ({
+      const edges = withDependencies ? clip.edges.map((edge) => ({
+        ...(edge.route ? { route: edge.route } : {}),
         from: ids.get(edge.from)!, to: ids.get(edge.to)!,
         ...(edge.waypoints ? { waypoints: edge.waypoints.map(({ x, y }) => ({ x: x + dx, y: y + dy })) } : {}),
-      }));
+      })) : [];
       const selection: Selection = nodes.length === 1 ? { kind: "quest", id: nodes[0].id } : { kind: "quests", ids: nodes.map(({ id }) => id) };
       commit(appendNodes(state, nodes, edges), lang, { selection });
       return true;
