@@ -10,16 +10,23 @@ export const BOOK_EXTRA_WIDTH = BOOK_SIDEBAR_WIDTH + 15;
 export const BOOK_EXTRA_HEIGHT = 52;
 const SCREEN_PADDING = 16;
 
+export type BookTarget = { kind: "desktop" | "phone" } | { kind: "custom"; width: number; height: number };
+export const DESKTOP_TARGET: BookTarget = { kind: "desktop" };
+export const PHONE_GUI = { width: 427, height: 240 };
+export const PHONE_CANVAS = { width: 360, height: 170 };
+
 export function projectBook(campaigns: readonly {
   chapters: readonly { pages: readonly { width: number; height: number }[] }[];
-}[]) {
+}[], target: BookTarget = DESKTOP_TARGET) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
   const width = Math.max(1, ...pages.map(page => page.width));
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
+  const size = target.kind === "custom" ? { width: target.width, height: target.height } :
+    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(1, minimumHeight, ...pages.map(page => page.height)) };
   return {
-    width,
-    height: Math.max(1, minimumHeight, ...pages.map(page => page.height)),
+    ...size,
+    target,
     chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length)),
   };
 }
@@ -44,6 +51,10 @@ export function canvasOverflows(page: { width: number; height: number }, chapter
   }));
 }
 
-export function pageInset(canvas: { width: number; height: number }, page: { width: number; height: number }) {
-  return { x: Math.floor((canvas.width - page.width) / 2), y: Math.floor((canvas.height - page.height) / 2) };
+export function pageInset(canvas: { width: number; height: number; target?: BookTarget }, page: { width: number; height: number }) {
+  const axis = (available: number, authored: number) => {
+    const center = Math.floor((available - authored) / 2);
+    return canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, center) : center;
+  };
+  return { x: axis(canvas.width, page.width), y: axis(canvas.height, page.height) };
 }

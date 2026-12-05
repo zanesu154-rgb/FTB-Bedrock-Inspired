@@ -8,7 +8,7 @@ import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
-import { projectBook, pageInset } from "../editor/canvasFit";
+import { DESKTOP_TARGET, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
@@ -72,6 +72,8 @@ type EditorState = {
   frozenQuestIds: string[];
   grantStarterBook: boolean;
   edgeWidth: EdgeWidth;
+  bookTarget: BookTarget;
+  setBookTarget: (target: BookTarget) => void;
   setEdgeWidth: (width: EdgeWidth) => void;
   appearancePresets: AppearancePreset[];
   setAppearancePresets: (presets: AppearancePreset[]) => void;
@@ -201,6 +203,8 @@ export const useEditor = create<EditorState>((set, get) => {
     frozenQuestIds: [],
     grantStarterBook: true,
     edgeWidth: 4,
+    bookTarget: DESKTOP_TARGET,
+    setBookTarget(bookTarget) { set({ bookTarget }); scheduleProject(); },
     setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
     appearancePresets: [],
     setAppearancePresets(appearancePresets) {
@@ -425,6 +429,7 @@ export const useEditor = create<EditorState>((set, get) => {
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
         edgeWidth: row.edgeWidth ?? STROKE,
+        bookTarget: row.bookTarget ?? DESKTOP_TARGET,
         appearancePresets: row.appearancePresets ?? [],
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
@@ -483,6 +488,7 @@ export const useEditor = create<EditorState>((set, get) => {
           lockedModes: copied.lockedModes,
           skinId: current.skinId,
           edgeWidth: current.edgeWidth,
+          bookTarget: current.bookTarget,
           skinOverrides: current.skinOverrides,
         });
         await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
@@ -1135,6 +1141,7 @@ async function persistProject(state: EditorState) {
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
     edgeWidth: state.edgeWidth,
+    bookTarget: state.bookTarget,
     appearancePresets: state.appearancePresets,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
@@ -1202,7 +1209,8 @@ function currentPage(config: QuestConfig, campaignId: string, chapterId: string,
 function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, state.bookTarget);
+  if (book.target.kind !== "desktop" && (page.width > book.width || page.height > book.height)) return;
   const offset = pageInset(book, page);
   const x = node.x + offset.x, y = node.y + offset.y;
   if (!inPageSafeArea({ ...node, x, y }, book)) return;

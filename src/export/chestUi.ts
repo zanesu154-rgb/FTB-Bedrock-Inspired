@@ -55,13 +55,13 @@ function drawerVisibility(open: boolean): UiBinding {
   };
 }
 
-function drawerToggles(height: number, width: number): Record<string, UiControl>[] {
-  const y = CANVAS_Y + (height - 16) / 2;
+function drawerToggles(height: number, width: number, inset: number, top: number): Record<string, UiControl>[] {
+  const y = top + (height - 16) / 2;
   return [false, true].map<Record<string, UiControl>>(closes => {
     const name = closes ? DRAWER_CLOSE_CONTROL : DRAWER_OPEN_CONTROL;
     const thumb = image(btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
     const toggle: UiControl = {
-      ...box([closes ? 7 + DRAWER_RAIL_WIDTH + width : 9, y], [8, 16], 32),
+      ...box([closes ? inset + DRAWER_RAIL_WIDTH + width : inset + 2, y], [8, 16], 32),
       type: "toggle", toggle_name: "btb_drawer", radio_toggle_group: true,
       toggle_group_default_selected: 0, toggle_group_forced_index: closes ? 0 : 1,
       toggle_default_state: closes, reset_on_focus_lost: false, focus_identifier: name, focus_magnet_enabled: true,
@@ -78,8 +78,16 @@ function drawerToggles(height: number, width: number): Record<string, UiControl>
   });
 }
 
-function btbFrame(book: ReturnType<typeof projectBook>) {
-  return { width: book.width + 14 + DRAWER_RAIL_WIDTH, height: book.height + BOOK_EXTRA_HEIGHT };
+function btbChromeDimensions(book: ReturnType<typeof projectBook>) {
+  return book.target.kind === "phone"
+    ? { inset: 4, top: 17, bottom: 4, footer: 18 }
+    : { inset: 7, top: CANVAS_Y, bottom: BOOK_EXTRA_HEIGHT - CANVAS_Y - FOOTER_HEIGHT, footer: FOOTER_HEIGHT };
+}
+
+export function btbFrame(book: ReturnType<typeof projectBook>) {
+  const chrome = btbChromeDimensions(book);
+  return { width: book.width + chrome.inset * 2 + DRAWER_RAIL_WIDTH,
+    height: book.height + chrome.top + chrome.footer + chrome.bottom };
 }
 
 function sidebarContent(page: BuiltPage, foreground: (id: string) => string): UiControl {
@@ -96,6 +104,7 @@ function sidebarContent(page: BuiltPage, foreground: (id: string) => string): Ui
 
 export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string): Record<string, UiControl> {
   const frame = btbFrame(book);
+  const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
   return { btb_drawer_chrome: {
     ...box([0, 0], [frame.width, frame.height], 20),
@@ -103,9 +112,9 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
     collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false } },
+      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false } },
       { btb_drawer: {
-        ...box([7 + DRAWER_RAIL_WIDTH, CANVAS_Y], [width, book.height], 31), type: "collection_panel",
+        ...box([inset + DRAWER_RAIL_WIDTH, top], [width, book.height], 31), type: "collection_panel",
         collection_name: COLLECTION, clips_children: true, bindings: [drawerVisibility(true)],
         controls: [
           { drawer_opaque: { ...image(btbTexture("drawer_opaque"), [0, 0], FULL_SCREEN), alpha: 1, keep_ratio: false } },
@@ -126,7 +135,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           } })),
         ],
       } },
-      ...drawerToggles(book.height, width),
+      ...drawerToggles(book.height, width, inset, top),
     ],
   } } satisfies Record<string, UiControl>;
 }
@@ -224,18 +233,40 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const minimal = skin === "btb";
   const frame = minimal ? btbFrame(book) : bookSize(book, book.chapterCount);
   const inset = pageInset(book, page);
-  const canvasX = 7 + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
+  const compact = minimal && book.target.kind === "phone";
+  const chrome = minimal ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
+  const canvasX = chrome.inset + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
   const footerControl: UiControl = {
-    ...box([minimal ? 7 : canvasX, CANVAS_Y + book.height], [book.width + (minimal ? DRAWER_RAIL_WIDTH : 0), FOOTER_HEIGHT], 3), type: "panel",
+    ...box([minimal ? chrome.inset : canvasX, chrome.top + book.height], [book.width + (minimal ? DRAWER_RAIL_WIDTH : 0), chrome.footer], 3), type: "panel",
     controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-      [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, 21]) })),
+      [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, chrome.footer]) })),
   };
-  const closeControl = actionUi(close, page, foreground, [-4, 4]);
+  const closeControl = compact ? actionUi(close, page, foreground, [-3, 1], [15, 15]) : actionUi(close, page, foreground, [-4, 4]);
   if (minimal) {
     btbChrome(footerControl);
     btbChrome(closeControl);
     closeControl.layer = 33;
   }
+  const pageLayer: UiControl = {
+    ...box([inset.x, inset.y], [page.width, page.height], 1),
+    type: "collection_panel", collection_name: COLLECTION, clips_children: true,
+    controls: [
+      ...page.edges.map((edge, index) => {
+        if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
+        const { x, y, width, height } = edge.rect;
+        return { [`edge_${index}`]: {
+          ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [x, y], [width, height], 1),
+          keep_ratio: false, collection_index: page.actions.length + index + 1,
+          bindings: [hover, bind(normalized, "#texture")],
+        } };
+      }),
+      ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
+        [`action_${action.index}`]: actionUi(action, page, foreground, [
+          action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
+        ]),
+      })),
+    ],
+  };
   return {
     ...box([0, 0], [frame.width, frame.height], 2),
     anchor_from: "center", anchor_to: "center",
@@ -244,36 +275,23 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
       ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
-      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
+      { title: { ...label(page.chapterTitleKey, [canvasX, compact ? 2 : 5], [book.width - 14, 14], true),
+        ...(compact ? {
+          "$btb_title_scale|default": 1,
+          variables: [{ requires: "$pocket_edition", $btb_title_scale: 0.8 }],
+          font_scale_factor: "$btb_title_scale",
+        } : {}),
+        color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
       ...(minimal ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
       { graph: {
-        ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
+        ...box([canvasX, chrome.top], [book.width, book.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
           { canvas_shade: {
             ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [0, 0], FULL_SCREEN),
             ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
           } },
-          { page_layer: {
-            ...box([inset.x, inset.y], [page.width, page.height], 1),
-            type: "collection_panel", collection_name: COLLECTION, clips_children: true,
-            controls: [
-              ...page.edges.map((edge, index) => {
-                if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
-                const { x, y, width, height } = edge.rect;
-                return { [`edge_${index}`]: {
-                  ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [x, y], [width, height], 1),
-                  keep_ratio: false, collection_index: page.actions.length + index + 1,
-                  bindings: [hover, bind(normalized, "#texture")],
-                } };
-              }),
-              ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
-                [`action_${action.index}`]: actionUi(action, page, foreground, [
-                  action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
-                ]),
-              })),
-            ],
-          } },
+          compact && page.height > book.height ? { canvas_scroll: verticalCanvasScroll(book, pageLayer) } : { page_layer: pageLayer },
         ],
       } },
       { footer: footerControl },
@@ -282,6 +300,23 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         anchor_from: "top_right", anchor_to: "top_right",
       } },
     ],
+  };
+}
+
+function verticalCanvasScroll(book: ReturnType<typeof projectBook>, pageLayer: UiControl): UiControl {
+  return {
+    ...box([0, 0], [book.width, book.height], 1), type: "scroll_view",
+    scroll_content: "page_layer", scroll_view_port: "graph_port",
+    scroll_speed: 15, touch_mode: "$pocket_edition",
+    always_listen_to_input: true, always_handle_pointer: true,
+    scrollbar_touch_button: "button.scrollbar_touch",
+    bindings: [{ binding_name: "#gesture_control_enabled" }],
+    button_mappings: [{ from_button_id: "button.menu_select", to_button_id: "button.scrollbar_touch",
+      mapping_type: "pressed", button_up_right_of_first_refusal: true }],
+    controls: [{ graph_port: {
+      ...box([0, 0], [book.width, book.height]), type: "collection_panel", collection_name: COLLECTION,
+      clips_children: true, controls: [{ page_layer: pageLayer }],
+    } }],
   };
 }
 

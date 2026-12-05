@@ -5,7 +5,7 @@ import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt
 import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
@@ -17,7 +17,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, SCREEN_PRESETS, projectBook } from "./canvasFit";
+import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -55,7 +55,7 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "itemNames" | "skinId" | "edgeWidth" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads">;
+  "config" | "lang" | "itemNames" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads">;
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -70,7 +70,7 @@ let lastPreview: PreviewEntry | undefined;
 function findPreview(inputs: PreviewInputs) {
   const cached = lastPreview?.inputs;
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
-      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth && cached.iconUrls === inputs.iconUrls &&
+      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth && cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
       cached.readUploads === inputs.readUploads) return lastPreview;
 }
 
@@ -98,11 +98,11 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   return entry;
 }
 
-async function generatePreview({ config, lang, itemNames, skinId, edgeWidth, iconUrls, uploadedIconIds, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   const result = await buildPackFiles({
-    config, lang, itemNames, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
+    config, lang, itemNames, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
@@ -147,7 +147,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const artifact = ready === findPreview(state) ? ready?.artifact : undefined;
   const [error, setError] = useState("");
   const { resolution, guiScale } = simulation;
-  const defaultPreset = SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
+  const defaultPreset = resolution.width === PHONE_GUI.width && resolution.height === PHONE_GUI.height ? "phone" : SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
     ? `${resolution.width}x${resolution.height}` : "custom";
   const [preset, setPreset] = useState(defaultPreset);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -187,7 +187,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     setModalReturn(null);
     setDetailReturn(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
-  const { config, lang, itemNames, skinId, edgeWidth, iconUrls, uploadedIconIds, readUploads, projectId } = state;
+  const { config, lang, itemNames, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
 
   const comparison = useComparison(projectId);
@@ -205,7 +205,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   useEffect(() => {
     if (!loadPack) return;
-    const entry = cachedPreview({ config, lang, itemNames, skinId, edgeWidth, iconUrls, uploadedIconIds, projectId, readUploads });
+    const entry = cachedPreview({ config, lang, itemNames, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -214,12 +214,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, itemNames, skinId, edgeWidth, iconUrls, uploadedIconIds, projectId, readUploads, loadPack]);
+  }, [config, lang, itemNames, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, loadPack]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, bookTarget);
   const liveShell = editing || !artifact;
   const editPage = liveShell && campaign && chapter && authored ? {
     ...pagePlacement(campaign.chapters, chapter, authored, []),
@@ -381,7 +381,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
     if (isControl(control)) {
-      const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
+      const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount, skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined);
       const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
@@ -401,7 +401,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             }}>
             {drawChildren(control, rect, {
               textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
-              drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+              phone: preset === "phone", drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -430,7 +430,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       <label>{uiText("屏幕模拟")} <select aria-label={uiText("屏幕模拟")} value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
-        if (value !== "custom") {
+        if (value === "phone") {
+          setSimulation({ resolution: PHONE_GUI, guiScale: 1 });
+        } else if (value !== "custom") {
           const [width, height] = value.split("x").map(Number);
           setResolution({ width, height });
         }
@@ -440,6 +442,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           <option value="2340x1080">2340×1080 · 19.5:9</option>
           <option value="1440x1080">1440×1080 · 4:3</option>
         </>}
+        <option value="phone">{uiText("手机（GUI 约 427×240）")}</option>
         <option value="custom">{uiText("自定义")}</option>
       </select></label>
       {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
@@ -503,6 +506,7 @@ type Scene = {
   detailOpen: boolean;
   modalOpen: boolean;
   modalStart: number;
+  phone: boolean;
   drawerOpen: boolean;
   toggleDrawer: () => void;
   page: Artifact["built"]["pages"][number];
@@ -609,13 +613,17 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
+  const scrollPort = name === "graph_port" && !scene.editor;
+  const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   return <div key={name} className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
-      overflow: isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8 * Number(control.font_scale_factor ?? 1), lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
+      pointerEvents: scrollPort ? "auto" : undefined,
+      scrollbarWidth: scrollPort ? "none" : undefined,
+      overflow: scrollPort ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}

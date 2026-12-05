@@ -37,6 +37,7 @@ export function GraphCanvas() {
   const addDep = useEditor((state) => state.addDep);
   const insertWaypoint = useEditor(state => state.insertWaypoint);
   const removeWaypoint = useEditor(state => state.removeWaypoint);
+  const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
@@ -128,7 +129,7 @@ export function GraphCanvas() {
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, bookTarget);
   const inset = pageInset(book, page);
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.getBoundingClientRect();
@@ -346,7 +347,7 @@ export function GraphCanvas() {
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} stroke={edgeWidth} />
+                <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}

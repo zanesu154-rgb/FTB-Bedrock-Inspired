@@ -1,12 +1,12 @@
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
-import { projectBook, canvasOverflows } from "../editor/canvasFit";
+import { projectBook, pageInset, canvasOverflows, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
-import { boxesOverlap } from "../editor/geometry";
+import { boxesOverlap, frameSize } from "../editor/geometry";
 import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
@@ -34,6 +34,7 @@ export type SkinView = {
 export type ValidateContext = {
   lang: LangPack;
   itemNames?: ItemNames;
+  bookTarget?: BookTarget;
   skin: SkinView;
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
@@ -62,7 +63,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     push({ severity: "error", code: "id.duplicate", message: `系列 ID 重复：${id}` });
   }
 
-  const book = projectBook(config.campaigns);
+  const book = projectBook(config.campaigns, ctx.bookTarget);
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
   if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
@@ -219,6 +220,25 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        if (book.target.kind !== "desktop") {
+          const inset = pageInset(book, page);
+          const overflow = { left: 0, right: 0, top: 0, bottom: 0 };
+          for (const quest of onPage) {
+            const x = quest.x + inset.x;
+            const y = quest.y + inset.y;
+            const radius = frameSize(quest) / 2;
+            overflow.left = Math.max(overflow.left, radius - x);
+            overflow.right = Math.max(overflow.right, x + radius - book.width);
+            overflow.top = Math.max(overflow.top, radius - y);
+            overflow.bottom = Math.max(overflow.bottom, y + radius - book.height);
+          }
+          const sides = [["左", overflow.left], ["右", overflow.right], ["上", overflow.top], ["下", overflow.bottom]] as const;
+          const outside = sides.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
+          if (outside.length) push({ severity: "warning", code: "layout.target",
+            message: `页面 ${chapter.id}/${page.id} 的节点超出 ${book.width}×${book.height} 目标画布（${outside.join("、")} GUI 单位）`,
+            loc: ploc,
+          });
+        }
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {
             if (boxesOverlap(onPage[i], onPage[j])) {

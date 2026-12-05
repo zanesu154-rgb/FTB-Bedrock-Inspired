@@ -15,9 +15,9 @@ export function computeGuiLayout(resolution: Size, guiScale: GuiScale, shell: Si
   };
 }
 
-export function simulationMetrics(area: Size, resolution: Size, guiScale: GuiScale, page: Size, chapterCount = 0) {
+export function simulationMetrics(area: Size, resolution: Size, guiScale: GuiScale, page: Size, chapterCount = 0, frame?: Size) {
   // Automatic preview fits the actual page into the quest book's canvas.
-  const gui = computeGuiLayout(resolution, guiScale, bookFitSize(page, chapterCount));
+  const gui = computeGuiLayout(resolution, guiScale, frame ?? bookFitSize(page, chapterCount));
   const displayScale = Math.min(area.width / resolution.width, area.height / resolution.height, 1);
   return { gui, displayScale, pixelsPerUnit: gui.scale * displayScale };
 }
