@@ -239,7 +239,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const liveTextures = new Map(editTextures);
     if (skinId === "btb") for (const part of BTB_PARTS) {
       liveTextures.set(btbTexture(part), { url: publicUrl(`${btbFile(part)}.png`),
-        pixels: part.startsWith("drawer_toggle") ? [16, 32] : [32, 32], metadata: btbMetadata(part) });
+        pixels: part === "drawer_opaque" ? [1, 1] : part.startsWith("drawer_toggle") ? [16, 32] : [32, 32], metadata: btbMetadata(part) });
     }
     const liveForeground = (id: string) => {
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);

@@ -108,6 +108,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
         ...box([7 + DRAWER_RAIL_WIDTH, CANVAS_Y], [width, book.height], 31), type: "collection_panel",
         collection_name: COLLECTION, clips_children: true, bindings: [drawerVisibility(true)],
         controls: [
+          { drawer_opaque: { ...image(btbTexture("drawer_opaque"), [0, 0], FULL_SCREEN), alpha: 1, keep_ratio: false } },
           { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
           { drawer_input_blocker: {
             ...box([0, 0], FULL_SCREEN, 1), type: "button", consume_event: true, consume_hover_events: true,
