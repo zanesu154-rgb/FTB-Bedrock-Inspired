@@ -53,6 +53,16 @@ try {
       await drawer.waitFor({ state: "hidden" });
     }
 
+    await toggle.click();
+    await drawer.getByRole("button", { name: "穿过传送门", exact: true }).click();
+    await control("title").getByText("穿过传送门", { exact: true }).waitFor();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+    await drawer.getByRole("button", { name: "主世界的准备", exact: true }).click();
+    await footer.getByRole("button", { name: "使用列表" }).click();
+    const modal = control("modal_body");
+    await modal.getByRole("button", { name: "返回", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+
     const title = control("title");
     assert.equal((await title.textContent()).trim(), "主世界的准备");
     const close = shell.getByRole("button", { name: "关闭", exact: true });
@@ -66,7 +76,9 @@ try {
     await close.hover();
     assert.equal(await close.locator(".json-ui-button-hover").evaluate(node => getComputedStyle(node).opacity), "1");
     await close.click();
-    await toggle.waitFor({ state: "hidden" });
+    await handle.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "重新打开任务书", exact: true }).click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   } finally {
     await browser.close();
   }

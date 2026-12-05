@@ -5,7 +5,7 @@ import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt
 import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFullscreen, pageUi } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
@@ -250,7 +250,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     };
     const control = liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
-        ...(skinId === "btb" ? [btbFullscreen()] : []),
+        ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId) },
       ],
     } : artifact?.controls[`tzgq_page_${page.layoutId}`];
@@ -482,7 +482,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       </div>
     </details>
     <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
-      <button className="ghost" onClick={() => setClosed(false)}>{uiText("重新打开任务书")}</button>
+      <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("重新打开任务书")}</button>
     </div> : content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>

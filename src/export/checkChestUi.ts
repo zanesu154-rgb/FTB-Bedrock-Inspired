@@ -32,11 +32,13 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
   const controls = new Map(children(shell));
+  const drawerChrome = new Map(children(controls.get("btb_drawer_chrome")));
+  const drawer = new Map(children(drawerChrome.get("btb_drawer")));
   const markers: { text: string; name: string }[] = [];
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !name.startsWith("drawer_page_")) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -101,6 +103,14 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       for (const [child, value] of children(control)) visit(child, value, expectedSlot);
     }
     if (root) visit(name, root);
+    if (drawer.size) {
+      const drawerPage = drawer.get(`drawer_page_${id}`);
+      if (drawerPage?.collection_index !== 0 ||
+          !drawerPage.bindings?.some(binding => binding.target_property_name === "#visible" &&
+            binding.source_property_name?.includes(`'page:${id}'`))) {
+        fail(`${name} 缺少章节抽屉绑定`);
+      } else visit(`drawer_page_${id}`, drawerPage);
+    }
     if (clicks.size !== page.actions.length || edges.size !== page.edges.length) fail(`${name} 的容器槽与 layout.js 不一致`);
     if (page.actions.length + page.edges.length + 1 > 500) fail(`${name} 超过 500 个容器槽`);
     if (!page.details) continue; // Older exports and the standalone prototype.
