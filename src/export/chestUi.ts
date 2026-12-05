@@ -45,21 +45,37 @@ export function btbFullscreen() {
 const DRAWER_RAIL_WIDTH = 12;
 const FOOTER_HEIGHT = 21;
 
-function drawerToggle(railHeight: number): Record<string, UiControl> {
-  const thumb = (open: boolean) => image(btbTexture(open ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
-  return { btb_drawer_toggle: {
-    ...box([9, CANVAS_Y + (railHeight - 16) / 2], [8, 16], 32), type: "toggle", toggle_name: "btb_drawer",
-    focus_identifier: "btb_drawer_toggle", focus_magnet_enabled: true,
-    toggle_default_state: false, focus_enabled: true, consume_hover_events: true,
-    checked_control: "checked", unchecked_control: "unchecked",
-    checked_hover_control: "checked_hover", unchecked_hover_control: "unchecked_hover",
-    button_mappings: [
-      { from_button_id: "button.menu_select", to_button_id: "button.menu_select", mapping_type: "pressed" },
-      { from_button_id: "button.menu_ok", to_button_id: "button.menu_ok", mapping_type: "focused" },
-    ],
-    controls: [{ checked: thumb(true) }, { unchecked: thumb(false) },
-      { checked_hover: thumb(true) }, { unchecked_hover: thumb(false) }],
-  } };
+const DRAWER_OPEN_CONTROL = "btb_drawer_toggle";
+const DRAWER_CLOSE_CONTROL = "btb_drawer_toggle_close";
+
+function drawerVisibility(open: boolean): UiBinding {
+  return {
+    ...bind(open ? "#toggle_state" : "(not #toggle_state)", "#visible"),
+    source_control_name: DRAWER_OPEN_CONTROL, resolve_sibling_scope: true,
+  };
+}
+
+function drawerToggles(height: number, width: number): Record<string, UiControl>[] {
+  const y = CANVAS_Y + (height - 16) / 2;
+  return [false, true].map<Record<string, UiControl>>(closes => {
+    const name = closes ? DRAWER_CLOSE_CONTROL : DRAWER_OPEN_CONTROL;
+    const thumb = image(btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
+    const toggle: UiControl = {
+      ...box([closes ? 7 + DRAWER_RAIL_WIDTH + width : 9, y], [8, 16], 32),
+      type: "toggle", toggle_name: "btb_drawer", radio_toggle_group: true,
+      toggle_group_default_selected: 0, toggle_group_forced_index: closes ? 0 : 1,
+      toggle_default_state: closes, focus_identifier: name, focus_magnet_enabled: true,
+      focus_enabled: true, consume_hover_events: true, bindings: [closes ? drawerVisibility(true) : bind("(not #toggle_state)", "#visible")],
+      checked_control: "checked", unchecked_control: "unchecked",
+      checked_hover_control: "checked_hover", unchecked_hover_control: "unchecked_hover",
+      button_mappings: [
+        { from_button_id: "button.menu_select", to_button_id: "button.menu_select", mapping_type: "pressed" },
+        { from_button_id: "button.menu_ok", to_button_id: "button.menu_ok", mapping_type: "focused" },
+      ],
+      controls: [{ checked: thumb }, { unchecked: thumb }, { checked_hover: thumb }, { unchecked_hover: thumb }],
+    };
+    return { [name]: toggle };
+  });
 }
 
 function btbChrome(root: UiControl) {
@@ -157,6 +173,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const frame = minimal ? { width: book.width + 14 + DRAWER_RAIL_WIDTH, height: book.height + BOOK_EXTRA_HEIGHT } : bookSize(book, book.chapterCount);
   const inset = pageInset(book, page);
   const sidebarWidth = BOOK_SIDEBAR_WIDTH;
+  const drawerWidth = Math.min(sidebarWidth, book.width);
   const canvasX = 7 + (minimal ? DRAWER_RAIL_WIDTH : sidebarWidth);
   const sidebarContent: UiControl = {
     ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
@@ -189,13 +206,13 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...(minimal ? [
         { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [7, CANVAS_Y], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false } },
         { btb_drawer: {
-          ...box([canvasX, CANVAS_Y], [Math.min(sidebarWidth, book.width), book.height], 31), type: "panel", clips_children: true,
-          bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
+          ...box([canvasX, CANVAS_Y], [drawerWidth, book.height], 31), type: "panel", clips_children: true,
+          bindings: [drawerVisibility(true)],
           controls: [
             { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
             { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
           ],
-        } }, drawerToggle(book.height),
+        } }, ...drawerToggles(book.height, drawerWidth),
       ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
         ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),

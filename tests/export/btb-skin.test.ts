@@ -53,6 +53,11 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(drawer.size![1]).toBe(height);
   expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
   expect(toggle.size).toEqual([8, 16]);
+  const handle = find("btb_drawer_toggle_close");
+  expect(handle).toMatchObject({ toggle_name: toggle.toggle_name, radio_toggle_group: true,
+    toggle_group_default_selected: 0, toggle_group_forced_index: 0, size: [8, 16] });
+  expect(toggle.toggle_group_forced_index).toBe(1);
+  expect(handle.offset).toEqual([Number(drawer.offset![0]) + Number(drawer.size![0]), toggle.offset![1]]);
   expect(toggle.offset).toEqual([Number(rail.offset![0]) + 2, Number(rail.offset![1]) + (Number(rail.size![1]) - 16) / 2]);
   const close = find(`action_${trail.actions.findIndex(action => action.kind === "close")}`);
   expect(close).toMatchObject({ anchor_to: "top_right", anchor_from: "top_right", offset: [-4, 4] });

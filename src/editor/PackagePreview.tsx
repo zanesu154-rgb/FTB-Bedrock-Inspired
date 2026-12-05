@@ -536,7 +536,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen)) return null;
   if (control.type === "toggle") {
-    const key = btbTexture(scene.drawerOpen ? "drawer_toggle_close" : "drawer_toggle_open");
+    const closes = name === "btb_drawer_toggle_close";
+    if (closes !== scene.drawerOpen) return null;
+    const key = btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open");
     const texture = scene.textures.get(key);
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={style}
       aria-label={uiText(scene.drawerOpen ? "收起章节抽屉" : "展开章节抽屉")} aria-expanded={scene.drawerOpen}

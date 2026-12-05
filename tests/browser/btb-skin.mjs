@@ -25,6 +25,7 @@ try {
     const control = name => shell.locator(`[data-ui-control="${name}"]`);
     const toggle = control("btb_drawer_toggle");
     const drawer = control("btb_drawer");
+    const handle = control("btb_drawer_toggle_close");
     const graph = control("graph");
     const footer = control("footer");
     const rail = control("btb_drawer_rail");
@@ -45,7 +46,10 @@ try {
       near(d.y, g.y);
       near(d.y + d.height, f.y);
       assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
-      await toggle.click();
+      const h = await handle.boundingBox();
+      near(h.x, d.x + d.width);
+      near(h.y + h.height / 2, d.y + d.height / 2);
+      await handle.click();
       await drawer.waitFor({ state: "hidden" });
     }
 
