@@ -92,6 +92,20 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   }, input.itemNames);
+  for (const page of built.pages) {
+    const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
+    const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
+    const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
+    page.edges.forEach((edge, index) => {
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry);
+      for (const state of EDGE_STATES) {
+        const texture = edgeTexture(page.width, page.height, points, state, true);
+        const { x, y, width, height } = texture;
+        edge.rect ??= { x, y, width, height };
+        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
+      }
+    });
+  }
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns));
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
@@ -173,18 +187,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));
   putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", '{"nineslice_size":1,"base_size":[3,3]}\n');
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
-  for (const page of built.pages) {
-    const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
-    const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
-    const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
-    page.edges.forEach((edge, index) => {
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry);
-      for (const state of EDGE_STATES) {
-        const texture = edgeTexture(page.width, page.height, points, state);
-        put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
-      }
-    });
-  }
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));

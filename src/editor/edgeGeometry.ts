@@ -11,6 +11,7 @@ export function edgePolyline(
   edge: RouteEdge,
   skin: SkinId = "prototype",
   siblings: readonly RouteEdge[] = [],
+  waypointIndices?: number[],
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
@@ -24,9 +25,34 @@ export function edgePolyline(
 
   const lastSegment = path.length - 2 - end.segment;
   if (start.segment + start.fraction >= lastSegment + (1 - end.fraction)) return [];
-  return [start.point, ...path.slice(start.segment + 1, lastSegment + 1), end.point]
-    .map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))
-    .filter((point, index, points) => index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y);
+  const visible = [start.point, ...path.slice(start.segment + 1, lastSegment + 1), end.point]
+    .map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
+  return visible.filter((point, index) => {
+    const previous = visible[index - 1];
+    if (previous?.x === point.x && previous.y === point.y) return false;
+    if (index > 0) waypointIndices?.push(Math.min(start.segment + index - 1, lastSegment));
+    return true;
+  });
+}
+
+export function nearestSegment(points: readonly Point[], point: Point): number {
+  let nearest = 0;
+  let minimum = Infinity;
+  for (let index = 0; index < points.length - 1; index++) {
+    const from = points[index];
+    const to = points[index + 1];
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const fraction = lengthSquared ? Math.max(0, Math.min(1,
+      ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared)) : 0;
+    const distance = (point.x - from.x - fraction * dx) ** 2 + (point.y - from.y - fraction * dy) ** 2;
+    if (distance < minimum) {
+      minimum = distance;
+      nearest = index;
+    }
+  }
+  return nearest;
 }
 
 function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[]): Point[] {

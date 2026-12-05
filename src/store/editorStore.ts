@@ -3,7 +3,8 @@ import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from 
 import { projectBook, pageInset } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
-import { boxesOverlap } from "../editor/geometry";
+import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
+import { boxesOverlap, type Point } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
@@ -95,6 +96,8 @@ type EditorState = {
   addQuest: (x: number, y: number) => void;
   addDep: (fromId: string, toId: string) => void;
   setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
+  insertWaypoint: (edgeIndex: number, point: Point) => void;
+  removeWaypoint: (edgeIndex: number, waypointIndex: number) => void;
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   updateQuest: (id: string, patch: Partial<Quest>) => void;
   deleteSelection: () => void;
@@ -554,6 +557,34 @@ export const useEditor = create<EditorState>((set, get) => {
         .map((edge, i) => i === index ? { ...edge, route } : edge);
       commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang,
         { selection: { kind: "edge", index } });
+    },
+    insertWaypoint(edgeIndex, point) {
+      const state = get();
+      const { config, campaignId, chapterId, pageId } = state;
+      const edges = pageEdges(config, campaignId, chapterId, pageId);
+      const edge = edges[edgeIndex];
+      if (!edge) return;
+      const quests = config.campaigns.find(({ id }) => id === campaignId)?.quests
+        .filter(quest => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
+      const waypointIndices: number[] = [];
+      const points = edgePolyline(quests, edge, state.skinId, edges, waypointIndices);
+      if (points.length < 2) return;
+      const manual = edge.route === "manual" || (!edge.route && !!edge.waypoints?.length);
+      const waypoints = manual ? [...(edge.waypoints ?? [])] : points.slice(1, -1);
+      const segment = nearestSegment(points, point);
+      waypoints.splice(manual ? waypointIndices[segment] : segment, 0, { x: Math.round(point.x), y: Math.round(point.y) });
+      const next = edges.map((other, index) => index === edgeIndex ? { ...edge, route: "manual" as const, waypoints } : other);
+      commit(writeEdges(config, campaignId, chapterId, pageId, next), state.lang, { selection: { kind: "edge", index: edgeIndex } });
+    },
+    removeWaypoint(edgeIndex, waypointIndex) {
+      const state = get();
+      const { config, campaignId, chapterId, pageId } = state;
+      const edges = pageEdges(config, campaignId, chapterId, pageId);
+      const edge = edges[edgeIndex];
+      if (!edge?.waypoints?.[waypointIndex]) return;
+      const waypoints = edge.waypoints.filter((_, index) => index !== waypointIndex);
+      const next = edges.map((other, index) => index === edgeIndex ? { ...edge, route: "manual" as const, waypoints } : other);
+      commit(writeEdges(config, campaignId, chapterId, pageId, next), state.lang, { selection: { kind: "edge", index: edgeIndex } });
     },
     setWaypoint(edgeIndex, waypointIndex, x, y) {
       const state = get();

@@ -16,6 +16,9 @@ const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
 const BUTTON = "tzgq:quest_book_button";
 const PREFERENCE = key("book", "chest");
+// Four campaigns with at most 24 pairs of 32-character IDs each fit under 8 KiB.
+const MAX_RECENT_CAMPAIGNS = 4;
+const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
 const paused = new Set();
 
@@ -42,15 +45,66 @@ async function withForms(player, operation) {
   }
 }
 
+const preferenceId = id => typeof id === "string" && /^[a-z0-9_]{1,32}$/.test(id);
+
+function readPreference(player) {
+  try {
+    const saved = read(player, PREFERENCE, {}, undefined, [1, 2]);
+    if (saved.version === 2) return saved;
+    const { campaign, chapter, page } = saved;
+    return { version: 2, campaign, chapter, pages: chapter && page ? { [chapter]: page } : {} };
+  } catch {
+    return { version: 2, pages: {} };
+  }
+}
+
+function recentCampaigns(saved) {
+  if (Array.isArray(saved.recent)) return saved.recent;
+  return Object.entries(saved.otherPages ?? {}).reverse().map(([campaign, pages]) => ({ campaign, pages }));
+}
+
+function campaignPreference(saved, campaign) {
+  if (saved.campaign === campaign) return saved;
+  const recent = recentCampaigns(saved).filter(entry => preferenceId(entry?.campaign));
+  const restored = recent.find(entry => entry.campaign === campaign);
+  const remaining = recent.filter(entry => entry.campaign !== campaign && entry.campaign !== saved.campaign);
+  if (preferenceId(saved.campaign)) remaining.unshift({ campaign: saved.campaign, chapter: saved.chapter, pages: saved.pages });
+  return { version: 2, campaign, chapter: restored?.chapter, pages: restored?.pages ?? {}, recent: remaining };
+}
+
+function savePreference(player, preference) {
+  const compact = ({ campaign, chapter, pages }) => {
+    const entries = Object.entries(pages ?? {}).filter(([id, page]) => preferenceId(id) && preferenceId(page));
+    const latest = entries.find(([id]) => id === chapter);
+    const others = entries.filter(([id]) => id !== chapter).slice(-(MAX_SAVED_CHAPTERS - Number(Boolean(latest))));
+    return {
+      campaign, chapter: preferenceId(chapter) ? chapter : undefined,
+      pages: Object.fromEntries(latest ? [...others, latest] : others),
+    };
+  };
+  try {
+    const recent = recentCampaigns(preference).filter(entry => preferenceId(entry?.campaign))
+      .slice(0, MAX_RECENT_CAMPAIGNS - 1).map(compact);
+    write(player, PREFERENCE, { version: 2, ...compact(preference), recent });
+  } catch {
+    // Book navigation continues if the optional preference cannot be saved.
+  }
+}
+
+function rememberedPage(chapter, preference) {
+  return chapter.pages.find(entry => entry.id === preference.pages?.[chapter.id]) ?? chapter.pages[0];
+}
+
 function selectPage(player) {
-  const preference = read(player, PREFERENCE, {});
+  const saved = readPreference(player);
   const available = [...campaigns.values()].map(campaign => ({ campaign, scope: scopeFor(player, campaign) }))
     .filter(({ scope }) => scope);
-  const chosen = available.find(({ campaign }) => campaign.id === preference.campaign) ?? available[0];
+  const chosen = available.find(({ campaign }) => campaign.id === saved.campaign) ?? available[0];
   if (!chosen) return;
   const { campaign } = chosen;
+  const preference = campaignPreference(saved, campaign.id);
   const chapter = campaign.chapters.find(entry => entry.id === preference.chapter) ?? campaign.chapters[0];
-  const page = chapter.pages.find(entry => entry.id === preference.page) ?? chapter.pages[0];
+  const page = rememberedPage(chapter, preference);
   return { ...chosen, chapter, page };
 }
 
@@ -58,28 +112,18 @@ function populate(view) {
   const { player, campaign, scope, chapter, page, container } = view;
   inspect(player, campaign, scope);
   refreshGraph(view);
-  const marker = new ItemStack("minecraft:stone", 1);
-  marker.nameTag = view.slots[0].text;
-  container.setItem(0, marker);
-  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
+  syncSlot(container, 0, view.slots[0]);
+  const preference = campaignPreference(readPreference(player), campaign.id);
+  savePreference(player, { ...preference, chapter: chapter.id, pages: { ...preference.pages, [chapter.id]: page.id } });
 }
 
 function refreshGraph(view) {
   const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest), dependencyState);
-  const next = slots.map(({ action, text }) => {
-    const stack = new ItemStack(action ? BUTTON : "minecraft:stone", action ? 2 : 1);
-    if (text) stack.nameTag = text;
-    return stack;
-  });
-  // Update changed slots without rewriting the entire container.
-  for (let index = 1; index < Math.max(next.length, view.slots.length); index++) {
-    const current = container.getItem(index);
-    const replacement = next[index];
-    if (current?.typeId !== replacement?.typeId || current?.amount !== replacement?.amount || current?.nameTag !== replacement?.nameTag) {
-      container.setItem(index, replacement);
-    }
+  // Slot 0 is managed separately because quest details can replace its marker.
+  for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
+    syncSlot(container, index, slots[index]);
   }
   view.slots = slots;
 }
@@ -191,13 +235,13 @@ function activate(view, action) {
       label: tr(entry.titleKey), action: entry.id,
     }));
     const selected = await client.show(ui("book"), ui("choose_campaign"), entries);
-    if (selected) write(player, PREFERENCE, { version: 1, campaign: selected });
+    if (selected) savePreference(player, campaignPreference(readPreference(player), selected));
   }));
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
     if (chapter && chapter !== view.chapter) {
       view.chapter = chapter;
-      view.page = chapter.pages[0];
+      view.page = rememberedPage(chapter, campaignPreference(readPreference(player), campaign.id));
     }
   }
   if (action.kind === "prev" || action.kind === "next") {

@@ -210,6 +210,7 @@ try {
     await shell.waitFor();
     const previewEdges = shell.locator('[data-texture^="textures/tzgq/edge_"]');
     await previewEdges.first().waitFor();
+    await shell.getByRole("button", { name: "Campaigns", exact: true }).waitFor();
     assert.equal(await previewEdges.count(), editorLines.length);
     await desktop.getByLabel("模拟进度").selectOption("claimable");
     await desktop.getByLabel("模拟进度").selectOption("derived");
@@ -282,6 +283,7 @@ try {
     });
     await desktop.setViewportSize({ width: 1440, height: 900 });
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
+    await shell.getByRole("button", { name: "切换战役", exact: true }).waitFor();
     const chapterNames = shell.locator(".package-chapter span");
     assert(await chapterNames.evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth)));
     const sidebar = shell.locator(".tzgq-sidebar");

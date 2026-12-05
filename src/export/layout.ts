@@ -28,7 +28,7 @@ export type BuiltPage = {
   width: number;
   height: number;
   actions: Action[];
-  edges: { from: string; to: string; texture: string }[];
+  edges: { from: string; to: string; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
 };
@@ -109,7 +109,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
       detailStart,
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map((action) => (action.id ? { kind: action.kind, id: action.id } : { kind: action.kind })),
-      edges: page.edges,
+      edges: page.edges.map(({ from, to, texture }) => ({ from, to, texture })),
     };
   }
   const json = JSON.stringify(tree);
