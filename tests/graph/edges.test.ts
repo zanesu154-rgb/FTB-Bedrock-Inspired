@@ -80,3 +80,16 @@ it.each(["circle", "square", "diamond"])("clips both corners of an 8-unit line o
     }
   }
 });
+
+it("takes six distinct right-angle branches from a common trunk", () => {
+  const root = { id: "root", x: 20, y: 140 };
+  const children = Array.from({ length: 6 }, (_, index) => ({ id: `child_${index}`, x: 120 + index * 42, y: 60 }));
+  const edges = children.map(({ id }) => ({ from: root.id, to: id }));
+  const runs = edges.map(edge => edgePolyline([root, ...children], edge, "prototype", edges, undefined, 6));
+  expect(runs.map(points => points.length)).toEqual(Array(6).fill(3));
+  for (const [start, bend, end] of runs) {
+    expect(start.y).toBe(bend.y);
+    expect(bend.x).toBe(end.x);
+  }
+  expect(new Set(runs.map(([, bend]) => bend.x)).size).toBe(6);
+});

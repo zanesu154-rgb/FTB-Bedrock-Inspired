@@ -13,15 +13,16 @@ export function edgePolyline(
   skin: SkinId = "prototype",
   siblings: readonly RouteEdge[] = [],
   waypointIndices?: number[],
+  stroke = STROKE,
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
   const route = edge.route ?? (edge.waypoints?.length ? "manual" : "tree");
-  const bends = route === "tree" ? fork(from, to, quests, siblings) : routeBends(from, to, route, edge.waypoints);
+  const bends = route === "tree" ? fork(from, to, quests, siblings, stroke) : routeBends(from, to, route, edge.waypoints);
   const path = [from, ...bends, to];
-  const start = exitFrame(from, path, skin, STROKE);
-  const end = exitFrame(to, [...path].reverse(), skin, STROKE);
+  const start = exitFrame(from, path, skin, stroke);
+  const end = exitFrame(to, [...path].reverse(), skin, stroke);
   if (!start || !end) return [];
 
   const lastSegment = path.length - 2 - end.segment;
@@ -56,7 +57,7 @@ export function nearestSegment(points: readonly Point[], point: Point): number {
   return nearest;
 }
 
-function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[]): Point[] {
+function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[], stroke: number): Point[] {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
@@ -68,6 +69,25 @@ function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly Rou
       (axis === "x" ? Math.abs(leaf.x - from.x) >= Math.abs(leaf.y - from.y) :
         Math.abs(leaf.y - from.y) > Math.abs(leaf.x - from.x)) ? [leaf] : [];
   });
+  const total = edges.filter(edge => edge.from === from.id &&
+    (edge.route ? edge.route === "tree" : !edge.waypoints?.length)).length;
+  if (total >= 3) {
+    const cross = axis === "x" ? "y" : "x";
+    const ordered = [...leaves].sort((a, b) => direction * (a[axis] - b[axis]) || a[cross] - b[cross] || a.id.localeCompare(b.id));
+    const used: number[] = [];
+    const gap = stroke + 1;
+    for (const leaf of ordered) {
+      let tap = leaf[axis];
+      const aligned = leaf[cross] === from[cross];
+      if (aligned) tap -= direction * (frameSize(leaf) / 2 + gap);
+      while (used.some(position => Math.abs(position - tap) < gap)) tap -= direction * gap;
+      used.push(tap);
+      if (leaf.id !== to.id) continue;
+      if (aligned || direction * (tap - from[axis]) <= frameSize(from) / 2) return routeBends(from, to, "orthogonal").slice();
+      const turn = { ...from, [axis]: tap };
+      return tap === to[axis] ? [turn] : [turn, { ...to, [axis]: tap }];
+    }
+  }
   if (leaves.length < 2) return [];
   const clear = Math.min(...leaves.map(leaf => direction * (leaf[axis] - from[axis]) - frameSize(leaf) / 2));
   const half = frameSize(from) / 2;

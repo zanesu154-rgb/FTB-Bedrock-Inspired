@@ -1,6 +1,10 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "连线粗细": "Connection width",
+  "细": "Thin",
+  "中": "Medium",
+  "粗": "Thick",
   "编辑任务详情": "Edit quest details",
   "打开详情": "Open details",
   "编辑标题": "Edit title",

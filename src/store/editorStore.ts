@@ -1,3 +1,4 @@
+import { STROKE, type EdgeWidth } from "../export/raster";
 import { getReleaseArt } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -70,6 +71,8 @@ type EditorState = {
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
+  edgeWidth: EdgeWidth;
+  setEdgeWidth: (width: EdgeWidth) => void;
   appearancePresets: AppearancePreset[];
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
@@ -197,6 +200,8 @@ export const useEditor = create<EditorState>((set, get) => {
     questNaming: {},
     frozenQuestIds: [],
     grantStarterBook: true,
+    edgeWidth: 4,
+    setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
     appearancePresets: [],
     setAppearancePresets(appearancePresets) {
       set({ appearancePresets });
@@ -419,6 +424,7 @@ export const useEditor = create<EditorState>((set, get) => {
         questNaming: row.questNaming ?? {},
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
+        edgeWidth: row.edgeWidth ?? STROKE,
         appearancePresets: row.appearancePresets ?? [],
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
@@ -476,6 +482,7 @@ export const useEditor = create<EditorState>((set, get) => {
           progressModeLocked: copied.progressModeLocked,
           lockedModes: copied.lockedModes,
           skinId: current.skinId,
+          edgeWidth: current.edgeWidth,
           skinOverrides: current.skinOverrides,
         });
         await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
@@ -696,7 +703,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const quests = config.campaigns.find(({ id }) => id === campaignId)?.quests
         .filter(quest => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
       const waypointIndices: number[] = [];
-      const points = edgePolyline(quests, edge, state.skinId, edges, waypointIndices);
+      const points = edgePolyline(quests, edge, state.skinId, edges, waypointIndices, state.edgeWidth);
       if (points.length < 2) return;
       const manual = edge.route === "manual" || (!edge.route && !!edge.waypoints?.length);
       const waypoints = manual ? [...(edge.waypoints ?? [])] : points.slice(1, -1);
@@ -1021,7 +1028,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const { view, blobs, ...project } = restored;
       const id = crypto.randomUUID();
       await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
-        await db.projects.add({ ...rowFrom(id, project.name, project.config, project.lang), ...project });
+        await db.projects.add({ ...rowFrom(id, project.name, project.config, project.lang), ...project, edgeWidth: project.edgeWidth ?? STROKE });
         if (view) await db.sessions.add({
           ...view, projectId: id, history: [{ config: project.config, lang: project.lang }], historyIndex: 0,
         });
@@ -1127,6 +1134,7 @@ async function persistProject(state: EditorState) {
     questNaming: state.questNaming,
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
+    edgeWidth: state.edgeWidth,
     appearancePresets: state.appearancePresets,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
@@ -1164,7 +1172,7 @@ function rowFrom(id: string, name: string, config: QuestConfig, lang: LangPack):
   const now = Date.now();
   return {
     id, name, editorSchemaVersion: EDITOR_SCHEMA_VERSION, config, lang,
-    skinId: "adrift", identity: null, progressModeLocked: false, lockedModes: {},
+    skinId: "adrift", edgeWidth: 4, identity: null, progressModeLocked: false, lockedModes: {},
     dismissedGuide: false, createdAt: now, updatedAt: now,
   };
 }

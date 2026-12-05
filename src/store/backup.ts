@@ -54,6 +54,7 @@ const current = legacy.extend({
   exportIdentity: identity.nullable(),
   progressModeLocked: z.boolean(),
   lockedModes: z.record(mode),
+  edgeWidth: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
   skinId: z.enum(["prototype", "adrift"]),
   skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), "皮肤覆盖图标 ID 非法"),
   view,
@@ -64,7 +65,7 @@ const current = legacy.extend({
   }).strict()),
 }).strict();
 
-type ProjectBackupFields = Pick<ProjectRow, "name" | "identity" | "progressModeLocked" | "lockedModes" | "skinId" | "skinOverrides">;
+type ProjectBackupFields = Pick<ProjectRow, "name" | "identity" | "progressModeLocked" | "lockedModes" | "skinId" | "skinOverrides" | "edgeWidth">;
 type BackupView = Omit<SessionRow, "projectId" | "history" | "historyIndex" | "selection"> & {
   selection: z.infer<typeof selection> | null;
 };
@@ -85,6 +86,7 @@ export async function encodeBackup(
     progressModeLocked: project.progressModeLocked,
     lockedModes: project.lockedModes,
     skinId: project.skinId,
+    edgeWidth: project.edgeWidth,
     skinOverrides: project.skinOverrides ?? {},
     view,
     blobs: await Promise.all(blobs.map(async ({ logicalId, blob }) => ({
@@ -126,6 +128,7 @@ export async function decodeBackup(text: string) {
     progressModeLocked,
     lockedModes,
     skinId,
+    edgeWidth: full?.edgeWidth,
     skinOverrides,
     view: full?.view,
     blobs,

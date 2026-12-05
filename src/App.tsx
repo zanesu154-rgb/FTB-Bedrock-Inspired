@@ -806,11 +806,18 @@ function LangEditor() {
 }
 
 function SkinPanel() {
+  const edgeWidth = useEditor(state => state.edgeWidth);
+  const setEdgeWidth = useEditor(state => state.setEdgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const setSkin = useEditor((state) => state.setSkin);
   const importBlobs = useEditor((state) => state.importBlobs);
   return (
     <div className="space-y-3">
+      <label className="field">{uiText("连线粗细")}
+        <select value={edgeWidth} onChange={event => setEdgeWidth(Number(event.target.value) as typeof edgeWidth)}>
+          <option value={4}>{uiText("细")}（4）</option><option value={6}>{uiText("中")}（6）</option><option value={8}>{uiText("粗")}（8）</option>
+        </select>
+      </label>
       <label className="block">{uiText("皮肤")}
         <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as "prototype" | "adrift")}>
           <option value="prototype">{uiText("原型（模板四态框）")}</option>
@@ -1042,6 +1049,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const [template, uploads, art] = await Promise.all([loadTemplate(), state.readUploads(), release]);
     const result = await buildPack({
       config: state.config,
+      edgeWidth: state.edgeWidth,
       lang: state.lang,
       itemNames: state.itemNames,
       identity,

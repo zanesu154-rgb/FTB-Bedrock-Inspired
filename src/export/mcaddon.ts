@@ -16,7 +16,7 @@ import { buildChestUi, CHEST_TITLE } from "./chestUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
-import { edgeTexture } from "./raster";
+import { edgeTexture, STROKE, type EdgeWidth } from "./raster";
 import { selfCheck } from "./selfCheck";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -27,6 +27,7 @@ const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 
 export type PackInput = {
   config: QuestConfig;
+  edgeWidth?: EdgeWidth;
   lang: LangPack;
   itemNames?: ItemNames;
   identity: ExportIdentity;
@@ -104,9 +105,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     page.edges.forEach((edge, index) => {
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry);
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, input.edgeWidth ?? STROKE);
       for (const state of EDGE_STATES) {
-        const texture = edgeTexture(page.width, page.height, points, state, true);
+        const texture = edgeTexture(page.width, page.height, points, state, true, input.edgeWidth ?? STROKE);
         const { x, y, width, height } = texture;
         edge.rect ??= { x, y, width, height };
         put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
