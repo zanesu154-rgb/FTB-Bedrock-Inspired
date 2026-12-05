@@ -1,4 +1,5 @@
-import { ItemPicker } from "./editor/ItemPicker";
+import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
@@ -14,7 +15,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { shapes, questDepMode, questShape, type Condition, type Quest } from "./schema/quest";
+import { shapes, questDepMode, questShape, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { isUploadIconId } from "./skin/uploads";
@@ -647,71 +648,6 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
   );
 }
 
-function Conditions({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  return (
-    <div>
-      <div className="mb-1 flex justify-between">{uiText("条件")} <button onClick={() => onChange({ conditions: [...quest.conditions, { id: `cond_${quest.conditions.length + 1}`, type: "checkmark" }] })}>{uiText("添加")}</button></div>
-      {quest.conditions.map((condition, index) => (
-        <div key={condition.id} className="mb-2 rounded border border-stone-700 p-2">
-          <label className="field">{uiText("条件类型")}<select aria-label={uiText("条件类型")} className="w-full bg-stone-800" value={condition.type} onChange={(event) => {
-            const type = event.target.value as Condition["type"];
-            const next = { ...blankCondition(condition.id, type) };
-            const conditions = quest.conditions.slice();
-            conditions[index] = next;
-            onChange({ conditions });
-          }}>
-            {["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].map((type) => <option key={type}>{type}</option>)}
-          </select><Caption text="选择玩家如何满足这项目标。" /></label>
-          {"itemId" in condition && <ItemPicker value={condition.itemId} onCommit={(itemId) => replaceCondition(quest, index, { ...condition, itemId }, onChange)} />}
-          {"entityId" in condition && <Field label={uiText("实体")} value={condition.entityId} onCommit={(entityId) => replaceCondition(quest, index, { ...condition, entityId }, onChange)} />}
-          {"dimensionId" in condition && <Field label={uiText("维度")} value={condition.dimensionId ?? ""} onCommit={(dimensionId) => replaceCondition(quest, index, { ...condition, dimensionId }, onChange)} />}
-          {"biomeId" in condition && <Field label={uiText("群系")} value={condition.biomeId} onCommit={(biomeId) => replaceCondition(quest, index, { ...condition, biomeId }, onChange)} />}
-          {"count" in condition && <Field label={uiText("数量")} value={String(condition.count)} onCommit={(value) => replaceCondition(quest, index, { ...condition, count: Number(value) }, onChange)} />}
-          {condition.type === "collect" && <div><label className="mt-1 flex gap-2"><input type="checkbox" checked={condition.consume === true} onChange={(event) => replaceCondition(quest, index, { ...condition, consume: event.target.checked }, onChange)} />{uiText("消耗")}</label><Caption text="提交时从背包扣除所需物品。" /></div>}
-          <button className="mt-1 text-stone-500" onClick={() => onChange({ conditions: quest.conditions.filter((_, item) => item !== index) })}>{uiText("删除")}</button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Rewards({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  return (
-    <div>
-      <div className="mb-1 flex justify-between">{uiText("奖励")} <button onClick={() => onChange({ rewards: [...quest.rewards, { id: `reward_${quest.rewards.length + 1}`, type: "item", itemId: "minecraft:torch", count: 1 }] })}>{uiText("添加")}</button></div>
-      {quest.rewards.map((reward, index) => (
-        <div key={reward.id} className="mb-2 rounded border border-stone-700 p-2">
-          <label className="field">{uiText("奖励类型")}<select aria-label={uiText("奖励类型")} className="w-full bg-stone-800" value={reward.type} onChange={(event) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = event.target.value === "xp"
-              ? { id: reward.id, type: "xp", amount: 1, unit: "points" }
-              : { id: reward.id, type: "item", itemId: "minecraft:torch", count: 1 };
-            onChange({ rewards });
-          }}>
-            <option value="item">{uiText("物品")}</option>
-            <option value="xp">{uiText("经验")}</option>
-          </select><Caption text="选择领取后发放物品或经验。" /></label>
-          {reward.type === "item" && <ItemPicker value={reward.itemId} onCommit={(itemId) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = { ...reward, itemId };
-            onChange({ rewards });
-          }} />}
-          <Field label={uiText("数量")} value={String(reward.type === "item" ? reward.count : reward.amount)} onCommit={(value) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = reward.type === "item" ? { ...reward, count: Number(value) } : { ...reward, amount: Number(value) };
-            onChange({ rewards });
-          }} />
-          {reward.type === "xp" && <label className="field">{uiText("经验单位")}<select aria-label={uiText("经验单位")} className="mt-1 w-full bg-stone-800" value={reward.unit} onChange={(event) => {
-            const rewards = quest.rewards.slice();
-            rewards[index] = { ...reward, unit: event.target.value as "points" | "levels" };
-            onChange({ rewards });
-          }}><option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option></select><Caption text="经验点数与玩家等级按不同单位计算。" /></label>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function locateIssue(issue: Issue) {
   const { loc } = issue;
   const state = useEditor.getState();
@@ -970,32 +906,6 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-const fieldHelp: Record<string, string> = {
-  ID: "用于依赖和存档识别。", X: "节点中心的横向 GUI 坐标。", Y: "节点中心的纵向 GUI 坐标。",
-  "物品": "填写物品标识符，例如 minecraft:torch。",
-  "实体": "填写需要击败的实体标识符。",
-  "维度": "填写目标维度的标识符。",
-  "群系": "填写目标生物群系的标识符。",
-  "数量": "填写目标数量或奖励数量。",
-  "页面 ID": "用于识别此页及其依赖。",
-  "章节名称": "显示在游戏的章节列表。",
-  "重命名项目": "只用于本浏览器的项目列表。",
-};
-
-function Caption({ text }: { text: string }) {
-  return <small className="field-hint">{uiText(text)}</small>;
-}
-
-function Field({ label, value, onCommit, hint }: { label: string; value: string; hint?: string; onCommit: (value: string) => void }) {
-  const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
-  return (
-    <label className="field">{label}
-      <input aria-label={label} defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
-      {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
-    </label>
-  );
-}
-
 function useIssues(): Issue[] {
   const config = useEditor((state) => state.config);
   const lang = useEditor((state) => state.lang);
@@ -1060,18 +970,4 @@ async function importZip(file: File | undefined, importBlobs: (files: { logicalI
 async function importDirectory(list: FileList | null, importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>) {
   if (!list) return;
   await importBlobs([...list].map((file) => ({ logicalId: file.webkitRelativePath || file.name, blob: file })));
-}
-
-function blankCondition(id: string, type: Condition["type"]): Condition {
-  if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
-  if (type === "kill") return { id, type, entityId: "minecraft:zombie", count: 1 };
-  if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
-  if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
-  return { id, type: "checkmark" };
-}
-
-function replaceCondition(quest: Quest, index: number, condition: Condition, onChange: (patch: Partial<Quest>) => void) {
-  const conditions = quest.conditions.slice();
-  conditions[index] = condition;
-  onChange({ conditions });
 }

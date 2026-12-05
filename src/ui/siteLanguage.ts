@@ -1,6 +1,20 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "收集": "Collect", "击杀": "Defeat", "到达维度": "Reach dimension", "到达群系": "Reach biome", "手动勾选": "Manual check",
+  "检查玩家背包中的指定物品。": "Checks for the specified items in the player's inventory.",
+  "记录玩家击败指定实体的次数。": "Counts defeats of the specified entity.",
+  "检测玩家是否进入目标维度。": "Checks whether the player enters the target dimension.",
+  "检测玩家是否进入目标群系。": "Checks whether the player enters the target biome.",
+  "由玩家在任务书中手动完成。": "The player checks off this objective in the quest book.",
+  "发放指定物品。": "Grants the specified items.", "发放经验点数或等级。": "Grants experience points or levels.",
+  "更换": "Change", "选择类型": "Choose type", "上移": "Move up", "下移": "Move down",
+  "提交 {count} 个 {name}（会被消耗）": "Submit {count} × {name} (consumed)",
+  "收集 {count} 个 {name}": "Collect {count} × {name}", "击杀 {count} 只 {name}": "Defeat {count} × {name}",
+  "到达 {name}": "Reach {name}", "到达 {name} 群系": "Reach the {name} biome", "手动勾选完成": "Check off manually",
+  "{count} 个 {name}": "{count} × {name}", "{count} 点经验": "{count} XP points", "{count} 级经验": "{count} XP levels",
+  "文案键": "Text key", "留空时使用上面的默认文案。": "Leave blank to use the default text above.",
+  "添加条件": "Add condition", "添加奖励": "Add reward",
   "圆形": "Circle",
   "方形": "Square",
   "菱形": "Diamond",
@@ -232,6 +246,6 @@ const english: Record<string, string> = {
   "网站语言": "Site language"
 };
 
-export function uiText(text: string) {
-  return useEditor.getState().siteLocale === "en_US" ? english[text] ?? text : text;
+export function uiText(text: string, locale = useEditor.getState().siteLocale) {
+  return locale === "en_US" ? english[text] ?? text : text;
 }
