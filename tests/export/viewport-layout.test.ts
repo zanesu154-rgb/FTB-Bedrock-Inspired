@@ -5,6 +5,8 @@ import { unzlibSync } from "fflate";
 import { expect, it } from "vitest";
 import { canvasOverflows } from "../../src/editor/canvasFit";
 import { controlRect } from "../../src/editor/uiLayout";
+import { LOCKED, ACTIVE, COMPLETE } from "../../src/export/contract";
+import { edgeTexture } from "../../src/export/raster";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import type { UiControl } from "../../src/export/jsonUi";
 import { newIdentity } from "../../src/store/progressMode";
@@ -32,7 +34,22 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const contents = children(page);
   const png = files.get(`Quests_RP/${contents.edge_0.texture}.png`)!;
   const header = new DataView(png.buffer, png.byteOffset);
-  expect([header.getUint32(16), header.getUint32(20)]).toEqual([632, 480]);
+  const pixelWidth = header.getUint32(16);
+  const pixelHeight = header.getUint32(20);
+  expect([pixelWidth, pixelHeight]).toEqual([220, 64]);
+  expect(contents.edge_0).toMatchObject({ offset: [49, 48], size: [55, 16], keep_ratio: false });
+  expect(route.edges[0].rect).toEqual({ x: 49, y: 48, width: 55, height: 16 });
+  for (const state of [LOCKED, ACTIVE, COMPLETE]) {
+    const bytes = files.get(`Quests_RP/textures/tzgq/${route.edges[0].texture}_${state}.png`)!;
+    const view = new DataView(bytes.buffer, bytes.byteOffset);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([pixelWidth, pixelHeight]);
+  }
+  const wideEdge = wide.edges[0];
+  const wideBytes = files.get(`Quests_RP/textures/tzgq/${wideEdge.texture}_locked.png`)!;
+  const wideHeader = new DataView(wideBytes.buffer, wideBytes.byteOffset);
+  expect(wideHeader.getUint32(16) * wideHeader.getUint32(20)).toBeLessThan(2048 * 800 / 10);
+  expect(built.source).not.toContain('"rect"');
+  expect(JSON.stringify(built.tree)).not.toContain('"rect"');
   const compressed = header.getUint32(33);
   const pixels = unzlibSync(png.subarray(41, 41 + compressed));
   for (const [width, height] of [[480, 270], [800, 360]]) {
@@ -45,18 +62,19 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 512, height: 280 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(edge).toEqual({ x: canvas.x + 177, y: canvas.y + 80, width: 158, height: 120 });
+    expect(pageFrame).toEqual({ x: canvas.x + 177, y: canvas.y + 80, width: 158, height: 120 });
+    expect(edge).toEqual({ x: pageFrame.x + 49, y: pageFrame.y + 48, width: 55, height: 16 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
-    expect(start).toEqual({ x: edge.x + 19, y: edge.y + 43, width: 34, height: 34 });
-    expect(end).toEqual({ x: edge.x + 95, y: edge.y + 23, width: 34, height: 34 });
-    const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (632 * 4 + 1) + (x - edge.x) * 16 + 4];
+    expect(start).toEqual({ x: pageFrame.x + 19, y: pageFrame.y + 43, width: 34, height: 34 });
+    expect(end).toEqual({ x: pageFrame.x + 95, y: pageFrame.y + 23, width: 34, height: 34 });
+    const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (pixelWidth * 4 + 1) + (x - edge.x) * 16 + 4];
     const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies", route: "diagonal" }, skin.id);
     expect(points).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
     const endpoint = points.at(-1)!;
-    expect(Math.hypot(endpoint.x + edge.x - end.x - 17, endpoint.y + edge.y - end.y - 17)).toBeCloseTo(17, 0);
+    expect(Math.hypot(endpoint.x + pageFrame.x - end.x - 17, endpoint.y + pageFrame.y - end.y - 17)).toBeCloseTo(17, 0);
     expect(alpha(start.x + start.width, start.y + 17)).toBe(255);
-    expect(alpha(edge.x + endpoint.x - 1, edge.y + endpoint.y + 1)).toBe(255);
+    expect(alpha(pageFrame.x + endpoint.x - 1, pageFrame.y + endpoint.y + 1)).toBe(255);
   }
 });
 
@@ -76,4 +94,10 @@ it("warns only when a preset cannot fit even at its minimum scale", () => {
     severity: "warning",
     message: expect.stringContaining("1280×720 / GUI 1"),
   })]);
+});
+
+
+it("exports a transparent 1×1 crop for an empty polyline", () => {
+  const texture = edgeTexture(512, 200, [], "locked", true);
+  expect(texture).toMatchObject({ x: 0, y: 0, width: .25, height: .25, pixelWidth: 1, pixelHeight: 1 });
 });

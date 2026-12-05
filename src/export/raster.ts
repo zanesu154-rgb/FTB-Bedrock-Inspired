@@ -24,7 +24,8 @@ export function edgeTexture(width: number, height: number, points: Point[], stat
   const scaleX = pixels.width / width;
   const scaleY = pixels.height / height;
   const page = { x: 0, y: 0, width: pixels.width, height: pixels.height };
-  const clipped = crop && points.length ? bounds(points, scaleX, scaleY, page) : page;
+  const clipped = !crop ? page : points.length > 1
+    ? bounds(points, scaleX, scaleY, page) : { x: 0, y: 0, width: 1, height: 1 };
   const area = clipped.width && clipped.height ? clipped : { ...clipped, width: 1, height: 1 };
   const rgba = rasterize(points, state, scaleX, scaleY, area);
   return {

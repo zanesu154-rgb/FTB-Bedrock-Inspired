@@ -31,7 +31,7 @@ it("exports layout_demo and rasterizes the same edge point lists drawn by the ed
   for (const [index, edge] of edges.entries()) {
     const points = edgePolyline(quests, edge);
     expect(points).toHaveLength(2);
-    const expected = edgeTexture(page.width, page.height, points, LOCKED).bytes;
+    const expected = edgeTexture(page.width, page.height, points, LOCKED, true).bytes;
     const path = `Quests_RP/textures/tzgq/${page.edges[index].texture}_${LOCKED}.png`;
     expect(await zip.file(path)!.async("uint8array")).toEqual(expected);
   }

@@ -111,11 +111,15 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
             ...box([inset.x, inset.y], [page.width, page.height], 1),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
-              ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
-                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height], 1),
-                keep_ratio: false, collection_index: page.actions.length + index + 1,
-                bindings: [hover, bind(normalized, "#texture")],
-              } })),
+              ...page.edges.map((edge, index) => {
+                if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
+                const { x, y, width, height } = edge.rect;
+                return { [`edge_${index}`]: {
+                  ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [x, y], [width, height], 1),
+                  keep_ratio: false, collection_index: page.actions.length + index + 1,
+                  bindings: [hover, bind(normalized, "#texture")],
+                } };
+              }),
               ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
                 [`action_${action.index}`]: actionUi(action, page, uploadedIcons, [
                   action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
