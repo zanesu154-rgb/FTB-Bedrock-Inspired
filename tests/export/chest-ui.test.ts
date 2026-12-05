@@ -50,6 +50,8 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
   const { page_layer: layer, canvas_shade: shade } = Object.assign({}, ...graph.controls);
   expect(layer.size).toEqual([route.width, route.height]);
+  const collectionBindings = [...JSON.stringify(page).matchAll(/"binding_name":"([^"]+)"/g)].map(match => match[1]);
+  expect(new Set(collectionBindings)).toEqual(new Set(["#hover_text"]));
   expect(shade).toMatchObject({
     alpha: 0.8, size: ["100%", "100%"], texture: "textures/tzgq/chest_panel_shade",
   });

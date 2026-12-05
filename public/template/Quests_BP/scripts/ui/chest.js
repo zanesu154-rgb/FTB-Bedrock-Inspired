@@ -58,9 +58,7 @@ function populate(view) {
   const { player, campaign, scope, chapter, page, container } = view;
   inspect(player, campaign, scope);
   refreshGraph(view);
-  const marker = new ItemStack("minecraft:stone", 1);
-  marker.nameTag = view.slots[0].text;
-  container.setItem(0, marker);
+  syncSlot(container, 0, view.slots[0]);
   write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
 }
 
@@ -68,18 +66,9 @@ function refreshGraph(view) {
   const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest), dependencyState);
-  const next = slots.map(({ action, text }) => {
-    const stack = new ItemStack(action ? BUTTON : "minecraft:stone", action ? 2 : 1);
-    if (text) stack.nameTag = text;
-    return stack;
-  });
-  // Update changed slots without rewriting the entire container.
-  for (let index = 1; index < Math.max(next.length, view.slots.length); index++) {
-    const current = container.getItem(index);
-    const replacement = next[index];
-    if (current?.typeId !== replacement?.typeId || current?.amount !== replacement?.amount || current?.nameTag !== replacement?.nameTag) {
-      container.setItem(index, replacement);
-    }
+  // Slot 0 is managed separately because quest details can replace its marker.
+  for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
+    syncSlot(container, index, slots[index]);
   }
   view.slots = slots;
 }
