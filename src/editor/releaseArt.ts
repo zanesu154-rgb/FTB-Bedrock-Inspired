@@ -11,7 +11,7 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-const snapshot = () => art;
+export const getReleaseArt = () => art;
 
 async function loadReleaseArt() {
   pending ??= fetch(publicUrl("editor-art/index.json"), { signal: AbortSignal.timeout(5000) }).then(async response => {
@@ -27,7 +27,7 @@ async function loadReleaseArt() {
 
 export function useReleaseArt() {
   useEffect(() => { void loadReleaseArt(); }, []);
-  return useSyncExternalStore(subscribe, snapshot, () => undefined);
+  return useSyncExternalStore(subscribe, getReleaseArt, () => undefined);
 }
 
 export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = false) {
