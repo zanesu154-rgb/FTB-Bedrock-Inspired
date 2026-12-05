@@ -16,7 +16,7 @@ it("follows a tracked title, migrates references, then respects manual IDs and e
   const campaign = config.campaigns[0];
   campaign.chapters[0].pages[0].edges = [{ from: "ready", to: "supplies" }];
   const { lang } = context();
-  useEditor.setState({ config, lang, campaignId: campaign.id, projectId: null, automaticQuestIds: ["trail/ready", "trail/supplies"], questIdsFrozen: false });
+  useEditor.setState({ config, lang, campaignId: campaign.id, projectId: null, automaticQuestIds: ["trail/ready", "trail/supplies"], frozenQuestIds: [] });
   const state = useEditor.getState();
   await state.setQuestTitle("ready", "zh_CN", "准备出发");
   const read = () => useEditor.getState().config.campaigns[0];
@@ -28,7 +28,25 @@ it("follows a tracked title, migrates references, then respects manual IDs and e
   state.rename("quest", "zhun_bei_chu_fa", "manual");
   await state.setQuestTitle("manual", "en_US", "Different Title");
   expect(read().quests[0].id).toBe("manual");
-  state.noteExported();
-  await state.setQuestTitle("zhun_bei_chu_fa_2", "en_US", "Another Title");
+  await state.setQuestTitle("zhun_bei_chu_fa_2", "en_US", "English title must not rename");
   expect(read().quests[1].id).toBe("zhun_bei_chu_fa_2");
+  state.noteExported();
+  expect(useEditor.getState().frozenQuestIds).toContain("trail/zhun_bei_chu_fa_2");
+  await state.setQuestTitle("zhun_bei_chu_fa_2", "zh_CN", "不改已导出 ID");
+  expect(read().quests[1].id).toBe("zhun_bei_chu_fa_2");
+});
+
+it("tracks quests created after an export and uses English only when their Chinese title is blank", async () => {
+  const config = loadSampleConfig();
+  useEditor.setState({ config, lang: context().lang, campaignId: "trail", chapterId: "start", pageId: "route",
+    projectId: null, frozenQuestIds: [], automaticQuestIds: [] });
+  const state = useEditor.getState();
+  state.noteExported();
+  state.addQuest(36, 111);
+  const selection = useEditor.getState().selection;
+  if (selection?.kind !== "quest") throw Error("New quest expected");
+  expect(useEditor.getState().automaticQuestIds).toContain(`trail/${selection.id}`);
+  await state.setQuestTitle(selection.id, "zh_CN", "");
+  await state.setQuestTitle(selection.id, "en_US", "English Only");
+  expect(useEditor.getState().config.campaigns[0].quests.some(quest => quest.id === "english_only")).toBe(true);
 });
