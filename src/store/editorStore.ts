@@ -1,3 +1,4 @@
+import { getReleaseArt } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import type { AppearancePreset } from "./db";
@@ -19,7 +20,7 @@ import { loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, type Edge, type Quest, type QuestConfig } from "../schema/quest";
-import { db, type ProjectRow, type QuestNaming } from "./db";
+import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { decodeBackup, encodeBackup } from "./backup";
 import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
@@ -33,9 +34,14 @@ import {
   type ProgressMode,
 } from "./progressMode";
 
-type HistoryEntry = { config: QuestConfig; lang: LangPack };
+type HistoryEntry = SessionRow["history"][number];
 export type Selection = { kind: "quest"; id: string } | { kind: "edge"; index: number } | { kind: "quests"; ids: string[] } | { kind: "campaign" | "chapter" | "page" } | null;
 type Clipboard = { nodes: Quest[]; edges: Edge[]; lang: LangPack };
+
+export type DragPreview = { pointer: Point } & (
+  { kind: "nodes"; positions: Record<string, Point>; delta: Point } |
+  { kind: "waypoint"; edge: number; index: number; point: Point }
+);
 
 type EditorState = {
   ready: boolean;
@@ -106,6 +112,9 @@ type EditorState = {
   resetView: () => void;
   select: (selection: Selection) => void;
   openPage: (campaignId: string, chapterId: string, pageId: string) => void;
+  dragPreview: DragPreview | null;
+  setDragPreview: (preview: DragPreview | null) => void;
+  finishDrag: () => void;
   moveQuest: (id: string, x: number, y: number) => boolean;
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
@@ -149,12 +158,12 @@ function snapshot(config: QuestConfig, lang: LangPack): string {
   return JSON.stringify({ config, lang });
 }
 
-function pushHistory(history: HistoryEntry[], index: number, config: QuestConfig, lang: LangPack) {
+function pushHistory(history: HistoryEntry[], index: number, config: QuestConfig, lang: LangPack, rename?: HistoryEntry["questRename"]) {
   if (history[index] && snapshot(history[index].config, history[index].lang) === snapshot(config, lang)) {
     return { history, historyIndex: index };
   }
   const next = history.slice(0, index + 1);
-  next.push({ config, lang });
+  next.push({ config, lang, ...(rename ? { questRename: rename } : {}) });
   while (next.length > 50) next.shift();
   return { history: next, historyIndex: next.length - 1 };
 }
@@ -166,9 +175,9 @@ function firstLocation(config: QuestConfig) {
 }
 
 export const useEditor = create<EditorState>((set, get) => {
-  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}) => {
+  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"]) => {
     const previous = get();
-    const history = pushHistory(previous.history, previous.historyIndex, config, lang);
+    const history = pushHistory(previous.history, previous.historyIndex, config, lang, rename);
     if (history.history === previous.history) {
       if (Object.keys(extra).length) {
         set(extra);
@@ -489,7 +498,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex <= 0) return;
       const index = historyIndex - 1;
-      set({ historyIndex: index, config: history[index].config, lang: history[index].lang });
+      set({ historyIndex: index, config: history[index].config, lang: history[index].lang, ...restoreNaming(get(), history[historyIndex].questRename, true) });
       void persistSession(get());
       scheduleProject();
     },
@@ -497,7 +506,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex >= history.length - 1) return;
       const index = historyIndex + 1;
-      set({ historyIndex: index, config: history[index].config, lang: history[index].lang });
+      set({ historyIndex: index, config: history[index].config, lang: history[index].lang, ...restoreNaming(get(), history[index].questRename, false) });
       void persistSession(get());
       scheduleProject();
     },
@@ -526,6 +535,36 @@ export const useEditor = create<EditorState>((set, get) => {
       const changed = current.campaignId !== campaignId || current.chapterId !== chapterId || current.pageId !== pageId;
       set({ campaignId, chapterId, pageId, selection: null, placementMessage: "", ...(changed ? resetCamera : {}) });
       void persistSession(get());
+    },
+    dragPreview: null,
+    setDragPreview(dragPreview) { set({ dragPreview }); },
+    finishDrag() {
+      const state = get();
+      const draft = state.dragPreview;
+      if (!draft) return;
+      set({ dragPreview: null });
+      if (draft.kind === "waypoint") {
+        state.setWaypoint(draft.edge, draft.index, draft.point.x, draft.point.y);
+        return;
+      }
+      const { config, campaignId, chapterId, pageId } = state;
+      const page = currentPage(config, campaignId, chapterId, pageId);
+      if (!page || (!draft.delta.x && !draft.delta.y)) return;
+      const quests = pageQuests(state);
+      const moving = quests.filter(quest => Object.hasOwn(draft.positions, quest.id))
+        .map(quest => ({ ...quest, ...draft.positions[quest.id] }));
+      if (!moving.length) return;
+      const outside = moving.find(quest => !inPageSafeArea(quest, page));
+      const fit = outside ? placementInBook(state, page, outside) : undefined;
+      const offset = outside && fit ? { x: fit.x - outside.x, y: fit.y - outside.y } : { x: 0, y: 0 };
+      const translate = (point: Point) => ({ x: point.x + offset.x, y: point.y + offset.y });
+      const next = moving.map(quest => ({ ...quest, ...translate(quest) }));
+      const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id))
+        .map(quest => ({ ...quest, ...translate(quest) }));
+      const nextPage = currentPage(fit?.config ?? config, campaignId, chapterId, pageId)!;
+      if (!canPlace(next, occupied, nextPage)) { state.notifyPlacement(); return; }
+      const byId = new Map(next.map(quest => [quest.id, quest]));
+      commit(mapQuests(fit?.config ?? config, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();
@@ -698,18 +737,36 @@ export const useEditor = create<EditorState>((set, get) => {
       const old = quest.conditions[0] && entryTarget(quest.conditions[0]);
       const target = patch.conditions?.[0] && entryTarget(patch.conditions[0]);
       const resource = naming && target && (initialResource || target.id !== old?.id || target.kind !== old.kind)
-        ? describeResource(target.kind, target.id, { lang: state.lang, itemNames: state.itemNames, locale: "zh_CN" }, state.iconUrls)
+        ? describeResource(target.kind, target.id, { lang: state.lang, itemNames: state.itemNames, locale: "zh_CN" }, state.iconUrls, getReleaseArt())
         : undefined;
-      const icon = resource && target?.kind === "item" && !nextNaming?.iconEdited &&
-        (resource.icon || VANILLA_ICONS[resource.id] || state.iconUrls[resource.id]) ? resource.id : undefined;
-      commit(mapQuests(state.config, campaignId, entry => entry.id === id ? { ...entry, ...patch, ...(icon ? { icon } : {}) } : entry),
-        state.lang, nextNaming === naming ? {} : { questNaming: { ...state.questNaming, [key]: nextNaming! } });
-      if (resource && !nextNaming?.titleEdited) {
-        await Promise.all([
-          get().setQuestTitle(id, "en_US", resource.en_US, true),
-          get().setQuestTitle(id, "zh_CN", resource.zh_CN, true),
-        ]);
+      const automaticTitle = resource && !nextNaming?.titleEdited ? resource : undefined;
+      const slug = automaticTitle && followsQuestTitle(state, key)
+        ? await questSlug(automaticTitle.zh_CN || automaticTitle.en_US) : undefined;
+      const current = get();
+      if (current.projectId !== state.projectId || current.campaignId !== campaignId ||
+          currentQuests(current.config, campaignId).find(entry => entry.id === id) !== quest) return;
+      const liveNaming = current.questNaming[key];
+      const applyTitle = automaticTitle && !liveNaming?.titleEdited;
+      const icon = resource && target?.kind === "item" && !liveNaming?.iconEdited && patch.icon === undefined &&
+        (resource.icon || VANILLA_ICONS[resource.id] || current.iconUrls[resource.id]) ? resource.id : undefined;
+      const config = mapQuests(current.config, campaignId, entry => entry.id === id ? { ...entry, ...patch, ...(icon ? { icon } : {}) } : entry);
+      const lang = applyTitle ? {
+        en_US: { ...current.lang.en_US, [quest.titleKey]: automaticTitle.en_US },
+        zh_CN: { ...current.lang.zh_CN, [quest.titleKey]: automaticTitle.zh_CN },
+      } : current.lang;
+      const extra = liveNaming && patch.icon !== undefined
+        ? { questNaming: { ...current.questNaming, [key]: { ...liveNaming, iconEdited: true } } } : {};
+      if (applyTitle && slug && followsQuestTitle(current, key)) {
+        const used = reservedQuestIds(current);
+        used.delete(id);
+        const next = uniqueQuestSlug(slug, used);
+        const renamed = next !== id && renamedQuest({ ...current, config, lang, ...extra }, id, next, true);
+        if (renamed) {
+          commit(renamed.config, renamed.lang, renamed.extra, { campaignId, from: id, to: next });
+          return;
+        }
       }
+      commit(config, lang, extra);
     },
     deleteSelection() {
       const state = get();
@@ -892,38 +949,8 @@ export const useEditor = create<EditorState>((set, get) => {
         commit(mapQuests(state.config, state.campaignId, entry => entry.id === questId ? { ...entry, conditions } : entry), lang);
       }
       if (kind === "quest") {
-        if (reservedQuestIds(state).has(next)) return;
-        const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
-        const oldPrefix = `tzgq.campaign.${state.campaignId}.${id}`;
-        const newPrefix = `tzgq.campaign.${state.campaignId}.${next}`;
-        const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === id);
-        if (!quest) return;
-        const titleKey = quest.titleKey === oldPrefix ? moveLangKey(lang, quest.titleKey, newPrefix) : quest.titleKey;
-        const descriptionKey = quest.descriptionKey === `${oldPrefix}_desc`
-          ? moveLangKey(lang, quest.descriptionKey, `${newPrefix}_desc`) : quest.descriptionKey;
-        const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
-          ...campaign,
-          quests: campaign.quests.map((quest) => ({
-            ...quest,
-            ...(quest.id === id ? { id: next, titleKey, descriptionKey, conditions: quest.conditions.map(entry =>
-              rekeyCondition(entry, state.campaignId, id, next, entry.id, lang)) } : {}),
-            deps: quest.deps.map((dep) => dep === id ? next : dep),
-          })),
-          chapters: campaign.chapters.map((chapter) => ({
-            ...chapter,
-            pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
-          })),
-        }));
-        const selected = state.selection?.kind === "quest" && state.selection.id === id;
-        const tracked = `${state.campaignId}/${id}`;
-        const automaticQuestIds = state.automaticQuestIds.flatMap(key => key !== tracked ? [key] :
-          automatic ? [`${state.campaignId}/${next}`] : []);
-        const questNaming = { ...state.questNaming };
-        if (questNaming[tracked]) {
-          questNaming[`${state.campaignId}/${next}`] = questNaming[tracked];
-          delete questNaming[tracked];
-        }
-        commit(config, lang, { automaticQuestIds, questNaming, ...(selected ? { selection: { kind: "quest", id: next } } : {}) });
+        const draft = renamedQuest(state, id, next, automatic);
+        if (draft) commit(draft.config, draft.lang, draft.extra);
       }
     },
     setGrantStarterBook(value) {
@@ -1276,6 +1303,62 @@ function reservedQuestIds(state: EditorState) {
     ...currentQuests(state.config, state.campaignId).map(quest => quest.id),
     ...state.frozenQuestIds.filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length)),
   ]);
+}
+
+function restoreNaming(state: EditorState, rename: HistoryEntry["questRename"], undo: boolean): Partial<EditorState> {
+  if (!rename) return {};
+  const from = undo ? rename.to : rename.from;
+  const to = undo ? rename.from : rename.to;
+  const previous = `${rename.campaignId}/${from}`;
+  const next = `${rename.campaignId}/${to}`;
+  const questNaming = { ...state.questNaming };
+  if (questNaming[previous]) {
+    questNaming[next] = questNaming[previous];
+    delete questNaming[previous];
+  }
+  const automaticQuestIds = state.automaticQuestIds.map(key => key === previous ? next : key);
+  const frozenQuestIds = state.frozenQuestIds.includes(previous)
+    ? [...new Set([...state.frozenQuestIds, next])] : state.frozenQuestIds;
+  return { questNaming, automaticQuestIds, frozenQuestIds,
+    ...(state.campaignId === rename.campaignId && state.selection?.kind === "quest" && state.selection.id === from
+      ? { selection: { kind: "quest", id: to } } : {}) };
+}
+
+function renamedQuest(state: EditorState, id: string, next: string, automatic: boolean) {
+  if (reservedQuestIds(state).has(next)) return;
+  const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+  const oldPrefix = `tzgq.campaign.${state.campaignId}.${id}`;
+  const newPrefix = `tzgq.campaign.${state.campaignId}.${next}`;
+  const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === id);
+  if (!quest) return;
+  const titleKey = quest.titleKey === oldPrefix ? moveLangKey(lang, quest.titleKey, newPrefix) : quest.titleKey;
+  const descriptionKey = quest.descriptionKey === `${oldPrefix}_desc`
+    ? moveLangKey(lang, quest.descriptionKey, `${newPrefix}_desc`) : quest.descriptionKey;
+  const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+    ...campaign,
+    quests: campaign.quests.map((quest) => ({
+      ...quest,
+      ...(quest.id === id ? { id: next, titleKey, descriptionKey, conditions: quest.conditions.map(entry =>
+        rekeyCondition(entry, state.campaignId, id, next, entry.id, lang)) } : {}),
+      deps: quest.deps.map((dep) => dep === id ? next : dep),
+    })),
+    chapters: campaign.chapters.map((chapter) => ({
+      ...chapter,
+      pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
+    })),
+  }));
+  const selected = state.selection?.kind === "quest" && state.selection.id === id;
+  const tracked = `${state.campaignId}/${id}`;
+  const automaticQuestIds = state.automaticQuestIds.flatMap(key => key !== tracked ? [key] :
+    automatic ? [`${state.campaignId}/${next}`] : []);
+  const questNaming = { ...state.questNaming };
+  if (questNaming[tracked]) {
+    questNaming[`${state.campaignId}/${next}`] = questNaming[tracked];
+    delete questNaming[tracked];
+  }
+  return { config, lang, extra: {
+    automaticQuestIds, questNaming, ...(selected ? { selection: { kind: "quest", id: next } as Selection } : {}),
+  } };
 }
 
 function moveLangKey(lang: LangPack, from: string, to: string) {

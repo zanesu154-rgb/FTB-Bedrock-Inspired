@@ -1,7 +1,9 @@
+import type { QuestConfig } from "../schema/quest";
+import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 
-export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string> };
+export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string> };
 let art: ReleaseArt | undefined;
 let pending: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -9,19 +11,23 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-const snapshot = () => art;
+export const getReleaseArt = () => art;
 
-export function useReleaseArt() {
-  useEffect(() => {
-    pending ??= fetch(publicUrl("editor-art/index.json")).then(async response => {
+async function loadReleaseArt() {
+  pending ??= fetch(publicUrl("editor-art/index.json"), { signal: AbortSignal.timeout(5000) }).then(async response => {
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) return;
-      art = { blocks: new Set(data.blocks), items: new Set(data.items) };
+      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []) };
       for (const listener of listeners) listener();
     }).catch(() => { /* The bundled art remains usable offline. */ });
-  }, []);
-  return useSyncExternalStore(subscribe, snapshot, () => undefined);
+  await pending;
+  return art;
+}
+
+export function useReleaseArt() {
+  useEffect(() => { void loadReleaseArt(); }, []);
+  return useSyncExternalStore(subscribe, getReleaseArt, () => undefined);
 }
 
 export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = false) {
@@ -30,4 +36,49 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
   if (!/^[a-z0-9_]+$/.test(name)) return;
   const folder = !itemOnly && art.blocks.has(name) ? "blocks" : art.items.has(name) ? "items" : undefined;
   return folder ? publicUrl(`editor-art/${folder}/${name}.png`) : undefined;
+}
+
+export async function loadPackReleaseIcons(config: QuestConfig) {
+  const index = await loadReleaseArt();
+  const icons = new Map<string, Uint8Array>();
+  let unavailable = !index;
+  const ids = [...usedVanillaIcons(config)];
+  const independentIcons = new Set(config.campaigns.flatMap(campaign => [
+    ...campaign.chapters.map(chapter => chapter.icon),
+    ...campaign.quests.flatMap(quest => [quest.icon,
+      ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
+      ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
+  ]));
+  // Keep large projects from opening a request per icon at the same time.
+  for (let offset = 0; index && offset < ids.length; offset += 16) {
+    await Promise.all(ids.slice(offset, offset + 16).map(async id => {
+      const url = id.startsWith("entity:") ? releaseEntityIcon(index, id.slice("entity:".length)) : releaseIcon(index, id);
+      if (id.endsWith("_spawn_egg") && ids.includes("entity:" + id.slice(0, -10)) &&
+          releaseEntityIcon(index, id.slice(0, -10)) && !independentIcons.has(id)) return;
+      if (!url) return;
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw new Error(String(response.status));
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (!isReleasePng(bytes)) throw new Error("Invalid icon");
+        icons.set(id, bytes);
+      } catch {
+        unavailable = true;
+      }
+    }));
+  }
+  return { icons, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
+}
+
+const entityVariants: Record<string, string> = {
+  bogged: "bogged_right_handed", cat: "tabby_cat_adult", guardian: "guardian_retracted", mooshroom: "mooshroom_red", piglin: "piglin_sword",
+  rabbit: "rabbit_brown", skeleton: "skeleton_aiming", stray: "stray_idle", tropical_fish: "tropical_fish_anemone", villager: "villager_plains", wolf: "wolf_pale_adult",
+  zombie_villager: "zombie_villager_adult_plains", zombified_piglin: "zombified_piglin_adult",
+};
+
+export function releaseEntityIcon(art: ReleaseArt | undefined, id: string) {
+  if (!art?.entities || !/^minecraft:[a-z0-9_]+$/.test(id)) return;
+  const name = id.slice("minecraft:".length);
+  const variant = [name, name + "_adult", entityVariants[name]].find(candidate => candidate && art.entities!.has(candidate));
+  return variant ? publicUrl(`editor-art/entities/${variant}.png`) : undefined;
 }

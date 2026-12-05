@@ -1,6 +1,15 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "编辑任务详情": "Edit quest details",
+  "打开详情": "Open details",
+  "编辑标题": "Edit title",
+  "在属性面板中打开": "Open in properties",
+  "校验错误": "Validation error",
+  "BTB 任务编辑器": "BTB Quest Editor",
+  "立体图标 {count} 张，共 {bytes} 字节": "{count} 3D icons, {bytes} bytes",
+  "立体图标不可用，使用平面贴图": "3D icons unavailable. Using flat textures.",
+  "部分立体图标不可用，使用平面贴图": "Some 3D icons are unavailable. Using flat textures for those icons.",
   "已发布的存档中这些任务的进度将失效。": "Progress for these quests will be lost in published worlds.",
   "进行中": "In progress",
   "可领取": "Claimable",

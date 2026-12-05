@@ -1,6 +1,6 @@
-# TZGQ 任务图编辑器
+# BTB（Beat The Bedrock）
 
-在浏览器中为 Minecraft 基岩版制作章节式任务图。可以编辑任务依赖、条件和奖励，用玩家视角核对任务书，再导出包含行为包、资源包和运行脚本的 `.mcaddon`。
+BTB 是面向 Minecraft 基岩版的浏览器任务编辑器。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。
 
 **[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/)
 

@@ -45,9 +45,10 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map()) {
+  const foreground = (id: string) => releaseTextures.get(id) ?? resolveForeground(id, uploadedIcons.has(id)).texture;
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures),
   })));
   const templates = factorChestDetails(details);
   return { ...templates,
@@ -70,16 +71,17 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: CHEST_ROOT_SIZE,
         controls: [
-          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book) })),
+          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground) })),
           ...details,
-          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, uploadedIcons) })),
+          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground) })),
         ],
       } }],
     },
   };
 }
 
-export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>): UiControl {
+export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;
@@ -101,7 +103,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
         controls: [
           { campaign: label(page.campaignTitleKey, [3, 4], ["100% - 6px", 18]) },
-          ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
+          ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
             [2, 23 + index * 23], ["100% - 4px", 21]) })),
         ],
       } },
@@ -124,7 +126,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
                 } };
               }),
               ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
-                [`action_${action.index}`]: actionUi(action, page, uploadedIcons, [
+                [`action_${action.index}`]: actionUi(action, page, foreground, [
                   action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
                 ]),
               })),
@@ -135,18 +137,18 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       { footer: {
         ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3),
         type: "panel",
-        controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
+        controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
           [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
       } },
       { [`action_${close.index}`]: {
-        ...actionUi(close, page, uploadedIcons, [-4, 4]),
+        ...actionUi(close, page, foreground, [-4, 4]),
         anchor_from: "top_right", anchor_to: "top_right",
       } },
     ],
   };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploadedIcons: ReadonlySet<string>, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -158,7 +160,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
       bindings: [hover, bind(normalized, "#texture")],
     } });
     const ratio = Number(size[0]) / 34;
-    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
+    controls.push({ icon: image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
       ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
@@ -169,7 +171,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
     if (action.id === page.chapterId) {
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
-    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [4, 4], [12, 12], 3) });
+    controls.push({ icon: image(foreground(icon), [4, 4], [12, 12], 3) });
     controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 35px", 13]) });
     controls.push({ claim_badge: {
       ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [-3, 5], [10, 10], 4),
@@ -189,7 +191,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
   return { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
 }
 
-function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<string>): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string) => string): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;
@@ -214,7 +216,7 @@ function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<str
             const slot = start + offset;
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
-                ...(icon ? [{ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [3, 2], [14, 14], 3) }] : []),
+                ...(icon ? [{ icon: image(foreground(icon), [3, 2], [14, 14], 3) }] : []),
                 { caption: label(caption, [icon ? 21 : 2, 4], [size[0] - (action.kind === "modal_quest" ? 88 : icon ? 28 : 4), 13], !row) },
                 { press: {
                   ...box([0, 0], size, 5), type: "button", collection_index: slot, bindings: [details],

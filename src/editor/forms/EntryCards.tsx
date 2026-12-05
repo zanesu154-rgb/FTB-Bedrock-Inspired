@@ -1,10 +1,11 @@
+import { useReleaseArt } from "../releaseArt";
 import { useState, type ReactNode } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
-import { ResourceField } from "../ResourcePicker";
-import { entryTarget, withResource } from "../resourceCatalog";
+import { ResourceArt, ResourceField } from "../ResourcePicker";
+import { describeResource, entryTarget, withResource } from "../resourceCatalog";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -21,23 +22,23 @@ export const rewardChoices = {
   xp: ["✦", "经验", "发放经验点数或等级。"],
 } as const;
 type Choice = readonly [string, string, string];
-type EntryProps = { quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
+type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
 
-function EntryCard<T extends string>({ entryKey, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
-  entryKey: string; index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
+function EntryCard<T extends string>({ entryKey, art, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
+  entryKey: string; art?: ReactNode; index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
   onMove: (index: number) => void; onRemove: () => void; children: ReactNode;
 }) {
   const [picking, setPicking] = useState(false);
   const [icon, title] = options[kind];
   return <article className="entry-card" data-entry-key={entryKey} tabIndex={-1}>
-    <header><span className="entry-ordinal">{index + 1}</span><span className="entry-type-icon" aria-hidden="true">{icon}</span>
-      <strong>{uiText(title)}</strong><button className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
+    <header><span className="entry-ordinal">{index + 1}</span>{art ?? <span className="entry-type-icon" aria-hidden="true">{icon}</span>}
+      <strong>{uiText(title)}</strong><button type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
     <p className="entry-summary">{summary}</p>
     {children}
     <footer>
-      <button className="ghost" disabled={index === 0} onClick={() => onMove(index - 1)}>{uiText("上移")}</button>
-      <button className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("下移")}</button>
-      <button className="ghost" onClick={onRemove}>{uiText("删除")}</button>
+      <button type="button" className="ghost" disabled={index === 0} onClick={() => onMove(index - 1)}>{uiText("上移")}</button>
+      <button type="button" className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("下移")}</button>
+      <button type="button" className="ghost" onClick={onRemove}>{uiText("删除")}</button>
     </footer>
     {picking && <Modal title={uiText("选择类型")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
@@ -74,8 +75,10 @@ function useContextForSummary() {
   return { locale, lang, itemNames };
 }
 
-export function Conditions({ quest, advanced, onChange }: EntryProps) {
+export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
   const context = useContextForSummary();
+  const release = useReleaseArt();
+  const icons = useEditor(state => state.iconUrls);
   const issue = useFieldIssues("conditions");
   const editLocale = useEditor(state => state.editLocale);
   const setConditionText = useEditor(state => state.setConditionText);
@@ -83,10 +86,13 @@ export function Conditions({ quest, advanced, onChange }: EntryProps) {
   const change = (conditions: Condition[]) => onChange({ conditions });
   return <div>
     {entries.map((entry, index) => {
+      if (onlyId && entry.id !== onlyId) return null;
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
-      return <EntryCard key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
+      const entity = entry.type === "kill" ? describeResource("entity", entry.entityId, context, icons, release) : undefined;
+      return <EntryCard art={entity && <ResourceArt icon={entity.icon} label={entity[context.locale]} />}
+        key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type !== "checkmark" && <ResourceField advanced={advanced} target={entryTarget(entry)!}
@@ -101,16 +107,17 @@ export function Conditions({ quest, advanced, onChange }: EntryProps) {
       </EntryCard>;
     })}
     {issue.feedback}
-    <button {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>
+    {!onlyId && <button type="button" {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
   </div>;
 }
 
-export function Rewards({ quest, advanced, onChange }: EntryProps) {
+export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
   const context = useContextForSummary();
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
   return <div>
     {entries.map((entry, index) => {
+      if (onlyId && entry.id !== onlyId) return null;
       const replace = (value: Reward) => change(changeAt(entries, index, value));
       return <EntryCard key={entry.id} entryKey={`rewards/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={rewardChoices}
         summary={rewardSummary(entry, context)} onType={kind => replace({ ...blankReward(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
@@ -123,7 +130,7 @@ export function Rewards({ quest, advanced, onChange }: EntryProps) {
         </label>}
       </EntryCard>;
     })}
-    <button className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>
+    {!onlyId && <button type="button" className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
   </div>;
 }
 

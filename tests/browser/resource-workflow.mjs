@@ -61,6 +61,30 @@ try {
     await page.locator('[data-quest="xiang_mu_yuan_mu"] svg').waitFor();
     await page.locator(".inspector-quest").getByRole("textbox", { name: "标题", exact: true }).waitFor();
     assert.equal(await page.locator(".inspector-quest").getByRole("textbox", { name: "标题", exact: true }).inputValue(), "橡木原木");
+    // The long pinyin ID exceeds this sample campaign's dynamic-property key budget.
+    await page.locator(".inspector-quest summary").filter({ hasText: /^技术/ }).click();
+    const questId = page.locator('.inspector-quest [data-issue-field="id"]');
+    await questId.fill("oak_icon");
+    await questId.press("Tab");
+    await page.locator('[data-quest="oak_icon"] svg').waitFor();
+    await page.getByRole("button", { name: "玩家视角", exact: true }).click();
+    const oak = page.locator('[data-preview-quest="oak_icon"]').locator("..");
+    const expected = process.env.TZGQ_RELEASE_ART === "1" ? "textures/tzgq/icons/oak_log" : "textures/blocks/log_oak";
+    await oak.locator(`[data-texture="${expected}"]`).waitFor();
+    if (process.env.TZGQ_RELEASE_ART === "1") {
+      const image = oak.locator(`[data-texture="${expected}"] image`);
+      assert.equal(await image.evaluate(async svg => {
+        const img = new Image();
+        img.src = svg.getAttribute("href");
+        await img.decode();
+        return img.naturalWidth;
+      }), 64);
+    }
+    await page.getByRole("button", { name: "导出附加包", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "导出 .mcaddon" });
+    await dialog.getByText(/立体图标 \d+ 张，共 \d+ 字节/).waitFor();
+    if (process.env.TZGQ_RELEASE_ART !== "1") await dialog.getByText("立体图标不可用，使用平面贴图").waitFor();
+
   } finally {
     await browser.close();
   }

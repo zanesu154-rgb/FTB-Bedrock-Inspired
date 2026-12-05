@@ -1,4 +1,5 @@
-import { releaseIcon, type ReleaseArt } from "./releaseArt";
+import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
+import { releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type Reward } from "../schema/quest";
 import { vanillaItemNameIds } from "../export/detailUi";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -26,18 +27,21 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
 }
 
 const artUrls = import.meta.glob<string>("./resource-art/**/*.png", { eager: true, query: "?url", import: "default" });
-const dimensionArt: Record<string, string> = {
-  overworld: "blocks/grass_top", nether: "blocks/netherrack", the_end: "blocks/end_stone",
-};
 const art = (path?: string) => path ? artUrls[`./resource-art/${path}.png`] : undefined;
+
+function representativeIcon(kind: ResourceKind, id: string, release?: ReleaseArt) {
+  const item = kind === "dimension" ? dimensionItems[id] : kind === "biome" ? biomeItem(id) : undefined;
+  if (!item) return undefined;
+  return releaseIcon(release, item) ?? shownIcon(item) ?? art(representativeTextures[item]?.replace(/^textures\//, ""));
+}
 
 export function describeResource(kind: ResourceKind, id: string, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt) {
   const vanilla = id.startsWith("minecraft:") ? id.slice("minecraft:".length) : undefined;
   const egg = id + "_spawn_egg";
   const icon = kind === "item" ? icons[id] || (releaseIcon(release, id) ?? shownIcon(id) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, ""))) :
-    kind === "entity" ? shownIcon(id, icons[id]) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
+    kind === "entity" ? icons[id] ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
-    kind === "dimension" && vanilla ? (releaseIcon(release, "minecraft:" + ({ overworld: "grass_block", nether: "netherrack", the_end: "end_stone" } as Record<string, string>)[vanilla]) ?? art(dimensionArt[vanilla])) : undefined;
+    representativeIcon(kind, id, release);
   const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;
   const en = resourceName(id, types[kind], { ...context, locale: "en_US" });
   const zh = resourceName(id, types[kind], { ...context, locale: "zh_CN" });

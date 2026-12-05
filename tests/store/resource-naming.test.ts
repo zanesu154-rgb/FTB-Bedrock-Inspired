@@ -25,3 +25,27 @@ it("names a new quest in both languages and preserves manually edited fields", a
   expect(useEditor.getState().lang.zh_CN[current().titleKey]).toBe("我的木材");
   expect(current().icon).toBe("book");
 });
+
+it("undoes and redoes the first condition, bilingual titles, icon and slug together", async () => {
+  const config = loadSampleConfig();
+  useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: "trail", chapterId: "start", pageId: "route",
+    questNaming: {}, automaticQuestIds: [], frozenQuestIds: [], history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const store = useEditor.getState();
+  const condition = { id: "confirm", type: "collect", itemId: "minecraft:oak_planks", count: 1 } as const;
+  const id = store.addQuest(200, 120, condition)!;
+  const before = useEditor.getState();
+  await store.updateQuest(id, { conditions: [{ ...condition, itemId: "minecraft:oak_log", count: 3 }] }, true);
+  const after = useEditor.getState();
+  expect(after.historyIndex).toBe(before.historyIndex + 1);
+  expect(after.selection).toEqual({ kind: "quest", id: "xiang_mu_yuan_mu" });
+  store.undo();
+  const undone = useEditor.getState();
+  expect(undone.config).toEqual(before.config);
+  expect(undone.lang).toEqual(before.lang);
+  expect(undone.selection).toEqual(before.selection);
+  expect(undone.automaticQuestIds).toEqual(before.automaticQuestIds);
+  store.redo();
+  expect(useEditor.getState().config).toEqual(after.config);
+  expect(useEditor.getState().lang).toEqual(after.lang);
+  expect(useEditor.getState().selection).toEqual(after.selection);
+});

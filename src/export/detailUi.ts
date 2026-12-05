@@ -1,6 +1,8 @@
+import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
+import { entityReleaseKey } from "./releaseIcons";
 import { isConditionTextKey } from "../schema/conditionText";
 import type { ItemNames } from "../editor/mainPack";
-import type { Quest } from "../schema/quest";
+import type { Condition, Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { UiControl } from "./jsonUi";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
@@ -131,7 +133,22 @@ function button(text: string, slot: number, x: number, y: number, width: number,
 }
 const states = ["locked", "active", "claimable", "complete"];
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
+const defaultConditionArt = "textures/tzgq/detail_check_incomplete";
+
+function conditionArt(condition: Condition, release?: ReadonlyMap<string, string>) {
+  if (condition.type === "kill") {
+    const id = condition.entityId;
+    const egg = id + "_spawn_egg";
+    const originalEgg = VANILLA_ICONS[egg] ?? spawnEggTextures[egg];
+    return release?.get(entityReleaseKey(id)) ?? release?.get(egg) ?? originalEgg ?? defaultConditionArt;
+  }
+  const item = condition.type === "collect" ? condition.itemId : condition.type === "reach_dimension"
+    ? dimensionItems[condition.dimensionId] : condition.type === "reach_biome" ? biomeItem(condition.biomeId) : undefined;
+  return item ? release?.get(item) ?? representativeTextures[item] ??
+    (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
+}
+
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const screen = gate(detailMarker(id), 0, {
@@ -148,17 +165,21 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
           { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
-          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((_, i) => {
+          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
             const x = iconX(91, i, quest.conditions.length);
             const y = 65;
             const slot = d + 5 + i;
-            const texture = (name: string) => ({
-              ...box(x, y, 20, 20), type: "image", texture: `textures/tzgq/${name}`,
-            });
+            const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures) };
+            const badge = { ...box(x + 12, y + 12, 9, 9), type: "image", layer: 2 };
             return [
-              { [`condition_icon_${i}`]: texture("detail_check_incomplete") },
-              { [`condition_ready_${i}`]: gate("|ready|", slot, { ...texture("detail_check_ready"), layer: 1 }) },
-              { [`condition_done_${i}`]: gate("|done|", slot, { ...texture("start_badge_complete"), layer: 2 }) },
+              { [`condition_icon_${i}`]: gate("|incomplete|", slot, { ...target, alpha: 0.6 }) },
+              { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
+              ...["ready", "done"].flatMap(status => [
+                { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 1 }) },
+                { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
+                  ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
+                }) },
+              ]),
               { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
             ];
           }),
@@ -166,7 +187,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const x = iconX(259, i, quest.rewards.length);
             const y = 65;
             const slot = d + 11 + i;
-            const texture = reward.type === "item" ? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
+            const texture = reward.type === "item" ? releaseTextures?.get(reward.itemId) ?? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
             return [
               { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {

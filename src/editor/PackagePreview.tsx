@@ -1,3 +1,4 @@
+import { loadPackReleaseIcons } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
@@ -96,10 +97,10 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 
 async function generatePreview({ config, lang, itemNames, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-  const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
+  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config)]);
   const result = await buildPackFiles({
     config, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-    template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
+    template, uploads, releaseIcons: release.icons, loadFrame: fetchAsset, confirmOverLimit: true,
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
@@ -555,15 +556,23 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
-  return <div key={name} className={className + extra} data-ui-control={name} data-texture={textureKey}
+  const isLabel = control.type === "label";
+  const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
+  return <div key={name} className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
-      textAlign: control.text_alignment === "center" ? "center" : undefined,
-      overflow: control.clips_children ? "hidden" : undefined,
+      textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
+      overflow: isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      ...(isLabel ? { fontSize: 8, lineHeight: "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
-    {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
+    {isLabel && <div className="json-ui-label-text" title={label} style={{
+      whiteSpace: wraps ? "normal" : "nowrap",
+      overflowWrap: wraps ? "anywhere" : undefined,
+      overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
+      textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
+    }}>{label}</div>}
     {name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 

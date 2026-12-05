@@ -1,3 +1,5 @@
+import { QuestDetailEditor } from "./editor/QuestDetailEditor";
+import { loadPackReleaseIcons } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
@@ -42,7 +44,7 @@ export function App() {
   const ready = useEditor((state) => state.ready);
   const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
-  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; }, [siteLocale]);
+  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; document.title = uiText("BTB 任务编辑器", siteLocale); }, [siteLocale]);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -113,6 +115,12 @@ function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
+  const [editingDetail, setEditingDetail] = useState(false);
+  useEffect(() => {
+    const edit = () => setEditingDetail(true);
+    window.addEventListener("tzgq:edit-detail", edit);
+    return () => window.removeEventListener("tzgq:edit-detail", edit);
+  }, []);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<DetailsTab>("quest");
   const navigatingIssue = useRef(false);
@@ -156,6 +164,7 @@ function Shell() {
   return (
     <div className="shell">
       <ContextMenu />
+      {editingDetail && <QuestDetailEditor onClose={() => setEditingDetail(false)} />}
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
@@ -228,7 +237,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
   return (
     <header className="topbar">
-      <strong className="wordmark">TZGQ</strong>
+      <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
         <summary>{uiText("文件")}</summary>
         <div className="file-menu-items">
@@ -606,6 +615,15 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
+    {state.dragPreview?.kind === "nodes" && <>
+      <output>Δx {state.dragPreview.delta.x}, Δy {state.dragPreview.delta.y}</output>
+      {Object.entries(state.dragPreview.positions).map(([id, point]) => <fieldset key={id} className="multi-tools">
+        <legend>{id}</legend>
+        {(["x", "y"] as const).map(axis => <label className="field" key={axis}>{axis.toUpperCase()}
+          <input readOnly value={point[axis]} />
+        </label>)}
+      </fieldset>)}
+    </>}
     <AppearancePresets />
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
       .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
@@ -619,6 +637,9 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     const edge = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)[selection.index];
     return <div>
     <p className="pack-label">{uiText("连线")}</p>
+    {state.dragPreview?.kind === "waypoint" && state.dragPreview.edge === selection.index &&
+      <div className="multi-tools">{(["x", "y"] as const).map(axis =>
+        <label key={axis} className="field">{axis.toUpperCase()}<input readOnly value={state.dragPreview?.kind === "waypoint" ? state.dragPreview.point[axis] : ""} /></label>)}</div>}
     <label className="field">{uiText("路径类型")}
       <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "tree")} onChange={event => {
         const route = event.target.value;
@@ -671,6 +692,8 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
 }
 
 function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+  const drag = useEditor(state => state.dragPreview);
+  const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
@@ -707,10 +730,10 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </label>}
 
       </details>
-      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${quest.x}, ${quest.y}`} />
+      {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${position.x}, ${position.y}`} />
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
-      <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
-      <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      <Field field="x" label="X" value={String(position.x)} onCommit={(value) => onChange({ x: Number(value) })} />
+      <Field field="y" label="Y" value={String(position.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       {quest.conditions.map((entry, index) => <div key={entry.id} className="condition-technical">
         <Field label={uiText("条件 {n} ID").replace("{n}", String(index + 1))} value={entry.id}
           onCommit={id => useEditor.getState().rename("condition", entry.id, id, quest.id)} />
@@ -821,12 +844,20 @@ function IconOptions() {
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
-  const [name, setName] = useState(state.identity?.name ?? "Graph Quests");
+  const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
   const { grantStarterBook, setGrantStarterBook } = state;
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const release = useMemo(() => loadPackReleaseIcons(state.config), [state.config]);
+  const [art, setArt] = useState<Awaited<typeof release>>();
+  useEffect(() => {
+    let canceled = false;
+    setArt(undefined);
+    void release.then(result => { if (!canceled) setArt(result); });
+    return () => { canceled = true; };
+  }, [release]);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
   const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
@@ -834,13 +865,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, setMessage, setBusy); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
+      {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
+        {art.unavailable && <><br />{uiText(art.icons.size ? "部分立体图标不可用，使用平面贴图" : "立体图标不可用，使用平面贴图")}</>}</p>}
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("超限页面：")}</p>
@@ -991,7 +1024,11 @@ function useIssues(): Issue[] {
     [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
+function iconPackSummary(count: number, bytes: number) {
+  return uiText("立体图标 {count} 张，共 {bytes} 字节").replace("{count}", String(count)).replace("{bytes}", String(bytes));
+}
+
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1001,7 +1038,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
   setBusy(true);
   try {
     const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number] };
-    const [template, uploads] = await Promise.all([loadTemplate(), state.readUploads()]);
+    const [template, uploads, art] = await Promise.all([loadTemplate(), state.readUploads(), release]);
     const result = await buildPack({
       config: state.config,
       lang: state.lang,
@@ -1010,6 +1047,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
       uploads,
+      releaseIcons: art.icons,
       loadFrame: fetchAsset,
       confirmOverLimit,
       grantStarterBook,
@@ -1022,7 +1060,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     }
     downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
     const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
-    setMessage(`导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
+    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {
