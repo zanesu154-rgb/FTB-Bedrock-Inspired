@@ -42,15 +42,36 @@ async function withForms(player, operation) {
   }
 }
 
+function readPreference(player) {
+  const saved = read(player, PREFERENCE, {}, undefined, [1, 2]);
+  if (saved.version === 2) return saved;
+  const { campaign, chapter, page } = saved;
+  return { version: 2, campaign, chapter, pages: chapter && page ? { [chapter]: page } : {} };
+}
+
+function campaignPreference(saved, campaign) {
+  if (saved.campaign === campaign) return saved;
+  const otherPages = { ...saved.otherPages };
+  const pages = Object.hasOwn(otherPages, campaign) ? otherPages[campaign] : {};
+  delete otherPages[campaign];
+  if (saved.campaign) return { version: 2, campaign, pages, otherPages: { ...otherPages, [saved.campaign]: saved.pages } };
+  return { version: 2, campaign, pages, otherPages };
+}
+
+function rememberedPage(chapter, preference) {
+  return chapter.pages.find(entry => entry.id === preference.pages?.[chapter.id]) ?? chapter.pages[0];
+}
+
 function selectPage(player) {
-  const preference = read(player, PREFERENCE, {});
+  const saved = readPreference(player);
   const available = [...campaigns.values()].map(campaign => ({ campaign, scope: scopeFor(player, campaign) }))
     .filter(({ scope }) => scope);
-  const chosen = available.find(({ campaign }) => campaign.id === preference.campaign) ?? available[0];
+  const chosen = available.find(({ campaign }) => campaign.id === saved.campaign) ?? available[0];
   if (!chosen) return;
   const { campaign } = chosen;
+  const preference = campaignPreference(saved, campaign.id);
   const chapter = campaign.chapters.find(entry => entry.id === preference.chapter) ?? campaign.chapters[0];
-  const page = chapter.pages.find(entry => entry.id === preference.page) ?? chapter.pages[0];
+  const page = rememberedPage(chapter, preference);
   return { ...chosen, chapter, page };
 }
 
@@ -59,7 +80,8 @@ function populate(view) {
   inspect(player, campaign, scope);
   refreshGraph(view);
   syncSlot(container, 0, view.slots[0]);
-  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
+  const preference = campaignPreference(readPreference(player), campaign.id);
+  write(player, PREFERENCE, { ...preference, chapter: chapter.id, pages: { ...preference.pages, [chapter.id]: page.id } });
 }
 
 function refreshGraph(view) {
@@ -180,13 +202,13 @@ function activate(view, action) {
       label: tr(entry.titleKey), action: entry.id,
     }));
     const selected = await client.show(ui("book"), ui("choose_campaign"), entries);
-    if (selected) write(player, PREFERENCE, { version: 1, campaign: selected });
+    if (selected) write(player, PREFERENCE, campaignPreference(readPreference(player), selected));
   }));
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
     if (chapter && chapter !== view.chapter) {
       view.chapter = chapter;
-      view.page = chapter.pages[0];
+      view.page = rememberedPage(chapter, campaignPreference(readPreference(player), campaign.id));
     }
   }
   if (action.kind === "prev" || action.kind === "next") {

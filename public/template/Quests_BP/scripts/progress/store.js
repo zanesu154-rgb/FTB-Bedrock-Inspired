@@ -19,13 +19,13 @@ const recordValid = record => Number.isSafeInteger(record.revision) && record.re
 export const key = (...parts) => prefix + parts.join(":");
 
 /** @param {(value: any) => boolean} [validate] */
-export function read(owner, name, fallback, validate = () => true) {
+export function read(owner, name, fallback, validate = () => true, versions = [1]) {
   const raw = owner.getDynamicProperty(name);
   if (raw === undefined) return fallback;
   try {
     if (typeof raw !== "string" || bytes(raw) > 8192) throw Error("invalid size or type");
     const result = JSON.parse(raw);
-    if (!object(result) || result.version !== 1 || !validate(result)) throw Error("invalid version or payload");
+    if (!object(result) || !versions.includes(result.version) || !validate(result)) throw Error("invalid version or payload");
     return result;
   } catch (error) {
     throw Error(`Invalid dynamic property ${name}: ${error.message}`);
