@@ -49,3 +49,13 @@ npm run test:browser
 - 附加包模板位于 `public/template/`。容器界面和预览实现见 [任务书容器界面](docs/chest-screen.md)及 [UI 对照记录](docs/ui-parity.md)。
 - 授权允许的本地素材可放入 `public/assets/quests/` 或 `public/assets/vanilla/`，分别用 `npm run assets` 和 `npm run vanilla-icons` 生成索引。生产构建默认从 `dist` 排除 `public/assets/`，仅在明确需要发布这些素材时设置 `COPY_PUBLIC_ASSETS=1`。
 - 正式站由 [GitHub Actions](.github/workflows/pages.yml) 构建 `dist` 并发布到 GitHub Pages。构建路径为 `/FTB-Bedrock-Inspired/`，仓库的 Pages Source 设为 GitHub Actions。
+
+### 更新原版中英文名称
+
+生成器读取 Mojang Bedrock Samples 的 `resource_pack`，需要其中的 `textures/item_texture.json`、`textures/terrain_texture.json`、`texts/en_US.lang` 和 `texts/zh_CN.lang`。先生成 Release 图标索引，再运行：
+
+```sh
+npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/index.json
+```
+
+覆盖率测试会列出缺少官方双语名称的已知文件 ID。Pages 构建会用本次下载的 Release 索引重新验证。
