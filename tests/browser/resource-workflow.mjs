@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { preview, resolveConfig } from "vite";
+
+const output = process.argv[2] ?? "tests/browser/screenshots";
+await mkdir(output, { recursive: true });
+const { base } = await resolveConfig({}, "build");
+const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
+try {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+  try {
+    const { port } = server.httpServer.address();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+    page.setDefaultTimeout(12500);
+    await page.goto(`http://127.0.0.1:${port}${base}`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('[data-quest="supplies"] svg').click();
+    const toolbar = page.locator(".entry-toolbar");
+    await toolbar.waitFor();
+    const rows = toolbar.locator(".entry-toolbar-row");
+    assert.equal(await rows.count(), 2);
+    await rows.first().locator("button").first().click();
+    await page.locator('[data-entry-key^="conditions/"]').first().filter({ visible: true }).waitFor();
+    await toolbar.getByRole("button", { name: "添加条件" }).click();
+    await page.getByRole("dialog", { name: "选择类型" }).getByRole("button", { name: /收集/ }).click();
+    const picker = page.getByRole("dialog", { name: /选择资源/ });
+    await picker.getByRole("textbox").fill("oak");
+    const log = picker.getByRole("button", { name: "橡木原木 · minecraft:oak_log", exact: true });
+    await log.click();
+    await picker.getByRole("spinbutton", { name: "数量" }).fill("3");
+    await picker.locator(".resource-selected img").evaluate(img => img.decode());
+    await picker.getByRole("textbox").fill("");
+    await page.screenshot({ path: join(output, "resource-picker.png"), animations: "disabled" });
+    await picker.getByRole("button", { name: "确认" }).click();
+    await rows.first().getByRole("button", { name: /3 个 橡木原木/ }).waitFor();
+    await page.screenshot({ path: join(output, "entry-toolbar.png"), animations: "disabled" });
+    await rows.first().getByRole("button", { name: /3 个 橡木原木/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "用作任务图标" }).waitFor();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "玩家视角", exact: true }).click();
+    const quest = page.locator('[data-preview-quest="ready"]');
+    await quest.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "可领取", exact: true }).click();
+    const frame = quest.locator('..').locator('[data-ui-control="frame"]');
+    await frame.locator('xpath=self::*[contains(@data-texture, "_claimable")]').waitFor();
+    await quest.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "清除模拟" }).click();
+    await frame.locator('xpath=self::*[contains(@data-texture, "_active")]').waitFor();
+
+    await page.getByRole("button", { name: "编辑", exact: true }).click();
+    const bounds = await page.locator(".graph-embedded").boundingBox();
+    await page.mouse.click(bounds.x + bounds.width * .75, bounds.y + bounds.height * .3, { button: "right" });
+    await page.getByRole("menuitem", { name: "新建任务" }).click();
+    await page.getByRole("menuitem", { name: /收集/ }).click();
+    await picker.getByRole("textbox").fill("minecraft:oak_log");
+    await picker.getByRole("textbox").press("Enter");
+    await page.locator('[data-quest="xiang_mu_yuan_mu"] svg').waitFor();
+    await page.locator(".inspector-quest").getByRole("textbox", { name: "标题", exact: true }).waitFor();
+    assert.equal(await page.locator(".inspector-quest").getByRole("textbox", { name: "标题", exact: true }).inputValue(), "橡木原木");
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await new Promise(resolve => server.httpServer.close(resolve));
+}

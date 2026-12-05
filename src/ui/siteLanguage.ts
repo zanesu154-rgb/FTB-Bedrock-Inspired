@@ -1,6 +1,8 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "用作任务图标": "Use as quest icon",
+  "已复制条目 ID": "Entry ID copied",
   "选择资源": "Choose resource",
   "搜索中文名、英文名或 ID": "Search Chinese names, English names, or IDs",
   "没有匹配的资源": "No matching resources",
