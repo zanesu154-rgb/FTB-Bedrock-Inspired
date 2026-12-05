@@ -165,7 +165,7 @@ function openModal(view, tag, returnTo) {
   }
   view.modal = { tag, underlay, entries, returnTo };
   for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry);
-  syncSlot(view.container, 0, { text: underlay + tag });
+  syncSlot(view.container, 0, { text: underlay + tag + "|overlay|" });
 }
 
 function closeModal(view) {
@@ -190,12 +190,15 @@ function pollModal(view) {
     syncSlot(container, modalStart + clicked.offset, clicked);
     activateModal(view, clicked.action);
   }
-  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.tag });
+  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.tag + "|overlay|" });
 }
 
 function activateModal(view, action) {
   if (action.kind === "modal_close") {
-    if (!view.campaign) return forget(view.player.id);
+    if (!view.campaign) {
+      closeModal(view);
+      return forget(view.player.id);
+    }
     const prior = view.modal.returnTo;
     closeModal(view);
     if (prior) openModal(view, prior);
@@ -351,6 +354,7 @@ function markOpened(player, entity) {
   const view = views.get(player.id);
   if (view?.entity.id !== entity.id || !view.container) return;
   try {
+    view.openRevision = (view.openRevision ?? 0) + 1;
     if (view.open) clearButtons(player);
     if (view.modal) closeModal(view);
     view.open = true;
@@ -407,13 +411,17 @@ export function trackQuestBooks() {
       });
       return;
     }
-    if (!tracksContainers) system.run(() => markOpened(player, target));
+    // Some clients expose the event without emitting it for the quest-book entity.
+    const revision = view.openRevision;
+    system.run(() => {
+      if (views.get(player.id) === view && revision === view.openRevision) markOpened(player, target);
+    });
   });
   if (tracksContainers) {
     const findView = entity => [...views.values()].find(view => view.entity.id === entity.id);
     entityContainerOpened.subscribe(({ entity, openSource }) => {
       const view = findView(entity);
-      if (view && (!openSource?.entity || openSource.entity.id === view.player.id)) markOpened(view.player, entity);
+      if (view && !view.open && (!openSource?.entity || openSource.entity.id === view.player.id)) markOpened(view.player, entity);
     });
     entityContainerClosed.subscribe(({ entity, closeSource }) => {
       const view = findView(entity);

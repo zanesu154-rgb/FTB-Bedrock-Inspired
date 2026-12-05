@@ -31,15 +31,17 @@ export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 export const STARTER_BOOK_SETTING = "grantStarterBook";
 export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
 
+export const OVERLAY_MARKER = "|overlay|";
 export const MODAL_ROWS = 8;
 export const MODAL_SLOTS = MODAL_ROWS + 3;
 export const NO_TEAM_MODAL = "|modal:no_team|";
 export const CONTAINER_SLOTS = 500;
 
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
-  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "entityContainerClosed.subscribe", "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
+  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "entityContainerClosed.subscribe", OVERLAY_MARKER, "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
   { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },
   { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe", "open_book_hint"] },
+  { file: "Quests_BP/scripts/ui/chestDetail.js", snippets: [OVERLAY_MARKER] },
   { file: "Quests_BP/scripts/generated/layout.js", snippets: ["export const modalStart", "export const bookModals"] },
   { file: "Quests_BP/scripts/ui/session.js", snippets: ['tr("tzgq.ui." + id'] },
   {

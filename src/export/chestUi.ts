@@ -7,7 +7,7 @@ import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { hasTag, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
-import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, QUEST_STATES } from "./contract";
+import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
 
 const COLLECTION = "container_items";
@@ -93,7 +93,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION,
     collection_index: 0,
-    bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not (${hasTag("|detail:")} or ${hasTag("|modal:")}))`, "#enabled")],
+    bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
       ...viewportSurfaces(book.height),
       { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },

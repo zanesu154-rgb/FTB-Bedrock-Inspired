@@ -14,7 +14,7 @@ it("opens a modal in the reserved overlay slots and restores the detail marker o
   container.setItem(0, Object.assign(new ItemStack("tzgq:quest_book_button", 1), { nameTag: marker }));
   const view = { container, campaign: { id: "campaign" }, player: { getComponent: () => undefined } };
   runtime.openModal(view, NO_TEAM_MODAL);
-  expect(container.getItem(0)?.nameTag).toBe(marker + NO_TEAM_MODAL);
+  expect(container.getItem(0)?.nameTag).toBe(marker + NO_TEAM_MODAL + "|overlay|");
   const close = modalStart + MODAL_ROWS;
   expect(container.getItem(close)?.amount).toBe(2);
   container.setItem(close);
@@ -45,7 +45,7 @@ it("requires confirmation before claiming available rewards in the current chapt
     container, player, scope, campaign: { id: "campaign", quests: [quest] }, chapter: { id: "chapter" }, page: { id: "page" }, slots: [],
   };
   runtime.activate(view, { kind: "claim_all" });
-  expect(container.getItem(0)?.nameTag).toBe("|modal:claim_all|");
+  expect(container.getItem(0)?.nameTag).toBe("|modal:claim_all||overlay|");
   expect(claim).not.toHaveBeenCalled();
   container.setItem(modalStart + MODAL_ROWS + 1);
   runtime.pollModal(view);

@@ -1,3 +1,4 @@
+import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
@@ -244,7 +245,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === modal);
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
-    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "");
+    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "") => {
       slots[index - 1] = { index: index - 1, data, label };
