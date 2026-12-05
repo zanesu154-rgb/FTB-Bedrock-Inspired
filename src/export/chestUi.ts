@@ -1,4 +1,4 @@
-import { BTB_CHECK, BTB_ERROR, btbTexture } from "../skin/btb";
+import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
@@ -65,6 +65,9 @@ function drawerToggle(railHeight: number): Record<string, UiControl> {
 function btbChrome(root: UiControl) {
   for (const group of root.controls ?? []) for (const [name, control] of Object.entries(group)) {
     if (name === "heading" || name === "modal_title") control.color = [0.92, 0.94, 0.97];
+    if (name === "close_icon") {
+      Object.assign(control, image(BTB_CLOSE, [0, 0], [15, 15], 3), { anchor_from: "center", anchor_to: "center" });
+    }
     if (name === "frame" && control.texture === "textures/tzgq/start_canvas") control.texture = btbTexture("panel_bg");
     if (name === "badge_complete" || (control.texture === "textures/tzgq/start_badge_complete")) control.texture = BTB_CHECK;
     if (name === "unavailable") {
@@ -75,7 +78,7 @@ function btbChrome(root: UiControl) {
       delete control.alpha;
     }
     if (control.type === "button" && group.press && control.controls?.[0]?.highlight?.texture === "textures/tzgq/start_hover" &&
-        root.controls?.some(item => item.face || item.background)) {
+        root.controls?.some(item => item.face || item.background || item.close_icon)) {
       control.layer = 2;
       control.hover_control = "highlight";
       control.pressed_control = "pressed";
@@ -168,7 +171,12 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
       [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
   };
-  if (minimal) btbChrome(footerControl);
+  const closeControl = actionUi(close, page, foreground, [-4, 4]);
+  if (minimal) {
+    btbChrome(footerControl);
+    btbChrome(closeControl);
+    closeControl.layer = 33;
+  }
   return {
     ...box([0, 0], [frame.width, frame.height], 2),
     anchor_from: "center", anchor_to: "center",
@@ -218,7 +226,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       } },
       { footer: footerControl },
       { [`action_${close.index}`]: {
-        ...actionUi(close, page, foreground, [-4, 4]),
+        ...closeControl,
         anchor_from: "top_right", anchor_to: "top_right",
       } },
     ],

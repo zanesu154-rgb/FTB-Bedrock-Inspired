@@ -3,7 +3,7 @@ import { sidebarKey } from "../../src/export/sidebarText";
 import { readFileSync } from "node:fs";
 import { parseConfig } from "../../src/schema/quest";
 import { expect, it } from "vitest";
-import { BTB_CHECK, BTB_ERROR, BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../../src/skin/btb";
+import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../../src/skin/btb";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
@@ -53,6 +53,14 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
   expect(toggle.size).toEqual([8, 16]);
   expect(toggle.offset).toEqual([Number(rail.offset![0]) + 2, Number(rail.offset![1]) + (Number(rail.size![1]) - 16) / 2]);
+  const close = find(`action_${trail.actions.findIndex(action => action.kind === "close")}`);
+  expect(close).toMatchObject({ anchor_to: "top_right", anchor_from: "top_right", offset: [-4, 4] });
+  expect(close.layer).toBeGreaterThan(toggle.layer!);
+  expect(close.controls).toContainEqual({ close_icon: expect.objectContaining({ texture: BTB_CLOSE, size: [15, 15] }) });
+  const press = close.controls!.find(group => group.press)!.press;
+  expect(press.controls![0].highlight.texture).toBe(btbTexture("btn_hover"));
+  expect(press.layer).toBeLessThan(close.controls![0].close_icon.layer!);
+  expect(files.has(`Quests_RP/${BTB_CLOSE}.png`)).toBe(false);
   expect(JSON.stringify(packed)).toContain(BTB_CHECK);
   expect(JSON.stringify(packed)).toContain(BTB_ERROR);
   for (const part of BTB_PARTS) {

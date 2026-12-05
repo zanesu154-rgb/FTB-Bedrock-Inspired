@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { preview, resolveConfig } from "vite";
+
+const { base } = await resolveConfig({}, "build");
+const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
+try {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1640, height: 1000 } });
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
+    await page.getByText("文件", { exact: true }).click();
+    await page.getByRole("button", { name: "导入备份" }).click();
+    const dialog = page.getByRole("dialog", { name: "导入备份" });
+    await dialog.locator("input[type=file]").setInputFiles("public/downloads/tzgq-tree-preview-backup.json");
+    await dialog.getByRole("button", { name: "导入", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "皮肤", exact: true }).click();
+    await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    // Imports may restore the saved player/edit mode.
+    const player = page.getByRole("button", { name: "玩家视角", exact: true });
+    await player.click();
+
+    const shell = page.locator(".package-shell");
+    const control = name => shell.locator(`[data-ui-control="${name}"]`);
+    const toggle = control("btb_drawer_toggle");
+    const drawer = control("btb_drawer");
+    const graph = control("graph");
+    const footer = control("footer");
+    const rail = control("btb_drawer_rail");
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);
+    const [g, f, r, t] = await Promise.all([graph, footer, rail, toggle].map(node => node.boundingBox()));
+    near(r.x + r.width, g.x);
+    near(r.y + r.height, f.y + f.height);
+    near(t.y + t.height / 2, r.y + r.height / 2);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await toggle.click();
+      await drawer.waitFor();
+      const d = await drawer.boundingBox();
+      near(d.x, g.x);
+      near(d.y, g.y);
+      near(d.y + d.height, f.y);
+      assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+      await toggle.click();
+      await drawer.waitFor({ state: "hidden" });
+    }
+
+    const title = control("title");
+    assert.equal((await title.textContent()).trim(), "主世界的准备");
+    const close = shell.getByRole("button", { name: "关闭", exact: true });
+    const icon = control("close_icon");
+    assert.equal(await icon.getAttribute("data-texture"), "textures/ui/close_button_default_light");
+    await icon.locator("img").evaluate(img => img.decode());
+    const [frame, hit, glyph] = await Promise.all([control("shell"), close, icon].map(node => node.boundingBox()));
+    assert.ok(hit.x > frame.x + frame.width * 0.9 && hit.x + hit.width <= frame.x + frame.width);
+    assert.ok(hit.y >= frame.y && hit.y + hit.height <= g.y + 0.5);
+    assert.ok(glyph.x >= hit.x && glyph.x + glyph.width <= hit.x + hit.width);
+    await close.hover();
+    assert.equal(await close.locator(".json-ui-button-hover").evaluate(node => getComputedStyle(node).opacity), "1");
+    await close.click();
+    await toggle.waitFor({ state: "hidden" });
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await new Promise(resolve => server.httpServer.close(resolve));
+}
