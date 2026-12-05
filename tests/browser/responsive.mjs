@@ -27,9 +27,11 @@ try {
     }
     await mobile.setViewportSize({ width: 390, height: 844 });
     const node = mobile.locator('[data-quest="ready"]');
-    const screenNode = await node.boundingBox();
-    const frame = await book.boundingBox();
-    assert(screenNode && frame && screenNode.y >= frame.y && screenNode.y + screenNode.height <= frame.y + frame.height);
+    await mobile.waitForFunction(() => {
+      const task = document.querySelector('[data-quest="ready"]')?.getBoundingClientRect();
+      const frame = document.querySelector(".package-shell")?.getBoundingClientRect();
+      return task && frame && task.width > 0 && task.y >= frame.y && task.bottom <= frame.bottom;
+    });
     const worldPosition = await node.getAttribute("transform");
 
     await mobile.getByRole("button", { name: "项目 / 章节" }).tap();
@@ -115,7 +117,7 @@ try {
       releaseTemplate();
     }
     const downloaded = await downloadEvent;
-    assert.equal(downloaded.suggestedFilename(), "Graph Quests.mcaddon");
+    assert.equal(downloaded.suggestedFilename(), "BTB Quests.mcaddon");
     const pack = await JSZip.loadAsync(await readFile(await downloaded.path()));
     assert(pack.file("Quests_BP/manifest.json") && pack.file("Quests_RP/manifest.json"));
     await dialog.getByText(/chest_screen.json 共 .*详情/).waitFor();
@@ -141,6 +143,7 @@ try {
     }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
     await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
+    assert.equal(await desktop.title(), "BTB Quest Editor");
     await desktop.getByRole("button", { name: "Site language" }).click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     await desktop.locator(".package-shell").waitFor();

@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "BTB 任务编辑器": "BTB Quest Editor",
   "立体图标 {count} 张，共 {bytes} 字节": "{count} 3D icons, {bytes} bytes",
   "立体图标不可用，使用平面贴图": "3D icons unavailable. Using flat textures.",
   "部分立体图标不可用，使用平面贴图": "Some 3D icons are unavailable. Using flat textures for those icons.",

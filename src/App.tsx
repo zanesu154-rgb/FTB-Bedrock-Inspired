@@ -43,7 +43,7 @@ export function App() {
   const ready = useEditor((state) => state.ready);
   const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
-  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; }, [siteLocale]);
+  useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; document.title = uiText("BTB 任务编辑器", siteLocale); }, [siteLocale]);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -229,7 +229,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
   return (
     <header className="topbar">
-      <strong className="wordmark">TZGQ</strong>
+      <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
         <summary>{uiText("文件")}</summary>
         <div className="file-menu-items">
@@ -822,7 +822,7 @@ function IconOptions() {
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
-  const [name, setName] = useState(state.identity?.name ?? "Graph Quests");
+  const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
   const { grantStarterBook, setGrantStarterBook } = state;
   const [confirmOver, setConfirmOver] = useState(false);
