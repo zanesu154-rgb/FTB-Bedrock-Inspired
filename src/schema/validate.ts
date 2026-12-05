@@ -1,3 +1,4 @@
+import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { projectBook, canvasOverflows } from "../editor/canvasFit";
@@ -182,7 +183,8 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
             }
           }
         }
-        if (condition.textKey && !isLangKey(condition.textKey)) {
+        if (condition.textKey && (!isLangKey(condition.textKey) ||
+            (isConditionTextKey(condition.textKey) && !condition.textKey.startsWith(`tzgq.campaign.${campaign.id}.`)))) {
           push({ severity: "error", code: "id.syntax", message: `条件文案键非法`, loc: at("textKey") });
         }
       }
@@ -315,7 +317,7 @@ function referencedKeys(config: QuestConfig): string[] {
     for (const chapter of campaign.chapters) keys.push(chapter.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
-      for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
+      for (const condition of quest.conditions) if (condition.textKey && !isConditionTextKey(condition.textKey)) keys.push(condition.textKey);
       for (const reward of quest.rewards) if (reward.textKey) keys.push(reward.textKey);
     }
   }

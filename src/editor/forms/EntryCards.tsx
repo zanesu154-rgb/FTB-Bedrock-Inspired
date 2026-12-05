@@ -76,12 +76,15 @@ function useContextForSummary() {
 export function Conditions({ quest, onChange }: EntryProps) {
   const context = useContextForSummary();
   const issue = useFieldIssues("conditions");
+  const editLocale = useEditor(state => state.editLocale);
+  const setConditionText = useEditor(state => state.setConditionText);
   const entries = quest.conditions;
   const change = (conditions: Condition[]) => onChange({ conditions });
   return <div>
     {entries.map((entry, index) => {
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
+      const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
       return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditions}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
@@ -92,11 +95,9 @@ export function Conditions({ quest, onChange }: EntryProps) {
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
-        <Field field={`conditions.${index}.textKey`} label={uiText("文案键")} value={entry.textKey ?? ""} placeholder={summary} hint={uiText("留空时使用上面的默认文案。")}
-          onCommit={value => {
-            const { textKey: _, ...condition } = entry;
-            replace(value ? { ...condition, textKey: value } : condition);
-          }} />
+        <Field field={`conditions.${index}.textKey`} label={uiText("显示文字")}
+          value={entry.textKey ? context.lang[editLocale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("留空时使用上面的默认文案。")}
+          onCommit={value => setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
     })}
     {issue.feedback}

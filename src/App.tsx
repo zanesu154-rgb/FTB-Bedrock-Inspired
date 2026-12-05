@@ -648,6 +648,11 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
       <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
       <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      {quest.conditions.map((entry, index) => <div key={entry.id} className="condition-technical">
+        <Field label={uiText("条件 {n} ID").replace("{n}", String(index + 1))} value={entry.id}
+          onCommit={id => useEditor.getState().rename("condition", entry.id, id, quest.id)} />
+        {entry.textKey && <label className="field">{uiText("显示文字键")}<input readOnly value={entry.textKey} /></label>}
+      </div>)}
       <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
       <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p></details>}
       <div className="quest-actions">

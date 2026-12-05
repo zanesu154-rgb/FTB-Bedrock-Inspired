@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -18,10 +20,23 @@ try {
     }
     await page.evaluate(() => document.fonts.ready);
     await page.locator(".prop").evaluate(panel => { panel.scrollTop = 0; });
-    if (process.argv[2]) await page.screenshot({ path: process.argv[2], animations: "disabled" });
+    const screenshot = process.argv[2] ?? `tests/browser/screenshots/${process.env.BASELINE === "1" ? "before" : "after"}.png`;
+    await mkdir(dirname(screenshot), { recursive: true });
+    await page.screenshot({ path: screenshot, animations: "disabled" });
     if (process.env.BASELINE !== "1") {
       assert(await form.locator(".entry-card").count() >= 2);
       assert.match(await form.locator("summary").filter({ hasText: /^条件/ }).locator(".section-summary-value").textContent(), /提交/);
+      const displayText = form.getByRole("textbox", { name: "显示文字", exact: true });
+      await displayText.fill("自定义补给要求");
+      await displayText.press("Tab");
+      const advanced = form.locator("summary").filter({ hasText: /^技术/ });
+      await advanced.click();
+      const textKey = form.getByRole("textbox", { name: "显示文字键", exact: true });
+      assert.match(await textKey.inputValue(), /^tzgq\.campaign\.trail\.quest\.supplies\.cond\./);
+      assert.equal(await textKey.getAttribute("readonly"), "");
+      await displayText.fill("");
+      await displayText.press("Tab");
+      await textKey.waitFor({ state: "detached" });
       const square = form.getByRole("button", { name: "方形" });
       await square.click();
       assert.equal(await square.getAttribute("aria-pressed"), "true");

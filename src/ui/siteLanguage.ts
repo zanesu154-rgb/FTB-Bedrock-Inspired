@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "显示文字": "Display text",
+  "显示文字键": "Display text key",
+  "条件 {n} ID": "Condition {n} ID",
   "无": "None", "全部完成": "All complete", "任一完成": "Any complete",
   "{count} 个，{mode}": "{count}, {mode}", "{shape} · {icon}图标": "{shape} · {icon} icon",
   "{first} 等 {count} 项": "{first} ({count} total)",

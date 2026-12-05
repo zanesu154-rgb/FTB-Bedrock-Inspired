@@ -3,3 +3,4 @@ dist
 public/assets
 .DS_Store
 *.local
+tests/browser/screenshots/
