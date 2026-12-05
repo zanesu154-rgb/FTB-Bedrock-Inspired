@@ -20,6 +20,17 @@ try {
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], animations: "disabled" });
     if (process.env.BASELINE !== "1") {
       assert(await form.locator(".entry-card").count() >= 2);
+      const item = form.locator('[data-issue-field="conditions.0.itemId"]');
+      await item.focus();
+      await item.fill("");
+      await item.press("Enter");
+      await form.getByText("请输入有效的资源标识符。").waitFor();
+      await page.locator(".issue-count").click();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("data-issue-field") === "conditions.0.itemId");
+      assert.equal(await item.getAttribute("aria-invalid"), "true");
+      for (const scope of [".current-tasks", ".tree-children"]) {
+        assert(await page.locator(`${scope} [data-severity="error"]`).count() > 0);
+      }
     }
   } finally {
     await browser.close();

@@ -1,3 +1,4 @@
+import { FieldIssues, useFieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
@@ -113,6 +114,27 @@ function Shell() {
     }
   }, [display, selection]);
   if (corrupt) return <Corrupt />;
+  const jumpToIssue = (issue: Issue) => {
+    const field = issue.loc?.field;
+    navigatingIssue.current = !!issue.loc;
+    locateIssue(issue);
+    if (field === "id" || field === "x" || field === "y" || field === "deps") setAdvanced(true);
+    setTab(field ? "quest" : "issues");
+    setPanel("details");
+    requestAnimationFrame(() => {
+      const target = field && document.querySelector<HTMLElement>(`#details-panel [data-issue-field="${CSS.escape(field)}"]`);
+      if (!target) {
+        setTab("issues");
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
+        return;
+      }
+      for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+      }
+      target.focus();
+      target.scrollIntoView({ block: "nearest" });
+    });
+  };
   const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
     <div className="shell">
@@ -121,10 +143,8 @@ function Shell() {
         localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
         const first = issues.find(issue => issue.severity === "error") ?? issues[0];
-        if (first?.loc) { navigatingIssue.current = true; locateIssue(first); }
-        setTab("issues");
-        setPanel("details");
-        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
+        if (first) jumpToIssue(first);
+        else { setTab("issues"); setPanel("details"); }
       }} />
       <nav className="mobile-panel-tabs" aria-label={uiText("编辑面板")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("项目 / 章节")}</button>
@@ -136,7 +156,7 @@ function Shell() {
         </BottomPanel>
         <Center />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
       </div>
     </div>
@@ -378,7 +398,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const [name, setName] = useState("");
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
-    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, flagged = false, renameCaption = caption) => {
+    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
     const key = `${kind}/${parent}/${id}`;
     if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={(event) => setName(event.target.value)}
       onBlur={() => { if (name.trim()) rename(name.trim()); setRenaming(null); }}
@@ -402,7 +422,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       }}
       onClick={(event) => { activate(); if (event.detail <= 1) onNavigate(true); }}
       onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
-    >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}{flagged && <i className="tree-warning" title={uiText("本页有校验问题")} />}</button>;
+    >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const go = (campaign: string, chapter: string, page: string, kind: "campaign" | "chapter" | "page") => {
     state.openPage(campaign, chapter, page);
@@ -428,21 +448,21 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       return <div key={campaign.id} className="tree-campaign">
         {entry("campaign", "", campaign.id, localized(state.lang, state.locale, campaign.titleKey),
           () => go(campaign.id, first.id, first.pages[0].id, "campaign"), (title) => state.setLang(state.editLocale, campaign.titleKey, title),
-          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, false,
+          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, [],
           localized(state.lang, state.editLocale, campaign.titleKey))}
         <div className="tree-children">
           {chapters.map((chapter) => <div key={chapter.id}>
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              shownIcon(chapter.icon, state.iconUrls[chapter.icon]), undefined, false,
+              shownIcon(chapter.icon, state.iconUrls[chapter.icon]), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
               localized(state.lang, state.editLocale, chapter.titleKey))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id, undefined,
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
-                issues.some(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
+                issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
           </div>)}
         </div>
@@ -457,13 +477,25 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
           state.select({ kind: "quest", id: quest.id });
           onNavigate(true);
           requestAnimationFrame(() => document.querySelector(`[data-quest="${CSS.escape(quest.id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }));
-        }}>{localized(state.lang, state.locale, quest.titleKey)}</button>) :
+        }}>{localized(state.lang, state.locale, quest.titleKey)}<IssueBadge issues={issues.filter(({ loc }) => loc?.campaignId === state.campaignId && loc.questId === quest.id)} /></button>) :
         <p>{uiText("添加任务后会出现在这里")}</p>}
     </section>
   </aside>;
 }
 
-function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolean }) {
+  if (!issues.length) return null;
+  const errors = issues.filter(issue => issue.severity === "error").length;
+  const warnings = issues.length - errors;
+  const label = uiText("{errors} 项错误，{warnings} 项警告").replace("{errors}", String(errors)).replace("{warnings}", String(warnings));
+  return <span className="outline-issues" title={label} aria-label={label}>
+    {errors > 0 && <i className="tree-warning" data-severity="error" />}
+    {warnings > 0 && <i className="tree-warning" data-severity="warning" />}
+    {count && <small>{issues.length}</small>}
+  </span>;
+}
+
+function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
   const selectedQuest = useEditor((state) => state.selection?.kind === "quest" ? state.selection.id : null);
   useEffect(() => {
@@ -482,8 +514,8 @@ function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (ta
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("皮肤")}</button>
       </div>
       <div className="prop" ref={prop}>
-        {tab === "quest" && <Inspector advanced={advanced} />}
-        {tab === "issues" && <Issues issues={issues} />}
+        {tab === "quest" && <Inspector advanced={advanced} issues={issues} />}
+        {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
         <p className="next-version">{uiText("下次导出版本号")} {(version ?? [1, 0, 0]).join(".")}</p>
@@ -492,7 +524,7 @@ function Aside({ tab, setTab, advanced, issues }: { tab: DetailsTab; setTab: (ta
   );
 }
 
-function Inspector({ advanced }: { advanced: boolean }) {
+function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -503,9 +535,9 @@ function Inspector({ advanced }: { advanced: boolean }) {
   const text = (key: string) => localized(state.lang, state.editLocale, key);
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
-  if (quest) return <div className="inspector-quest">
+  if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
     <QuestForm key={quest.id} quest={quest} quests={campaign.quests} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
-  </div>;
+  </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
@@ -572,6 +604,8 @@ function Inspector({ advanced }: { advanced: boolean }) {
 }
 
 function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Quest; quests: Quest[]; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+  const iconIssues = useFieldIssues("icon");
+  const depIssues = useFieldIssues("deps");
   const clipboard = useEditor((state) => state.clipboard);
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
@@ -580,7 +614,7 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
     <div className="space-y-2">
       <details open><summary>{uiText("内容")}</summary>
       <Field hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={(value) => setLang(locale, quest.titleKey, value)} />
-      <Field hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <button className="ghost" onClick={() => useEditor.getState().copyNodes()}>{uiText("复制节点")}</button>
       {clipboard && <button className="ghost" onClick={() => {
         const state = useEditor.getState();
@@ -589,10 +623,11 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       </details>
       {advanced && <details><summary>{uiText("依赖")}</summary>
       <label className="block">{uiText("依赖组合")}
-        <select aria-label={uiText("依赖组合")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
+        <select {...depIssues.attributes} aria-label={uiText("依赖组合")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
           <option value="all">{uiText("全部")}</option>
           <option value="any">{uiText("任一")}</option>
         </select>
+        {depIssues.feedback}
         <Caption text="选择完成全部还是任一依赖后解锁。" />
       </label>
       <div>
@@ -617,7 +652,8 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       <details><summary>{uiText("奖励")}</summary><Rewards quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("外观")}</summary>
       <label className="block">{uiText("图标")}
-        <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" list="icon-options" defaultValue={quest.icon} key={quest.icon} onBlur={(event) => onChange({ icon: event.target.value })} />
+        <input {...iconIssues.attributes} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" list="icon-options" defaultValue={quest.icon} key={quest.icon} onBlur={(event) => onChange({ icon: event.target.value })} />
+        {iconIssues.feedback}
         <small className="field-hint">{uiText("可输入原版标识符或选择已导入图标。")}</small>
       </label>
       <IconOptions />
@@ -639,9 +675,9 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       </label>
       </details>
       {advanced && <details><summary>{uiText("技术")}</summary>
-      <Field label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
-      <Field label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
-      <Field label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
+      <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
+      <Field field="x" label="X" value={String(quest.x)} onCommit={(value) => onChange({ x: Number(value) })} />
+      <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
       <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p></details>}
     </div>
@@ -660,11 +696,11 @@ function locateIssue(issue: Issue) {
   if (loc?.edgeIndex !== undefined) state.select({ kind: "edge", index: loc.edgeIndex });
 }
 
-function Issues({ issues }: { issues: Issue[] }) {
+function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
   if (!issues.length) return <p className="text-stone-500">{uiText("没有问题。")}</p>;
   const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning")];
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
-    <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => locateIssue(issue)}>
+    <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
       <span className={issue.severity === "error" ? "text-red-300" : "text-amber-300"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
     </button></li>
   ))}</ul>;

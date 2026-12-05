@@ -1295,3 +1295,10 @@ dialog.modal-root[open] {
 .entry-type-options button { padding: 8px; text-align: left; display: grid; grid-template-columns: 22px 1fr; border: 1px solid #293344; border-radius: 6px; }
 .entry-type-options button[aria-pressed="true"] { border-color: #799aec; }
 .entry-type-options small { grid-column: 2; color: var(--muted); }
+.field-issues { display: grid; gap: 2px; }
+.field-issues [data-severity="error"] { color: #ff9da2; }
+.field-issues [data-severity="warning"] { color: #f4c66a; }
+.prop input[aria-invalid="true"], .prop select[aria-invalid="true"] { border-color: #e8757a; }
+.outline-issues { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 5px; white-space: nowrap; }
+.outline-issues .tree-warning { margin: 0; flex-shrink: 0; }
+.outline-issues .tree-warning[data-severity="warning"] { background: #f4c66a; }

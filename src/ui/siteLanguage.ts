@@ -1,6 +1,12 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "{errors} 项错误，{warnings} 项警告": "{errors} errors, {warnings} warnings",
+  "请输入有效的资源标识符。": "Enter a valid resource identifier.",
+  "请输入有效的任务 ID。": "Enter a valid quest ID.",
+  "请选择有效的经验单位。": "Choose a valid experience unit.",
+  "数量必须为正整数。": "Enter a positive whole number.",
+  "缺少名称映射，任务详情会显示标识符。": "No display name found. Quest details will show the identifier.",
   "收集": "Collect", "击杀": "Defeat", "到达维度": "Reach dimension", "到达群系": "Reach biome", "手动勾选": "Manual check",
   "检查玩家背包中的指定物品。": "Checks for the specified items in the player's inventory.",
   "记录玩家击败指定实体的次数。": "Counts defeats of the specified entity.",

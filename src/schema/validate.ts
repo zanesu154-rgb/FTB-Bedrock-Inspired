@@ -20,6 +20,7 @@ export type Issue = {
     pageId?: string;
     questId?: string;
     edgeIndex?: number;
+    field?: string;
   };
 };
 
@@ -124,7 +125,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       if (!chapter || !page) {
         push({ severity: "error", code: "node.orphan", message: `任务 ${quest.id} 没有对应的章节或页面`, loc: qloc });
       }
-      if (!isConfigId(quest.id)) push({ severity: "error", code: "id.syntax", message: `任务 ID 非法：${quest.id}`, loc: qloc });
+      if (!isConfigId(quest.id)) push({ severity: "error", code: "id.syntax", message: `任务 ID 非法：${quest.id}`, loc: { ...qloc, field: "id" } });
       if (teamPropertyKey(campaign.id, quest.id).length > DP_KEY_MAX) {
         push({
           severity: "error",
@@ -134,26 +135,30 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         });
       }
       for (const dep of quest.deps) {
-        if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: qloc });
-        else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: qloc });
+        if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: { ...qloc, field: "deps" } });
+        else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: { ...qloc, field: "deps" } });
       }
       if (quest.conditions.length > DETAIL_LIMIT || quest.rewards.length > DETAIL_LIMIT) {
         push({ severity: "error", code: "detail.limit", message: `任务 ${quest.id} 的条件和奖励各最多 ${DETAIL_LIMIT} 项`, loc: qloc });
       }
       for (const [locale, strings] of Object.entries(ctx.lang)) {
         if ([...(strings[quest.descriptionKey] ?? "")].length > DESCRIPTION_LIMIT) {
-          push({ severity: "error", code: "detail.description", message: `任务 ${quest.id} 的 ${locale} 描述超过 ${DESCRIPTION_LIMIT} 字符`, loc: qloc });
+          push({ severity: "error", code: "detail.description", message: `任务 ${quest.id} 的 ${locale} 描述超过 ${DESCRIPTION_LIMIT} 字符`, loc: { ...qloc, field: "description" } });
         }
       }
-      for (const entry of [...quest.conditions, ...quest.rewards]) {
-        const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
-          "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : undefined;
-        if (target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
-          push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`, loc: qloc });
+      for (const [collection, entries] of [["conditions", quest.conditions], ["rewards", quest.rewards]] as const) {
+        for (const [index, entry] of entries.entries()) {
+          const field = "itemId" in entry ? "itemId" : "entityId" in entry ? "entityId" :
+            "biomeId" in entry ? "biomeId" : "dimensionId" in entry ? "dimensionId" : undefined;
+          const target = field ? (entry as Record<string, unknown>)[field] : undefined;
+          if (typeof target === "string" && target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
+            push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`,
+              loc: { ...qloc, field: `${collection}.${index}.${field}` } });
+          }
         }
       }
       if (quest.conditions.length === 0) {
-        push({ severity: "error", code: "condition.empty", message: `任务 ${quest.id} 没有条件`, loc: qloc });
+        push({ severity: "error", code: "condition.empty", message: `任务 ${quest.id} 没有条件`, loc: { ...qloc, field: "conditions" } });
       }
       for (const id of dupes(quest.conditions.map((condition) => condition.id))) {
         push({ severity: "error", code: "id.duplicate", message: `条件 ID 重复：${id}`, loc: qloc });
@@ -161,44 +166,46 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const id of dupes(quest.rewards.map((reward) => reward.id))) {
         push({ severity: "error", code: "id.duplicate", message: `奖励 ID 重复：${id}`, loc: qloc });
       }
-      for (const condition of quest.conditions) {
+      for (const [index, condition] of quest.conditions.entries()) {
+        const at = (field: string) => ({ ...qloc, field: `conditions.${index}.${field}` });
         if (!knownCondition(condition.type)) {
           push({ severity: "error", code: "type.unknown", message: `未知条件类型：${condition.type}`, loc: qloc });
         }
         if ("count" in condition && !isPositiveInt(condition.count)) {
-          push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的数量必须是有限正整数`, loc: qloc });
+          push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的数量必须是有限正整数`, loc: at("count") });
         }
         for (const field of ["itemId", "entityId", "dimensionId", "biomeId"] as const) {
           if (field in condition) {
             const value = (condition as Record<string, unknown>)[field];
             if (typeof value === "string" && !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(value)) {
-              push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${value}`, loc: qloc });
+              push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${value}`, loc: at(field) });
             }
           }
         }
         if (condition.textKey && !isLangKey(condition.textKey)) {
-          push({ severity: "error", code: "id.syntax", message: `条件文案键非法`, loc: qloc });
+          push({ severity: "error", code: "id.syntax", message: `条件文案键非法`, loc: at("textKey") });
         }
       }
-      for (const reward of quest.rewards) {
+      for (const [index, reward] of quest.rewards.entries()) {
+        const at = (field: string) => ({ ...qloc, field: `rewards.${index}.${field}` });
         if (reward.type !== "item" && reward.type !== "xp") {
           push({ severity: "error", code: "type.unknown", message: `未知奖励类型：${(reward as { type: string }).type}`, loc: qloc });
         }
         if (reward.type === "xp" && reward.unit !== "points" && reward.unit !== "levels") {
-          push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: qloc });
+          push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: at("unit") });
         }
         const amount = reward.type === "item" ? reward.count : reward.amount;
-        if (!isPositiveInt(amount)) push({ severity: "error", code: "count.invalid", message: `奖励 ${reward.id} 的数量必须是有限正整数`, loc: qloc });
+        if (!isPositiveInt(amount)) push({ severity: "error", code: "count.invalid", message: `奖励 ${reward.id} 的数量必须是有限正整数`, loc: at(reward.type === "item" ? "count" : "amount") });
       }
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
-        push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
+        push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: { ...qloc, field: Number.isInteger(quest.x) ? "y" : "x" } });
       } else if (page && !inPageSafeArea(quest, page)) {
         push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的边界`, loc: qloc });
       }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
       }
-      considerIcon(quest.icon, ctx.skin, qloc, push);
+      considerIcon(quest.icon, ctx.skin, { ...qloc, field: "icon" }, push);
       for (const key of [quest.titleKey, quest.descriptionKey]) {
         if (!key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: `文案键 ${key} 不在系列前缀下`, loc: qloc });

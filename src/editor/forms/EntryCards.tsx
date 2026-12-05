@@ -5,6 +5,7 @@ import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
 import { ItemPicker } from "../ItemPicker";
 import { Caption, Field } from "./Field";
+import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
 
 const conditions = {
@@ -74,6 +75,7 @@ function useContextForSummary() {
 
 export function Conditions({ quest, onChange }: EntryProps) {
   const context = useContextForSummary();
+  const issue = useFieldIssues("conditions");
   const entries = quest.conditions;
   const change = (conditions: Condition[]) => onChange({ conditions });
   return <div>
@@ -83,21 +85,22 @@ export function Conditions({ quest, onChange }: EntryProps) {
       return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditions}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "collect" && <ItemPicker value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
-        {entry.type === "kill" && <Field label={uiText("实体")} value={entry.entityId} onCommit={entityId => replace({ ...entry, entityId })} />}
-        {entry.type === "reach_dimension" && <Field label={uiText("维度")} value={entry.dimensionId} onCommit={dimensionId => replace({ ...entry, dimensionId })} />}
-        {entry.type === "reach_biome" && <Field label={uiText("群系")} value={entry.biomeId} onCommit={biomeId => replace({ ...entry, biomeId })} />}
-        {"count" in entry && <Field label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
+        {entry.type === "collect" && <ItemPicker field={`conditions.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
+        {entry.type === "kill" && <Field field={`conditions.${index}.entityId`} label={uiText("实体")} value={entry.entityId} onCommit={entityId => replace({ ...entry, entityId })} />}
+        {entry.type === "reach_dimension" && <Field field={`conditions.${index}.dimensionId`} label={uiText("维度")} value={entry.dimensionId} onCommit={dimensionId => replace({ ...entry, dimensionId })} />}
+        {entry.type === "reach_biome" && <Field field={`conditions.${index}.biomeId`} label={uiText("群系")} value={entry.biomeId} onCommit={biomeId => replace({ ...entry, biomeId })} />}
+        {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
-        <Field label={uiText("文案键")} value={entry.textKey ?? ""} placeholder={summary} hint={uiText("留空时使用上面的默认文案。")}
+        <Field field={`conditions.${index}.textKey`} label={uiText("文案键")} value={entry.textKey ?? ""} placeholder={summary} hint={uiText("留空时使用上面的默认文案。")}
           onCommit={value => {
             const { textKey: _, ...condition } = entry;
             replace(value ? { ...condition, textKey: value } : condition);
           }} />
       </EntryCard>;
     })}
-    <button className="ghost" onClick={() => change([...entries, blankCondition(nextId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>
+    {issue.feedback}
+    <button {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>
   </div>;
 }
 
@@ -113,18 +116,23 @@ export function Rewards({ quest, onChange }: EntryProps) {
       return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={rewards}
         summary={rewardSummary(entry, context)} onType={kind => replace({ ...blank(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "item" && <ItemPicker value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
-        <Field label={uiText("数量")} value={String(entry.type === "item" ? entry.count : entry.amount)}
+        {entry.type === "item" && <ItemPicker field={`rewards.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
+        <Field field={`rewards.${index}.${entry.type === "item" ? "count" : "amount"}`} label={uiText("数量")} value={String(entry.type === "item" ? entry.count : entry.amount)}
           onCommit={value => replace(entry.type === "item" ? { ...entry, count: Number(value) } : { ...entry, amount: Number(value) })} />
         {entry.type === "xp" && <label className="field">{uiText("经验单位")}
-          <select value={entry.unit} onChange={event => replace({ ...entry, unit: event.target.value as "points" | "levels" })}>
-            <option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option>
-          </select><Caption text="经验点数与玩家等级按不同单位计算。" />
+          <RewardUnit field={`rewards.${index}.unit`} value={entry.unit} onChange={unit => replace({ ...entry, unit })} /><Caption text="经验点数与玩家等级按不同单位计算。" />
         </label>}
       </EntryCard>;
     })}
     <button className="ghost" onClick={() => change([...entries, blank(nextId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>
   </div>;
+}
+
+function RewardUnit({ field, value, onChange }: { field: string; value: "points" | "levels"; onChange: (unit: "points" | "levels") => void }) {
+  const { attributes, feedback } = useFieldIssues(field);
+  return <><select {...attributes} value={value} onChange={event => onChange(event.target.value as "points" | "levels")}>
+    <option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option>
+  </select>{feedback}</>;
 }
 
 function blankCondition(id: string, type: Condition["type"]): Condition {

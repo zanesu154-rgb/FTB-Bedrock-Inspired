@@ -1,3 +1,4 @@
+import { useFieldIssues } from "./FieldIssues";
 import { uiText } from "../../ui/siteLanguage";
 
 const fieldHelp: Record<string, string> = {
@@ -16,11 +17,13 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder }: { label: string; value: string; hint?: string; placeholder?: string; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; onCommit: (value: string) => void }) {
+  const { attributes, feedback } = useFieldIssues(field);
   const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
   return (
     <label className="field">{label}
-      <input aria-label={label} placeholder={placeholder} defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
+      <input {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
+      {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>
   );
