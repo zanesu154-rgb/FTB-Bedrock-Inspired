@@ -194,6 +194,9 @@ export function GraphCanvas() {
       tabIndex={0}
       aria-label="任务画布"
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none" }}
+      onClickCapture={event => {
+        if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
+      }}
       onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY, event.target as Element); }}
       onPointerDownCapture={(event) => {
         if (event.pointerType !== "touch") return;

@@ -1,3 +1,4 @@
+import { jumpToQuest } from "../questSearch";
 import { blockedPrerequisites } from "../../schema/dependencies";
 import { useEffect, useState } from "react";
 import { localized } from "../preview";
@@ -37,6 +38,9 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         onMouseLeave={() => highlight(null)} onFocus={() => { if (local) highlight(id); }} onBlur={() => highlight(null)}>
         {source && <img src={source} alt="" />}
         <span>{label}</span>
+        {entry && !local && <button type="button" className="dependency-location"
+          title={`${localized(lang, editLocale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}
+          onClick={() => jumpToQuest(campaignId, entry)}>{uiText(entry.chapterId === quest.chapterId ? "其他页" : "其他章")}</button>}
         <button type="button" aria-label={uiText("移除依赖 {name}").replace("{name}", () => label)} onClick={() => {
           highlight(null);
           removeDep(id, quest.id);

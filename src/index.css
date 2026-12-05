@@ -1389,3 +1389,15 @@ dialog.modal-root[open] {
   stroke-linejoin: round;
   pointer-events: none;
 }
+.tree-entry[data-insertion] { position: relative; }
+.tree-entry[data-insertion]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 3px;
+  height: 2px;
+  background: #83aef9;
+  pointer-events: none;
+}
+.tree-entry[data-insertion="before"]::after { top: 0; }
+.tree-entry[data-insertion="after"]::after { bottom: 0; }
+.dependency-tag button.dependency-location { width: auto; padding: 0 4px; text-decoration: underline; }

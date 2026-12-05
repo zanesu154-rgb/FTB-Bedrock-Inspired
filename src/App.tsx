@@ -45,7 +45,7 @@ export function App() {
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector(".modal-root[open]")) return;
+      if (document.querySelector(".modal-root[open], .editor-context-menu")) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         setSearching(true);
@@ -418,6 +418,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const [name, setName] = useState("");
   const [iconPicker, setIconPicker] = useState<{ value: string; choose: (id: string) => void }>();
   const press = useMenuLongPress();
+  const [insertion, setInsertion] = useState<{ key: string; position: "before" | "after" }>();
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
     activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
@@ -448,23 +449,37 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         } },
       ]);
     };
-    return <button aria-label={caption} className={`tree-entry ${active ? "active" : ""}`} title={caption}
+    const dropPosition = (element: HTMLElement, clientY: number) => {
+      const bounds = element.getBoundingClientRect();
+      return clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+    };
+    return <button aria-label={caption} data-insertion={insertion?.key === key ? insertion.position : undefined}
+      className={`tree-entry ${active ? "active" : ""}`} title={caption}
       onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       draggable onDragStart={(event) => { dragged.current = { kind, parent, id }; event.dataTransfer.setData("text/plain", id); }}
-      onDragEnd={() => { dragged.current = null; }}
+      onDragEnd={() => { dragged.current = null; setInsertion(undefined); }}
       onDragOver={(event) => {
-        if (dragged.current?.kind === kind && dragged.current.parent === parent) event.preventDefault();
+        const source = dragged.current;
+        if (source?.kind !== kind || source.parent !== parent || source.id === id) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const position = dropPosition(event.currentTarget, event.clientY);
+        if (insertion?.key !== key || insertion.position !== position) setInsertion({ key, position });
+      }}
+      onDragLeave={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertion(current => current?.key === key ? undefined : current);
       }}
       onDrop={(event) => {
         event.preventDefault();
         const source = dragged.current;
         if (!source || source.kind !== kind || source.parent !== parent) return;
         activate();
-        state.reorder(kind, source.id, id);
+        state.reorder(kind, source.id, id, dropPosition(event.currentTarget, event.clientY));
         dragged.current = null;
+        setInsertion(undefined);
       }}
-      onClick={(event) => { activate(); if (event.detail <= 1) onNavigate(true); }}
+      onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
     >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };

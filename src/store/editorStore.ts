@@ -79,7 +79,7 @@ type EditorState = {
   copyNodes: () => void;
   pasteNodes: (withDependencies?: boolean) => boolean;
   arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
-  reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string) => void;
+  reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string, position?: "before" | "after") => void;
   zoom: number;
   pan: { x: number; y: number };
   preview: PreviewMode;
@@ -200,7 +200,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setPageIcon(key, icon) {
       set({ pageIcons: { ...get().pageIcons, [key]: icon } });
-      void persistProject(get());
+      scheduleProject();
     },
     guide: false,
     corrupt: null,
@@ -343,13 +343,14 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(mapQuests(state.config, state.campaignId, (quest) => byId.get(quest.id) ?? quest), state.lang);
       return true;
     },
-    reorder(kind, from, to) {
+    reorder(kind, from, to, position) {
       const state = get();
       const move = <T extends { id: string }>(items: T[]) => {
         const source = items.findIndex(({ id }) => id === from);
-        const target = items.findIndex(({ id }) => id === to);
+        let target = items.findIndex(({ id }) => id === to);
         if (source < 0 || target < 0 || source === target) return items;
         const next = [...items];
+        if (position) target += Number(position === "after") - Number(source < target);
         next.splice(target, 0, ...next.splice(source, 1));
         return next;
       };

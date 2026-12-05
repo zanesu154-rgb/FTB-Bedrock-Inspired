@@ -23,14 +23,25 @@ export function jumpToQuest(campaignId: string, quest: Quest) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const node = document.querySelector<SVGGElement>(`[data-quest="${CSS.escape(quest.id)}"]`);
     const viewport = node?.closest(".package-viewport");
-    if (!node || !viewport) return;
-    const bounds = node.getBoundingClientRect();
-    const visible = viewport.getBoundingClientRect();
-    viewport.scrollBy({
-      left: bounds.left + bounds.width / 2 - visible.left - visible.width / 2,
-      top: bounds.top + bounds.height / 2 - visible.top - visible.height / 2,
-      behavior: "smooth",
-    });
+    const scene = node?.closest<HTMLElement>(".package-scaled");
+    if (!node || !viewport || !scene) return;
+    const centerOffset = () => {
+      const bounds = node.getBoundingClientRect();
+      const visible = viewport.getBoundingClientRect();
+      return {
+        left: bounds.left + bounds.width / 2 - visible.left - viewport.clientWidth / 2,
+        top: bounds.top + bounds.height / 2 - visible.top - viewport.clientHeight / 2,
+      };
+    };
+    const target = centerOffset();
+    const left = viewport.scrollLeft + target.left;
+    const top = viewport.scrollTop + target.top;
+    // Allow the camera to reach nodes near the edges, including in Fit mode.
+    if (left < -1 || left > viewport.scrollWidth - viewport.clientWidth + 1 ||
+        top < -1 || top > viewport.scrollHeight - viewport.clientHeight + 1) {
+      scene.style.margin = `${viewport.clientHeight / 2}px ${viewport.clientWidth / 2}px`;
+    }
+    viewport.scrollBy({ ...centerOffset(), behavior: "smooth" });
     node.animate([{ filter: "brightness(2) drop-shadow(0 0 4px #78aaff)" }, { filter: "none" }],
       { duration: 430, iterations: 2 });
     node.closest<HTMLElement>(".graph-embedded")?.focus({ preventScroll: true });

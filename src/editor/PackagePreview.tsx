@@ -340,7 +340,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
-      if (displayScale > 0) content = <div className="package-scaled" style={{
+      if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}/${displayScale}`} style={{
         width: screen.width * displayScale, height: screen.height * displayScale,
       }}>
         <div className="simulated-screen" style={{
