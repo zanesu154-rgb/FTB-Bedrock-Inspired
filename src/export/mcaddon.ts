@@ -39,7 +39,7 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
   const { files, ignoredWarnings, overLimit, uiStats } = await buildPackFiles(input);
@@ -118,6 +118,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
   const graph = sectionSize("tzgq_page_");
   const detail = sectionSize("tzgq_detail_");
+  const modal = sectionSize("tzgq_modal_");
   const detailSizes = groups.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"))
     .map(group => bytes(JSON.stringify(group)));
   const components: Record<string, number> = {};
@@ -127,9 +128,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   components.graph = graph;
   components.detailInstances = detail;
+  components.modals = modal;
   components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
   const uiStats = {
-    total, graph, detail, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
+    total, graph, detail, modal, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
     averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
     maxDetail: Math.max(0, ...detailSizes), components,
   };

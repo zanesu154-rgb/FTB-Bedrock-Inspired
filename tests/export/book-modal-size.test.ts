@@ -1,0 +1,36 @@
+import { expect, it } from "vitest";
+import { CHEST_UI_WARNING_BYTES } from "../../src/export/detailUi";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { newIdentity } from "../../src/store/progressMode";
+import { loadPublicFrame, loadTemplate, minimal, node, withLang } from "../helpers";
+
+it("includes paginated modal controls in the 200-quest export size and warning", async () => {
+  const exportFixture = async (count: number) => {
+    const config = minimal();
+    const campaign = config.campaigns[0];
+    campaign.chapters[0].pages = Array.from({ length: Math.ceil(count / 20) }, (_, index) => ({
+      id: `page_${index}`, width: 220, height: 220,
+    }));
+    campaign.quests = Array.from({ length: count }, (_, index) => node(`quest_${index}`, {
+      pageId: `page_${Math.floor(index / 20)}`, x: 30 + (index % 5) * 40, y: 30 + (Math.floor(index / 5) % 4) * 40,
+    }));
+    const { lang, skin } = withLang(config);
+    return buildPackFiles({
+      config, lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+    });
+  };
+
+  const single = await exportFixture(1);
+  const large = await exportFixture(200);
+  const bytes = large.files.get("Quests_RP/ui/chest_screen.json")!;
+  const ui = JSON.parse(new TextDecoder().decode(bytes));
+  const controls = ui.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const modal = controls.filter((group: Record<string, unknown>) => Object.keys(group)[0].startsWith("tzgq_modal_"));
+  expect(large.built.modals.filter(entry => entry.tag.startsWith("|modal:list:"))).toHaveLength(25);
+  expect(large.uiStats.modal).toBe(modal.reduce((total: number, group: unknown) => total + Buffer.byteLength(JSON.stringify(group)), 0));
+  expect(large.uiStats.components.modals).toBe(large.uiStats.modal);
+  expect(large.uiStats.modal).toBeGreaterThan(single.uiStats.modal);
+  expect(large.uiStats.total).toBe(bytes.length);
+  expect(large.uiStats.total).toBeGreaterThanOrEqual(CHEST_UI_WARNING_BYTES);
+  expect(large.uiStats.warning).toBe(true);
+});

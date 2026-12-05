@@ -385,6 +385,8 @@ function bookTarget(player) {
 }
 
 export function trackQuestBooks() {
+  const { entityContainerOpened, entityContainerClosed } = world.afterEvents;
+  const tracksContainers = Boolean(entityContainerOpened?.subscribe && entityContainerClosed?.subscribe);
   world.afterEvents.playerLeave.subscribe(({ playerId }) => forget(playerId));
   world.afterEvents.playerDimensionChange.subscribe(({ player }) => invalidateQuestBook(player.id));
   world.afterEvents.entityLoad.subscribe(({ entity }) => {
@@ -405,8 +407,27 @@ export function trackQuestBooks() {
       });
       return;
     }
-    system.run(() => markOpened(player, target));
+    if (!tracksContainers) system.run(() => markOpened(player, target));
   });
+  if (tracksContainers) {
+    const findView = entity => [...views.values()].find(view => view.entity.id === entity.id);
+    entityContainerOpened.subscribe(({ entity, openSource }) => {
+      const view = findView(entity);
+      if (view && (!openSource?.entity || openSource.entity.id === view.player.id)) markOpened(view.player, entity);
+    });
+    entityContainerClosed.subscribe(({ entity, closeSource }) => {
+      const view = findView(entity);
+      if (!view || (closeSource?.entity && closeSource.entity.id !== view.player.id)) return;
+      try {
+        if (view.player.isValid) clearButtons(view.player);
+        if (view.entity.isValid) closeModal(view);
+      } finally {
+        view.modal = undefined;
+        view.open = false;
+        forget(view.player.id);
+      }
+    });
+  }
   system.runInterval(() => {
     for (const player of world.getAllPlayers()) {
       const id = player.id;
@@ -421,7 +442,7 @@ export function trackQuestBooks() {
           protectChestTitle(view.entity, view.container ? chestTitle : "§r");
           const current = view.entity.location;
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
-          const threshold = view.open ? 2.5 : 0.6;
+          const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
           if (view.open && view.modal) pollModal(view);
           else if (view.open && view.detail) pollDetail(view);

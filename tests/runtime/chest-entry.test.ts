@@ -3,7 +3,7 @@ import { createBookModals } from "../../src/export/bookModals";
 import { NO_TEAM_MODAL } from "../../src/export/contract";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
-it("opens a no-team explanation inside the container for an unaffiliated player", () => {
+function setup(events: "none" | "openOnly" | "both") {
   const callbacks: Record<string, (...args: any[]) => void> = {};
   const signal = (name: string) => ({ subscribe: (callback: (...args: any[]) => void) => { callbacks[name] = callback; } });
   const container = { ...mockContainer(500), clearAll: vi.fn() };
@@ -14,25 +14,57 @@ it("opens a no-team explanation inside the container for an unaffiliated player"
     id: "chest", typeId: "tzgq:quest_book_view", isValid: true, location,
     dimension: { id: "overworld" }, getComponent: () => ({ container }), remove: vi.fn(),
   };
+  const cursor = { item: new ItemStack("tzgq:quest_book_button", 2), clear: vi.fn() };
   const player = {
     id: "player", typeId: "minecraft:player", isValid: true, isSneaking: false, selectedSlotIndex: 0,
-    getComponent: () => ({ container: bag }),
+    getComponent: (id: string) => id === "minecraft:cursor_inventory" ? cursor : { container: bag },
     getHeadLocation: () => location, getViewDirection: () => ({ x: 0, y: 0, z: 1 }),
     dimension: { id: "overworld", isChunkLoaded: () => true, spawnEntity: () => entity },
   };
   let tick = () => {};
-  const runtime = loadRuntime<{ trackQuestBooks: () => void }>("ui/chest.js", ["trackQuestBooks"], {
+  const runtime = loadRuntime<{ trackQuestBooks: () => void; views: Map<string, { open: boolean; modal?: unknown }> }>("ui/chest.js", ["trackQuestBooks", "views"], {
     ItemStack, key: () => "", read: () => ({}), campaigns: new Map(), protectChestTitle: vi.fn(), chestTitle: "quest",
     modalStart: 50, bookModals: createBookModals(),
     system: { runInterval: (callback: () => void) => { tick = callback; }, run: (callback: () => void) => callback() },
     world: { getAllPlayers: () => [player], beforeEvents: { playerInteractWithEntity: signal("interact") },
-      afterEvents: Object.fromEntries(["playerLeave", "playerDimensionChange", "entityLoad"].map(name => [name, signal(name)])) },
+      afterEvents: Object.fromEntries(["playerLeave", "playerDimensionChange", "entityLoad",
+        ...(events === "none" ? [] : ["entityContainerOpened"]), ...(events === "both" ? ["entityContainerClosed"] : [])].map(name => [name, signal(name)])) },
   });
   runtime.trackQuestBooks();
   tick();
   const event = { player, target: entity, cancel: false };
   callbacks.interact(event);
+  return { callbacks, runtime, event, container, player, entity, cursor, bag };
+}
+
+it.each(["none", "openOnly"] as const)("opens the no-team overlay through interaction with %s container events", events => {
+  const { runtime, event, container, player } = setup(events);
   expect(event.cancel).toBe(false);
+  expect(runtime.views.get(player.id)?.open).toBe(true);
   expect(container.getItem(0)?.nameTag).toBe(NO_TEAM_MODAL);
   expect(container.getItem(58)?.amount).toBe(2);
+});
+
+it("waits for the native open event and cleans the overlay and temporary items on close", () => {
+  const { callbacks, runtime, event, container, player, entity, cursor, bag } = setup("both");
+  const view = runtime.views.get(player.id)!;
+  expect(event.cancel).toBe(false);
+  expect(view.open).toBe(false);
+  callbacks.entityContainerOpened({ entity, openSource: { entity: player } });
+  expect(view.open).toBe(true);
+  expect(container.getItem(0)?.nameTag).toBe(NO_TEAM_MODAL);
+
+  callbacks.entityContainerClosed({ entity: { ...entity, id: "old_chest" }, closeSource: { entity: player } });
+  expect(view.open).toBe(true);
+  expect(entity.remove).not.toHaveBeenCalled();
+  bag.setItem(1, new ItemStack("tzgq:quest_book_button", 1));
+
+  callbacks.entityContainerClosed({ entity, closeSource: { entity: player } });
+  expect(view.open).toBe(false);
+  expect(view.modal).toBeUndefined();
+  expect(container.getItem(58)).toBeUndefined();
+  expect(cursor.clear).toHaveBeenCalledOnce();
+  expect(bag.getItem(1)).toBeUndefined();
+  expect(entity.remove).toHaveBeenCalledOnce();
+  expect(runtime.views.has(player.id)).toBe(false);
 });
