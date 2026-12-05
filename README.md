@@ -1,41 +1,51 @@
 # TZGQ 任务图编辑器
 
-在浏览器里编辑基岩版图形任务，并导出 `Quests_BP` / `Quests_RP` 附加包。不实现游戏运行时。模板脚本来自 Sample 发布里的 Graph Quests 包，放在 `public/template/`。
+在浏览器中为 Minecraft 基岩版制作章节式任务图。可以编辑任务依赖、条件和奖励，用玩家视角核对任务书，再导出包含行为包、资源包和运行脚本的 `.mcaddon`。
+
+**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/)
+
+## 从编辑到进游戏
+
+1. 在「文件」中新建空白项目、从示例模板开始，或导入已有备份 JSON。
+2. 在「编辑」视角双击画布添加任务，拖动节点排版。选中任务后，在右侧设置标题、说明、条件、奖励和外观。拖动节点的连接点可建立依赖，也可以在「依赖」属性中编辑。
+3. 切换到「玩家视角」，点击任务查看详情，并用「模拟进度」查看锁定、进行中、可领取或已完成的状态。分辨率、GUI 缩放、控件边界和参考底图都在「校对工具」中。「视图」菜单中可以切换列表。
+4. 点击顶栏的校验状态查看问题。错误会阻止导出，警告可在确认后继续。导出 `.mcaddon` 后，在基岩版导入并为世界启用对应的行为包和资源包。测试世界中可用 `/give @s tzgq:quest_book` 获取任务书，手持并使用它打开任务界面。
+
+节点底框支持圆形、方形和菱形，旧备份中的星形会按菱形显示和导出。选中节点后按 `Tab` 可添加后继任务。更多按键见「文件 → 快捷键说明」。
+
+网站界面语言由顶栏的「English / 中文」切换。「语言」面板中的编辑语言用于修改任务文案，画布工具栏中的预览语言用于检查显示效果。
+
+## 主包、素材和备份
+
+- **主包物品**　在「文件」菜单中选择「导入主包」，选择 `.mcaddon`、`.mcpack` 或 `.zip`。物品选择器会显示识别到的物品或方块名称，选中后在下方显示标识符。进游戏测试时，仍需启用提供这些物品的主包。
+- **皮肤和素材**　可直接使用「默认」皮肤，也可在「皮肤」面板导入自己有权使用的素材。编辑器界面及浏览器内的玩家预览使用 Unifont 16.0.04。
+- **本地保存**　项目保存在当前浏览器中。通过「文件 → 导出备份 JSON」保存可迁移的副本，通过「导入备份」将它恢复为一个独立的本地项目。复制项目会生成新的附加包 UUID。
+
+## 示例下载
+
+| 文件 | 用途 |
+| --- | --- |
+| [任务树示例备份](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-tree-preview-backup.json) · [示例附加包](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-tree-preview.mcaddon) | 对照编辑器和游戏中的任务树 |
+| [武破方穹任务备份](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-wupo-quest-backup.json) · [测试附加包 1.0.2](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-wupo-quest-test.mcaddon) | 编辑七章任务，或搭配武破方穹主包在测试世界中使用 |
+
+## 本地开发
+
+使用 Node.js 22。
 
 ```bash
-npm install
-npm test
+npm ci
 npm run dev
 ```
 
-响应式布局可以用 `npm run build` 后执行 `npm run test:browser` 验证。测试默认使用 `/usr/bin/chromium`，也可用 `CHROMIUM_PATH` 指定 Chromium 路径。
+```bash
+npm run typecheck
+npm test
+npm run build
+npm run test:browser
+```
 
-GitHub Pages 由 `.github/workflows/pages.yml` 构建 Vite `dist` 再发布。站点地址带仓库名，生产构建的 `base` 是 `/FTB-Bedrock-Inspired/`。仓库设置里 Pages 的 Source 需要是 GitHub Actions，不能再从 `main` 根目录直接发源码。
+浏览器测试使用生产构建，默认读取 `/usr/bin/chromium`。可设置 `CHROMIUM_PATH` 使用其他 Chromium 路径。
 
-## 素材
-
-`public/assets/` 由你在本机放入，**不要提交到公开仓库**，网站也不会联网下载。
-
-- `public/assets/quests/`：漂泊世界 `rp0/textures/vatonage/raft/ui/quests/` 的 573 项。放好后运行 `npm run assets`。
-- `public/assets/vanilla/`：原版 `textures/items`、`textures/blocks`、`item_texture.json`、`terrain_texture.json`。放好后运行 `npm run vanilla-icons`。
-
-公开部署前先确认这些素材的授权。没有授权时，用编辑器里的 zip / 文件夹导入，文件只进本机 IndexedDB。生产构建默认不把 `public/assets/` 拷进 `dist`。需要临时打进站点时才设置 `COPY_PUBLIC_ASSETS=1`。
-
-首次打开直接进入内置示例，使用内置底框即可编辑和导出。素材可以在皮肤面板按需导入。
-
-「备份 JSON」保存项目配置、语言、导出身份、皮肤及素材、当前视图。通过「导入备份」恢复成另一个本地项目，原项目和原文件仍然保留。导入时会检查项目及素材引用。复制项目会连同素材一起复制，分配新的附加包 UUID 并解除进度模式冻结。
-
-## 待实测项
-
-- ActionForm 是否按 `collection_index` 回传独立按钮下标。
-- ActionForm 在目标客户端的按钮上限。编辑器的每页 24 个节点、32 条边预算超限时，导出需要确认。
-- 目标客户端的动态属性键长上限。`src/schema/limits.ts` 的 `DP_KEY_MAX` 和配置 ID 长度上限目前采用临时值。
-
-## 编辑和包内预览
-
-- 「包内预览」渲染与导出相同的 JSON UI 和贴图。宽页按可用宽度等比缩放，可切换「显示控件边界」。参考底图仅存在本次编辑器会话中。
-- 选中节点后，Tab 向右加后继，Shift+Tab 向下加分支。可拖节点底部的连接点建立向上或向下的分支。
-- 在空白处拖动框选，或按住 Shift 点选多个节点。属性栏提供复制、粘贴。多选后，画布工具栏的「对齐」菜单提供横向、纵向对齐及等距分布。双击连线可添加拐点。
-- 在页面属性切换尺寸预设。横向宽页或自定义较大页面仍需基岩版实机验证。
-
-新建页面和章节的首个页面默认使用 512×200。内置示例默认采用漂泊世界皮肤，可在「主世界的准备 → layout_demo」查看三排任务链和十字分叉。原型皮肤仍可手动选择。已有项目继续使用各自保存的任务和皮肤设置。
+- 附加包模板位于 `public/template/`。容器界面和预览实现见 [任务书容器界面](docs/chest-screen.md)及 [UI 对照记录](docs/ui-parity.md)。
+- 授权允许的本地素材可放入 `public/assets/quests/` 或 `public/assets/vanilla/`，分别用 `npm run assets` 和 `npm run vanilla-icons` 生成索引。生产构建默认从 `dist` 排除 `public/assets/`，仅在明确需要发布这些素材时设置 `COPY_PUBLIC_ASSETS=1`。
+- 正式站由 [GitHub Actions](.github/workflows/pages.yml) 构建 `dist` 并发布到 GitHub Pages。构建路径为 `/FTB-Bedrock-Inspired/`，仓库的 Pages Source 设为 GitHub Actions。
