@@ -1462,16 +1462,3 @@ dialog.modal-root[open] {
 .json-ui-button:active .json-ui-button-pressed {
   opacity: 1;
 }
-
-.drawer-slide {
-  animation: btb-drawer-enter 180ms ease-out;
-}
-
-@keyframes btb-drawer-enter {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawer-slide { animation: none; }
-}

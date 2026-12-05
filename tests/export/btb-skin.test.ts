@@ -34,7 +34,8 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(find("btb_drawer").bindings).toContainEqual(expect.objectContaining({
     source_control_name: "btb_drawer_toggle", source_property_name: "#toggle_state", target_property_name: "#visible",
   }));
-  expect(find("btb_drawer").controls![0].drawer_slide.offset).toBe("@chest.btb_drawer_slide");
+  expect(packed).not.toHaveProperty("btb_drawer_slide");
+  expect(find("btb_drawer").controls!.some(group => group.sidebar_content)).toBe(true);
   const graph = find("graph");
   const footer = find("footer");
   const drawer = find("btb_drawer");

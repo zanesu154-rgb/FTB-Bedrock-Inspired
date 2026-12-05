@@ -115,10 +115,6 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const templates = factorChestDetails(details);
   return { ...templates,
     namespace: "chest",
-    ...(skin === "btb" ? { btb_drawer_slide: {
-      anim_type: "offset", duration: 0.18, easing: "out_quad",
-      from: [-BOOK_SIDEBAR_WIDTH, 0], to: [0, 0], resettable: true,
-    } } : {}),
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
       modifications: [{
@@ -187,13 +183,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         { btb_drawer: {
           ...box([canvasX, CANVAS_Y], [Math.min(sidebarWidth, book.width), book.height], 31), type: "panel", clips_children: true,
           bindings: [{ ...bind("#toggle_state", "#visible"), source_control_name: "btb_drawer_toggle", resolve_sibling_scope: true }],
-          controls: [{ drawer_slide: {
-            ...box([0, 0], FULL_SCREEN), type: "panel", offset: "@chest.btb_drawer_slide", disable_anim_fast_forward: true,
-            controls: [
-              { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
-              { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
-            ],
-          } }],
+          controls: [
+            { drawer_background: { ...image(btbTexture("drawer_bg"), [0, 0], FULL_SCREEN), keep_ratio: false } },
+            { sidebar_content: { ...sidebarContent, ...box([8, 0], [sidebarWidth - 9, "100%"]) } },
+          ],
         } }, drawerToggle(book.height + FOOTER_HEIGHT),
       ] : [{ sidebar_content: sidebarContent }]),
       { graph: {
