@@ -1,3 +1,5 @@
+import { parseLang } from "../../src/schema/lang";
+import { sidebarKey } from "../../src/export/sidebarText";
 import { readFileSync } from "node:fs";
 import { parseConfig } from "../../src/schema/quest";
 import { expect, it } from "vitest";
@@ -58,4 +60,33 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
     expect(files.get(`${stem}.png`)).toEqual(await loadPublicFrame(`${btbFile(part)}.png`));
     if (btbMetadata(part)) expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
   }
+});
+
+it("resolves every sidebar caption in both languages of the Trail backup export", async () => {
+  const backup = JSON.parse(readFileSync("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
+  const { files } = await buildPackFiles({
+    config: parseConfig(backup.config), lang: backup.lang, skin: skinView("btb"),
+    template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame,
+  });
+  const decode = (path: string) => new TextDecoder().decode(files.get(path));
+  const keys = new Set(decode("Quests_RP/ui/chest_screen.json").match(/tzgq\.campaign\.[\w.]+\.sidebar_(?:chapter|campaign)_[01]/g));
+  expect(keys.size).toBeGreaterThan(0);
+  const text = (locale: string) => parseLang(decode(`Quests_RP/texts/${locale}.lang`));
+  for (const strings of [text("en_US"), text("zh_CN")]) {
+    for (const key of keys) {
+      expect(strings).toHaveProperty([key]);
+      expect(strings[key].length).toBeGreaterThan(0);
+    }
+  }
+  const zh = text("zh_CN");
+  const en = text("en_US");
+  const chapter = "tzgq.campaign.trail.start";
+  const campaign = "tzgq.campaign.trail.title";
+  expect(zh[sidebarKey(chapter, "chapter", 0)]).toBe("主世界的准备");
+  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("\u00a0");
+  expect(en[sidebarKey(chapter, "chapter", 1)].trim()).not.toBe("");
+  expect(zh[sidebarKey(campaign, "campaign", 0)]).toBe("远征");
+  expect(en[sidebarKey(campaign, "campaign", 0)]).toBe("The Expedition");
+  expect(zh[sidebarKey(campaign, "campaign", 1)]).toBe("\u00a0");
+  expect(en[sidebarKey(campaign, "campaign", 1)]).toBe("\u00a0");
 });
