@@ -8,6 +8,10 @@ type Locale = keyof LangPack;
 export type SummaryContext = { locale: Locale; itemNames?: ItemNames; lang?: LangPack };
 
 export function resourceName(id: string, type: string, { lang, locale, itemNames }: SummaryContext) {
+  if ((type === "item" || type === "collect") && (itemNames?.[id]?.[locale] || itemNames?.[id]?.en_US || itemNames?.[id]?.zh_CN)) {
+    const name = detailName(id, type, itemNames);
+    if (name) return name[locale === "zh_CN" ? 1 : 0];
+  }
   const categories = type === "kill" ? ["entity"] : type === "reach_biome" ? ["biome"] :
     type === "reach_dimension" ? ["dimension"] : ["item", "tile"];
   for (const category of categories) {

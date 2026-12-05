@@ -1,5 +1,5 @@
 import { QuestDetailEditor } from "./editor/QuestDetailEditor";
-import { loadPackReleaseIcons } from "./editor/releaseArt";
+import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
@@ -26,7 +26,7 @@ import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Quest } from "./schema/quest";
-import { editorIconChoices, shownIcon } from "./skin/itemArt";
+import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
@@ -424,6 +424,7 @@ function ListPreview() {
 
 function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: boolean) => void }) {
   const state = useEditor();
+  const release = useReleaseArt();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [iconPicker, setIconPicker] = useState<{ value: string; choose: (id: string) => void }>();
@@ -529,7 +530,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              shownIcon(chapter.icon, state.iconUrls[chapter.icon]), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
+              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds, state.skinId), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
               localized(state.lang, state.editLocale, chapter.titleKey))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
@@ -850,7 +851,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const release = useMemo(() => loadPackReleaseIcons(state.config), [state.config]);
+  const release = useMemo(() => loadPackReleaseIcons(state.config, state.uploadedIconIds), [state.config, state.uploadedIconIds]);
   const [art, setArt] = useState<Awaited<typeof release>>();
   useEffect(() => {
     let canceled = false;
@@ -1048,6 +1049,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       template,
       uploads,
       releaseIcons: art.icons,
+      uploadedIconIds: state.uploadedIconIds,
       loadFrame: fetchAsset,
       confirmOverLimit,
       grantStarterBook,

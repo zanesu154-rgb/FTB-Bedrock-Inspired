@@ -1,3 +1,4 @@
+import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
@@ -33,6 +34,7 @@ export type PackInput = {
   template: Map<string, Uint8Array>;
   loadFrame?: (path: string) => Promise<Uint8Array>;
   releaseIcons?: ReadonlyMap<string, Uint8Array>;
+  uploadedIconIds?: ReadonlySet<string>;
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
   grantStarterBook?: boolean;
@@ -49,6 +51,7 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
+  const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
     lang: input.lang,
@@ -112,7 +115,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const releaseTextures = new Map<string, string>();
   const iconStats = { count: 0, bytes: 0 };
-  for (const id of usedVanillaIcons(input.config)) {
+  for (const id of usedVanillaIcons(input.config, uploadedIconIds)) {
     const bytes = input.releaseIcons?.get(id);
     if (!bytes || !isReleasePng(bytes)) continue;
     const texture = releaseIconTexture(id);
@@ -121,7 +124,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.count++;
     iconStats.bytes += bytes.byteLength;
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures);
+  const skinIcons = new Map<string, Uint8Array>();
+  const logicalIcons = new Set(input.config.campaigns.flatMap(campaign =>
+    [...campaign.chapters.map(chapter => chapter.icon), ...campaign.quests.map(quest => quest.icon)]));
+  for (const id of logicalIcons) {
+    const source = skinIconPath(id, input.skin.id);
+    if (!source || !input.loadFrame || uploads.has(id) || releaseTextures.has(releaseIdFor(id) ?? "")) continue;
+    const png = await input.loadFrame(source).catch(() => undefined);
+    if (png && isPng(png)) skinIcons.set(id, png);
+  }
+  const chestUi = buildChestUi(built.pages, new Set([...uploads.keys(), ...skinIcons.keys()]), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures, uploadedIconIds);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
@@ -187,7 +199,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const icon of icons) {
     for (const state of STATES) {
       const { name } = resolveStateIcon(icon, state);
-      const uploaded = uploads.get(icon);
+      const uploaded = uploads.get(icon) ?? skinIcons.get(icon);
       if (uploaded) put(`Quests_RP/textures/tzgq/${name}`, uploaded);
       else copyTexture(input, put, name);
     }

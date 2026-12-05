@@ -18,7 +18,7 @@ type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; e
 export function EntryToolbar({ quest, onChange, onOpen }: {
   quest: Quest; onChange: (patch: Partial<Quest>) => void; onOpen?: (group: Group, id: string) => void;
 }) {
-  const { itemNames, iconUrls, lang, siteLocale: locale } = useEditor();
+  const { itemNames, iconUrls, uploadedIconIds, lang, siteLocale: locale } = useEditor();
   const [choosing, setChoosing] = useState<Group>();
   const [pending, setPending] = useState<Pending>();
   const [clipboardStatus, setClipboardStatus] = useState("");
@@ -44,7 +44,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
     <span>{uiText(label)}</span>
     <div className="entry-toolbar-icons">{quest[group].map((entry, index) => {
       const target = entryTarget(entry);
-      const art = target && describeResource(target.kind, target.id, context, iconUrls, release);
+      const art = target && describeResource(target.kind, target.id, context, iconUrls, release, uploadedIconIds);
       const condition = group === "conditions" ? entry as Condition : undefined;
       const reward = group === "rewards" ? entry as Reward : undefined;
       const summary = condition ? conditionSummary(condition, context) : rewardSummary(reward!, context);

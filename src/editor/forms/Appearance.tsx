@@ -1,10 +1,10 @@
-import { releaseIcon, useReleaseArt } from "../releaseArt";
+import { editorArtwork, useReleaseArt } from "../releaseArt";
 import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
 import { questShape, shapes } from "../../schema/quest";
 import { detailName } from "../../export/detailUi";
-import { editorIconChoices, shownIcon } from "../../skin/itemArt";
+import { editorIconChoices } from "../../skin/itemArt";
 import { isUploadIconId } from "../../skin/uploads";
 import { VANILLA_ICONS } from "../../skin/vanilla-icons";
 import { useEditor } from "../../store/editorStore";
@@ -16,10 +16,10 @@ import { Field } from "./Field";
 export const shapeLabels = { circle: "圆形", square: "方形", diamond: "菱形" };
 
 export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { skinId, iconUrls } = useEditor();
+  const { skinId, iconUrls, uploadedIconIds } = useEditor();
   const release = useReleaseArt();
   const [picking, setPicking] = useState(false);
-  const source = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
+  const source = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
   return <>
     <div className="appearance-icon">
       <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>
@@ -45,15 +45,16 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
 }
 
 export function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
-  const { iconUrls, siteLocale, itemNames } = useEditor();
+  const { iconUrls, uploadedIconIds, siteLocale, itemNames, skinId } = useEditor();
+  const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
   const options = useMemo(() => [...new Set([...editorIconChoices(), ...Object.keys(VANILLA_ICONS), ...Object.keys(iconUrls)])]
     .flatMap(id => {
-      const url = shownIcon(id, iconUrls[id]);
+      const url = editorArtwork(id, iconUrls, release, uploadedIconIds, skinId);
       const label = detailName(id, "item", itemNames)?.[siteLocale === "zh_CN" ? 1 : 0] ?? id;
       return url ? [{ id, url, label }] : [];
-    }), [iconUrls, siteLocale, itemNames]);
+    }), [iconUrls, siteLocale, itemNames, release, uploadedIconIds, skinId]);
   const needle = query.trim().toLowerCase();
   const matches = options.filter(({ id, label }) => id.toLowerCase().includes(needle) || label.toLowerCase().includes(needle));
   return <Modal title={uiText("选择图标")} onClose={close} onSubmit={event => event.preventDefault()} footer={null}>

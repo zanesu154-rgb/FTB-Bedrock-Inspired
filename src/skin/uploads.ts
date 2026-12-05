@@ -23,7 +23,7 @@ export async function resolveIconBlobs(
   }
   const icons = new Map([...pngs].filter(([id]) => isUploadIconId(id)));
   for (const [id, source] of Object.entries(overrides)) {
-    if (!isUploadIconId(id)) continue;
+    if (!isUploadIconId(id) || icons.has(id)) continue;
     const blob = pngs.get(source);
     if (blob) icons.set(id, blob);
     else icons.delete(id);

@@ -16,6 +16,9 @@ try {
     page.setDefaultTimeout(12500);
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.evaluate(() => document.fonts.ready);
+    if (process.env.TZGQ_RELEASE_ART === "1") {
+      await page.locator('[data-quest="ready"] .node-icon[href$="/editor-art/items/book.png"]').waitFor();
+    }
     await page.locator('[data-quest="supplies"] svg').click();
     const toolbar = page.locator(".entry-toolbar");
     await toolbar.waitFor();
@@ -43,6 +46,9 @@ try {
 
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
     const quest = page.locator('[data-preview-quest="ready"]');
+    if (process.env.TZGQ_RELEASE_ART === "1") {
+      await quest.locator("..").locator('[data-texture="textures/tzgq/icons/book"]').waitFor();
+    }
     await quest.click({ button: "right" });
     await page.getByRole("menuitem", { name: "可领取", exact: true }).click();
     const frame = quest.locator('..').locator('[data-ui-control="frame"]');

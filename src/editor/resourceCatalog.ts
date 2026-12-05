@@ -1,5 +1,5 @@
 import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
-import { releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
+import { editorArtwork, releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type Reward } from "../schema/quest";
 import { vanillaItemNameIds } from "../export/detailUi";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -35,10 +35,10 @@ function representativeIcon(kind: ResourceKind, id: string, release?: ReleaseArt
   return releaseIcon(release, item) ?? shownIcon(item) ?? art(representativeTextures[item]?.replace(/^textures\//, ""));
 }
 
-export function describeResource(kind: ResourceKind, id: string, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt) {
+export function describeResource(kind: ResourceKind, id: string, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const vanilla = id.startsWith("minecraft:") ? id.slice("minecraft:".length) : undefined;
   const egg = id + "_spawn_egg";
-  const icon = kind === "item" ? icons[id] || (releaseIcon(release, id) ?? shownIcon(id) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, ""))) :
+  const icon = kind === "item" ? editorArtwork(id, icons, release, uploadedIds) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, "")) :
     kind === "entity" ? icons[id] ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
     representativeIcon(kind, id, release);

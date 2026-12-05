@@ -15,6 +15,10 @@ describe("production build", () => {
       execFileSync("npx", ["vite", "build"], { stdio: "inherit", env: { ...process.env, COPY_PUBLIC_ASSETS: "" } });
       const index = fs.readFileSync(path.resolve("dist/index.html"), "utf8");
       expect(index).toContain(`${base}assets/`);
+      const favicon = index.match(/rel="icon"[^>]*href="([^"]+)"/)?.[1];
+      expect(favicon).toBeTruthy();
+      expect(new URL(favicon!, `https://example.github.io${base}`).pathname).toBe(`${base}favicon.svg`);
+      expect(fs.readFileSync("dist/favicon.svg", "utf8")).toContain("data:image/png;base64,");
       expect(fs.readFileSync(path.resolve("dist/404.html"), "utf8")).toBe(index);
       expect(fs.existsSync(path.resolve("dist/assets/quests/ci-marker.txt"))).toBe(false);
       expect(fs.existsSync(path.resolve("dist/assets/ci-marker.txt"))).toBe(false);

@@ -3,11 +3,10 @@ import type { Quest } from "../schema/quest";
 import { useEditor } from "../store/editorStore";
 import { skinView } from "../skin/vanilla-icons";
 import { validate } from "../schema/validate";
-import { shownIcon } from "../skin/itemArt";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { ResourceArt } from "./ResourcePicker";
-import { releaseIcon, useReleaseArt } from "./releaseArt";
+import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
 import { EntryToolbar, type Group } from "./forms/EntryToolbar";
 import { Conditions, Rewards } from "./forms/EntryCards";
@@ -19,7 +18,7 @@ export function QuestDetailEditor({ onClose }: { onClose: () => void }) {
   const release = useReleaseArt();
   const [editingTitle, setEditingTitle] = useState(false);
   const [entry, setEntry] = useState<{ group: Group; id: string }>();
-  const { config, selection, lang, iconUrls, campaignId, editLocale, itemNames, skinId } = state;
+  const { config, selection, lang, iconUrls, uploadedIconIds, campaignId, editLocale, itemNames, skinId } = state;
   const campaign = config.campaigns.find(row => row.id === campaignId);
   const questId = selection?.kind === "quest" ? selection.id : undefined;
   const quest = campaign?.quests.find(row => row.id === questId);
@@ -29,7 +28,7 @@ export function QuestDetailEditor({ onClose }: { onClose: () => void }) {
   if (!quest) return null;
   const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
   const title = localized(lang, editLocale, quest.titleKey);
-  const icon = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
+  const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
   const dependencyTitles = quest.deps.map(id => {
     const required = campaign!.quests.find(row => row.id === id);
     return required ? localized(lang, editLocale, required.titleKey) : id;

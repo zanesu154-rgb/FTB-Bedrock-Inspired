@@ -1,16 +1,17 @@
+import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItems } from "../schema/conditionArt";
 import type { QuestConfig } from "../schema/quest";
 import { isPng } from "../skin/uploads";
 
 export const entityReleaseKey = (id: string) => "entity:" + id;
 
-export function usedVanillaIcons(config: QuestConfig) {
+export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const ids = new Set<string>();
-  const add = (id: string) => { if (/^minecraft:[a-z0-9_]+$/.test(id)) ids.add(id); };
+  const add = (icon: string) => { const id = releaseIdFor(icon); if (id) ids.add(id); };
   for (const campaign of config.campaigns) {
-    for (const chapter of campaign.chapters) add(chapter.icon);
+    for (const chapter of campaign.chapters) if (!uploadedIds?.has(chapter.icon)) add(chapter.icon);
     for (const quest of campaign.quests) {
-      add(quest.icon);
+      if (!uploadedIds?.has(quest.icon)) add(quest.icon);
       for (const condition of quest.conditions) {
         if (condition.type === "collect") add(condition.itemId);
         if (condition.type === "kill" && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {
