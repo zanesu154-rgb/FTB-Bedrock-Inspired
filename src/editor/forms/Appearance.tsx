@@ -1,3 +1,4 @@
+import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
 import { questShape, shapes } from "../../schema/quest";
@@ -33,6 +34,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
         <span>{uiText(shapeLabels[shape])}</span>
       </button>)}
     </div>
+    <AppearancePresets quest={quest} />
     {picking && <IconGrid value={quest.icon} close={() => setPicking(false)} choose={icon => {
       onChange({ icon });
       setPicking(false);

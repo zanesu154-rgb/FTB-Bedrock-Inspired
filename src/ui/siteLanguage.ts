@@ -1,6 +1,14 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "普通": "Standard",
+  "里程碑": "Milestone",
+  "小": "Small",
+  "预设": "Preset",
+  "应用预设": "Apply preset",
+  "另存为预设": "Save as preset",
+  "删除预设": "Delete preset",
+  "预设名称": "Preset name",
   "暂时显示任务和连线 ID": "Temporarily show quest and connection IDs",
   "已复制任务 ID": "Quest ID copied",
   "无法访问系统剪贴板": "Could not access the system clipboard",

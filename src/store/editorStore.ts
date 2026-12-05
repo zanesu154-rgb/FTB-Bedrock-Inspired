@@ -1,3 +1,4 @@
+import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
@@ -61,6 +62,9 @@ type EditorState = {
   frozenQuestIds: string[];
   grantStarterBook: boolean;
   pageIcons: Record<string, string>;
+  appearancePresets: AppearancePreset[];
+  setAppearancePresets: (presets: AppearancePreset[]) => void;
+  applyAppearancePreset: (preset: AppearancePreset) => void;
   setPageIcon: (key: string, icon: string) => void;
   setGrantStarterBook: (value: boolean) => void;
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string) => Promise<void>;
@@ -182,6 +186,18 @@ export const useEditor = create<EditorState>((set, get) => {
     frozenQuestIds: [],
     grantStarterBook: true,
     pageIcons: {},
+    appearancePresets: [],
+    setAppearancePresets(appearancePresets) {
+      set({ appearancePresets });
+      scheduleProject();
+    },
+    applyAppearancePreset({ shape, frameSize }) {
+      const state = get();
+      const ids = selectedIds(state.selection);
+      if (!ids.length) return;
+      commit(mapQuests(state.config, state.campaignId, quest =>
+        ids.includes(quest.id) ? { ...quest, shape, frameSize } : quest), state.lang);
+    },
     setPageIcon(key, icon) {
       set({ pageIcons: { ...get().pageIcons, [key]: icon } });
       void persistProject(get());
@@ -393,6 +409,7 @@ export const useEditor = create<EditorState>((set, get) => {
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
         pageIcons: row.pageIcons ?? {},
+        appearancePresets: row.appearancePresets ?? [],
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
         dismissedGuide: row.dismissedGuide,
@@ -1029,6 +1046,7 @@ async function persistProject(state: EditorState) {
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
     pageIcons: state.pageIcons,
+    appearancePresets: state.appearancePresets,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
     dismissedGuide: state.dismissedGuide,

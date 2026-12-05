@@ -3,8 +3,10 @@ import type { SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
 import Dexie, { type EntityTable } from "dexie";
 import type { LangPack } from "../schema/lang";
-import type { QuestConfig } from "../schema/quest";
+import type { QuestConfig, Shape } from "../schema/quest";
 import type { ExportIdentity, ProgressMode } from "./progressMode";
+
+export type AppearancePreset = { name: string; shape: Shape; frameSize: number };
 
 export type ProjectRow = {
   id: string;
@@ -22,6 +24,7 @@ export type ProjectRow = {
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
   pageIcons?: Record<string, string>;
+  appearancePresets?: AppearancePreset[];
   createdAt: number;
   updatedAt: number;
 };

@@ -1,3 +1,4 @@
+import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
 import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
@@ -588,6 +589,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
+    <AppearancePresets />
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
       .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
         if (!state.arrangeNodes(axis, distribute)) state.notifyPlacement();
