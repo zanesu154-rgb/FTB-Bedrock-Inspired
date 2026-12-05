@@ -1,6 +1,8 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "查找任务": "Find quests",
+  "搜索标题、ID、物品或实体": "Search titles, IDs, items, or entities",
   "粘贴节点（保留内部依赖）": "Paste nodes with internal dependencies",
   "粘贴节点（不带依赖）": "Paste nodes without dependencies",
   "编辑菜单": "Edit menu",

@@ -1,3 +1,4 @@
+import { QuestSearch } from "./editor/QuestSearch";
 import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
@@ -37,12 +38,18 @@ const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
 export function App() {
   const boot = useEditor((state) => state.boot);
   const ready = useEditor((state) => state.ready);
+  const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
   useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; }, [siteLocale]);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector(".modal-root[open]")) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setSearching(true);
+        return;
+      }
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement;
       const store = useEditor.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
@@ -94,7 +101,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-stone-300">{uiText("正在恢复本地项目…")}</div>;
-  return <Shell />;
+  return <><Shell />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
 
 type Panel = "tree" | "details";
@@ -279,7 +286,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
         <dl className="shortcut-list">
           {([["撤销", shortcut("Z")], ["重做", shortcut("Shift Z")], ["导出备份 JSON", shortcut("S")], ["导入备份", shortcut("O")], ["复制节点", shortcut("C")],
-            ["粘贴节点（保留内部依赖）", shortcut("V")], ["粘贴节点（不带依赖）", shortcut("Shift V")], ["删除", "Delete"], ["添加后继", "Tab"]] as const)
+            ["粘贴节点（保留内部依赖）", shortcut("V")], ["粘贴节点（不带依赖）", shortcut("Shift V")], ["删除", "Delete"], ["添加后继", "Tab"], ["查找任务", shortcut("F")]] as const)
             .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
         </dl>
       </Modal>}

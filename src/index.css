@@ -1361,3 +1361,21 @@ dialog.modal-root[open] {
   padding: 4px 8px;
   pointer-events: none;
 }
+.quest-search-results {
+  display: grid;
+  max-height: min(45vh, 440px);
+  overflow: auto;
+  gap: 3px;
+}
+.quest-search-results button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 7px;
+  border-radius: 4px;
+}
+.quest-search-results button:is(:hover, [aria-current="true"]) { background: #26364d; }
+.quest-search-results img { width: 25px; height: 25px; image-rendering: pixelated; }
+.quest-search-results small { display: block; color: var(--muted); }
+.quest-search-results code { margin-left: auto; color: var(--muted); }
