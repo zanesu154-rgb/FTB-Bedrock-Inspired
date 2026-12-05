@@ -31,12 +31,13 @@ export function GraphCanvas() {
   const selection = useEditor((state) => state.selection);
   const setZoom = useEditor((state) => state.setZoom);
   const select = useEditor((state) => state.select);
-  const moveQuest = useEditor((state) => state.moveQuest);
+  const dragPreview = useEditor(state => state.dragPreview);
+  const setDragPreview = useEditor(state => state.setDragPreview);
+  const finishDrag = useEditor(state => state.finishDrag);
   const addQuest = useEditor((state) => state.addQuest);
   const addDep = useEditor((state) => state.addDep);
   const insertWaypoint = useEditor(state => state.insertWaypoint);
   const removeWaypoint = useEditor(state => state.removeWaypoint);
-  const setWaypoint = useEditor((state) => state.setWaypoint);
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const press = useMenuLongPress();
@@ -63,20 +64,23 @@ export function GraphCanvas() {
   }, [clipboardStatus]);
   useEffect(() => { setLinkFrom(undefined); }, [campaignId, chapterId, pageId]);
   useEffect(() => {
-    const cancel = (event: KeyboardEvent) => { if (event.key === "Escape") setLinkFrom(undefined); };
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      drag.current = null;
+      setDragPreview(null);
+      setDraftLink(null);
+      setMarquee(null);
+      setLinkFrom(undefined);
+    };
     window.addEventListener("keydown", cancel);
-    return () => window.removeEventListener("keydown", cancel);
-  }, []);
+    return () => { window.removeEventListener("keydown", cancel); setDragPreview(null); };
+  }, [setDragPreview]);
   const viewport = useRef<HTMLDivElement>(null);
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
-  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee"; id?: string; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee"; id?: string; ids?: string[]; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
-  const [draftNode, setDraftNode] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [draftPoint, setDraftPoint] = useState<{ index: number; point: number; x: number; y: number } | null>(null);
-  const draftNodeRef = useRef(draftNode);
-  const draftPointRef = useRef(draftPoint);
   const [marquee, setMarquee] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
   const [draftLink, setDraftLink] = useState<{ source: Point; target: Point } | null>(null);
 
@@ -205,6 +209,7 @@ export function GraphCanvas() {
         const target = event.target as Element;
         press.begin(event, (x, y) => {
           drag.current = null;
+          setDragPreview(null);
           setMarquee(null);
           contextMenu(x, y, target);
         });
@@ -216,10 +221,7 @@ export function GraphCanvas() {
         pinching.current = true;
         drag.current = null;
         setDraftLink(null);
-        draftNodeRef.current = null;
-        draftPointRef.current = null;
-        setDraftNode(null);
-        setDraftPoint(null);
+        setDragPreview(null);
         setMarquee(null);
       }}
       onPointerDown={(event) => {
@@ -259,21 +261,24 @@ export function GraphCanvas() {
           if (source) setDraftLink({ source, target: pointOf(event) });
         }
         if (current.kind === "node" && current.id) {
-          if (Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
+          if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
           const point = pointOf(event);
-          const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => id !== current.id));
-          const next = { id: current.id, ...snapped };
-          draftNodeRef.current = next;
-          setDraftNode(next);
+          const ids = current.ids ?? [current.id];
+          const origin = quests.find(quest => quest.id === current.id);
+          if (!origin) return;
+          const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
+          const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
+          const positions = Object.fromEntries(quests.filter(quest => ids.includes(quest.id))
+            .map(quest => [quest.id, { x: quest.x + delta.x, y: quest.y + delta.y }]));
+          setDragPreview({ kind: "nodes", positions, delta, pointer: point });
         }
         if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
           setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });
         }
         if (current.kind === "point" && current.index !== undefined && current.point !== undefined) {
           const point = pointOf(event);
-          const next = { index: current.index, point: current.point, x: Math.round(point.x), y: Math.round(point.y) };
-          draftPointRef.current = next;
-          setDraftPoint(next);
+          setDragPreview({ kind: "waypoint", edge: current.index, index: current.point,
+            point: { x: Math.round(point.x), y: Math.round(point.y) }, pointer: point });
         }
       }}
       onPointerUp={(event) => {
@@ -295,14 +300,8 @@ export function GraphCanvas() {
           const target = hit?.getAttribute("data-quest");
           if (target) addDep(current.id, target);
         }
-        const dropped = draftNodeRef.current;
-        const droppedPoint = draftPointRef.current;
-        if (current?.kind === "node" && dropped) moveQuest(dropped.id, dropped.x, dropped.y);
-        if (current?.kind === "point" && droppedPoint) setWaypoint(droppedPoint.index, droppedPoint.point, droppedPoint.x, droppedPoint.y);
-        draftNodeRef.current = null;
-        draftPointRef.current = null;
-        setDraftNode(null);
-        setDraftPoint(null);
+        if (current?.kind === "node" || current?.kind === "point") finishDrag();
+        else setDragPreview(null);
         setDraftLink(null);
         drag.current = null;
       }}
@@ -312,10 +311,7 @@ export function GraphCanvas() {
         if (!touches.current.size) pinching.current = false;
         drag.current = null;
         setDraftLink(null);
-        draftNodeRef.current = null;
-        draftPointRef.current = null;
-        setDraftNode(null);
-        setDraftPoint(null);
+        setDragPreview(null);
         setMarquee(null);
       }}
       onDoubleClick={(event) => {
@@ -329,9 +325,9 @@ export function GraphCanvas() {
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
-              draftPoint?.index === index && draftPoint.point === pointIndex ? draftPoint : point);
+              dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
             const points = edgePolyline(
-              draftNode ? quests.map((quest) => quest.id === draftNode.id ? { ...quest, ...draftNode } : quest) : quests,
+              dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests,
               { ...edge, waypoints }, skinId, edges,
             );
             const from = quests.find((quest) => quest.id === edge.from);
@@ -385,7 +381,7 @@ export function GraphCanvas() {
             );
           })}
           {quests.map((quest) => {
-            const placed = draftNode?.id === quest.id ? { ...quest, x: draftNode.x, y: draftNode.y } : quest;
+            const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
             const icon = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
             const selected = selectedIds(selection).includes(quest.id);
@@ -419,16 +415,19 @@ export function GraphCanvas() {
                     return;
                   }
                   viewport.current?.setPointerCapture(event.pointerId);
-                  select({ kind: "quest", id: quest.id });
+                  const ids = selected ? selectedIds(selection) : [quest.id];
+                  if (ids.length === 1) select({ kind: "quest", id: quest.id });
                   if (target.closest("[data-port]")) {
                     drag.current = { kind: "link", id: quest.id, px: event.clientX, py: event.clientY, ox: 0, oy: 0 };
                     return;
                   }
                   const point = pointOf(event);
-                  drag.current = { kind: "node", id: quest.id, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
+                  drag.current = { kind: "node", id: quest.id, ids, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
                 <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                {selected && dragPreview?.kind === "nodes" && dragPreview.positions[quest.id] &&
+                  <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{placed.x}, {placed.y}</text>}
                 {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
@@ -442,6 +441,11 @@ export function GraphCanvas() {
               </g>
             );
           })}
+          {dragPreview && <text className="drag-coordinates" x={dragPreview.pointer.x + 8} y={dragPreview.pointer.y - 8}>
+            {dragPreview.kind === "waypoint" ? `x ${dragPreview.point.x}, y ${dragPreview.point.y}` :
+              Object.keys(dragPreview.positions).length > 1 ? `Δx ${dragPreview.delta.x}, Δy ${dragPreview.delta.y}` :
+                Object.values(dragPreview.positions).map(point => `x ${point.x}, y ${point.y}`)}
+          </text>}
           {draftLink && <line pointerEvents="none" x1={draftLink.source.x} y1={draftLink.source.y}
             x2={draftLink.target.x} y2={draftLink.target.y} stroke="#8eb6ff" strokeWidth={2} />}
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
