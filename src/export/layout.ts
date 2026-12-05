@@ -94,7 +94,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
   }
   const detailStart = Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
   const modalStart = detailStart + DETAIL_SLOTS;
-  const modals = createBookModals();
+  const modals = createBookModals(config);
   if (modalStart + MODAL_SLOTS > CONTAINER_SLOTS) throw Error("任务书弹窗超出容器的 500 槽上限");
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;

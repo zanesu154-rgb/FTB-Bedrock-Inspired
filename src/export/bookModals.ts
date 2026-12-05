@@ -1,4 +1,5 @@
 import { MODAL_ROWS, NO_TEAM_MODAL } from "./contract";
+import type { QuestConfig } from "../schema/quest";
 import type { Action } from "./layout";
 
 export type ModalButton = { label: string; action: Action; icon?: string };
@@ -10,8 +11,27 @@ export function modalTag(name: string) {
 
 export const backButton: ModalButton = { label: "tzgq.ui.back", action: { kind: "modal_close" } };
 
-export function createBookModals(): BookModal[] {
-  return [{ tag: NO_TEAM_MODAL, title: "tzgq.ui.book", body: "tzgq.ui.no_team", rows: [], footer: [backButton] }];
+export function createBookModals(config?: QuestConfig): BookModal[] {
+  const modals: BookModal[] = [{ tag: NO_TEAM_MODAL, title: "tzgq.ui.book", body: "tzgq.ui.no_team", rows: [], footer: [backButton] }];
+  const campaigns = config?.campaigns.map(campaign => ({
+    label: campaign.titleKey,
+    icon: [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
+    action: { kind: "modal_campaign", id: campaign.id },
+  })) ?? [];
+  return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns)];
+}
+
+export function paginateModal(name: string, title: string, rows: ModalButton[]): BookModal[] {
+  const count = Math.max(1, Math.ceil(rows.length / MODAL_ROWS));
+  const tag = (index: number) => modalTag(index === 0 ? name : `${name}:${index}`);
+  return Array.from({ length: count }, (_, index) => ({
+    tag: tag(index), title, rows: rows.slice(index * MODAL_ROWS, (index + 1) * MODAL_ROWS),
+    footer: [
+      ...(index ? [{ label: "tzgq.ui.prev", action: { kind: "modal_page", id: tag(index - 1) } }] : []),
+      backButton,
+      ...(index + 1 < count ? [{ label: "tzgq.ui.next", action: { kind: "modal_page", id: tag(index + 1) } }] : []),
+    ],
+  }));
 }
 
 export function modalButtons(modal: BookModal) {

@@ -16,6 +16,7 @@ function setup(initial: Preference | string, options: { failWrite?: boolean } = 
   const props = new Map([[name, typeof initial === "string" ? initial : JSON.stringify(initial)]]);
   const player = {
     id: "player", isValid: true,
+    getComponent: () => undefined,
     getDynamicProperty: (property: string) => props.get(property),
     setDynamicProperty: (property: string, value: string) => {
       if (options.failWrite) throw Error("Cannot save player data");
@@ -28,24 +29,27 @@ function setup(initial: Preference | string, options: { failWrite?: boolean } = 
     Object.fromEntries(campaign.chapters.map(chapter => [chapter.id, { first: {}, second: {} }])),
   ]));
   type Current = { campaign: { id: string }; chapter: { id: string }; page: { id: string } };
-  let selection = "other";
+  const choices = [...campaigns.keys()].map(id => ({ action: { kind: "modal_campaign", id } }));
   const runtime = loadRuntime<{
     selectPage: (player: unknown) => Current;
     populate: (view: unknown) => void;
     activate: (view: unknown, action: { kind: string; id?: string }) => void | Promise<void>;
-  }>("ui/chest.js", ["selectPage", "populate", "activate"], {
+    pollModal: (view: unknown) => void;
+  }>("ui/chest.js", ["selectPage", "populate", "activate", "pollModal"], {
     ItemStack, campaigns, layouts, key, read, write, scopeFor: () => ({ id: "scope", revision: 0 }),
     chestSlots: () => [{ text: "page:test" }], inspect: vi.fn(), stateFor: vi.fn(), dependencyState: vi.fn(),
-    tr: vi.fn(), ui: vi.fn(), system: { waitTicks: vi.fn() },
-    session: (_player: unknown, open: (client: unknown) => Promise<void>) => open({ show: async () => selection }),
+    bookModals: [{ tag: "|modal:campaign|", rows: choices, footer: [] }], modalStart: 100,
   });
   const openView = () => ({ ...runtime.selectPage(player), player, container: mockContainer(10), slots: [] });
   return {
     ...runtime, openView, player,
     readPreference: () => JSON.parse(props.get(name)!) as Preference,
     switchCampaign: async (id: string) => {
-      selection = id;
-      await runtime.activate(openView(), { kind: "back" });
+      const view = openView();
+      await runtime.activate(view, { kind: "back" });
+      view.container.setItem(100 + choices.findIndex(entry => entry.action.id === id));
+      runtime.pollModal(view);
+      expect(view.campaign.id).toBe(id);
     },
     readWithDefaultVersions: () => read(player, name, {}),
   };

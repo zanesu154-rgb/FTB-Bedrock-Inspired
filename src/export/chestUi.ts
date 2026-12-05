@@ -206,7 +206,7 @@ function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<str
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
           { modal_title: { ...label(modal.title, [10, 6], [width - 20, 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
-          ...modalButtons(modal).map(({ label: caption, icon, offset }, index) => {
+          ...modalButtons(modal).map(({ label: caption, icon, offset, action }, index) => {
             const row = index < modal.rows.length;
             const x = row ? 7 : 7 + (index - modal.rows.length) * footerWidth;
             const y = row ? 23 + index * 20 : footerY;
@@ -222,6 +222,16 @@ function modalUi(modal: BookModal, start: number, uploadedIcons: ReadonlySet<str
                   controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }],
                 } },
             ];
+            if (action.kind === "modal_campaign") {
+              controls.splice(1, 0, { current_campaign: {
+                ...image("textures/tzgq/start_hover", [0, 0], size, 1), alpha: 0.65,
+                collection_index: slot, bindings: [hover, bind(hasTag("|selected|"), "#visible")],
+              } });
+              controls.push({ unavailable: {
+                ...image("textures/tzgq/chest_panel_shade", [0, 0], size, 4), alpha: 0.55, keep_ratio: false,
+                collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
+              } });
+            }
             return { [`modal_button_${offset}`]: { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls } };
           }),
         ],

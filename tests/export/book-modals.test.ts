@@ -19,3 +19,16 @@ it("allocates the global modal after detail slots and gates it with slot zero", 
   const button = body.controls.find((entry: Record<string, unknown>) => entry[`modal_button_${MODAL_ROWS}`])[`modal_button_${MODAL_ROWS}`];
   expect(button.controls.find((entry: Record<string, unknown>) => entry.press).press.collection_index).toBe(built.modalStart + MODAL_ROWS);
 });
+
+it("builds campaign choices with static titles and selected and unavailable markers", async () => {
+  const { lang, skin } = context();
+  const config = loadSampleConfig();
+  const { files, built } = await buildPackFiles({
+    config, lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const campaigns = built.modals.find(modal => modal.tag === "|modal:campaign|")!;
+  expect(campaigns.rows.map(row => [row.action.id, row.label])).toEqual(config.campaigns.map(entry => [entry.id, entry.titleKey]));
+  const ui = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+  expect(ui).toContain("|selected|");
+  expect(ui).toContain("|unavailable|");
+});

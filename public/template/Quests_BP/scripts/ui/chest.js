@@ -95,11 +95,11 @@ function rememberedPage(chapter, preference) {
   return chapter.pages.find(entry => entry.id === preference.pages?.[chapter.id]) ?? chapter.pages[0];
 }
 
-function selectPage(player) {
+function selectPage(player, preferredCampaign) {
   const saved = readPreference(player);
   const available = [...campaigns.values()].map(campaign => ({ campaign, scope: scopeFor(player, campaign) }))
     .filter(({ scope }) => scope);
-  const chosen = available.find(({ campaign }) => campaign.id === saved.campaign) ?? available[0];
+  const chosen = available.find(({ campaign }) => campaign.id === (preferredCampaign ?? saved.campaign)) ?? available[0];
   if (!chosen) return;
   const { campaign } = chosen;
   const preference = campaignPreference(saved, campaign.id);
@@ -151,7 +151,7 @@ function syncSlot(container, index, entry) {
 
 const MODAL_ROWS = 8;
 
-function openModal(view, tag) {
+function openModal(view, tag, returnTo) {
   const definition = bookModals.find(entry => entry.tag === tag);
   if (!definition) return;
   const underlay = view.modal?.underlay ?? view.container.getItem(0)?.nameTag ?? "";
@@ -160,7 +160,13 @@ function openModal(view, tag) {
     ...definition.rows.map((entry, offset) => ({ ...entry, offset })),
     ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
   ];
-  view.modal = { tag, underlay, entries };
+  for (const entry of entries) {
+    if (entry.action.kind !== "modal_campaign") continue;
+    const campaign = campaigns.get(entry.action.id);
+    entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
+      campaign.id === view.campaign?.id ? "|selected|" : undefined;
+  }
+  view.modal = { tag, underlay, entries, returnTo };
   for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry);
   syncSlot(view.container, 0, { text: underlay + tag });
 }
@@ -188,7 +194,21 @@ function pollModal(view) {
 }
 
 function activateModal(view, action) {
-  if (action.kind === "modal_close") closeModal(view);
+  if (action.kind === "modal_close") {
+    const prior = view.modal.returnTo;
+    closeModal(view);
+    if (prior) openModal(view, prior);
+  }
+  if (action.kind === "modal_page") openModal(view, action.id);
+  if (action.kind === "modal_campaign") {
+    const campaign = campaigns.get(action.id);
+    if (!campaign || !scopeFor(view.player, campaign)) return openModal(view, "|modal:no_team|", view.modal.tag);
+    const chosen = selectPage(view.player, campaign.id);
+    if (!chosen || chosen.campaign.id !== campaign.id) return;
+    closeModal(view);
+    Object.assign(view, chosen);
+    populate(view);
+  }
 }
 
 function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
@@ -272,13 +292,7 @@ function activate(view, action) {
     return;
   }
   if (action.kind === "list") return withForms(player, () => open(player));
-  if (action.kind === "back") return withForms(player, () => session(player, async client => {
-    const entries = [...campaigns.values()].filter(entry => scopeFor(player, entry)).map(entry => ({
-      label: tr(entry.titleKey), action: entry.id,
-    }));
-    const selected = await client.show(ui("book"), ui("choose_campaign"), entries);
-    if (selected) savePreference(player, campaignPreference(readPreference(player), selected));
-  }));
+  if (action.kind === "back") return openModal(view, "|modal:campaign|");
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
     if (chapter && chapter !== view.chapter) {

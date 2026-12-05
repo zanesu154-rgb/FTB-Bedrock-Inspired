@@ -1,4 +1,4 @@
-import { modalButtons } from "../export/bookModals";
+import { modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -153,6 +153,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [modal, setModal] = useState<string | null>(null);
+  const [modalReturn, setModalReturn] = useState<string | null>(null);
   useEffect(() => { if (editing) setModal(null); }, [editing]);
   const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
@@ -241,7 +242,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const addData = (index: number, data: string, label = "") => {
       slots[index - 1] = { index: index - 1, data, label };
     };
-    for (const entry of controls) addData(modalStart + entry.offset, "", text(entry.label));
+    for (const entry of controls) {
+      const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
+      const data = target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
+      addData(modalStart + entry.offset, data, text(entry.label));
+    }
     if (detailEntry) {
       const { quest } = detailEntry;
       const status = nodeVisual(state.preview, quest.deps);
@@ -269,7 +274,20 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const act = (slot: Slot) => {
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
-        if (action?.kind === "modal_close") setModal(null);
+        if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
+        if (action?.kind === "modal_page") setModal(action.id ?? null);
+        if (action?.kind === "modal_campaign") {
+          const target = config.campaigns.find(entry => entry.id === action.id);
+          if (target?.progressMode === "team" && target.id !== campaign.id) {
+            setModalReturn(activeModal.tag);
+            setModal(modalTag("no_team"));
+          } else if (target) {
+            const first = [...target.chapters].sort((a, b) => a.order - b.order)[0];
+            state.openPage(target.id, first.id, first.pages[0].id);
+            setModal(null);
+            setDetail(null);
+          }
+        }
         return;
       }
       if (detailEntry) {
@@ -291,7 +309,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         setDetail(null);
         setClosed(true);
       }
-      else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
+      else if (action.kind === "back") setModal(modalTag("campaign"));
+      else if (action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);

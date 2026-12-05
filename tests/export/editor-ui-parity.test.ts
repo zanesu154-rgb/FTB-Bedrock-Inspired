@@ -11,5 +11,5 @@ it("matches the current quest book export byte for byte", async () => {
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
   // Updated intentionally when starter-book settings and the chapter alert changed the pack.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"c0df6cb9008c5e02618d90a8636eb76ae743f116e73ff747739e7217a17ca059"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"af47fd6f0c55a9605d51da87d09c953d8536f8e3747e5604feb92cdae56f7563"`);
 });
