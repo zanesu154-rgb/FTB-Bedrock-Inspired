@@ -6,6 +6,8 @@ import type { LangPack } from "../schema/lang";
 import type { QuestConfig, Shape } from "../schema/quest";
 import type { ExportIdentity, ProgressMode } from "./progressMode";
 
+export type QuestNaming = { titleEdited?: boolean; iconEdited?: boolean };
+
 export type AppearancePreset = { name: string; shape: Shape; frameSize: number };
 
 export type ProjectRow = {
@@ -21,6 +23,7 @@ export type ProjectRow = {
   lockedModes: Record<string, ProgressMode>;
   dismissedGuide: boolean;
   automaticQuestIds?: string[];
+  questNaming?: Record<string, QuestNaming>;
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
   pageIcons?: Record<string, string>;

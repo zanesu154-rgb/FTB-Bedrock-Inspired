@@ -450,7 +450,7 @@ export function GraphCanvas() {
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
-        onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] })} />}
+        onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
     </div>
   );
 }
