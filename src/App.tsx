@@ -689,8 +689,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}

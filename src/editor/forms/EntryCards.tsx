@@ -3,7 +3,8 @@ import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
-import { ItemPicker } from "../ItemPicker";
+import { ResourceField } from "../ResourcePicker";
+import { entryTarget, withResource } from "../resourceCatalog";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -20,7 +21,7 @@ const rewards = {
   xp: ["✦", "经验", "发放经验点数或等级。"],
 } as const;
 type Choice = readonly [string, string, string];
-type EntryProps = { quest: Quest; onChange: (patch: Partial<Quest>) => void };
+type EntryProps = { quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
 
 function EntryCard<T extends string>({ index, count, kind, options, summary, onType, onMove, onRemove, children }: {
   index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
@@ -73,7 +74,7 @@ function useContextForSummary() {
   return { locale, lang, itemNames };
 }
 
-export function Conditions({ quest, onChange }: EntryProps) {
+export function Conditions({ quest, advanced, onChange }: EntryProps) {
   const context = useContextForSummary();
   const issue = useFieldIssues("conditions");
   const editLocale = useEditor(state => state.editLocale);
@@ -88,10 +89,9 @@ export function Conditions({ quest, onChange }: EntryProps) {
       return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "collect" && <ItemPicker field={`conditions.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
-        {entry.type === "kill" && <Field field={`conditions.${index}.entityId`} label={uiText("实体")} value={entry.entityId} onCommit={entityId => replace({ ...entry, entityId })} />}
-        {entry.type === "reach_dimension" && <Field field={`conditions.${index}.dimensionId`} label={uiText("维度")} value={entry.dimensionId} onCommit={dimensionId => replace({ ...entry, dimensionId })} />}
-        {entry.type === "reach_biome" && <Field field={`conditions.${index}.biomeId`} label={uiText("群系")} value={entry.biomeId} onCommit={biomeId => replace({ ...entry, biomeId })} />}
+        {entry.type !== "checkmark" && <ResourceField advanced={advanced} target={entryTarget(entry)!}
+          field={`conditions.${index}.${entry.type === "collect" ? "itemId" : entry.type === "kill" ? "entityId" : entry.type === "reach_biome" ? "biomeId" : "dimensionId"}`}
+          onCommit={(id, count) => replace(withResource(entry, id, count))} />}
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
@@ -105,7 +105,7 @@ export function Conditions({ quest, onChange }: EntryProps) {
   </div>;
 }
 
-export function Rewards({ quest, onChange }: EntryProps) {
+export function Rewards({ quest, advanced, onChange }: EntryProps) {
   const context = useContextForSummary();
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
@@ -117,7 +117,7 @@ export function Rewards({ quest, onChange }: EntryProps) {
       return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={rewards}
         summary={rewardSummary(entry, context)} onType={kind => replace({ ...blank(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "item" && <ItemPicker field={`rewards.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
+        {entry.type === "item" && <ResourceField advanced={advanced} target={entryTarget(entry)!} field={`rewards.${index}.itemId`} onCommit={(id, count) => replace(withResource(entry, id, count))} />}
         <Field field={`rewards.${index}.${entry.type === "item" ? "count" : "amount"}`} label={uiText("数量")} value={String(entry.type === "item" ? entry.count : entry.amount)}
           onCommit={value => replace(entry.type === "item" ? { ...entry, count: Number(value) } : { ...entry, amount: Number(value) })} />
         {entry.type === "xp" && <label className="field">{uiText("经验单位")}

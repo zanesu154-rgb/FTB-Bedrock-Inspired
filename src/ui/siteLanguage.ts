@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "选择资源": "Choose resource",
+  "搜索中文名、英文名或 ID": "Search Chinese names, English names, or IDs",
+  "没有匹配的资源": "No matching resources",
   "普通": "Standard",
   "里程碑": "Milestone",
   "小": "Small",

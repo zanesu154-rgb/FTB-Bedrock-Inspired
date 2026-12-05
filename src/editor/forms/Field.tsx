@@ -18,7 +18,7 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field, debounce }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -35,6 +35,9 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
           clearTimeout(timer.current);
           timer.current = setTimeout(() => { if (next !== value) commit.current(next); }, debounce);
         }}
+        onKeyDown={commitOnEnter ? event => {
+          if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+        } : undefined}
         onBlur={event => {
           clearTimeout(timer.current);
           if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
