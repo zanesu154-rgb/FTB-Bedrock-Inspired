@@ -26,6 +26,8 @@ export function GraphCanvas() {
   const moveQuest = useEditor((state) => state.moveQuest);
   const addQuest = useEditor((state) => state.addQuest);
   const addDep = useEditor((state) => state.addDep);
+  const insertWaypoint = useEditor(state => state.insertWaypoint);
+  const removeWaypoint = useEditor(state => state.removeWaypoint);
   const setWaypoint = useEditor((state) => state.setWaypoint);
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
@@ -246,8 +248,7 @@ export function GraphCanvas() {
                   }}
                   onDoubleClick={(event) => {
                     event.stopPropagation();
-                    const point = pointOf(event);
-                    setWaypoint(index, edge.waypoints?.length ?? 0, point.x, point.y);
+                    insertWaypoint(index, pointOf(event));
                   }}
                 />
                 {selected && (!edge.route || edge.route === "manual") && waypoints?.map((point, pointIndex) => (
@@ -257,10 +258,14 @@ export function GraphCanvas() {
                     cy={point.y}
                     r={3}
                     fill="#fafaf9"
+                    onDoubleClick={event => {
+                      event.stopPropagation();
+                      removeWaypoint(index, pointIndex);
+                    }}
                     onPointerDown={(event) => {
                       if (space.current || event.button === 1) return;
                       event.stopPropagation();
-                      viewport.current?.setPointerCapture(event.pointerId);
+                      event.currentTarget.setPointerCapture(event.pointerId);
                       drag.current = { kind: "point", index, point: pointIndex, px: event.clientX, py: event.clientY, ox: point.x, oy: point.y };
                     }}
                   />
