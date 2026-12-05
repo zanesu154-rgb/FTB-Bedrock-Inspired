@@ -3,23 +3,27 @@ import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
 type Preference = {
   version: number; campaign: string; chapter?: string; page?: string; pages?: Record<string, string>;
+  recent?: Omit<Preference, "version" | "recent">[];
 };
 
-function setup(initial: Preference) {
+function setup(initial: Preference | string, options: { failWrite?: boolean } = {}) {
   const { key, read, write } = loadRuntime<{
     key: (...parts: string[]) => string;
     read: (...args: unknown[]) => unknown;
     write: (...args: unknown[]) => void;
   }>("progress/store.js", ["key", "read", "write"], { world: {} });
   const name = key("book", "chest");
-  const props = new Map([[name, JSON.stringify(initial)]]);
+  const props = new Map([[name, typeof initial === "string" ? initial : JSON.stringify(initial)]]);
   const player = {
     id: "player", isValid: true,
     getDynamicProperty: (property: string) => props.get(property),
-    setDynamicProperty: (property: string, value: string) => props.set(property, value),
+    setDynamicProperty: (property: string, value: string) => {
+      if (options.failWrite) throw Error("Cannot save player data");
+      props.set(property, value);
+    },
   };
   const chapter = (id: string) => ({ id, pages: [{ id: "first" }, { id: "second" }] });
-  const campaigns = new Map(["trail", "other"].map(id => [id, { id, chapters: [chapter("intro"), chapter("travel")] }]));
+  const campaigns = new Map(["trail", "other", "third", "fourth", "fifth"].map(id => [id, { id, chapters: [chapter("intro"), chapter("travel")] }]));
   const layouts = Object.fromEntries([...campaigns].map(([id, campaign]) => [id,
     Object.fromEntries(campaign.chapters.map(chapter => [chapter.id, { first: {}, second: {} }])),
   ]));
@@ -78,10 +82,42 @@ it("falls back to the first page if the remembered page has been removed", () =>
 });
 
 it("keeps same-named chapters independent when switching campaigns", async () => {
-  const runtime = setup({ version: 2, campaign: "trail", chapter: "intro", pages: { intro: "second" } });
+  const runtime = setup({ version: 2, campaign: "trail", chapter: "travel", pages: { travel: "second" } });
   await runtime.switchCampaign("other");
   expect(runtime.openView()).toMatchObject({ campaign: { id: "other" }, page: { id: "first" } });
   runtime.populate(runtime.openView());
   await runtime.switchCampaign("trail");
-  expect(runtime.openView()).toMatchObject({ campaign: { id: "trail" }, page: { id: "second" } });
+  expect(runtime.openView()).toMatchObject({ campaign: { id: "trail" }, chapter: { id: "travel" }, page: { id: "second" } });
+});
+
+it.each(["{invalid JSON", "x".repeat(8193)])("opens the default page after an unreadable save", raw => {
+  const runtime = setup(raw);
+  const view = runtime.openView();
+  expect(view).toMatchObject({ chapter: { id: "intro" }, page: { id: "first" } });
+  runtime.populate(view);
+  expect(view.container.getItem(0)?.nameTag).toBe("page:test");
+  expect(runtime.readPreference().pages).toEqual({ intro: "first" });
+});
+
+it("keeps navigating even when the game rejects preference writes", async () => {
+  const runtime = setup("{broken", { failWrite: true });
+  const view = runtime.openView();
+  runtime.populate(view);
+  runtime.activate(view, { kind: "next" });
+  expect(view.page.id).toBe("second");
+  expect(view.container.getItem(0)?.nameTag).toBe("page:test");
+  await runtime.switchCampaign("other");
+  expect(runtime.openView().page.id).toBe("first");
+});
+
+it("caps recent campaigns and bounds the data for a campaign with many saved chapters", async () => {
+  const pages = Object.fromEntries(Array.from({ length: 90 }, (_, i) => [`chapter_${i}`.padEnd(32, "x"), "p".repeat(32)]));
+  const runtime = setup({ version: 2, campaign: "trail", chapter: "travel", pages: { ...pages, travel: "second" } });
+  runtime.populate(runtime.openView());
+  expect(Object.keys(runtime.readPreference().pages!)).toHaveLength(24);
+  expect(runtime.readPreference().pages?.travel).toBe("second");
+  for (const id of ["other", "third", "fourth", "fifth"]) await runtime.switchCampaign(id);
+  const saved = runtime.readPreference();
+  expect(saved.recent?.map(entry => entry.campaign)).toEqual(["fourth", "third", "other"]);
+  expect(Buffer.byteLength(JSON.stringify(saved))).toBeLessThan(8192);
 });

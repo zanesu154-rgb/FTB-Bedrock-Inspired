@@ -16,6 +16,9 @@ const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
 const BUTTON = "tzgq:quest_book_button";
 const PREFERENCE = key("book", "chest");
+// Four campaigns with at most 24 pairs of 32-character IDs each fit under 8 KiB.
+const MAX_RECENT_CAMPAIGNS = 4;
+const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
 const paused = new Set();
 
@@ -42,20 +45,50 @@ async function withForms(player, operation) {
   }
 }
 
+const preferenceId = id => typeof id === "string" && /^[a-z0-9_]{1,32}$/.test(id);
+
 function readPreference(player) {
-  const saved = read(player, PREFERENCE, {}, undefined, [1, 2]);
-  if (saved.version === 2) return saved;
-  const { campaign, chapter, page } = saved;
-  return { version: 2, campaign, chapter, pages: chapter && page ? { [chapter]: page } : {} };
+  try {
+    const saved = read(player, PREFERENCE, {}, undefined, [1, 2]);
+    if (saved.version === 2) return saved;
+    const { campaign, chapter, page } = saved;
+    return { version: 2, campaign, chapter, pages: chapter && page ? { [chapter]: page } : {} };
+  } catch {
+    return { version: 2, pages: {} };
+  }
+}
+
+function recentCampaigns(saved) {
+  if (Array.isArray(saved.recent)) return saved.recent;
+  return Object.entries(saved.otherPages ?? {}).reverse().map(([campaign, pages]) => ({ campaign, pages }));
 }
 
 function campaignPreference(saved, campaign) {
   if (saved.campaign === campaign) return saved;
-  const otherPages = { ...saved.otherPages };
-  const pages = Object.hasOwn(otherPages, campaign) ? otherPages[campaign] : {};
-  delete otherPages[campaign];
-  if (saved.campaign) return { version: 2, campaign, pages, otherPages: { ...otherPages, [saved.campaign]: saved.pages } };
-  return { version: 2, campaign, pages, otherPages };
+  const recent = recentCampaigns(saved).filter(entry => preferenceId(entry?.campaign));
+  const restored = recent.find(entry => entry.campaign === campaign);
+  const remaining = recent.filter(entry => entry.campaign !== campaign && entry.campaign !== saved.campaign);
+  if (preferenceId(saved.campaign)) remaining.unshift({ campaign: saved.campaign, chapter: saved.chapter, pages: saved.pages });
+  return { version: 2, campaign, chapter: restored?.chapter, pages: restored?.pages ?? {}, recent: remaining };
+}
+
+function savePreference(player, preference) {
+  const compact = ({ campaign, chapter, pages }) => {
+    const entries = Object.entries(pages ?? {}).filter(([id, page]) => preferenceId(id) && preferenceId(page));
+    const latest = entries.find(([id]) => id === chapter);
+    const others = entries.filter(([id]) => id !== chapter).slice(-(MAX_SAVED_CHAPTERS - Number(Boolean(latest))));
+    return {
+      campaign, chapter: preferenceId(chapter) ? chapter : undefined,
+      pages: Object.fromEntries(latest ? [...others, latest] : others),
+    };
+  };
+  try {
+    const recent = recentCampaigns(preference).filter(entry => preferenceId(entry?.campaign))
+      .slice(0, MAX_RECENT_CAMPAIGNS - 1).map(compact);
+    write(player, PREFERENCE, { version: 2, ...compact(preference), recent });
+  } catch {
+    // Book navigation continues if the optional preference cannot be saved.
+  }
 }
 
 function rememberedPage(chapter, preference) {
@@ -81,7 +114,7 @@ function populate(view) {
   refreshGraph(view);
   syncSlot(container, 0, view.slots[0]);
   const preference = campaignPreference(readPreference(player), campaign.id);
-  write(player, PREFERENCE, { ...preference, chapter: chapter.id, pages: { ...preference.pages, [chapter.id]: page.id } });
+  savePreference(player, { ...preference, chapter: chapter.id, pages: { ...preference.pages, [chapter.id]: page.id } });
 }
 
 function refreshGraph(view) {
@@ -202,7 +235,7 @@ function activate(view, action) {
       label: tr(entry.titleKey), action: entry.id,
     }));
     const selected = await client.show(ui("book"), ui("choose_campaign"), entries);
-    if (selected) write(player, PREFERENCE, campaignPreference(readPreference(player), selected));
+    if (selected) savePreference(player, campaignPreference(readPreference(player), selected));
   }));
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
