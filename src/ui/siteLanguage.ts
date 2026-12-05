@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "取消": "Cancel", "选择…": "Choose…", "上传…": "Upload…", "选择图标": "Choose icon",
+  "搜索图标": "Search icons", "没有匹配的图标": "No matching icons", "显示更多": "Show more",
+  "请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。": "Use 1–32 lowercase letters, digits, or underscores. Avoid reserved texture prefixes.",
   "{errors} 项错误，{warnings} 项警告": "{errors} errors, {warnings} warnings",
   "请输入有效的资源标识符。": "Enter a valid resource identifier.",
   "请输入有效的任务 ID。": "Enter a valid quest ID.",

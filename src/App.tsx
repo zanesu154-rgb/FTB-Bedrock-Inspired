@@ -1,3 +1,4 @@
+import { Appearance, IconUpload } from "./editor/forms/Appearance";
 import { FieldIssues, useFieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
@@ -16,10 +17,9 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { shapes, questDepMode, questShape, type Quest } from "./schema/quest";
+import { questDepMode, type Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
-import { isUploadIconId } from "./skin/uploads";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 
@@ -604,7 +604,6 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
 }
 
 function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Quest; quests: Quest[]; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
-  const iconIssues = useFieldIssues("icon");
   const depIssues = useFieldIssues("deps");
   const clipboard = useEditor((state) => state.clipboard);
   const locale = useEditor((state) => state.editLocale);
@@ -651,12 +650,7 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       <details><summary>{uiText("条件")}</summary><Conditions quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("奖励")}</summary><Rewards quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("外观")}</summary>
-      <label className="block">{uiText("图标")}
-        <input {...iconIssues.attributes} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" list="icon-options" defaultValue={quest.icon} key={quest.icon} onBlur={(event) => onChange({ icon: event.target.value })} />
-        {iconIssues.feedback}
-        <small className="field-hint">{uiText("可输入原版标识符或选择已导入图标。")}</small>
-      </label>
-      <IconOptions />
+      <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
         <input type="number" min={16} max={96} step={1} key={quest.frameSize ?? 34} defaultValue={quest.frameSize ?? 34}
           onBlur={event => {
@@ -667,12 +661,6 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
         <small className="field-hint">{uiText("以 GUI 单位调整节点的显示尺寸。")}</small>
       </label>}
 
-      <label className="block">{uiText("形状")}
-        <select className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questShape(quest)} onChange={(event) => onChange({ shape: event.target.value as Quest["shape"] })}>
-          {shapes.map((shape) => <option key={shape} value={shape}>{uiText(({ circle: "圆形", square: "方形", diamond: "菱形" })[shape])}</option>)}
-        </select>
-        <small className="field-hint">{uiText("控制任务节点边框的样式。")}</small>
-      </label>
       </details>
       {advanced && <details><summary>{uiText("技术")}</summary>
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
@@ -721,10 +709,6 @@ function SkinPanel() {
   const skinId = useEditor((state) => state.skinId);
   const setSkin = useEditor((state) => state.setSkin);
   const importBlobs = useEditor((state) => state.importBlobs);
-  const [upload, setUpload] = useState<File | null>(null);
-  const [iconId, setIconId] = useState("custom_icon");
-  const [uploadBusy, setUploadBusy] = useState(false);
-  const [uploadError, setUploadError] = useState("");
   return (
     <div className="space-y-3">
       <label className="block">{uiText("皮肤")}
@@ -742,36 +726,10 @@ function SkinPanel() {
           <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
         </label>
       </div>
-      <input aria-label={uiText("上传 PNG 图标")} type="file" accept="image/png" onChange={(event) => {
-        setUpload(event.target.files?.[0] ?? null);
-        event.target.value = "";
-        setIconId("custom_icon");
-        setUploadError("");
+      <IconUpload standalone onSelect={icon => {
+        const state = useEditor.getState();
+        if (state.selection?.kind === "quest") state.updateQuest(state.selection.id, { icon });
       }} />
-      {upload && <Modal title={uiText("上传图标")} onClose={() => setUpload(null)} busy={uploadBusy}
-        onSubmit={async () => {
-          if (!isUploadIconId(iconId)) return;
-          setUploadBusy(true);
-          setUploadError("");
-          try {
-            await importBlobs([{ logicalId: iconId, blob: upload }]);
-            const selected = useEditor.getState().selection;
-            if (selected?.kind === "quest") useEditor.getState().updateQuest(selected.id, { icon: iconId });
-            setUpload(null);
-          } catch (error) {
-            setUploadError(errorMessage(error));
-          } finally {
-            setUploadBusy(false);
-          }
-        }}
-        footer={<button className="modal-action" disabled={uploadBusy || !isUploadIconId(iconId)}>{uiText("上传")}</button>}
-      >
-        <label className="field">{uiText("逻辑图标 ID")}
-          <input value={iconId} onChange={(event) => setIconId(event.target.value)} />
-        </label>
-        {!isUploadIconId(iconId) && <p>请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。</p>}
-        {uploadError && <p role="alert">{uploadError}</p>}
-      </Modal>}
     </div>
   );
 }

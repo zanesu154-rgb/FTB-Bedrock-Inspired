@@ -20,6 +20,14 @@ try {
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], animations: "disabled" });
     if (process.env.BASELINE !== "1") {
       assert(await form.locator(".entry-card").count() >= 2);
+      const square = form.getByRole("button", { name: "方形" });
+      await square.click();
+      assert.equal(await square.getAttribute("aria-pressed"), "true");
+      await form.getByRole("button", { name: "选择…" }).click();
+      const icons = page.getByRole("dialog", { name: "选择图标" });
+      await icons.getByLabel("搜索图标").fill("minecraft:torch");
+      await icons.locator('button[title="minecraft:torch"]').click();
+      assert.equal(await form.locator('[data-issue-field="icon"]').inputValue(), "minecraft:torch");
       const item = form.locator('[data-issue-field="conditions.0.itemId"]');
       await item.focus();
       await item.fill("");

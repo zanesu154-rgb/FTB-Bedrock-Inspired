@@ -229,7 +229,7 @@ try {
     await firstDemo.locator("svg").click();
     const appearanceSection = desktop.locator(".inspector-quest details", { has: desktop.getByText("外观", { exact: true }) });
     if ((await appearanceSection.getAttribute("open")) === null) await appearanceSection.locator("summary").click();
-    await appearanceSection.locator('input[list="icon-options"]').focus();
+    await appearanceSection.locator('input[data-issue-field="icon"]').focus();
     await desktop.getByRole("button", { name: "玩家视角" }).click();
     assert.equal(await textureUrl(), cachedTexture);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();

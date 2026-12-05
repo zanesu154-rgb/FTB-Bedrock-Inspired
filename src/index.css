@@ -1302,3 +1302,13 @@ dialog.modal-root[open] {
 .outline-issues { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 5px; white-space: nowrap; }
 .outline-issues .tree-warning { margin: 0; flex-shrink: 0; }
 .outline-issues .tree-warning[data-severity="warning"] { background: #f4c66a; }
+.appearance-icon { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.appearance-thumbnail { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid #354157; border-radius: 6px; }
+.appearance-thumbnail img, .icon-grid img { width: 29px; height: 29px; object-fit: contain; image-rendering: pixelated; }
+.appearance-icon > div:last-child { display: flex; gap: 6px; flex-wrap: wrap; }
+.shape-picker, .icon-grid { display: grid; gap: 6px; }
+.shape-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+.icon-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); margin: 10px 0; }
+.shape-picker button, .icon-grid button { display: grid; place-items: center; gap: 5px; padding: 7px 4px; background: #151c28; border: 1px solid #354157; border-radius: 6px; overflow-wrap: anywhere; }
+.shape-picker button[aria-pressed="true"], .icon-grid button[aria-pressed="true"] { border-color: #88b1ff; background: #253652; }
+.icon-grid span { font-size: .8rem; }
