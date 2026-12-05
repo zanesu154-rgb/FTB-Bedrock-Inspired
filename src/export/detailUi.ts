@@ -134,7 +134,7 @@ const states = ["locked", "active", "claimable", "complete"];
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
-  return gate(detailMarker(id), 0, {
+  const screen = gate(detailMarker(id), 0, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 60,
     controls: [
       { shield: image("chest_panel_shade", 0.7) },
@@ -197,6 +197,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       } },
     ],
   });
+  screen.bindings?.push(view(`(not ${hasTag("|modal:")})`, "#enabled"));
+  return screen;
 }
 
 const entityNames: Record<string, [string, string]> = {

@@ -109,7 +109,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       }
     });
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns));
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;

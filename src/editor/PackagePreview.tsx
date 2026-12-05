@@ -1,3 +1,4 @@
+import { modalButtons } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -151,6 +152,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [modal, setModal] = useState<string | null>(null);
+  useEffect(() => { if (editing) setModal(null); }, [editing]);
   const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
@@ -230,11 +233,15 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const detailEntry = page.details?.find(({ quest }) => quest.id === (activeDetail && activeDetail.id));
     const firstQuest = page.details?.[0]?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
-    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "");
+    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === modal);
+    const modalStart = artifact?.built.modalStart ?? Infinity;
+    const controls = activeModal ? modalButtons(activeModal) : [];
+    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "") => {
       slots[index - 1] = { index: index - 1, data, label };
     };
+    for (const entry of controls) addData(modalStart + entry.offset, "", text(entry.label));
     if (detailEntry) {
       const { quest } = detailEntry;
       const status = nodeVisual(state.preview, quest.deps);
@@ -260,6 +267,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
       setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
+      if (activeModal) {
+        const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
+        if (action?.kind === "modal_close") setModal(null);
+        return;
+      }
       if (detailEntry) {
         if (slot.index + 1 === d) setDetail(null);
         return;
@@ -301,7 +313,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -397,6 +409,8 @@ type Scene = {
   slots: Slot[];
   rootData: string;
   detailOpen: boolean;
+  modalOpen: boolean;
+  modalStart: number;
   page: Artifact["built"]["pages"][number];
   act: (slot: Slot) => void;
   text: (key: string) => string;
@@ -461,7 +475,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}

@@ -31,7 +31,13 @@ export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 export const STARTER_BOOK_SETTING = "grantStarterBook";
 export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
 
+export const MODAL_ROWS = 8;
+export const MODAL_SLOTS = MODAL_ROWS + 3;
+export const NO_TEAM_MODAL = "|modal:no_team|";
+export const CONTAINER_SLOTS = 500;
+
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
+  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "const MODAL_ROWS = 8"] },
   { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },
   { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe"] },
   {

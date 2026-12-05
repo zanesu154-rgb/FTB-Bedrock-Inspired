@@ -1,0 +1,21 @@
+import { expect, it } from "vitest";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
+import { DETAIL_SLOTS } from "../../src/export/detailUi";
+import { newIdentity } from "../../src/store/progressMode";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+
+it("allocates the global modal after detail slots and gates it with slot zero", async () => {
+  const { lang, skin } = context();
+  const { files, built } = await buildPackFiles({
+    config: loadSampleConfig(), lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  expect(built.modalStart).toBe(built.pages[0].detailStart! + DETAIL_SLOTS);
+  const ui = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const modal = ui.tzgq_quest_book.controls[0].tzgq_data.controls.find((entry: Record<string, unknown>) => entry.tzgq_modal_0).tzgq_modal_0;
+  expect(modal.collection_index).toBe(0);
+  expect(JSON.stringify(modal.bindings)).toContain(NO_TEAM_MODAL);
+  const body = modal.controls.find((entry: Record<string, unknown>) => entry.modal_body).modal_body;
+  const button = body.controls.find((entry: Record<string, unknown>) => entry[`modal_button_${MODAL_ROWS}`])[`modal_button_${MODAL_ROWS}`];
+  expect(button.controls.find((entry: Record<string, unknown>) => entry.press).press.collection_index).toBe(built.modalStart + MODAL_ROWS);
+});

@@ -2,7 +2,7 @@ import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { projectBook, canvasOverflows } from "../editor/canvasFit";
-import { QUEST_STATES } from "../export/contract";
+import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
@@ -235,9 +235,9 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
         const actionSlots = campaign.chapters.length + onPage.length + chrome;
-        const slotCount = 1 + actionSlots + edges.length + (campaign.quests.length ? DETAIL_SLOTS : 0);
-        if (slotCount > 500) {
-          push({ severity: "error", code: "budget.slots", message: `页面 ${page.id} 需要 ${slotCount} 个容器槽，超过 500 个槽位上限`, loc: ploc });
+        const slotCount = 1 + actionSlots + edges.length + DETAIL_SLOTS + MODAL_SLOTS;
+        if (slotCount > CONTAINER_SLOTS) {
+          push({ severity: "error", code: "budget.slots", message: `章节 ${chapter.id} 的页面 ${page.id}（含详情和弹窗）需要 ${slotCount} 个容器槽，超过 500 个槽位上限`, loc: ploc });
         }
         if (actionSlots > BUTTON_WARN) {
           push({ severity: "warning", code: "budget.buttons", message: `页面 ${page.id} 的表单按钮较多，需在目标客户端确认上限`, loc: ploc });

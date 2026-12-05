@@ -1,7 +1,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
-import { layouts } from "../generated/layout.js";
+import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
@@ -147,6 +147,48 @@ function syncSlot(container, index, entry) {
   if (entry?.text) next.nameTag = entry.text;
   container.setItem(index, next);
   return true;
+}
+
+const MODAL_ROWS = 8;
+
+function openModal(view, tag) {
+  const definition = bookModals.find(entry => entry.tag === tag);
+  if (!definition) return;
+  const underlay = view.modal?.underlay ?? view.container.getItem(0)?.nameTag ?? "";
+  if (view.modal) closeModal(view);
+  const entries = [
+    ...definition.rows.map((entry, offset) => ({ ...entry, offset })),
+    ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
+  ];
+  view.modal = { tag, underlay, entries };
+  for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry);
+  syncSlot(view.container, 0, { text: underlay + tag });
+}
+
+function closeModal(view) {
+  const { modal, container } = view;
+  if (!modal) return;
+  for (const entry of modal.entries) syncSlot(container, modalStart + entry.offset);
+  syncSlot(container, 0, modal.underlay ? { text: modal.underlay } : undefined);
+  view.modal = undefined;
+}
+
+function pollModal(view) {
+  const { player, container, modal } = view;
+  const clicked = modal.entries.find(entry => {
+    const item = container.getItem(modalStart + entry.offset);
+    return item?.typeId !== BUTTON || item.amount !== 2;
+  });
+  if (clicked) {
+    clearButtons(player);
+    syncSlot(container, modalStart + clicked.offset, clicked);
+    activateModal(view, clicked.action);
+  }
+  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.tag });
+}
+
+function activateModal(view, action) {
+  if (action.kind === "modal_close") closeModal(view);
 }
 
 function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
@@ -372,7 +414,8 @@ export function trackQuestBooks() {
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
-          if (view.open && view.detail) pollDetail(view);
+          if (view.open && view.modal) pollModal(view);
+          else if (view.open && view.detail) pollDetail(view);
           else if (view.open) {
             const index = view.slots.findIndex(({ action }, slot) => {
               if (!action) return false;
