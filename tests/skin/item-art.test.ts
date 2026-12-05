@@ -12,7 +12,7 @@ describe("item artwork", () => {
       expect(fs.existsSync(path.resolve("public/skin/vanilla", `${file}.png`))).toBe(true);
     }
     expect(vanillaTextureUrl("textures/items/experience_bottle")).toContain("experience_bottle.png");
-    expect(editorIconUrl("driftwood")).toContain("skin/items/driftwood.png");
+    expect(editorIconUrl("driftwood")).toBeNull();
   });
 
   it("does not invent a url for an unknown icon", () => {

@@ -1,3 +1,4 @@
+import type { EdgeWidth } from "../export/raster";
 import type { Selection } from "./editorStore";
 import type { SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
@@ -26,6 +27,7 @@ export type ProjectRow = {
   questNaming?: Record<string, QuestNaming>;
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
+  edgeWidth?: EdgeWidth;
   appearancePresets?: AppearancePreset[];
   createdAt: number;
   updatedAt: number;

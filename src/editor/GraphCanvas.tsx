@@ -14,7 +14,7 @@ import { NodeArtwork } from "./NodeArtwork";
 import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
-import { edgeTexture, STROKE } from "../export/raster";
+import { edgeTexture, type EdgeWidth } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
@@ -37,6 +37,7 @@ export function GraphCanvas() {
   const addDep = useEditor((state) => state.addDep);
   const insertWaypoint = useEditor(state => state.insertWaypoint);
   const removeWaypoint = useEditor(state => state.removeWaypoint);
+  const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const iconUrls = useEditor((state) => state.iconUrls);
@@ -335,7 +336,7 @@ export function GraphCanvas() {
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
             const points = edgePolyline(
               dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests,
-              { ...edge, waypoints }, skinId, edges,
+              { ...edge, waypoints }, skinId, edges, undefined, edgeWidth,
             );
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
@@ -345,13 +346,13 @@ export function GraphCanvas() {
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} />
+                <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} stroke={edgeWidth} />
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
                   stroke={selected ? "#ffffff55" : "transparent"}
-                  strokeWidth={selected ? STROKE + 1 : STROKE}
+                  strokeWidth={selected ? edgeWidth + 1 : edgeWidth}
                   strokeLinejoin="round"
                   strokeLinecap="square"
                   onPointerDown={(event) => {
@@ -390,7 +391,7 @@ export function GraphCanvas() {
           {quests.map((quest) => {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
-            const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
+            const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             return (
               <g
@@ -469,17 +470,17 @@ export function GraphCanvas() {
   );
 }
 
-function EdgeArtwork({ width, height, origin, points, state }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeState }) {
+function EdgeArtwork({ width, height, origin, points, state, stroke }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeState; stroke: EdgeWidth }) {
   const { x: dx, y: dy } = origin;
   const path = points.map(({ x, y }) => `${x + dx},${y + dy}`).join(" ");
   const sprite = useMemo(() => {
     if (!path.includes(" ")) return;
     const vertices = path.split(" ").map(point => { const [x, y] = point.split(",").map(Number); return { x, y }; });
-    const image = edgeTexture(width, height, vertices, state, true);
+    const image = edgeTexture(width, height, vertices, state, true, stroke);
     let binary = "";
     for (const byte of image.bytes) binary += String.fromCharCode(byte);
     return { ...image, href: `data:image/png;base64,${btoa(binary)}` };
-  }, [width, height, path, state]);
+  }, [width, height, path, state, stroke]);
   return sprite && <image data-edge-sprite x={sprite.x - dx} y={sprite.y - dy} width={sprite.width} height={sprite.height}
     preserveAspectRatio="none" href={sprite.href} pointerEvents="none" />;
 }

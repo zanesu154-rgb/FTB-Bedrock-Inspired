@@ -25,8 +25,8 @@ it("uses Release artwork for logical icons, with genuine uploads taking preceden
   const uploaded = await buildPackFiles({ ...input, uploadedIconIds: new Set(["book"]) });
   expect(uploaded.files.has(path)).toBe(false);
   const skinOnly = await buildPackFiles({ ...input, skin: skinView("adrift"), uploads: undefined, releaseIcons: undefined });
-  expect(skinOnly.files.get("Quests_RP/textures/tzgq/book_active.png")).toEqual(await loadPublicFrame("skin/items/book.png"));
-  expect(editorArtwork("book", {}, undefined, new Set(), "adrift")).toMatch(/skin\/items\/book.png$/);
+  expect(new TextDecoder().decode(skinOnly.files.get("Quests_RP/ui/chest_screen.json"))).toContain("textures/items/book_written");
+  expect(editorArtwork("book", {}, undefined, new Set())).toMatch(/skin\/vanilla\/book_written.png$/);
   expect(new TextDecoder().decode(uploaded.files.get("Quests_RP/ui/chest_screen.json"))).toContain("textures/tzgq/book_active");
 });
 

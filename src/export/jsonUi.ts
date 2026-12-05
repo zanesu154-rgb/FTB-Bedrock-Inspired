@@ -6,7 +6,7 @@ import type { BuiltPage } from "./layout";
 export type UiControl = {
   type?: string;
   size?: [number | string, number | string];
-  offset?: [number | string, number | string];
+  offset?: [number | string, number | string] | string;
   anchor_from?: string;
   anchor_to?: string;
   texture?: string;

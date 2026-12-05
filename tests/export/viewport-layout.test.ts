@@ -70,11 +70,11 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(end).toEqual({ x: pageFrame.x + 95, y: pageFrame.y + 23, width: 34, height: 34 });
     const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (pixelWidth * 4 + 1) + (x - edge.x) * 16 + 4];
     const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies", route: "diagonal" }, skin.id);
-    expect(points).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
+    expect(points.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
     const endpoint = points.at(-1)!;
     expect(Math.hypot(endpoint.x + pageFrame.x - end.x - 17, endpoint.y + pageFrame.y - end.y - 17)).toBeCloseTo(17, 0);
     expect(alpha(start.x + start.width, start.y + 17)).toBe(255);
-    expect(alpha(pageFrame.x + endpoint.x - 1, pageFrame.y + endpoint.y + 1)).toBe(255);
+    expect(alpha(pageFrame.x + Math.round(endpoint.x) - 1, pageFrame.y + Math.round(endpoint.y) + 1)).toBe(255);
   }
 });
 

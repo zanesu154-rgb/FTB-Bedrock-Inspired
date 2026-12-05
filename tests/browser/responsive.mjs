@@ -340,9 +340,10 @@ try {
       await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
     }
 
-    assert.equal(await shell.locator(".package-chapter:has(.tzgq-chapter-selected)").textContent(), "Overworld Preparations");
+    const selectedChapter = shell.locator(".package-chapter:has(.tzgq-chapter-selected)");
+    await selectedChapter.getByRole("button", { name: "Overworld Preparations", exact: true }).waitFor();
     await shell.getByRole("button", { name: "Through the Portal" }).click();
-    await shell.locator(".package-chapter:has(.tzgq-chapter-selected)").filter({ hasText: "Through the Portal" }).waitFor();
+    await selectedChapter.getByRole("button", { name: "Through the Portal", exact: true }).waitFor();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
     await shell.locator(".tzgq-campaign").filter({ hasText: "远征" }).waitFor();
     await shell.getByRole("button", { name: "跨过门槛" }).click();

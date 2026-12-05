@@ -1451,3 +1451,27 @@ dialog.modal-root[open] {
   font: inherit;
   line-height: inherit;
 }
+
+.json-ui-button-pressed {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.json-ui-button:active .json-ui-button-pressed {
+  opacity: 1;
+}
+
+.drawer-slide {
+  animation: btb-drawer-enter 180ms ease-out;
+}
+
+@keyframes btb-drawer-enter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-slide { animation: none; }
+}

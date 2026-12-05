@@ -10,7 +10,21 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ viewport: { width: 1640, height: 1000 } });
     await page.goto(`http://127.0.0.1:${port}${base}`);
+    await page.getByText("主世界的准备", { exact: true }).first().click();
+    const titleField = page.getByRole("textbox", { name: "章节名称" });
+    await titleField.fill("第肆章：踏破凌霄");
+    await titleField.press("Tab");
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
+    const chapter = page.locator(".package-chapter").filter({ has: page.getByRole("button", { name: "第肆章：踏破凌霄" }) });
+    const lines = chapter.locator('[data-ui-control="caption"], [data-ui-control="caption_second"]');
+    assert.equal((await lines.allTextContents()).join(""), "第肆章：踏破凌霄");
+    assert.ok(await lines.evaluateAll(nodes => nodes.every(node => {
+      const parent = node.closest(".package-chapter").getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return rect.right <= parent.right + 0.5 && rect.bottom <= parent.bottom + 0.5 &&
+        node.firstElementChild.scrollWidth <= node.firstElementChild.clientWidth + 1;
+    })));
+
     const shell = page.locator(".package-shell");
     const modal = shell.locator('[data-ui-control="modal_body"]');
     const footer = shell.locator('[data-ui-control="footer"]');
@@ -62,6 +76,31 @@ try {
     await checkHeading();
     await modal.getByRole("button", { name: "确认", exact: true }).click();
     await modal.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "皮肤", exact: true }).click();
+    await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    const toggle = shell.locator('[data-ui-control="btb_drawer_toggle"]');
+    const drawer = shell.locator('[data-ui-control="btb_drawer"]');
+    const graph = shell.locator('[data-ui-control="graph"]');
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    const proof = page.getByText("校对工具", { exact: true });
+    await proof.click();
+    const presets = page.getByLabel("屏幕模拟");
+    for (const [resolution, ratio] of [["1920x1080", 16 / 9], ["2340x1080", 19.5 / 9], ["1440x1080", 4 / 3]]) {
+      await presets.selectOption(resolution);
+      const screen = await page.locator(".simulated-screen").boundingBox();
+      const backdrop = await shell.locator('[data-ui-control="btb_fullscreen"]').boundingBox();
+      assert.ok(screen && backdrop && Math.abs(screen.width / screen.height - ratio) < 0.01);
+      assert.ok(Math.abs(backdrop.width - screen.width) < 1 && Math.abs(backdrop.height - screen.height) < 1);
+      const graphBefore = await graph.boundingBox();
+      await toggle.focus();
+      await toggle.press("Enter");
+      await drawer.waitFor();
+      assert.deepEqual(await graph.boundingBox(), graphBefore);
+      assert.equal(await modal.count(), 0);
+      await toggle.click();
+      await drawer.waitFor({ state: "hidden" });
+    }
   } finally {
     await browser.close();
   }

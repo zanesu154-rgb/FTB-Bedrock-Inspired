@@ -16,14 +16,15 @@ describe("package and editing geometry", () => {
   });
 
   it("joins node boundaries on both axes and retains explicit waypoints", () => {
+    const rounded = (...args: Parameters<typeof edgePolyline>) => edgePolyline(...args).map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
     const quests = [{ id: "a", x: 48, y: 48, shape: "circle" }, { id: "b", x: 88, y: 48, shape: "circle" }, { id: "c", x: 48, y: 8, shape: "circle" }] as const;
-    expect(edgePolyline(quests, { from: "a", to: "b" })).toEqual([{ x: 65, y: 48 }, { x: 71, y: 48 }]);
-    expect(edgePolyline(quests, { from: "a", to: "c" })).toEqual([{ x: 48, y: 31 }, { x: 48, y: 25 }]);
-    expect(edgePolyline(quests, { from: "a", to: "b", waypoints: [{ x: 48, y: 70 }, { x: 88, y: 70 }] }))
+    expect(rounded(quests, { from: "a", to: "b" })).toEqual([{ x: 65, y: 48 }, { x: 71, y: 48 }]);
+    expect(rounded(quests, { from: "a", to: "c" })).toEqual([{ x: 48, y: 31 }, { x: 48, y: 25 }]);
+    expect(rounded(quests, { from: "a", to: "b", waypoints: [{ x: 48, y: 70 }, { x: 88, y: 70 }] }))
       .toEqual([{ x: 48, y: 65 }, { x: 48, y: 70 }, { x: 88, y: 70 }, { x: 88, y: 65 }]);
-    expect(edgePolyline([{ ...quests[0], shape: "normal" }, quests[1]], { from: "a", to: "b" })[0]).toEqual({ x: 65, y: 48 });
+    expect(rounded([{ ...quests[0], shape: "normal" }, quests[1]], { from: "a", to: "b" })[0]).toEqual({ x: 65, y: 48 });
     const diamonds = [{ ...quests[0], shape: "diamond" }, { ...quests[1], x: 78, y: 69, shape: "diamond" }];
-    expect(edgePolyline(diamonds, { from: "a", to: "b" })).toEqual([{ x: 58, y: 55 }, { x: 68, y: 62 }]);
+    expect(rounded(diamonds, { from: "a", to: "b" })).toEqual([{ x: 59, y: 55 }, { x: 67, y: 62 }]);
     expect(snapToAxes({ x: 49, y: 44 }, quests)).toEqual({ x: 48, y: 44 });
   });
 

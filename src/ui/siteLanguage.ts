@@ -1,6 +1,13 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "BTB 极简": "BTB Minimal",
+  "展开章节抽屉": "Open chapter drawer",
+  "收起章节抽屉": "Close chapter drawer",
+  "连线粗细": "Connection width",
+  "细": "Thin",
+  "中": "Medium",
+  "粗": "Thick",
   "编辑任务详情": "Edit quest details",
   "打开详情": "Open details",
   "编辑标题": "Edit title",

@@ -1,3 +1,4 @@
+import { STROKE } from "../export/raster";
 import { visualFrameShape, type SkinId } from "../skin/frames";
 import type { Edge } from "../schema/quest";
 import { frameSize, type Point } from "./geometry";
@@ -12,21 +13,22 @@ export function edgePolyline(
   skin: SkinId = "prototype",
   siblings: readonly RouteEdge[] = [],
   waypointIndices?: number[],
+  stroke = STROKE,
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
   if (!from || !to) return [];
   const route = edge.route ?? (edge.waypoints?.length ? "manual" : "tree");
-  const bends = route === "tree" ? fork(from, to, quests, siblings) : routeBends(from, to, route, edge.waypoints);
+  const bends = route === "tree" ? fork(from, to, quests, siblings, stroke) : routeBends(from, to, route, edge.waypoints);
   const path = [from, ...bends, to];
-  const start = exitFrame(from, path, skin);
-  const end = exitFrame(to, [...path].reverse(), skin);
+  const start = exitFrame(from, path, skin, stroke);
+  const end = exitFrame(to, [...path].reverse(), skin, stroke);
   if (!start || !end) return [];
 
   const lastSegment = path.length - 2 - end.segment;
   if (start.segment + start.fraction >= lastSegment + (1 - end.fraction)) return [];
   const visible = [start.point, ...path.slice(start.segment + 1, lastSegment + 1), end.point]
-    .map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
+    .map(({ x, y }) => ({ x, y }));
   return visible.filter((point, index) => {
     const previous = visible[index - 1];
     if (previous?.x === point.x && previous.y === point.y) return false;
@@ -55,7 +57,7 @@ export function nearestSegment(points: readonly Point[], point: Point): number {
   return nearest;
 }
 
-function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[]): Point[] {
+function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly RouteEdge[], stroke: number): Point[] {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
@@ -67,6 +69,25 @@ function fork(from: Node, to: Node, quests: readonly Node[], edges: readonly Rou
       (axis === "x" ? Math.abs(leaf.x - from.x) >= Math.abs(leaf.y - from.y) :
         Math.abs(leaf.y - from.y) > Math.abs(leaf.x - from.x)) ? [leaf] : [];
   });
+  const total = edges.filter(edge => edge.from === from.id &&
+    (edge.route ? edge.route === "tree" : !edge.waypoints?.length)).length;
+  if (total >= 3) {
+    const cross = axis === "x" ? "y" : "x";
+    const ordered = [...leaves].sort((a, b) => direction * (a[axis] - b[axis]) || a[cross] - b[cross] || a.id.localeCompare(b.id));
+    const used: number[] = [];
+    const gap = stroke + 1;
+    for (const leaf of ordered) {
+      let tap = leaf[axis];
+      const aligned = leaf[cross] === from[cross];
+      if (aligned) tap -= direction * (frameSize(leaf) / 2 + gap);
+      while (used.some(position => Math.abs(position - tap) < gap)) tap -= direction * gap;
+      used.push(tap);
+      if (leaf.id !== to.id) continue;
+      if (aligned || direction * (tap - from[axis]) <= frameSize(from) / 2) return routeBends(from, to, "orthogonal").slice();
+      const turn = { ...from, [axis]: tap };
+      return tap === to[axis] ? [turn] : [turn, { ...to, [axis]: tap }];
+    }
+  }
   if (leaves.length < 2) return [];
   const clear = Math.min(...leaves.map(leaf => direction * (leaf[axis] - from[axis]) - frameSize(leaf) / 2));
   const half = frameSize(from) / 2;
@@ -95,7 +116,7 @@ export function routeBends(from: Point, to: Point, route: NonNullable<Edge["rout
     : [{ x: from.x, y: from.y + Math.sign(dy) * excess }];
 }
 
-function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
+function exitFrame(node: Node, path: readonly Point[], skin: SkinId, stroke: number) {
   const shape = visualFrameShape(skin, node.shape ?? "normal");
   const half = frameSize(node) / 2;
   const inside = ({ x, y }: Point) => {
@@ -106,7 +127,13 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
   for (let segment = 0; segment < path.length - 1; segment++) {
     const from = path[segment];
     const to = path[segment + 1];
-    if (inside(to)) continue;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (!length) continue;
+    const nx = -dy / length * stroke / 2, ny = dx / length * stroke / 2;
+    const touchesFrame = ({ x, y }: Point) => inside({ x, y }) ||
+      inside({ x: x + nx, y: y + ny }) || inside({ x: x - nx, y: y - ny });
+    if (touchesFrame(to)) continue;
     const pointAt = (fraction: number) => ({
       x: from.x + (to.x - from.x) * fraction,
       y: from.y + (to.y - from.y) * fraction,
@@ -115,10 +142,10 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId) {
     let high = 1;
     for (let step = 0; step < 24; step++) {
       const mid = (low + high) / 2;
-      if (inside(pointAt(mid))) low = mid;
+      if (touchesFrame(pointAt(mid))) low = mid;
       else high = mid;
     }
-    return { segment, fraction: low, point: pointAt(low) };
+    return { segment, fraction: high, point: pointAt(high) };
   }
 }
 
