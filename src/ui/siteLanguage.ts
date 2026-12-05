@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "前置任务": "Prerequisite quests", "搜索标题或 ID": "Search titles or IDs", "其他章": "Other chapter", "其他页": "Other page",
+  "移除依赖 {name}": "Remove prerequisite {name}", "没有匹配的任务": "No matching quests",
+  "后继": "Successor", "分支": "Branch",
   "取消": "Cancel", "选择…": "Choose…", "上传…": "Upload…", "选择图标": "Choose icon",
   "搜索图标": "Search icons", "没有匹配的图标": "No matching icons", "显示更多": "Show more",
   "请输入 1–32 位小写字母、数字或下划线，并避开系统贴图前缀。": "Use 1–32 lowercase letters, digits, or underscores. Avoid reserved texture prefixes.",

@@ -280,7 +280,7 @@ svg image {
   image-rendering: pixelated;
 }
 
-.canvas-col > div:last-child {
+.canvas-col > .canvas-content {
   display: flex;
   min-height: 0;
   flex: 1;
@@ -1312,3 +1312,17 @@ dialog.modal-root[open] {
 .shape-picker button, .icon-grid button { display: grid; place-items: center; gap: 5px; padding: 7px 4px; background: #151c28; border: 1px solid #354157; border-radius: 6px; overflow-wrap: anywhere; }
 .shape-picker button[aria-pressed="true"], .icon-grid button[aria-pressed="true"] { border-color: #88b1ff; background: #253652; }
 .icon-grid span { font-size: .8rem; }
+.dependency-tags, .dependency-fields, .quest-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.dependency-fields { align-items: flex-start; margin-top: 6px; }
+.dependency-fields .field:first-child { flex: 1; min-width: 140px; }
+.dependency-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 7px; border-radius: 6px; background: #242f45; }
+.dependency-tag button { font-size: 1.15rem; padding-inline: 3px; }
+.dependency-tag img, .dependency-options img { width: 20px; height: 20px; image-rendering: pixelated; object-fit: contain; }
+.dependency-options { max-height: 195px; overflow: auto; border: 1px solid #354157; border-radius: 6px; }
+.dependency-options > button { display: flex; gap: 8px; align-items: center; width: 100%; padding: 6px; text-align: start; }
+.dependency-options button:hover, .dependency-options button:focus-visible { background: #253652; }
+.dependency-options small { display: block; color: var(--muted); }
+.dependency-options .dependency-location { color: #f4c66a; }
+[data-dependency-highlight] .node-ring { stroke: #ffd169; stroke-width: 2; }
+.quest-actions { padding: 6px 0; }
+.canvas-actionbar { padding-inline: 12px; border-top: 1px solid #293344; }

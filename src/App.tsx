@@ -1,5 +1,6 @@
+import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconUpload } from "./editor/forms/Appearance";
-import { FieldIssues, useFieldIssues } from "./editor/forms/FieldIssues";
+import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
@@ -17,7 +18,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } 
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { questDepMode, type Quest } from "./schema/quest";
+import type { Quest } from "./schema/quest";
 import { editorIconChoices, shownIcon } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
@@ -118,7 +119,7 @@ function Shell() {
     const field = issue.loc?.field;
     navigatingIssue.current = !!issue.loc;
     locateIssue(issue);
-    if (field === "id" || field === "x" || field === "y" || field === "deps") setAdvanced(true);
+    if (field === "id" || field === "x" || field === "y") setAdvanced(true);
     setTab(field ? "quest" : "issues");
     setPanel("details");
     requestAnimationFrame(() => {
@@ -336,6 +337,9 @@ function Center() {
             {reference && <button onClick={() => setReference(null)}>{uiText("清除底图")}</button>}
           </>} />}
       </div>
+      {state.display === "graph" && <div className="canvas-actionbar quest-actions">
+        <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />
+      </div>}
     </main>
   );
 }
@@ -536,7 +540,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
-    <QuestForm key={quest.id} quest={quest} quests={campaign.quests} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+    <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
@@ -603,9 +607,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
 }
 
-function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Quest; quests: Quest[]; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
-  const depIssues = useFieldIssues("deps");
-  const clipboard = useEditor((state) => state.clipboard);
+function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const locale = useEditor((state) => state.editLocale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
@@ -614,39 +616,8 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       <details open><summary>{uiText("内容")}</summary>
       <Field hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={(value) => setLang(locale, quest.titleKey, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
-      <button className="ghost" onClick={() => useEditor.getState().copyNodes()}>{uiText("复制节点")}</button>
-      {clipboard && <button className="ghost" onClick={() => {
-        const state = useEditor.getState();
-        if (!state.pasteNodes()) state.notifyPlacement();
-      }}>{uiText("粘贴节点")}</button>}
       </details>
-      {advanced && <details><summary>{uiText("依赖")}</summary>
-      <label className="block">{uiText("依赖组合")}
-        <select {...depIssues.attributes} aria-label={uiText("依赖组合")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={questDepMode(quest)} onChange={(event) => onChange({ depMode: event.target.value as "all" | "any" })}>
-          <option value="all">{uiText("全部")}</option>
-          <option value="any">{uiText("任一")}</option>
-        </select>
-        {depIssues.feedback}
-        <Caption text="选择完成全部还是任一依赖后解锁。" />
-      </label>
-      <div>
-        <div className="mb-1">{uiText("依赖")}</div>
-        <Caption text="勾选此任务的前置任务。" />
-        {quests.filter((entry) => entry.id !== quest.id).map((entry) => {
-          const cross = entry.chapterId !== quest.chapterId || entry.pageId !== quest.pageId;
-          const on = quest.deps.includes(entry.id);
-          return (
-            <label key={entry.id} className="flex items-center gap-2 py-0.5">
-              <input type="checkbox" checked={on} onChange={(event) => {
-                const deps = event.target.checked ? [...quest.deps, entry.id] : quest.deps.filter((id) => id !== entry.id);
-                onChange({ deps });
-              }} />
-              {entry.id} {cross && <span className="text-xs text-amber-400">{uiText("跨页/跨章")}</span>}
-            </label>
-          );
-        })}
-      </div>
-      </details>}
+      <details><summary>{uiText("依赖")}</summary><Dependencies quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("条件")}</summary><Conditions quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("奖励")}</summary><Rewards quest={quest} onChange={onChange} /></details>
       <details><summary>{uiText("外观")}</summary>
@@ -668,8 +639,28 @@ function QuestForm({ quest, quests, campaignId, advanced, onChange }: { quest: Q
       <Field field="y" label="Y" value={String(quest.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
       <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p></details>}
+      <div className="quest-actions">
+        <QuestChainButtons id={quest.id} />
+        <button className="ghost" title={`${shortcut("C")} / ${shortcut("V")}`} onClick={() => {
+          const state = useEditor.getState();
+          state.copyNodes();
+          if (!state.pasteNodes()) state.notifyPlacement();
+        }}>{uiText("复制")}</button>
+        <button className="ghost" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
+      </div>
     </div>
   );
+}
+
+function QuestChainButtons({ id }: { id?: string }) {
+  const add = (axis: "x" | "y") => {
+    const state = useEditor.getState();
+    if (id && !state.generateChain(1, axis, id)) state.notifyPlacement();
+  };
+  return <>
+    <button className="ghost" disabled={!id} title="Tab" onClick={() => add("x")}>+ {uiText("后继")}</button>
+    <button className="ghost" disabled={!id} title="Shift + Tab" onClick={() => add("y")}>+ {uiText("分支")}</button>
+  </>;
 }
 
 function locateIssue(issue: Issue) {
