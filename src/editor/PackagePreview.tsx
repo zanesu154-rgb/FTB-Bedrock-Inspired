@@ -1,3 +1,4 @@
+import { sidebarLabel } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
@@ -242,8 +243,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const control = liveShell ? {
       size: CHEST_ROOT_SIZE, controls: [{ editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground) }],
     } : artifact?.controls[`tzgq_page_${page.layoutId}`];
-    const text = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
+    const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
       artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
+    const text = (key: string) => {
+      const match = liveShell && /^(.*)\.sidebar_(chapter|campaign)_([01])$/.exec(key);
+      return match ? sidebarLabel(localized(match[1]), match[2] === "chapter" ? "chapter" : "campaign")[Number(match[3])] : localized(key);
+    };
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
@@ -552,7 +557,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
       } : undefined}
-      disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}
@@ -573,7 +578,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
       overflow: isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8, lineHeight: "10px", margin: 0, padding: 0 } : {}),
+      ...(isLabel ? { fontSize: 8 * Number(control.font_scale_factor ?? 1), lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}

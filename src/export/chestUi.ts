@@ -1,3 +1,4 @@
+import { sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
 import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, pageInset, projectBook } from "../editor/canvasFit";
@@ -26,6 +27,9 @@ const image = (texture: string, offset: NonNullable<UiControl["offset"]>, size: 
 const label = (text: string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>, center = false): UiControl => ({
   ...box(offset, size, 4), type: "label", text, localize: true, text_alignment: center ? "center" : "left",
 });
+const sidebarCaption = (key: string, kind: "chapter" | "campaign", x: number, width: string) =>
+  [0, 1].map(index => ({ [index ? "caption_second" : kind === "campaign" ? "campaign" : "caption"]:
+    { ...label(sidebarKey(key, kind, index), [x, 1 + index * 9], [width, 9]), font_scale_factor: 0.8 } }));
 const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_id) => ({
   from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
 }));
@@ -106,7 +110,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       { sidebar_content: {
         ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
         controls: [
-          { campaign: label(page.campaignTitleKey, [3, 4], ["100% - 6px", 18]) },
+          ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
           ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
             [2, 23 + index * 23], ["100% - 4px", 21]) })),
         ],
@@ -176,7 +180,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
     controls.push({ icon: image(foreground(icon), [4, 4], [12, 12], 3) });
-    controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 35px", 13]) });
+    controls.push(...sidebarCaption(page.chapterTitles[action.id!] ?? "", "chapter", 19, "100% - 35px"));
     controls.push({ claim_badge: {
       ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [-3, 5], [10, 10], 4),
       anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,

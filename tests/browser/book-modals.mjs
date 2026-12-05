@@ -10,7 +10,21 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ viewport: { width: 1640, height: 1000 } });
     await page.goto(`http://127.0.0.1:${port}${base}`);
+    await page.getByText("主世界的准备", { exact: true }).first().click();
+    const titleField = page.getByRole("textbox", { name: "章节名称" });
+    await titleField.fill("第肆章：踏破凌霄");
+    await titleField.press("Tab");
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
+    const chapter = page.locator(".package-chapter").filter({ has: page.getByRole("button", { name: "第肆章：踏破凌霄" }) });
+    const lines = chapter.locator('[data-ui-control="caption"], [data-ui-control="caption_second"]');
+    assert.equal((await lines.allTextContents()).join(""), "第肆章：踏破凌霄");
+    assert.ok(await lines.evaluateAll(nodes => nodes.every(node => {
+      const parent = node.closest(".package-chapter").getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return rect.right <= parent.right + 0.5 && rect.bottom <= parent.bottom + 0.5 &&
+        node.firstElementChild.scrollWidth <= node.firstElementChild.clientWidth + 1;
+    })));
+
     const shell = page.locator(".package-shell");
     const modal = shell.locator('[data-ui-control="modal_body"]');
     const footer = shell.locator('[data-ui-control="footer"]');

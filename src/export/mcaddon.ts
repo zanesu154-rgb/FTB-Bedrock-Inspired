@@ -1,3 +1,4 @@
+import { addSidebarLanguage } from "./sidebarText";
 import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -100,6 +101,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   }, input.itemNames);
+  addSidebarLanguage(detailLang, built.pages);
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
