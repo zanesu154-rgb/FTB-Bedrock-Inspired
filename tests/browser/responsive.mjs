@@ -480,16 +480,19 @@ try {
     await desktop.getByText("文件", { exact: true }).click();
     await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
-    const rewardPicker = desktop.locator(".inspector-quest .item-picker").first();
-    await rewardPicker.getByLabel("物品").fill("Trial Token");
-    await rewardPicker.getByRole("button", { name: "Trial Token", exact: true }).click();
-    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
-    assert.equal(await rewardPicker.locator("code").textContent(), "demo:token");
+    const rewardCard = desktop.locator('.inspector-quest [data-entry-key^="rewards/"]').first();
+    const rewardPicker = rewardCard.locator(".resource-trigger");
+    await rewardPicker.click();
+    const resourceDialog = desktop.getByRole("dialog", { name: /选择资源/ });
+    await resourceDialog.getByRole("textbox").fill("Trial Token");
+    await resourceDialog.getByRole("button", { name: /demo:token/ }).click();
+    await resourceDialog.getByRole("button", { name: "确认" }).click();
+    assert.match(await rewardPicker.textContent(), /Trial Token|试炼令/);
     await desktop.locator(".save-status").filter({ hasText: "已保存到本浏览器" }).waitFor();
     await desktop.reload();
     await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
-    assert.equal(await rewardPicker.getByLabel("物品").inputValue(), "Trial Token");
+    assert.match(await rewardPicker.textContent(), /Trial Token|试炼令/);
     console.log("Responsive canvas, package preview, chapter navigation, shortcuts and download checks passed.");
   } finally {
     await browser.close();

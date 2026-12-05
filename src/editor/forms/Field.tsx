@@ -18,7 +18,7 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter, autoFocus }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; autoFocus?: boolean; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -27,7 +27,7 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
   const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
   return (
     <label className="field">{label}
-      <input {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={debounce === undefined ? value : undefined}
+      <input autoFocus={autoFocus} {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={debounce === undefined ? value : undefined}
         ref={element => { if (element && document.activeElement !== element) element.value = value; }}
         onChange={event => {
           if (debounce === undefined) return;

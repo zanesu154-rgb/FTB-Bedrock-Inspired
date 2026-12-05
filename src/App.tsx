@@ -1,3 +1,4 @@
+import { QuestDetailEditor } from "./editor/QuestDetailEditor";
 import { loadPackReleaseIcons } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
@@ -114,6 +115,12 @@ function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
+  const [editingDetail, setEditingDetail] = useState(false);
+  useEffect(() => {
+    const edit = () => setEditingDetail(true);
+    window.addEventListener("tzgq:edit-detail", edit);
+    return () => window.removeEventListener("tzgq:edit-detail", edit);
+  }, []);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<DetailsTab>("quest");
   const navigatingIssue = useRef(false);
@@ -157,6 +164,7 @@ function Shell() {
   return (
     <div className="shell">
       <ContextMenu />
+      {editingDetail && <QuestDetailEditor onClose={() => setEditingDetail(false)} />}
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));

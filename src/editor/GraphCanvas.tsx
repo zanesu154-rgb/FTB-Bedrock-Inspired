@@ -146,6 +146,7 @@ export function GraphCanvas() {
       const multi = selectedIds(useEditor.getState().selection).length > 1;
       openContextMenu(x, y, [
         ...multi ? [] : [
+          { label: uiText("打开详情"), run: () => window.dispatchEvent(new Event("tzgq:edit-detail")) },
           { label: uiText("编辑"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
           { label: uiText("复制 ID"), run: async () => {
             try {
@@ -194,6 +195,7 @@ export function GraphCanvas() {
   };
 
   return (
+    <>
     <div
       ref={viewport}
       className="quest-map-stage graph-embedded"
@@ -315,7 +317,12 @@ export function GraphCanvas() {
         setMarquee(null);
       }}
       onDoubleClick={(event) => {
-        if ((event.target as Element).closest("[data-quest]")) return;
+        const id = (event.target as Element).closest("[data-quest]")?.getAttribute("data-quest");
+        if (id) {
+          select({ kind: "quest", id });
+          window.dispatchEvent(new Event("tzgq:edit-detail"));
+          return;
+        }
         const point = pointOf(event);
         addQuest(point.x, point.y);
       }}
@@ -414,7 +421,7 @@ export function GraphCanvas() {
                     select(ids.length > 1 ? { kind: "quests", ids } : ids.length === 1 ? { kind: "quest", id: ids[0] } : null);
                     return;
                   }
-                  viewport.current?.setPointerCapture(event.pointerId);
+                  event.currentTarget.setPointerCapture(event.pointerId);
                   const ids = selected ? selectedIds(selection) : [quest.id];
                   if (ids.length === 1) select({ kind: "quest", id: quest.id });
                   if (target.closest("[data-port]")) {
@@ -455,9 +462,10 @@ export function GraphCanvas() {
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
+    </div>
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
-    </div>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useReleaseArt } from "../releaseArt";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
@@ -10,10 +10,14 @@ import { describeResource, entryTarget, withResource } from "../resourceCatalog"
 import { blankCondition, blankReward, conditionChoices, nextEntryId, rewardChoices } from "./EntryCards";
 import { conditionSummary, rewardSummary } from "./summaries";
 
-type Group = "conditions" | "rewards";
+import { FieldIssues } from "./FieldIssues";
+
+export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
 
-export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
+export function EntryToolbar({ quest, onChange, onOpen }: {
+  quest: Quest; onChange: (patch: Partial<Quest>) => void; onOpen?: (group: Group, id: string) => void;
+}) {
   const { itemNames, iconUrls, lang, siteLocale: locale } = useEditor();
   const [choosing, setChoosing] = useState<Group>();
   const [pending, setPending] = useState<Pending>();
@@ -21,12 +25,15 @@ export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (pat
   const release = useReleaseArt();
   const press = useMenuLongPress();
   const context = { itemNames, lang, locale };
+  const issues = useContext(FieldIssues);
   const append = (value: Pending) => {
     if (value.group === "conditions") onChange({ conditions: [...quest.conditions, value.entry] });
     else onChange({ rewards: [...quest.rewards, value.entry] });
+    onOpen?.(value.group, value.entry.id);
   };
   const nextId = (group: Group) => nextEntryId(quest[group], group === "conditions" ? "cond" : "reward");
   const openCard = (group: Group, id: string) => {
+    if (onOpen) { onOpen(group, id); return; }
     const card = document.querySelector<HTMLElement>(`[data-entry-key="${CSS.escape(group + "/" + id)}"]`);
     const details = card?.closest("details");
     if (details) details.open = true;
@@ -35,7 +42,7 @@ export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (pat
   };
   const row = (group: Group, label: string) => <div className="entry-toolbar-row">
     <span>{uiText(label)}</span>
-    <div className="entry-toolbar-icons">{quest[group].map(entry => {
+    <div className="entry-toolbar-icons">{quest[group].map((entry, index) => {
       const target = entryTarget(entry);
       const art = target && describeResource(target.kind, target.id, context, iconUrls, release);
       const condition = group === "conditions" ? entry as Condition : undefined;
@@ -64,12 +71,15 @@ export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (pat
           } catch { setClipboardStatus(uiText("无法访问系统剪贴板")); }
         } },
       ]);
-      return <button key={entry.id} type="button" title={summary} aria-label={summary}
+      const hasError = issues.some(issue => issue.severity === "error" &&
+        (issue.loc?.field === `${group}.${index}` || issue.loc?.field?.startsWith(`${group}.${index}.`)));
+      return <button data-entry-error={hasError || undefined} key={entry.id} type="button" title={summary} aria-label={summary}
         onClick={() => { if (!press.suppressClick()) openCard(group, entry.id); }}
         onPointerDown={event => press.begin(event, contextMenu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
         onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY); }}>
         <ResourceArt icon={art?.icon} label={target?.kind === "entity" ? art?.[locale] ?? symbol : symbol} />
         {count !== undefined && <small>{count}</small>}
+        {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
       </button>;
     })}
     <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
