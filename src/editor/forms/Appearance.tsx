@@ -1,3 +1,4 @@
+import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
 import { questShape, shapes } from "../../schema/quest";
@@ -33,6 +34,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
         <span>{uiText(shapeLabels[shape])}</span>
       </button>)}
     </div>
+    <AppearancePresets quest={quest} />
     {picking && <IconGrid value={quest.icon} close={() => setPicking(false)} choose={icon => {
       onChange({ icon });
       setPicking(false);
@@ -40,7 +42,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
   </>;
 }
 
-function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
+export function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
   const { iconUrls, siteLocale, itemNames } = useEditor();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);

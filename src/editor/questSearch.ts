@@ -1,0 +1,49 @@
+import type { Campaign, Quest } from "../schema/quest";
+import { useEditor } from "../store/editorStore";
+import { resourceName, type SummaryContext } from "./forms/summaries";
+
+export function searchQuests(campaign: Campaign, query: string, context: SummaryContext) {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const locales = ["zh_CN", "en_US"] as const;
+  return campaign.quests.filter(quest => {
+    const terms = [quest.id, ...locales.map(locale => context.lang?.[locale][quest.titleKey] ?? "")];
+    for (const condition of quest.conditions) {
+      const id = condition.type === "collect" ? condition.itemId : condition.type === "kill" ? condition.entityId : undefined;
+      if (id) terms.push(id, ...locales.map(locale => resourceName(id, condition.type, { ...context, locale })));
+    }
+    return tokens.every(token => terms.some(term => term.toLowerCase().includes(token)));
+  });
+}
+
+export function jumpToQuest(campaignId: string, quest: Quest) {
+  const store = useEditor.getState();
+  store.openPage(campaignId, quest.chapterId, quest.pageId);
+  store.setDisplay("graph");
+  store.select({ kind: "quest", id: quest.id });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const node = document.querySelector<SVGGElement>(`[data-quest="${CSS.escape(quest.id)}"]`);
+    const viewport = node?.closest(".package-viewport");
+    const scene = node?.closest<HTMLElement>(".package-scaled");
+    if (!node || !viewport || !scene) return;
+    const centerOffset = () => {
+      const bounds = node.getBoundingClientRect();
+      const visible = viewport.getBoundingClientRect();
+      return {
+        left: bounds.left + bounds.width / 2 - visible.left - viewport.clientWidth / 2,
+        top: bounds.top + bounds.height / 2 - visible.top - viewport.clientHeight / 2,
+      };
+    };
+    const target = centerOffset();
+    const left = viewport.scrollLeft + target.left;
+    const top = viewport.scrollTop + target.top;
+    // Allow the camera to reach nodes near the edges, including in Fit mode.
+    if (left < -1 || left > viewport.scrollWidth - viewport.clientWidth + 1 ||
+        top < -1 || top > viewport.scrollHeight - viewport.clientHeight + 1) {
+      scene.style.margin = `${viewport.clientHeight / 2}px ${viewport.clientWidth / 2}px`;
+    }
+    viewport.scrollBy({ ...centerOffset(), behavior: "smooth" });
+    node.animate([{ filter: "brightness(2) drop-shadow(0 0 4px #78aaff)" }, { filter: "none" }],
+      { duration: 430, iterations: 2 });
+    node.closest<HTMLElement>(".graph-embedded")?.focus({ preventScroll: true });
+  }));
+}

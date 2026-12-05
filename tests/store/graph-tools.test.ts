@@ -58,4 +58,11 @@ it("builds three chains and a cross on an explicit wide page, and exports the re
   expect(nodes[1].deps).toEqual([nodes[0].id]);
   state.undo();
   expect(useEditor.getState().config).toEqual(result.config);
+  expect(state.pasteNodes(false)).toBe(true);
+  const independent = useEditor.getState();
+  if (independent.selection?.kind !== "quests") throw new Error("Expected pasted nodes");
+  const independentIds = independent.selection.ids;
+  expect(independent.config.campaigns[0].quests.filter(({ id }) => independentIds.includes(id)).map(node => node.deps)).toEqual([[], []]);
+  expect(pageEdges(independent.config, "trail", "start", independent.pageId)).toEqual(edges);
+
 });

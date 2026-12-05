@@ -24,7 +24,6 @@ export const PANEL_TEXTURES = {
   close: "start_close",
   claimable: "start_badge_claimable",
   complete: "start_badge_complete",
-  alert: "start_badge_alert",
 } as const;
 
 export const TEMPLATE_TEXTURES = "template/Quests_RP/textures/tzgq/";

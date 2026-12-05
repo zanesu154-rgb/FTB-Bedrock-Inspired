@@ -40,7 +40,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
 type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
-const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).filter(part => part !== "alert").map(part => {
+const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
   const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
   return [`textures/tzgq/${PANEL_TEXTURES[part]}`, {
     url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,
@@ -340,7 +340,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
-      if (displayScale > 0) content = <div className="package-scaled" style={{
+      if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}/${displayScale}`} style={{
         width: screen.width * displayScale, height: screen.height * displayScale,
       }}>
         <div className="simulated-screen" style={{

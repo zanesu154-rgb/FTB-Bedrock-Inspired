@@ -1,6 +1,9 @@
+import { AppearancePresets } from "./editor/forms/AppearancePresets";
+import { QuestSearch } from "./editor/QuestSearch";
+import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
-import { Appearance, IconUpload, shapeLabels } from "./editor/forms/Appearance";
+import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
@@ -36,12 +39,18 @@ const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
 export function App() {
   const boot = useEditor((state) => state.boot);
   const ready = useEditor((state) => state.ready);
+  const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
   useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; }, [siteLocale]);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector(".modal-root[open]")) return;
+      if (document.querySelector(".modal-root[open], .editor-context-menu")) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setSearching(true);
+        return;
+      }
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement;
       const store = useEditor.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
@@ -75,7 +84,7 @@ export function App() {
         }
         if (event.key.toLowerCase() === "v" && store.clipboard) {
           event.preventDefault();
-          if (!store.pasteNodes()) store.notifyPlacement();
+          if (!store.pasteNodes(!event.shiftKey)) store.notifyPlacement();
           return;
         }
       }
@@ -93,7 +102,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-stone-300">{uiText("正在恢复本地项目…")}</div>;
-  return <Shell />;
+  return <><Shell />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
 
 type Panel = "tree" | "details";
@@ -115,6 +124,11 @@ function Shell() {
       setPanel("details");
     }
   }, [display, selection]);
+  useEffect(() => {
+    const inspect = () => { setTab("quest"); setPanel("details"); };
+    window.addEventListener("tzgq:inspect-quest", inspect);
+    return () => window.removeEventListener("tzgq:inspect-quest", inspect);
+  }, []);
   if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
     const field = issue.loc?.field;
@@ -140,6 +154,7 @@ function Shell() {
   const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
     <div className="shell">
+      <ContextMenu />
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
@@ -272,7 +287,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
         <dl className="shortcut-list">
           {([["撤销", shortcut("Z")], ["重做", shortcut("Shift Z")], ["导出备份 JSON", shortcut("S")], ["导入备份", shortcut("O")], ["复制节点", shortcut("C")],
-            ["粘贴节点", shortcut("V")], ["删除", "Delete"], ["添加后继", "Tab"]] as const)
+            ["粘贴节点（保留内部依赖）", shortcut("V")], ["粘贴节点（不带依赖）", shortcut("Shift V")], ["删除", "Delete"], ["添加后继", "Tab"], ["查找任务", shortcut("F")], ["暂时显示任务和连线 ID", "Ctrl + Shift"]] as const)
             .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
         </dl>
       </Modal>}
@@ -401,6 +416,9 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const state = useEditor();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [iconPicker, setIconPicker] = useState<{ value: string; choose: (id: string) => void }>();
+  const press = useMenuLongPress();
+  const [insertion, setInsertion] = useState<{ key: string; position: "before" | "after" }>();
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
     activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
@@ -411,21 +429,57 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") setRenaming(null);
       }} />;
-    return <button aria-label={caption} className={`tree-entry ${active ? "active" : ""}`} title={caption}
+    const context = (x: number, y: number) => {
+      if (kind === "campaign") return;
+      const campaign = state.config.campaigns.find(entry => entry.id === parent.split("/")[0])!;
+      const chapter = campaign.chapters.find(entry => entry.id === (kind === "page" ? parent.split("/")[1] : id))!;
+      const siblings = kind === "chapter" ? [...campaign.chapters].sort((a, b) => a.order - b.order) : chapter.pages;
+      const index = siblings.findIndex(entry => entry.id === id);
+      openContextMenu(x, y, [
+        { label: uiText("上移"), disabled: index === 0, run: () => { activate(); state.reorder(kind, id, siblings[index - 1].id); } },
+        { label: uiText("下移"), disabled: index === siblings.length - 1, run: () => { activate(); state.reorder(kind, id, siblings[index + 1].id); } },
+        { label: uiText("重命名"), run: () => { activate(); setName(renameCaption); setRenaming(key); } },
+        { label: uiText("设置图标"), run: () => {
+          activate();
+          setIconPicker({ value: kind === "chapter" ? chapter.icon : state.pageIcons[key] ?? "",
+            choose: selected => kind === "chapter" ? state.setChapterIcon(id, selected) : state.setPageIcon(key, selected) });
+        } },
+        { label: uiText("删除"), disabled: siblings.length < 2, run: () => {
+          if (window.confirm(uiText("删除此条目及其中的任务？"))) { activate(); state.deleteTreeEntry(kind); }
+        } },
+      ]);
+    };
+    const dropPosition = (element: HTMLElement, clientY: number) => {
+      const bounds = element.getBoundingClientRect();
+      return clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+    };
+    return <button aria-label={caption} data-insertion={insertion?.key === key ? insertion.position : undefined}
+      className={`tree-entry ${active ? "active" : ""}`} title={caption}
+      onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
+      onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       draggable onDragStart={(event) => { dragged.current = { kind, parent, id }; event.dataTransfer.setData("text/plain", id); }}
-      onDragEnd={() => { dragged.current = null; }}
+      onDragEnd={() => { dragged.current = null; setInsertion(undefined); }}
       onDragOver={(event) => {
-        if (dragged.current?.kind === kind && dragged.current.parent === parent) event.preventDefault();
+        const source = dragged.current;
+        if (source?.kind !== kind || source.parent !== parent || source.id === id) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const position = dropPosition(event.currentTarget, event.clientY);
+        if (insertion?.key !== key || insertion.position !== position) setInsertion({ key, position });
+      }}
+      onDragLeave={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertion(current => current?.key === key ? undefined : current);
       }}
       onDrop={(event) => {
         event.preventDefault();
         const source = dragged.current;
         if (!source || source.kind !== kind || source.parent !== parent) return;
         activate();
-        state.reorder(kind, source.id, id);
+        state.reorder(kind, source.id, id, dropPosition(event.currentTarget, event.clientY));
         dragged.current = null;
+        setInsertion(undefined);
       }}
-      onClick={(event) => { activate(); if (event.detail <= 1) onNavigate(true); }}
+      onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
     >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
@@ -438,6 +492,10 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const current = state.config.campaigns.find(campaign => campaign.id === state.campaignId)?.quests.filter(
     quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? [];
   return <aside className="pack-col editor-tree">
+    {iconPicker && <IconGrid value={iconPicker.value} close={() => setIconPicker(undefined)} choose={icon => {
+      iconPicker.choose(icon);
+      setIconPicker(undefined);
+    }} />}
     <div className="project-card" data-issues={issues.length > 0}>
       <strong>{state.name}</strong>
       <small>{chapters.length} {uiText("章")} · {chapters.flatMap(chapter => chapter.pages).length} {uiText("页")} · {quests.length} {uiText("项任务")}</small>
@@ -465,7 +523,8 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
-                state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id, undefined,
+                state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
+                shownIcon(state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`] ?? "", state.iconUrls[state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`]]),
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
@@ -545,6 +604,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>已选中 {selection.ids.length} 个节点</p>
+    <AppearancePresets />
     {([["y", false, "横向对齐"], ["x", false, "纵向对齐"], ["x", true, "横向等距"], ["y", true, "纵向等距"]] as const)
       .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
         if (!state.arrangeNodes(axis, distribute)) state.notifyPlacement();

@@ -1,8 +1,12 @@
+import { openContextMenu, useMenuLongPress } from "./ContextMenu";
+import { QuestCreation } from "./QuestCreation";
+import { blankCondition, conditionChoices } from "./forms/EntryCards";
+import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
-import { edgePolyline } from "./edgeGeometry";
+import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
@@ -33,6 +37,34 @@ export function GraphCanvas() {
   const setWaypoint = useEditor((state) => state.setWaypoint);
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
+  const press = useMenuLongPress();
+  const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
+  const [linkFrom, setLinkFrom] = useState<string>();
+  const [showIds, setShowIds] = useState(false);
+  const [clipboardStatus, setClipboardStatus] = useState("");
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => setShowIds(event.ctrlKey && event.shiftKey && !document.querySelector(".modal-root[open]"));
+    const reset = () => setShowIds(false);
+    window.addEventListener("keydown", keys);
+    window.addEventListener("keyup", keys);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      window.removeEventListener("keyup", keys);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+  useEffect(() => {
+    if (!clipboardStatus) return;
+    const timer = setTimeout(() => setClipboardStatus(""), 2400);
+    return () => clearTimeout(timer);
+  }, [clipboardStatus]);
+  useEffect(() => { setLinkFrom(undefined); }, [campaignId, chapterId, pageId]);
+  useEffect(() => {
+    const cancel = (event: KeyboardEvent) => { if (event.key === "Escape") setLinkFrom(undefined); };
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, []);
   const viewport = useRef<HTMLDivElement>(null);
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -96,17 +128,87 @@ export function GraphCanvas() {
     return { x: (event.clientX - rect.left) * book.width / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
   };
 
+  const contextMenu = (x: number, y: number, target: Element) => {
+    const store = useEditor.getState();
+    const id = target.closest("[data-quest]")?.getAttribute("data-quest");
+    const edgeIndex = target.closest("[data-edge-index]")?.getAttribute("data-edge-index");
+    const chain = (source: string, axis: "x" | "y") => {
+      if (!store.generateChain(1, axis, source)) store.notifyPlacement();
+    };
+    if (id) {
+      if (!selectedIds(store.selection).includes(id)) select({ kind: "quest", id });
+      const multi = selectedIds(useEditor.getState().selection).length > 1;
+      openContextMenu(x, y, [
+        ...multi ? [] : [
+          { label: uiText("编辑"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
+          { label: uiText("复制 ID"), run: async () => {
+            try {
+              await navigator.clipboard.writeText(id);
+              setClipboardStatus(uiText("已复制任务 ID"));
+            } catch {
+              setClipboardStatus(uiText("无法访问系统剪贴板"));
+            }
+          } },
+          { label: uiText("添加后继"), run: () => chain(id, "x") },
+          { label: uiText("添加分支"), run: () => chain(id, "y") },
+          { label: uiText("从这里拉依赖线"), run: () => setLinkFrom(id) },
+        ],
+        { label: uiText("复制"), run: store.copyNodes },
+        { label: uiText("删除"), run: store.deleteSelection },
+      ]);
+      return;
+    }
+    if (edgeIndex !== undefined && edgeIndex !== null) {
+      const index = Number(edgeIndex);
+      const edge = edges[index];
+      if (!edge) return;
+      const routes = [["tree", "树状"], ["orthogonal", "直角"], ["angled", "多角度"], ["diagonal", "斜线"], ["manual", "手动"]] as const;
+      select({ kind: "edge", index });
+      openContextMenu(x, y, [
+        { label: uiText("走线方式"), children: routes.map(([route, label]) => ({ label: uiText(label), run: () => store.setEdgeRoute(index, route) })) },
+        { label: uiText("清除拐点"), disabled: !edge.waypoints?.length, run: () => store.clearWaypoints(index) },
+        { label: uiText("删除这条依赖"), run: () => { store.removeDep(edge.from, edge.to); select(null); } },
+      ]);
+      return;
+    }
+    const point = snapToAxes(pointOf({ clientX: x, clientY: y }), quests);
+    openContextMenu(x, y, [
+      { label: uiText("新建任务"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
+        label: `${conditionChoices[type][0]}  ${uiText(conditionChoices[type][1])}`, run: () => {
+          const condition = blankCondition("confirm", type);
+          const created = addQuest(point.x, point.y, condition);
+          if (created) setCreation({ id: created, condition });
+        },
+      })) },
+      { label: uiText("粘贴"), disabled: !store.clipboard, children: [
+        { label: `${uiText("粘贴节点（保留内部依赖）")} · Ctrl/⌘ V`, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
+        { label: `${uiText("粘贴节点（不带依赖）")} · Ctrl/⌘ Shift V`, run: () => { if (!store.pasteNodes(false)) store.notifyPlacement(); } },
+      ] },
+    ]);
+  };
+
   return (
     <div
       ref={viewport}
       className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label="任务画布"
-      style={{ cursor: spaceDown ? "grab" : "default", touchAction: "none" }}
+      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none" }}
+      onClickCapture={event => {
+        if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
+      }}
+      onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY, event.target as Element); }}
       onPointerDownCapture={(event) => {
         if (event.pointerType !== "touch") return;
+        const target = event.target as Element;
+        press.begin(event, (x, y) => {
+          drag.current = null;
+          setMarquee(null);
+          contextMenu(x, y, target);
+        });
         touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touches.current.size < 2) return;
+        press.clear();
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
         pinching.current = true;
@@ -130,6 +232,7 @@ export function GraphCanvas() {
         }
       }}
       onPointerMove={(event) => {
+        press.move(event);
         if (event.pointerType === "touch" && touches.current.has(event.pointerId)) {
           const [a, b] = touches.current.values();
           touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -172,6 +275,7 @@ export function GraphCanvas() {
         }
       }}
       onPointerUp={(event) => {
+        press.clear();
         touches.current.delete(event.pointerId);
         if (pinching.current) {
           if (!touches.current.size) pinching.current = false;
@@ -201,6 +305,7 @@ export function GraphCanvas() {
         drag.current = null;
       }}
       onPointerCancel={(event) => {
+        press.clear();
         touches.current.delete(event.pointerId);
         if (!touches.current.size) pinching.current = false;
         drag.current = null;
@@ -231,12 +336,13 @@ export function GraphCanvas() {
             const to = quests.find((quest) => quest.id === edge.to);
             const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
 
+            const labelPoint = showIds ? edgeLabelPoint(points) : undefined;
             const selected = selection?.kind === "edge" && selection.index === index;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
                 <EdgeArtwork width={book.width} height={book.height} origin={inset} points={points} state={visual} />
                 <polyline
-                  data-edge={`${edge.from}:${edge.to}`}
+                  data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
                   stroke={selected ? "#ffffff55" : "transparent"}
@@ -244,7 +350,7 @@ export function GraphCanvas() {
                   strokeLinejoin="round"
                   strokeLinecap="square"
                   onPointerDown={(event) => {
-                    if (space.current || event.button === 1) return;
+                    if (space.current || event.button !== 0) return;
                     event.stopPropagation();
                     select({ kind: "edge", index });
                   }}
@@ -253,9 +359,10 @@ export function GraphCanvas() {
                     insertWaypoint(index, pointOf(event));
                   }}
                 />
+                {labelPoint && <text className="canvas-id-label" x={labelPoint.x} y={labelPoint.y - 5}>{edge.from} → {edge.to}</text>}
                 {selected && (!edge.route || edge.route === "manual") && waypoints?.map((point, pointIndex) => (
                   <circle
-                    key={pointIndex}
+                    key={pointIndex} data-edge-index={index}
                     cx={point.x}
                     cy={point.y}
                     r={3}
@@ -265,7 +372,7 @@ export function GraphCanvas() {
                       removeWaypoint(index, pointIndex);
                     }}
                     onPointerDown={(event) => {
-                      if (space.current || event.button === 1) return;
+                      if (space.current || event.button !== 0) return;
                       event.stopPropagation();
                       event.currentTarget.setPointerCapture(event.pointerId);
                       drag.current = { kind: "point", index, point: pointIndex, px: event.clientX, py: event.clientY, ox: point.x, oy: point.y };
@@ -286,9 +393,20 @@ export function GraphCanvas() {
                 data-quest={quest.id}
                 data-dependency-highlight={highlighted === quest.id || undefined}
                 transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
+                onClick={event => {
+                  if (linkFrom && event.detail && linkFrom !== quest.id) {
+                    addDep(linkFrom, quest.id);
+                    setLinkFrom(undefined);
+                  }
+                }}
                 onPointerDown={(event) => {
-                  if (space.current || event.button === 1) return;
+                  if (space.current || event.button !== 0) return;
                   event.stopPropagation();
+                  if (linkFrom && event.pointerType !== "touch") {
+                    if (linkFrom !== quest.id) addDep(linkFrom, quest.id);
+                    setLinkFrom(undefined);
+                    return;
+                  }
                   const target = event.target as Element;
                   if (target.closest("[data-successor]")) return;
                   viewport.current?.focus({ preventScroll: true });
@@ -309,6 +427,7 @@ export function GraphCanvas() {
                 }}
               >
                 <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
                 {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
@@ -328,6 +447,10 @@ export function GraphCanvas() {
             fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>
+      {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
+      {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
+      {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
+        onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] })} />}
     </div>
   );
 }
