@@ -37,13 +37,11 @@ export const NO_TEAM_MODAL = "|modal:no_team|";
 export const CONTAINER_SLOTS = 500;
 
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
-  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", "|selected|", "|unavailable|"] },
+  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
   { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },
-  { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe"] },
-  {
-    file: "Quests_BP/scripts/ui/index.js",
-    snippets: [ACTIVE, COMPLETE],
-  },
+  { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe", "open_book_hint"] },
+  { file: "Quests_BP/scripts/generated/layout.js", snippets: ["export const modalStart", "export const bookModals"] },
+  { file: "Quests_BP/scripts/ui/session.js", snippets: ['tr("tzgq.ui." + id'] },
   {
     file: "Quests_BP/scripts/ui/chestSlots.js",
     snippets: [FRAME_PREFIX],

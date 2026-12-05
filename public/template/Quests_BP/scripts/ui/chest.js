@@ -9,7 +9,6 @@ import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDe
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
-import { open } from "./index.js";
 import { ui } from "./session.js";
 
 const BOOK = "tzgq:quest_book";
@@ -20,7 +19,6 @@ const PREFERENCE = key("book", "chest");
 const MAX_RECENT_CAMPAIGNS = 4;
 const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
-const paused = new Set();
 
 const inventory = entity => entity.getComponent("minecraft:inventory")?.container;
 const held = player => inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
@@ -34,15 +32,10 @@ function forget(playerId) {
   }
 }
 
-async function withForms(player, operation) {
-  paused.add(player.id);
-  forget(player.id);
-  try {
-    await system.waitTicks(2);
-    if (player.isValid) await operation();
-  } finally {
-    paused.delete(player.id);
-  }
+export function invalidateQuestBook(playerId) {
+  const player = views.get(playerId)?.player;
+  if (player?.isValid) clearButtons(player);
+  forget(playerId);
 }
 
 const preferenceId = id => typeof id === "string" && /^[a-z0-9_]{1,32}$/.test(id);
@@ -179,6 +172,9 @@ function closeModal(view) {
   const { modal, container } = view;
   if (!modal) return;
   for (const entry of modal.entries) syncSlot(container, modalStart + entry.offset);
+  // Restore the underlying controls before enabling them again.
+  view.slots?.forEach((entry, index) => { if (index > 0 && entry.action) syncSlot(container, index, entry); });
+  view.detail?.slots.forEach((entry, index) => syncSlot(container, view.detail.start + index, entry));
   syncSlot(container, 0, modal.underlay ? { text: modal.underlay } : undefined);
   view.modal = undefined;
 }
@@ -199,6 +195,7 @@ function pollModal(view) {
 
 function activateModal(view, action) {
   if (action.kind === "modal_close") {
+    if (!view.campaign) return forget(view.player.id);
     const prior = view.modal.returnTo;
     closeModal(view);
     if (prior) openModal(view, prior);
@@ -349,24 +346,18 @@ function claimChapter(view) {
   }
 }
 
-export function openBookList(player) {
-  if (!paused.has(player.id)) void withForms(player, () => open(player));
-}
-
 function markOpened(player, entity) {
   if (!player?.isValid || player.typeId !== "minecraft:player" || entity.typeId !== VIEW) return;
   const view = views.get(player.id);
-  if (view?.entity.id !== entity.id) return;
-  if (view.open) {
-    if (view.detail) {
-      clearButtons(player);
-      resetDetail(view, populate);
-    }
-    return;
-  }
-  view.open = true;
-  try { if (view.campaign && view.container) populate(view); }
-  catch (error) {
+  if (view?.entity.id !== entity.id || !view.container) return;
+  try {
+    if (view.open) clearButtons(player);
+    if (view.modal) closeModal(view);
+    view.open = true;
+    if (!view.campaign) openModal(view, "|modal:no_team|");
+    else if (view.detail) resetDetail(view, populate);
+    else populate(view);
+  } catch (error) {
     forget(player.id);
     console.warn("[TZGQ] Chest open: " + error);
   }
@@ -394,13 +385,8 @@ function bookTarget(player) {
 }
 
 export function trackQuestBooks() {
-  const { entityContainerOpened, entityContainerClosed } = world.afterEvents;
-  const tracksContainers = Boolean(entityContainerOpened && entityContainerClosed);
-  world.afterEvents.playerLeave.subscribe(({ playerId }) => {
-    paused.delete(playerId);
-    forget(playerId);
-  });
-  world.afterEvents.playerDimensionChange.subscribe(({ player }) => forget(player.id));
+  world.afterEvents.playerLeave.subscribe(({ playerId }) => forget(playerId));
+  world.afterEvents.playerDimensionChange.subscribe(({ player }) => invalidateQuestBook(player.id));
   world.afterEvents.entityLoad.subscribe(({ entity }) => {
     if (entity.typeId === VIEW && ![...views.values()].some(view => view.entity.id === entity.id)) entity.remove();
   });
@@ -408,48 +394,34 @@ export function trackQuestBooks() {
     if (event.target.typeId !== VIEW) return;
     const { player, target } = event;
     const view = views.get(player.id);
-    if (!view || view.entity.id !== target.id || !held(player) || player.isSneaking || !view.campaign ||
-        !inventory(player)?.emptySlotsCount) {
+    if (!view || view.entity.id !== target.id || !held(player) || !view.container) {
       event.cancel = true;
-      if (view?.entity.id === target.id && (player.isSneaking || !view.campaign)) {
-        system.run(() => openBookList(player));
-      } else if (view?.entity.id === target.id && !inventory(player)?.emptySlotsCount) {
-        system.run(() => player.sendMessage(ui("chest_inventory_space")));
-      }
-    } else if (!tracksContainers) {
-      system.run(() => markOpened(player, target));
+      return;
     }
-  });
-  if (tracksContainers) entityContainerOpened.subscribe(({ entity, openSource }) => {
-    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
-    markOpened(openSource?.entity ?? owner, entity);
-  });
-  if (tracksContainers) entityContainerClosed.subscribe(({ entity, closeSource }) => {
-    const owner = [...views.values()].find(view => view.entity.id === entity.id)?.player;
-    const player = closeSource?.entity ?? owner;
-    if (player?.typeId !== "minecraft:player") return;
-    const view = views.get(player.id);
-    if (view?.entity.id === entity.id) {
-      clearButtons(player);
-      forget(player.id);
+    if (player.isSneaking || !inventory(player)?.emptySlotsCount) {
+      event.cancel = true;
+      system.run(() => {
+        if (player.isValid) player.sendMessage(ui(player.isSneaking ? "open_book_hint" : "chest_inventory_space"));
+      });
+      return;
     }
+    system.run(() => markOpened(player, target));
   });
   system.runInterval(() => {
     for (const player of world.getAllPlayers()) {
       const id = player.id;
       try {
         if (!player.isValid || !held(player)) {
-          forget(id);
+          invalidateQuestBook(id);
           continue;
         }
-        if (paused.has(id)) continue;
         let view = views.get(id);
         const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
-          protectChestTitle(view.entity, view.campaign && view.container ? chestTitle : "§r");
+          protectChestTitle(view.entity, view.container ? chestTitle : "§r");
           const current = view.entity.location;
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
-          const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
+          const threshold = view.open ? 2.5 : 0.6;
           if (distance > threshold) view.entity.teleport(position);
           if (view.open && view.modal) pollModal(view);
           else if (view.open && view.detail) pollDetail(view);
@@ -472,9 +444,10 @@ export function trackQuestBooks() {
         protectChestTitle(entity, "§r");
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
-        if (view.campaign && view.container) {
+        if (view.container) {
           protectChestTitle(entity, chestTitle);
-          populate(view);
+          if (view.campaign) populate(view);
+          else openModal(view, "|modal:no_team|");
         }
       } catch (error) {
         forget(id);

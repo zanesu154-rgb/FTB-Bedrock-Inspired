@@ -247,7 +247,6 @@ function bpManifest(identity: ExportIdentity) {
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
       { module_name: "@minecraft/server", version: "2.4.0" },
-      { module_name: "@minecraft/server-ui", version: "2.0.0" },
     ],
   };
 }

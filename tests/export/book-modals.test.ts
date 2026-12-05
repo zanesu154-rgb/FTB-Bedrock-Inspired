@@ -1,3 +1,4 @@
+import { selfCheck } from "../../src/export/selfCheck";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
@@ -17,7 +18,11 @@ it("allocates the global modal after detail slots and gates it with slot zero", 
   expect(JSON.stringify(modal.bindings)).toContain(NO_TEAM_MODAL);
   const body = modal.controls.find((entry: Record<string, unknown>) => entry.modal_body).modal_body;
   const button = body.controls.find((entry: Record<string, unknown>) => entry[`modal_button_${MODAL_ROWS}`])[`modal_button_${MODAL_ROWS}`];
-  expect(button.controls.find((entry: Record<string, unknown>) => entry.press).press.collection_index).toBe(built.modalStart + MODAL_ROWS);
+  const press = button.controls.find((entry: Record<string, unknown>) => entry.press).press;
+  expect(press.collection_index).toBe(built.modalStart + MODAL_ROWS);
+  press.collection_index = built.modalStart - 1;
+  files.set("Quests_RP/ui/chest_screen.json", new TextEncoder().encode(JSON.stringify(ui)));
+  expect(selfCheck(files, []).join("\n")).toContain("弹窗槽");
 });
 
 it("builds campaign choices with static titles and selected and unavailable markers", async () => {
@@ -47,4 +52,17 @@ it("paginates chapter tasks at eight rows and reuses slots and existing artwork"
   expect(JSON.stringify(first)).toContain("start_badge_alert");
   expect(lists[0].footer).toContainEqual(expect.objectContaining({ action: { kind: "modal_page", id: lists[1].tag } }));
   expect([...files.keys()].some(path => /textures\/tzgq\/modal_/.test(path))).toBe(false);
+});
+
+it("exports the chest-only runtime without a server-ui dependency", async () => {
+  const { lang, skin } = context();
+  const { files } = await buildPackFiles({
+    config: loadSampleConfig(), lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  expect(new TextDecoder().decode(files.get("Quests_BP/manifest.json"))).not.toContain("@minecraft/server-ui");
+  expect(files.has("Quests_BP/scripts/ui/index.js")).toBe(false);
+  for (const [name, bytes] of files) {
+    if (!name.startsWith("Quests_BP/scripts/") || !name.endsWith(".js")) continue;
+    expect(new TextDecoder().decode(bytes)).not.toMatch(/ActionFormData|@minecraft\/server-ui/);
+  }
 });

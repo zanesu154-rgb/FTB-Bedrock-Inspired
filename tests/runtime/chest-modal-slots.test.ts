@@ -12,7 +12,7 @@ it("opens a modal in the reserved overlay slots and restores the detail marker o
   const container = mockContainer(500);
   const marker = "page:sample|detail:sample|panel:01|";
   container.setItem(0, Object.assign(new ItemStack("tzgq:quest_book_button", 1), { nameTag: marker }));
-  const view = { container, player: { getComponent: () => undefined } };
+  const view = { container, campaign: { id: "campaign" }, player: { getComponent: () => undefined } };
   runtime.openModal(view, NO_TEAM_MODAL);
   expect(container.getItem(0)?.nameTag).toBe(marker + NO_TEAM_MODAL);
   const close = modalStart + MODAL_ROWS;
