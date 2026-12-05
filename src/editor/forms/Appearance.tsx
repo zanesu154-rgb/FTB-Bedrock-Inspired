@@ -40,7 +40,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
   </>;
 }
 
-function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
+export function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
   const { iconUrls, siteLocale, itemNames } = useEditor();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);

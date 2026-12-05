@@ -60,6 +60,8 @@ type EditorState = {
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
+  pageIcons: Record<string, string>;
+  setPageIcon: (key: string, icon: string) => void;
   setGrantStarterBook: (value: boolean) => void;
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string) => Promise<void>;
   setEditLocale: (locale: keyof LangPack) => void;
@@ -101,7 +103,9 @@ type EditorState = {
   openPage: (campaignId: string, chapterId: string, pageId: string) => void;
   moveQuest: (id: string, x: number, y: number) => boolean;
   nudge: (dx: number, dy: number) => void;
-  addQuest: (x: number, y: number) => void;
+  addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
+  clearWaypoints: (index: number) => void;
+  deleteTreeEntry: (kind: "chapter" | "page") => void;
   addDep: (fromId: string, toId: string) => void;
   removeDep: (fromId: string, toId: string) => void;
   setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
@@ -177,6 +181,11 @@ export const useEditor = create<EditorState>((set, get) => {
     automaticQuestIds: [],
     frozenQuestIds: [],
     grantStarterBook: true,
+    pageIcons: {},
+    setPageIcon(key, icon) {
+      set({ pageIcons: { ...get().pageIcons, [key]: icon } });
+      void persistProject(get());
+    },
     guide: false,
     corrupt: null,
     projects: [],
@@ -382,6 +391,7 @@ export const useEditor = create<EditorState>((set, get) => {
         automaticQuestIds: row.automaticQuestIds ?? [],
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
+        pageIcons: row.pageIcons ?? {},
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
         dismissedGuide: row.dismissedGuide,
@@ -526,7 +536,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!quest) return;
       get().moveQuest(quest.id, quest.x + dx, quest.y + dy);
     },
-    addQuest(x, y) {
+    addQuest(x, y, condition = { id: "confirm", type: "checkmark" }) {
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       if (!page) return;
@@ -538,7 +548,7 @@ export const useEditor = create<EditorState>((set, get) => {
         x: Math.round(x),
         y: Math.round(y),
         titleKey, descriptionKey, icon: "book", shape: "circle", deps: [], depMode: "all",
-        conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
+        conditions: [condition], rewards: [],
       };
       const fit = placementInBook(state, page, quest);
       if (!fit || pageQuests(state).some(existing => boxesOverlap(existing, quest))) {
@@ -555,6 +565,7 @@ export const useEditor = create<EditorState>((set, get) => {
         zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: "完成任务条件。" },
       };
       commit(config, lang, { selection: { kind: "quest", id }, automaticQuestIds: followNewQuests(state, [id]) });
+      return id;
     },
     addDep(fromId, toId) {
       const state = get();
@@ -565,6 +576,33 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const next = updateDependency(state, fromId, toId, false);
       if (next !== state.config) commit(next, state.lang);
+    },
+    clearWaypoints(index) {
+      const state = get();
+      const { config, campaignId, chapterId, pageId } = state;
+      const edges = pageEdges(config, campaignId, chapterId, pageId);
+      if (!edges[index]?.waypoints?.length) return;
+      commit(writeEdges(config, campaignId, chapterId, pageId, edges.map((edge, i) =>
+        i === index ? { ...edge, waypoints: [] } : edge)), state.lang);
+    },
+    deleteTreeEntry(kind) {
+      const state = get();
+      const { campaignId, chapterId, pageId } = state;
+      const campaign = state.config.campaigns.find(entry => entry.id === campaignId);
+      const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
+      if (!campaign || !chapter || (kind === "chapter" ? campaign.chapters.length < 2 : chapter.pages.length < 2)) return;
+      const removed = new Set(campaign.quests.filter(quest => quest.chapterId === chapterId &&
+        (kind === "chapter" || quest.pageId === pageId)).map(quest => quest.id));
+      const chapters = campaign.chapters.filter(entry => kind !== "chapter" || entry.id !== chapterId).map(entry => ({
+        ...entry, pages: entry.pages.filter(page => kind !== "page" || entry.id !== chapterId || page.id !== pageId)
+          .map(page => page.edges ? { ...page, edges: page.edges.filter(edge => !removed.has(edge.from) && !removed.has(edge.to)) } : page),
+      }));
+      const nextChapter = chapters.find(entry => entry.id === chapterId) ?? chapters[0];
+      const config = mapCampaign(state.config, campaignId, entry => ({
+        ...entry, chapters, quests: entry.quests.filter(quest => !removed.has(quest.id))
+          .map(quest => ({ ...quest, deps: quest.deps.filter(dep => !removed.has(dep)) })),
+      }));
+      commit(config, state.lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
     },
     setEdgeRoute(index, route) {
       const state = get();
@@ -989,6 +1027,7 @@ async function persistProject(state: EditorState) {
     automaticQuestIds: state.automaticQuestIds,
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
+    pageIcons: state.pageIcons,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
     dismissedGuide: state.dismissedGuide,

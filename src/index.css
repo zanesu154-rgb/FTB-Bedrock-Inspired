@@ -1328,3 +1328,36 @@ dialog.modal-root[open] {
 .canvas-actionbar { padding-inline: 12px; border-top: 1px solid #293344; }
 .section-summary { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; width: calc(100% - 1.2em); vertical-align: middle; }
 .section-summary-value { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .82em; }
+
+.editor-context-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 166px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--border, #354252);
+  border-radius: 7px;
+  background: #171e28;
+  box-shadow: 0 8px 24px #0008;
+}
+.editor-context-menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+  padding: 7px 9px;
+  text-align: left;
+  border-radius: 4px;
+}
+.editor-context-menu button:not(:disabled):is(:hover, :focus-visible) { background: #29364a; }
+.editor-context-menu button:disabled { opacity: .45; }
+.link-mode-hint {
+  position: absolute;
+  inset: 6px auto auto 50%;
+  transform: translateX(-50%);
+  background: #182534;
+  padding: 4px 8px;
+  pointer-events: none;
+}

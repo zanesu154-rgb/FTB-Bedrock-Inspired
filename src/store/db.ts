@@ -21,6 +21,7 @@ export type ProjectRow = {
   automaticQuestIds?: string[];
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
+  pageIcons?: Record<string, string>;
   createdAt: number;
   updatedAt: number;
 };

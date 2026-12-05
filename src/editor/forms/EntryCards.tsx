@@ -8,7 +8,7 @@ import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
 
-const conditions = {
+export const conditionChoices = {
   collect: ["▣", "收集", "检查玩家背包中的指定物品。"],
   kill: ["⚔", "击杀", "记录玩家击败指定实体的次数。"],
   reach_dimension: ["◈", "到达维度", "检测玩家是否进入目标维度。"],
@@ -85,7 +85,7 @@ export function Conditions({ quest, onChange }: EntryProps) {
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
-      return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditions}
+      return <EntryCard key={entry.id} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "collect" && <ItemPicker field={`conditions.${index}.itemId`} value={entry.itemId} onCommit={itemId => replace({ ...entry, itemId })} />}
@@ -136,7 +136,7 @@ function RewardUnit({ field, value, onChange }: { field: string; value: "points"
   </select>{feedback}</>;
 }
 
-function blankCondition(id: string, type: Condition["type"]): Condition {
+export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
   if (type === "kill") return { id, type, entityId: "minecraft:zombie", count: 1 };
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };

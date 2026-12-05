@@ -1,6 +1,7 @@
+import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
-import { Appearance, IconUpload, shapeLabels } from "./editor/forms/Appearance";
+import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { Caption, Field } from "./editor/forms/Field";
@@ -115,6 +116,11 @@ function Shell() {
       setPanel("details");
     }
   }, [display, selection]);
+  useEffect(() => {
+    const inspect = () => { setTab("quest"); setPanel("details"); };
+    window.addEventListener("tzgq:inspect-quest", inspect);
+    return () => window.removeEventListener("tzgq:inspect-quest", inspect);
+  }, []);
   if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
     const field = issue.loc?.field;
@@ -140,6 +146,7 @@ function Shell() {
   const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
     <div className="shell">
+      <ContextMenu />
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
@@ -401,6 +408,8 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const state = useEditor();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [iconPicker, setIconPicker] = useState<{ value: string; choose: (id: string) => void }>();
+  const press = useMenuLongPress();
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
     activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
@@ -411,7 +420,29 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") setRenaming(null);
       }} />;
+    const context = (x: number, y: number) => {
+      if (kind === "campaign") return;
+      const campaign = state.config.campaigns.find(entry => entry.id === parent.split("/")[0])!;
+      const chapter = campaign.chapters.find(entry => entry.id === (kind === "page" ? parent.split("/")[1] : id))!;
+      const siblings = kind === "chapter" ? [...campaign.chapters].sort((a, b) => a.order - b.order) : chapter.pages;
+      const index = siblings.findIndex(entry => entry.id === id);
+      openContextMenu(x, y, [
+        { label: uiText("上移"), disabled: index === 0, run: () => { activate(); state.reorder(kind, id, siblings[index - 1].id); } },
+        { label: uiText("下移"), disabled: index === siblings.length - 1, run: () => { activate(); state.reorder(kind, id, siblings[index + 1].id); } },
+        { label: uiText("重命名"), run: () => { activate(); setName(renameCaption); setRenaming(key); } },
+        { label: uiText("设置图标"), run: () => {
+          activate();
+          setIconPicker({ value: kind === "chapter" ? chapter.icon : state.pageIcons[key] ?? "",
+            choose: selected => kind === "chapter" ? state.setChapterIcon(id, selected) : state.setPageIcon(key, selected) });
+        } },
+        { label: uiText("删除"), disabled: siblings.length < 2, run: () => {
+          if (window.confirm(uiText("删除此条目及其中的任务？"))) { activate(); state.deleteTreeEntry(kind); }
+        } },
+      ]);
+    };
     return <button aria-label={caption} className={`tree-entry ${active ? "active" : ""}`} title={caption}
+      onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
+      onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       draggable onDragStart={(event) => { dragged.current = { kind, parent, id }; event.dataTransfer.setData("text/plain", id); }}
       onDragEnd={() => { dragged.current = null; }}
       onDragOver={(event) => {
@@ -438,6 +469,10 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
   const current = state.config.campaigns.find(campaign => campaign.id === state.campaignId)?.quests.filter(
     quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? [];
   return <aside className="pack-col editor-tree">
+    {iconPicker && <IconGrid value={iconPicker.value} close={() => setIconPicker(undefined)} choose={icon => {
+      iconPicker.choose(icon);
+      setIconPicker(undefined);
+    }} />}
     <div className="project-card" data-issues={issues.length > 0}>
       <strong>{state.name}</strong>
       <small>{chapters.length} {uiText("章")} · {chapters.flatMap(chapter => chapter.pages).length} {uiText("页")} · {quests.length} {uiText("项任务")}</small>
@@ -465,7 +500,8 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
-                state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id, undefined,
+                state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
+                shownIcon(state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`] ?? "", state.iconUrls[state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`]]),
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
