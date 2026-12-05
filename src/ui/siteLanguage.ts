@@ -2,6 +2,7 @@ import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
   "BTB 极简": "BTB Minimal",
+  "章节抽屉背景": "Chapter drawer background",
   "展开章节抽屉": "Open chapter drawer",
   "收起章节抽屉": "Close chapter drawer",
   "连线粗细": "Connection width",

@@ -25,6 +25,7 @@ try {
     const control = name => shell.locator(`[data-ui-control="${name}"]`);
     const toggle = control("btb_drawer_toggle");
     const drawer = control("btb_drawer");
+    const handle = control("btb_drawer_toggle_close");
     const graph = control("graph");
     const footer = control("footer");
     const rail = control("btb_drawer_rail");
@@ -33,7 +34,9 @@ try {
     const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);
     const [g, f, r, t] = await Promise.all([graph, footer, rail, toggle].map(node => node.boundingBox()));
     near(r.x + r.width, g.x);
-    near(r.y + r.height, f.y + f.height);
+    near(r.y + r.height, f.y);
+    near(r.x, f.x);
+    near(f.x + f.width, g.x + g.width);
     near(t.y + t.height / 2, r.y + r.height / 2);
     for (let attempt = 0; attempt < 2; attempt++) {
       await toggle.click();
@@ -43,9 +46,34 @@ try {
       near(d.y, g.y);
       near(d.y + d.height, f.y);
       assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
-      await toggle.click();
+      const blank = { x: d.x + d.width / 2, y: d.y + d.height - 5 };
+      assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-ui-control"), blank), "drawer_input_blocker");
+      await page.mouse.click(blank.x, blank.y);
+      assert.equal(await shell.locator('[data-ui-control^="tzgq_detail_"]').count(), 0);
+      const h = await handle.boundingBox();
+      near(h.x, d.x + d.width);
+      near(h.y + h.height / 2, d.y + d.height / 2);
+      await handle.click();
       await drawer.waitFor({ state: "hidden" });
     }
+
+    await toggle.click();
+    await drawer.getByRole("button", { name: "穿过传送门", exact: true }).click();
+    await control("title").getByText("穿过传送门", { exact: true }).waitFor();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+    await drawer.getByRole("button", { name: "主世界的准备", exact: true }).click();
+    await footer.getByRole("button", { name: "使用列表" }).click();
+    const modal = control("modal_body");
+    await modal.getByRole("button", { name: "返回", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+
+    await graph.locator('[data-preview-quest="ready"]').click();
+    const detail = shell.locator('[data-ui-control^="tzgq_detail_"]');
+    await detail.getByRole("button", { name: "返回", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
+    await footer.getByRole("button", { name: "下一页", exact: true }).click();
+    await footer.getByRole("button", { name: "上一页", exact: true }).click();
+    assert.equal(await handle.getAttribute("aria-expanded"), "true");
 
     const title = control("title");
     assert.equal((await title.textContent()).trim(), "主世界的准备");
@@ -60,7 +88,9 @@ try {
     await close.hover();
     assert.equal(await close.locator(".json-ui-button-hover").evaluate(node => getComputedStyle(node).opacity), "1");
     await close.click();
-    await toggle.waitFor({ state: "hidden" });
+    await handle.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "重新打开任务书", exact: true }).click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   } finally {
     await browser.close();
   }

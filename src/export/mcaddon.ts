@@ -133,11 +133,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!png || !isPng(png)) throw Error(`缺少素材 ${btbFile(part)}.png`);
     put(`${path}.png`, png);
     const metadata = btbMetadata(part);
-    if (metadata) {
-      const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
-      if (source) put(`${path}.json`, source);
-      else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
-    }
+    const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
+    if (source) put(`${path}.json`, source);
+    else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns), built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
   const uiSource = `${JSON.stringify(chestUi)}\n`;

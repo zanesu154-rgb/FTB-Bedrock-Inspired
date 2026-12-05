@@ -98,7 +98,7 @@ try {
       await drawer.waitFor();
       assert.deepEqual(await graph.boundingBox(), graphBefore);
       assert.equal(await modal.count(), 0);
-      await toggle.click();
+      await shell.locator('[data-ui-control="btb_drawer_toggle_close"]').click();
       await drawer.waitFor({ state: "hidden" });
     }
   } finally {

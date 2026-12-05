@@ -29,29 +29,56 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   const page = root.controls!.find(group => group[`tzgq_page_${trail.layoutId}`])!;
   const controls = Object.values(page)[0].controls!;
   const find = (name: string): UiControl => controls.find(group => group[name])![name];
-  const toggle = find("btb_drawer_toggle");
+  const chrome = root.controls!.find(group => group.btb_drawer_chrome)!.btb_drawer_chrome;
+  const drawerControl = (name: string): UiControl => chrome.controls!.find(group => group[name])![name];
+  const toggle = drawerControl("btb_drawer_toggle");
   expect(toggle).toMatchObject({ type: "toggle", toggle_default_state: false, focus_enabled: true });
   expect(toggle.collection_index).toBeUndefined();
   expect(JSON.stringify(toggle)).not.toContain("button.container_auto_place");
-  expect(find("btb_drawer").bindings).toContainEqual(expect.objectContaining({
+  expect(drawerControl("btb_drawer").bindings).toContainEqual(expect.objectContaining({
     source_control_name: "btb_drawer_toggle", source_property_name: "#toggle_state", target_property_name: "#visible",
   }));
   expect(packed).not.toHaveProperty("btb_drawer_slide");
-  expect(find("btb_drawer").controls!.some(group => group.sidebar_content)).toBe(true);
+  const drawerPages = drawerControl("btb_drawer").controls!.filter(group => Object.keys(group)[0].startsWith("drawer_page_"));
+  expect(drawerPages).toHaveLength(built.pages.length);
+  expect(drawerPages.find(group => group[`drawer_page_${trail.layoutId}`])?.[`drawer_page_${trail.layoutId}`].bindings)
+    .toContainEqual(expect.objectContaining({ target_property_name: "#visible", source_property_name: expect.stringContaining(`'page:${trail.layoutId}'`) }));
+  for (const group of root.controls!.filter(entry => Object.keys(entry)[0].startsWith("tzgq_page_"))) {
+    expect(Object.values(group)[0].controls?.some(entry => Object.keys(entry)[0].startsWith("btb_drawer"))).toBe(false);
+  }
   const graph = find("graph");
   const footer = find("footer");
-  const drawer = find("btb_drawer");
-  const rail = find("btb_drawer_rail");
+  expect(graph.controls![0].canvas_shade.texture).toBe(btbTexture("panel_bg"));
+  expect(find("shell").texture).toBe(btbTexture("panel_bg"));
+  const drawer = drawerControl("btb_drawer");
+  const rail = drawerControl("btb_drawer_rail");
   const height = Number(graph.size![1]);
-  expect(rail.size).toEqual([12, height + Number(footer.size![1])]);
+  expect(rail.size).toEqual([12, height]);
   expect(rail.texture).toBe(btbTexture("drawer_bg"));
   expect(graph.offset).toEqual([Number(rail.offset![0]) + 12, rail.offset![1]]);
-  expect(footer.offset).toEqual([graph.offset![0], Number(graph.offset![1]) + height]);
-  expect(footer.size![0]).toBe(graph.size![0]);
+  expect(footer.offset).toEqual([7, Number(graph.offset![1]) + height]);
+  expect(footer.size![0]).toBe(Number(graph.size![0]) + 12);
+  expect(footer.controls!.map(group => Object.values(group)[0].size![0])).toEqual(Array(4).fill("25%"));
   expect(drawer.offset).toEqual(graph.offset);
   expect(drawer.size![1]).toBe(height);
+  const blocker = drawer.controls!.find(group => group.drawer_input_blocker)!.drawer_input_blocker;
+  const drawerBackground = drawer.controls!.find(group => group.drawer_background)!.drawer_background;
+  expect(blocker).toMatchObject({ type: "button", size: ["100%", "100%"], consume_hover_events: true, focus_enabled: true });
+  expect(blocker.collection_index).toBeUndefined();
+  expect(blocker.layer).toBeGreaterThan(drawerBackground.layer!);
+  expect(blocker.layer).toBeLessThan(Object.values(drawerPages[0])[0].layer!);
+  expect(chrome.layer).toBeGreaterThan(Object.values(page)[0].layer!);
+  expect(blocker.button_mappings).toEqual([
+    expect.objectContaining({ from_button_id: "button.menu_select", consume_event: true }),
+    expect.objectContaining({ from_button_id: "button.menu_ok", consume_event: true }),
+  ]);
   expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
   expect(toggle.size).toEqual([8, 16]);
+  const handle = drawerControl("btb_drawer_toggle_close");
+  expect(handle).toMatchObject({ toggle_name: toggle.toggle_name, radio_toggle_group: true,
+    toggle_group_default_selected: 0, toggle_group_forced_index: 0, size: [8, 16] });
+  expect(toggle.toggle_group_forced_index).toBe(1);
+  expect(handle.offset).toEqual([Number(drawer.offset![0]) + Number(drawer.size![0]), toggle.offset![1]]);
   expect(toggle.offset).toEqual([Number(rail.offset![0]) + 2, Number(rail.offset![1]) + (Number(rail.size![1]) - 16) / 2]);
   const close = find(`action_${trail.actions.findIndex(action => action.kind === "close")}`);
   expect(close).toMatchObject({ anchor_to: "top_right", anchor_from: "top_right", offset: [-4, 4] });
@@ -66,8 +93,10 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   for (const part of BTB_PARTS) {
     const stem = `Quests_RP/${btbTexture(part)}`;
     expect(files.get(`${stem}.png`)).toEqual(await loadPublicFrame(`${btbFile(part)}.png`));
-    if (btbMetadata(part)) expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
+    expect(json(`${stem}.json`)).toEqual(btbMetadata(part));
+    expect(JSON.stringify(packed)).toContain(`"${btbTexture(part)}"`);
   }
+  expect(json(`Quests_RP/${btbTexture("drawer_bg")}.json`)).toEqual({ base_size: [16, 16], nineslice_size: [0, 2, 2, 2] });
 });
 
 it("resolves every sidebar caption in both languages of the Trail backup export", async () => {
@@ -77,6 +106,12 @@ it("resolves every sidebar caption in both languages of the Trail backup export"
     template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame,
   });
   const decode = (path: string) => new TextDecoder().decode(files.get(path));
+  for (const part of BTB_PARTS) {
+    const asset = `Quests_RP/${btbTexture(part)}.json`;
+    const authored = await loadPublicFrame(`${btbFile(part)}.json`);
+    expect(files.get(asset)).toEqual(authored);
+    expect(JSON.parse(decode(asset))).toEqual(btbMetadata(part));
+  }
   const keys = new Set(decode("Quests_RP/ui/chest_screen.json").match(/tzgq\.campaign\.[\w.]+\.sidebar_(?:chapter|campaign)_[01]/g));
   expect(keys.size).toBeGreaterThan(0);
   const text = (locale: string) => parseLang(decode(`Quests_RP/texts/${locale}.lang`));
