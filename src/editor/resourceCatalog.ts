@@ -1,4 +1,4 @@
-import { releaseIcon, type ReleaseArt } from "./releaseArt";
+import { releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type Reward } from "../schema/quest";
 import { vanillaItemNameIds } from "../export/detailUi";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -35,7 +35,7 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
   const vanilla = id.startsWith("minecraft:") ? id.slice("minecraft:".length) : undefined;
   const egg = id + "_spawn_egg";
   const icon = kind === "item" ? icons[id] || (releaseIcon(release, id) ?? shownIcon(id) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, ""))) :
-    kind === "entity" ? shownIcon(id, icons[id]) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
+    kind === "entity" ? icons[id] ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
     kind === "dimension" && vanilla ? (releaseIcon(release, "minecraft:" + ({ overworld: "grass_block", nether: "netherrack", the_end: "end_stone" } as Record<string, string>)[vanilla]) ?? art(dimensionArt[vanilla])) : undefined;
   const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;

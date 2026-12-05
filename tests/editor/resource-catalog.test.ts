@@ -23,3 +23,9 @@ it("uses Release block renders and item textures without overriding imported art
   expect(describeResource("entity", "minecraft:allay", context, {}, release).icon).toMatch(/editor-art\/items\/allay_spawn_egg.png$/);
   expect(describeResource("item", "minecraft:oak_log", context, { "minecraft:oak_log": "blob:custom" }, release).icon).toBe("blob:custom");
 });
+
+it("uses the canonical entity portrait before its spawn egg", () => {
+  const context = { locale: "zh_CN" as const };
+  const release = { blocks: new Set<string>(), items: new Set(["zombie_spawn_egg"]), entities: new Set(["zombie_adult"]) };
+  expect(describeResource("entity", "minecraft:zombie", context, {}, release).icon).toMatch(/entities\/zombie_adult.png$/);
+});
