@@ -1,3 +1,4 @@
+import { releaseIcon, useReleaseArt } from "../releaseArt";
 import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
@@ -16,8 +17,9 @@ export const shapeLabels = { circle: "圆形", square: "方形", diamond: "菱�
 
 export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
   const { skinId, iconUrls } = useEditor();
+  const release = useReleaseArt();
   const [picking, setPicking] = useState(false);
-  const source = shownIcon(quest.icon, iconUrls[quest.icon]);
+  const source = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
   return <>
     <div className="appearance-icon">
       <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>

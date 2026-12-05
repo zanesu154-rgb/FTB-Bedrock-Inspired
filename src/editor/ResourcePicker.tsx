@@ -1,3 +1,4 @@
+import { useReleaseArt } from "./releaseArt";
 import { useMemo, useState } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -18,6 +19,7 @@ type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id:
 
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
+  const release = useReleaseArt();
   const { itemNames, lang, iconUrls, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
   const [value, setValue] = useState(target.id);
@@ -25,11 +27,11 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const [limit, setLimit] = useState(72);
   const options = useMemo(() => {
     const context = { locale, lang, itemNames };
-    return resourceIds(kind, context, iconUrls).map(id => describeResource(kind, id, context, iconUrls));
-  }, [kind, lang, itemNames, iconUrls, locale]);
+    return resourceIds(kind, context, iconUrls, release).map(id => describeResource(kind, id, context, iconUrls, release));
+  }, [kind, lang, itemNames, iconUrls, locale, release]);
   const needle = query.trim().toLowerCase();
-  const results = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().includes(needle)));
-  const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls);
+  const results = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
+  const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls, release);
   const valid = isItemIdentifier;
   const submit = (id: string) => {
     if (!valid(id) || (count !== undefined && (!Number.isSafeInteger(count) || count < 1))) return;
@@ -67,9 +69,10 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
 
 export function ResourceField({ target, field, advanced, onCommit }: Omit<PickerProps, "onClose"> & { field: string; advanced: boolean }) {
   const [open, setOpen] = useState(false);
+  const release = useReleaseArt();
   const { lang, itemNames, iconUrls, editLocale: locale } = useEditor();
   const { attributes, feedback } = useFieldIssues(field);
-  const entry = describeResource(target.kind, target.id, { lang, itemNames, locale }, iconUrls);
+  const entry = describeResource(target.kind, target.id, { lang, itemNames, locale }, iconUrls, release);
   const label = uiText(resourceLabels[target.kind]);
   return <div className="field">
     <button type="button" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>

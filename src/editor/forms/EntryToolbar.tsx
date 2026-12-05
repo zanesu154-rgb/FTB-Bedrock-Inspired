@@ -1,3 +1,4 @@
+import { useReleaseArt } from "../releaseArt";
 import { useState } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -17,6 +18,7 @@ export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (pat
   const [choosing, setChoosing] = useState<Group>();
   const [pending, setPending] = useState<Pending>();
   const [clipboardStatus, setClipboardStatus] = useState("");
+  const release = useReleaseArt();
   const press = useMenuLongPress();
   const context = { itemNames, lang, locale };
   const append = (value: Pending) => {
@@ -35,7 +37,7 @@ export function EntryToolbar({ quest, onChange }: { quest: Quest; onChange: (pat
     <span>{uiText(label)}</span>
     <div className="entry-toolbar-icons">{quest[group].map(entry => {
       const target = entryTarget(entry);
-      const art = target && describeResource(target.kind, target.id, context, iconUrls);
+      const art = target && describeResource(target.kind, target.id, context, iconUrls, release);
       const condition = group === "conditions" ? entry as Condition : undefined;
       const reward = group === "rewards" ? entry as Reward : undefined;
       const summary = condition ? conditionSummary(condition, context) : rewardSummary(reward!, context);

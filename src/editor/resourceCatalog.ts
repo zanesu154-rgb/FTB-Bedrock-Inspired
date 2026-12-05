@@ -1,3 +1,4 @@
+import { releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type Reward } from "../schema/quest";
 import { vanillaItemNameIds } from "../export/detailUi";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -16,10 +17,12 @@ const builtIn: Record<Exclude<ResourceKind, "item">, string[]> = {
   biome: ["plains", "forest", "birch_forest", "dark_forest", "taiga", "desert", "savanna", "swamp", "mangrove_swamp", "jungle", "badlands", "ocean", "deep_ocean", "river", "beach", "snowy_plains", "meadow", "cherry_grove", "deep_dark", "lush_caves", "dripstone_caves", "hell", "crimson_forest", "warped_forest", "soul_sand_valley", "basalt_deltas", "the_end"],
 };
 
-export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: Record<string, string | null>) {
+export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt) {
   const generated = Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith(kind + "/")).map(key => key.slice(kind.length + 1));
-  return [...new Set(kind === "item" ? [...vanillaItemNameIds, ...Object.keys(context.itemNames ?? {}), ...Object.keys(icons)]
-    : [...builtIn[kind].map(id => "minecraft:" + id), ...(kind === "dimension" ? [] : generated)])].filter(isResourceId);
+  const releaseItems = [...(release?.blocks ?? []), ...(release?.items ?? [])].map(id => "minecraft:" + id);
+  const eggs = [...(release?.items ?? [])].filter(id => id.endsWith("_spawn_egg")).map(id => "minecraft:" + id.slice(0, -10));
+  return [...new Set(kind === "item" ? [...vanillaItemNameIds, ...releaseItems, ...Object.keys(context.itemNames ?? {}), ...Object.keys(icons)]
+    : [...builtIn[kind].map(id => "minecraft:" + id), ...(kind === "dimension" ? [] : generated), ...(kind === "entity" ? eggs : [])])].filter(isResourceId);
 }
 
 const artUrls = import.meta.glob<string>("./resource-art/**/*.png", { eager: true, query: "?url", import: "default" });
@@ -28,13 +31,13 @@ const dimensionArt: Record<string, string> = {
 };
 const art = (path?: string) => path ? artUrls[`./resource-art/${path}.png`] : undefined;
 
-export function describeResource(kind: ResourceKind, id: string, context: SummaryContext, icons: Record<string, string | null>) {
+export function describeResource(kind: ResourceKind, id: string, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt) {
   const vanilla = id.startsWith("minecraft:") ? id.slice("minecraft:".length) : undefined;
   const egg = id + "_spawn_egg";
-  const icon = kind === "item" ? shownIcon(id, icons[id]) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, "")) :
-    kind === "entity" ? shownIcon(id, icons[id]) ?? shownIcon(egg, icons[egg]) ??
+  const icon = kind === "item" ? icons[id] || (releaseIcon(release, id) ?? shownIcon(id) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, ""))) :
+    kind === "entity" ? shownIcon(id, icons[id]) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
-    kind === "dimension" && vanilla ? art(dimensionArt[vanilla]) : undefined;
+    kind === "dimension" && vanilla ? (releaseIcon(release, "minecraft:" + ({ overworld: "grass_block", nether: "netherrack", the_end: "end_stone" } as Record<string, string>)[vanilla]) ?? art(dimensionArt[vanilla])) : undefined;
   const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;
   const en = resourceName(id, types[kind], { ...context, locale: "en_US" });
   const zh = resourceName(id, types[kind], { ...context, locale: "zh_CN" });

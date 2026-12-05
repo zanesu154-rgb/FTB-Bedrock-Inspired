@@ -1,3 +1,4 @@
+import { releaseIcon, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
@@ -18,6 +19,7 @@ import { edgeTexture, STROKE } from "../export/raster";
 import { useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 export function GraphCanvas() {
+  const release = useReleaseArt();
   const highlighted = useDependencyHighlight(state => state.id);
   const config = useEditor((state) => state.config);
   const campaignId = useEditor((state) => state.campaignId);
@@ -385,7 +387,7 @@ export function GraphCanvas() {
           {quests.map((quest) => {
             const placed = draftNode?.id === quest.id ? { ...quest, x: draftNode.x, y: draftNode.y } : quest;
             const state = nodeVisual(preview, quest.deps);
-            const icon = shownIcon(quest.icon, iconUrls[quest.icon]);
+            const icon = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
             const selected = selectedIds(selection).includes(quest.id);
             return (
               <g

@@ -31,6 +31,7 @@ try {
     await log.click();
     await picker.getByRole("spinbutton", { name: "数量" }).fill("3");
     await picker.locator(".resource-selected img").evaluate(img => img.decode());
+    if (process.env.TZGQ_RELEASE_ART === "1") assert.match(await picker.locator(".resource-selected img").getAttribute("src"), /editor-art\/blocks\/oak_log.png$/);
     await picker.getByRole("textbox").fill("");
     await page.screenshot({ path: join(output, "resource-picker.png"), animations: "disabled" });
     await picker.getByRole("button", { name: "确认" }).click();

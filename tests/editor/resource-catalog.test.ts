@@ -13,3 +13,13 @@ it("resolves bilingual names and offers the three vanilla dimensions", () => {
   expect(withResource({ id: "collect", type: "collect", itemId: "minecraft:stone", count: 1, consume: true }, "sample:gem", 3))
     .toEqual({ id: "collect", type: "collect", itemId: "sample:gem", count: 3, consume: true });
 });
+
+it("uses Release block renders and item textures without overriding imported art", () => {
+  const context = { locale: "zh_CN" as const };
+  const release = { blocks: new Set(["oak_log", "acacia_stairs"]), items: new Set(["oak_log", "allay_spawn_egg"]) };
+  expect(resourceIds("item", context, {}, release)).toContain("minecraft:acacia_stairs");
+  expect(resourceIds("entity", context, {}, release)).toContain("minecraft:allay");
+  expect(describeResource("item", "minecraft:oak_log", context, {}, release).icon).toMatch(/editor-art\/blocks\/oak_log.png$/);
+  expect(describeResource("entity", "minecraft:allay", context, {}, release).icon).toMatch(/editor-art\/items\/allay_spawn_egg.png$/);
+  expect(describeResource("item", "minecraft:oak_log", context, { "minecraft:oak_log": "blob:custom" }, release).icon).toBe("blob:custom");
+});
