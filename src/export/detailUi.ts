@@ -263,10 +263,15 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
         const count = String("count" in entry ? entry.count : 1);
-        const custom = entry.textKey && isConditionTextKey(entry.textKey) ? strings[entry.textKey] : undefined;
-        strings[`${prefix}.condition.${i}`] = entry.textKey && !isConditionTextKey(entry.textKey) ? format(entry.textKey, [count]) :
-          custom?.trim() ? format(entry.textKey!, [count]) :
-            format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
+        const key = entry.textKey;
+        let text: string;
+        if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
+          text = format(key, [count]);
+        } else {
+          text = format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
+          if (key) strings[key] = text;
+        }
+        strings[`${prefix}.condition.${i}`] = text;
       });
       quest.rewards.forEach((entry, i) => {
         const count = String(entry.type === "item" ? entry.count : entry.amount);
