@@ -63,11 +63,9 @@ type EditorState = {
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
-  pageIcons: Record<string, string>;
   appearancePresets: AppearancePreset[];
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
-  setPageIcon: (key: string, icon: string) => void;
   setGrantStarterBook: (value: boolean) => void;
   questNaming: Record<string, QuestNaming>;
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string, automatic?: boolean) => Promise<void>;
@@ -189,7 +187,6 @@ export const useEditor = create<EditorState>((set, get) => {
     questNaming: {},
     frozenQuestIds: [],
     grantStarterBook: true,
-    pageIcons: {},
     appearancePresets: [],
     setAppearancePresets(appearancePresets) {
       set({ appearancePresets });
@@ -201,10 +198,6 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!ids.length) return;
       commit(mapQuests(state.config, state.campaignId, quest =>
         ids.includes(quest.id) ? { ...quest, shape, frameSize } : quest), state.lang);
-    },
-    setPageIcon(key, icon) {
-      set({ pageIcons: { ...get().pageIcons, [key]: icon } });
-      scheduleProject();
     },
     guide: false,
     corrupt: null,
@@ -415,7 +408,6 @@ export const useEditor = create<EditorState>((set, get) => {
         questNaming: row.questNaming ?? {},
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
-        pageIcons: row.pageIcons ?? {},
         appearancePresets: row.appearancePresets ?? [],
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
@@ -628,7 +620,23 @@ export const useEditor = create<EditorState>((set, get) => {
         ...entry, chapters, quests: entry.quests.filter(quest => !removed.has(quest.id))
           .map(quest => ({ ...quest, deps: quest.deps.filter(dep => !removed.has(dep)) })),
       }));
-      commit(config, state.lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
+      const deletedKeys = new Set(campaign.quests.filter(quest => removed.has(quest.id)).flatMap(quest =>
+        [quest.titleKey, quest.descriptionKey, ...quest.conditions.flatMap(condition => condition.textKey ? [condition.textKey] : [])]));
+      for (const remaining of config.campaigns) {
+        deletedKeys.delete(remaining.titleKey);
+        for (const chapter of remaining.chapters) deletedKeys.delete(chapter.titleKey);
+        for (const quest of remaining.quests) {
+          deletedKeys.delete(quest.titleKey);
+          deletedKeys.delete(quest.descriptionKey);
+          for (const entry of [...quest.conditions, ...quest.rewards]) if (entry.textKey) deletedKeys.delete(entry.textKey);
+        }
+      }
+      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      for (const key of deletedKeys) {
+        delete lang.en_US[key];
+        delete lang.zh_CN[key];
+      }
+      commit(config, lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
     },
     setEdgeRoute(index, route) {
       const state = get();
@@ -1085,7 +1093,6 @@ async function persistProject(state: EditorState) {
     questNaming: state.questNaming,
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
-    pageIcons: state.pageIcons,
     appearancePresets: state.appearancePresets,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,

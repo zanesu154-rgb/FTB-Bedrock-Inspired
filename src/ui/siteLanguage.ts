@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "已发布的存档中这些任务的进度将失效。": "Progress for these quests will be lost in published worlds.",
   "进行中": "In progress",
   "可领取": "Claimable",
   "已完成": "Completed",

@@ -440,13 +440,14 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         { label: uiText("上移"), disabled: index === 0, run: () => { activate(); state.reorder(kind, id, siblings[index - 1].id); } },
         { label: uiText("下移"), disabled: index === siblings.length - 1, run: () => { activate(); state.reorder(kind, id, siblings[index + 1].id); } },
         { label: uiText("重命名"), run: () => { activate(); setName(renameCaption); setRenaming(key); } },
-        { label: uiText("设置图标"), run: () => {
+        ...(kind === "chapter" ? [{ label: uiText("设置图标"), run: () => {
           activate();
-          setIconPicker({ value: kind === "chapter" ? chapter.icon : state.pageIcons[key] ?? "",
-            choose: selected => kind === "chapter" ? state.setChapterIcon(id, selected) : state.setPageIcon(key, selected) });
-        } },
+          setIconPicker({ value: chapter.icon, choose: selected => state.setChapterIcon(id, selected) });
+        } }] : []),
         { label: uiText("删除"), disabled: siblings.length < 2, run: () => {
-          if (window.confirm(uiText("删除此条目及其中的任务？"))) { activate(); state.deleteTreeEntry(kind); }
+          const message = uiText("删除此条目及其中的任务？") + (state.progressModeLocked || state.frozenQuestIds.length
+            ? "\n\n" + uiText("已发布的存档中这些任务的进度将失效。") : "");
+          if (window.confirm(message)) { activate(); state.deleteTreeEntry(kind); }
         } },
       ]);
     };
@@ -525,7 +526,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
-                shownIcon(state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`] ?? "", state.iconUrls[state.pageIcons[`page/${campaign.id}/${chapter.id}/${page.id}`]]),
+                undefined,
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>

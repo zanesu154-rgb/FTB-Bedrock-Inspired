@@ -26,7 +26,6 @@ export type ProjectRow = {
   questNaming?: Record<string, QuestNaming>;
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
-  pageIcons?: Record<string, string>;
   appearancePresets?: AppearancePreset[];
   createdAt: number;
   updatedAt: number;
