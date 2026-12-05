@@ -1,4 +1,5 @@
-import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, system, world } from "@minecraft/server";
+import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, ItemStack, system, world } from "@minecraft/server";
+import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
 import { creditKill, inspect } from "./conditions/index.js";
 import { scopeFor } from "./progress/store.js";
@@ -78,8 +79,26 @@ world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true)));
+const STARTER_BOOK_RECEIVED = "tzgq:starter_book_received";
+
+export function giveStarterBook(player) {
+  if (!grantStarterBook || !player.isValid || player.getDynamicProperty(STARTER_BOOK_RECEIVED) === true) return;
+  const inventory = player.getComponent("minecraft:inventory")?.container;
+  if (!inventory) return;
+  const book = new ItemStack("tzgq:quest_book");
+  const remaining = inventory.addItem(book);
+  if (remaining) player.dimension.spawnItem(remaining, player.location);
+  player.setDynamicProperty(STARTER_BOOK_RECEIVED, true);
+}
+
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
-  if (initialSpawn) forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
+  if (!initialSpawn) return;
+  try {
+    giveStarterBook(player);
+  } catch (error) {
+    report(error);
+  }
+  forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
 });
 
 trackQuestBooks();

@@ -625,7 +625,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   return (
     <div className="space-y-2">
       <details open><SectionSummary label="内容" value={title || uiText("无")} />
-      <Field hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={(value) => setLang(locale, quest.titleKey, value)} />
+      <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
@@ -760,6 +760,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
   const [name, setName] = useState(state.identity?.name ?? "Graph Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
+  const { grantStarterBook, setGrantStarterBook } = state;
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -770,11 +771,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, setMessage, setBusy); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
+      <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
+        onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("超限页面：")}</p>
@@ -925,7 +928,7 @@ function useIssues(): Issue[] {
     [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -946,6 +949,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       uploads,
       loadFrame: fetchAsset,
       confirmOverLimit,
+      grantStarterBook,
       progressModeLocked: state.progressModeLocked,
       lockedModes: state.lockedModes,
     });

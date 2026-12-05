@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+import { SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "../../src/export/contract";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { newIdentity } from "../../src/store/progressMode";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+
+it.each([undefined, false])("exports the starter book setting %s", async grantStarterBook => {
+  const { lang, skin } = context();
+  const { files } = await buildPackFiles({
+    config: loadSampleConfig(), lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(), grantStarterBook,
+  });
+  expect(new TextDecoder().decode(files.get(SETTINGS_SCRIPT))).toBe(
+    `export const ${STARTER_BOOK_SETTING} = ${grantStarterBook !== false};\n`,
+  );
+});

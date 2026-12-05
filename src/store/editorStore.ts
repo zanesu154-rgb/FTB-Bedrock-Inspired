@@ -1,3 +1,4 @@
+import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
@@ -56,6 +57,11 @@ type EditorState = {
   notifyPlacement: () => void;
   locale: keyof LangPack;
   editLocale: keyof LangPack;
+  automaticQuestIds: string[];
+  frozenQuestIds: string[];
+  grantStarterBook: boolean;
+  setGrantStarterBook: (value: boolean) => void;
+  setQuestTitle: (questId: string, locale: keyof LangPack, title: string) => Promise<void>;
   setEditLocale: (locale: keyof LangPack) => void;
   saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
@@ -115,7 +121,7 @@ type EditorState = {
   setChapterBranch: (chapterId: string, branch: "main" | "side") => void;
   addPage: () => void;
   moveChapter: (id: string, direction: -1 | 1) => void;
-  rename: (kind: "chapter" | "page" | "quest" | "condition", id: string, next: string, questId?: string) => void;
+  rename: (kind: "chapter" | "page" | "quest" | "condition", id: string, next: string, questId?: string, automatic?: boolean) => void;
   noteIdentity: (identity: ExportIdentity) => void;
   noteExported: () => void;
   importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>;
@@ -168,6 +174,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
     ready: false,
+    automaticQuestIds: [],
+    frozenQuestIds: [],
+    grantStarterBook: true,
     guide: false,
     corrupt: null,
     projects: [],
@@ -214,7 +223,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
       const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent);
       if (!canPlace(points, occupied, page)) return false;
-      const used = new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id));
+      const used = reservedQuestIds(state);
       const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
       let previous = parent?.id;
       const edges: Edge[] = [];
@@ -236,7 +245,8 @@ export const useEditor = create<EditorState>((set, get) => {
         previous = id;
         return node;
       });
-      commit(appendNodes(state, nodes, edges), lang, { selection: { kind: "quest", id: nodes[nodes.length - 1].id } });
+      commit(appendNodes(state, nodes, edges), lang, { selection: { kind: "quest", id: nodes[nodes.length - 1].id },
+        automaticQuestIds: followNewQuests(state, nodes.map(node => node.id)) });
       return true;
     },
     copyNodes() {
@@ -254,7 +264,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!clip || !page) return false;
       const points = pastePoints(clip.nodes, pageQuests(state), page);
       if (!points) return false;
-      const used = new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id));
+      const used = reservedQuestIds(state);
       const ids = new Map(clip.nodes.map((node) => {
         const id = uniqueId("quest", used);
         used.add(id);
@@ -369,6 +379,9 @@ export const useEditor = create<EditorState>((set, get) => {
         skinId: row.skinId,
         skinOverrides: row.skinOverrides ?? {},
         identity: row.identity,
+        automaticQuestIds: row.automaticQuestIds ?? [],
+        frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
+        grantStarterBook: row.grantStarterBook ?? true,
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
         dismissedGuide: row.dismissedGuide,
@@ -517,7 +530,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       if (!page) return;
-      const id = uniqueId("quest", new Set(currentQuests(state.config, state.campaignId).map((quest) => quest.id)));
+      const id = uniqueId("quest", reservedQuestIds(state));
       const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
       const descriptionKey = `${titleKey}_desc`;
       const quest: Quest = {
@@ -541,7 +554,7 @@ export const useEditor = create<EditorState>((set, get) => {
         en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "Complete the task conditions." },
         zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: "完成任务条件。" },
       };
-      commit(config, lang, { selection: { kind: "quest", id } });
+      commit(config, lang, { selection: { kind: "quest", id }, automaticQuestIds: followNewQuests(state, [id]) });
     },
     addDep(fromId, toId) {
       const state = get();
@@ -638,6 +651,23 @@ export const useEditor = create<EditorState>((set, get) => {
       if (value === undefined) delete strings[key];
       else strings[key] = value;
       commit(draft.config, { ...draft.lang, [locale]: strings });
+    },
+    async setQuestTitle(questId, locale, title) {
+      const state = get();
+      const { campaignId, projectId } = state;
+      const quest = currentQuests(state.config, campaignId).find(entry => entry.id === questId);
+      if (!quest) return;
+      state.setLang(locale, quest.titleKey, title);
+      const tracked = `${campaignId}/${questId}`;
+      if (!followsQuestTitle(state, tracked) || (locale === "en_US" && state.lang.zh_CN[quest.titleKey]?.trim())) return;
+      const slug = await questSlug(title);
+      const current = get();
+      if (!slug || current.projectId !== projectId || current.campaignId !== campaignId ||
+          !followsQuestTitle(current, tracked) || current.lang[locale][quest.titleKey] !== title ||
+          (locale === "en_US" && current.lang.zh_CN[quest.titleKey]?.trim())) return;
+      const used = reservedQuestIds(current);
+      used.delete(questId);
+      current.rename("quest", questId, uniqueQuestSlug(slug, used), undefined, true);
     },
     setConditionText(questId, conditionId, input) {
       const state = get();
@@ -744,7 +774,7 @@ export const useEditor = create<EditorState>((set, get) => {
       });
       commit(config, state.lang);
     },
-    rename(kind, id, next, questId) {
+    rename(kind, id, next, questId, automatic = false) {
       if (id === next || !isConfigId(next)) return;
       const state = get();
       if (kind === "page") {
@@ -764,13 +794,20 @@ export const useEditor = create<EditorState>((set, get) => {
         commit(mapQuests(state.config, state.campaignId, entry => entry.id === questId ? { ...entry, conditions } : entry), lang);
       }
       if (kind === "quest") {
-        if (currentQuests(state.config, state.campaignId).some((quest) => quest.id === next)) return;
+        if (reservedQuestIds(state).has(next)) return;
         const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+        const oldPrefix = `tzgq.campaign.${state.campaignId}.${id}`;
+        const newPrefix = `tzgq.campaign.${state.campaignId}.${next}`;
+        const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === id);
+        if (!quest) return;
+        const titleKey = quest.titleKey === oldPrefix ? moveLangKey(lang, quest.titleKey, newPrefix) : quest.titleKey;
+        const descriptionKey = quest.descriptionKey === `${oldPrefix}_desc`
+          ? moveLangKey(lang, quest.descriptionKey, `${newPrefix}_desc`) : quest.descriptionKey;
         const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
           ...campaign,
           quests: campaign.quests.map((quest) => ({
             ...quest,
-            ...(quest.id === id ? { id: next, conditions: quest.conditions.map(entry =>
+            ...(quest.id === id ? { id: next, titleKey, descriptionKey, conditions: quest.conditions.map(entry =>
               rekeyCondition(entry, state.campaignId, id, next, entry.id, lang)) } : {}),
             deps: quest.deps.map((dep) => dep === id ? next : dep),
           })),
@@ -779,16 +816,27 @@ export const useEditor = create<EditorState>((set, get) => {
             pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
           })),
         }));
-        commit(config, lang, { selection: { kind: "quest", id: next } });
+        const selected = state.selection?.kind === "quest" && state.selection.id === id;
+        const tracked = `${state.campaignId}/${id}`;
+        const automaticQuestIds = state.automaticQuestIds.flatMap(key => key !== tracked ? [key] :
+          automatic ? [`${state.campaignId}/${next}`] : []);
+        commit(config, lang, { automaticQuestIds, ...(selected ? { selection: { kind: "quest", id: next } } : {}) });
       }
+    },
+    setGrantStarterBook(value) {
+      set({ grantStarterBook: value });
+      scheduleProject();
     },
     noteIdentity(identity) {
       set({ identity });
       scheduleProject();
     },
     noteExported() {
-      const locked = lockAfterExport(modeOf(get()));
-      set({ progressModeLocked: true, lockedModes: locked.lockedModes, identity: get().identity });
+      const state = get();
+      const locked = lockAfterExport(modeOf(state));
+      const frozen = new Set([...state.frozenQuestIds, ...questKeys(state.config)]);
+      set({ progressModeLocked: true, lockedModes: locked.lockedModes, frozenQuestIds: [...frozen],
+        automaticQuestIds: state.automaticQuestIds.filter(key => !frozen.has(key)) });
       scheduleProject();
     },
     async importMainPack(files) {
@@ -938,6 +986,9 @@ async function persistProject(state: EditorState) {
     skinId: state.skinId,
     skinOverrides: state.skinOverrides,
     identity: state.identity,
+    automaticQuestIds: state.automaticQuestIds,
+    frozenQuestIds: state.frozenQuestIds,
+    grantStarterBook: state.grantStarterBook,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
     dismissedGuide: state.dismissedGuide,
@@ -1098,4 +1149,35 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
   if (page.edges.some(matches) === add) return next;
   const edges = add ? [...page.edges, { from: fromId, to: toId }] : page.edges.filter(edge => !matches(edge));
   return writeEdges(next, campaignId, to.chapterId, to.pageId, edges);
+}
+
+function followNewQuests(state: EditorState, ids: string[]) {
+  return [...new Set([
+    ...state.automaticQuestIds, ...ids.map(id => `${state.campaignId}/${id}`),
+  ])];
+}
+
+function questKeys(config: QuestConfig) {
+  return config.campaigns.flatMap(campaign => campaign.quests.map(quest => `${campaign.id}/${quest.id}`));
+}
+
+function followsQuestTitle(state: EditorState, key: string) {
+  return state.automaticQuestIds.includes(key) && !state.frozenQuestIds.includes(key);
+}
+
+function reservedQuestIds(state: EditorState) {
+  const prefix = `${state.campaignId}/`;
+  return new Set([
+    ...currentQuests(state.config, state.campaignId).map(quest => quest.id),
+    ...state.frozenQuestIds.filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length)),
+  ]);
+}
+
+function moveLangKey(lang: LangPack, from: string, to: string) {
+  for (const locale of ["en_US", "zh_CN"] as const) {
+    if (!Object.hasOwn(lang[locale], from)) continue;
+    lang[locale][to] = lang[locale][from];
+    delete lang[locale][from];
+  }
+  return to;
 }

@@ -1,3 +1,4 @@
+import { alertBadge } from "./alertBadge";
 import type { ItemNames } from "../editor/mainPack";
 import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
@@ -8,7 +9,7 @@ import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
-import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED } from "./contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE } from "./chestUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
@@ -33,6 +34,7 @@ export type PackInput = {
   loadFrame?: (path: string) => Promise<Uint8Array>;
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
+  grantStarterBook?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
 };
@@ -83,6 +85,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     files.set(path, bytes);
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
@@ -181,6 +184,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
+  const alert = resolvePanelTexture("alert").slice("template/".length);
+  put(alert, input.template.get(alert) ?? alertBadge());
   for (const name of ["detail_check_incomplete", "detail_check_ready", "vanilla_torch"]) copyTexture(input, put, `${name}.png`);
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;

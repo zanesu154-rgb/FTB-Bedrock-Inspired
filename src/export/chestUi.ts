@@ -1,3 +1,4 @@
+import { PANEL_TEXTURES } from "../skin/frames";
 import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
@@ -169,7 +170,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
     controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [4, 4], [12, 12], 3) });
     controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 35px", 13]) });
     controls.push({ claim_badge: {
-      ...image("textures/tzgq/start_badge_complete", [-3, 5], [10, 10], 4),
+      ...image(`textures/tzgq/${PANEL_TEXTURES.alert}`, [-3, 5], [10, 10], 4),
       anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
     } });

@@ -18,6 +18,9 @@ export type ProjectRow = {
   progressModeLocked: boolean;
   lockedModes: Record<string, ProgressMode>;
   dismissedGuide: boolean;
+  automaticQuestIds?: string[];
+  frozenQuestIds?: string[];
+  grantStarterBook?: boolean;
   createdAt: number;
   updatedAt: number;
 };

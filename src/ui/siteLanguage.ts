@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "开局赠送任务书": "Give a quest book on first join",
   "显示文字": "Display text",
   "显示文字键": "Display text key",
   "条件 {n} ID": "Condition {n} ID",

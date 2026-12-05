@@ -100,7 +100,8 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
   expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge.texture)
-    .toBe("textures/tzgq/start_badge_complete");
+    .toBe("textures/tzgq/start_badge_alert");
+  expect(files.has("Quests_RP/textures/tzgq/start_badge_alert.png")).toBe(true);
   expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge
     .bindings.map((binding: { source_property_name?: string }) => binding.source_property_name).join(" ")).toContain("|chapter_claimable|");
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;

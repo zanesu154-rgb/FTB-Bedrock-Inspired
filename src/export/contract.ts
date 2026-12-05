@@ -28,7 +28,12 @@ export const CONFIG_DEPS_SNIPPET = "for (const dependency of quest.deps)";
 export const CONFIG_KILL_SNIPPET = "condition.entityId";
 export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 
+export const STARTER_BOOK_SETTING = "grantStarterBook";
+export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
+
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
+  { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },
+  { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe"] },
   {
     file: "Quests_BP/scripts/ui/index.js",
     snippets: [ACTIVE, COMPLETE],

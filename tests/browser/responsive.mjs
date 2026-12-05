@@ -77,6 +77,12 @@ try {
     assert.equal(await mobile.evaluate(() => document.body.style.overflow), "");
 
     await openExport();
+    const starterBook = dialog.getByLabel("开局赠送任务书");
+    await starterBook.uncheck();
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await openExport();
+    assert.equal(await starterBook.isChecked(), false);
+    await starterBook.check();
     await dialog.locator(".modal-body").evaluate((body) => {
       const content = document.createElement("div");
       content.style.height = "1200px";

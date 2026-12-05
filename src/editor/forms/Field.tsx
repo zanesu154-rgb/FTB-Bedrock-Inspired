@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useFieldIssues } from "./FieldIssues";
 import { uiText } from "../../ui/siteLanguage";
 
@@ -17,12 +18,27 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field, debounce }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+  useEffect(() => () => clearTimeout(timer.current), [value]);
   const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
   return (
     <label className="field">{label}
-      <input {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={value} onBlur={(event) => { if (event.target.value !== value) onCommit(event.target.value); }} />
+      <input {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={debounce === undefined ? value : undefined}
+        ref={element => { if (element && document.activeElement !== element) element.value = value; }}
+        onChange={event => {
+          if (debounce === undefined) return;
+          const next = event.currentTarget.value;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => { if (next !== value) commit.current(next); }, debounce);
+        }}
+        onBlur={event => {
+          clearTimeout(timer.current);
+          if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
+        }} />
       {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>
