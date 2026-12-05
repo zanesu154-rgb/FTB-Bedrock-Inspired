@@ -71,3 +71,6 @@ tzgq.ui.chest_page_ready=再次使用任务书打开选中的页面。
 tzgq.ui.claim_all_short=全部领取
 tzgq.ui.detail_goals=任务目标
 tzgq.ui.detail_rewards=任务奖励
+
+tzgq.ui.detail_click_claim=点击领取
+tzgq.ui.detail_click_submit=点击提交

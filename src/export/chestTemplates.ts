@@ -1,0 +1,104 @@
+import type { UiControl } from "./jsonUi";
+
+type Group = Record<string, UiControl>;
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+const namespace = "chest";
+const prefix = "tzgq_tpl_";
+const size = (value: unknown) => JSON.stringify(value).length;
+
+/** Factor compatible detail controls. Instance names and occurrence order are retained. */
+export function factorChestDetails(groups: Group[]): Group {
+  const templates: Group = {};
+  for (const [category, names] of [
+    ["tooltip", /^(?:highlight)$/],
+    ["button", /^(?:press|hint_target)$/],
+    ["condition", /^condition_target_\d+$/],
+    ["reward", /^reward_target_\d+$/],
+    ["confirmation", /^confirmation$/],
+  ] as const) {
+    const candidates = new Map<string, { group: Group; name: string; control: UiControl }[]>();
+    const signature = (value: Json): string => {
+      if (Array.isArray(value)) return value.every(item => item === null || typeof item !== "object")
+        ? "tuple" : "[" + value.map(signature).join(",") + "]";
+      if (value !== null && typeof value === "object") {
+        return JSON.stringify(Object.entries(value).map(([key, field]) => [key, signature(field)]));
+      }
+      return typeof value;
+    };
+    function visit(group: Group) {
+      for (const [name, control] of Object.entries(group)) {
+        control.controls?.forEach(visit);
+        if (!names.test(name)) continue;
+        const key = signature(control as Json);
+        const matches = candidates.get(key) ?? [];
+        matches.push({ group, name, control });
+        candidates.set(key, matches);
+      }
+    }
+    groups.forEach(visit);
+    for (const occurrences of candidates.values()) {
+      if (occurrences.length < 2) continue;
+      const templateName = `${prefix}${category}_${Object.keys(templates).length}`;
+      const argumentsByOccurrence: Record<string, Json>[] = occurrences.map(() => ({}));
+      const variables = new Map<string, string>();
+      function merge(values: Json[]): Json {
+        const first = values[0];
+        const key = JSON.stringify(values);
+        if (values.every(value => JSON.stringify(value) === JSON.stringify(first))) return first;
+        if (Array.isArray(first) && first.some(item => item !== null && typeof item === "object")) {
+          return first.map((_, i) => merge(values.map(value => (value as Json[])[i])));
+        }
+        if (first !== null && !Array.isArray(first) && typeof first === "object") {
+          return Object.fromEntries(Object.keys(first).map(field =>
+            [field, merge(values.map(value => (value as Record<string, Json>)[field]))]));
+        }
+        let variable = variables.get(key);
+        if (!variable) {
+          variable = `$q${Object.keys(templates).length}_${variables.size}`;
+          variables.set(key, variable);
+          values.forEach((value, i) => { argumentsByOccurrence[i][variable!] = value; });
+        }
+        return variable;
+      }
+      const template = merge(occurrences.map(({ control }) => control as Json)) as UiControl;
+      const instances = occurrences.map(({ name }, i) => ({
+        [`${name}@${namespace}.${templateName}`]: argumentsByOccurrence[i],
+      }));
+      if (size({ [templateName]: template }) + size(instances) >= size(occurrences.map(({ name, control }) => ({ [name]: control })))) continue;
+      templates[templateName] = template;
+      occurrences.forEach(({ group, name }, i) => {
+        delete group[name];
+        Object.assign(group, instances[i]);
+      });
+    }
+  }
+  return templates;
+}
+
+/** Resolve the exported templates for diagnostics, tests and the web renderer. */
+export function expandChestTemplates<T extends Record<string, unknown>>(document: T): T {
+  function expand(value: unknown, variables: Record<string, unknown>, stack: string[]): unknown {
+    if (typeof value === "string" && /^\$q\d+_\d+$/.test(value)) {
+      if (!Object.hasOwn(variables, value)) throw Error(`缺少模板变量 ${value}`);
+      return variables[value];
+    }
+    if (Array.isArray(value)) return value.map(item => expand(item, variables, stack));
+    if (!value || typeof value !== "object") return value;
+    const output: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) {
+      const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+)$/);
+      if (!reference) {
+        output[key] = expand(child, variables, stack);
+        continue;
+      }
+      const [, name, template] = reference;
+      if (stack.includes(template)) throw Error(`循环模板引用 ${template}`);
+      if (!Object.hasOwn(document, template)) throw Error(`缺少模板 ${template}`);
+      const args = Object.fromEntries(Object.entries(child as object).map(([arg, item]) => [arg, expand(item, variables, stack)]));
+      output[name] = expand(document[template], { ...variables, ...args }, [...stack, template]);
+    }
+    return output;
+  }
+  const root = Object.fromEntries(Object.entries(document).filter(([key]) => !key.startsWith(prefix)));
+  return expand(root, {}, []) as T;
+}

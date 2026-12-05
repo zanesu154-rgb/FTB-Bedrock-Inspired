@@ -18,7 +18,8 @@ const resourceId = z.string().refine(isResourceId);
 const langKey = z.string().refine(isLangKey);
 const positiveInt = z.number().refine((value) => Number.isSafeInteger(value) && value >= 1);
 
-export const shapes = ["circle", "square", "star", "star_small", "normal", "milestone"] as const;
+export const shapes = ["circle", "square", "diamond"] as const;
+const storedShapes = [...shapes, "star", "star_small", "normal", "milestone"] as const;
 export type Shape = (typeof shapes)[number];
 
 const point = z.object({ x: z.number(), y: z.number() }).strict();
@@ -28,6 +29,7 @@ const edge = z
     from: configId,
     to: configId,
     waypoints: z.array(point).optional(),
+    route: z.enum(["tree", "diagonal", "angled", "orthogonal", "manual"]).optional(),
   })
   .strict();
 
@@ -54,7 +56,8 @@ const quest = z
     titleKey: langKey,
     descriptionKey: langKey,
     icon: z.string(),
-    shape: z.enum(shapes).optional(),
+    shape: z.enum(storedShapes).optional(),
+    frameSize: z.number().int().min(16).max(96).optional(),
     deps: z.array(configId),
     depMode: z.enum(["all", "any"]).optional(),
     conditions: z.array(condition),
@@ -113,8 +116,14 @@ export function parseConfig(input: unknown): QuestConfig {
   return questConfigSchema.parse(input);
 }
 
+export function normalizeShape(shape?: string): Shape {
+  if (shape === "square") return "square";
+  if (shape === "diamond" || shape === "star" || shape === "star_small" || shape === "milestone") return "diamond";
+  return "circle";
+}
+
 export function questShape(quest: Quest): Shape {
-  return quest.shape ?? "normal";
+  return normalizeShape(quest.shape);
 }
 
 export function questDepMode(quest: Quest): "all" | "any" {

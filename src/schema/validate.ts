@@ -1,5 +1,6 @@
-import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
-import { canvasOverflows } from "../editor/canvasFit";
+import type { ItemNames } from "../editor/mainPack";
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
+import { projectBook, canvasOverflows } from "../editor/canvasFit";
 import { QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
@@ -30,6 +31,7 @@ export type SkinView = {
 
 export type ValidateContext = {
   lang: LangPack;
+  itemNames?: ItemNames;
   skin: SkinView;
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
@@ -58,6 +60,14 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     push({ severity: "error", code: "id.duplicate", message: `系列 ID 重复：${id}` });
   }
 
+  const book = projectBook(config.campaigns);
+  // A manually forced zoom can crop a valid project; report that in the simulator.
+  const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
+  if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
+    message: `任务书画布（${book.width}×${book.height}）在最低 GUI 倍率下仍超出可用空间：` +
+      overflows.map(({ width, height, scale, canvas }) =>
+        `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
+  });
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -138,7 +148,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const entry of [...quest.conditions, ...quest.rewards]) {
         const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : undefined;
-        if (target && !entry.textKey && !detailName(target, entry.type)) {
+        if (target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
           push({ severity: "warning", code: "detail.name", message: `任务 ${quest.id} 缺少 ${target} 的名称映射，详情将显示 ID`, loc: qloc });
         }
       }
@@ -183,7 +193,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: qloc });
       } else if (page && !inPageSafeArea(quest, page)) {
-        push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的安全区`, loc: qloc });
+        push({ severity: "error", code: "layout.margin", message: `任务 ${quest.id} 的底框超出页面 ${page.width}×${page.height} 的边界`, loc: qloc });
       }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
@@ -199,12 +209,6 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
-        const overflows = canvasOverflows(page);
-        if (overflows.length) push({ severity: "warning", code: "layout.canvasfit", loc: ploc,
-          message: `页面 ${page.id}（${page.width}×${page.height}）超出画布：` +
-            overflows.map(({ width, height, scale, canvas }) =>
-              `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
-        });
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {
@@ -221,7 +225,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           push({ severity: "warning", code: "budget.edges", message: `页面 ${page.id} 有 ${edges.length} 条边，超过 ${EDGE_BUDGET}，建议拆页`, loc: ploc });
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
-        if (campaign.chapters.length + onPage.length + chrome + edges.length > BUTTON_WARN) {
+        const actionSlots = campaign.chapters.length + onPage.length + chrome;
+        const slotCount = 1 + actionSlots + edges.length + (campaign.quests.length ? DETAIL_SLOTS : 0);
+        if (slotCount > 500) {
+          push({ severity: "error", code: "budget.slots", message: `页面 ${page.id} 需要 ${slotCount} 个容器槽，超过 500 个槽位上限`, loc: ploc });
+        }
+        if (actionSlots > BUTTON_WARN) {
           push({ severity: "warning", code: "budget.buttons", message: `页面 ${page.id} 的表单按钮较多，需在目标客户端确认上限`, loc: ploc });
         }
         const seen = new Set<string>();

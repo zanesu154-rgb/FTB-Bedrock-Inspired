@@ -90,7 +90,7 @@ export function prototypeSkin(extraIcons: Iterable<string> = []) {
 /** The pack uses the engine texture ID. The editor can supply local artwork for IDs
  *  that Minecraft resolves from its own resource packs. */
 export function resolveForeground(icon: string, uploaded: boolean) {
-  const texture = uploaded ? `textures/tzgq/${icon}_${ACTIVE}` : foregroundTexture(icon);
+  const texture = !uploaded && icon === "minecraft:torch" ? "textures/tzgq/vanilla_torch" : uploaded ? `textures/tzgq/${icon}_${ACTIVE}` : foregroundTexture(icon);
   return {
     texture,
     local: texture.startsWith("textures/tzgq/") && !uploaded

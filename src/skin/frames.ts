@@ -1,22 +1,17 @@
 import { FRAME_PREFIX, type QuestState } from "../export/contract";
-import { shapes, type Shape } from "../schema/quest";
+import { normalizeShape } from "../schema/quest";
 
 export type SkinId = "prototype" | "adrift";
 
-export function visualFrameShape(skin: SkinId, shape: Shape): Shape {
-  if (skin === "adrift" && shape === "normal") return "circle";
-  if (skin === "adrift" && shape === "milestone") return "star";
-  return shape;
+export function visualFrameShape(_skin: SkinId, shape: string) {
+  return normalizeShape(shape);
 }
 
-export function resolveFrame(skin: SkinId, shape: Shape, state: QuestState): string | undefined {
-  if (!shapes.includes(shape)) return undefined;
+export function resolveFrame(skin: SkinId, shape: string, state: QuestState): string {
   const frame = visualFrameShape(skin, shape);
-  const phase = state === "claimable" ? "active" : state;
-  if (frame === "normal" || frame === "milestone") {
-    return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_${phase}.png`;
-  }
-  // Both skins use the stock frames for the four standard shapes.
+  if (frame === "diamond" || state === "claimable") return `${TEMPLATE_TEXTURES}${FRAME_PREFIX}${frame}_${state}.png`;
+  const phase = state;
+  // Both skins use the stock frames for the circle and square frames.
   const fileState = phase === "active" ? "uncomplete" : phase;
   return `skin/quests/background_${fileState}_${frame}.png`;
 }
@@ -44,4 +39,8 @@ export function resolveStateIcon(icon: string, state: QuestState) {
 
 export function resolveChapterBackground() {
   return "skin/quests/chapter_view_background.png";
+}
+
+export function resolveNodeHover(skin: SkinId, shape: string) {
+  return `${TEMPLATE_TEXTURES}start_hover_${visualFrameShape(skin, shape)}.png`;
 }

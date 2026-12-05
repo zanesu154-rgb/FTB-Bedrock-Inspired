@@ -1,16 +1,28 @@
+import { GraphCanvas } from "./GraphCanvas";
+import { CHEST_ROOT_SIZE, pageUi } from "../export/chestUi";
+import { pagePlacement } from "../export/layout";
+import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
+import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
+import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start_sidebar.json";
+import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
+import english from "../../public/template/Quests_RP/texts/en_US.lang?raw";
+import chinese from "../../public/template/Quests_RP/texts/zh_CN.lang?raw";
+import { uiText } from "../ui/siteLanguage";
+import { publicUrl } from "../publicUrl";
+import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { canvasSize, GUI_SCALES, SCREEN_PRESETS } from "./canvasFit";
+import { GUI_SCALES, SCREEN_PRESETS, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
-import { computeGuiLayout, type GuiScale } from "./guiLayout";
+import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { edgeVisual, nodeVisual } from "./preview";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
-import { detailMarker } from "../export/detailUi";
+import { DETAIL_PROGRESS_START, detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
 import { FRAME_PREFIX, LOCKED } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
-import { skinView, VANILLA_ICONS } from "../skin/vanilla-icons";
-import { packageIconUrl } from "../skin/itemArt";
+import { skinView } from "../skin/vanilla-icons";
+import { vanillaTextureUrl } from "../skin/itemArt";
 import { parseLang, type LangPack } from "../schema/lang";
 import { useEditor } from "../store/editorStore";
 import { newIdentity } from "../store/progressMode";
@@ -18,29 +30,128 @@ import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
-type Artifact = Awaited<ReturnType<typeof buildPackFiles>> & {
+type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   controls: Record<string, UiControl | string | undefined>;
   textures: Map<string, Texture>;
   language: LangPack;
 };
 type Slot = { index: number; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
-const vanillaByTexture = new Map(Object.entries(VANILLA_ICONS).map(([id, texture]) => [texture, id]));
+const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
+const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
+  const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
+  return [`textures/tzgq/${PANEL_TEXTURES[part]}`, {
+    url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,
+  }];
+}));
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
-export function PackagePreview({ reference }: { reference: string | null }) {
+type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
+  "config" | "lang" | "itemNames" | "skinId" | "iconUrls" | "projectId" | "readUploads">;
+
+type PreviewEntry = {
+  inputs: PreviewInputs;
+  pending: Promise<void>;
+  artifact?: Artifact;
+  urls: string[];
+};
+
+// Limit the cache to the last generated pack, including any generation still in flight.
+let lastPreview: PreviewEntry | undefined;
+
+function findPreview(inputs: PreviewInputs) {
+  const cached = lastPreview?.inputs;
+  if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
+      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.skinId === inputs.skinId && cached.iconUrls === inputs.iconUrls &&
+      cached.readUploads === inputs.readUploads) return lastPreview;
+}
+
+function cachedPreview(inputs: PreviewInputs): PreviewEntry {
+  const match = findPreview(inputs);
+  if (match) return match;
+  const previous = lastPreview;
+  if (previous) {
+    const release = () => previous.urls.forEach(URL.revokeObjectURL);
+    void previous.pending.then(release, release);
+  }
+  const urls: string[] = [];
+  const entry: PreviewEntry = {
+    inputs, urls,
+    pending: generatePreview(inputs, urls).then(artifact => {
+      entry.artifact = artifact;
+    }, error => {
+      urls.forEach(URL.revokeObjectURL);
+      urls.length = 0;
+      if (lastPreview === entry) lastPreview = undefined;
+      throw error;
+    }),
+  };
+  lastPreview = entry;
+  return entry;
+}
+
+async function generatePreview({ config, lang, itemNames, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+  previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
+  const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
+  const result = await buildPackFiles({
+    config, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
+    template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
+  }, true);
+  const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
+  const root = chest.tzgq_quest_book.controls![0].tzgq_data;
+  const entries = root.controls ?? [];
+  const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
+  const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
+    .filter(([name]) => name.startsWith("tzgq_page_"))
+    .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
+      ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
+    ] }]));
+  const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
+    url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
+    metadata: { nineslice_size: 4, base_size: [16, 16] },
+  }]]);
+  for (const [path, bytes] of result.files) {
+    if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
+    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    urls.push(url);
+    textures.set(path.slice("Quests_RP/".length, -4), {
+      url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
+    });
+  }
+  const languageFor = (locale: keyof LangPack) => parseLang(
+    new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
+  );
+  return { built: result.built, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+}
+
+export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom }: {
+  reference: string | null; referenceControls: ReactNode; simulation: Simulation;
+  setSimulation: (value: Simulation) => void; zoom: "fit" | "100" | "200";
+}) {
   const state = useEditor();
   const viewport = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
-  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const [ready, setReady] = useState(() => {
+    const cached = findPreview(state);
+    return cached?.artifact ? cached : undefined;
+  });
+  const artifact = ready === findPreview(state) ? ready?.artifact : undefined;
   const [error, setError] = useState("");
-  const [resolution, setResolution] = useState({ width: 1920, height: 1080 });
-  const [preset, setPreset] = useState("1920x1080");
-  const [guiScale, setGuiScale] = useState<GuiScale>("auto");
+  const { resolution, guiScale } = simulation;
+  const defaultPreset = SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
+    ? `${resolution.width}x${resolution.height}` : "custom";
+  const [preset, setPreset] = useState(defaultPreset);
+  const setResolution = (value: Simulation["resolution"]) => setSimulation({ ...simulation, resolution: value });
+  const setGuiScale = (value: GuiScale) => setSimulation({ ...simulation, guiScale: value });
   const [inspect, setInspect] = useState(false);
+  const editing = state.display === "graph";
+  const [closed, setClosed] = useState(false);
+  useEffect(() => { if (editing) setClosed(false); }, [editing]);
+  const loadPack = !editing || inspect;
+  const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
-  const { config, lang, skinId, iconUrls, readUploads, projectId } = state;
+  const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
   const screen = overlay?.enabled ? { width: overlay.width, height: overlay.height } : resolution;
@@ -55,61 +166,43 @@ export function PackagePreview({ reference }: { reference: string | null }) {
   }, []);
 
   useEffect(() => {
+    if (!loadPack) return;
+    const entry = cachedPreview({ config, lang, itemNames, skinId, iconUrls, projectId, readUploads });
     let canceled = false;
-    const urls: string[] = [];
-    setArtifact(null);
     setError("");
-    async function generate() {
-      try {
-        previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-        const [template, uploads] = await Promise.all([previewTemplate, readUploads()]);
-        const result = await buildPackFiles({
-          config, lang, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-          template, uploads, loadFrame: fetchAsset, confirmOverLimit: true,
-        }, true);
-        if (canceled) return;
-        const chest = readJson<Record<string, UiControl>>(result.files, UI_FILE)!;
-        const root = chest.tzgq_quest_book.controls![0].tzgq_data;
-        const entries = root.controls ?? [];
-        const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
-        const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
-          .filter(([name]) => name.startsWith("tzgq_page_"))
-          .map(([name, page]) => [name, { ...root, controls: [...shared, ...(page.controls ?? []),
-            ...entries.filter(group => Object.keys(group)[0].startsWith(`tzgq_detail_${name.slice("tzgq_page_".length)}-`)),
-          ] }]));
-        const textures = new Map<string, Texture>();
-        for (const [path, bytes] of result.files) {
-          if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
-          const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
-          urls.push(url);
-          textures.set(path.slice("Quests_RP/".length, -4), {
-            url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
-          });
-        }
-        const languageFor = (locale: keyof LangPack) => parseLang(
-          new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
-        );
-        setArtifact({ ...result, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } });
-      } catch (failure) {
-        if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
-      }
-    }
-    void generate();
-    return () => { canceled = true; urls.forEach(URL.revokeObjectURL); };
-  }, [config, lang, skinId, iconUrls, projectId, readUploads]);
+    void entry.pending.then(() => {
+      if (!canceled) setReady(entry);
+    }, failure => {
+      if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
+    });
+    return () => { canceled = true; };
+  }, [config, lang, itemNames, skinId, iconUrls, projectId, readUploads, loadPack]);
 
-  const page = artifact?.built.pages.find((entry) =>
-    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
-  const activeDetail = detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
+  const authored = chapter?.pages.find(({ id }) => id === state.pageId);
+  const book = projectBook(config.campaigns);
+  const liveShell = editing || !artifact;
+  const editPage = liveShell && campaign && chapter && authored ? {
+    ...pagePlacement(campaign.chapters, chapter, authored, []),
+    layoutId: "editor", token: "", pageId: authored.id, width: authored.width, height: authored.height,
+    campaignId: campaign.id, campaignTitleKey: campaign.titleKey, chapterId: chapter.id, chapterTitleKey: chapter.titleKey,
+    chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
+    details: undefined, detailStart: undefined,
+  } : undefined;
+  const page = editPage ?? artifact?.built.pages.find((entry) =>
+    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
+  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.pageId === state.pageId && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
-  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || "正在生成包内预览…"}</p>;
+  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
-  if (artifact && page && campaign && chapter) {
-    const control = artifact.controls[`tzgq_page_${page.layoutId}`];
-    const text = (key: string) => artifact.language[state.locale][key] ?? artifact.language.en_US[key] ?? key;
+  if (page && campaign && chapter && (liveShell || artifact)) {
+    const control = liveShell ? {
+      size: CHEST_ROOT_SIZE, controls: [{ editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book) }],
+    } : artifact?.controls[`tzgq_page_${page.layoutId}`];
+    const text = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
+      artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
@@ -119,7 +212,11 @@ export function PackagePreview({ reference }: { reference: string | null }) {
           texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${nodeVisual(state.preview, quest.deps)}` };
       }
       if (action.kind === "chapter" && chapter) {
-        return { index, label: text(chapter.titleKey), icon: chapter.icon };
+        const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
+          nodeVisual(editing ? "derived" : state.preview, quest.deps) === "claimable");
+        return { index, label: text(chapter.titleKey), icon: chapter.icon,
+          data: claimable ? "|chapter_claimable|" : undefined };
+
       }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
     });
@@ -147,8 +244,10 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       quest.conditions.forEach((entry, i) => {
         const count = "count" in entry ? entry.count : 1;
         const complete = status === "claimable" || status === "complete";
-        addData(d + 5 + i, `${complete ? count : 0}/${count}${complete ? "|done|" : ""}`);
-        if (status === "active" && (entry.type === "checkmark" || entry.type === "collect" && entry.consume)) {
+        const ready = status === "active" && entry.type === "checkmark";
+        addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
+        addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
+        if (ready) {
           addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
         }
       });
@@ -158,8 +257,8 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         if (status === "claimable") addData(d + 23 + i, "|enabled|", text("tzgq.ui.claim"));
       });
     }
-    detailToggle = <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
-      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>详情预览</button>;
+    detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
+      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
       if (detailEntry) {
         if (slot.index + 1 === d) setDetail(null);
@@ -176,17 +275,18 @@ export function PackagePreview({ reference }: { reference: string | null }) {
       } else if (action.kind === "prev" || action.kind === "next") {
         const index = chapter.pages.findIndex(({ id }) => id === state.pageId) + (action.kind === "prev" ? -1 : 1);
         if (chapter.pages[index]) state.openPage(campaign.id, chapter.id, chapter.pages[index].id);
-      } else if (action.kind === "close") state.setDisplay("graph");
+      } else if (action.kind === "close" && !editing) {
+        setDetail(null);
+        setClosed(true);
+      }
       else if (action.kind === "back" || action.kind === "list") state.setDisplay("list");
     };
     if (isControl(control)) {
-      const required = { width: (page.width + 15) / .75 + 16, height: page.height + 73 };
-      const gui = computeGuiLayout(screen, scale, required);
-      const canvas = canvasSize(gui.screen);
+      const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount);
+      const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
-      const displayScale = Math.min(space.width / screen.width, space.height / screen.height, 1);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
-        {(page.width > canvas.width || page.height > canvas.height) && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
+        {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
       if (displayScale > 0) content = <div className="package-scaled" style={{
         width: screen.width * displayScale, height: screen.height * displayScale,
@@ -201,7 +301,12 @@ export function PackagePreview({ reference }: { reference: string | null }) {
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              artifact, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, rootData, detailOpen: !!detailEntry,
+              editor: editing ? <>
+                <GraphCanvas />
+                {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
+                  <div className="canvas-empty">{uiText("还没有任务，双击画布添加")}</div>}
+              </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</div> : undefined,
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -211,11 +316,18 @@ export function PackagePreview({ reference }: { reference: string | null }) {
     }
   }
   return <div className="package-preview">
-    <div className="preview-boundaries simulation-controls">
-      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />显示控件边界</label>
+    <details className="proof-tools" open={proofOpen} onToggle={event => {
+      const open = event.currentTarget.open;
+      setProofOpen(open);
+      localStorage.setItem("tzgq.proofOpen", String(open));
+    }}>
+      <summary>{uiText("校对工具")}</summary>
+      <div className="preview-boundaries simulation-controls">
+      {referenceControls}
+      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("显示控件边界")}</label>
       {detailToggle}
-      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>素材检视</button>
-      <label>屏幕模拟 <select value={preset} onChange={(event) => {
+      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("素材检视")}</button>
+      <label>{uiText("屏幕模拟")} <select value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
         if (value !== "custom") {
@@ -224,28 +336,28 @@ export function PackagePreview({ reference }: { reference: string | null }) {
         }
       }}>
         {SCREEN_PRESETS.map(({ width, height }) => <option key={width} value={`${width}x${height}`}>{width}×{height}</option>)}
-        <option value="custom">自定义</option>
+        <option value="custom">{uiText("自定义")}</option>
       </select></label>
       {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
-        aria-label={axis === "width" ? "屏幕宽度" : "屏幕高度"} value={resolution[axis]} onChange={(event) => {
+        aria-label={axis === "width" ? uiText("屏幕宽度") : uiText("屏幕高度")} value={resolution[axis]} onChange={(event) => {
           const value = event.target.valueAsNumber;
           if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
         }} />)}
-      <label>GUI 缩放 <select value={guiScale} onChange={(event) => {
+      <label>{uiText("GUI 缩放")} <select value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
-        <option value="auto">自动</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
+        <option value="auto">{uiText("自动")}</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
       </select></label>
       {overlay && <label><input type="checkbox" checked={overlay.enabled}
-        onChange={event => comparison.update({ enabled: event.target.checked })} />叠图对比</label>}
+        onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("叠图对比")}</label>}
       {overlay?.enabled && <>
-        <label>游戏截图<input type="file" accept="image/png,image/jpeg,image/webp"
+        <label>{uiText("游戏截图")}<input type="file" accept="image/png,image/jpeg,image/webp"
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) comparison.update({ screenshot: file });
           }} /></label>
-        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>清除截图</button>}
-        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? "截图宽度" : "截图高度"}
+        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>{uiText("清除截图")}</button>}
+        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? uiText("截图宽度") : uiText("截图高度")}
           <input type="number" min={1} max={16384} key={overlay.projectId} defaultValue={overlay[axis]}
             onBlur={event => {
               const value = event.target.valueAsNumber;
@@ -253,31 +365,35 @@ export function PackagePreview({ reference }: { reference: string | null }) {
               else event.target.value = String(overlay[axis]);
             }} />
         </label>)}
-        <label>截图 GUI 缩放 <select value={overlay.scale} onChange={event => comparison.update({
+        <label>{uiText("截图 GUI 缩放")} <select value={overlay.scale} onChange={event => comparison.update({
           scale: Number(event.target.value) as typeof overlay.scale,
         })}>{GUI_SCALES.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>叠图透明度 <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
+        <label>{uiText("叠图透明度")} <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
           onChange={event => comparison.update({ opacity: event.target.valueAsNumber })} /></label>
         <label><input type="checkbox" checked={overlay.difference}
-          onChange={event => comparison.update({ difference: event.target.checked })} />差异高亮</label>
+          onChange={event => comparison.update({ difference: event.target.checked })} />{uiText("差异高亮")}</label>
       </>}
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
-    </div>
-    <div ref={viewport} className="package-viewport" hidden={inspect}>{content}</div>
+      </div>
+    </details>
+    <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
+      <button className="ghost" onClick={() => setClosed(false)}>{uiText("重新打开任务书")}</button>
+    </div> : content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
         <h3>{name}</h3>
-        <div><img src={texture.url} alt="原图" loading="lazy" /><span>{texture.pixels.join("×")}</span>
+        <div><img src={texture.url} alt={uiText("原图")} loading="lazy" /><span>{texture.pixels.join("×")}</span>
           {texture.metadata && <UiTexture texture={texture} width={120} height={64} />}</div>
         {texture.metadata && <code>{JSON.stringify(texture.metadata)}</code>}
-      </section>) : <p>{error || "正在读取包内素材…"}</p>}
+      </section>) : <p>{error || uiText("正在读取包内素材…")}</p>}
     </div>}
   </div>;
 }
 
 type Scene = {
-  artifact: Artifact;
+  textures: Map<string, Texture>;
+  editor?: ReactNode;
   slots: Slot[];
   rootData: string;
   detailOpen: boolean;
@@ -288,7 +404,8 @@ type Scene = {
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
   const children = control.controls?.flatMap((group) => Object.entries(group)) ?? [];
-  const caption = children.find(([name]) => name === "caption")?.[1].text;
+  const caption = children.find(([name]) => name === "caption")?.[1].text ??
+    (children.some(([name]) => name === "close_icon") ? "tzgq.ui.close" : undefined);
   return children.map(([name, value]) => drawControl(name, value, parent, scene, slot, caption));
 }
 
@@ -302,7 +419,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
   const rect = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
-    const texture = control.texture ? scene.artifact.textures.get(control.texture) : undefined;
+    const texture = control.texture ? scene.textures.get(control.texture) : undefined;
     const size = texture?.metadata?.base_size ?? texture?.pixels;
     return size ? { width: size[0], height: size[1] } : undefined;
   })());
@@ -319,34 +436,57 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         expression.startsWith("(not") ? token && !data.includes(token) : exact && exact !== data) return null;
   }
   const action = slot && scene.page.actions[slot.index];
-  if (control.type === "button" && slot) {
+  if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     const highlight = control.controls?.[0].highlight;
-    const hover = highlight?.texture && scene.artifact.textures.get(highlight.texture);
+    const hover = highlight?.texture && scene.textures.get(highlight.texture);
+    const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
+    const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
+    const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
+    const above = Number(highlight?.offset?.[1]) < 0;
+    const hoverPanel = highlight?.type === "panel" && rows.length ? (
+      <div className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
+        style={{
+          left: Number(highlight.offset?.[0] ?? 10), top: Number(highlight.offset?.[1] ?? 24),
+          transform: above ? "translate(-50%, -100%)" : "translateX(-50%)",
+          borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
+        }}>
+        {rows.map(([key, row]) => {
+          const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
+          const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
+            ? data
+            : row.text ? scene.text(row.text) : undefined;
+          return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>{value}</div> : null;
+        })}
+      </div>
+    ) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption ? scene.text(caption) : slot.label} onClick={() => scene.act(slot)}>
-      {hover && <span className="json-ui-button-hover"><UiTexture texture={hover} width={rect.width} height={rect.height} /></span>}
+      style={buttonStyle} disabled={action?.kind === "claim_all" || scene.detailOpen && !!action} aria-label={caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      {(hover || hoverPanel) && <span className="json-ui-button-hover">
+        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
+      </span>}
     </button>;
   }
   const extra = actionIndex !== undefined && action?.kind === "quest" ? " package-node" :
     actionIndex !== undefined && action?.kind === "chapter" ? " package-chapter" : "";
   const textureBinding = control.bindings?.some(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
-  const texture = textureKey && scene.artifact.textures.get(textureKey);
-  const vanillaId = textureKey && (slot?.icon ?? vanillaByTexture.get(textureKey));
-  const fallback = !texture && vanillaId && (textureKey?.startsWith("textures/items/") || textureKey?.startsWith("textures/blocks/"))
-    ? packageIconUrl(vanillaId) : undefined;
+  const texture = textureKey && scene.textures.get(textureKey);
+  const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   return <div key={name} className={className + extra} data-ui-control={name} data-texture={textureKey}
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" ? "center" : undefined,
-      overflow: control.clips_children ? "hidden" : undefined }}>
+      overflow: control.clips_children ? "hidden" : undefined,
+      backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
-    {control.type === "label" && <span title={label} style={name === "description" ? { whiteSpace: "normal" } : undefined}>{label}</span>}
-    {drawChildren(control, rect, scene, slot)}
+    {control.type === "label" && <span title={label} style={(name === "description" || name === "name") ? { whiteSpace: "normal", overflowWrap: "anywhere" } : undefined}>{label}</span>}
+    {name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
+
   </div>;
 }
 

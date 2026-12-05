@@ -1,3 +1,6 @@
+import { factorChestDetails } from "../../src/export/chestTemplates";
+import { questDetailUi, tooltipBounds } from "../../src/export/detailUi";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { selfCheck } from "../../src/export/selfCheck";
@@ -27,7 +30,9 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(files.has("Quests_RP/models/entity/quest_book_view.geo.json")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq_entity/quest_book_view.png")).toBe(true);
   const path = "Quests_RP/ui/chest_screen.json";
-  const ui = JSON.parse(new TextDecoder().decode(files.get(path)));
+  const rawUi = JSON.parse(new TextDecoder().decode(files.get(path)));
+  expect(Object.keys(rawUi).some(key => key.startsWith("tzgq_tpl_tooltip_"))).toBe(true);
+  const ui = expandChestTemplates(rawUi);
   const route = built.pages.find(page => page.pageId === "route")!;
   const pageKey = `tzgq_page_${route.layoutId}`;
   const container = ui.tzgq_quest_book.controls[0].tzgq_data;
@@ -37,10 +42,17 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const routes = ui.small_chest_screen.modifications[0].value;
   expect(routes).toHaveLength(1);
   expect(routes[0].requires).toMatch(/^\(\$new_container_title = '(?:§[0-9a-fr])+'\)$/);
-  expect(controls.shell.size).toEqual(["75%", "100%"]);
-  expect(controls.sidebar.size).toEqual(["25% + 8px", "100%"]);
-  expect(controls.canvas_shade).toMatchObject({ alpha: 0.8, texture: "textures/tzgq/chest_panel_shade" });
-  expect(controls.sidebar_shade.alpha).toBe(controls.canvas_shade.alpha);
+  const surfaces = Object.assign({}, ...page.controls);
+  expect(page).toMatchObject({ size: [623, 332], anchor_from: "center", anchor_to: "center" });
+  expect(surfaces.shell.size).toEqual(["100% - 96px", 332]);
+  expect(surfaces.sidebar.size).toEqual([104, "100%"]);
+  expect(surfaces.sidebar_shade.alpha).toBe(0.8);
+  const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
+  const { page_layer: layer, canvas_shade: shade } = Object.assign({}, ...graph.controls);
+  expect(layer.size).toEqual([route.width, route.height]);
+  expect(shade).toMatchObject({
+    alpha: 0.8, size: ["100%", "100%"], texture: "textures/tzgq/chest_panel_shade",
+  });
   expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
   expect(page.collection_index).toBe(0);
   expect(page.bindings.find((binding: { target_property_name: string }) => binding.target_property_name === "#visible").source_property_name).toContain(`page:${route.layoutId}`);
@@ -48,6 +60,16 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(uiStats.total).toBe(files.get(path)!.length);
   expect(uiStats.graph + uiStats.shared + uiStats.detail).toBe(uiStats.total);
   expect(uiStats.detail).toBeGreaterThan(0);
+  expect(Object.values(uiStats.components).reduce((sum, value) => sum + value, 0)).toBe(uiStats.total);
+  const definitions = built.pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!),
+  })));
+  const instances = structuredClone(definitions);
+  const templates = factorChestDetails(instances);
+  const document = { ...templates, instances };
+  expect(expandChestTemplates(document).instances).toEqual(definitions);
+  expect(JSON.stringify(document).length).toBeLessThan(JSON.stringify(definitions).length);
+  expect(() => expandChestTemplates({ root: { "x@chest.tzgq_tpl_missing": {} } })).toThrow(/缺少模板/);
   const detailKey = `tzgq_detail_${route.details![0].id}`;
   expect(controls[detailKey].collection_index).toBe(0);
   const body = controls[detailKey].controls.find((group: Record<string, unknown>) => group.body).body;
@@ -57,8 +79,16 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   expect(selfCheck(files, []).join("\n")).toMatch(/详情槽 500 无效/);
   detailPress.collection_index = route.detailStart! + 1;
+  expect(body.controls.find((group: Record<string, unknown>) => group.close).close.controls
+    .find((group: Record<string, unknown>) => group.close_icon).close_icon.texture).toBe("textures/tzgq/start_close");
+  expect(body.controls.find((group: Record<string, unknown>) => group.description).description.offset[1])
+    .toBeGreaterThan(body.controls.find((group: Record<string, unknown>) => group.goals).goals.offset[1]);
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0;
+  expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge.texture)
+    .toBe("textures/tzgq/start_badge_complete");
+  expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge
+    .bindings.map((binding: { source_property_name?: string }) => binding.source_property_name).join(" ")).toContain("|chapter_claimable|");
   first.controls.find((group: Record<string, unknown>) => group.press).press.collection_index = 2;
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   const required = [...files.keys()].filter(name => name.startsWith("Quests_RP/textures/tzgq/") && name.endsWith(".png"))
@@ -75,4 +105,15 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   entity["minecraft:entity"].description.is_summonable = false;
   files.set(entityPath, new TextEncoder().encode(JSON.stringify(entity)));
   expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);
+});
+
+it("sizes bilingual tooltips and flips them inside the panel", () => {
+  const short = tooltipBounds(85, 65, ["Reward", "奖励"]);
+  const long = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
+  expect(long.width).toBeGreaterThan(short.width);
+  expect(long.height).toBeGreaterThan(short.height);
+  expect(long.center).toBeLessThan(10);
+  expect(long.above).toBe(true);
+  expect(325 + long.center + long.width / 2).toBeLessThanOrEqual(346);
+  expect(174 - long.height - 4).toBeGreaterThanOrEqual(4);
 });

@@ -13,6 +13,15 @@ describe("page budget", () => {
     expect(validate(config, withLang(config)).some((issue) => issue.code === "budget.nodes" && issue.severity === "error")).toBe(false);
   });
 
+  it("checks the 500-slot hard cap including the shared detail reserve", () => {
+    const inspect = (count: number) => {
+      const config = wide(count);
+      return validate(config, withLang(config)).find(issue => issue.code === "budget.slots");
+    };
+    expect(inspect(457)).toBeUndefined();
+    expect(inspect(458)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
+  });
+
   it("refuses to pack an over-limit page until the user confirms", async () => {
     const config = wide(NODE_BUDGET + 1);
     const issues = validate(config, withLang(config));

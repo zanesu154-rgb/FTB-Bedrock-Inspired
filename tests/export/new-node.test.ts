@@ -12,8 +12,7 @@ describe("export a node added from the canvas", () => {
   it.each([
     ["circle", "prototype"],
     ["square", "adrift"],
-    ["star", "adrift"],
-    ["star_small", "adrift"],
+    ["diamond", "adrift"],
   ] as const)("exports %s with the %s skin", async (shape, skinId) => {
     const config = loadSampleConfig();
     const { lang } = context();
@@ -42,8 +41,8 @@ describe("export a node added from the canvas", () => {
     const prefix = `Quests_RP/textures/tzgq/start_frame_${shape}_`;
     for (const state of QUEST_STATES) expect(zip.file(`${prefix}${state}.png`)).not.toBeNull();
     const active = await zip.file(`${prefix}active.png`)!.async("uint8array");
-    expect(await zip.file(`${prefix}claimable.png`)!.async("uint8array")).toEqual(active);
-    for (const unused of ["circle", "square", "star", "star_small"].filter((value) => value !== shape && value !== "circle")) {
+    expect(await zip.file(`${prefix}claimable.png`)!.async("uint8array")).not.toEqual(active);
+    for (const unused of ["circle", "square", "diamond", "star", "star_small"].filter((value) => value !== shape && value !== "circle")) {
       expect(zip.file(`Quests_RP/textures/tzgq/start_frame_${unused}_locked.png`)).toBeNull();
     }
     if (shape === "circle") expect((await buildPack(input)).bytes).toEqual(pack.bytes);

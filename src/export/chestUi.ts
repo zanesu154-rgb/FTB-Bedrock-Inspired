@@ -1,3 +1,6 @@
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, pageInset, projectBook } from "../editor/canvasFit";
+import { factorChestDetails } from "./chestTemplates";
+import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { hasTag, questDetailUi } from "./detailUi";
@@ -25,22 +28,27 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
   from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
 }));
 
+export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "100% - 16px"];
 export const CHEST_TITLE = "§r§0§f§d§r";
 const percent = (value: number) => `${Number(value.toFixed(6))}%`;
 
-function viewportSurfaces(): Record<string, UiControl>[] {
+function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   const shade = "textures/tzgq/chest_panel_shade";
+  const sidebar = BOOK_SIDEBAR_WIDTH;
   return [
-    { sidebar_shade: { ...image(shade, [8, 23], ["25%", "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
-    { canvas_shade: { ...image(shade, ["25% + 7px", 23], ["75% - 15px", "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
-    { sidebar: image("textures/tzgq/start_sidebar", [0, 0], ["25% + 8px", "100%"], 1) },
-    { shell: image("textures/tzgq/start_shell", ["25%", 0], ["75%", "100%"], 1) },
-    { chapters: { ...label("tzgq.ui.chapters", [8, 5], ["25% - 8px", 14], true), color: [0.137, 0.137, 0.137] } },
+    { sidebar_shade: { ...image(shade, [8, 23], [sidebar, "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
+    { sidebar: image("textures/tzgq/start_sidebar", [0, 0], [sidebar + 8, "100%"], 1) },
+    { shell: image("textures/tzgq/start_shell", [sidebar, 0], [`100% - ${sidebar}px`, pageHeight + BOOK_EXTRA_HEIGHT], 1) },
+    { chapters: { ...label("tzgq.ui.chapters", [8, 5], [sidebar - 8, 14], true), color: [0.137, 0.137, 0.137] } },
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>) {
-  return {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>) {
+  const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language),
+  })));
+  const templates = factorChestDetails(details);
+  return { ...templates,
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
@@ -58,33 +66,36 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
       controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: ["100% - 16px", "100% - 16px"],
+        type: "collection_panel", collection_name: COLLECTION, size: CHEST_ROOT_SIZE,
         controls: [
-          ...viewportSurfaces(),
-          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons) })),
-          ...pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-            [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!),
-          }))),
+          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book) })),
+          ...details,
         ],
       } }],
     },
   };
 }
 
-function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl {
+export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
+  const frame = bookSize(book, book.chapterCount);
+  const inset = pageInset(book, page);
+  const sidebarWidth = BOOK_SIDEBAR_WIDTH;
+  const canvasX = sidebarWidth + 7;
   return {
-    ...box([0, 0], ["100%", "100%"], 2),
+    ...box([0, 0], [frame.width, frame.height], 2),
+    anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION,
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag("|detail:")})`, "#enabled")],
     controls: [
-      { title: { ...label(page.chapterTitleKey, ["25% + 7px", 5], ["75% - 29px", 14], true), color: [0.137, 0.137, 0.137] } },
+      ...viewportSurfaces(book.height),
+      { title: { ...label(page.chapterTitleKey, [canvasX, 5], [book.width - 14, 14], true), color: [0.137, 0.137, 0.137] } },
       { sidebar_content: {
-        ...box([8, CANVAS_Y], ["25% - 9px", "100% - 31px"]), type: "panel", clips_children: true,
+        ...box([8, CANVAS_Y], [sidebarWidth - 9, "100% - 31px"]), type: "panel", clips_children: true,
         controls: [
           { campaign: label(page.campaignTitleKey, [3, 4], ["100% - 6px", 18]) },
           ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
@@ -92,15 +103,16 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { graph: {
-        ...box(["25% + 7px", CANVAS_Y], ["75% - 15px", "100% - 57px"], 2),
+        ...box([canvasX, CANVAS_Y], [book.width, book.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
+          { canvas_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.8, keep_ratio: false } },
           { page_layer: {
-            ...box([0, 0], [page.width, page.height]),
+            ...box([inset.x, inset.y], [page.width, page.height], 1),
             type: "collection_panel", collection_name: COLLECTION, clips_children: true,
             controls: [
               ...page.edges.map((edge, index) => ({ [`edge_${index}`]: {
-                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height]),
+                ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [0, 0], [page.width, page.height], 1),
                 keep_ratio: false, collection_index: page.actions.length + index + 1,
                 bindings: [hover, bind(normalized, "#texture")],
               } })),
@@ -114,8 +126,8 @@ function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>): UiControl 
         ],
       } },
       { footer: {
-        ...box(["25% + 7px", -8], ["75% - 15px", 21], 3),
-        type: "panel", anchor_from: "bottom_left", anchor_to: "bottom_left",
+        ...box([canvasX, CANVAS_Y + book.height], [book.width, 21], 3),
+        type: "panel",
         controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, uploadedIcons,
           [percent(index * buttonWidth), 0], [`${percent(buttonWidth)} - 2px`, 21]) })),
       } },
@@ -138,9 +150,10 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
       ...image(`${prefix}_${LOCKED}`, [0, 0], size, 2), collection_index: slot,
       bindings: [hover, bind(normalized, "#texture")],
     } });
-    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [7, 7], [20, 20], 3) });
+    const ratio = Number(size[0]) / 34;
+    controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
-      ...image(`textures/tzgq/start_badge_${Badge}`, [24, 0], [10, 10], 4),
+      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
     } });
   } else if (kind === "close") {
@@ -150,7 +163,12 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
     controls.push({ icon: image(resolveForeground(icon, uploadedIcons.has(icon)).texture, [4, 4], [12, 12], 3) });
-    controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 22px", 13]) });
+    controls.push({ caption: label(page.chapterTitles[action.id!] ?? "", [19, 4], ["100% - 35px", 13]) });
+    controls.push({ claim_badge: {
+      ...image("textures/tzgq/start_badge_complete", [-3, 5], [10, 10], 4),
+      anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,
+      bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
+    } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     controls.push({ caption: label(kind === "claim_all" ? "tzgq.ui.claim_all_short" : `tzgq.ui.${kind}`, [2, 4], ["100% - 4px", 13], true) });
@@ -158,7 +176,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, uploaded
   controls.push({ press: {
     ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
-    controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
+    controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
   } });
   return { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
 }

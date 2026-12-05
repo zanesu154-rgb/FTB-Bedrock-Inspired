@@ -1,10 +1,12 @@
+import type { ItemNames } from "../editor/mainPack";
 import type { Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { UiControl } from "./jsonUi";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
-import { VANILLA_ICONS } from "../skin/vanilla-icons";
+import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 
-export const DETAIL_SLOTS = 31;
+export const DETAIL_SLOTS = 37;
+export const DETAIL_PROGRESS_START = 31;
 export const DETAIL_LIMIT = 6;
 export const DESCRIPTION_LIMIT = 240;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
@@ -28,6 +30,86 @@ const label = (text: string, x: number, y: number, w: number, h = 14): UiControl
 function gate(marker: string, slot: number, control: UiControl): UiControl {
   return { ...control, collection_index: slot, bindings: [details, hover, view(hasTag(marker))] };
 }
+export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
+const enabled = "|enabled|";
+
+export function tooltipBounds(x: number, y: number, text: readonly string[], panelHeight = 224) {
+  const widths = text.map(line => [...line].reduce((length, char) =>
+    length + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 6), 0));
+  const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
+  const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth)));
+  const width = contentWidth + 10;
+  const titleHeight = Math.min(panelHeight - 28, rows * 11);
+  const height = 9 + titleHeight;
+  const center = Math.max(4 + width / 2, Math.min(346 - width / 2, x + 10)) - x;
+  const above = y + 24 + height > panelHeight - 4 && y >= height + 8;
+  return { center, above, width, height };
+}
+
+function tooltipButton(actionSlot: number, x: number, y: number, title: string, hint: string, language?: LangPack, progressSlot?: number): UiControl {
+  const size = 20;
+  const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
+  const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
+  const layout = tooltipBounds(x, y, [...text, ...hints]);
+  const { center, above } = layout;
+  const textAnchor = above ? "bottom_middle" : "top_middle";
+  const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
+  active.size = [size, size];
+  const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
+  const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
+    ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
+    bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
+  };
+  const content = (hint?: string): Record<string, UiControl>[] => [
+    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
+      anchor_to: textAnchor, offset: [0, 0], layer: 0 } },
+    { body_text: {
+      ...box(0, above ? -4 : 4, "100%c", "100%c"), anchor_to: textAnchor, type: "stack_panel", orientation: "vertical", layer: 1,
+      collection_name: collection,
+      controls: [
+        { name: line },
+        ...(progress ? [{ count: progress }] : []),
+        ...(hint ? [{ hint: { ...line, text: hint, color: [1, 0.75, 0.2] as [number, number, number] } }] : []),
+      ],
+    } },
+  ];
+  const highlight = {
+    ...box(center, above ? -4 : 24, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+  } satisfies UiControl;
+  active.controls = [{ highlight: { ...highlight, controls: content(hint) } }];
+  // A separate hover target omits container button mappings until the action is available.
+  const passive = { ...active };
+  delete passive.button_mappings;
+  delete passive.sound_name;
+  passive.controls = [{ highlight: { ...highlight, controls: content() } }];
+  return {
+    ...box(x, y, size, size), type: "collection_panel", collection_name: collection, layer: 6,
+    controls: [
+      { hover_only: {
+        ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
+        collection_index: actionSlot, bindings: [details, hover, view(`(not ${hasTag(enabled)})`)],
+        controls: [{ hint_target: passive }],
+      } },
+      { usable: gate(enabled, actionSlot, {
+        ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
+        controls: [{ press: active }],
+      }) },
+    ],
+  };
+}
+
+function titleClose(slot: number): UiControl {
+  const control = button("close", slot, 325, 4, 18, enabled);
+  const press = control.controls![2].press;
+  control.controls = [
+    { close_icon: { ...box(5, 4, 8, 8), type: "image", texture: "textures/tzgq/start_close", layer: 2 } },
+    { press },
+  ];
+  return control;
+}
+
+const iconX = (center: number, index: number, count: number) => center - (count * 24 - 4) / 2 + index * 24;
+
 function button(text: string, slot: number, x: number, y: number, width: number, marker?: string): UiControl {
   const control: UiControl = {
     ...box(x, y, width, 16), type: "collection_panel", collection_name: collection, layer: 6,
@@ -47,55 +129,54 @@ function button(text: string, slot: number, x: number, y: number, width: number,
   return marker ? gate(marker, slot, control) : control;
 }
 const states = ["locked", "active", "claimable", "complete"];
-const rewards = ["locked", "reward", "pending", "claimed"];
 
-export function questDetailUi(quest: Quest, id: string, d: number): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack): UiControl {
   const prefix = `tzgq.detail.${id}`;
+  const footerY = 201;
   return gate(detailMarker(id), 0, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 60,
     controls: [
       { shield: image("chest_panel_shade", 0.7) },
       { body: {
-        type: "collection_panel", collection_name: collection, size: [320, 230], layer: 2,
+        type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
         controls: [
           { frame: image("start_canvas") },
-          { heading: { ...label(quest.titleKey, 12, 6, 274), color: [0.16, 0.16, 0.16] } },
-          { close: button("close", d, 280, 3, 36, "|enabled|") },
-          ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 14, 28, 290)) })),
-          { description: { ...label(quest.descriptionKey, 14, 44, 292, 45), allow_clipping: false } },
-          { goals: { ...label("tzgq.ui.detail_goals", 14, 89, 144), color: [0.05, 0.9, 0.9] } },
-          { rewards: { ...label("tzgq.ui.detail_rewards", 163, 89, 144), color: [1, 0.65, 0.06] } },
-          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
-            const y = 104 + i * 17;
+          { heading: { ...label(quest.titleKey, 9, 6, 304), color: [0.16, 0.16, 0.16] } },
+          { close: titleClose(d) },
+          ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
+          { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
+          { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
+          { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
+          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((_, i) => {
+            const x = iconX(91, i, quest.conditions.length);
+            const y = 65;
             const slot = d + 5 + i;
-            const progress = "(#hover_text - '§f' - '§o' - '§r' - '|done|' - '|pending|')";
+            const texture = (name: string) => ({
+              ...box(x, y, 20, 20), type: "image", texture: `textures/tzgq/${name}`,
+            });
             return [
-              { [`condition_${i}`]: label(`${prefix}.condition.${i}`, 14, y, 79) },
-              { [`count_${i}`]: {
-                ...label("#text", 92, y, 53), localize: false, collection_index: slot,
-                bindings: [details, hover, view(progress, "#text"), view(`(not ${hasTag("|pending|")})`)],
-              } },
-              { [`done_${i}`]: gate("|done|", slot, {
-                ...box(142, y, 12, 12), type: "image", texture: "textures/tzgq/start_badge_complete", layer: 4,
-              }) },
-              { [`pending_${i}`]: gate("|pending|", slot, label("tzgq.ui.pending", 95, y, 64)) },
-              ...(condition.type === "checkmark" || condition.type === "collect" && condition.consume
-                ? [{ [`submit_${i}`]: button(condition.type === "checkmark" ? "confirm" : "submit", d + 17 + i, 124, y - 2, 34, "|enabled|") }]
-                : []),
+              { [`condition_icon_${i}`]: texture("detail_check_incomplete") },
+              { [`condition_ready_${i}`]: gate("|ready|", slot, { ...texture("detail_check_ready"), layer: 1 }) },
+              { [`condition_done_${i}`]: gate("|done|", slot, { ...texture("start_badge_complete"), layer: 2 }) },
+              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
-            const y = 104 + i * 17;
-            const texture = reward.type === "item" ? VANILLA_ICONS[reward.itemId] : VANILLA_ICONS["minecraft:experience_bottle"];
+            const x = iconX(259, i, quest.rewards.length);
+            const y = 65;
+            const slot = d + 11 + i;
+            const texture = reward.type === "item" ? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
             return [
-              ...(texture ? [{ [`reward_icon_${i}`]: { ...box(163, y, 12, 12), type: "image", texture, layer: 3 } }] : []),
-              { [`reward_${i}`]: label(`${prefix}.reward.${i}`, 177, y, 76) },
-              ...rewards.map(state => ({ [`reward_${i}_${state}`]: gate(`|${state}|`, d + 11 + i, label(`tzgq.ui.${state}`, 254, y, 54)) })),
-              { [`claim_${i}`]: button("claim", d + 23 + i, 254, y - 2, 54, "|enabled|") },
+              { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
+              ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
+                ...box(x + 12, y - 2, 10, 10), type: "image", layer: 4,
+                texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
+              }) })),
+              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, "tzgq.ui.detail_click_claim", language) },
             ];
           }),
-          { inspect: button("inspect", d + 1, 14, 208, 80, "|enabled|") },
-          { back: button("back", d, 226, 208, 80, "|enabled|") },
+          { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
+          { back: button("back", d, 254, footerY, 80, "|enabled|") },
           { confirmation: gate("|confirm|", d + 4, {
             type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 12,
             controls: [
@@ -121,6 +202,7 @@ const entityNames: Record<string, [string, string]> = {
   "minecraft:zombie": ["Zombie", "僵尸"],
   "minecraft:skeleton": ["Skeleton", "骷髅"],
   "minecraft:creeper": ["Creeper", "苦力怕"],
+  "minecraft:warden": ["Warden", "监守者"],
 };
 const biomeNames: Record<string, [string, string]> = {
   "minecraft:hell": ["Nether Wastes", "下界荒地"],
@@ -128,12 +210,19 @@ const biomeNames: Record<string, [string, string]> = {
   "minecraft:plains": ["Plains", "平原"],
   "minecraft:forest": ["Forest", "森林"],
 };
-const itemNames: Record<string, [string, string]> = {
+const fallbackItemNames: Record<string, [string, string]> = {
   "minecraft:oak_planks": ["Oak Planks", "橡木木板"],
   "minecraft:torch": ["Torch", "火把"],
   "minecraft:coal": ["Coal", "煤炭"],
   "minecraft:netherrack": ["Netherrack", "下界岩"],
   "minecraft:book": ["Book", "书"],
+  "minecraft:oak_log": ["Oak Log", "橡木原木"],
+  "minecraft:iron_ingot": ["Iron Ingot", "铁锭"],
+  "minecraft:netherite_sword": ["Netherite Sword", "下界合金剑"],
+  "minecraft:diamond": ["Diamond", "钻石"],
+  "minecraft:enchanted_golden_apple": ["Enchanted Golden Apple", "附魔金苹果"],
+  "minecraft:dragon_egg": ["Dragon Egg", "龙蛋"],
+  "minecraft:nether_star": ["Nether Star", "下界之星"],
 };
 const dimensionNames: Record<string, [string, string]> = {
   "minecraft:overworld": ["Overworld", "主世界"],
@@ -141,18 +230,26 @@ const dimensionNames: Record<string, [string, string]> = {
   "minecraft:the_end": ["The End", "末地"],
 };
 
-export function detailName(id: string, type: string) {
+export const vanillaItemNameIds = [...new Set([
+  ...Object.keys(fallbackItemNames),
+  ...Object.keys(VANILLA_ICONS),
+  ...Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("item/")).map(key => key.slice(5)),
+])];
+
+export function detailName(id: string, type: string, itemNames?: ItemNames) {
+  const imported = type === "item" || type === "collect" ? itemNames?.[id] : undefined;
+  if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
   const category = type === "collect" || type === "item" ? "item" : type === "kill" ? "entity" :
     type === "reach_biome" ? "biome" : "dimension";
   const generated = GENERATED_VANILLA_NAMES[`${category}/${id}`];
   if (generated) return [generated.en_US, generated.zh_CN];
-  if (type === "collect" || type === "item") return VANILLA_ICONS[id] ? itemNames[id] : undefined;
+  if (type === "collect" || type === "item") return fallbackItemNames[id];
   if (type === "kill") return entityNames[id];
   if (type === "reach_biome") return biomeNames[id];
   return dimensionNames[id];
 }
 
-export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack): LangPack {
+export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     const strings = result[locale];
@@ -166,13 +263,13 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
         const count = String("count" in entry ? entry.count : 1);
         strings[`${prefix}.condition.${i}`] = entry.textKey ? format(entry.textKey, [count]) :
-          format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type)?.[index] ?? target, count]);
+          format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
       });
       quest.rewards.forEach((entry, i) => {
         const count = String(entry.type === "item" ? entry.count : entry.amount);
         strings[`${prefix}.reward.${i}`] = entry.textKey ? format(entry.textKey, [count]) :
           format(`tzgq.ui.${entry.type === "item" ? "item" : entry.unit}`,
-            [entry.type === "item" ? detailName(entry.itemId, "item")?.[index] ?? entry.itemId : "", count]);
+            [entry.type === "item" ? detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId : "", count]);
       });
     }
   }

@@ -16,7 +16,7 @@ type Area = { x: number; y: number; width: number; height: number };
 export function edgePixelSize(width: number, height: number) {
   const limit = Math.min(MAX_SCALE, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_PIXELS / (width * height)));
   const scale = limit >= 1 ? Math.floor(limit) : limit;
-  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+  return { scale, width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
 }
 
 export function edgeTexture(width: number, height: number, points: Point[], state: EdgeState, crop = false) {
@@ -77,7 +77,7 @@ function rasterize(points: readonly Point[], state: EdgeState, sx: number, sy: n
       const along = (x - a.x) * ux + (y - a.y) * uy;
       const across = -(x - a.x) * uy + (y - a.y) * ux + HALF_STROKE;
       if (along < 0 || along > length || across < 0 || across >= STROKE) return;
-      const period = dx && dy ? 6 * Math.SQRT2 : PERIOD;
+      const period = dx && dy ? PERIOD + (6 * Math.SQRT2 - PERIOD) * 2 * Math.abs(ux * uy) : PERIOD;
       const column = Math.min(PERIOD - 1, Math.floor((distance + along) % period / period * PERIOD));
       return tile[Math.floor(across)][column];
     });

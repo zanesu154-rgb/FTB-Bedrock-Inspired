@@ -1,0 +1,1117 @@
+{
+  "backupVersion": 1,
+  "editorSchemaVersion": 1,
+  "name": "树状连线实机测试包",
+  "config": {
+    "schemaVersion": 1,
+    "campaigns": [
+      {
+        "id": "trail",
+        "titleKey": "tzgq.campaign.trail.title",
+        "progressMode": "solo",
+        "chapters": [
+          {
+            "id": "start",
+            "titleKey": "tzgq.campaign.trail.start",
+            "icon": "book",
+            "order": 1,
+            "pages": [
+              {
+                "id": "route",
+                "width": 158,
+                "height": 120,
+                "edges": [
+                  {
+                    "from": "ready",
+                    "to": "supplies"
+                  },
+                  {
+                    "from": "ready",
+                    "to": "hunter"
+                  }
+                ]
+              },
+              {
+                "id": "layout_demo",
+                "width": 512,
+                "height": 200,
+                "edges": [
+                  {
+                    "from": "demo_1_1",
+                    "to": "demo_1_2"
+                  },
+                  {
+                    "from": "demo_1_2",
+                    "to": "demo_1_3"
+                  },
+                  {
+                    "from": "demo_1_3",
+                    "to": "demo_1_4"
+                  },
+                  {
+                    "from": "demo_1_4",
+                    "to": "demo_1_5"
+                  },
+                  {
+                    "from": "demo_1_5",
+                    "to": "demo_1_6"
+                  },
+                  {
+                    "from": "demo_1_6",
+                    "to": "demo_1_7"
+                  },
+                  {
+                    "from": "demo_2_1",
+                    "to": "demo_2_2"
+                  },
+                  {
+                    "from": "demo_2_2",
+                    "to": "demo_2_3"
+                  },
+                  {
+                    "from": "demo_2_3",
+                    "to": "demo_2_4"
+                  },
+                  {
+                    "from": "demo_2_4",
+                    "to": "demo_2_5"
+                  },
+                  {
+                    "from": "demo_2_5",
+                    "to": "demo_2_6"
+                  },
+                  {
+                    "from": "demo_2_6",
+                    "to": "demo_2_7"
+                  },
+                  {
+                    "from": "demo_2_7",
+                    "to": "demo_2_8"
+                  },
+                  {
+                    "from": "demo_3_1",
+                    "to": "demo_3_2"
+                  },
+                  {
+                    "from": "demo_3_2",
+                    "to": "demo_3_3"
+                  },
+                  {
+                    "from": "demo_3_3",
+                    "to": "demo_3_4"
+                  },
+                  {
+                    "from": "demo_3_4",
+                    "to": "demo_3_5"
+                  },
+                  {
+                    "from": "demo_3_5",
+                    "to": "demo_3_6"
+                  },
+                  {
+                    "from": "demo_1_6",
+                    "to": "demo_up"
+                  },
+                  {
+                    "from": "demo_1_6",
+                    "to": "demo_down"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "beyond",
+            "titleKey": "tzgq.campaign.trail.beyond",
+            "icon": "portal",
+            "order": 2,
+            "pages": [
+              {
+                "id": "expedition",
+                "width": 158,
+                "height": 120,
+                "edges": [
+                  {
+                    "from": "nether",
+                    "to": "wastes"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "quests": [
+          {
+            "id": "ready",
+            "chapterId": "start",
+            "pageId": "route",
+            "x": 36,
+            "y": 60,
+            "titleKey": "tzgq.campaign.trail.ready",
+            "descriptionKey": "tzgq.campaign.trail.ready_desc",
+            "icon": "book",
+            "shape": "normal",
+            "deps": [],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "torch",
+                "type": "item",
+                "itemId": "minecraft:torch",
+                "count": 4
+              },
+              {
+                "id": "xp",
+                "type": "xp",
+                "amount": 2,
+                "unit": "levels"
+              }
+            ]
+          },
+          {
+            "id": "supplies",
+            "chapterId": "start",
+            "pageId": "route",
+            "x": 112,
+            "y": 40,
+            "titleKey": "tzgq.campaign.trail.supplies",
+            "descriptionKey": "tzgq.campaign.trail.supplies_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [
+              "ready"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "planks",
+                "type": "collect",
+                "itemId": "minecraft:oak_planks",
+                "count": 4,
+                "consume": true
+              }
+            ],
+            "rewards": [
+              {
+                "id": "torches",
+                "type": "item",
+                "itemId": "minecraft:torch",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "hunter",
+            "chapterId": "start",
+            "pageId": "route",
+            "x": 112,
+            "y": 91,
+            "titleKey": "tzgq.campaign.trail.hunter",
+            "descriptionKey": "tzgq.campaign.trail.hunter_desc",
+            "icon": "sword",
+            "shape": "circle",
+            "deps": [
+              "ready"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "zombies",
+                "type": "kill",
+                "entityId": "minecraft:zombie",
+                "count": 2
+              }
+            ],
+            "rewards": [
+              {
+                "id": "xp",
+                "type": "xp",
+                "amount": 12,
+                "unit": "points"
+              }
+            ]
+          },
+          {
+            "id": "nether",
+            "chapterId": "beyond",
+            "pageId": "expedition",
+            "x": 36,
+            "y": 60,
+            "titleKey": "tzgq.campaign.trail.nether",
+            "descriptionKey": "tzgq.campaign.trail.nether_desc",
+            "icon": "portal",
+            "shape": "circle",
+            "deps": [
+              "supplies",
+              "hunter"
+            ],
+            "depMode": "any",
+            "conditions": [
+              {
+                "id": "visit",
+                "type": "reach_dimension",
+                "dimensionId": "minecraft:nether"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "wastes",
+            "chapterId": "beyond",
+            "pageId": "expedition",
+            "x": 112,
+            "y": 60,
+            "titleKey": "tzgq.campaign.trail.wastes",
+            "descriptionKey": "tzgq.campaign.trail.wastes_desc",
+            "icon": "fire",
+            "shape": "circle",
+            "deps": [
+              "nether"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "visit",
+                "type": "reach_biome",
+                "biomeId": "minecraft:hell",
+                "dimensionId": "minecraft:nether"
+              },
+              {
+                "id": "stone",
+                "type": "collect",
+                "itemId": "minecraft:netherrack",
+                "count": 4
+              }
+            ],
+            "rewards": [
+              {
+                "id": "xp",
+                "type": "xp",
+                "amount": 1,
+                "unit": "levels"
+              }
+            ]
+          },
+          {
+            "id": "demo_1_1",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 156,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_1",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_2",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 196,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_2",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "demo_1_1"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_3",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 236,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_3",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "fire",
+            "shape": "circle",
+            "deps": [
+              "demo_1_2"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_4",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 276,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_4",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:iron_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_1_3"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_5",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 316,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_5",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:gold_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_1_4"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_6",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 356,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_6",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "portal",
+            "shape": "circle",
+            "deps": [
+              "demo_1_5"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_1_7",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 396,
+            "y": 76,
+            "titleKey": "tzgq.campaign.trail.demo_1_7",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:diamond",
+            "shape": "circle",
+            "deps": [
+              "demo_1_6"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_1",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 32,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_1",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "fire",
+            "shape": "circle",
+            "deps": [],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_2",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 72,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_2",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:iron_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_2_1"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_3",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 112,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_3",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:gold_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_2_2"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_4",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 152,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_4",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "portal",
+            "shape": "circle",
+            "deps": [
+              "demo_2_3"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_5",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 192,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_5",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:emerald",
+            "shape": "circle",
+            "deps": [
+              "demo_2_4"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_6",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 232,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_6",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:obsidian",
+            "shape": "circle",
+            "deps": [
+              "demo_2_5"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_7",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 272,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_7",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [
+              "demo_2_6"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_2_8",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 312,
+            "y": 141,
+            "titleKey": "tzgq.campaign.trail.demo_2_8",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "demo_2_7"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_1",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 156,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_1",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "sword",
+            "shape": "circle",
+            "deps": [],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_2",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 196,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_2",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:iron_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_3_1"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_3",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 236,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_3",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:coal",
+            "shape": "circle",
+            "deps": [
+              "demo_3_2"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_4",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 276,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_4",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:gold_ingot",
+            "shape": "circle",
+            "deps": [
+              "demo_3_3"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_5",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 316,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_5",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:diamond",
+            "shape": "circle",
+            "deps": [
+              "demo_3_4"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_3_6",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 356,
+            "y": 175,
+            "titleKey": "tzgq.campaign.trail.demo_3_6",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [
+              "demo_3_5"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_up",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 356,
+            "y": 40,
+            "titleKey": "tzgq.campaign.trail.demo_up",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "minecraft:obsidian",
+            "shape": "circle",
+            "deps": [
+              "demo_1_6"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "demo_down",
+            "chapterId": "start",
+            "pageId": "layout_demo",
+            "x": 356,
+            "y": 112,
+            "titleKey": "tzgq.campaign.trail.demo_down",
+            "descriptionKey": "tzgq.campaign.trail.demo_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [
+              "demo_1_6"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          }
+        ]
+      },
+      {
+        "id": "rangers",
+        "titleKey": "tzgq.campaign.rangers.title",
+        "progressMode": "team",
+        "chapters": [
+          {
+            "id": "camp",
+            "titleKey": "tzgq.campaign.rangers.camp",
+            "icon": "book",
+            "order": 1,
+            "pages": [
+              {
+                "id": "briefing",
+                "width": 158,
+                "height": 120,
+                "edges": [
+                  {
+                    "from": "brief",
+                    "to": "lighting"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "quests": [
+          {
+            "id": "brief",
+            "chapterId": "camp",
+            "pageId": "briefing",
+            "x": 36,
+            "y": 60,
+            "titleKey": "tzgq.campaign.rangers.brief",
+            "descriptionKey": "tzgq.campaign.rangers.brief_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "lighting",
+            "chapterId": "camp",
+            "pageId": "briefing",
+            "x": 112,
+            "y": 60,
+            "titleKey": "tzgq.campaign.rangers.lighting",
+            "descriptionKey": "tzgq.campaign.rangers.lighting_desc",
+            "icon": "wood",
+            "shape": "circle",
+            "deps": [
+              "brief"
+            ],
+            "depMode": "all",
+            "conditions": [
+              {
+                "id": "coal",
+                "type": "collect",
+                "itemId": "minecraft:coal",
+                "count": 2
+              }
+            ],
+            "rewards": [
+              {
+                "id": "torches",
+                "type": "item",
+                "itemId": "minecraft:torch",
+                "count": 8
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "lang": {
+    "en_US": {
+      "tzgq.ui.book": "Quest Book",
+      "tzgq.ui.choose_campaign": "Choose a campaign.",
+      "tzgq.ui.choose_chapter": "Choose a chapter or change the display mode here.",
+      "tzgq.ui.resume": "Resume last page",
+      "tzgq.ui.no_team": "Ask an administrator to assign you to a team.",
+      "tzgq.ui.page": "Page %1 / %2",
+      "tzgq.ui.prev": "Previous page",
+      "tzgq.ui.next": "Next page",
+      "tzgq.ui.back": "Back",
+      "tzgq.ui.list": "Use list",
+      "tzgq.ui.graph": "Use graph",
+      "tzgq.ui.locked": "Locked",
+      "tzgq.ui.active": "In progress",
+      "tzgq.ui.complete": "Complete",
+      "tzgq.ui.claimable": "Reward available",
+      "tzgq.ui.requires": "Prerequisite (%1 / %2)",
+      "tzgq.ui.requires_any": "Alternative prerequisite (%1 / %2)",
+      "tzgq.ui.collect": "Collect %2 × %1",
+      "tzgq.ui.kill": "Defeat %2 × %1",
+      "tzgq.ui.reach_dimension": "Visit %1",
+      "tzgq.ui.reach_biome": "Visit %1 and open the book or select Check now.",
+      "tzgq.ui.checkmark": "Manual confirmation",
+      "tzgq.ui.count": "%1 / %2",
+      "tzgq.ui.inspect": "Check now",
+      "tzgq.ui.submit": "Submit items",
+      "tzgq.ui.confirm": "Confirm",
+      "tzgq.ui.claim": "Claim",
+      "tzgq.ui.claim_all": "Claim chapter rewards",
+      "tzgq.ui.claim_prompt": "Claim this reward now?",
+      "tzgq.ui.consume_prompt": "Submit and consume the required items?",
+      "tzgq.ui.check_prompt": "Mark this condition complete?",
+      "tzgq.ui.batch_prompt": "Claim all available rewards in this chapter?",
+      "tzgq.ui.item": "Reward %2 × %1",
+      "tzgq.ui.points": "Reward %2 XP points",
+      "tzgq.ui.levels": "Reward %2 XP levels",
+      "tzgq.ui.reward": "Unclaimed",
+      "tzgq.ui.claimed": "Claimed",
+      "tzgq.ui.pending": "Pending administrator review",
+      "tzgq.ui.unavailable": "This action is no longer available.",
+      "tzgq.ui.missing": "You need more items.",
+      "tzgq.ui.full": "Your inventory has insufficient space.",
+      "tzgq.ui.failed": "The operation failed. You can retry.",
+      "tzgq.ui.success": "Done.",
+      "tzgq.ui.error": "Graph Quests encountered an error. Check the server content log.",
+      "tzgq.ui.team_result": "Team operation succeeded (%1).",
+      "tzgq.ui.close": "Close",
+      "tzgq.ui.chapters": "Chapters",
+      "tzgq.ui.chest_inventory_space": "Leave one inventory slot empty to open the quest book.",
+      "tzgq.ui.chest_page_ready": "Use the quest book again to open the selected page.",
+      "tzgq.ui.claim_all_short": "Claim all",
+      "tzgq.ui.detail_goals": "Task goals",
+      "tzgq.ui.detail_rewards": "Task rewards",
+      "tzgq.ui.detail_click_claim": "Click to claim",
+      "tzgq.ui.detail_click_submit": "Click to submit",
+      "tzgq.campaign.rangers.brief": "Briefing",
+      "tzgq.campaign.rangers.brief_desc": "Any team member can confirm the briefing.",
+      "tzgq.campaign.rangers.camp": "Base Camp",
+      "tzgq.campaign.rangers.lighting": "Light the Camp",
+      "tzgq.campaign.rangers.lighting_desc": "Bring coal to light the camp. The first team member to claim the reward receives the torches.",
+      "tzgq.campaign.rangers.title": "Rangers (Team)",
+      "tzgq.campaign.trail.beyond": "Through the Portal",
+      "tzgq.campaign.trail.demo_1_1": "Row 1 · 1",
+      "tzgq.campaign.trail.demo_1_2": "Row 1 · 2",
+      "tzgq.campaign.trail.demo_1_3": "Row 1 · 3",
+      "tzgq.campaign.trail.demo_1_4": "Row 1 · 4",
+      "tzgq.campaign.trail.demo_1_5": "Row 1 · 5",
+      "tzgq.campaign.trail.demo_1_6": "Row 1 · 6",
+      "tzgq.campaign.trail.demo_1_7": "Row 1 · 7",
+      "tzgq.campaign.trail.demo_2_1": "Row 2 · 1",
+      "tzgq.campaign.trail.demo_2_2": "Row 2 · 2",
+      "tzgq.campaign.trail.demo_2_3": "Row 2 · 3",
+      "tzgq.campaign.trail.demo_2_4": "Row 2 · 4",
+      "tzgq.campaign.trail.demo_2_5": "Row 2 · 5",
+      "tzgq.campaign.trail.demo_2_6": "Row 2 · 6",
+      "tzgq.campaign.trail.demo_2_7": "Row 2 · 7",
+      "tzgq.campaign.trail.demo_2_8": "Row 2 · 8",
+      "tzgq.campaign.trail.demo_3_1": "Row 3 · 1",
+      "tzgq.campaign.trail.demo_3_2": "Row 3 · 2",
+      "tzgq.campaign.trail.demo_3_3": "Row 3 · 3",
+      "tzgq.campaign.trail.demo_3_4": "Row 3 · 4",
+      "tzgq.campaign.trail.demo_3_5": "Row 3 · 5",
+      "tzgq.campaign.trail.demo_3_6": "Row 3 · 6",
+      "tzgq.campaign.trail.demo_desc": "Compare node artwork, dependency edges and layout.",
+      "tzgq.campaign.trail.demo_down": "Lower branch",
+      "tzgq.campaign.trail.demo_up": "Upper branch",
+      "tzgq.campaign.trail.hunter": "Night Watch",
+      "tzgq.campaign.trail.hunter_desc": "Defeat zombies before setting out.",
+      "tzgq.campaign.trail.nether": "Across the Threshold",
+      "tzgq.campaign.trail.nether_desc": "Enter the Nether after completing either preparation route.",
+      "tzgq.campaign.trail.ready": "Set Out",
+      "tzgq.campaign.trail.ready_desc": "Confirm that you are ready to start the expedition.",
+      "tzgq.campaign.trail.start": "Overworld Preparations",
+      "tzgq.campaign.trail.supplies": "Field Supplies",
+      "tzgq.campaign.trail.supplies_desc": "Submit oak planks to stock the expedition.",
+      "tzgq.campaign.trail.title": "The Expedition",
+      "tzgq.campaign.trail.wastes": "Nether Wastes",
+      "tzgq.campaign.trail.wastes_desc": "Open the book in the Nether Wastes and gather netherrack."
+    },
+    "zh_CN": {
+      "tzgq.ui.book": "任务书",
+      "tzgq.ui.choose_campaign": "选择任务系列。",
+      "tzgq.ui.choose_chapter": "选择章节，或在此切换显示模式。",
+      "tzgq.ui.resume": "继续上次阅读",
+      "tzgq.ui.no_team": "请联系管理员分配队伍。",
+      "tzgq.ui.page": "第 %1 / %2 页",
+      "tzgq.ui.prev": "上一页",
+      "tzgq.ui.next": "下一页",
+      "tzgq.ui.back": "返回",
+      "tzgq.ui.list": "使用列表",
+      "tzgq.ui.graph": "使用任务图",
+      "tzgq.ui.locked": "未解锁",
+      "tzgq.ui.active": "进行中",
+      "tzgq.ui.complete": "已完成",
+      "tzgq.ui.claimable": "可领奖",
+      "tzgq.ui.requires": "前置任务（%1 / %2）",
+      "tzgq.ui.requires_any": "任选前置（%1 / %2）",
+      "tzgq.ui.collect": "收集 %2 个 %1",
+      "tzgq.ui.kill": "击败 %2 个 %1",
+      "tzgq.ui.reach_dimension": "到达 %1",
+      "tzgq.ui.reach_biome": "在 %1 内打开任务书，或选择立即检查。",
+      "tzgq.ui.checkmark": "手动勾选",
+      "tzgq.ui.count": "%1 / %2",
+      "tzgq.ui.inspect": "立即检查",
+      "tzgq.ui.submit": "提交物品",
+      "tzgq.ui.confirm": "确认",
+      "tzgq.ui.claim": "领取",
+      "tzgq.ui.claim_all": "领取本章奖励",
+      "tzgq.ui.claim_prompt": "现在领取这项奖励吗？",
+      "tzgq.ui.consume_prompt": "确认提交并消耗所需物品吗？",
+      "tzgq.ui.check_prompt": "确认完成此条件吗？",
+      "tzgq.ui.batch_prompt": "领取本章所有可领取的奖励吗？",
+      "tzgq.ui.item": "奖励 %2 个 %1",
+      "tzgq.ui.points": "奖励 %2 点经验",
+      "tzgq.ui.levels": "奖励 %2 级经验",
+      "tzgq.ui.reward": "未领取",
+      "tzgq.ui.claimed": "已领取",
+      "tzgq.ui.pending": "等待管理员核对",
+      "tzgq.ui.unavailable": "该操作当前不可用。",
+      "tzgq.ui.missing": "物品数量不足。",
+      "tzgq.ui.full": "背包空间不足。",
+      "tzgq.ui.failed": "操作失败，可以重试。",
+      "tzgq.ui.success": "操作成功。",
+      "tzgq.ui.error": "任务系统发生错误，请检查服务端内容日志。",
+      "tzgq.ui.team_result": "队伍操作成功（%1）。",
+      "tzgq.ui.close": "关闭",
+      "tzgq.ui.chapters": "章节",
+      "tzgq.ui.chest_inventory_space": "请留一个物品栏空位，再打开任务书。",
+      "tzgq.ui.chest_page_ready": "再次使用任务书打开选中的页面。",
+      "tzgq.ui.claim_all_short": "全部领取",
+      "tzgq.ui.detail_goals": "任务目标",
+      "tzgq.ui.detail_rewards": "任务奖励",
+      "tzgq.ui.detail_click_claim": "点击领取",
+      "tzgq.ui.detail_click_submit": "点击提交",
+      "tzgq.campaign.rangers.brief": "行动简报",
+      "tzgq.campaign.rangers.brief_desc": "任意队员均可确认简报。",
+      "tzgq.campaign.rangers.camp": "营地",
+      "tzgq.campaign.rangers.lighting": "点亮营地",
+      "tzgq.campaign.rangers.lighting_desc": "带煤来点亮营地。火把由第一位领取奖励的队员获得。",
+      "tzgq.campaign.rangers.title": "巡林小队（队伍）",
+      "tzgq.campaign.trail.beyond": "穿过传送门",
+      "tzgq.campaign.trail.demo_1_1": "第 1 排 · 1",
+      "tzgq.campaign.trail.demo_1_2": "第 1 排 · 2",
+      "tzgq.campaign.trail.demo_1_3": "第 1 排 · 3",
+      "tzgq.campaign.trail.demo_1_4": "第 1 排 · 4",
+      "tzgq.campaign.trail.demo_1_5": "第 1 排 · 5",
+      "tzgq.campaign.trail.demo_1_6": "第 1 排 · 6",
+      "tzgq.campaign.trail.demo_1_7": "第 1 排 · 7",
+      "tzgq.campaign.trail.demo_2_1": "第 2 排 · 1",
+      "tzgq.campaign.trail.demo_2_2": "第 2 排 · 2",
+      "tzgq.campaign.trail.demo_2_3": "第 2 排 · 3",
+      "tzgq.campaign.trail.demo_2_4": "第 2 排 · 4",
+      "tzgq.campaign.trail.demo_2_5": "第 2 排 · 5",
+      "tzgq.campaign.trail.demo_2_6": "第 2 排 · 6",
+      "tzgq.campaign.trail.demo_2_7": "第 2 排 · 7",
+      "tzgq.campaign.trail.demo_2_8": "第 2 排 · 8",
+      "tzgq.campaign.trail.demo_3_1": "第 3 排 · 1",
+      "tzgq.campaign.trail.demo_3_2": "第 3 排 · 2",
+      "tzgq.campaign.trail.demo_3_3": "第 3 排 · 3",
+      "tzgq.campaign.trail.demo_3_4": "第 3 排 · 4",
+      "tzgq.campaign.trail.demo_3_5": "第 3 排 · 5",
+      "tzgq.campaign.trail.demo_3_6": "第 3 排 · 6",
+      "tzgq.campaign.trail.demo_desc": "用于对照节点、依赖连线和任务布局。",
+      "tzgq.campaign.trail.demo_down": "下方分支",
+      "tzgq.campaign.trail.demo_up": "上方分支",
+      "tzgq.campaign.trail.hunter": "夜间警戒",
+      "tzgq.campaign.trail.hunter_desc": "出发前击败僵尸。",
+      "tzgq.campaign.trail.nether": "跨过门槛",
+      "tzgq.campaign.trail.nether_desc": "完成任一准备路线后进入下界。",
+      "tzgq.campaign.trail.ready": "准备出发",
+      "tzgq.campaign.trail.ready_desc": "确认你已做好远征准备。",
+      "tzgq.campaign.trail.start": "主世界的准备",
+      "tzgq.campaign.trail.supplies": "远征补给",
+      "tzgq.campaign.trail.supplies_desc": "提交橡木木板作为远征补给。",
+      "tzgq.campaign.trail.title": "远征",
+      "tzgq.campaign.trail.wastes": "下界荒地",
+      "tzgq.campaign.trail.wastes_desc": "在下界荒地打开任务书并采集下界岩。"
+    }
+  },
+  "exportIdentity": {
+    "name": "TZGQ Tree Preview",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "bpHeader": "cdef003b-9cff-4691-b6cb-e902764e7e0e",
+    "bpData": "2d894f08-f797-4092-ba0b-d8e02e688f7b",
+    "bpScript": "6c521ea7-c4d8-4727-94ff-e5927249bf61",
+    "rpHeader": "39968e76-080e-47d0-8d37-84fa21eb0fa6",
+    "rpModule": "98cb33eb-d24c-4087-8a49-53a1988f7de8"
+  },
+  "progressModeLocked": true,
+  "lockedModes": {
+    "trail": "solo",
+    "rangers": "team"
+  },
+  "skinId": "adrift",
+  "skinOverrides": {},
+  "view": {
+    "campaignId": "trail",
+    "chapterId": "start",
+    "pageId": "route",
+    "zoom": 1,
+    "panX": 0,
+    "panY": 0,
+    "preview": "derived",
+    "display": "graph",
+    "selection": null,
+    "locale": "zh_CN"
+  },
+  "blobs": []
+}

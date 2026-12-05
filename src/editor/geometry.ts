@@ -2,6 +2,7 @@ export const CANVAS_X = 86;
 export const CANVAS_Y = 23;
 export const NODE_SIZE = 34;
 export const NODE_HALF = 17;
+export const frameSize = (node: { frameSize?: number }) => node.frameSize ?? NODE_SIZE;
 export const SHELL_VERSION = 1;
 
 export function nodeOffset(x: number, y: number): [number, number] {
@@ -32,8 +33,9 @@ export function viewCamera(
   pageH: number,
   zoom: number,
   pan: { x: number; y: number },
+  baseScale = fitPageScale(stageW, stageH, pageW, pageH),
 ) {
-  const fit = fitPageScale(stageW, stageH, pageW, pageH);
+  const fit = baseScale;
   const scale = fit * zoom;
   const originX = (stageW - pageW * scale) / 2 + pan.x;
   const originY = (stageH - pageH * scale) / 2 + pan.y;
@@ -71,12 +73,12 @@ export function zoomAt(
   mx: number,
   my: number,
   nextZoom: number,
+  baseScale = fitPageScale(stageW, stageH, pageW, pageH),
 ) {
-  const camera = viewCamera(stageW, stageH, pageW, pageH, zoom, pan);
+  const camera = viewCamera(stageW, stageH, pageW, pageH, zoom, pan, baseScale);
   const worldX = (mx - camera.originX) / camera.scale;
   const worldY = (my - camera.originY) / camera.scale;
-  const fit = fitPageScale(stageW, stageH, pageW, pageH);
-  const scale = fit * nextZoom;
+  const scale = baseScale * nextZoom;
   const originX = mx - worldX * scale;
   const originY = my - worldY * scale;
   return {
@@ -89,16 +91,16 @@ export function zoomAt(
 }
 
 export function boxesOverlap(
-  a: { x: number; y: number },
-  b: { x: number; y: number },
+  a: Point & { frameSize?: number },
+  b: Point & { frameSize?: number },
 ): boolean {
-  const al = a.x - NODE_HALF;
-  const ar = a.x + NODE_HALF;
-  const at = a.y - NODE_HALF;
-  const ab = a.y + NODE_HALF;
-  const bl = b.x - NODE_HALF;
-  const br = b.x + NODE_HALF;
-  const bt = b.y - NODE_HALF;
-  const bb = b.y + NODE_HALF;
+  const al = a.x - frameSize(a) / 2;
+  const ar = a.x + frameSize(a) / 2;
+  const at = a.y - frameSize(a) / 2;
+  const ab = a.y + frameSize(a) / 2;
+  const bl = b.x - frameSize(b) / 2;
+  const br = b.x + frameSize(b) / 2;
+  const bt = b.y - frameSize(b) / 2;
+  const bb = b.y + frameSize(b) / 2;
   return al < br && bl < ar && at < bb && bt < ab;
 }

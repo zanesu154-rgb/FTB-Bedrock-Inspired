@@ -20,9 +20,9 @@ describe("png encoder", () => {
   });
 
   it("limits larger textures and preserves edge coverage at 45 degrees", () => {
-    expect(edgePixelSize(158, 120)).toEqual({ width: 632, height: 480 });
-    expect(edgePixelSize(512, 200)).toEqual({ width: 2048, height: 800 });
-    expect(edgePixelSize(512, 512)).toEqual({ width: 1024, height: 1024 });
+    expect(edgePixelSize(158, 120)).toEqual({ scale: 4, width: 632, height: 480 });
+    expect(edgePixelSize(512, 200)).toEqual({ scale: 4, width: 2048, height: 800 });
+    expect(edgePixelSize(512, 512)).toEqual({ scale: 2, width: 1024, height: 1024 });
     const texture = bytes();
     const size = new DataView(texture.buffer, texture.byteOffset).getUint32(33);
     const rgba = unzlibSync(texture.subarray(41, 41 + size));

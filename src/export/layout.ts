@@ -1,6 +1,6 @@
 import { pageEdges } from "../schema/edges";
-import { CANVAS_X, CANVAS_Y, NODE_SIZE, screenSize, SHELL_VERSION } from "../editor/geometry";
-import { questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
+import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
+import { normalizeShape, questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
 import { DETAIL_TOKEN } from "./contract";
 
@@ -65,9 +65,9 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
             width: page.width,
             height: page.height,
             nodes: onPage
-              .map((quest) => ({ id: quest.id, x: quest.x, y: quest.y, shape: questShape(quest) }))
+              .map((quest) => ({ id: quest.id, x: quest.x, y: quest.y, frameSize: quest.frameSize, shape: questShape(quest) }))
               .sort((left, right) => left.id.localeCompare(right.id)),
-            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, waypoints: edge.waypoints ?? [] })),
+            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, route: edge.route, waypoints: edge.waypoints ?? [] })),
           },
         });
       }
@@ -140,7 +140,7 @@ function actionsFor(
 
 function place(
   actions: Action[],
-  quests: { id: string; x: number; y: number; shape?: string; icon: string }[],
+  quests: { id: string; x: number; y: number; frameSize?: number; shape?: string; icon: string }[],
   chapters: Chapter[],
   screen: { width: number; footerY: number },
 ): PlacedAction[] {
@@ -155,8 +155,9 @@ function place(
       size = [76, 21];
       chapterIndex++;
     } else if (action.kind === "quest" && quest) {
-      offset = [CANVAS_X + quest.x - 17, CANVAS_Y + quest.y - 17];
-      size = [NODE_SIZE, NODE_SIZE];
+      const pixels = frameSize(quest);
+      offset = [CANVAS_X + quest.x - pixels / 2, CANVAS_Y + quest.y - pixels / 2];
+      size = [pixels, pixels];
     } else if (action.kind === "close") {
       offset = [screen.width - 20, 4];
       size = [16, 16];
@@ -170,14 +171,10 @@ function place(
       index,
       offset,
       size,
-      shape: quest ? questShapeSafe(quest.shape) : undefined,
+      shape: quest ? normalizeShape(quest.shape) : undefined,
       icon: quest?.icon ?? (action.kind === "chapter" ? chapters.find(({ id }) => id === action.id)?.icon : undefined),
     };
   });
-}
-
-function questShapeSafe(shape: string | undefined): string {
-  return shape ?? "normal";
 }
 
 async function sha256Hex(text: string): Promise<string> {

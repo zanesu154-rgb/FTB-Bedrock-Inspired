@@ -3,13 +3,47 @@ export const SCREEN_PRESETS = [
 ] as const;
 export const GUI_SCALES = [1, 2, 3, 4] as const;
 
-export function canvasSize(screen: { width: number; height: number }) {
-  return { width: Math.max(0, (screen.width - 16) * .75 - 15), height: Math.max(0, screen.height - 16 - 57) };
+// The visible book wraps the authored canvas. Keep eight GUI units around the
+// book on each side when choosing a simulated scale.
+export const BOOK_SIDEBAR_WIDTH = 96;
+export const BOOK_EXTRA_WIDTH = BOOK_SIDEBAR_WIDTH + 15;
+export const BOOK_EXTRA_HEIGHT = 52;
+const SCREEN_PADDING = 16;
+
+export function projectBook(campaigns: readonly {
+  chapters: readonly { pages: readonly { width: number; height: number }[] }[];
+}[]) {
+  const chapters = campaigns.flatMap(campaign => campaign.chapters);
+  const pages = chapters.flatMap(chapter => chapter.pages);
+  const width = Math.max(1, ...pages.map(page => page.width));
+  const minimumHeight = Math.min(280, Math.floor(width * 0.55));
+  return {
+    width,
+    height: Math.max(1, minimumHeight, ...pages.map(page => page.height)),
+    chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length)),
+  };
 }
 
-export function canvasOverflows(page: { width: number; height: number }) {
+export function bookSize(page: { width: number; height: number }, chapterCount = 0) {
+  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 54 + chapterCount * 23) };
+}
+
+export function bookFitSize(page: { width: number; height: number }, chapterCount = 0) {
+  const book = bookSize(page, chapterCount);
+  return { width: book.width + SCREEN_PADDING, height: book.height + SCREEN_PADDING };
+}
+
+export function canvasOverflows(page: { width: number; height: number }, chapterCount = 0) {
+  const fit = bookFitSize(page, chapterCount);
   return SCREEN_PRESETS.flatMap(({ width, height }) => GUI_SCALES.flatMap(scale => {
-    const canvas = canvasSize({ width: width / scale, height: height / scale });
-    return page.width > canvas.width || page.height > canvas.height ? [{ width, height, scale, canvas }] : [];
+    const canvas = {
+      width: Math.max(0, width / scale - SCREEN_PADDING - BOOK_EXTRA_WIDTH),
+      height: Math.max(0, height / scale - SCREEN_PADDING - BOOK_EXTRA_HEIGHT),
+    };
+    return fit.width > width / scale || fit.height > height / scale ? [{ width, height, scale, canvas }] : [];
   }));
+}
+
+export function pageInset(canvas: { width: number; height: number }, page: { width: number; height: number }) {
+  return { x: Math.floor((canvas.width - page.width) / 2), y: Math.floor((canvas.height - page.height) / 2) };
 }

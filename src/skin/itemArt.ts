@@ -1,5 +1,4 @@
-import { resolveStateIcon } from "./frames";
-import { PROTOTYPE_ICONS, resolveForeground } from "./vanilla-icons";
+import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
 
 /** Sample quest icon ids drawn with Adrift item sprites. */
@@ -122,20 +121,22 @@ export const ADRIFT_ITEM_FILES: readonly string[] = [
   "wooden_fishing_rod_cast.png"
 ];
 
-// Local preview substitutes for engine-provided textures used by layout_demo.
-const VANILLA_PREVIEW_ART: Readonly<Record<string, string>> = {
-  "minecraft:coal": "coal_nugget.png",
-  "minecraft:diamond": "diamond_nugget.png",
-  "minecraft:emerald": "emerald_nugget.png",
-  "minecraft:gold_ingot": "treasure_chest.png",
-  "minecraft:iron_ingot": "scrap.png",
-  "minecraft:obsidian": "cobblestone_rock.png",
-};
+// Engine texture paths with corresponding Mojang PNGs bundled for browser rendering.
+const VANILLA_WEB_TEXTURES = new Set([
+  ...Object.values(LOGICAL_VANILLA), "textures/items/book_normal",
+  "textures/items/coal", "textures/items/diamond", "textures/items/emerald",
+  "textures/items/experience_bottle", "textures/items/gold_ingot", "textures/items/iron_ingot",
+  "textures/blocks/obsidian",
+]);
+
+export function vanillaTextureUrl(texture: string): string | undefined {
+  return VANILLA_WEB_TEXTURES.has(texture) ? publicUrl(`skin/vanilla/${texture.split("/").at(-1)}.png`) : undefined;
+}
 
 const FILE_SET = new Set(ADRIFT_ITEM_FILES);
 
 function shippedFile(icon: string): string | null {
-  const mapped = ADRIFT_ICON_FILE[icon] ?? VANILLA_PREVIEW_ART[icon];
+  const mapped = ADRIFT_ICON_FILE[icon];
   if (mapped && FILE_SET.has(mapped)) return mapped;
   const bare = icon.includes(":") ? icon.slice(icon.lastIndexOf(":") + 1) : icon;
   if (!/^[\w./-]+$/.test(bare) || bare.split("/").includes("..")) return null;
@@ -145,6 +146,11 @@ function shippedFile(icon: string): string | null {
 
 /** URL of a real Adrift item texture, or null when this id has no shipped art. */
 export function editorIconUrl(icon: string): string | null {
+  const asset = resolveForeground(icon, false);
+  const vanilla = vanillaTextureUrl(asset.texture);
+  if (vanilla) return vanilla;
+  if (icon === "minecraft:torch" && asset.local) return publicUrl(asset.local);
+  if (VANILLA_ICONS[icon] || LOGICAL_VANILLA[icon]) return null;
   const file = shippedFile(icon);
   return file ? publicUrl(`skin/items/${file}`) : null;
 }
@@ -159,13 +165,4 @@ export function shownIcon(icon: string, imported?: string | null): string | null
 export function editorIconChoices(): string[] {
   const names = ADRIFT_ITEM_FILES.map((file) => file.replace(/\.png$/, ""));
   return [...new Set([...Object.keys(ADRIFT_ICON_FILE), ...names])].sort();
-}
-
-export function packageIconUrl(icon: string, imported?: string, chapter = false): string | undefined {
-  if (imported) return imported;
-  if (chapter && PROTOTYPE_ICONS.some((entry) => entry === icon)) return publicUrl(resolveStateIcon(icon, "active").local);
-  const asset = resolveForeground(icon, false);
-  if (asset.local && PROTOTYPE_ICONS.some((entry) => entry === icon)) return publicUrl(asset.local);
-  if (asset.texture.startsWith("textures/tzgq/") && !editorIconUrl(icon)) return undefined;
-  return editorIconUrl(icon) ?? undefined;
 }

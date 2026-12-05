@@ -71,3 +71,6 @@ tzgq.ui.chest_page_ready=Use the quest book again to open the selected page.
 tzgq.ui.claim_all_short=Claim all
 tzgq.ui.detail_goals=Task goals
 tzgq.ui.detail_rewards=Task rewards
+
+tzgq.ui.detail_click_claim=Click to claim
+tzgq.ui.detail_click_submit=Click to submit

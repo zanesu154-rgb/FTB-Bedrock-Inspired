@@ -1,4 +1,5 @@
-import { DETAIL_SLOTS, detailMarker } from "./detailUi";
+import { expandChestTemplates } from "./chestTemplates";
+import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
 import { CHEST_TITLE } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
@@ -6,7 +7,7 @@ import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
 
 const path = "Quests_RP/ui/chest_screen.json";
-const vanilla = new Set([...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
+const vanilla = new Set([VANILLA_TOOLTIP, ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 
@@ -22,8 +23,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
   } catch { fail("无法解析 _ui_defs.json"); }
   let doc;
-  try { doc = JSON.parse(new TextDecoder().decode(raw)); }
-  catch { return [`${path}：无法解析容器界面`]; }
+  try { doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw))); }
+  catch (error) { return [`${path}：无法解析容器界面（${error instanceof Error ? error.message : error}）`]; }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
@@ -54,8 +55,6 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       matches[0].requires !== `($new_container_title = '${CHEST_TITLE}')` ||
       script.trim() !== `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};` ||
       shell?.collection_name !== "container_items") fail("任务书标题路由缺失或行为包标题不一致");
-  if (controls.get("shell")?.bindings?.length || controls.get("sidebar")?.bindings?.length ||
-      shell?.size?.some(dimension => typeof dimension !== "string")) fail("外框必须随屏幕布局且独立于页签");
   const allPages = Object.values(layouts ?? {}).flatMap(chapters => Object.values(chapters).flatMap(pages => Object.values(pages)));
   const detailStart = Math.max(1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
@@ -66,6 +65,14 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (root?.collection_index !== 0 || root.collection_name !== "container_items" ||
         !root.bindings?.some(binding => binding.target_property_name === "#visible" &&
           binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
+    const graph = new Map(children(root)).get("graph");
+    const layer = new Map(children(graph)).get("page_layer");
+    const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
+    if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
+        !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
+        graph.size.some((size, axis) => Number(size) < Number(layer.size![axis]))) {
+      fail(`${name} 的外框尺寸必须与其他页一致，且画布必须容纳页面`);
+    }
     const clicks = new Set<number>();
     const edges = new Set<number>();
     function visit(key: string, control: UiControl, expectedSlot?: number) {

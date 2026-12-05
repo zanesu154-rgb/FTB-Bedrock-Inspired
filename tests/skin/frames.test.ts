@@ -22,17 +22,17 @@ it.each(combinations)("$skin/$shape/$state resolves to a usable PNG", async ({ s
   expect(png.readUInt32BE(20)).toBeGreaterThan(0);
 });
 
-it("aliases adrift legacy shapes to full-size artwork and keeps their exported filenames", async () => {
+it("exports legacy shapes using canonical filenames", async () => {
   const config = loadSampleConfig();
   config.campaigns[0].quests[1].shape = "milestone";
   const { bytes } = await buildPack({ config, lang: context().lang, identity: newIdentity(),
     skin: skinView("adrift"), template: loadTemplate(), loadFrame: loadPublicFrame });
   const zip = await JSZip.loadAsync(bytes);
-  for (const [alias, canonical] of [["normal", "circle"], ["milestone", "star"]] as const) {
+  for (const [alias, canonical] of [["normal", "circle"], ["milestone", "diamond"]] as const) {
     for (const state of QUEST_STATES) {
       const source = resolveFrame("adrift", canonical, state)!;
       expect(resolveFrame("adrift", alias, state)).toBe(source);
-      const file = zip.file(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${alias}_${state}.png`);
+      const file = zip.file(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${canonical}_${state}.png`);
       expect(await file?.async("uint8array")).toEqual(new Uint8Array(await loadPublicFrame(source)));
     }
   }

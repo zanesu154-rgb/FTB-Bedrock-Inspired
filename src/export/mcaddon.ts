@@ -1,5 +1,7 @@
+import type { ItemNames } from "../editor/mainPack";
+import { projectBook } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
-import { PANEL_TEXTURES, resolveFrame, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
+import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
 import { parseLang, renderLang, type LangPack } from "../schema/lang";
@@ -24,6 +26,7 @@ const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 export type PackInput = {
   config: QuestConfig;
   lang: LangPack;
+  itemNames?: ItemNames;
   identity: ExportIdentity;
   skin: SkinView;
   template: Map<string, Uint8Array>;
@@ -34,7 +37,7 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; shared: number; warning: boolean } };
+export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; uiStats: { total: number; graph: number; detail: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
   const { files, ignoredWarnings, overLimit, uiStats } = await buildPackFiles(input);
@@ -46,6 +49,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
   const context = {
     lang: input.lang,
+    itemNames: input.itemNames,
     skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
@@ -82,7 +86,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()));
+  const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
+  const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
+  const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
+    en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
+    zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
+  }, input.itemNames);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns));
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
@@ -91,16 +101,24 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
   const graph = sectionSize("tzgq_page_");
   const detail = sectionSize("tzgq_detail_");
-  const uiStats = { total, graph, detail, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES };
+  const detailSizes = groups.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"))
+    .map(group => bytes(JSON.stringify(group)));
+  const components: Record<string, number> = {};
+  for (const [key, value] of Object.entries(chestUi)) {
+    const match = key.match(/^tzgq_tpl_(.+)_\d+$/);
+    if (match) components[match[1]] = (components[match[1]] ?? 0) + bytes(JSON.stringify({ [key]: value }));
+  }
+  components.graph = graph;
+  components.detailInstances = detail;
+  components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
+  const uiStats = {
+    total, graph, detail, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
+    averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
+    maxDetail: Math.max(0, ...detailSizes), components,
+  };
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
-  const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
-  const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
-  const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
-    en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
-    zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
-  });
   putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
   putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity), null, 2)}\n`);
@@ -118,6 +136,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const frames = new Map<string, Uint8Array>();
   for (const shape of shapes) {
+    const hover = resolveNodeHover(input.skin.id, shape).slice("template/".length);
+    const hoverBytes = input.template.get(hover);
+    if (!hoverBytes) throw Error(`缺少节点悬停素材 ${hover}`);
+    put(`Quests_RP/textures/tzgq/start_hover_${shape}.png`, hoverBytes);
     for (const state of STATES) {
       const source = resolveFrame(input.skin.id, shape, state);
       if (!source) throw new Error(`形状 ${shape} 缺少 ${state} 底框`);
@@ -145,6 +167,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
+  for (const name of ["detail_check_incomplete", "detail_check_ready", "vanilla_torch"]) copyTexture(input, put, `${name}.png`);
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
   put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));
@@ -155,7 +178,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     page.edges.forEach((edge, index) => {
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id);
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry);
       for (const state of EDGE_STATES) {
         const texture = edgeTexture(page.width, page.height, points, state);
         put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);

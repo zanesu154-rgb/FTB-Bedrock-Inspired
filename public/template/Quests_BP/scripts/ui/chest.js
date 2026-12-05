@@ -6,6 +6,7 @@ import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/sto
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
+import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { open } from "./index.js";
@@ -56,6 +57,15 @@ function selectPage(player) {
 function populate(view) {
   const { player, campaign, scope, chapter, page, container } = view;
   inspect(player, campaign, scope);
+  refreshGraph(view);
+  const marker = new ItemStack("minecraft:stone", 1);
+  marker.nameTag = view.slots[0].text;
+  container.setItem(0, marker);
+  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
+}
+
+function refreshGraph(view) {
+  const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest), dependencyState);
   const next = slots.map(({ action, text }) => {
@@ -71,9 +81,7 @@ function populate(view) {
       container.setItem(index, replacement);
     }
   }
-  container.setItem(0, next[0]);
   view.slots = slots;
-  write(player, PREFERENCE, { version: 1, campaign: campaign.id, chapter: chapter.id, page: page.id });
 }
 
 function clearButtons(player) {
@@ -103,7 +111,14 @@ function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
   if (detail.pending && (detail.pending.revision !== record.revision || detail.state !== state)) detail.pending = undefined;
   detail.state = state;
   detail.revision = record.revision;
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending);
+  const counts = new Map();
+  const carried = detail.quest.conditions.some(entry => entry.type === "collect" && entry.consume)
+    ? inventory(view.player) : undefined;
+  if (carried) for (let i = 0; i < carried.size; i++) {
+    const item = carried.getItem(i);
+    if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+  }
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0);
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -145,6 +160,7 @@ function pollDetail(view) {
       if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true);
     }
   } else if (!dirty && !graphChanged) return;
+  refreshGraph(view);
   updateDetail(view);
 }
 
@@ -307,6 +323,7 @@ export function trackQuestBooks() {
         let view = views.get(id);
         const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
+          protectChestTitle(view.entity, view.campaign && view.container ? chestTitle : "§r");
           const current = view.entity.location;
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
@@ -328,11 +345,11 @@ export function trackQuestBooks() {
         forget(id);
         if (!player.dimension.isChunkLoaded(position)) continue;
         const entity = player.dimension.spawnEntity(VIEW, position);
-        entity.nameTag = "§r";
+        protectChestTitle(entity, "§r");
         view = { ...selectPage(player), entity, player, container: inventory(entity), slots: [], open: false };
         views.set(id, view);
         if (view.campaign && view.container) {
-          entity.nameTag = chestTitle;
+          protectChestTitle(entity, chestTitle);
           populate(view);
         }
       } catch (error) {

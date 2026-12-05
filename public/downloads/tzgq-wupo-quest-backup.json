@@ -1,0 +1,1949 @@
+{
+  "backupVersion": 1,
+  "editorSchemaVersion": 1,
+  "name": "武破方穹 · 章节任务测试",
+  "config": {
+    "schemaVersion": 1,
+    "campaigns": [
+      {
+        "id": "wupo",
+        "titleKey": "tzgq.campaign.wupo.title",
+        "progressMode": "solo",
+        "chapters": [
+          {
+            "id": "ch1",
+            "titleKey": "tzgq.campaign.wupo.ch1",
+            "icon": "book",
+            "order": 1,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 120
+              }
+            ]
+          },
+          {
+            "id": "ch2",
+            "titleKey": "tzgq.campaign.wupo.ch2",
+            "icon": "book",
+            "order": 2,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 140
+              }
+            ]
+          },
+          {
+            "id": "ch3",
+            "titleKey": "tzgq.campaign.wupo.ch3",
+            "icon": "book",
+            "order": 3,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 120
+              }
+            ]
+          },
+          {
+            "id": "ch4",
+            "titleKey": "tzgq.campaign.wupo.ch4",
+            "icon": "book",
+            "order": 4,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 120
+              }
+            ]
+          },
+          {
+            "id": "ch5",
+            "titleKey": "tzgq.campaign.wupo.ch5",
+            "icon": "book",
+            "order": 5,
+            "pages": [
+              {
+                "id": "route",
+                "width": 328,
+                "height": 120
+              }
+            ]
+          },
+          {
+            "id": "ch6",
+            "titleKey": "tzgq.campaign.wupo.ch6",
+            "icon": "book",
+            "order": 6,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 140
+              }
+            ]
+          },
+          {
+            "id": "ch7",
+            "titleKey": "tzgq.campaign.wupo.ch7",
+            "icon": "book",
+            "order": 7,
+            "pages": [
+              {
+                "id": "route",
+                "width": 380,
+                "height": 120
+              }
+            ]
+          }
+        ],
+        "quests": [
+          {
+            "id": "ch1_t1",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 34,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t1_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "minecraft:oak_log",
+                "count": 64
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:book_of_knowledge",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch1_t2",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 86,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t2_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch1_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t2.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "minecraft:iron_ingot",
+                "count": 16
+              }
+            ]
+          },
+          {
+            "id": "ch1_t3",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 138,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t3_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch1_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "minecraft:netherite_sword",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch1_t4",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 190,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch1_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t4.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "minecraft:diamond",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch1_t5",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 242,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch1_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t5.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_tieguteng",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch1_t6",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 294,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_t6_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch1_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch1_t6.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 32
+              }
+            ]
+          },
+          {
+            "id": "ch1_bonus",
+            "chapterId": "ch1",
+            "pageId": "route",
+            "x": 346,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch1_bonus",
+            "descriptionKey": "tzgq.campaign.wupo.ch1_bonus_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch1_t1",
+              "ch1_t2",
+              "ch1_t3",
+              "ch1_t4",
+              "ch1_t5",
+              "ch1_t6"
+            ],
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:gu_turn",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "ch2_t1",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 34,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t1_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch2_t2",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 86,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t2_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch2_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t2.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_hantanrui",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch2_t3",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 138,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch2_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_chiwenxuekuang",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch2_t4",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 190,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch2_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t4.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 1
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:elixir_chiwenxuekuang",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "ch2_t5",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 242,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch2_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "reach_dimension",
+                "dimensionId": "minecraft:nether"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_dixinru",
+                "count": 3
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "minecraft:enchanted_golden_apple",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch2_t8",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 294,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t8",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t8_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch2_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t8.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch2_t6",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 346,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch2_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t6_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch2_t8"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "ms:light_rune",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:light_rune",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch2_t7",
+            "chapterId": "ch2",
+            "pageId": "route",
+            "x": 34,
+            "y": 98,
+            "titleKey": "tzgq.campaign.wupo.ch2_t7",
+            "descriptionKey": "tzgq.campaign.wupo.ch2_t7_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch2_t6"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch2_t7.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_1",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch3_t1",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 34,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t1_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch3_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_xingyunxuantie",
+                "count": 5
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:light_rune",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch3_t2",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 86,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t2_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch3_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "ms:thove",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_dixinru",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch3_t3",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 138,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch3_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch3_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_jiuyelongxian",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "id": "ch3_t7",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 190,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t7",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t7_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch3_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch3_t7.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch3_t4",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 242,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch3_t7"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch3_t4.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 8
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:elixir_yinyangbingdi",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch3_t5",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 294,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch3_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "ms:flame_dan",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:flame_dan",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch3_t6",
+            "chapterId": "ch3",
+            "pageId": "route",
+            "x": 346,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch3_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch3_t6_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch3_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch3_t6.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 32
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:elixir_xukongjingcu",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch4_t1",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 34,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t1_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_niepanquan",
+                "count": 5
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:flame_dan",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch4_t2",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 86,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t2_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch4_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t2.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_yinyangbingdi",
+                "count": 5
+              }
+            ]
+          },
+          {
+            "id": "ch4_t3",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 138,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch4_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_putiwudaoye",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "id": "ch4_t7",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 190,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t7",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t7_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch4_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t7.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "ch4_t4",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 242,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch4_t7"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "ms:replace_dead",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:replace_dead",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch4_t5",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 294,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t5_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch4_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t5.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_xingheqiongjiang",
+                "count": 5
+              }
+            ]
+          },
+          {
+            "id": "ch4_t6",
+            "chapterId": "ch4",
+            "pageId": "route",
+            "x": 346,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch4_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch4_t6_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch4_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch4_t6.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_pangushijiao",
+                "count": 12
+              }
+            ]
+          },
+          {
+            "id": "ch5_t1",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 34,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t1_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_hundunqinglu",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "id": "ch5_t2",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 86,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t2_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch5_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t2.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_pangushijiao",
+                "count": 6
+              }
+            ]
+          },
+          {
+            "id": "ch5_t3",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 138,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch5_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_2",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch5_t4",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 190,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch5_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t4.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 32
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:light_rune",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch5_t5",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 242,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch5_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t5.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_bumiexuanjin",
+                "count": 5
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:light_rune",
+                "count": 4
+              }
+            ]
+          },
+          {
+            "id": "ch5_t6",
+            "chapterId": "ch5",
+            "pageId": "route",
+            "x": 294,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch5_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch5_t6_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch5_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch5_t6.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 128
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:flame_dan",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "ch6_t1",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 34,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t1_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch6_t1.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_wangchuanyuanshui",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "ch6_t2",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 86,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t2_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch6_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "kill",
+                "entityId": "minecraft:warden",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:flame_dan",
+                "count": 3
+              }
+            ]
+          },
+          {
+            "id": "ch6_t7",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 138,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t7",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t7_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch6_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch6_t7.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 16
+              },
+              {
+                "id": "reward_2",
+                "type": "item",
+                "itemId": "ms:flame_dan",
+                "count": 2
+              }
+            ]
+          },
+          {
+            "id": "ch6_t3",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 190,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch6_t7"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "reach_dimension",
+                "dimensionId": "minecraft:the_end"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_daozexirang",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "ch6_t4",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 242,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch6_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "minecraft:dragon_egg",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:elixir_lunhuihua",
+                "count": 8
+              }
+            ]
+          },
+          {
+            "id": "ch6_t5",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 294,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch6_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "minecraft:nether_star",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:courage_proof",
+                "count": 64
+              }
+            ]
+          },
+          {
+            "id": "ch6_t6",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 346,
+            "y": 42,
+            "titleKey": "tzgq.campaign.wupo.ch6_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_t6_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch6_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch6_t6.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:op",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch6_bonus",
+            "chapterId": "ch6",
+            "pageId": "route",
+            "x": 34,
+            "y": 98,
+            "titleKey": "tzgq.campaign.wupo.ch6_bonus",
+            "descriptionKey": "tzgq.campaign.wupo.ch6_bonus_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch6_t1",
+              "ch6_t2",
+              "ch6_t7",
+              "ch6_t3",
+              "ch6_t4",
+              "ch6_t5",
+              "ch6_t6"
+            ],
+            "conditions": [
+              {
+                "id": "confirm",
+                "type": "checkmark"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:ship_tovoid",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t1",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 34,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t1",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t1_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "collect",
+                "itemId": "ms:ship_tovoid",
+                "count": 1
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_2",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t2",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 86,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t2",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t2_desc",
+            "icon": "book",
+            "shape": "circle",
+            "deps": [
+              "ch7_t1"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t2.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_3",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t3",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 138,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t3",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t3_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch7_t2"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t3.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_3",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t4",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 190,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t4",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t4_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch7_t3"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t4.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_3",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t5",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 242,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t5",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t5_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch7_t4"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t5.manual"
+              }
+            ],
+            "rewards": [
+              {
+                "id": "reward_1",
+                "type": "item",
+                "itemId": "ms:talentup_3",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "id": "ch7_t6",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 294,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t6",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t6_desc",
+            "icon": "book",
+            "shape": "square",
+            "deps": [
+              "ch7_t5"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t6.manual"
+              }
+            ],
+            "rewards": []
+          },
+          {
+            "id": "ch7_t7",
+            "chapterId": "ch7",
+            "pageId": "route",
+            "x": 346,
+            "y": 60,
+            "titleKey": "tzgq.campaign.wupo.ch7_t7",
+            "descriptionKey": "tzgq.campaign.wupo.ch7_t7_desc",
+            "icon": "book",
+            "shape": "diamond",
+            "deps": [
+              "ch7_t6"
+            ],
+            "conditions": [
+              {
+                "id": "objective",
+                "type": "checkmark",
+                "textKey": "tzgq.campaign.wupo.ch7_t7.manual"
+              }
+            ],
+            "rewards": []
+          }
+        ]
+      }
+    ]
+  },
+  "lang": {
+    "en_US": {
+      "tzgq.campaign.wupo.title": "武破方穹 · 章节任务测试",
+      "tzgq.campaign.wupo.ch1": "第壹章：初登武道",
+      "tzgq.campaign.wupo.ch1_t1.manual": "测试用手动确认。原条件：kill_any",
+      "tzgq.campaign.wupo.ch1_t1": "【初识】",
+      "tzgq.campaign.wupo.ch1_t1_desc": "击杀生物可以获得经验值，击杀任意生物试试吧",
+      "tzgq.campaign.wupo.ch1_t2.manual": "测试用手动确认。原条件：gongfa_level",
+      "tzgq.campaign.wupo.ch1_t2": "【习武】",
+      "tzgq.campaign.wupo.ch1_t2_desc": "攻击生物可以获得武技经验值，将任意级别武技提升到初窥门径",
+      "tzgq.campaign.wupo.ch1_t3.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch1_t3": "【进化】",
+      "tzgq.campaign.wupo.ch1_t3_desc": "经验值满可以突破境界，突破到天枢初期",
+      "tzgq.campaign.wupo.ch1_t4.manual": "测试用手动确认。原条件：survive_night",
+      "tzgq.campaign.wupo.ch1_t4": "【危机】",
+      "tzgq.campaign.wupo.ch1_t4_desc": "夜晚的怪物会随你的境界一同成长，安然度过10分钟",
+      "tzgq.campaign.wupo.ch1_t5.manual": "测试用手动确认。原条件：have_elixir",
+      "tzgq.campaign.wupo.ch1_t5": "【灵药】",
+      "tzgq.campaign.wupo.ch1_t5_desc": "击杀敌人有时会掉落天材地宝，获取任意天材地宝 服用会积累丹毒，丹毒越高药效越差，每30秒消退1点",
+      "tzgq.campaign.wupo.ch1_t6.manual": "测试用手动确认。原条件：over_kill_diff",
+      "tzgq.campaign.wupo.ch1_t6": "【۞凡骨۞】",
+      "tzgq.campaign.wupo.ch1_t6_desc": "越8级杀死一个敌人",
+      "tzgq.campaign.wupo.ch1_bonus": "章节完成奖励",
+      "tzgq.campaign.wupo.ch1_bonus_desc": "你已经初步认识了习武之法 但武道的残酷远不止这些 暗处的危机，正在等着你",
+      "tzgq.campaign.wupo.ch2": "第贰章：劫云暗涌",
+      "tzgq.campaign.wupo.ch2_t1.manual": "测试用手动确认。原条件：over_kill_diff",
+      "tzgq.campaign.wupo.ch2_t1": "【逆伐】",
+      "tzgq.campaign.wupo.ch2_t1_desc": "跨3个小境界击败敌人 tip：下界的怪物至少是天璇境",
+      "tzgq.campaign.wupo.ch2_t2.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch2_t2": "【破境】",
+      "tzgq.campaign.wupo.ch2_t2_desc": "攒满经验值突破天璇境",
+      "tzgq.campaign.wupo.ch2_t3.manual": "测试用手动确认。原条件：gongfa_level",
+      "tzgq.campaign.wupo.ch2_t3": "【通玄】",
+      "tzgq.campaign.wupo.ch2_t3_desc": "任意功法突破登峰造极",
+      "tzgq.campaign.wupo.ch2_t4.manual": "测试用手动确认。原条件：craft_scroll",
+      "tzgq.campaign.wupo.ch2_t4": "【传承】",
+      "tzgq.campaign.wupo.ch2_t4_desc": "合成传功卷轴并打开查看 获得末影珍珠后解锁配方",
+      "tzgq.campaign.wupo.ch2_t5": "【暗狱】",
+      "tzgq.campaign.wupo.ch2_t5_desc": "进入下界",
+      "tzgq.campaign.wupo.ch2_t8.manual": "测试用手动确认。原条件：kill_elite",
+      "tzgq.campaign.wupo.ch2_t8": "【精英】",
+      "tzgq.campaign.wupo.ch2_t8_desc": "天璇境起，野外偶尔会出现名字金色、带词缀的精英怪 它们有罡气护体，但掉落更丰厚 击败一只精英怪",
+      "tzgq.campaign.wupo.ch2_t6": "【备劫】",
+      "tzgq.campaign.wupo.ch2_t6_desc": "雷纹符可以减轻天劫威力 合成一张雷纹符 tip：获得脱水恶魂后解锁配方",
+      "tzgq.campaign.wupo.ch2_t7.manual": "测试用手动确认。原条件：gongfa_breakthrough_naturally",
+      "tzgq.campaign.wupo.ch2_t7": "【۞酬勤۞】",
+      "tzgq.campaign.wupo.ch2_t7_desc": "不通过传功卷轴将任意功法提升品阶",
+      "tzgq.campaign.wupo.ch3": "第參章：孤影寻道",
+      "tzgq.campaign.wupo.ch3_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch3_t1": "【三尸】",
+      "tzgq.campaign.wupo.ch3_t1_desc": "渡过三九天劫突破天玑境 请远离你想保护的生物 tip：溢出经验可至多减少2%%真伤",
+      "tzgq.campaign.wupo.ch3_t2": "【炉起】",
+      "tzgq.campaign.wupo.ch3_t2_desc": "合成武道烘炉，获得赤纹血矿后解锁",
+      "tzgq.campaign.wupo.ch3_t3.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch3_t3": "【锋芒】",
+      "tzgq.campaign.wupo.ch3_t3_desc": "任意黄阶功法突破炉火纯青",
+      "tzgq.campaign.wupo.ch3_t7.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch3_t7": "【玄关】",
+      "tzgq.campaign.wupo.ch3_t7_desc": "功法品阶受境界限制，天玑境方可修至玄阶 境界不足时，高阶功法会被封印 将任意功法突破至玄阶",
+      "tzgq.campaign.wupo.ch3_t4.manual": "测试用手动确认。原条件：kill_count",
+      "tzgq.campaign.wupo.ch3_t4": "【渡世】",
+      "tzgq.campaign.wupo.ch3_t4_desc": "击杀200个同境/跨境敌人",
+      "tzgq.campaign.wupo.ch3_t5": "【劫烬】",
+      "tzgq.campaign.wupo.ch3_t5_desc": "天劫的威力不容小觑 合成劫烬丹为下一次天劫做准备 tip：获得海洋之心后解锁配方",
+      "tzgq.campaign.wupo.ch3_t6.manual": "测试用手动确认。原条件：over_kill_with_pressure",
+      "tzgq.campaign.wupo.ch3_t6": "【۞逆威۞】",
+      "tzgq.campaign.wupo.ch3_t6_desc": "在武道威压影响下越5级击杀敌人",
+      "tzgq.campaign.wupo.ch4": "第肆章：踏破凌霄",
+      "tzgq.campaign.wupo.ch4_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch4_t1": "【天权】",
+      "tzgq.campaign.wupo.ch4_t1_desc": "晋升天权境",
+      "tzgq.campaign.wupo.ch4_t2.manual": "测试用手动确认。原条件：use_thove_exp",
+      "tzgq.campaign.wupo.ch4_t2": "【烘炉】",
+      "tzgq.campaign.wupo.ch4_t2_desc": "使用武道烘炉转化500点经验 烘炉只能把功法推到当前品阶满级，突破需在战斗中领悟",
+      "tzgq.campaign.wupo.ch4_t3.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch4_t3": "【逆乱】",
+      "tzgq.campaign.wupo.ch4_t3_desc": "任意地阶功法突破出神入化",
+      "tzgq.campaign.wupo.ch4_t7.manual": "测试用手动确认。原条件：kill_elite",
+      "tzgq.campaign.wupo.ch4_t7": "【猎魁】",
+      "tzgq.campaign.wupo.ch4_t7_desc": "累计击败10只精英怪",
+      "tzgq.campaign.wupo.ch4_t4": "【替劫】",
+      "tzgq.campaign.wupo.ch4_t4_desc": "天罚的力度越来越大 你必须进一步寻求解法 获得一个替劫木 tips：1.获得苍白橡木原木后解锁配方 2.塑造盔甲模板通过考古获得",
+      "tzgq.campaign.wupo.ch4_t5.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch4_t5": "【六道】",
+      "tzgq.campaign.wupo.ch4_t5_desc": "渡过六九天劫晋升玉衡境",
+      "tzgq.campaign.wupo.ch4_t6.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch4_t6": "【۞极道۞】",
+      "tzgq.campaign.wupo.ch4_t6_desc": "任意地阶功法突破返璞归真",
+      "tzgq.campaign.wupo.ch5": "第伍章：极境之巅",
+      "tzgq.campaign.wupo.ch5_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch5_t1": "【开阳】",
+      "tzgq.campaign.wupo.ch5_t1_desc": "晋升开阳境",
+      "tzgq.campaign.wupo.ch5_t2.manual": "测试用手动确认。原条件：kill_with_domain",
+      "tzgq.campaign.wupo.ch5_t2": "【领域】",
+      "tzgq.campaign.wupo.ch5_t2_desc": "你在开阳境解锁了气血领域 使用该领域击败100位敌人 tip：双击潜行后跳跃可展开领域",
+      "tzgq.campaign.wupo.ch5_t3.manual": "测试用手动确认。原条件：fly_to_y",
+      "tzgq.campaign.wupo.ch5_t3": "【凌霄】",
+      "tzgq.campaign.wupo.ch5_t3_desc": "掌控飞行能力，到达世界尽头(最高处319格)",
+      "tzgq.campaign.wupo.ch5_t4.manual": "测试用手动确认。原条件：die_to_boss",
+      "tzgq.campaign.wupo.ch5_t4": "【蝼蚁】",
+      "tzgq.campaign.wupo.ch5_t4_desc": "被[破碎虚空]级别生物杀死，你可以在古城中找到",
+      "tzgq.campaign.wupo.ch5_t5.manual": "测试用手动确认。原条件：kill_with_pressure",
+      "tzgq.campaign.wupo.ch5_t5": "【宣威】",
+      "tzgq.campaign.wupo.ch5_t5_desc": "使用威压杀死150个生物 威压会压制境界低于你的生物，威压可通过武道天书控制开关",
+      "tzgq.campaign.wupo.ch5_t6.manual": "测试用手动确认。原条件：gongfa_all_rarity",
+      "tzgq.campaign.wupo.ch5_t6": "【۞万法۞】",
+      "tzgq.campaign.wupo.ch5_t6_desc": "获得全部8部地阶功法",
+      "tzgq.campaign.wupo.ch6": "第陸章：问道飞仙",
+      "tzgq.campaign.wupo.ch6_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch6_t1": "【九幽】",
+      "tzgq.campaign.wupo.ch6_t1_desc": "渡过九九天劫晋升摇光境",
+      "tzgq.campaign.wupo.ch6_t2": "【幽匿】",
+      "tzgq.campaign.wupo.ch6_t2_desc": "击败一只循声守卫",
+      "tzgq.campaign.wupo.ch6_t7.manual": "测试用手动确认。原条件：kill_void_body",
+      "tzgq.campaign.wupo.ch6_t7": "【破虚】",
+      "tzgq.campaign.wupo.ch6_t7_desc": "破碎虚空境的生物拥有「虚空之躯」： 境界低于它时，单次伤害不超过其生命的8%% 自带虚空罡气，重伤时会遁入虚空 击败一只破碎虚空境生物",
+      "tzgq.campaign.wupo.ch6_t3": "【虚空】",
+      "tzgq.campaign.wupo.ch6_t3_desc": "前往末地",
+      "tzgq.campaign.wupo.ch6_t4": "【终末】",
+      "tzgq.campaign.wupo.ch6_t4_desc": "击杀末影龙并取得龙蛋",
+      "tzgq.campaign.wupo.ch6_t5": "【弑神】",
+      "tzgq.campaign.wupo.ch6_t5_desc": "击败凋零并取得下界之星",
+      "tzgq.campaign.wupo.ch6_t6.manual": "测试用手动确认。原条件：gongfa_all_rarity_level",
+      "tzgq.campaign.wupo.ch6_t6": "【۞归一۞】",
+      "tzgq.campaign.wupo.ch6_t6_desc": "将全部8部天阶功法修炼至返璞归真",
+      "tzgq.campaign.wupo.ch6_bonus": "章节完成奖励",
+      "tzgq.campaign.wupo.ch6_bonus_desc": "你击败了以往的强敌 清除了世界的沉疴 作为当之无愧的世界魁首 你将探寻天道寂寞的真相",
+      "tzgq.campaign.wupo.ch7": "第柒章：天道寂寞",
+      "tzgq.campaign.wupo.ch7_t1": "【渡厄】",
+      "tzgq.campaign.wupo.ch7_t1_desc": "获得归墟舟 完成第六章的终极奖励 是你渡过归墟劫的必备物品",
+      "tzgq.campaign.wupo.ch7_t2.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch7_t2": "【归墟】",
+      "tzgq.campaign.wupo.ch7_t2_desc": "渡过北斗寂灭劫破碎虚空",
+      "tzgq.campaign.wupo.ch7_t3.manual": "测试用手动确认。原条件：quiz_done",
+      "tzgq.campaign.wupo.ch7_t3": "【九问】",
+      "tzgq.campaign.wupo.ch7_t3_desc": "完成飞升九问",
+      "tzgq.campaign.wupo.ch7_t4.manual": "测试用手动确认。原条件：enter_upper",
+      "tzgq.campaign.wupo.ch7_t4": "【塑界】",
+      "tzgq.campaign.wupo.ch7_t4_desc": "飞升上界",
+      "tzgq.campaign.wupo.ch7_t5.manual": "测试用手动确认。原条件：enter_inner",
+      "tzgq.campaign.wupo.ch7_t5": "【开天辟地】",
+      "tzgq.campaign.wupo.ch7_t5_desc": "进入体内小世界",
+      "tzgq.campaign.wupo.ch7_t6.manual": "测试用手动确认。原条件：kill_with_sword_domain",
+      "tzgq.campaign.wupo.ch7_t6": "【败将】",
+      "tzgq.campaign.wupo.ch7_t6_desc": "将剑法突破 展开「无穷剑域」击败凋零 tip：潜行一次后双击跳跃可展开领域",
+      "tzgq.campaign.wupo.ch7_t7.manual": "测试用手动确认。原条件：custom",
+      "tzgq.campaign.wupo.ch7_t7": "【۞与天弈۞】",
+      "tzgq.campaign.wupo.ch7_t7_desc": "必须正道飞升且完成前七个任务"
+    },
+    "zh_CN": {
+      "tzgq.campaign.wupo.title": "武破方穹 · 章节任务测试",
+      "tzgq.campaign.wupo.ch1": "第壹章：初登武道",
+      "tzgq.campaign.wupo.ch1_t1.manual": "测试用手动确认。原条件：kill_any",
+      "tzgq.campaign.wupo.ch1_t1": "【初识】",
+      "tzgq.campaign.wupo.ch1_t1_desc": "击杀生物可以获得经验值，击杀任意生物试试吧",
+      "tzgq.campaign.wupo.ch1_t2.manual": "测试用手动确认。原条件：gongfa_level",
+      "tzgq.campaign.wupo.ch1_t2": "【习武】",
+      "tzgq.campaign.wupo.ch1_t2_desc": "攻击生物可以获得武技经验值，将任意级别武技提升到初窥门径",
+      "tzgq.campaign.wupo.ch1_t3.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch1_t3": "【进化】",
+      "tzgq.campaign.wupo.ch1_t3_desc": "经验值满可以突破境界，突破到天枢初期",
+      "tzgq.campaign.wupo.ch1_t4.manual": "测试用手动确认。原条件：survive_night",
+      "tzgq.campaign.wupo.ch1_t4": "【危机】",
+      "tzgq.campaign.wupo.ch1_t4_desc": "夜晚的怪物会随你的境界一同成长，安然度过10分钟",
+      "tzgq.campaign.wupo.ch1_t5.manual": "测试用手动确认。原条件：have_elixir",
+      "tzgq.campaign.wupo.ch1_t5": "【灵药】",
+      "tzgq.campaign.wupo.ch1_t5_desc": "击杀敌人有时会掉落天材地宝，获取任意天材地宝 服用会积累丹毒，丹毒越高药效越差，每30秒消退1点",
+      "tzgq.campaign.wupo.ch1_t6.manual": "测试用手动确认。原条件：over_kill_diff",
+      "tzgq.campaign.wupo.ch1_t6": "【۞凡骨۞】",
+      "tzgq.campaign.wupo.ch1_t6_desc": "越8级杀死一个敌人",
+      "tzgq.campaign.wupo.ch1_bonus": "章节完成奖励",
+      "tzgq.campaign.wupo.ch1_bonus_desc": "你已经初步认识了习武之法 但武道的残酷远不止这些 暗处的危机，正在等着你",
+      "tzgq.campaign.wupo.ch2": "第贰章：劫云暗涌",
+      "tzgq.campaign.wupo.ch2_t1.manual": "测试用手动确认。原条件：over_kill_diff",
+      "tzgq.campaign.wupo.ch2_t1": "【逆伐】",
+      "tzgq.campaign.wupo.ch2_t1_desc": "跨3个小境界击败敌人 tip：下界的怪物至少是天璇境",
+      "tzgq.campaign.wupo.ch2_t2.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch2_t2": "【破境】",
+      "tzgq.campaign.wupo.ch2_t2_desc": "攒满经验值突破天璇境",
+      "tzgq.campaign.wupo.ch2_t3.manual": "测试用手动确认。原条件：gongfa_level",
+      "tzgq.campaign.wupo.ch2_t3": "【通玄】",
+      "tzgq.campaign.wupo.ch2_t3_desc": "任意功法突破登峰造极",
+      "tzgq.campaign.wupo.ch2_t4.manual": "测试用手动确认。原条件：craft_scroll",
+      "tzgq.campaign.wupo.ch2_t4": "【传承】",
+      "tzgq.campaign.wupo.ch2_t4_desc": "合成传功卷轴并打开查看 获得末影珍珠后解锁配方",
+      "tzgq.campaign.wupo.ch2_t5": "【暗狱】",
+      "tzgq.campaign.wupo.ch2_t5_desc": "进入下界",
+      "tzgq.campaign.wupo.ch2_t8.manual": "测试用手动确认。原条件：kill_elite",
+      "tzgq.campaign.wupo.ch2_t8": "【精英】",
+      "tzgq.campaign.wupo.ch2_t8_desc": "天璇境起，野外偶尔会出现名字金色、带词缀的精英怪 它们有罡气护体，但掉落更丰厚 击败一只精英怪",
+      "tzgq.campaign.wupo.ch2_t6": "【备劫】",
+      "tzgq.campaign.wupo.ch2_t6_desc": "雷纹符可以减轻天劫威力 合成一张雷纹符 tip：获得脱水恶魂后解锁配方",
+      "tzgq.campaign.wupo.ch2_t7.manual": "测试用手动确认。原条件：gongfa_breakthrough_naturally",
+      "tzgq.campaign.wupo.ch2_t7": "【۞酬勤۞】",
+      "tzgq.campaign.wupo.ch2_t7_desc": "不通过传功卷轴将任意功法提升品阶",
+      "tzgq.campaign.wupo.ch3": "第參章：孤影寻道",
+      "tzgq.campaign.wupo.ch3_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch3_t1": "【三尸】",
+      "tzgq.campaign.wupo.ch3_t1_desc": "渡过三九天劫突破天玑境 请远离你想保护的生物 tip：溢出经验可至多减少2%%真伤",
+      "tzgq.campaign.wupo.ch3_t2": "【炉起】",
+      "tzgq.campaign.wupo.ch3_t2_desc": "合成武道烘炉，获得赤纹血矿后解锁",
+      "tzgq.campaign.wupo.ch3_t3.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch3_t3": "【锋芒】",
+      "tzgq.campaign.wupo.ch3_t3_desc": "任意黄阶功法突破炉火纯青",
+      "tzgq.campaign.wupo.ch3_t7.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch3_t7": "【玄关】",
+      "tzgq.campaign.wupo.ch3_t7_desc": "功法品阶受境界限制，天玑境方可修至玄阶 境界不足时，高阶功法会被封印 将任意功法突破至玄阶",
+      "tzgq.campaign.wupo.ch3_t4.manual": "测试用手动确认。原条件：kill_count",
+      "tzgq.campaign.wupo.ch3_t4": "【渡世】",
+      "tzgq.campaign.wupo.ch3_t4_desc": "击杀200个同境/跨境敌人",
+      "tzgq.campaign.wupo.ch3_t5": "【劫烬】",
+      "tzgq.campaign.wupo.ch3_t5_desc": "天劫的威力不容小觑 合成劫烬丹为下一次天劫做准备 tip：获得海洋之心后解锁配方",
+      "tzgq.campaign.wupo.ch3_t6.manual": "测试用手动确认。原条件：over_kill_with_pressure",
+      "tzgq.campaign.wupo.ch3_t6": "【۞逆威۞】",
+      "tzgq.campaign.wupo.ch3_t6_desc": "在武道威压影响下越5级击杀敌人",
+      "tzgq.campaign.wupo.ch4": "第肆章：踏破凌霄",
+      "tzgq.campaign.wupo.ch4_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch4_t1": "【天权】",
+      "tzgq.campaign.wupo.ch4_t1_desc": "晋升天权境",
+      "tzgq.campaign.wupo.ch4_t2.manual": "测试用手动确认。原条件：use_thove_exp",
+      "tzgq.campaign.wupo.ch4_t2": "【烘炉】",
+      "tzgq.campaign.wupo.ch4_t2_desc": "使用武道烘炉转化500点经验 烘炉只能把功法推到当前品阶满级，突破需在战斗中领悟",
+      "tzgq.campaign.wupo.ch4_t3.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch4_t3": "【逆乱】",
+      "tzgq.campaign.wupo.ch4_t3_desc": "任意地阶功法突破出神入化",
+      "tzgq.campaign.wupo.ch4_t7.manual": "测试用手动确认。原条件：kill_elite",
+      "tzgq.campaign.wupo.ch4_t7": "【猎魁】",
+      "tzgq.campaign.wupo.ch4_t7_desc": "累计击败10只精英怪",
+      "tzgq.campaign.wupo.ch4_t4": "【替劫】",
+      "tzgq.campaign.wupo.ch4_t4_desc": "天罚的力度越来越大 你必须进一步寻求解法 获得一个替劫木 tips：1.获得苍白橡木原木后解锁配方 2.塑造盔甲模板通过考古获得",
+      "tzgq.campaign.wupo.ch4_t5.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch4_t5": "【六道】",
+      "tzgq.campaign.wupo.ch4_t5_desc": "渡过六九天劫晋升玉衡境",
+      "tzgq.campaign.wupo.ch4_t6.manual": "测试用手动确认。原条件：gongfa_rarity_level",
+      "tzgq.campaign.wupo.ch4_t6": "【۞极道۞】",
+      "tzgq.campaign.wupo.ch4_t6_desc": "任意地阶功法突破返璞归真",
+      "tzgq.campaign.wupo.ch5": "第伍章：极境之巅",
+      "tzgq.campaign.wupo.ch5_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch5_t1": "【开阳】",
+      "tzgq.campaign.wupo.ch5_t1_desc": "晋升开阳境",
+      "tzgq.campaign.wupo.ch5_t2.manual": "测试用手动确认。原条件：kill_with_domain",
+      "tzgq.campaign.wupo.ch5_t2": "【领域】",
+      "tzgq.campaign.wupo.ch5_t2_desc": "你在开阳境解锁了气血领域 使用该领域击败100位敌人 tip：双击潜行后跳跃可展开领域",
+      "tzgq.campaign.wupo.ch5_t3.manual": "测试用手动确认。原条件：fly_to_y",
+      "tzgq.campaign.wupo.ch5_t3": "【凌霄】",
+      "tzgq.campaign.wupo.ch5_t3_desc": "掌控飞行能力，到达世界尽头(最高处319格)",
+      "tzgq.campaign.wupo.ch5_t4.manual": "测试用手动确认。原条件：die_to_boss",
+      "tzgq.campaign.wupo.ch5_t4": "【蝼蚁】",
+      "tzgq.campaign.wupo.ch5_t4_desc": "被[破碎虚空]级别生物杀死，你可以在古城中找到",
+      "tzgq.campaign.wupo.ch5_t5.manual": "测试用手动确认。原条件：kill_with_pressure",
+      "tzgq.campaign.wupo.ch5_t5": "【宣威】",
+      "tzgq.campaign.wupo.ch5_t5_desc": "使用威压杀死150个生物 威压会压制境界低于你的生物，威压可通过武道天书控制开关",
+      "tzgq.campaign.wupo.ch5_t6.manual": "测试用手动确认。原条件：gongfa_all_rarity",
+      "tzgq.campaign.wupo.ch5_t6": "【۞万法۞】",
+      "tzgq.campaign.wupo.ch5_t6_desc": "获得全部8部地阶功法",
+      "tzgq.campaign.wupo.ch6": "第陸章：问道飞仙",
+      "tzgq.campaign.wupo.ch6_t1.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch6_t1": "【九幽】",
+      "tzgq.campaign.wupo.ch6_t1_desc": "渡过九九天劫晋升摇光境",
+      "tzgq.campaign.wupo.ch6_t2": "【幽匿】",
+      "tzgq.campaign.wupo.ch6_t2_desc": "击败一只循声守卫",
+      "tzgq.campaign.wupo.ch6_t7.manual": "测试用手动确认。原条件：kill_void_body",
+      "tzgq.campaign.wupo.ch6_t7": "【破虚】",
+      "tzgq.campaign.wupo.ch6_t7_desc": "破碎虚空境的生物拥有「虚空之躯」： 境界低于它时，单次伤害不超过其生命的8%% 自带虚空罡气，重伤时会遁入虚空 击败一只破碎虚空境生物",
+      "tzgq.campaign.wupo.ch6_t3": "【虚空】",
+      "tzgq.campaign.wupo.ch6_t3_desc": "前往末地",
+      "tzgq.campaign.wupo.ch6_t4": "【终末】",
+      "tzgq.campaign.wupo.ch6_t4_desc": "击杀末影龙并取得龙蛋",
+      "tzgq.campaign.wupo.ch6_t5": "【弑神】",
+      "tzgq.campaign.wupo.ch6_t5_desc": "击败凋零并取得下界之星",
+      "tzgq.campaign.wupo.ch6_t6.manual": "测试用手动确认。原条件：gongfa_all_rarity_level",
+      "tzgq.campaign.wupo.ch6_t6": "【۞归一۞】",
+      "tzgq.campaign.wupo.ch6_t6_desc": "将全部8部天阶功法修炼至返璞归真",
+      "tzgq.campaign.wupo.ch6_bonus": "章节完成奖励",
+      "tzgq.campaign.wupo.ch6_bonus_desc": "你击败了以往的强敌 清除了世界的沉疴 作为当之无愧的世界魁首 你将探寻天道寂寞的真相",
+      "tzgq.campaign.wupo.ch7": "第柒章：天道寂寞",
+      "tzgq.campaign.wupo.ch7_t1": "【渡厄】",
+      "tzgq.campaign.wupo.ch7_t1_desc": "获得归墟舟 完成第六章的终极奖励 是你渡过归墟劫的必备物品",
+      "tzgq.campaign.wupo.ch7_t2.manual": "测试用手动确认。原条件：realm_up",
+      "tzgq.campaign.wupo.ch7_t2": "【归墟】",
+      "tzgq.campaign.wupo.ch7_t2_desc": "渡过北斗寂灭劫破碎虚空",
+      "tzgq.campaign.wupo.ch7_t3.manual": "测试用手动确认。原条件：quiz_done",
+      "tzgq.campaign.wupo.ch7_t3": "【九问】",
+      "tzgq.campaign.wupo.ch7_t3_desc": "完成飞升九问",
+      "tzgq.campaign.wupo.ch7_t4.manual": "测试用手动确认。原条件：enter_upper",
+      "tzgq.campaign.wupo.ch7_t4": "【塑界】",
+      "tzgq.campaign.wupo.ch7_t4_desc": "飞升上界",
+      "tzgq.campaign.wupo.ch7_t5.manual": "测试用手动确认。原条件：enter_inner",
+      "tzgq.campaign.wupo.ch7_t5": "【开天辟地】",
+      "tzgq.campaign.wupo.ch7_t5_desc": "进入体内小世界",
+      "tzgq.campaign.wupo.ch7_t6.manual": "测试用手动确认。原条件：kill_with_sword_domain",
+      "tzgq.campaign.wupo.ch7_t6": "【败将】",
+      "tzgq.campaign.wupo.ch7_t6_desc": "将剑法突破 展开「无穷剑域」击败凋零 tip：潜行一次后双击跳跃可展开领域",
+      "tzgq.campaign.wupo.ch7_t7.manual": "测试用手动确认。原条件：custom",
+      "tzgq.campaign.wupo.ch7_t7": "【۞与天弈۞】",
+      "tzgq.campaign.wupo.ch7_t7_desc": "必须正道飞升且完成前七个任务"
+    }
+  },
+  "exportIdentity": {
+    "name": "武破方穹 · 章节任务测试",
+    "version": [
+      1,
+      0,
+      2
+    ],
+    "bpHeader": "b8c5f973-fbbc-4d45-94e0-55d1c6b54216",
+    "bpData": "3fed3a3c-0164-4ad6-ab2e-20cfcd959fa2",
+    "bpScript": "e0a3e72d-b69b-43b1-8042-f9f2419883b7",
+    "rpHeader": "68a04162-ba8e-4269-9cc9-3b4b045fd0cd",
+    "rpModule": "46e33497-a08f-46a3-8b30-324da1b1e5d8"
+  },
+  "progressModeLocked": false,
+  "lockedModes": {},
+  "skinId": "adrift",
+  "skinOverrides": {},
+  "view": {
+    "campaignId": "wupo",
+    "chapterId": "ch1",
+    "pageId": "route",
+    "zoom": 1,
+    "panX": 0,
+    "panY": 0,
+    "preview": "derived",
+    "display": "graph",
+    "selection": null,
+    "locale": "zh_CN"
+  },
+  "blobs": [
+    {
+      "logicalId": "tzgq/main-pack-items.json",
+      "type": "application/json",
+      "base64": "eyJibG9jazpoZXJvc19zd29yZF9zaHJpbmUiOnsiemhfQ04iOiLliZHpgZPlpKfog73nmoTmrovliZEifSwiYmxvY2s6aXJvbl9zd29yZF9zaHJpbmUiOnsiemhfQ04iOiLml6DlkI3mrovliZEifSwibXM6ZWxpeGlyX2NoZW5sdXN1aSI6eyJ6aF9DTiI6IuaZqOmcsumrkyIsImVuX1VTIjoiTWFycm93IG9mIHRoZSBNb3JuaW5nIERldyJ9LCJtczplbGl4aXJfZGltYWljYW4iOnsiemhfQ04iOiLlnLDohInlj4IiLCJlbl9VUyI6IkVhcnRodmVpbiBHaW5zZW5nIn0sIm1zOmVsaXhpcl90aWVndXRlbmciOnsiemhfQ04iOiLpk4Hpqqjol6QiLCJlbl9VUyI6Iklyb25ib25lIFZpbmUifSwibXM6ZWxpeGlyX2NoaXdlbnh1ZWt1YW5nIjp7InpoX0NOIjoi6LWk57q56KGA55+/IiwiZW5fVVMiOiJTY2FybGV0LVZlaW5lZCBCbG9vZCBPcmUifSwibXM6ZWxpeGlyX2hhbnRhbnJ1aSI6eyJ6aF9DTiI6IuWvkua9reeOiemrkyIsImVuX1VTIjoiRnJvc3Rwb29sIEphZGUgTWFycm93In0sIm1zOmVsaXhpcl95dWVodWF6aGkiOnsiemhfQ04iOiLmnIjljY7oip0iLCJlbl9VUyI6Ik1vb25saWdodCBHYW5vZGVybWEifSwibXM6ZWxpeGlyX2RpeGlucnUiOnsiemhfQ04iOiLlnLDlv4PkubMiLCJlbl9VUyI6IkhlYXJ0LW9mLXRoZS1FYXJ0aCBNaWxrIn0sIm1zOmVsaXhpcl9qaXV5ZWxvbmd4aWFuIjp7InpoX0NOIjoi5Lmd5Y+26b6Z5raO6I2JIiwiZW5fVVMiOiJOaW5lLUxlYWYgRHJhZ29uIFNhbGl2YSBIZXJiIn0sIm1zOmVsaXhpcl94aW5neXVueHVhbnRpZSI6eyJ6aF9DTiI6IuaYn+mZqOeOhOmTgeiKryIsImVuX1VTIjoiU3RhcmZhbGwgRGFyayBJcm9uIENvcmUifSwibXM6ZWxpeGlyX3h1a29uZ2ppbmdjdSI6eyJ6aF9DTiI6IuiZmuepuuaZtuewhyIsImVuX1VTIjoiVm9pZCBDcnlzdGFsIENsdXN0ZXIifSwibXM6ZWxpeGlyX25pZXBhbnF1YW4iOnsiemhfQ04iOiLmtoXmp4Pms4kiLCJlbl9VUyI6IlNwcmluZyBvZiBOaXJ2YW5hIn0sIm1zOmVsaXhpcl95aW55YW5nYmluZ2RpIjp7InpoX0NOIjoi6Zi06Ziz5bm26JKC6I6yIiwiZW5fVVMiOiJUd2luIEJsb29tIG9mIFlpbiBhbmQgWWFuZyJ9LCJtczplbGl4aXJfcGFuZ3VzaGlqaWFvIjp7InpoX0NOIjoi55uY5Y+k6ISK6aqo55+zIiwiZW5fVVMiOiJQYW5ndSdzIFNwaW5lYm9uZSBTdG9uZSJ9LCJtczplbGl4aXJfeGluZ2hlcWlvbmdqaWFuZyI6eyJ6aF9DTiI6IuaYn+ays+eQvOa1hiIsImVuX1VTIjoiR2FsYWN0aWMgQW1icm9zaWEifSwibXM6ZWxpeGlyX3B1dGl3dWRhb3llIjp7InpoX0NOIjoi6I+p5o+Q5oKf6YGT5Y+2IiwiZW5fVVMiOiJCb2RoaSBMZWFmIG9mIEVubGlnaHRlbm1lbnQifSwibXM6ZWxpeGlyX2h1bmR1bnFpbmdsdSI6eyJ6aF9DTiI6Iua3t+ayjOa4hemcsiIsImVuX1VTIjoiRGV3IG9mIFByaW1vcmRpYWwgQ2hhb3MifSwibXM6ZWxpeGlyX3NoaWd1YW5nZ3VvIjp7InpoX0NOIjoi5pe25YWJ5p6cIiwiZW5fVVMiOiJDaHJvbm9mcnVpdCJ9LCJtczplbGl4aXJfYnVtaWV4dWFuamluIjp7InpoX0NOIjoi5LiN54Gt546E6YeRIiwiZW5fVVMiOiJJbmRlc3RydWN0aWJsZSBEYXJrIEdvbGQifSwibXM6ZWxpeGlyX2Rhb3pleGlyYW5nIjp7InpoX0NOIjoi6YGT5YiZ5oGv5aOkIiwiZW5fVVMiOiJCcmVhdGgtU29pbCBvZiB0aGUgRGFvIn0sIm1zOmVsaXhpcl9sdW5odWlodWEiOnsiemhfQ04iOiLova7lm57oirEiLCJlbl9VUyI6IkZsb3dlciBvZiBTYW1zYXJhIn0sIm1zOmVsaXhpcl93YW5nY2h1YW55dWFuc2h1aSI6eyJ6aF9DTiI6IuW/mOW3nea6kOawtCIsImVuX1VTIjoiUHJpbW9yZGlhbCBXYXRlcnMgb2YgdGhlIFJpdmVyIG9mIEZvcmdldGZ1bG5lc3MifSwibXM6Ym9va19vZl9rbm93bGVkZ2UiOnsiemhfQ04iOiLnmb7or4blj6TljbciLCJlbl9VUyI6IueZvuivhuWPpOWNtyJ9LCJtczpicmVha190b3BlYWNlIjp7InpoX0NOIjoi56KO6YGT5byVIiwiZW5fVVMiOiLnoo7pgZPlvJUifSwibXM6YnVybl9ibG9vZCI6eyJ6aF9DTiI6IueHg+ihgOS4uSIsImVuX1VTIjoi54eD6KGA5Li5In0sIm1zOmRpc2FwcGVhciI6eyJ6aF9DTiI6IuWFteino+aVoyIsImVuX1VTIjoi5YW16Kej5pWjIn0sIm1zOmxvYW5fbGlmZSI6eyJ6aF9DTiI6IuWAn+Wvv+espiIsImVuX1VTIjoi5YCf5a+/56ymIn0sIm1zOnNwYXJfdG9rZW4iOnsiemhfQ04iOiLpmarnu4Pku6QiLCJlbl9VUyI6IumZque7g+S7pCJ9LCJtczp0YXJnZXRfZHVtbXkiOnsiemhfQ04iOiLorq3nu4PlgYfkuroiLCJlbl9VUyI6Iuiuree7g+WBh+S6uiJ9LCJtczpmb3Jnb3R0ZW5fYm9vayI6eyJ6aF9DTiI6IuWPpOaXp+eahOe+iuearuWNtyIsImVuX1VTIjoiQW5jaWVudCBQYXJjaG1lbnQifSwibXM6Z3VfdHVybiI6eyJ6aF9DTiI6Iua0l+mqqOaVoyIsImVuX1VTIjoi5rSX6aqo5pWjIn0sIm1zOmRhaHVhbl9kYW4iOnsiemhfQ04iOiLlpKfov5jkuLkiLCJlbl9VUyI6IuWkp+i/mOS4uSJ9LCJtczpodWljaHVuX3NhbiI6eyJ6aF9DTiI6IuWbnuaYpeaVoyIsImVuX1VTIjoi5Zue5pil5pWjIn0sIm1zOmx1b2hhbl9kYW4iOnsiemhfQ04iOiLnvZfmsYnkuLkiLCJlbl9VUyI6Iue9l+axieS4uSJ9LCJtczpxaXh1ZV9zYW4iOnsiemhfQ04iOiLmsJTooYDmlaMiLCJlbl9VUyI6IuawlOihgOaVoyJ9LCJtczp4aWFvaHVhbl9kYW4iOnsiemhfQ04iOiLlsI/ov5jkuLkiLCJlbl9VUyI6IuWwj+i/mOS4uSJ9LCJtczpoZW5nX3RyaWFsIjp7InpoX0NOIjoi546J6KGh56eY5aKD5Luk54mMIn0sIm1zOmthaV90cmlhbCI6eyJ6aF9DTiI6IuW8gOmYs+enmOWig+S7pOeJjCJ9LCJtczpmbGFtZV9kYW4iOnsiemhfQ04iOiLliqvng6zkuLkiLCJlbl9VUyI6IuWKq+eDrOS4uSJ9LCJtczpsaWdodF9ydW5lIjp7InpoX0NOIjoi6Zu357q556ymIiwiZW5fVVMiOiLpm7fnurnnrKYifSwibXM6cmVwbGFjZV9kZWFkIjp7InpoX0NOIjoi5pu/5Yqr5pyoIiwiZW5fVVMiOiLmm7/liqvmnKgifSwibXM6c2hpcF90b3ZvaWQiOnsiemhfQ04iOiLlvZLlop/oiJ8iLCJlbl9VUyI6IuW9kuWin+iInyJ9LCJtczptZW51Ijp7InpoX0NOIjoi5q2m6YGT5aSp5LmmIiwiZW5fVVMiOiJUb21lIG9mIHRoZSBNYXJ0aWFsIFdheVxcbk9wZW4gdGhpcyB0b21lLCBlbWJhcmsgb25cXG50aGUgcGF0aCBvZiB0cmlidWxhdGlvbiBhbmQgYXNjZW5zaW9uLiJ9LCJtczpzd29yZF9hcnJheSI6eyJ6aF9DTiI6IuWJkemYtSIsImVuX1VTIjoi5YmR6Zi1In0sIm1zOm9wIjp7InpoX0NOIjoi566h55CG5ZGY5Luk54mMIiwiZW5fVVMiOiJPUCdzIFRva2VuXFxuT25seSB0aG9zZSB3aG8gbWFzdGVyXFxuIHRoZSBydWxlcyBjYW4gaW50ZXJmZXJlIHdpdGgga2FybWEuIn0sIm1zOmNvdXJhZ2VfcHJvb2YiOnsiemhfQ04iOiLli4fmsJTkuYvor4EiLCJlbl9VUyI6IlByb29mIG9mIENvdXJhZ2UifSwibXM6cWluZ18xIjp7InpoX0NOIjoi57yl57yI5q2lIiwiZW5fVVMiOiLnvKXnvIjmraUifSwibXM6cWluZ18yIjp7InpoX0NOIjoi5oOK6bi/5q2lIiwiZW5fVVMiOiLmg4rpuL/mraUifSwibXM6cWluZ18zIjp7InpoX0NOIjoi5ri46b6Z5q2lIiwiZW5fVVMiOiLmuLjpvpnmraUifSwibXM6cWluZ180Ijp7InpoX0NOIjoi5pSS5aSp5q2lIiwiZW5fVVMiOiLmlJLlpKnmraUifSwibXM6cXVhbl90cmlhbCI6eyJ6aF9DTiI6IuWkqeadg+enmOWig+S7pOeJjCJ9LCJtczpyZWFsbV9lc2NhcGUiOnsiemhfQ04iOiLlvZLpgJTnrKYiLCJlbl9VUyI6IuW9kumAlOespiJ9LCJtczpzdG9yeV93aW50ZXJfb21lbiI6eyJ6aF9DTiI6IuWHm+WGrOWwhuiHsyIsImVuX1VTIjoi5Yeb5Yas5bCG6IezIn0sIm1zOnJpbmdfZG9uZ3RpYW4iOnsiemhfQ04iOiLmtJ7lpKnmiJIiLCJlbl9VUyI6Iua0nuWkqeaIkiJ9LCJtczpyaW5nX2xpbmdoYWkiOnsiemhfQ04iOiLngbXmtbfmiJIiLCJlbl9VUyI6IueBtea1t+aIkiJ9LCJtczpyaW5nX3VpX2ZpbGxlciI6e30sIm1zOnJpbmdfd2Fuc2hlbiI6eyJ6aF9DTiI6IuS4h+elnuaIkiIsImVuX1VTIjoi5LiH56We5oiSIn0sIm1zOnJpbmdfeHVtaSI6eyJ6aF9DTiI6Iumhu+W8peaIkiIsImVuX1VTIjoi6aG75byl5oiSIn0sIm1zOmdvbmdmYV9zY3JvbGwiOnsiemhfQ04iOiLkvKDlip/ljbfovbQiLCJlbl9VUyI6IlNjcm9sbCBvZiBMZWdhY3kifSwibXM6c2VhcmNoZXIiOnsiemhfQ04iOiLlr7vouKrnvZfnm5giLCJlbl9VUyI6IuWvu+i4que9l+ebmCJ9LCJtczpzb3VsX2NhdGNoZXIiOnsiemhfQ04iOiLkuIfprYLluaEiLCJlbl9VUyI6IuS4h+mtguW5oSJ9LCJtczp0YWxlbnRfZXhjaGFuZ2UiOnsiemhfQ04iOiLlpKnotYvmmYvljYfnrKYiLCJlbl9VUyI6IuWkqei1i+aZi+WNh+espiJ9LCJtczp0YWxlbnR1cF8xIjp7InpoX0NOIjoi57ud5ZOB5aSp6LWL55+zIiwiZW5fVVMiOiJQZWVybGVzcyBUYWxlbnQgU3RvbmUifSwibXM6dGFsZW50dXBfMiI6eyJ6aF9DTiI6IuWco+WTgeWkqei1i+efsyIsImVuX1VTIjoiU2FjcmVkIFRhbGVudCBTdG9uZSJ9LCJtczp0YWxlbnR1cF8zIjp7InpoX0NOIjoi56We5ZOB5aSp6LWL55+zIiwiZW5fVVMiOiJEaXZpbmUgVGFsZW50IFN0b25lIn0sIm1zOnRob3ZlIjp7InpoX0NOIjoi5q2m6YGT54OY54KJIiwiZW5fVVMiOiJNYXJ0aWFsIENydWNpYmxlIn0sIm1zOmZlaWdvbmdfc3RvbmUiOnsiemhfQ04iOiLlup/lip/nn7MiLCJlbl9VUyI6IuW6n+WKn+efsyJ9LCJtczp3YWlfMSI6eyJ6aF9DTiI6Ium+n+aBr+eOhOeUsuWKnyIsImVuX1VTIjoi6b6f5oGv546E55Sy5YqfIn0sIm1zOndhaV8xMCI6eyJ6aF9DTiI6Iuidieicleabv+i6q+WKnyIsImVuX1VTIjoi6J2J6JyV5pu/6Lqr5YqfIn0sIm1zOndhaV8yIjp7InpoX0NOIjoi5Zue5r6c5Y+N6ZyH6K+AIiwiZW5fVVMiOiLlm57mvpzlj43pnIfor4AifSwibXM6d2FpXzMiOnsiemhfQ04iOiLmirHlhYPlrojkuIDmoakiLCJlbl9VUyI6IuaKseWFg+WuiOS4gOahqSJ9LCJtczp3YWlfNCI6eyJ6aF9DTiI6IueZvuihsuaKpOi6q+iijSIsImVuX1VTIjoi55m+6KGy5oqk6Lqr6KKNIn0sIm1zOndhaV81Ijp7InpoX0NOIjoi5LiN5Yqo5piO546L5Y2wIiwiZW5fVVMiOiLkuI3liqjmmI7njovljbAifSwibXM6d2FpXzYiOnsiemhfQ04iOiLmtYHkupHljbjooaPlirIiLCJlbl9VUyI6Iua1geS6keWNuOiho+WKsiJ9LCJtczp3YWlfNyI6eyJ6aF9DTiI6IumTgemqqOe8oOS4neWKsiIsImVuX1VTIjoi6ZOB6aqo57yg5Lid5YqyIn0sIm1zOndhaV84Ijp7InpoX0NOIjoi6ZWc5b+D5Y+N5bCE5aOBIiwiZW5fVVMiOiLplZzlv4Plj43lsITlo4EifSwibXM6d2FpXzkiOnsiemhfQ04iOiLmsonmuIrok4TlirLms5UiLCJlbl9VUyI6Iuayiea4iuiThOWKsuazlSJ9LCJtczp5YW9fdHJpYWwiOnsiemhfQ04iOiLmkYflhYnnp5jlooPku6TniYwifX0="
+    }
+  ]
+}

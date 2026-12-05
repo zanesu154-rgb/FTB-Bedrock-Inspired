@@ -1,7 +1,10 @@
-import { firstSafeCenter } from "../editor/safeArea";
+import Dexie from "dexie";
+import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
+import { projectBook, pageInset } from "../editor/canvasFit";
+import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { boxesOverlap } from "../editor/geometry";
-import { arrangePoints, canPlace, chainPoints, pastePoints, WIDE_PAGE } from "../editor/editGeometry";
+import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -49,7 +52,12 @@ type EditorState = {
   placementMessage: string;
   notifyPlacement: () => void;
   locale: keyof LangPack;
+  editLocale: keyof LangPack;
+  setEditLocale: (locale: keyof LangPack) => void;
+  saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
+  siteLocale: keyof LangPack;
+  setSiteLocale: (locale: keyof LangPack) => void;
   setLocale: (locale: keyof LangPack) => void;
   resizePage: (width: number, height: number) => void;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
@@ -66,10 +74,12 @@ type EditorState = {
   publicAssets: boolean;
   blobCount: number;
   iconUrls: Record<string, string>;
+  itemNames: ItemNames;
+  importMainPack: (files: File[]) => Promise<number>;
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: () => Promise<void>;
+  createProject: (name?: string, template?: "blank" | "sample") => Promise<void>;
   duplicate: () => Promise<void>;
   removeProject: () => Promise<void>;
   undo: () => void;
@@ -84,6 +94,7 @@ type EditorState = {
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number) => void;
   addDep: (fromId: string, toId: string) => void;
+  setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   updateQuest: (id: string, patch: Partial<Quest>) => void;
   deleteSelection: () => void;
@@ -107,6 +118,7 @@ type EditorState = {
   downloadCorrupt: () => void;
 };
 
+const projectRevisions = new Map<string, number>();
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
@@ -133,7 +145,15 @@ function firstLocation(config: QuestConfig) {
 
 export const useEditor = create<EditorState>((set, get) => {
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}) => {
-    const history = pushHistory(get().history, get().historyIndex, config, lang);
+    const previous = get();
+    const history = pushHistory(previous.history, previous.historyIndex, config, lang);
+    if (history.history === previous.history) {
+      if (Object.keys(extra).length) {
+        set(extra);
+        void persistSession(get());
+      }
+      return;
+    }
     set({ config, lang, ...history, placementMessage: "", ...extra });
     void persistSession(get());
     scheduleProject();
@@ -158,7 +178,19 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: null,
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
-    locale: "en_US",
+    locale: "zh_CN",
+    saveStates: {},
+    editLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.editLocale") === "en_US" ? "en_US" : "zh_CN",
+    setEditLocale(locale) {
+      set({ editLocale: locale });
+      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.editLocale", locale);
+    },
+    siteLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale") === "en_US" ? "en_US" : "zh_CN",
+    setSiteLocale(locale) {
+      set({ siteLocale: locale });
+      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.siteLocale", locale);
+      void persistSession(get());
+    },
     clipboard: null,
     setLocale(locale) { set({ locale }); void persistSession(get()); },
     resizePage(width, height) {
@@ -288,6 +320,7 @@ export const useEditor = create<EditorState>((set, get) => {
     publicAssets: false,
     blobCount: 0,
     iconUrls: {},
+    itemNames: {},
     async boot() {
       if (booting) return booting;
       booting = bootOnce();
@@ -307,6 +340,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       const session = await db.sessions.get(id);
       const iconUrls = await readIconUrls(id, row.skinOverrides ?? {});
+      const itemNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
@@ -330,20 +364,34 @@ export const useEditor = create<EditorState>((set, get) => {
         pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
-        locale: session?.locale ?? "en_US",
+        locale: session?.locale ?? get().siteLocale,
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
         history: session?.history?.length ? session.history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
+        itemNames,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject() {
+    async createProject(name = "未命名项目", template = "sample") {
       const id = crypto.randomUUID();
-      const config = loadSampleConfig();
-      await db.projects.add(rowFrom(id, "未命名项目", config, sampleLang));
-      set({ projects: [...get().projects, { id, name: "未命名项目" }] });
+      const titleKey = "tzgq.campaign.main.title";
+      const chapterKey = "tzgq.campaign.main.start";
+      const config: QuestConfig = template === "sample" ? loadSampleConfig() : {
+        schemaVersion: 1,
+        campaigns: [{
+          id: "main", titleKey, progressMode: "solo", quests: [],
+          chapters: [{ id: "start", titleKey: chapterKey, icon: "book", order: 1,
+            pages: [{ id: "page_1", ...STARTER_PAGE }] }],
+        }],
+      };
+      const lang = template === "sample" ? sampleLang : {
+        en_US: { [titleKey]: "Quest Book", [chapterKey]: "First Chapter" },
+        zh_CN: { [titleKey]: "任务书", [chapterKey]: "第一章" },
+      };
+      await db.projects.add(rowFrom(id, name, config, lang));
+      set({ projects: [...get().projects, { id, name }] });
       await get().selectProject(id);
     },
     async duplicate() {
@@ -432,8 +480,15 @@ export const useEditor = create<EditorState>((set, get) => {
       const nx = Math.round(x);
       const ny = Math.round(y);
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
-      if (quests.some((quest) => quest.id !== id && boxesOverlap(quest, { x: nx, y: ny }))) return false;
-      commit(mapQuests(config, campaignId, (quest) => quest.id === id ? { ...quest, x: nx, y: ny } : quest), get().lang);
+      const target = quests.find(quest => quest.id === id);
+      if (!target) return false;
+      const moved = { ...target, x: nx, y: ny };
+      const fit = placementInBook(get(), page, moved);
+      if (!fit || quests.some(quest => quest.id !== id && boxesOverlap(quest, moved))) {
+        get().notifyPlacement();
+        return false;
+      }
+      commit(mapQuests(fit.config, campaignId, (quest) => quest.id === id ? { ...quest, x: fit.x, y: fit.y } : quest), get().lang);
       return true;
     },
     nudge(dx, dy) {
@@ -457,9 +512,15 @@ export const useEditor = create<EditorState>((set, get) => {
         titleKey, descriptionKey, icon: "book", shape: "circle", deps: [], depMode: "all",
         conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
       };
+      const fit = placementInBook(state, page, quest);
+      if (!fit || pageQuests(state).some(existing => boxesOverlap(existing, quest))) {
+        state.notifyPlacement();
+        return;
+      }
       const config = {
-        ...state.config,
-        campaigns: state.config.campaigns.map((campaign) => campaign.id === state.campaignId ? { ...campaign, quests: [...campaign.quests, quest] } : campaign),
+        ...fit.config,
+        campaigns: fit.config.campaigns.map((campaign) => campaign.id === state.campaignId ?
+          { ...campaign, quests: [...campaign.quests, { ...quest, x: fit.x, y: fit.y }] } : campaign),
       };
       const lang = {
         en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "Complete the task conditions." },
@@ -487,6 +548,13 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       commit(next, state.lang);
     },
+    setEdgeRoute(index, route) {
+      const state = get();
+      const edges = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)
+        .map((edge, i) => i === index ? { ...edge, route } : edge);
+      commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang,
+        { selection: { kind: "edge", index } });
+    },
     setWaypoint(edgeIndex, waypointIndex, x, y) {
       const state = get();
       const existing = currentPage(state.config, state.campaignId, state.chapterId, state.pageId)?.edges
@@ -497,7 +565,7 @@ export const useEditor = create<EditorState>((set, get) => {
         const point = { x: Math.round(x), y: Math.round(y) };
         if (waypointIndex >= waypoints.length) waypoints.push(point);
         else waypoints[waypointIndex] = point;
-        return { ...edge, waypoints };
+        return { ...edge, route: "manual" as const, waypoints };
       });
       commit(writeEdges(state.config, state.campaignId, state.chapterId, state.pageId, edges), state.lang, { selection: { kind: "edge", index: edgeIndex } });
     },
@@ -653,6 +721,24 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ progressModeLocked: true, lockedModes: locked.lockedModes, identity: get().identity });
       scheduleProject();
     },
+    async importMainPack(files) {
+      const projectId = get().projectId;
+      if (!projectId) throw new Error("没有打开的项目");
+      const imported = await readMainPack(...await Promise.all(files.map(file => file.arrayBuffer())));
+      const count = Object.keys(imported).length;
+      if (!count) throw new Error("没有找到物品或方块定义，请导入带有行为包的主包。");
+      let merged: ItemNames = {};
+      await db.transaction("rw", db.blobs, async () => {
+        const id = `${projectId}:${ITEM_CATALOG}`;
+        const existing = await db.blobs.get(id);
+        const previous = await Dexie.waitFor(readStoredItemNames(existing?.blob));
+        merged = { ...previous };
+        for (const [key, names] of Object.entries(imported)) merged[key] = { ...previous[key], ...names };
+        await db.blobs.put({ id, projectId, logicalId: ITEM_CATALOG, blob: new Blob([JSON.stringify(merged)], { type: "application/json" }) });
+      });
+      if (projectId === get().projectId) set({ itemNames: merged });
+      return count;
+    },
     async importBlobs(files) {
       const projectId = get().projectId;
       if (!projectId) return;
@@ -746,7 +832,7 @@ async function openEditor() {
   if (!rows.length) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
-    await db.projects.add(rowFrom(id, "远征示例", config, sampleLang));
+    await db.projects.add(rowFrom(id, "实机对照样本", config, sampleLang));
     rows = await db.projects.toArray();
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name })), publicAssets: true });
@@ -758,10 +844,18 @@ function scheduleProject() {
   const state = useEditor.getState();
   if (!state.projectId) return;
   const id = state.projectId;
+  const revision = (projectRevisions.get(id) ?? 0) + 1;
+  projectRevisions.set(id, revision);
+  const mark = (value: "saving" | "saved" | "failed") => {
+    if (projectRevisions.get(id) === revision) useEditor.setState(current => ({
+      saveStates: { ...current.saveStates, [id]: value },
+    }));
+  };
+  mark("saving");
   clearTimeout(projectTimers.get(id));
   projectTimers.set(id, setTimeout(() => {
     projectTimers.delete(id);
-    void persistProject(state);
+    void persistProject(state).then(() => mark("saved"), () => mark("failed"));
   }, 300));
 }
 
@@ -834,6 +928,24 @@ function currentChapter(config: QuestConfig, campaignId: string, chapterId: stri
 
 function currentPage(config: QuestConfig, campaignId: string, chapterId: string, pageId: string) {
   return currentChapter(config, campaignId, chapterId)?.pages.find((page) => page.id === pageId);
+}
+
+// Expand only when a placement uses space beyond the original centered page.
+function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
+  const { config, campaignId, chapterId, pageId } = state;
+  if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
+  const book = projectBook(config.campaigns);
+  const offset = pageInset(book, page);
+  const x = node.x + offset.x, y = node.y + offset.y;
+  if (!inPageSafeArea({ ...node, x, y }, book)) return;
+  const expanded = mapPages(config, campaignId, chapterId, current => current.id === pageId ? {
+    ...current, width: book.width, height: book.height,
+    edges: current.edges?.map(edge => edge.waypoints ? {
+      ...edge, waypoints: edge.waypoints.map(point => ({ x: point.x + offset.x, y: point.y + offset.y })),
+    } : edge),
+  } : current);
+  return { x, y, config: mapQuests(expanded, campaignId, quest => quest.chapterId === chapterId && quest.pageId === pageId ?
+    { ...quest, x: quest.x + offset.x, y: quest.y + offset.y } : quest) };
 }
 
 function mapQuests(config: QuestConfig, campaignId: string, map: (quest: Quest) => Quest): QuestConfig {

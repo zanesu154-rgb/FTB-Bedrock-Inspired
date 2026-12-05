@@ -32,7 +32,7 @@ describe("json ui", () => {
     expect(panel.controls!.find((group) => group.tzgq_canvas)!.tzgq_canvas.texture).toBeUndefined();
     expect(JSON.stringify(panel)).not.toContain("quests_background");
     expect(edge.layer!).toBeLessThan(ready.layer! + frame.layer!);
-    expect(JSON.stringify(ready.controls)).toContain(`${FRAME_PREFIX}normal_${CLAIMABLE}`);
+    expect(JSON.stringify(ready.controls)).toContain(`${FRAME_PREFIX}circle_${CLAIMABLE}`);
   });
 
   it("clips overflow in the preview artifact but rejects exporting the unsafe page", async () => {
@@ -41,14 +41,14 @@ describe("json ui", () => {
     const settings = context();
     const input = { config, lang: settings.lang, skin: settings.skin, identity: newIdentity(),
       template: loadTemplate(), loadFrame: loadPublicFrame };
-    await expect(buildPackFiles(input)).rejects.toThrow(/ready.*安全区/);
+    await expect(buildPackFiles(input)).rejects.toThrow(/ready.*页面.*边界/);
     const { built, files } = await buildPackFiles(input, true);
     const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
     const key = `tzgq_page_${built.pages[0].layoutId}`;
     const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
-    const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls[0].page_layer;
+    const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls.find((group: Record<string, UiControl>) => group.page_layer).page_layer;
     expect(layer).toMatchObject({ clips_children: true, size: [220, 220] });
-    expect(layer.controls[0].action_1.offset[0]).toBe(-7);
+    expect(layer.controls.find((group: Record<string, UiControl>) => group.action_1).action_1.offset[0]).toBe(-7);
   });
 
   it("blocks an undefined control, a circular control, legacy slots and invalid nine-slice metadata", async () => {

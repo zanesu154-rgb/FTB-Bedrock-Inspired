@@ -50,7 +50,11 @@ export const rawSample = {
         {
           id: "ready", chapterId: "start", pageId: "route", x: 36, y: 60,
           titleKey: "tzgq.campaign.trail.ready", descriptionKey: "tzgq.campaign.trail.ready_desc",
-          icon: "book", shape: "normal" as const, deps: [], conditions: [{ id: "confirm", type: "checkmark" as const }], rewards: [],
+          icon: "book", shape: "normal" as const, deps: [], conditions: [{ id: "confirm", type: "checkmark" as const }],
+          rewards: [
+            { id: "torch", type: "item" as const, itemId: "minecraft:torch", count: 4 },
+            { id: "xp", type: "xp" as const, unit: "levels" as const, amount: 2 },
+          ],
         },
         {
           id: "supplies", chapterId: "start", pageId: "route", x: 112, y: 40,
