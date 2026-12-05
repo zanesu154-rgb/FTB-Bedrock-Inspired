@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { shownIcon } from "../skin/itemArt";
+import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
 import { jumpToQuest, searchQuests } from "./questSearch";
 
 export function QuestSearch({ close }: { close: () => void }) {
-  const { config, campaignId, lang, editLocale, itemNames, iconUrls } = useEditor();
+  const { config, campaignId, lang, editLocale, itemNames, iconUrls, uploadedIconIds, skinId } = useEditor();
+  const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
@@ -29,7 +30,7 @@ export function QuestSearch({ close }: { close: () => void }) {
     </label>
     <div className="quest-search-results">{results.map((quest, index) => {
       const chapter = campaign?.chapters.find(entry => entry.id === quest.chapterId);
-      const icon = shownIcon(quest.icon, iconUrls[quest.icon]);
+      const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
       return <button key={quest.id} type="button" id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
         {icon && <img src={icon} alt="" />}
         <span><strong>{localized(lang, editLocale, quest.titleKey) || quest.id}</strong>

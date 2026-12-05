@@ -1,3 +1,6 @@
+import type { SkinId } from "../skin/frames";
+import { releaseIdFor, skinIconPath } from "../skin/vanilla-icons";
+import { shownIcon } from "../skin/itemArt";
 import type { QuestConfig } from "../schema/quest";
 import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
@@ -31,18 +34,26 @@ export function useReleaseArt() {
 }
 
 export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = false) {
-  if (!art || !id.startsWith("minecraft:")) return;
-  const name = id.slice("minecraft:".length);
+  const canonical = releaseIdFor(id);
+  if (!art || !canonical) return;
+  const name = canonical.slice("minecraft:".length);
   if (!/^[a-z0-9_]+$/.test(name)) return;
   const folder = !itemOnly && art.blocks.has(name) ? "blocks" : art.items.has(name) ? "items" : undefined;
   return folder ? publicUrl(`editor-art/${folder}/${name}.png`) : undefined;
 }
 
-export async function loadPackReleaseIcons(config: QuestConfig) {
+export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>, skin?: SkinId) {
+  const custom = urls[icon];
+  const skinPath = skinIconPath(icon, skin);
+  return (custom && (!uploadedIds || uploadedIds.has(icon)) ? custom : undefined) ??
+    releaseIcon(art, icon) ?? custom ?? (skinPath ? publicUrl(skinPath) : shownIcon(icon));
+}
+
+export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const index = await loadReleaseArt();
   const icons = new Map<string, Uint8Array>();
   let unavailable = !index;
-  const ids = [...usedVanillaIcons(config)];
+  const ids = [...usedVanillaIcons(config, uploadedIds)];
   const independentIcons = new Set(config.campaigns.flatMap(campaign => [
     ...campaign.chapters.map(chapter => chapter.icon),
     ...campaign.quests.flatMap(quest => [quest.icon,

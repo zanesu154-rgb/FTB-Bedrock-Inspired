@@ -11,6 +11,25 @@ export const LOGICAL_VANILLA: Record<string, string> = {
   portal: "textures/items/ender_pearl",
 };
 
+const RELEASE_ALIASES: Record<string, string> = {
+  book: "minecraft:book", wood: "minecraft:oak_planks", sword: "minecraft:iron_sword",
+  fire: "minecraft:blaze_powder", portal: "minecraft:ender_pearl",
+};
+
+export const ADRIFT_ICON_FILE: Record<string, string> = {
+  book: "book.png", wood: "driftwood.png", sword: "guardian_sword.png",
+  fire: "fire_clam.png", portal: "recall_orb.png",
+};
+
+export function skinIconPath(icon: string, skin?: SkinId) {
+  return skin === "adrift" && Object.hasOwn(ADRIFT_ICON_FILE, icon) ? `skin/items/${ADRIFT_ICON_FILE[icon]}` : undefined;
+}
+
+export function releaseIdFor(icon: string) {
+  return Object.hasOwn(RELEASE_ALIASES, icon) ? RELEASE_ALIASES[icon]
+    : /^minecraft:[a-z0-9_]+$/.test(icon) ? icon : undefined;
+}
+
 const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:book": "textures/items/book_normal",
   "minecraft:written_book": "textures/items/book_written",

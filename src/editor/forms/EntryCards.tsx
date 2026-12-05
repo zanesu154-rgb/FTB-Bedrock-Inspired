@@ -78,6 +78,7 @@ function useContextForSummary() {
 export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
   const context = useContextForSummary();
   const release = useReleaseArt();
+  const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const icons = useEditor(state => state.iconUrls);
   const issue = useFieldIssues("conditions");
   const editLocale = useEditor(state => state.editLocale);
@@ -90,7 +91,7 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
-      const entity = entry.type === "kill" ? describeResource("entity", entry.entityId, context, icons, release) : undefined;
+      const entity = entry.type === "kill" ? describeResource("entity", entry.entityId, context, icons, release, uploadedIconIds) : undefined;
       return <EntryCard art={entity && <ResourceArt icon={entity.icon} label={entity[context.locale]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}

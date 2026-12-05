@@ -54,6 +54,7 @@ type EditorState = {
   lang: LangPack;
   skinId: SkinId;
   skinOverrides: SkinOverrides;
+  uploadedIconIds: ReadonlySet<string>;
   identity: ExportIdentity | null;
   progressModeLocked: boolean;
   lockedModes: Record<string, ProgressMode>;
@@ -217,6 +218,7 @@ export const useEditor = create<EditorState>((set, get) => {
     lang: sampleLang,
     skinId: "adrift",
     skinOverrides: {},
+    uploadedIconIds: new Set(),
     identity: null,
     progressModeLocked: false,
     lockedModes: {},
@@ -398,7 +400,7 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const iconUrls = await readIconUrls(id, row.skinOverrides ?? {});
+      const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {});
       const itemNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
@@ -434,6 +436,7 @@ export const useEditor = create<EditorState>((set, get) => {
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
+        uploadedIconIds,
         itemNames,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
@@ -991,7 +994,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const projectId = get().projectId;
       if (!projectId) return;
       await db.blobs.bulkPut(files.map((file) => ({ id: `${projectId}:${file.logicalId}`, projectId, logicalId: file.logicalId, blob: file.blob })));
-      const iconUrls = await readIconUrls(projectId, get().skinOverrides);
+      const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides);
       if (get().projectId !== projectId) {
         replaceIconUrls(iconUrls, {});
         return;
@@ -1000,6 +1003,7 @@ export const useEditor = create<EditorState>((set, get) => {
       set({
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
+        uploadedIconIds,
         guide: shouldShowImportGuide({ dismissed: get().dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -1064,9 +1068,12 @@ function readBlobs(projectId: string) {
   return db.blobs.where("projectId").equals(projectId).toArray();
 }
 
-async function readIconUrls(projectId: string, overrides: SkinOverrides): Promise<Record<string, string>> {
-  const icons = await resolveIconBlobs(await readBlobs(projectId), overrides);
-  return Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
+async function readIconUrls(projectId: string, overrides: SkinOverrides) {
+  const rows = await readBlobs(projectId);
+  const uploads = await resolveIconBlobs(rows, {});
+  const icons = Object.keys(overrides).length ? await resolveIconBlobs(rows, overrides) : uploads;
+  const iconUrls = Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
+  return { iconUrls, uploadedIconIds: new Set(uploads.keys()) };
 }
 
 function replaceIconUrls(previous: Record<string, string>, next: Record<string, string>) {

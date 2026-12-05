@@ -2,7 +2,7 @@ import { jumpToQuest } from "../questSearch";
 import { blockedPrerequisites } from "../../schema/dependencies";
 import { useEffect, useState } from "react";
 import { localized } from "../preview";
-import { shownIcon } from "../../skin/itemArt";
+import { editorArtwork, useReleaseArt } from "../releaseArt";
 import type { Quest } from "../../schema/quest";
 import { questDepMode } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -11,14 +11,15 @@ import { useDependencyHighlight } from "./dependencyHighlight";
 import { useFieldIssues } from "./FieldIssues";
 
 export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { config, campaignId, iconUrls, editLocale, lang, addDep, removeDep } = useEditor();
+  const { config, campaignId, iconUrls, uploadedIconIds, skinId, editLocale, lang, addDep, removeDep } = useEditor();
+  const release = useReleaseArt();
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   const all = campaign?.quests ?? [];
   const [query, setQuery] = useState("");
   const [show, setShow] = useState(false);
   const { attributes, feedback } = useFieldIssues("deps");
   const title = (entry: Quest) => localized(lang, editLocale, entry.titleKey) || entry.id;
-  const icon = (entry: Quest) => shownIcon(entry.icon, iconUrls[entry.icon]);
+  const icon = (entry: Quest) => editorArtwork(entry.icon, iconUrls, release, uploadedIconIds, skinId);
   const highlight = (id: string | null) => useDependencyHighlight.setState({ id });
   useEffect(() => () => useDependencyHighlight.setState({ id: null }), []);
   const needle = query.trim().toLowerCase();

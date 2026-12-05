@@ -1,14 +1,5 @@
-import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
+import { ADRIFT_ICON_FILE, LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
 import { publicUrl } from "../publicUrl";
-
-/** Sample quest icon ids drawn with Adrift item sprites. */
-export const ADRIFT_ICON_FILE: Record<string, string> = {
-  "book": "book.png",
-  "wood": "driftwood.png",
-  "sword": "guardian_sword.png",
-  "fire": "fire_clam.png",
-  "portal": "recall_orb.png"
-};
 
 /** Item PNGs shipped from the Adrift resource pack, relative to public/skin/items. */
 export const ADRIFT_ITEM_FILES: readonly string[] = [

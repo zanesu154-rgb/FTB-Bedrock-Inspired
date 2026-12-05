@@ -1,4 +1,4 @@
-import { releaseIcon, useReleaseArt } from "./releaseArt";
+import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
@@ -12,7 +12,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
-import { shownIcon } from "../skin/itemArt";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, STROKE } from "../export/raster";
@@ -39,6 +38,7 @@ export function GraphCanvas() {
   const insertWaypoint = useEditor(state => state.insertWaypoint);
   const removeWaypoint = useEditor(state => state.removeWaypoint);
   const skinId = useEditor((state) => state.skinId);
+  const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const iconUrls = useEditor((state) => state.iconUrls);
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
@@ -390,7 +390,7 @@ export function GraphCanvas() {
           {quests.map((quest) => {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
-            const icon = shownIcon(quest.icon, iconUrls[quest.icon] ?? releaseIcon(release, quest.icon));
+            const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds, skinId);
             const selected = selectedIds(selection).includes(quest.id);
             return (
               <g

@@ -1,4 +1,5 @@
-import { loadPackReleaseIcons } from "./releaseArt";
+import { resolveForeground } from "../skin/vanilla-icons";
+import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { listName, modalButtons, modalTag } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
@@ -52,7 +53,7 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "itemNames" | "skinId" | "iconUrls" | "projectId" | "readUploads">;
+  "config" | "lang" | "itemNames" | "skinId" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads">;
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -95,12 +96,12 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   return entry;
 }
 
-async function generatePreview({ config, lang, itemNames, skinId, iconUrls, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, skinId, iconUrls, uploadedIconIds, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config)]);
+  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   const result = await buildPackFiles({
     config, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-    template, uploads, releaseIcons: release.icons, loadFrame: fetchAsset, confirmOverLimit: true,
+    template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
@@ -134,6 +135,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   setSimulation: (value: Simulation) => void; zoom: "fit" | "100" | "200";
 }) {
   const state = useEditor();
+  const release = useReleaseArt();
   const viewport = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
   const [ready, setReady] = useState(() => {
@@ -182,7 +184,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     setModalReturn(null);
     setDetailReturn(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
-  const { config, lang, itemNames, skinId, iconUrls, readUploads, projectId } = state;
+  const { config, lang, itemNames, skinId, iconUrls, uploadedIconIds, readUploads, projectId } = state;
   const comparison = useComparison(projectId);
   const overlay = comparison.settings;
   const screen = overlay?.enabled ? { width: overlay.width, height: overlay.height } : resolution;
@@ -198,7 +200,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   useEffect(() => {
     if (!loadPack) return;
-    const entry = cachedPreview({ config, lang, itemNames, skinId, iconUrls, projectId, readUploads });
+    const entry = cachedPreview({ config, lang, itemNames, skinId, iconUrls, uploadedIconIds, projectId, readUploads });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -207,7 +209,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, itemNames, skinId, iconUrls, projectId, readUploads, loadPack]);
+  }, [config, lang, itemNames, skinId, iconUrls, uploadedIconIds, projectId, readUploads, loadPack]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
@@ -229,8 +231,16 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
   if (page && campaign && chapter && (liveShell || artifact)) {
+    const liveTextures = new Map(editTextures);
+    const liveForeground = (id: string) => {
+      const url = editorArtwork(id, iconUrls, release, uploadedIconIds, skinId);
+      if (!url) return resolveForeground(id, false).texture;
+      const key = `editor:icon/${id}`;
+      liveTextures.set(key, { url, pixels: [64, 64] });
+      return key;
+    };
     const control = liveShell ? {
-      size: CHEST_ROOT_SIZE, controls: [{ editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book) }],
+      size: CHEST_ROOT_SIZE, controls: [{ editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground) }],
     } : artifact?.controls[`tzgq_page_${page.layoutId}`];
     const text = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
       artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
@@ -374,7 +384,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? editTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
+              textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
