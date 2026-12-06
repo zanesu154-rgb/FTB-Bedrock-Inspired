@@ -1,3 +1,4 @@
+import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
@@ -62,11 +63,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     lang: input.lang,
     itemNames: input.itemNames,
     bookTarget: input.bookTarget,
+    edgeWidth: input.edgeWidth,
     skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
   } satisfies ValidateContext;
-  const issues = validate(input.config, context).filter((issue) => !forPreview || issue.code !== "layout.margin");
+  const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
@@ -90,6 +92,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   const built = await buildLayouts(input.config);
+  const book = projectBook(input.config.campaigns, input.bookTarget);
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -110,6 +113,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
+    if (book.target.kind !== "desktop" && page.width > book.width) {
+      const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
+      if (!bounds || (bounds.left >= 0 && bounds.right <= book.width)) page.width = book.width;
+    }
     page.edges.forEach((edge, index) => {
       const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, input.edgeWidth ?? STROKE);
       for (const state of EDGE_STATES) {
@@ -131,7 +138,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.count++;
     iconStats.bytes += bytes.byteLength;
   }
-  const book = projectBook(input.config.campaigns, input.bookTarget);
   const omittedQuestButtons: OmittedQuestButton[] = built.pages.flatMap(page =>
     page.placed.filter(action => questButtonOutsideCanvas(action, page, book)).map(action => ({
       campaignId: page.campaignId, chapterId: page.chapterId, pageId: page.pageId, questId: action.id!,

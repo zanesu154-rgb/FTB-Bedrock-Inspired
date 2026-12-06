@@ -8,12 +8,12 @@ import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
-import { DESKTOP_TARGET, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
+import { DESKTOP_TARGET, defaultPageSize, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { boxesOverlap, frameSize, type Point } from "../editor/geometry";
-import { arrangePoints, canPlace, chainPoints, pastePoints, STARTER_PAGE, WIDE_PAGE } from "../editor/editGeometry";
+import { boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
+import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -87,6 +87,7 @@ type EditorState = {
   siteLocale: keyof LangPack;
   setSiteLocale: (locale: keyof LangPack) => void;
   setLocale: (locale: keyof LangPack) => void;
+  tightenPage: () => void;
   resizePage: (width: number, height: number) => void;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
   copyNodes: () => void;
@@ -257,6 +258,11 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     clipboard: null,
     setLocale(locale) { set({ locale }); void persistSession(get()); },
+    tightenPage() {
+      const state = get();
+      const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
+      if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
     resizePage(width, height) {
       if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0 && value <= 4096)) return;
       const state = get();
@@ -467,7 +473,7 @@ export const useEditor = create<EditorState>((set, get) => {
         campaigns: [{
           id: "main", titleKey, progressMode: "solo", quests: [],
           chapters: [{ id: "start", titleKey: chapterKey, icon: "book", order: 1,
-            pages: [{ id: "page_1", ...STARTER_PAGE }] }],
+            pages: [{ id: "page_1", ...defaultPageSize() }] }],
         }],
       };
       const lang = template === "sample" ? sampleLang : {
@@ -938,7 +944,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
-        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...WIDE_PAGE }] }],
+        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...defaultPageSize(state.bookTarget) }] }],
       }));
       const lang = addKeys(state.lang, titleKey, id);
       commit(config, lang, { chapterId: id, pageId, ...resetCamera });
@@ -958,7 +964,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const pageId = uniqueId("page", new Set(chapter.pages.map((page) => page.id)));
       const next = mapCampaign(state.config, state.campaignId, (campaign) => ({
         ...campaign,
-        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...WIDE_PAGE }] } : entry),
+        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...defaultPageSize(state.bookTarget) }] } : entry),
       }));
       commit(next, state.lang, { pageId, ...resetCamera });
     },

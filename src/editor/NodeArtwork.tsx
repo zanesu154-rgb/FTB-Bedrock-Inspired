@@ -4,12 +4,13 @@ import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, 
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
-export function NodeArtwork({ skin, shape, state, icon, selected }: {
+export function NodeArtwork({ skin, shape, state, icon, selected, overflow }: {
   skin: SkinId;
   shape: Shape;
   state: QuestState;
   icon?: string | null;
   selected: boolean;
+  overflow?: boolean;
 }) {
   const visualShape = visualFrameShape(skin, shape);
   const source = resolveFrame(skin, shape, state);
@@ -24,7 +25,7 @@ export function NodeArtwork({ skin, shape, state, icon, selected }: {
     </>}
     {icon && <image className="node-icon" href={icon} x={7} y={7} width={20} height={20} />}
     {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
-    {selected && <g className="node-ring" fill="none" stroke="white" strokeWidth="1" strokeLinejoin="round">
+    {(selected || overflow) && <g className="node-ring" fill="none" stroke={overflow ? "#f87171" : "white"} strokeWidth={overflow ? 2 : 1} strokeLinejoin="round">
       {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} />
         : visualShape === "square" ? <rect x={0.5} y={0.5} width={NODE_SIZE - 1} height={NODE_SIZE - 1} />
         : <polygon points="17,0.5 33.5,17 17,33.5 0.5,17" />}

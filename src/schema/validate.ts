@@ -1,3 +1,4 @@
+import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
@@ -6,7 +7,7 @@ import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
-import { boxesOverlap, frameSize } from "../editor/geometry";
+import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
@@ -35,6 +36,7 @@ export type ValidateContext = {
   lang: LangPack;
   itemNames?: ItemNames;
   bookTarget?: BookTarget;
+  edgeWidth?: EdgeWidth;
   skin: SkinView;
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
@@ -220,30 +222,25 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
-        if (book.target.kind === "phone" && page.width > book.width) {
-          push({ severity: "error", code: "layout.phoneWidth",
-            message: `页面 ${chapter.id}/${page.id} 超出手机画布宽度 ${page.width - book.width} GUI 单位（${page.width} / ${book.width}）`,
-            loc: { ...ploc, field: "width" },
-          });
-        }
+        const edges = pageEdges(config, campaign.id, chapter.id, page.id);
         if (book.target.kind !== "desktop") {
-          const inset = pageInset(book, page);
-          const overflow = { left: 0, right: 0, top: 0, bottom: 0 };
-          for (const quest of onPage) {
-            const x = quest.x + inset.x;
-            const y = quest.y + inset.y;
-            const radius = frameSize(quest) / 2;
-            overflow.left = Math.max(overflow.left, radius - x);
-            overflow.right = Math.max(overflow.right, x + radius - book.width);
-            overflow.top = Math.max(overflow.top, radius - y);
-            overflow.bottom = Math.max(overflow.bottom, y + radius - book.height);
+          const bounds = pageContentBounds(onPage, edges, ctx.edgeWidth ?? STROKE);
+          if (bounds) {
+            const inset = pageInset(book, page);
+            const excess = bounds.right + inset.x - book.width;
+            if (book.target.kind === "phone" && excess > 0) {
+              push({ severity: "error", code: "layout.phoneWidth",
+                message: `页面 ${chapter.id}/${page.id} 的内容宽度为 ${bounds.right - bounds.left} GUI 单位，右边界超出手机画布宽度 ${excess} GUI 单位`,
+                loc: { ...ploc, field: "width" },
+              });
+            }
+            const outside = [["左", -bounds.left - inset.x], ["上", -bounds.top - inset.y]] as const;
+            const labels = outside.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
+            if (labels.length) push({ severity: "warning", code: "layout.target",
+              message: `页面 ${chapter.id}/${page.id} 的内容超出 ${book.width}×${book.height} 目标画布（${labels.join("、")} GUI 单位）`,
+              loc: ploc,
+            });
           }
-          const sides = [["左", overflow.left], ["右", overflow.right], ["上", overflow.top], ["下", overflow.bottom]] as const;
-          const outside = sides.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
-          if (outside.length) push({ severity: "warning", code: "layout.target",
-            message: `页面 ${chapter.id}/${page.id} 的节点超出 ${book.width}×${book.height} 目标画布（${outside.join("、")} GUI 单位）`,
-            loc: ploc,
-          });
         }
         for (let i = 0; i < onPage.length; i++) {
           for (let j = i + 1; j < onPage.length; j++) {
@@ -252,7 +249,6 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
             }
           }
         }
-        const edges = page.edges ?? pageEdges(config, campaign.id, chapter.id, page.id);
         if (onPage.length > NODE_BUDGET) {
           push({ severity: "warning", code: "budget.nodes", message: `页面 ${page.id} 有 ${onPage.length} 个节点，超过 ${NODE_BUDGET}，建议拆页`, loc: ploc });
         }

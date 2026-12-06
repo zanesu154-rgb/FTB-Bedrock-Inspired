@@ -13,17 +13,22 @@ const SCREEN_PADDING = 16;
 export type BookTarget = { kind: "desktop" | "phone" } | { kind: "custom"; width: number; height: number };
 export const DESKTOP_TARGET: BookTarget = { kind: "desktop" };
 export const PHONE_GUI = { width: 427, height: 240 };
+export const DESKTOP_CANVAS = { width: 480, height: 270 };
 export const PHONE_CANVAS = { width: 360, height: 170 };
+
+export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
+  return target.kind === "phone" ? PHONE_CANVAS : target.kind === "custom" ? { width: target.width, height: target.height } : DESKTOP_CANVAS;
+}
 
 export function projectBook(campaigns: readonly {
   chapters: readonly { pages: readonly { width: number; height: number }[] }[];
 }[], target: BookTarget = DESKTOP_TARGET) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
-  const width = Math.max(1, ...pages.map(page => page.width));
+  const width = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width));
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
   const size = target.kind === "custom" ? { width: target.width, height: target.height } :
-    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(1, minimumHeight, ...pages.map(page => page.height)) };
+    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(DESKTOP_CANVAS.height, minimumHeight, ...pages.map(page => page.height)) };
   return {
     ...size,
     target,

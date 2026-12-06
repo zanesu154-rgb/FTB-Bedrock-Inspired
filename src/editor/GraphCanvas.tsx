@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import { canvasWheelAction } from "./canvasWheel";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { QuestCreation } from "./QuestCreation";
@@ -8,10 +10,10 @@ import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
+import { type Point, canvasContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, type EdgeWidth } from "../export/raster";
@@ -25,8 +27,6 @@ export function GraphCanvas() {
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
   const preview = "derived";
-  const zoom = useEditor((state) => state.zoom);
-  const pan = useEditor((state) => state.pan);
   const selection = useEditor((state) => state.selection);
   const setZoom = useEditor((state) => state.setZoom);
   const select = useEditor((state) => state.select);
@@ -46,6 +46,13 @@ export function GraphCanvas() {
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
   const [showIds, setShowIds] = useState(false);
+  const [wheelHint, setWheelHint] = useState(() => localStorage.getItem("tzgq.hideWheelHint") !== "true");
+  const [wheelHintFaded, setWheelHintFaded] = useState(false);
+  useEffect(() => {
+    if (!wheelHint) return;
+    const timer = setTimeout(() => setWheelHintFaded(true), 3000);
+    return () => clearTimeout(timer);
+  }, [wheelHint]);
   const [resizing, setResizing] = useState(false);
   const resizeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(resizeTimer.current), []);
@@ -122,33 +129,66 @@ export function GraphCanvas() {
     const node = viewport.current;
     if (!node || !page) return;
     const onWheel = (event: WheelEvent) => {
-      if (event.shiftKey) {
-        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        const steps = Math.sign(-delta) * Math.max(1, event.deltaMode === 0 ? Math.round(Math.abs(delta) / 100) : 1);
-        if (useEditor.getState().resizeSelectedNodes(steps)) {
-          event.preventDefault();
-          setResizing(true);
-          clearTimeout(resizeTimer.current);
-          resizeTimer.current = setTimeout(() => setResizing(false), NODE_RESIZE_GAP_MS);
-          return;
-        }
-      }
+      const editor = useEditor.getState();
+      const action = canvasWheelAction(event, selectedIds(editor.selection).length > 0, node.clientHeight);
       event.preventDefault();
-      const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      setZoom(next, pan);
+      if (action.kind === "resize") {
+        if (!editor.resizeSelectedNodes(action.steps)) return;
+        setResizing(true);
+        clearTimeout(resizeTimer.current);
+        resizeTimer.current = setTimeout(() => setResizing(false), NODE_RESIZE_GAP_MS);
+        return;
+      }
+      if (action.kind === "pan") {
+        node.scrollBy(action.x, action.y);
+        return;
+      }
+      const svg = node.querySelector(".quest-map-svg");
+      if (!svg) return;
+      const before = svg.getBoundingClientRect();
+      if (!before.width || !before.height) return;
+      const x = (event.clientX - before.left) / before.width;
+      const y = (event.clientY - before.top) / before.height;
+      const next = Math.max(0.25, Math.min(12, editor.zoom * action.factor));
+      if (next === editor.zoom) return;
+      flushSync(() => editor.setZoom(next, editor.pan));
+      const after = svg.getBoundingClientRect();
+      if (!after.width || !after.height) return;
+      node.scrollBy(
+        (after.left + x * after.width - event.clientX) * (svg.clientWidth / after.width),
+        (after.top + y * after.height - event.clientY) * (svg.clientHeight / after.height),
+      );
+      const scrolled = svg.getBoundingClientRect();
+      node.closest(".package-viewport")?.scrollBy(
+        scrolled.left + x * scrolled.width - event.clientX,
+        scrolled.top + y * scrolled.height - event.clientY,
+      );
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [page, pan, setZoom, zoom]);
+  }, [page]);
+
+  const book = projectBook(config.campaigns, bookTarget);
+  const authored = page ?? book;
+  const inset = pageInset(book, authored);
+  const bounds = canvasContentBounds(authored, quests);
+  const left = Math.min(bounds.left, -inset.x);
+  const top = Math.min(bounds.top, -inset.y);
+  const phoneLimit = book.width - inset.x;
+  const editingWidth = Math.max(bounds.right, book.width - inset.x) - left;
+  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top;
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    node.scrollLeft = (-inset.x - left) * node.clientWidth / book.width;
+    node.scrollTop = (-inset.y - top) * node.clientHeight / book.height;
+  }, [campaignId, chapterId, pageId, inset.x, inset.y, book.width, book.height, left, top]);
 
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
-  const book = projectBook(config.campaigns, bookTarget);
-  const inset = pageInset(book, page);
-  const editingWidth = bookTarget.kind === "phone" ? Math.max(book.width, inset.x + page.width) : book.width;
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * editingWidth / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
+    return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
   };
 
   const contextMenu = (x: number, y: number, target: Element) => {
@@ -218,7 +258,7 @@ export function GraphCanvas() {
       className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label="任务画布"
-      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflowX: editingWidth > book.width ? "auto" : undefined }}
+      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -245,7 +285,7 @@ export function GraphCanvas() {
       }}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
-          const scroll = viewport.current?.closest(".package-viewport");
+          const scroll = viewport.current;
           drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: scroll?.scrollLeft ?? 0, oy: scroll?.scrollTop ?? 0 };
           event.currentTarget.setPointerCapture(event.pointerId);
         } else if (event.button === 0) {
@@ -273,7 +313,7 @@ export function GraphCanvas() {
         const current = drag.current;
         if (!current) return;
         if (current.kind === "pan") {
-          viewport.current?.closest(".package-viewport")?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
+          viewport.current?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
         }
         if (current.kind === "link") {
           const source = quests.find(quest => quest.id === current.id);
@@ -344,7 +384,7 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <svg width={`${editingWidth / book.width * 100}%`} height="100%" viewBox={`${-inset.x} ${-inset.y} ${editingWidth} ${book.height}`} className="quest-map-svg">
+      <svg width={`${editingWidth / book.width * 100}%`} height={`${editingHeight / book.height * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
@@ -409,6 +449,7 @@ export function GraphCanvas() {
             const state = nodeVisual(preview, quest.deps);
             const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
+            const overflow = bookTarget.kind === "phone" ? Math.ceil(placed.x + frameSize(quest) / 2 - phoneLimit) : 0;
             return (
               <g
                 key={quest.id}
@@ -449,7 +490,8 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, ids, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                {overflow > 0 && <title>{uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
+                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
@@ -477,17 +519,31 @@ export function GraphCanvas() {
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
-          {bookTarget.kind === "phone" && <>
-            <rect x={book.width - inset.x} y={-inset.y} width={Math.max(0, page.width - book.width + inset.x)}
-              height={Math.max(page.height, book.height)} fill="#000" opacity={0.55} pointerEvents="none" />
-            <line x1={book.width - inset.x} x2={book.width - inset.x} y1={-inset.y} y2={Math.max(page.height, book.height - inset.y)}
-              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" pointerEvents="none" />
-          </>}
+          {bookTarget.kind === "phone" && <g pointerEvents="none">
+            <defs><pattern id="phone-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" x2="0" y1="0" y2="9" stroke="#ef4444" strokeOpacity={0.12} strokeWidth={4} />
+            </pattern></defs>
+            <rect x={phoneLimit} y={top} width={Math.max(0, left + editingWidth - phoneLimit)}
+              height={editingHeight} fill="url(#phone-overflow-hatch)" />
+            <line x1={phoneLimit} x2={phoneLimit} y1={-inset.y} y2={top + editingHeight}
+              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" />
+            <rect x={phoneLimit - 111} y={-inset.y + 2} width={109} height={13} rx={2} fill="#271e10" />
+            <text x={phoneLimit - 5} y={-inset.y + 11} textAnchor="end" fill="#fbbf24" fontSize={8}>
+              {uiText("手机可视宽度 360")}
+            </text>
+          </g>}
         </g>
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
     </div>
+      {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
+        <span>{uiText("滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布")}</span>
+        <button type="button" onClick={() => {
+          localStorage.setItem("tzgq.hideWheelHint", "true");
+          setWheelHint(false);
+        }}>{uiText("不再显示")}</button>
+      </div>}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
     </>

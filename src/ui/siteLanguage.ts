@@ -1,6 +1,11 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "收紧到内容": "Fit page to content",
+  "手机可视宽度 360": "Phone view width 360",
+  "超出手机宽度 {n} GUI 单位": "{n} GUI units past phone width",
+  "滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布": "Wheel to scroll · Shift to pan or resize nodes · Ctrl/⌘ to zoom",
+  "不再显示": "Don't show again",
   "超出画布，导出仅保留图像的任务": "Tasks outside the canvas exported without buttons",
   "目标设备": "Target device",
   "电脑": "Desktop",
