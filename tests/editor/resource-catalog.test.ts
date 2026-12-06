@@ -79,7 +79,7 @@ it("localizes spawn eggs and keeps the Ender Dragon egg selectable without artwo
   for (const [id, zh_CN, en_US] of [
     ["ender_dragon", "末影龙生成蛋", "Ender Dragon Spawn Egg"],
     ["villager", "村民生成蛋", "Villager Spawn Egg"],
-    ["frostbite", "霜冻 刷怪蛋", "Frostbite Spawn Egg"],
+    ["frostbite", "霜冻刷怪蛋", "Frostbite Spawn Egg"],
   ]) {
     const egg = `minecraft:${id}_spawn_egg`;
     expect(ids).toContain(egg);

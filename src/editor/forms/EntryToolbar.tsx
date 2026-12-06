@@ -77,7 +77,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
         onClick={() => { if (!press.suppressClick()) openCard(group, entry.id); }}
         onPointerDown={event => press.begin(event, contextMenu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
         onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY); }}>
-        <ResourceArt icon={art?.icon} label={target?.kind === "entity" ? art?.[locale] ?? symbol : symbol} />
+        <ResourceArt icon={art?.icon} entityId={art?.id} label={target?.kind === "entity" ? art?.[locale] ?? symbol : symbol} />
         {count !== undefined && <small>{count}</small>}
         {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
       </button>;

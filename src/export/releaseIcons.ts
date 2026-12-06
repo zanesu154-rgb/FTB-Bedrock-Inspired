@@ -1,3 +1,4 @@
+import entityArtVariants from "../editor/entityArtVariants.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItems } from "../schema/conditionArt";
 import type { QuestConfig } from "../schema/quest";
@@ -5,13 +6,22 @@ import { isPng } from "../skin/uploads";
 
 export const entityReleaseKey = (id: string) => "entity:" + id;
 
+export function nodeReleaseKey(icon: string) {
+  const id = releaseIdFor(icon);
+  return id && Object.hasOwn(entityArtVariants, id.slice("minecraft:".length)) ? entityReleaseKey(id) : id;
+}
+
 export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const ids = new Set<string>();
   const add = (icon: string) => { const id = releaseIdFor(icon); if (id) ids.add(id); };
+  const addNode = (icon: string) => {
+    const id = nodeReleaseKey(icon);
+    if (id && !uploadedIds?.has(icon)) ids.add(id);
+  };
   for (const campaign of config.campaigns) {
-    for (const chapter of campaign.chapters) if (!uploadedIds?.has(chapter.icon)) add(chapter.icon);
+    for (const chapter of campaign.chapters) addNode(chapter.icon);
     for (const quest of campaign.quests) {
-      if (!uploadedIds?.has(quest.icon)) add(quest.icon);
+      addNode(quest.icon);
       for (const condition of quest.conditions) {
         if (condition.type === "collect") add(condition.itemId);
         if (condition.type === "kill" && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {

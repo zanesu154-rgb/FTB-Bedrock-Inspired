@@ -928,6 +928,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("把主包写入 manifest 依赖")}</label>
       </fieldset>}
       {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
+        {[...art.icons.keys()].some(id => /^(?:entity:)?minecraft:(?:zombie_)?villager_v2$/.test(id)) &&
+          <><br />{uiText("村民和僵尸村民导出时固定使用沙漠图。")}</>}
         {art.unavailable && <><br />{uiText(art.icons.size ? "部分立体图标不可用，使用平面贴图" : "立体图标不可用，使用平面贴图")}</>}</p>}
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">

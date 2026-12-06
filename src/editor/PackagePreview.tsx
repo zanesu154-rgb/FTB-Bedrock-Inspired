@@ -1,3 +1,4 @@
+import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel } from "../export/sidebarText";
@@ -19,7 +20,7 @@ import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { simulatedNodeVisual } from "./preview";
@@ -671,7 +672,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
-    {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
+    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{
       whiteSpace: wraps ? "normal" : "nowrap",
@@ -694,6 +695,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+}
+
+function PreviewTexture({ textureKey, texture, ...props }: ComponentProps<typeof UiTexture> & { textureKey?: string }) {
+  const entity = textureKey?.match(/^(?:textures\/tzgq\/icons\/(?:entity_)?|editor:icon\/minecraft:)((?:zombie_)?villager_v2)$/)?.[1];
+  const url = useAnimatedEntityIcon(texture.url, entity ? `minecraft:${entity}` : undefined,
+    Boolean(textureKey?.startsWith("textures/tzgq/icons/")));
+  return <UiTexture texture={url && url !== texture.url ? { ...texture, url } : texture} {...props} />;
 }
 
 function readJson<T>(files: Map<string, Uint8Array>, path: string): T | undefined {

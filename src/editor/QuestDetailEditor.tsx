@@ -41,7 +41,7 @@ export function QuestDetailEditor({ onClose }: { onClose: () => void }) {
     <FieldIssues.Provider value={issues}>
       <div className="quest-detail-editor">
         <header className="quest-detail-editor-heading">
-          <ResourceArt icon={icon} label={title} />
+          <ResourceArt icon={icon} entityId={quest.icon} label={title} />
           {editingTitle ? <Field autoFocus commitOnEnter label={uiText("标题")} value={title} onCommit={value => {
             setEditingTitle(false);
             void state.setQuestTitle(quest.id, editLocale, value);

@@ -61,7 +61,7 @@ export async function readOfficialCatalog(resourcePack: string) {
         const entity = { ...entry(id, ["entity"], []), ...vanillaEntityOverrides[id] };
         const english = entity.en_US ?? egg[2].split("_").map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
         localized.en_US ??= `${english} Spawn Egg`;
-        localized.zh_CN ??= `${entity.zh_CN ?? english} 刷怪蛋`;
+        localized.zh_CN ??= `${entity.zh_CN ?? english}刷怪蛋`;
       }
       catalog.items[row.name] = { ...localized, block, en_US: localized.en_US ?? previous?.en_US,
         zh_CN: localized.zh_CN ?? previous?.zh_CN, key: localized.key ?? previous?.key };

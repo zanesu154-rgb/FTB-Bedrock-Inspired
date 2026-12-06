@@ -58,4 +58,6 @@ npm run test:browser
 npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/index.json
 ```
 
+村民和僵尸村民在编辑器中轮播群系图，导出附加包时每种实体固定使用一张沙漠图。
+
 覆盖率测试会列出缺少官方双语名称的已知文件 ID。Pages 构建会用本次下载的 Release 索引重新验证。
