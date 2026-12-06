@@ -1,3 +1,5 @@
+import { cumulativeUiLayer } from "../../src/export/uiLayers";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { controlRect } from "../../src/editor/uiLayout";
 import { expect, it } from "vitest";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -94,6 +96,49 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
     expect(children.press.bindings).toEqual([expect.objectContaining({ binding_type: "collection_details" })]);
     expect(children.frame.collection_index).toBe(action.index + 1);
   }
+  const scrollPath = [chest.tzgq_quest_book, root, book, controls.graph, port, scroll, content, pageLayer];
+  expect(cumulativeUiLayer(scrollPath, [{ layer: 2 }, { layer: 4 }])).toBe(cumulativeUiLayer(scrollPath) - 44);
+  const shieldLayers = shield.controls.map((group: Record<string, UiControl>) =>
+    cumulativeUiLayer([root, shield, Object.values(group)[0]]));
+  const chromeLayers: number[] = [];
+  function presses(control: UiControl, path: UiControl[]) {
+    for (const group of control.controls ?? []) for (const [name, child] of Object.entries(group)) {
+      if (name === "press") chromeLayers.push(cumulativeUiLayer([...path, control, child]));
+      else presses(child, [...path, control]);
+    }
+  }
+  presses(chrome, [root]);
+  const drawer = pageControls.btb_drawer_chrome;
+  const drawerLayers = drawer.controls.flatMap((group: Record<string, UiControl>) => Object.values(group)
+    .map(control => cumulativeUiLayer([root, drawer, control])));
+  expect(chromeLayers.length).toBeGreaterThan(1);
+  expect(Math.max(...shieldLayers)).toBeLessThan(Math.min(...chromeLayers));
+  expect(Math.max(...chromeLayers)).toBeLessThan(Math.min(...drawerLayers));
+  for (const [name, overlay] of Object.entries(pageControls) as [string, UiControl][]) {
+    if (!/^tzgq_(modal|detail)_/.test(name)) continue;
+    const [first, body] = overlay.controls!;
+    const shadeLayer = cumulativeUiLayer([root, overlay, Object.values(first)[0]]);
+    expect(Math.max(...drawerLayers)).toBeLessThan(shadeLayer);
+    expect(shadeLayer).toBeLessThan(cumulativeUiLayer([root, overlay, Object.values(body)[0]]));
+  }
+  const expanded = expandChestTemplates(chest);
+  const expandedRoot = Object.assign({}, ...expanded.tzgq_quest_book.controls[0].tzgq_data.controls);
+  let counted = 0;
+  for (const [name, candidate] of Object.entries(expandedRoot) as [string, UiControl][]) {
+    if (!name.startsWith("tzgq_page_")) continue;
+    const graph = Object.assign({}, ...candidate.controls!).graph;
+    const viewport = Object.assign({}, ...graph.controls).graph_port;
+    const layer = Object.assign({}, ...(viewport ?? graph).controls).page_layer;
+    const outer = [root, candidate, graph];
+    const native = viewport ? [viewport, scroll, content] : [];
+    for (const group of layer.controls) for (const action of Object.values(group) as UiControl[]) {
+      const { frame, press } = Object.assign({}, ...action.controls ?? []);
+      if (!frame || !press) continue;
+      counted++;
+      expect(cumulativeUiLayer([...outer, ...native, layer, action, press])).toBeLessThan(Math.min(...shieldLayers));
+    }
+  }
+  expect(counted).toBeGreaterThan(0);
   expect(built.pages[0].edges.length).toBeGreaterThan(0);
   for (const [index] of built.pages[0].edges.entries()) {
     expect(layer[`edge_${index}`].collection_index).toBe(built.pages[0].actions.length + index + 1);
