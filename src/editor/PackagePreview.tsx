@@ -569,7 +569,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     if (closes !== scene.drawerOpen) return null;
     const key = btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open");
     const texture = scene.textures.get(key);
-    return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={style}
+    return <button key={name} type="button" className={`${className} json-ui-button preview-drawer-toggle`} data-ui-control={name} style={style}
       aria-label={uiText(scene.drawerOpen ? "收起章节抽屉" : "展开章节抽屉")} aria-expanded={scene.drawerOpen}
       disabled={scene.detailOpen || scene.modalOpen} onClick={scene.toggleDrawer}>
       {texture && <UiTexture texture={texture} width={rect.width} height={rect.height} />}
