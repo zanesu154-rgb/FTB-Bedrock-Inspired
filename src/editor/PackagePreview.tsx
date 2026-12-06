@@ -384,7 +384,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     };
     if (isControl(control)) {
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount, skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined);
-      const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
+      const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
         quest.chapterId === chapter.id && quest.pageId === page.pageId));
@@ -460,11 +460,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         <option value="phone">{uiText("手机（GUI 约 427×240）")}</option>
         <option value="custom">{uiText("自定义")}</option>
       </select></label>
-      {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
-        aria-label={axis === "width" ? uiText("屏幕宽度") : uiText("屏幕高度")} value={resolution[axis]} onChange={(event) => {
-          const value = event.target.valueAsNumber;
-          if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
-        }} />)}
+      {preset === "custom" && (["width", "height"] as const).map((axis) => {
+        const label = uiText(axis === "width" ? "屏幕宽度" : "屏幕高度");
+        return <label key={axis}>{label}<input type="number" min={1} max={16384}
+          value={resolution[axis]} onChange={(event) => {
+            const value = event.target.valueAsNumber;
+            if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
+          }} /></label>;
+      })}
       <label>{uiText("GUI 缩放")} <select value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
@@ -576,7 +579,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     </button>;
   }
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
-  if (visible) {
+  if (name === "graph_gate" && visible && (scene.detailOpen || scene.modalOpen)) return null;
+  if (visible && name !== "graph_gate") {
     const expression = visible.source_property_name ?? "";
     const data = control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "";
     const token = /#hover_text - '([^']+)'/.exec(expression)?.[1];

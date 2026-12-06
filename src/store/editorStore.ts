@@ -267,7 +267,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0 && value <= 4096)) return;
       const state = get();
       commit(mapPages(state.config, state.campaignId, state.chapterId, (page) =>
-        page.id === state.pageId ? { ...page, width, height } : page), state.lang, resetCamera);
+        page.id === state.pageId ? { ...page, width, height } : page), state.lang);
     },
     generateChain(count, axis = "x", after, at) {
       const state = get();
@@ -586,17 +586,20 @@ export const useEditor = create<EditorState>((set, get) => {
       const moving = quests.filter(quest => Object.hasOwn(draft.positions, quest.id))
         .map(quest => ({ ...quest, ...draft.positions[quest.id] }));
       if (!moving.length) return;
-      const outside = moving.find(quest => !inPageSafeArea(quest, page));
-      const fit = outside ? placementInBook(state, page, outside) : undefined;
-      const offset = outside && fit ? { x: fit.x - outside.x, y: fit.y - outside.y } : { x: 0, y: 0 };
-      const translate = (point: Point) => ({ x: point.x + offset.x, y: point.y + offset.y });
-      const next = moving.map(quest => ({ ...quest, ...translate(quest) }));
-      const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id))
-        .map(quest => ({ ...quest, ...translate(quest) }));
-      const nextPage = currentPage(fit?.config ?? config, campaignId, chapterId, pageId)!;
-      if (!canPlace(next, occupied, nextPage)) { state.notifyPlacement(); return; }
-      const byId = new Map(next.map(quest => [quest.id, quest]));
-      commit(mapQuests(fit?.config ?? config, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
+      const right = Math.max(...moving.map(quest => quest.x + frameSize(quest) / 2));
+      const bottom = Math.max(...moving.map(quest => quest.y + frameSize(quest) / 2));
+      const width = state.bookTarget.kind === "desktop" && right > page.width ? Math.ceil(right + 8) : page.width;
+      const height = bottom > page.height ? Math.ceil(bottom + 8) : page.height;
+      const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id));
+      // Fixed-width targets still allow an intentional overflow for the width validator to report.
+      if (width > 4096 || height > 4096 || !canPlace(moving, occupied, { width: Math.max(width, right), height })) {
+        state.notifyPlacement();
+        return;
+      }
+      const resized = width === page.width && height === page.height ? config :
+        mapPages(config, campaignId, chapterId, entry => entry.id === pageId ? { ...entry, width, height } : entry);
+      const byId = new Map(moving.map(quest => [quest.id, quest]));
+      commit(mapQuests(resized, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();

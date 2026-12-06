@@ -1,5 +1,6 @@
 import { controlRect } from "../../src/editor/uiLayout";
 import { expect, it } from "vitest";
+import type { UiControl } from "../../src/export/jsonUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { PHONE_GUI, projectBook } from "../../src/editor/canvasFit";
 import { validate } from "../../src/schema/validate";
@@ -24,6 +25,23 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
     config, lang, skin, bookTarget, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
   });
   const chest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const checked: string[] = [];
+  function visit(name: string, control: UiControl, collection?: UiControl) {
+    const entries = (control.controls ?? []).flatMap(group => Object.entries(group));
+    if (entries.some(([key]) => key === "frame") && /^action_/.test(name)) {
+      const press = entries.find(([key]) => key === "press")?.[1];
+      if (press) {
+        expect(control.type === "collection_panel" ? control.collection_index : collection?.collection_index).toBeUndefined();
+        expect(press.collection_index).toBeGreaterThan(0);
+        checked.push(name);
+      }
+    }
+    for (const [key, child] of entries) visit(key, child, control.type === "collection_panel" ? control : collection);
+  }
+  for (const [name, control] of Object.entries(chest)) {
+    if (control && typeof control === "object") visit(name, control as UiControl);
+  }
+  expect(checked.length).toBeGreaterThan(0);
   const root = chest.tzgq_quest_book.controls[0].tzgq_data;
   const key = `tzgq_page_${built.pages[0].layoutId}`;
   const book = root.controls.find((item: Record<string, unknown>) => item[key])[key];
@@ -59,19 +77,19 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(scroll.$scroll_box_visible_touch).toBe(true);
   const content = chest[scroll.$scrolling_content.replace("chest.", "")];
   expect(content).toMatchObject({ size: [354, "100%c"], collection_name: "container_items" });
-  expect(content.controls[0].page_layer.size).toEqual([page.width, 230]);
-  expect(content.controls[0].page_layer.collection_name).toBe("container_items");
-  for (const container of [content, content.controls[0].page_layer]) {
-    expect(container.collection_index).toBe(0);
-    expect(container.bindings).toEqual(expect.arrayContaining([
-      expect.objectContaining({ binding_type: "collection_details" }),
-      expect.objectContaining({ binding_name: "#hover_text" }),
-      expect.objectContaining({ target_property_name: "#enabled", source_property_name: expect.stringMatching(/\|overlay\|.*\|detail:/) }),
-    ]));
-  }
-  expect(content.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#visible").source_property_name)
-    .toMatch(/\|overlay\|.*\|detail:/);
-  const layer = Object.assign({}, ...content.controls[0].page_layer.controls);
+  const gate = content.controls[0].graph_gate;
+  const pageLayer = gate.controls[0].page_layer;
+  expect(content.collection_index).toBeUndefined();
+  expect(pageLayer).toMatchObject({ size: [page.width, 230], collection_name: "container_items" });
+  expect(pageLayer.collection_index).toBeUndefined();
+  expect(pageLayer.bindings).toBeUndefined();
+  expect(gate).toMatchObject({ type: "panel", collection_index: 0, bindings: expect.arrayContaining([
+    expect.objectContaining({ binding_type: "collection_details" }),
+    expect.objectContaining({ binding_name: "#hover_text" }),
+    expect.objectContaining({ target_property_name: "#enabled", source_property_name: expect.stringMatching(/\|overlay\|.*\|detail:/) }),
+    expect.objectContaining({ target_property_name: "#visible", source_property_name: expect.stringMatching(/\|overlay\|.*\|detail:/) }),
+  ]) });
+  const layer = Object.assign({}, ...pageLayer.controls);
   for (const action of built.pages[0].placed.filter(entry => entry.kind === "quest")) {
     const children = Object.assign({}, ...layer[`action_${action.index}`].controls);
     expect(children.press.collection_index).toBe(action.index + 1);
@@ -107,7 +125,7 @@ it("tightens wide phone exports to content without rewriting the authored page",
   const entry = built.pages.find(item => item.pageId === page.id)!;
   const controls = Object.assign({}, ...chest.tzgq_quest_book.controls[0].tzgq_data.controls);
   const graph = Object.assign({}, ...controls[`tzgq_page_${entry.layoutId}`].controls).graph;
-  expect(Object.assign({}, ...graph.controls).page_layer).toMatchObject({ size: [354, page.height], offset: [0, 22] });
+  expect(Object.assign({}, ...graph.controls).graph_gate.controls[0].page_layer).toMatchObject({ size: [354, page.height], offset: [0, 22] });
   const last = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
   last.x = 363;
   const issues = validate(config, contextForPhone).filter(entry => entry.code === "layout.phoneWidth");

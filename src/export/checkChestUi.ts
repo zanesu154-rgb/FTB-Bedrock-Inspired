@@ -38,7 +38,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name) && name !== "graph_gate") for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -73,7 +73,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const graph = new Map(children(root)).get("graph");
     const graphChildren = new Map(children(graph));
     const port = graphChildren.get("graph_port");
-    const layer = graphChildren.get("page_layer") ?? new Map(children(port)).get("page_layer");
+    const gate = new Map(children(port ?? graph)).get("graph_gate");
+    const layer = new Map(children(gate)).get("page_layer");
     const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
         !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||

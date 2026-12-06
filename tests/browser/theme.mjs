@@ -27,6 +27,29 @@ try {
     const light = await root();
     assert.ok(light.every((token, index) => token !== dark[index]));
     assert.equal(await simulatedColor(), game);
+    await page.locator(".view-menu summary").click();
+    await page.locator(".topbar-actions").getByRole("button", { name: "导出附加包" }).click();
+    const exportDialog = page.getByRole("dialog", { name: "导出 .mcaddon" });
+    await exportDialog.waitFor();
+    for (const field of await exportDialog.locator('input:not([type="checkbox"]), select, textarea').all()) {
+      const ratio = await field.evaluate(element => {
+        function luminance(css) {
+          const rgb = css.match(/\d+/g).slice(0, 3).map(Number).map(value => {
+            const channel = value / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        }
+        const style = getComputedStyle(element);
+        const a = luminance(style.backgroundColor);
+        const b = luminance(style.color);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+      assert.ok(ratio >= 4.5, `Export form contrast: ${ratio}:1`);
+    }
+    await page.keyboard.press("Escape");
+    await exportDialog.waitFor({ state: "hidden" });
+    await open();
     await theme.selectOption("dark");
     assert.deepEqual(await root(), dark);
     await page.getByLabel("主文字", { exact: true }).fill("#0b0d11");

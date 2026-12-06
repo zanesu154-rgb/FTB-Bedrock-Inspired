@@ -28,10 +28,11 @@ export function GraphCanvas() {
   const pageId = useEditor((state) => state.pageId);
   const preview = "derived";
   const selection = useEditor((state) => state.selection);
-  const setZoom = useEditor((state) => state.setZoom);
+  const zoom = useEditor(state => clampGraphZoom(state.zoom));
   const select = useEditor((state) => state.select);
   const dragPreview = useEditor(state => state.dragPreview);
   const setDragPreview = useEditor(state => state.setDragPreview);
+  const resizePage = useEditor(state => state.resizePage);
   const finishDrag = useEditor(state => state.finishDrag);
   const addQuest = useEditor((state) => state.addQuest);
   const addDep = useEditor((state) => state.addDep);
@@ -82,6 +83,8 @@ export function GraphCanvas() {
       setDragPreview(null);
       setDraftLink(null);
       setMarquee(null);
+      dragPointer.current = null;
+      setPageSize(null);
       setLinkFrom(undefined);
     };
     window.addEventListener("keydown", cancel);
@@ -91,7 +94,11 @@ export function GraphCanvas() {
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
-  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee"; id?: string; ids?: string[]; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
+  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
+  const dragPointer = useRef<{ clientX: number; clientY: number } | null>(null);
+  const autoScrollFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(autoScrollFrame.current), []);
   const [spaceDown, setSpaceDown] = useState(false);
   const [marquee, setMarquee] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
   const [draftLink, setDraftLink] = useState<{ source: Point; target: Point } | null>(null);
@@ -143,26 +150,8 @@ export function GraphCanvas() {
         node.scrollBy(action.x, action.y);
         return;
       }
-      const svg = node.querySelector(".quest-map-svg");
-      if (!svg) return;
-      const before = svg.getBoundingClientRect();
-      if (!before.width || !before.height) return;
-      const x = (event.clientX - before.left) / before.width;
-      const y = (event.clientY - before.top) / before.height;
-      const next = Math.max(0.25, Math.min(12, editor.zoom * action.factor));
-      if (next === editor.zoom) return;
-      flushSync(() => editor.setZoom(next, editor.pan));
-      const after = svg.getBoundingClientRect();
-      if (!after.width || !after.height) return;
-      node.scrollBy(
-        (after.left + x * after.width - event.clientX) * (svg.clientWidth / after.width),
-        (after.top + y * after.height - event.clientY) * (svg.clientHeight / after.height),
-      );
-      const scrolled = svg.getBoundingClientRect();
-      node.closest(".package-viewport")?.scrollBy(
-        scrolled.left + x * scrolled.width - event.clientX,
-        scrolled.top + y * scrolled.height - event.clientY,
-      );
+      const cursor = { x: event.clientX, y: event.clientY };
+      zoomGraphAt(node, clampGraphZoom(editor.zoom) * action.factor, cursor);
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
@@ -172,23 +161,73 @@ export function GraphCanvas() {
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   const bounds = canvasContentBounds(authored, quests);
-  const left = Math.min(bounds.left, -inset.x);
-  const top = Math.min(bounds.top, -inset.y);
+  const startX = Math.min(bounds.left, -inset.x);
+  const startY = Math.min(bounds.top, -inset.y);
+  const left = startX - (zoom === 1 ? 0 : book.width / zoom);
+  const top = startY - (zoom === 1 ? 0 : book.height / zoom);
   const phoneLimit = book.width - inset.x;
-  const editingWidth = Math.max(bounds.right, book.width - inset.x) - left;
-  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top;
+  const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
+  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
+  const viewportOrigin = useRef<{ key: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node) return;
-    node.scrollLeft = (-inset.x - left) * node.clientWidth / book.width;
-    node.scrollTop = (-inset.y - top) * node.clientHeight / book.height;
-  }, [campaignId, chapterId, pageId, inset.x, inset.y, book.width, book.height, left, top]);
+    const key = `${campaignId}/${chapterId}/${pageId}/${skinId}/${JSON.stringify(bookTarget)}`;
+    const previous = viewportOrigin.current;
+    const x = -inset.x - startX;
+    const y = -inset.y - startY;
+    if (previous?.key === key) {
+      node.scrollBy((x - previous.x) * node.clientWidth / book.width * zoom,
+        (y - previous.y) * node.clientHeight / book.height * zoom);
+    } else {
+      node.scrollLeft = (x * zoom + (zoom === 1 ? 0 : book.width)) * node.clientWidth / book.width;
+      node.scrollTop = (y * zoom + (zoom === 1 ? 0 : book.height)) * node.clientHeight / book.height;
+    }
+    viewportOrigin.current = { key, x, y };
+  }, [campaignId, chapterId, pageId, bookTarget, skinId, inset.x, inset.y, startX, startY, book.width, book.height, zoom]);
 
-  if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
+  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
+  };
+
+  const updatePageDrag = (event: { clientX: number; clientY: number }) => {
+    const current = drag.current;
+    if (!current) return;
+    if (current.kind === "resize-page") {
+      const point = pointOf(event);
+      const dimension = (value: number) => Math.min(4096, Math.max(1, Math.round(value)));
+      setPageSize({ width: dimension(point.x + current.ox), height: dimension(point.y + current.oy) });
+    }
+    if (current.kind !== "node" || !current.id) return;
+    if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
+    const point = pointOf(event);
+    const ids = current.ids ?? [current.id];
+    const origin = quests.find(quest => quest.id === current.id);
+    if (!origin) return;
+    const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
+    const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
+    const positions = Object.fromEntries(quests.filter(quest => ids.includes(quest.id))
+      .map(quest => [quest.id, { x: quest.x + delta.x, y: quest.y + delta.y }]));
+    setDragPreview({ kind: "nodes", positions, delta, pointer: point });
+  };
+
+  const autoScrollDrag = () => {
+    autoScrollFrame.current = 0;
+    const node = viewport.current;
+    const pointer = dragPointer.current;
+    if (!node || !pointer || !drag.current) return;
+    const bounds = node.getBoundingClientRect();
+    const speed = (position: number, start: number, end: number) =>
+      Math.max(-16, Math.min(16, (Math.max(0, position - end + 20) - Math.max(0, start + 20 - position)) / 2));
+    const dx = speed(pointer.clientX, bounds.left, bounds.right);
+    const dy = speed(pointer.clientY, bounds.top, bounds.bottom);
+    if (dx || dy) {
+      node.scrollBy(dx, dy);
+      autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
+    }
   };
 
   const contextMenu = (x: number, y: number, target: Element) => {
@@ -259,6 +298,7 @@ export function GraphCanvas() {
       tabIndex={0}
       aria-label="任务画布"
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
+      onScroll={() => { if (dragPointer.current) updatePageDrag(dragPointer.current); }}
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -304,9 +344,10 @@ export function GraphCanvas() {
             if (!b || !nextB) return;
             const previousDistance = Math.hypot(a.x - b.x, a.y - b.y);
             if (!previousDistance) return;
-            const live = useEditor.getState();
-            const nextZoom = Math.max(0.25, Math.min(12, live.zoom * Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y) / previousDistance));
-            setZoom(nextZoom, live.pan);
+            const factor = Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y) / previousDistance;
+            zoomGraphAt(event.currentTarget, zoom * factor,
+              { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+              { x: (nextA.x + nextB.x) / 2, y: (nextA.y + nextB.y) / 2 });
             return;
           }
         }
@@ -319,17 +360,10 @@ export function GraphCanvas() {
           const source = quests.find(quest => quest.id === current.id);
           if (source) setDraftLink({ source, target: pointOf(event) });
         }
-        if (current.kind === "node" && current.id) {
-          if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
-          const point = pointOf(event);
-          const ids = current.ids ?? [current.id];
-          const origin = quests.find(quest => quest.id === current.id);
-          if (!origin) return;
-          const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
-          const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
-          const positions = Object.fromEntries(quests.filter(quest => ids.includes(quest.id))
-            .map(quest => [quest.id, { x: quest.x + delta.x, y: quest.y + delta.y }]));
-          setDragPreview({ kind: "nodes", positions, delta, pointer: point });
+        if (current.kind === "node" || current.kind === "resize-page") {
+          dragPointer.current = { clientX: event.clientX, clientY: event.clientY };
+          updatePageDrag(event);
+          if (!autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
         }
         if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
           setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });
@@ -359,6 +393,9 @@ export function GraphCanvas() {
           const target = hit?.getAttribute("data-quest");
           if (target) addDep(current.id, target);
         }
+        dragPointer.current = null;
+        if (current?.kind === "resize-page" && pageSize) resizePage(pageSize.width, pageSize.height);
+        setPageSize(null);
         if (current?.kind === "node" || current?.kind === "point") finishDrag();
         else setDragPreview(null);
         setDraftLink(null);
@@ -372,8 +409,11 @@ export function GraphCanvas() {
         setDraftLink(null);
         setDragPreview(null);
         setMarquee(null);
+        dragPointer.current = null;
+        setPageSize(null);
       }}
       onDoubleClick={(event) => {
+        if ((event.target as Element).closest("[data-page-resize]")) return;
         const id = (event.target as Element).closest("[data-quest]")?.getAttribute("data-quest");
         if (id) {
           select({ kind: "quest", id });
@@ -384,12 +424,12 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      {bookTarget.kind === "phone" && <div className="phone-width-sticky" style={{ width: `${editingWidth / book.width * 100}%` }}>
+      {bookTarget.kind === "phone" && <div className="phone-width-sticky" style={{ width: `${editingWidth / book.width * zoom * 100}%` }}>
         <span style={{ left: `${(phoneLimit - left) / editingWidth * 100}%` }}>{uiText("手机可视宽度 {width}").replace("{width}", String(book.width))}</span>
       </div>}
-      <svg width={`${editingWidth / book.width * 100}%`} height={`${editingHeight / book.height * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
+      <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
-          <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
+          <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} width={pageSize?.width ?? page.width} height={pageSize?.height ?? page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
@@ -532,10 +572,29 @@ export function GraphCanvas() {
               stroke="var(--game-guide)" strokeWidth={2} strokeDasharray="4 3" />
           </g>}
         </g>
+        <g transform={`translate(${pageSize?.width ?? page.width} ${pageSize?.height ?? page.height})`}>
+          <rect data-page-resize="" className="page-resize-handle" x={-7} y={-7} width={14} height={14}
+            onPointerDown={event => {
+              if (event.button !== 0) return;
+              event.stopPropagation();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              const point = pointOf(event);
+              drag.current = { kind: "resize-page", px: event.clientX, py: event.clientY,
+                ox: page.width - point.x, oy: page.height - point.y };
+            }}><title>{uiText("调整页面尺寸")}</title></rect>
+          {pageSize && <text className="canvas-id-label" x={-8} y={-11} pointerEvents="none">{pageSize.width}×{pageSize.height}</text>}
+        </g>
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
     </div>
+      <button type="button" className="graph-zoom-reset" title={uiText("恢复到 100%")}
+        onClick={() => {
+          const node = viewport.current;
+          if (!node) return;
+          const rect = node.getBoundingClientRect();
+          zoomGraphAt(node, 1, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+        }}>{Math.round(zoom * 100)}%</button>
       {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
         <span>{uiText("滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布")}</span>
         <button type="button" onClick={() => {
@@ -547,6 +606,25 @@ export function GraphCanvas() {
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
     </>
   );
+}
+
+function clampGraphZoom(value: number): number {
+  return Math.max(0.25, Math.min(4, value));
+}
+
+function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from) {
+  const svg = node.querySelector<SVGSVGElement>(".quest-map-svg");
+  const before = svg?.getScreenCTM();
+  if (!svg || !before) return;
+  const point = new DOMPoint(from.x, from.y).matrixTransform(before.inverse());
+  const editor = useEditor.getState();
+  const next = clampGraphZoom(value);
+  if (next !== editor.zoom) flushSync(() => editor.setZoom(next, editor.pan));
+  const matrix = svg.getScreenCTM();
+  const rect = svg.getBoundingClientRect();
+  if (!matrix || !rect.width || !rect.height) return;
+  const projected = point.matrixTransform(matrix);
+  node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
 }
 
 function EdgeArtwork({ width, height, origin, points, state, stroke }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeState; stroke: EdgeWidth }) {
