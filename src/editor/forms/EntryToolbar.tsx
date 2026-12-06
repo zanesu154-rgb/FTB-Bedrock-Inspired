@@ -1,3 +1,4 @@
+import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
 import { useContext, useState } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
@@ -48,7 +49,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       const condition = group === "conditions" ? entry as Condition : undefined;
       const reward = group === "rewards" ? entry as Reward : undefined;
       const summary = condition ? conditionSummary(condition, context) : rewardSummary(reward!, context);
-      const symbol = condition ? conditionChoices[condition.type][0] : rewardChoices[reward!.type][0];
+      const source = condition ? conditionChoices[condition.type][0] : rewardChoices[reward!.type][0];
       const count = "count" in entry ? entry.count : "amount" in entry ? entry.amount : undefined;
       const contextMenu = (x: number, y: number) => openContextMenu(x, y, [
         { label: uiText("编辑"), run: () => openCard(group, entry.id) },
@@ -77,7 +78,8 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
         onClick={() => { if (!press.suppressClick()) openCard(group, entry.id); }}
         onPointerDown={event => press.begin(event, contextMenu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
         onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY); }}>
-        <ResourceArt icon={art?.icon} entityId={art?.id} label={target?.kind === "entity" ? art?.[locale] ?? symbol : symbol} />
+        {art?.icon ? <ResourceArt icon={art.icon} entityId={art.id} label={art[locale]} fallback={<EntryTypeIcon source={source} />} />
+          : <EntryTypeIcon source={source} />}
         {count !== undefined && <small>{count}</small>}
         {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
       </button>;
@@ -99,8 +101,8 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
     {row("conditions", "条件")}{row("rewards", "奖励")}
     {clipboardStatus && <small role="status">{clipboardStatus}</small>}
     {choosing && <Modal title={uiText("选择类型")} onClose={() => setChoosing(undefined)} onSubmit={() => {}} footer={null}>
-      <div className="entry-type-options">{Object.entries(choosing === "conditions" ? conditionChoices : rewardChoices).map(([type, [symbol, title, help]]) =>
-        <button key={type} type="button" onClick={() => pickType(type)}><span aria-hidden>{symbol}</span><strong>{uiText(title)}</strong><small>{uiText(help)}</small></button>)}</div>
+      <div className="entry-type-options">{Object.entries(choosing === "conditions" ? conditionChoices : rewardChoices).map(([type, [source, title, help]]) =>
+        <button key={type} type="button" onClick={() => pickType(type)}><EntryTypeIcon source={source} /><strong>{uiText(title)}</strong><small>{uiText(help)}</small></button>)}</div>
     </Modal>}
     {pending && target && <ResourcePicker target={target} onClose={() => setPending(undefined)} onCommit={(id, count) => {
       if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count) });

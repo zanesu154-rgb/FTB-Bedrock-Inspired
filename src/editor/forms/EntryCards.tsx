@@ -1,3 +1,5 @@
+import { BTB_CHECK } from "../../skin/btb";
+import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
 import { useState, type ReactNode } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
@@ -11,17 +13,17 @@ import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
 
 export const conditionChoices = {
-  collect: ["▣", "收集", "检查玩家背包中的指定物品。"],
-  kill: ["⚔", "击杀", "记录玩家击败指定实体的次数。"],
-  reach_dimension: ["◈", "到达维度", "检测玩家是否进入目标维度。"],
-  reach_biome: ["♧", "到达群系", "检测玩家是否进入目标群系。"],
-  checkmark: ["✓", "手动勾选", "由玩家在任务书中手动完成。"],
+  collect: ["minecraft:oak_planks", "收集", "检查玩家背包中的指定物品。"],
+  kill: ["minecraft:iron_sword", "击杀", "记录玩家击败指定实体的次数。"],
+  reach_dimension: ["minecraft:netherrack", "到达维度", "检测玩家是否进入目标维度。"],
+  reach_biome: ["minecraft:grass_block", "到达群系", "检测玩家是否进入目标群系。"],
+  checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
 export const rewardChoices = {
-  item: ["▣", "物品", "发放指定物品。"],
-  xp: ["✦", "经验", "发放经验点数或等级。"],
+  item: ["minecraft:oak_planks", "物品", "发放指定物品。"],
+  xp: ["minecraft:experience_bottle", "经验", "发放经验点数或等级。"],
 } as const;
-type Choice = readonly [string, string, string];
+type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
 
 function EntryCard<T extends string>({ entryKey, art, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
@@ -31,7 +33,7 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
   const [picking, setPicking] = useState(false);
   const [icon, title] = options[kind];
   return <article className="entry-card" data-entry-key={entryKey} tabIndex={-1}>
-    <header><span className="entry-ordinal">{index + 1}</span>{art ?? <span className="entry-type-icon" aria-hidden="true">{icon}</span>}
+    <header><span className="entry-ordinal">{index + 1}</span>{art ?? <EntryTypeIcon source={icon} />}
       <strong>{uiText(title)}</strong><button type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
     <p className="entry-summary">{summary}</p>
     {children}
@@ -42,11 +44,11 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
     </footer>
     {picking && <Modal title={uiText("选择类型")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
-        const [symbol, label, help] = options[value];
+        const [source, label, help] = options[value];
         return <button type="button" key={value} aria-pressed={value === kind} onClick={() => {
           if (value !== kind) onType(value);
           setPicking(false);
-        }}><span aria-hidden="true">{symbol}</span><strong>{uiText(label)}</strong><small>{uiText(help)}</small></button>;
+        }}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(help)}</small></button>;
       })}</div>
     </Modal>}
   </article>;
