@@ -52,8 +52,17 @@ export async function readOfficialCatalog(resourcePack: string) {
       if (typeof serial === "string" && /^(?:item|tile)\.[a-z0-9_]+$/.test(serial)) {
         textureAliases[row.name] = serial.slice(serial.indexOf(".") + 1);
       }
-      const localized = entry(row.name, block ? ["tile", "item"] : ["item", "tile"],
-        typeof serial === "string" ? [`${serial}.name`, serial] : []);
+      const egg = !block && /^(minecraft:)(.+)_spawn_egg$/.exec(row.name);
+      const extras = typeof serial === "string" ? [`${serial}.name`, serial] : [];
+      if (egg) extras.unshift(`item.spawn_egg.entity.${egg[2]}.name`);
+      const localized = entry(row.name, block ? ["tile", "item"] : ["item", "tile"], extras);
+      if (egg) {
+        const id = egg[1] + egg[2];
+        const entity = { ...entry(id, ["entity"], []), ...vanillaEntityOverrides[id] };
+        const english = entity.en_US ?? egg[2].split("_").map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+        localized.en_US ??= `${english} Spawn Egg`;
+        localized.zh_CN ??= `${entity.zh_CN ?? english} 刷怪蛋`;
+      }
       catalog.items[row.name] = { ...localized, block, en_US: localized.en_US ?? previous?.en_US,
         zh_CN: localized.zh_CN ?? previous?.zh_CN, key: localized.key ?? previous?.key };
     }

@@ -102,7 +102,7 @@ export function GraphCanvas() {
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
-  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; px: number; py: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; screenToPage?: DOMMatrix; px: number; py: number; ox: number; oy: number } | null>(null);
   const [pageSize, setPageSize] = useState<ReturnType<typeof resizePageBounds> | null>(null);
   const [hoverHandle, setHoverHandle] = useState<number | null>(null);
   const [handleSize, setHandleSize] = useState({ x: 6, y: 6 });
@@ -170,12 +170,13 @@ export function GraphCanvas() {
   const book = canvasViewport(projectBook(config.campaigns, bookTarget), skinId);
   const authored = page ?? book;
   const inset = pageInset(book, authored);
+  if (bookTarget.kind === "phone") inset.x = 0;
   const bounds = canvasContentBounds(authored, quests);
-  const startX = Math.min(bounds.left, -inset.x);
-  const startY = Math.min(bounds.top, -inset.y);
+  const startX = Math.min(bounds.left, -book.width / 2);
+  const startY = Math.min(bounds.top, -book.height / 2);
   const left = startX - book.width / zoom;
   const top = startY - book.height / zoom;
-  const phoneLimit = book.width - inset.x;
+  const phoneLimit = book.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
   const phoneLabel = uiText("手机可视宽度 {width}").replace("{width}", String(book.width));
@@ -198,13 +199,13 @@ export function GraphCanvas() {
     const x = -inset.x - startX;
     const y = -inset.y - startY;
     if (previous?.key === key) {
-      node.scrollBy((x - previous.x) * node.clientWidth / book.width * zoom,
-        (y - previous.y) * node.clientHeight / book.height * zoom);
+      node.scrollBy((-startX - previous.x) * node.clientWidth / book.width * zoom,
+        (-startY - previous.y) * node.clientHeight / book.height * zoom);
     } else {
       node.scrollLeft = (x * zoom + book.width) * node.clientWidth / book.width;
       node.scrollTop = (y * zoom + book.height) * node.clientHeight / book.height;
     }
-    viewportOrigin.current = { key, x, y };
+    viewportOrigin.current = { key, x: -startX, y: -startY };
   }, [campaignId, chapterId, pageId, bookTarget, skinId, inset.x, inset.y, startX, startY, book.width, book.height, zoom]);
 
   useLayoutEffect(() => {
@@ -236,10 +237,13 @@ export function GraphCanvas() {
   const updatePageDrag = (event: { clientX: number; clientY: number }) => {
     const current = drag.current;
     if (!current) return;
-    if (current.kind === "resize-page" && current.edge) {
-      const point = pointOf(event);
-      setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy }, pageContentBounds(quests),
-        bookTarget.kind === "phone" ? phoneLimit : undefined));
+    if (current.kind === "resize-page" && current.edge && current.screenToPage) {
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(current.screenToPage);
+      const desktop = bookTarget.kind === "desktop";
+      const maxWidth = desktop ? Math.max(page.width, book.width) : bookTarget.kind === "phone" ? phoneLimit : undefined;
+      const maxHeight = desktop ? Math.max(page.height, book.height) : undefined;
+      setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy },
+        pageContentBounds(quests), maxWidth, maxHeight));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -406,7 +410,7 @@ export function GraphCanvas() {
         if (current.kind === "node" || current.kind === "resize-page") {
           dragPointer.current = { clientX: event.clientX, clientY: event.clientY };
           updatePageDrag(event);
-          if (!autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
+          if (current.kind === "node" && !autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
         }
         if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
           setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });
@@ -655,8 +659,10 @@ export function GraphCanvas() {
                 if (event.button !== 0) return;
                 event.stopPropagation();
                 event.currentTarget.setPointerCapture(event.pointerId);
-                const point = pointOf(event);
-                drag.current = { kind: "resize-page", edge, index, px: event.clientX, py: event.clientY,
+                const screenToPage = event.currentTarget.ownerSVGElement?.getScreenCTM()?.inverse();
+                if (!screenToPage) return;
+                const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(screenToPage);
+                drag.current = { kind: "resize-page", edge, index, screenToPage, px: event.clientX, py: event.clientY,
                   ox: point.x, oy: point.y };
               }}><title>{uiText("调整页面尺寸")}</title></rect>
             {(pageSize ? drag.current?.index === index : hoverHandle === index) &&

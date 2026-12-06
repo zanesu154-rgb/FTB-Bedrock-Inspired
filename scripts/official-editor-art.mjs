@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import entityItemIcons from "../src/editor/entityItemIcons.json" with { type: "json" };
+import { isTechnicalItem } from "../src/editor/officialCatalog.ts";
 import { readOfficialCatalog } from "./official-catalog.ts";
 import { atlasTexture, blockFaces, isPartialBlock, resourceJson } from "../src/editor/textureAtlas.ts";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "../src/editor/textureAsset.ts";
@@ -46,6 +48,7 @@ export async function fillOfficialArt(root, output, index) {
   const frequencies = { release: Object.keys(index.sources).length, "official-render": 0, "official-flat": 0, "spawn-egg": 0 };
   const missingNoTexture = [];
   const missingUnmatched = [];
+  const technicalMissing = [];
   const wordKey = id => id.split("_").sort().join("_");
   const flatAliases = { glow_frame: "glow_item_frame", glow_item_frame: "glow_frame", frame: "item_frame", item_frame: "frame" };
   const itemKeys = Map.groupBy(Object.keys(items.texture_data ?? {}).sort(), wordKey);
@@ -62,11 +65,18 @@ export async function fillOfficialArt(root, output, index) {
       texturesByName.set(key, matches);
     }
   }
-  function reportMissing(qualified, ids, paths) {
-    const candidates = [...new Set([
+  function candidatePaths(ids, paths) {
+    return [...new Set([
       ...paths.filter(path => path && texturePaths.has(path.replace(/\.(png|tga)$/i, ""))),
       ...ids.flatMap(id => texturesByName.get(wordKey(id)) ?? []),
     ])].sort();
+  }
+  function reportMissing(qualified, ids, paths) {
+    const candidates = candidatePaths(ids, paths);
+    if (qualified.startsWith("item/") && isTechnicalItem(qualified.slice(5))) {
+      technicalMissing.push({ id: qualified, candidates });
+      return;
+    }
     if (candidates.length) missingUnmatched.push({ id: qualified, candidates });
     else missingNoTexture.push(qualified);
   }
@@ -126,7 +136,16 @@ export async function fillOfficialArt(root, output, index) {
     const [, category, id] = match;
     if (category === "entity") {
       if (sets.entities.has(id) || index.entityAliases[id] || sets.entities.has(id + "_adult")) continue;
+      const item = entityItemIcons[id]?.slice("minecraft:".length);
+      if (item && (sets.items.has(item) || sets.blocks.has(item))) continue;
       const { png, evidence } = await spawnEgg(id);
+      if (item) {
+        const flat = await first(candidatePaths([item, id], [atlasTexture(items, item), ...evidence]));
+        if (flat) {
+          await put("entities", id, "official-flat", flatIcon(flat));
+          continue;
+        }
+      }
       if (png) await put("entities", id, "spawn-egg", png);
       else reportMissing(qualified, [id, id + "_spawn_egg", "spawn_egg_" + id], evidence);
       continue;
@@ -158,5 +177,5 @@ export async function fillOfficialArt(root, output, index) {
     else reportMissing(qualified, flatKeys, [...flatPaths, ...facePaths, ...egg?.evidence ?? []]);
   }
   for (const folder of Object.keys(sets)) index[folder].sort();
-  return { sources: frequencies, missingCount: missingNoTexture.length + missingUnmatched.length, missingNoTexture, missingUnmatched, duplicates, discarded };
+  return { sources: frequencies, missingCount: missingNoTexture.length + missingUnmatched.length, missingNoTexture, missingUnmatched, technicalMissing, duplicates, discarded };
 }

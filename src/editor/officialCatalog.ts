@@ -2,7 +2,7 @@ export type OfficialEntry = { key?: string; en_US?: string; zh_CN?: string; bloc
 export type OfficialCatalog = { items: Record<string, OfficialEntry>; entities: Record<string, OfficialEntry> };
 
 const technicalIds = new Set([
-  "air", "border_block", "chemistry_table", "chemical_heat", "compound", "element_constructor", "allow",
+  "air", "disc_press", "unknown", "border_block", "chemistry_table", "chemical_heat", "compound", "element_constructor", "allow",
   "deny", "invisible_bedrock", "moving_block", "piston_arm_collision", "sticky_piston_arm_collision",
   "wall_sign", "standing_sign", "structure_void", "reserved6", "camera", "info_update", "info_update2",
   "glow_stick", "material_reducer", "lab_table", "underwater_torch", "bleach", "medicine", "hard_glass", "hard_glass_pane",
@@ -14,7 +14,7 @@ export function isTechnicalItem(id: string) {
   if (!id.startsWith("minecraft:")) return false;
   const name = id.slice("minecraft:".length);
   return technicalIds.has(name) ||
-    /^(?:lit_|double_.*slab$|element_\d+$|underwater_tnt$|colored_torch_|sparkler_)|(?:^|_)(?:double_(?:.*_)?slab|wall_sign|wall_hanging_sign|hard_stained_glass(?:_pane)?)$/.test(name);
+    /^(?:lit_|double_.*slab$|element_|underwater_tnt$|hard_.*glass|colored_torch_|sparkler_)|(?:^|_)(?:double_(?:.*_)?slab|wall_sign|wall_hanging_sign|hard_stained_glass(?:_pane)?)$/.test(name);
 }
 
 export const vanillaEntityOverrides: Record<string, OfficialEntry> = {
@@ -22,6 +22,7 @@ export const vanillaEntityOverrides: Record<string, OfficialEntry> = {
   "minecraft:zombie_villager": { technical: true },
   "minecraft:villager_v2": { technical: false, en_US: "Villager", zh_CN: "村民" },
   "minecraft:zombie_villager_v2": { technical: false, en_US: "Zombie Villager", zh_CN: "僵尸村民" },
+  "minecraft:frostbite": { zh_CN: "霜冻" },
   "minecraft:agent": { technical: true },
   "minecraft:npc": { technical: true },
 };
