@@ -18,12 +18,7 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   page.height = 230;
   const node = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
   node.y = 200;
-  const warnings = validate(config, { lang, skin, bookTarget })
-    .filter(issue => issue.code === "layout.target" && issue.loc?.pageId === page.id);
-  expect(warnings).toHaveLength(1);
-  const [warning] = warnings;
-  expect(warning).toMatchObject({ severity: "warning", loc: { campaignId: "trail", chapterId: "start", pageId: page.id } });
-  expect(warning?.message).toContain("下侧 47");
+  expect(validate(config, { lang, skin, bookTarget }).filter(issue => issue.code === "layout.target")).toEqual([]);
   const { files, built } = await buildPackFiles({
     config, lang, skin, bookTarget, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
   });

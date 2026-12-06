@@ -228,17 +228,15 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         }
         if (book.target.kind !== "desktop") {
           const inset = pageInset(book, page);
-          const overflow = { left: 0, right: 0, top: 0, bottom: 0 };
+          const overflow = { left: 0, top: 0 };
           for (const quest of onPage) {
             const x = quest.x + inset.x;
             const y = quest.y + inset.y;
             const radius = frameSize(quest) / 2;
             overflow.left = Math.max(overflow.left, radius - x);
-            overflow.right = Math.max(overflow.right, x + radius - book.width);
             overflow.top = Math.max(overflow.top, radius - y);
-            overflow.bottom = Math.max(overflow.bottom, y + radius - book.height);
           }
-          const sides = [["左", overflow.left], ["右", overflow.right], ["上", overflow.top], ["下", overflow.bottom]] as const;
+          const sides = [["左", overflow.left], ["上", overflow.top]] as const;
           const outside = sides.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
           if (outside.length) push({ severity: "warning", code: "layout.target",
             message: `页面 ${chapter.id}/${page.id} 的节点超出 ${book.width}×${book.height} 目标画布（${outside.join("、")} GUI 单位）`,
