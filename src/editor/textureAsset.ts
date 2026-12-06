@@ -85,9 +85,10 @@ export function cubeIcon(top: Pixels, left: Pixels, right: Pixels): Uint8Array {
       rgba[target + 3] = image.rgba[source + 3];
     }
   }
-  face(top, 32, 2, 30, 15, -30, 15, 1);
-  face(left, 2, 17, 30, 15, 0, 29, 0.8);
-  face(right, 32, 32, 30, -15, 0, 29, 0.6);
+  // Release oak planks have a 56px opaque span and a 2:1 top face.
+  face(top, 32, 1, 28, 14, -28, 14, 1);
+  face(left, 4, 15, 28, 14, 0, 34, 0.8);
+  face(right, 32, 29, 28, -14, 0, 34, 0.6);
   return encodePNG(rgba, side, side, 3);
 }
 

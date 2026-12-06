@@ -77,6 +77,16 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
       log("Common kill targets without artwork:", missing.length ? missing.join(", ") : "none");
     }
   }
+  const blocks = new Set(index.blocks);
+  const duplicates = index.items.filter(id => blocks.has(id));
+  if (duplicates.length) {
+    index.items = index.items.filter(id => !blocks.has(id));
+    for (const id of duplicates) {
+      delete index.sources[`items/${id}`];
+      await rm(join(output, "items", id + ".png"), { force: true });
+    }
+  }
+  log("Duplicate Release item/block IDs removed:", duplicates.length);
   if (official !== false) {
     try {
       const report = await withOfficialPack(typeof official === "string" ? official : undefined,

@@ -28,6 +28,10 @@ export function blockFaces(textures: unknown) {
     right: get("east", "west") ?? shared ?? north };
 }
 
+// Bedrock shapes that cannot be represented by three complete square faces.
+const partialShape = /(?:^|_)(anvil|stairs|slab|fence|gate|door|trapdoor|pane|carpet|wall|rail|button|pressure_plate|sign|banner|bed|ladder|torch|flower|sapling|crop|candle|coral|vine|leaves|tallgrass|grass|plant|seagrass|chain|lantern|bell|cauldron|hopper|brewing_stand|grindstone|lectern)(?:$|_)/;
+const fullBlockException = /(?:^|_)(?:double_slab|grass_block)(?:$|_)/;
+
 export function isPartialBlock(name: string) {
-  return /(?:^|_)(stairs|slab|fence|gate|door|trapdoor|pane|carpet|wall|rail|button|pressure_plate|sign|banner|bed|ladder|torch|flower|sapling|crop|candle|coral|vine|leaves|tallgrass|grass|plant|seagrass)(?:$|_)/.test(name) && !/(?:^|_)(?:double_slab|grass_block)(?:$|_)/.test(name);
+  return partialShape.test(name) && !fullBlockException.test(name);
 }

@@ -20,7 +20,7 @@ import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import { isConfigId, type Edge, type Quest, type QuestConfig } from "../schema/quest";
+import { isConfigId, isResourceId, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { decodeBackup, encodeBackup } from "./backup";
 import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
@@ -76,6 +76,8 @@ type EditorState = {
   setBookTarget: (target: BookTarget) => void;
   setEdgeWidth: (width: EdgeWidth) => void;
   appearancePresets: AppearancePreset[];
+  entityVisibility: Record<string, boolean>;
+  setEntityVisibility: (id: string, visible?: boolean) => void;
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
   setGrantStarterBook: (value: boolean) => void;
@@ -214,6 +216,15 @@ export const useEditor = create<EditorState>((set, get) => {
     bookTarget: DESKTOP_TARGET,
     setBookTarget(bookTarget) { set({ bookTarget }); scheduleProject(); },
     setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
+    entityVisibility: {},
+    setEntityVisibility(id, visible) {
+      if (!isResourceId(id)) return;
+      const next = { ...get().entityVisibility };
+      if (visible === undefined) delete next[id];
+      else next[id] = visible;
+      set({ entityVisibility: next });
+      scheduleProject();
+    },
     appearancePresets: [],
     setAppearancePresets(appearancePresets) {
       set({ appearancePresets });
@@ -447,6 +458,7 @@ export const useEditor = create<EditorState>((set, get) => {
         edgeWidth: row.edgeWidth ?? STROKE,
         bookTarget: row.bookTarget ?? DESKTOP_TARGET,
         appearancePresets: row.appearancePresets ?? [],
+        entityVisibility: row.entityVisibility ?? {},
         progressModeLocked: row.progressModeLocked,
         lockedModes: row.lockedModes ?? {},
         dismissedGuide: row.dismissedGuide,
@@ -507,6 +519,7 @@ export const useEditor = create<EditorState>((set, get) => {
           edgeWidth: current.edgeWidth,
           bookTarget: current.bookTarget,
           skinOverrides: current.skinOverrides,
+          entityVisibility: current.entityVisibility,
         });
         await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
           id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
@@ -1205,6 +1218,7 @@ async function persistProject(state: EditorState) {
     edgeWidth: state.edgeWidth,
     bookTarget: state.bookTarget,
     appearancePresets: state.appearancePresets,
+    entityVisibility: state.entityVisibility,
     progressModeLocked: state.progressModeLocked,
     lockedModes: state.lockedModes,
     dismissedGuide: state.dismissedGuide,

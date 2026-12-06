@@ -1,3 +1,4 @@
+import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
@@ -7,7 +8,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 
 export type ArtSource = "release" | "official-render" | "official-flat" | "spawn-egg";
-export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource> };
+export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource>; catalog?: OfficialCatalog };
 let art: ReleaseArt | undefined;
 let pending: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -22,7 +23,7 @@ async function loadReleaseArt() {
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) return;
-      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources };
+      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
       for (const listener of listeners) listener();
     }).catch(() => { /* The bundled art remains usable offline. */ });
   await pending;
@@ -44,7 +45,11 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
   if (!art || !canonical) return;
   const name = canonical.slice("minecraft:".length);
   if (!/^[a-z0-9_]+$/.test(name)) return;
-  const folder = !itemOnly && art.blocks.has(name) ? "blocks" : art.items.has(name) ? "items" : undefined;
+  const block = !itemOnly && art.blocks.has(name);
+  const item = art.items.has(name);
+  const rank: Record<ArtSource, number> = { release: 0, "official-render": 1, "official-flat": 2, "spawn-egg": 3 };
+  const priority = (folder: string) => rank[art.sources?.[`${folder}/${name}`] ?? "release"];
+  const folder = item && (!block || priority("items") < priority("blocks")) ? "items" : block ? "blocks" : undefined;
   return folder ? publicUrl(`editor-art/${folder}/${name}.png`) : undefined;
 }
 

@@ -2,14 +2,14 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GENERATED_VANILLA_NAMES } from "../src/skin/vanilla-icons.generated.ts";
+import { readOfficialCatalog } from "./official-catalog.ts";
 import { atlasTexture, blockFaces, isPartialBlock, resourceJson } from "../src/editor/textureAtlas.ts";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "../src/editor/textureAsset.ts";
 
 const official = "https://github.com/Mojang/bedrock-samples.git";
 const paths = [
   "textures/blocks/", "textures/items/", "textures/entity/", "textures/terrain_texture.json",
-  "textures/item_texture.json", "blocks.json", "entity/*.json",
+  "textures/item_texture.json", "blocks.json", "entity/*.json", "texts/en_US.lang", "texts/zh_CN.lang",
 ];
 // models/entity will be fetched by the separate entity geometry renderer.
 function git(args) {
@@ -22,7 +22,8 @@ export async function withOfficialPack(local, usePack) {
   const root = await mkdtemp(join(tmpdir(), "btb-official-"));
   try {
     git(["clone", "--depth", "1", "--filter=blob:none", "--no-checkout", official, root]);
-    git(["-C", root, "sparse-checkout", "set", "--no-cone", ...paths.map(path => "/resource_pack/" + path)]);
+    git(["-C", root, "sparse-checkout", "set", "--no-cone", ...paths.map(path => "/resource_pack/" + path), "/behavior_pack/entities/",
+      ...["items", "blocks", "entities"].map(kind => `/metadata/vanilladata_modules/mojang-${kind}.json`)]);
     git(["-C", root, "checkout", "HEAD"]);
     return await usePack(join(root, "resource_pack"));
   } finally {
@@ -30,7 +31,13 @@ export async function withOfficialPack(local, usePack) {
   }
 }
 
-export async function fillOfficialArt(root, output, index, names = GENERATED_VANILLA_NAMES) {
+export async function fillOfficialArt(root, output, index) {
+  const { catalog, duplicates, discarded, textureAliases } = await readOfficialCatalog(root);
+  index.catalog = catalog;
+  const names = [
+    ...Object.entries(catalog.items).map(([id, entry]) => [`item/${id}`, entry]),
+    ...Object.entries(catalog.entities).map(([id, entry]) => [`entity/${id}`, entry]),
+  ];
   const json = async path => resourceJson(await readFile(join(root, path), "utf8"));
   const [items, terrain, blocks] = await Promise.all([
     json("textures/item_texture.json"), json("textures/terrain_texture.json"), json("blocks.json"),
@@ -64,7 +71,7 @@ export async function fillOfficialArt(root, output, index, names = GENERATED_VAN
     frequencies[source]++;
   }
 
-  for (const [qualified, { key }] of Object.entries(names)) {
+  for (const [qualified, { block: blockId }] of names) {
     const match = /^(item|tile|entity)\/minecraft:([a-z0-9_]+)$/.exec(qualified);
     if (!match) continue;
     const [, category, id] = match;
@@ -82,19 +89,24 @@ export async function fillOfficialArt(root, output, index, names = GENERATED_VAN
       continue;
     }
     if (sets.blocks.has(id) || sets.items.has(id)) continue;
-    const langId = key.replace(/^(?:item|tile)\./, "").replace(/\.name$/, "").replace(/^minecraft:/, "");
-    const block = blocks[id] ?? blocks[`minecraft:${id}`] ?? blocks[langId];
+    const alias = textureAliases[`minecraft:${id}`] ?? id;
+    const flat = await first([atlasTexture(items, id), atlasTexture(items, alias), `textures/items/${id}`,
+      `textures/items/${alias}`]);
+    if (flat) {
+      await put("items", id, "official-flat", flatIcon(flat));
+      continue;
+    }
+    const block = blocks[id] ?? blocks[`minecraft:${id}`] ?? blocks[alias];
     const faces = blockFaces(block?.textures ?? (atlasTexture(terrain, id) ? id : undefined));
     const [top, left, right] = await Promise.all([faces.top, faces.left, faces.right].map(face => pixels(lookup(terrain, face, "blocks"))));
-    if (top && left && right && !isPartialBlock(id)) {
+    if (blockId && top && left && right && !isPartialBlock(id)) {
       await put("blocks", id, "official-render", cubeIcon(top, left, right));
       continue;
     }
-    const flat = await first([atlasTexture(items, id), atlasTexture(items, langId), `textures/items/${id}`,
-      `textures/items/${langId}`]) ?? left ?? right ?? top;
-    if (flat) await put(block ? "blocks" : "items", id, "official-flat", flatIcon(flat));
+    const side = left ?? right ?? top ?? await first([`textures/blocks/${id}`, `textures/blocks/${alias}`]);
+    if (side) await put("blocks", id, "official-flat", flatIcon(side));
     else missing.push(qualified);
   }
   for (const folder of Object.keys(sets)) index[folder].sort();
-  return { sources: frequencies, missing };
+  return { sources: frequencies, missingCount: missing.length, missing, duplicates, discarded };
 }

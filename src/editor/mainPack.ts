@@ -1,3 +1,4 @@
+import { isTechnicalEntity } from "./officialCatalog";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
 import JSZip from "jszip";
@@ -13,7 +14,7 @@ export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\
 export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity"; names: ItemNames[string];
-  packs: PackReference[]; spawnEgg?: boolean; textures?: string[];
+  packs: PackReference[]; spawnEgg?: boolean; technical?: boolean; textures?: string[];
   icon?: { url: string; path?: string };
 };
 export type ImportedResources = Record<string, ImportedResource>;
@@ -150,7 +151,7 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
       addPack(behavior.reference);
       for (const pack of associated) addPack(pack.reference);
       const json = resources.map(pack => pack.clients.get(id)).find(Boolean);
-      const egg = fields(json?.spawn_egg);
+      const egg = { ...fields(definition.spawn_egg), ...fields(description.spawn_egg), ...fields(json?.spawn_egg) };
       const textures = Object.values(fields(json?.textures)).filter((value): value is string => typeof value === "string");
       const iconComponent = components["minecraft:icon"];
       const iconKey = typeof iconComponent === "string" ? iconComponent :
@@ -169,7 +170,7 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
         const sides = await Promise.all([faces.top, faces.left, faces.right].map(face => findTexture(atlas("terrain", face))));
         const geometry = components["minecraft:geometry"];
         const model = typeof geometry === "string" ? geometry : fields(geometry).identifier;
-        if ((!geometry || model === "minecraft:geometry.full_block") && !isPartialBlock(short) && sides.every(Boolean)) {
+        if (!await findTexture(flatPath) && (!geometry || model === "minecraft:geometry.full_block") && !isPartialBlock(short) && sides.every(Boolean)) {
           const [top, left, right] = sides;
           png = cubeIcon(top!.pixels, left!.pixels, right!.pixels);
           for (const side of sides) addPack(side!.pack);
@@ -191,9 +192,11 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
           if (clientPack) addPack(clientPack.reference);
         }
       }
+      const spawnEgg = Object.keys(egg).length > 0 || !!sourcePath && kind === "entity";
+      const entityComponents = kind === "entity" ? [...Object.values(fields(definition.component_groups)).map(fields), components] : [];
       catalog[importedResourceKey(id, kind === "entity")] = {
         id, kind, names, packs: [...refs.values()],
-        ...(kind === "entity" ? { textures, spawnEgg: description.is_spawnable === true || Object.keys(egg).length > 0 } : {}),
+        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(id, description.is_spawnable, spawnEgg, entityComponents) } : {}),
         ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),
       };
     }

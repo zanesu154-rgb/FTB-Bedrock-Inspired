@@ -1,3 +1,4 @@
+import { technicalResource } from "../../src/editor/resourceCatalog";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
@@ -53,7 +54,7 @@ async function fixtureArchive() {
 
 it("extracts WUPO names, direct textures, custom block fallback and both types of spawn egg", async () => {
   const resources = await readMainPackCatalog([await fixtureArchive()]);
-  expect(Object.keys(resources)).toHaveLength(6);
+  expect(Object.keys(resources)).toHaveLength(7);
   expect(resources["ms:elixir_chenlusui"]).toMatchObject({
     kind: "item", names: { zh_CN: "晨露髓", en_US: "Marrow of the Morning Dew" },
     icon: { path: "textures/items/chenlusui" },
@@ -64,6 +65,10 @@ it("extracts WUPO names, direct textures, custom block fallback and both types o
   expect(resources["entity:ms:spar_dummy"]).toMatchObject({
     kind: "entity", spawnEgg: true, icon: { path: "textures/items/dummy/spar_token" },
   });
+  const marker = resources["entity:ms:placement_marker"];
+  expect(marker).toMatchObject({ kind: "entity", technical: true, spawnEgg: false });
+  expect(technicalResource("entity", marker.id, resources, {})).toBe(true);
+  expect(technicalResource("entity", marker.id, resources, { [marker.id]: true })).toBe(false);
   const egg = resources["entity:ms:target_dummy"];
   expect(egg.spawnEgg).toBe(true);
   expect(egg.icon?.path).toBeUndefined();
