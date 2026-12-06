@@ -61,7 +61,11 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(footer.offset).toEqual([7, Number(shade.offset![1]) + height]);
   expect(footer.size![0]).toBe(Number(shade.size![0]) + 12);
   expect(footer.controls!.map(group => Object.values(group)[0].size![0])).toEqual(Array(4).fill("25%"));
-  expect(drawer.offset).toEqual(shade.offset);
+  expect(drawer.offset).toEqual(rail.offset);
+  expect(rail.bindings).toContainEqual(expect.objectContaining({
+    source_control_name: "btb_drawer_toggle",
+    source_property_name: "(not #toggle_state)", target_property_name: "#visible",
+  }));
   expect(drawer.size![1]).toBe(height);
   const blocker = drawer.controls!.find(group => group.drawer_input_blocker)!.drawer_input_blocker;
   const drawerBackground = drawer.controls!.find(group => group.drawer_background)!.drawer_background;

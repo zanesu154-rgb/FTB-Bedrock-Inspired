@@ -54,8 +54,9 @@ try {
       await toggle.click();
       await drawer.waitFor();
       const d = await drawer.boundingBox();
-      near(d.x, g.x - 3 * scale);
-      near(d.y, g.y - 3 * scale);
+      near(d.x, r.x);
+      near(d.y, r.y);
+      assert.equal(await rail.count(), 0);
       near(d.y + d.height, f.y);
       assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
       const blank = { x: d.x + d.width / 2, y: d.y + d.height - 5 };

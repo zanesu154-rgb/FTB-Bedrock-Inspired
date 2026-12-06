@@ -557,7 +557,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   })());
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
-  if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen)) return null;
+  if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   if (name === "drawer_input_blocker" || /^scroll_shield_(top|bottom|left|right)$/.test(name)) {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={style} tabIndex={-1} aria-label={name === "drawer_input_blocker" ? uiText("章节抽屉背景") : undefined}

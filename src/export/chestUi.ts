@@ -61,7 +61,7 @@ function drawerToggles(height: number, width: number, inset: number, top: number
     const name = closes ? DRAWER_CLOSE_CONTROL : DRAWER_OPEN_CONTROL;
     const thumb = image(btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
     const toggle: UiControl = {
-      ...box([closes ? inset + DRAWER_RAIL_WIDTH + width : inset + 2, y], [8, 16], 32),
+      ...box([closes ? inset + width : inset + 2, y], [8, 16], 32),
       type: "toggle", toggle_name: "btb_drawer", radio_toggle_group: true,
       toggle_group_default_selected: 0, toggle_group_forced_index: closes ? 0 : 1,
       toggle_default_state: closes, reset_on_focus_lost: false, focus_identifier: name, focus_magnet_enabled: true,
@@ -112,9 +112,9 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
     collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false } },
+      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false, bindings: [drawerVisibility(false)] } },
       { btb_drawer: {
-        ...box([inset + DRAWER_RAIL_WIDTH, top], [width, book.height], 31), type: "collection_panel",
+        ...box([inset, top], [width, book.height], 31), type: "collection_panel",
         collection_name: COLLECTION, clips_children: true, bindings: [drawerVisibility(true)],
         controls: [
           { drawer_opaque: { ...image(btbTexture("drawer_opaque"), [0, 0], FULL_SCREEN), alpha: 1, keep_ratio: false } },
