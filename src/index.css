@@ -1488,3 +1488,16 @@ dialog.modal-root[open] {
 }
 .graph-wheel-hint button { margin-left: 6px; text-decoration: underline; }
 .graph-wheel-hint.faded { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 220ms ease-out, visibility 0s linear 220ms; }
+
+.phone-preview-overflow {
+  background: repeating-linear-gradient(45deg, transparent 0 6px, rgb(239 68 68 / 12%) 6px 9px);
+}
+.phone-preview-overflow > span {
+  position: absolute;
+  right: 100%;
+  top: 2px;
+  padding: 2px 4px;
+  background: #271e10;
+  color: #fbbf24;
+  white-space: nowrap;
+}

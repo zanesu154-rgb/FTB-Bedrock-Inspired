@@ -174,6 +174,7 @@ export function GraphCanvas() {
   const bounds = canvasContentBounds(authored, quests);
   const left = Math.min(bounds.left, -inset.x);
   const top = Math.min(bounds.top, -inset.y);
+  const phoneLimit = book.width - inset.x;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top;
   useLayoutEffect(() => {
@@ -448,6 +449,7 @@ export function GraphCanvas() {
             const state = nodeVisual(preview, quest.deps);
             const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
+            const overflow = bookTarget.kind === "phone" ? Math.ceil(placed.x + frameSize(quest) / 2 - phoneLimit) : 0;
             return (
               <g
                 key={quest.id}
@@ -488,7 +490,8 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, ids, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                <NodeArtwork skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                {overflow > 0 && <title>{uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
+                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} selected={selected || highlighted === quest.id} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
@@ -516,12 +519,19 @@ export function GraphCanvas() {
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
-          {bookTarget.kind === "phone" && <>
-            <rect x={book.width - inset.x} y={-inset.y} width={Math.max(0, page.width - book.width + inset.x)}
-              height={Math.max(page.height, book.height)} fill="#000" opacity={0.55} pointerEvents="none" />
-            <line x1={book.width - inset.x} x2={book.width - inset.x} y1={-inset.y} y2={Math.max(page.height, book.height - inset.y)}
-              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" pointerEvents="none" />
-          </>}
+          {bookTarget.kind === "phone" && <g pointerEvents="none">
+            <defs><pattern id="phone-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" x2="0" y1="0" y2="9" stroke="#ef4444" strokeOpacity={0.12} strokeWidth={4} />
+            </pattern></defs>
+            <rect x={phoneLimit} y={top} width={Math.max(0, left + editingWidth - phoneLimit)}
+              height={editingHeight} fill="url(#phone-overflow-hatch)" />
+            <line x1={phoneLimit} x2={phoneLimit} y1={-inset.y} y2={top + editingHeight}
+              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" />
+            <rect x={phoneLimit - 111} y={-inset.y + 2} width={109} height={13} rx={2} fill="#271e10" />
+            <text x={phoneLimit - 5} y={-inset.y + 11} textAnchor="end" fill="#fbbf24" fontSize={8}>
+              {uiText("手机可视宽度 360")}
+            </text>
+          </g>}
         </g>
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}

@@ -1,4 +1,4 @@
-import { canvasContentBounds } from "./geometry";
+import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -412,6 +412,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             {drawChildren(control, rect, {
               textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
+              phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
+                quest.x + frameSize(quest) / 2 + pageInset(book, authored ?? page).x - book.width,
+              )])),
               contentBounds, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
               editor: editing ? <>
                 <GraphCanvas />
@@ -519,6 +522,7 @@ type Scene = {
   modalStart: number;
   phone: boolean;
   phoneTarget: boolean;
+  phoneOverflowNodes: Map<string, number>;
   contentBounds: ReturnType<typeof canvasContentBounds>;
   drawerOpen: boolean;
   toggleDrawer: () => void;
@@ -637,7 +641,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const contentHeight = Math.max(rect.height, scene.contentBounds.bottom) + shiftY;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
-  return <div key={name}
+  const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
+  return <div key={name} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     ref={canScroll ? node => {
       if (!node || node.dataset.initialScroll) return;
       node.dataset.initialScroll = "true";
@@ -648,6 +653,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
+      outline: excess > 0 ? "1px solid #f87171" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       pointerEvents: canScroll ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : undefined,
@@ -667,9 +673,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         {drawChildren(control, rect, scene, slot)}
       </div>
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
-    {previewGraph && phoneOverflow && <div aria-hidden="true" style={{ position: "absolute", left: rect.width,
+    {previewGraph && phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{ position: "absolute", left: rect.width,
       top: 0, height: rect.height, width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24",
-      background: "#b91c1c22", zIndex: 5, pointerEvents: "none" }} />}
+      zIndex: 5, pointerEvents: "none" }}><span>{uiText("手机可视宽度 360")}</span></div>}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
