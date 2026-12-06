@@ -14,7 +14,7 @@ const vanilla = new Set([OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE,
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 
-export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutIndex): string[] {
+export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutIndex, externalTextures: ReadonlySet<string> = new Set()): string[] {
   const errors: string[] = [];
   const fail = (message: string) => errors.push(`${path}：${message}`);
   const raw = files.get(path);
@@ -96,7 +96,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     function visit(key: string, control: UiControl, expectedSlot?: number) {
       if (/^action_\d+$/.test(key)) expectedSlot = Number(key.slice(7)) + 1;
       if (control.factory) fail(`${name}/${key} 不应创建控件工厂`);
-      if (control.texture && !vanilla.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+      if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
         fail(`${name}/${key} 缺少贴图 ${control.texture}`);
       }
       const slot = Number(control.collection_index);
@@ -153,7 +153,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
             (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
           fail(`${detailName}/${key} 详情槽 ${slot} 无效`);
         }
-        if (control.texture && !vanilla.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+        if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
           fail(`${detailName}/${key} 缺少贴图 ${control.texture}`);
         }
         for (const [child, value] of children(control)) visitDetail(child, value);
@@ -179,7 +179,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         if (buttons.has(slot)) fail(`${name}/${key} 重复使用按钮槽 ${slot}`);
         buttons.add(slot);
       }
-      if (control.texture && !vanilla.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+      if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
         fail(`${name}/${key} 缺少贴图 ${control.texture}`);
       }
       for (const [child, value] of children(control)) visit(child, value);

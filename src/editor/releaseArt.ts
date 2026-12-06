@@ -50,8 +50,9 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
 
 export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const custom = urls[icon];
+  const imported = urls[releaseIdFor(icon) ?? icon];
   return (custom && (!uploadedIds || uploadedIds.has(icon)) ? custom : undefined) ??
-    releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
+    (imported?.startsWith("data:image/png;base64,") ? imported : undefined) ?? releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
 }
 
 export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {

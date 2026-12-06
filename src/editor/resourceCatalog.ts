@@ -23,7 +23,7 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
   const releaseItems = [...(release?.blocks ?? []), ...(release?.items ?? [])].map(id => "minecraft:" + id);
   const eggs = [...(release?.items ?? [])].filter(id => id.endsWith("_spawn_egg")).map(id => "minecraft:" + id.slice(0, -10));
   return [...new Set(kind === "item" ? [...vanillaItemNameIds, ...releaseItems, ...Object.keys(context.itemNames ?? {}), ...Object.keys(icons)]
-    : [...builtIn[kind].map(id => "minecraft:" + id), ...(kind === "dimension" ? [] : generated), ...(kind === "entity" ? eggs : [])])].filter(isResourceId);
+    : [...builtIn[kind].map(id => "minecraft:" + id), ...(kind === "dimension" ? [] : generated), ...(kind === "entity" ? [...eggs, ...Object.keys(context.itemNames ?? {}).filter(key => key.startsWith("entity:")).map(key => key.slice(7))] : [])])].filter(isResourceId);
 }
 
 const artUrls = import.meta.glob<string>("./resource-art/**/*.png", { eager: true, query: "?url", import: "default" });
@@ -39,7 +39,7 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
   const vanilla = id.startsWith("minecraft:") ? id.slice("minecraft:".length) : undefined;
   const egg = id + "_spawn_egg";
   const icon = kind === "item" ? editorArtwork(id, icons, release, uploadedIds) ?? art(VANILLA_ICONS[id]?.replace(/^textures\//, "")) :
-    kind === "entity" ? icons[id] ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
+    kind === "entity" ? (uploadedIds?.has(id) ? icons[id] : icons["entity:" + id]) ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
     representativeIcon(kind, id, release);
   const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;

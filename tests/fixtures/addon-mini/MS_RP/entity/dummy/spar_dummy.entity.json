@@ -1,0 +1,14 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ms:spar_dummy",
+      "textures": {
+        "default": "textures/entity/dummy/spar_dummy"
+      },
+      "spawn_egg": {
+        "texture": "ms_spar_token"
+      }
+    }
+  }
+}

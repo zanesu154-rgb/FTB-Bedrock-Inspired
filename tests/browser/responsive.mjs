@@ -481,7 +481,7 @@ try {
     mainPack.file("test_RP/texts/en_US.lang", "item.demo:token=Trial Token");
     mainPack.file("test_RP/texts/zh_CN.lang", "item.demo:token=试炼令");
     await desktop.getByText("文件", { exact: true }).click();
-    await desktop.getByLabel("导入主包").setInputFiles({
+    await desktop.getByLabel("导入主包", { exact: true }).setInputFiles({
       name: "main.mcaddon", mimeType: "application/zip", buffer: await mainPack.generateAsync({ type: "nodebuffer" }),
     });
     await desktop.getByText("已识别 1 项物品或方块", { exact: true }).waitFor();

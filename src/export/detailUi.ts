@@ -275,7 +275,7 @@ export const vanillaItemNameIds = [...new Set([
 ])];
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
-  const imported = type === "item" || type === "collect" ? itemNames?.[id] : undefined;
+  const imported = type === "kill" ? itemNames?.["entity:" + id] : type === "item" || type === "collect" ? itemNames?.[id] : undefined;
   if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
   const category = type === "collect" || type === "item" ? "item" : type === "kill" ? "entity" :
     type === "reach_biome" ? "biome" : "dimension";

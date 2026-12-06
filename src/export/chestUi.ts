@@ -187,7 +187,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = releaseIdFor(id);
-    return (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
+    return releaseTextures.get(id) || (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin),

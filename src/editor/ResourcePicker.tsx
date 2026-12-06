@@ -1,9 +1,9 @@
 import { artSource, useReleaseArt, type ArtSource } from "./releaseArt";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { isItemIdentifier } from "./mainPack";
+import { importedResourceKey, isItemIdentifier } from "./mainPack";
 import { describeResource, resourceIds, resourceLabels, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Field } from "./forms/Field";
@@ -26,7 +26,7 @@ type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id:
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
   const release = useReleaseArt();
-  const { itemNames, lang, iconUrls, uploadedIconIds, siteLocale: locale } = useEditor();
+  const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
   const [value, setValue] = useState(target.id);
   const [count, setCount] = useState(target.count);
@@ -36,7 +36,16 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     return resourceIds(kind, context, iconUrls, release).map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
   }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, uploadedIconIds]);
   const needle = query.trim().toLowerCase();
-  const results = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
+  const matches = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
+  const groups = new Map<string, typeof matches>();
+  for (const entry of matches) {
+    const group = importedResources[importedResourceKey(entry.id, kind === "entity")]?.packs[0]?.name ?? "";
+    const row = groups.get(group) ?? [];
+    row.push(entry);
+    groups.set(group, row);
+  }
+  const results = [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, locale)).flatMap(([group, entries]) =>
+    entries.map((entry, index) => ({ ...entry, heading: index === 0 && groups.size > 1 ? group || uiText("原版和编辑器资源") : group && index === 0 ? group : undefined })));
   const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls, release, uploadedIconIds);
   const valid = isItemIdentifier;
   const submit = (id: string) => {
@@ -62,11 +71,13 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
       </label>}
     </div>
     <div className={`resource-options resource-${kind}`}>
-      {results.slice(0, limit).map(entry => <button key={entry.id} type="button" title={entry[locale] + "\n" + entry.id}
+      {results.slice(0, limit).map(entry => <Fragment key={entry.id}>
+        {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
+        <button type="button" title={entry[locale] + "\n" + entry.id}
         aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
         <ResourceArt icon={entry.icon} label={entry[locale]} source={artSource(release, entry.icon)} />
         {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
-      </button>)}
+      </button></Fragment>)}
     </div>
     {!results.length && <p>{uiText("没有匹配的资源")}</p>}
     {results.length > limit && <button type="button" className="ghost" onClick={() => setLimit(limit + 72)}>{uiText("显示更多")}</button>}

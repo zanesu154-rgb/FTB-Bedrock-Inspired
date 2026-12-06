@@ -1,0 +1,18 @@
+{
+  "resource_pack_name": "武道系统",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "elixir_chenlusui": {
+      "textures": "textures/items/chenlusui"
+    },
+    "elixir_tieguteng": {
+      "textures": "textures/items/tieguteng"
+    },
+    "elixir_dimaican": {
+      "textures": "textures/items/dimaican"
+    },
+    "ms_spar_token": {
+      "textures": "textures/items/dummy/spar_token"
+    }
+  }
+}

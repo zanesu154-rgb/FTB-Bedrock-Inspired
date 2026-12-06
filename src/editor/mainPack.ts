@@ -1,3 +1,5 @@
+import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
+import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
 import JSZip from "jszip";
 import { isResourceId } from "../schema/quest";
 import { parseLang, type LangPack } from "../schema/lang";
@@ -8,51 +10,220 @@ const locales = ["zh_CN", "en_US"] as const;
 export const isItemIdentifier = isResourceId;
 export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\t|\r|\n/)[0].trim();
 
-export async function readMainPack(...archives: (ArrayBuffer | Uint8Array)[]): Promise<ItemNames> {
-  const definitions = new Map<string, { key?: string; kind: string }>();
-  const language: LangPack = { zh_CN: {}, en_US: {} };
+export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
+export type ImportedResource = {
+  id: string; kind: "item" | "block" | "entity"; names: ItemNames[string];
+  packs: PackReference[]; spawnEgg?: boolean; textures?: string[];
+  icon?: { url: string; path?: string };
+};
+export type ImportedResources = Record<string, ImportedResource>;
+export const MAIN_PACK_CATALOG = "tzgq/main-pack-resources.json";
+export const importedResourceKey = (id: string, entity = false) => entity ? "entity:" + id : id;
+const byteSource = (entry: { async: (kind: "uint8array") => Promise<Uint8Array> }) => () => entry.async("uint8array");
+type SourceFile = () => Promise<Uint8Array>;
+type Archive = ArrayBuffer | Uint8Array;
+type Pack = { files: Map<string, SourceFile>; archive: number; fallback: string };
+const definitionPath = /^(items|blocks|entities)\/.+\.json$/i;
 
-  async function scan(zip: JSZip, nested = false) {
-    for (const entry of Object.values(zip.files)) {
-      if (entry.dir) continue;
-      if (!nested && /\.mcpack$/i.test(entry.name)) {
-        await scan(await JSZip.loadAsync(await entry.async("uint8array")), true);
-        continue;
-      }
-      const locale = locales.find(value => entry.name.endsWith(`texts/${value}.lang`));
-      if (locale) {
-        Object.assign(language[locale], parseLang((await entry.async("string")).replace(/^\uFEFF/, "")));
-        continue;
-      }
-      if (!/(?:^|\/)(items|blocks)\/.+\.json$/i.test(entry.name)) continue;
-      try {
-        const data = JSON.parse((await entry.async("string")).replace(/^\uFEFF/, ""));
-        const kind = data["minecraft:item"] ? "item" : "block";
-        const definition = data[`minecraft:${kind}`];
-        const id = definition?.description?.identifier;
-        if (typeof id !== "string" || !isItemIdentifier(id)) continue;
-        const name = definition.components?.["minecraft:display_name"];
-        const key = typeof name === "string" ? name : name?.value;
-        definitions.set(id, { key: typeof key === "string" ? key : undefined, kind });
-      } catch {
-        // Ignore malformed definitions and non-JSON metadata.
-      }
+async function splitPacks(archives: Archive[], directory: readonly File[] = []): Promise<Pack[]> {
+  const packs: Pack[] = [];
+  function split(entries: Map<string, SourceFile>, archive: number, fallback: string) {
+    const grouped = new Map<string, Map<string, SourceFile>>();
+    const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
+      .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
+    for (const [name, read] of entries) {
+      const marker = /(?:^|\/)(?:items|blocks|entities|entity|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const root = roots.find(path => name.startsWith(path)) ??
+        (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
+      if (root === undefined) continue;
+      const group = grouped.get(root) ?? new Map();
+      group.set(name.slice(root.length), read);
+      grouped.set(root, group);
     }
+    for (const [root, files] of grouped) packs.push({ files, archive, fallback: root.split("/").filter(Boolean).at(-1) || fallback });
   }
 
-  for (const archive of archives) await scan(await JSZip.loadAsync(archive));
-  const entries = [...definitions].map(([id, { key, kind }]) => {
-    const prefix = kind === "block" ? "tile" : "item";
-    const names: ItemNames[string] = {};
-    for (const locale of locales) {
-      const strings = language[locale];
-      const value = (key && strings[key]) || strings[`${prefix}.${id}.name`] || strings[`${prefix}.${id}`] ||
-        (key && !/^(?:item|tile|block)\./.test(key) ? key : undefined);
-      if (value) names[locale] = cleanItemName(value);
+  async function zipPacks(bytes: Archive, archive: number, fallback: string, depth = 0) {
+    const zip = await JSZip.loadAsync(bytes);
+    const flat = new Map<string, SourceFile>();
+    for (const entry of Object.values(zip.files)) {
+      if (entry.dir) continue;
+      if (depth < 2 && /\.(mcpack|mcaddon|zip)$/i.test(entry.name)) {
+        await zipPacks(await entry.async("uint8array"), archive, entry.name.split("/").at(-1)!, depth + 1);
+      } else flat.set(entry.name, byteSource(entry));
     }
-    return [id, names] as const;
-  });
-  return Object.fromEntries(entries);
+    split(flat, archive, fallback);
+  }
+
+  for (const [index, bytes] of archives.entries()) await zipPacks(bytes, index, "Add-on " + (index + 1));
+  if (directory.length) split(new Map(directory.map(file => [file.webkitRelativePath || file.name,
+    async () => new Uint8Array(await file.arrayBuffer())])), archives.length, "Add-on folder");
+  return packs;
+}
+
+export async function readMainPackCatalog(archives: Archive[], directory: readonly File[] = []): Promise<ImportedResources> {
+  const packs = await splitPacks(archives, directory);
+  async function readJson(pack: Pack, path: string) {
+    const bytes = await pack.files.get(path)?.();
+    return bytes ? fields(resourceJson(new TextDecoder().decode(bytes))) : {};
+  }
+  const bundles = await Promise.all(packs.map(async pack => {
+    const manifest = await readJson(pack, "manifest.json");
+    const header = fields(manifest.header);
+    const language: LangPack = { zh_CN: {}, en_US: {} };
+    const declared = await pack.files.get("texts/languages.json")?.();
+    const known = declared ? resourceJson(new TextDecoder().decode(declared)) : [];
+    for (const locale of locales) {
+      const alternatives = Array.isArray(known) ? known.filter((value): value is string => typeof value === "string" &&
+        /^[a-z]{2}_[A-Z]{2}$/.test(value) && value.startsWith(locale.slice(0, 3)) && value !== locale) : [];
+      for (const fileLocale of [...alternatives, locale]) {
+        const bytes = await pack.files.get(`texts/${fileLocale}.lang`)?.();
+        if (bytes) Object.assign(language[locale], parseLang(new TextDecoder().decode(bytes).replace(/^\uFEFF/, "")));
+      }
+    }
+    const name = typeof header.name === "string" ? header.name : pack.fallback;
+    const version = header.version;
+    const reference: PackReference = {
+      name: cleanItemName(language.zh_CN[name] || language.en_US[name] || name),
+      uuid: typeof header.uuid === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(header.uuid) ? header.uuid : undefined,
+      version: Array.isArray(version) && version.length === 3 && version.every(value => Number.isSafeInteger(value) && value >= 0)
+        ? [version[0], version[1], version[2]] : undefined,
+    };
+    const clients = new Map<string, Record<string, unknown>>();
+    for (const path of pack.files.keys()) if (/^entity\/.+\.json$/i.test(path)) {
+      const description = fields(fields((await readJson(pack, path))["minecraft:client_entity"]).description);
+      if (typeof description.identifier === "string") clients.set(description.identifier, description);
+    }
+    return { ...pack, reference, language, clients, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
+      items: await readJson(pack, "textures/item_texture.json"), terrain: await readJson(pack, "textures/terrain_texture.json"),
+      blocks: await readJson(pack, "blocks.json") };
+  }));
+
+  const catalog: ImportedResources = {};
+  for (const behavior of bundles) {
+    // Explicit UUID dependencies win, then resources in the same add-on.
+    const associated = bundles.filter(pack => pack !== behavior && pack.reference.uuid &&
+      behavior.dependencies.some(dependency => dependency.uuid === pack.reference.uuid));
+    const resources = [...new Set([behavior, ...associated, ...bundles.filter(pack => pack.archive === behavior.archive),
+      ...bundles.filter(pack => !pack.reference.uuid || !behavior.reference.uuid)])];
+    const lang = (locale: keyof LangPack, key: string) => resources.map(pack => pack.language[locale][key]).find(Boolean);
+    const texCache = new Map<string, Promise<{ pack: PackReference; path: string; pixels: ReturnType<typeof decodeTexture> } | undefined>>();
+    async function findTexture(path: string | undefined) {
+      if (!path || !/^textures\/[a-z0-9_./-]+$/i.test(path) || path.split("/").some(segment => !segment || segment === ".." || segment === ".")) return;
+      const root = path.replace(/\.(png|tga)$/i, "");
+      if (!texCache.has(path)) texCache.set(path, (async () => {
+        for (const pack of resources) for (const extension of [".png", ".tga"]) {
+          const bytes = await pack.files.get(root + extension)?.();
+          if (!bytes) continue;
+          try { return { path: root, pixels: decodeTexture(bytes), pack: pack.reference }; } catch { /* Unsupported or corrupt image. */ }
+        }
+      })());
+      return texCache.get(path);
+    }
+    const atlas = (type: "items" | "terrain", key: string | undefined, variant = 0) => key?.startsWith("textures/") ? key :
+      key && resources.map(pack => atlasTexture(pack[type], key, variant)).find(Boolean);
+    const itemPath = (...keys: (string | undefined)[]) => keys.map(key => atlas("items", key)).find(Boolean);
+
+    for (const path of behavior.files.keys()) {
+      if (!definitionPath.test(path)) continue;
+      const data = await readJson(behavior, path);
+      const kind = (["item", "block", "entity"] as const).find(key => data[`minecraft:${key}`]);
+      if (!kind) continue;
+      const definition = fields(data[`minecraft:${kind}`]);
+      const description = fields(definition.description);
+      const id = description.identifier;
+      if (typeof id !== "string" || !isItemIdentifier(id)) continue;
+      const components = fields(definition.components);
+      const name = components["minecraft:display_name"];
+      const key = typeof name === "string" ? name : fields(name).value;
+      const category = kind === "block" ? "tile" : kind;
+      const names: ItemNames[string] = {};
+      const short = id.split(":")[1];
+      for (const locale of locales) {
+        const value = (typeof key === "string" && lang(locale, key)) || lang(locale, `${category}.${id}.name`) ||
+          lang(locale, `${category}.${id}`) || (kind === "entity" && lang(locale, `item.spawn_egg.entity.${id}.name`)) ||
+          (typeof key === "string" && !/^(?:item|tile|block|entity)\./.test(key) ? key : undefined);
+        if (value) names[locale] = cleanItemName(value);
+      }
+      const refs = new Map<string, PackReference>();
+      const addPack = (reference: PackReference) => refs.set(reference.uuid || reference.name, reference);
+      addPack(behavior.reference);
+      for (const pack of associated) addPack(pack.reference);
+      const json = resources.map(pack => pack.clients.get(id)).find(Boolean);
+      const egg = fields(json?.spawn_egg);
+      const textures = Object.values(fields(json?.textures)).filter((value): value is string => typeof value === "string");
+      const iconComponent = components["minecraft:icon"];
+      const iconKey = typeof iconComponent === "string" ? iconComponent :
+        fields(fields(iconComponent).textures).default ?? fields(iconComponent).texture;
+      const explicitItem = typeof iconKey === "string" ? iconKey : undefined;
+      let flatPath = itemPath(explicitItem, id, short);
+      if (!flatPath && kind === "item") {
+        flatPath = (await findTexture(`textures/items/${explicitItem ?? short}`))?.path;
+      }
+      let png: Uint8Array | undefined;
+      let sourcePath: string | undefined;
+      if (kind === "block") {
+        const materials = components["minecraft:material_instances"];
+        const faces = blockFaces(materials ? Object.fromEntries(Object.entries(fields(materials)).map(([face, value]) =>
+          [face, fields(value).texture])) : resources.map(pack => fields(pack.blocks[id] ?? pack.blocks[short]).textures).find(Boolean));
+        const sides = await Promise.all([faces.top, faces.left, faces.right].map(face => findTexture(atlas("terrain", face))));
+        const geometry = components["minecraft:geometry"];
+        const model = typeof geometry === "string" ? geometry : fields(geometry).identifier;
+        if ((!geometry || model === "minecraft:geometry.full_block") && !isPartialBlock(short) && sides.every(Boolean)) {
+          const [top, left, right] = sides;
+          png = cubeIcon(top!.pixels, left!.pixels, right!.pixels);
+          for (const side of sides) addPack(side!.pack);
+        } else flatPath ??= sides[1]?.path ?? sides[2]?.path ?? sides[0]?.path;
+      }
+      if (kind === "entity") {
+        flatPath = typeof egg.texture === "string" ? atlas("items", egg.texture, Number(egg.texture_index ?? 0)) : itemPath(`${short}_spawn_egg`, `spawn_egg_${short}`);
+      }
+      if (!png) {
+        const flat = await findTexture(flatPath);
+        if (flat) {
+          png = flatIcon(flat.pixels);
+          sourcePath = flat.path;
+          addPack(flat.pack);
+        } else if (kind === "entity" && typeof egg.base_color === "string" && typeof egg.overlay_color === "string" &&
+            /^#[a-f0-9]{6}$/i.test(egg.base_color) && /^#[a-f0-9]{6}$/i.test(egg.overlay_color)) {
+          png = colorEgg(egg.base_color, egg.overlay_color);
+          const clientPack = resources.find(pack => pack.clients.has(id));
+          if (clientPack) addPack(clientPack.reference);
+        }
+      }
+      catalog[importedResourceKey(id, kind === "entity")] = {
+        id, kind, names, packs: [...refs.values()],
+        ...(kind === "entity" ? { textures, spawnEgg: description.is_spawnable === true || Object.keys(egg).length > 0 } : {}),
+        ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),
+      };
+    }
+  }
+  return catalog;
+}
+
+function pngDataUrl(png: Uint8Array) {
+  let binary = "";
+  for (const byte of png) binary += String.fromCharCode(byte);
+  return "data:image/png;base64," + btoa(binary);
+}
+
+export async function readMainPack(...archives: Archive[]): Promise<ItemNames> {
+  return importedNames(await readMainPackCatalog(archives));
+}
+
+export function importedNames(resources: ImportedResources): ItemNames {
+  return Object.fromEntries(Object.entries(resources).map(([key, entry]) => [key, entry.names]));
+}
+
+export async function readStoredResources(blob?: Blob): Promise<ImportedResources> {
+  if (!blob) return {};
+  try {
+    const values = fields(JSON.parse(await blob.text()));
+    return Object.fromEntries(Object.entries(values).filter((entry): entry is [string, ImportedResource] =>
+      typeof fields(entry[1]).id === "string" && Array.isArray(fields(entry[1]).packs)));
+  } catch {
+    return {};
+  }
 }
 
 export async function readStoredItemNames(blob?: Blob): Promise<ItemNames> {
