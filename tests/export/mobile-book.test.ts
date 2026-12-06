@@ -1,3 +1,4 @@
+import { controlRect } from "../../src/editor/uiLayout";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { PHONE_GUI, projectBook } from "../../src/editor/canvasFit";
@@ -30,20 +31,45 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(width).toBeLessThanOrEqual(PHONE_GUI.width);
   expect(height).toBeLessThanOrEqual(PHONE_GUI.height);
   const controls = Object.assign({}, ...book.controls);
-  expect(controls.graph.size).toEqual([360, 170]);
-  expect(controls.footer.size[1]).toBe(18);
+  expect(controls.graph.size).toEqual([354, 164]);
+  const pageControls = Object.assign({}, ...root.controls);
+  const chrome = pageControls[`scroll_chrome_${built.pages[0].layoutId}`];
+  const shield = pageControls[`scroll_shield_${built.pages[0].layoutId}`];
+  expect(Object.assign({}, ...chrome.controls).footer.size[1]).toBe(18);
+  expect(book.layer).toBeLessThan(shield.layer);
+  expect(shield.layer).toBeLessThan(chrome.layer);
+  expect(shield.layer).toBeLessThan(pageControls.btb_drawer_chrome.layer);
+  const screen = { x: 0, y: 0, ...PHONE_GUI };
+  const viewport = controlRect(controlRect(screen, book), controls.graph);
+  const { x, y, width: vw, height: vh } = viewport;
+  expect(shield.controls.flatMap((group: Record<string, object>) => Object.values(group)).map((part: Parameters<typeof controlRect>[1]) => controlRect(screen, part))).toEqual([
+    { x: 0, y: 0, width: screen.width, height: y },
+    { x: 0, y: y + vh, width: screen.width, height: screen.height - y - vh },
+    { x: 0, y, width: x, height: vh },
+    { x: x + vw, y, width: screen.width - x - vw, height: vh },
+  ]);
+  for (const group of shield.controls) {
+    const part = Object.assign({}, ...Object.values(group));
+    expect(part.consume_event).toBe(true);
+    expect(part.collection_index).toBeUndefined();
+  }
   const port = Object.assign({}, ...controls.graph.controls).graph_port;
   const scroll = port.controls[0]["scroll@common.scrolling_panel"];
   expect(port.clips_children).toBe(true);
   expect(scroll.$scroll_box_visible_touch).toBe(true);
   const content = chest[scroll.$scrolling_content.replace("chest.", "")];
-  expect(content).toMatchObject({ size: [360, "100%c"], collection_name: "container_items" });
+  expect(content).toMatchObject({ size: [354, "100%c"], collection_name: "container_items" });
   expect(content.controls[0].page_layer.size).toEqual([page.width, 230]);
   expect(content.controls[0].page_layer.collection_name).toBe("container_items");
   const layer = Object.assign({}, ...content.controls[0].page_layer.controls);
   for (const action of built.pages[0].placed.filter(entry => entry.kind === "quest")) {
     const children = Object.assign({}, ...layer[`action_${action.index}`].controls);
     expect(children.press.collection_index).toBe(action.index + 1);
+    const guard = children.press.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#enabled");
+    expect(children.input_state.collection_index).toBe(0);
+    expect(guard).toMatchObject({ source_control_name: "input_state", resolve_sibling_scope: true });
+    expect(guard.source_property_name).toContain("'|overlay|'");
+    expect(guard.source_property_name).toContain("'|detail:'");
     expect(children.frame.collection_index).toBe(action.index + 1);
   }
   expect(built.pages[0].edges.length).toBeGreaterThan(0);
@@ -69,17 +95,17 @@ it("tightens wide phone exports to content without rewriting the authored page",
   expect(validate(config, contextForPhone).filter(entry => entry.code === "layout.phoneWidth")).toEqual([]);
   const { built, files } = await buildPackFiles(input);
   expect(page.width).toBe(512);
-  expect(built.pages.find(entry => entry.pageId === page.id)?.width).toBe(360);
+  expect(built.pages.find(entry => entry.pageId === page.id)?.width).toBe(354);
   const chest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const entry = built.pages.find(item => item.pageId === page.id)!;
   const controls = Object.assign({}, ...chest.tzgq_quest_book.controls[0].tzgq_data.controls);
   const graph = Object.assign({}, ...controls[`tzgq_page_${entry.layoutId}`].controls).graph;
-  expect(Object.assign({}, ...graph.controls).page_layer).toMatchObject({ size: [360, page.height], offset: [0, 25] });
+  expect(Object.assign({}, ...graph.controls).page_layer).toMatchObject({ size: [354, page.height], offset: [0, 22] });
   const last = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
   last.x = 363;
   const issues = validate(config, contextForPhone).filter(entry => entry.code === "layout.phoneWidth");
   expect(issues).toHaveLength(1);
   expect(issues[0]).toMatchObject({ severity: "error", loc: { chapterId: chapter.id, pageId: page.id, field: "width" } });
-  expect(issues[0].message).toContain("右边界超出手机画布宽度 20 GUI 单位");
-  await expect(buildPackFiles(input)).rejects.toThrow("超出手机画布宽度 20 GUI 单位");
+  expect(issues[0].message).toContain("右边界超出手机画布宽度 26 GUI 单位");
+  await expect(buildPackFiles(input)).rejects.toThrow("超出手机画布宽度 26 GUI 单位");
 });

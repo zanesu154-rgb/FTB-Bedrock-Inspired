@@ -6,7 +6,7 @@ import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
-import { pageInset, projectBook } from "./canvasFit";
+import { canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
@@ -168,7 +168,7 @@ export function GraphCanvas() {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page]);
 
-  const book = projectBook(config.campaigns, bookTarget);
+  const book = canvasViewport(projectBook(config.campaigns, bookTarget), skinId);
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   const bounds = canvasContentBounds(authored, quests);
@@ -384,6 +384,9 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
+      {bookTarget.kind === "phone" && <div className="phone-width-sticky" style={{ width: `${editingWidth / book.width * 100}%` }}>
+        <span style={{ left: `${(phoneLimit - left) / editingWidth * 100}%` }}>{uiText("手机可视宽度 {width}").replace("{width}", String(book.width))}</span>
+      </div>}
       <svg width={`${editingWidth / book.width * 100}%`} height={`${editingHeight / book.height * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
@@ -525,12 +528,8 @@ export function GraphCanvas() {
             </pattern></defs>
             <rect x={phoneLimit} y={top} width={Math.max(0, left + editingWidth - phoneLimit)}
               height={editingHeight} fill="url(#phone-overflow-hatch)" />
-            <line x1={phoneLimit} x2={phoneLimit} y1={-inset.y} y2={top + editingHeight}
+            <line x1={phoneLimit} x2={phoneLimit} y1={top} y2={top + editingHeight}
               stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" />
-            <rect x={phoneLimit - 111} y={-inset.y + 2} width={109} height={13} rx={2} fill="#271e10" />
-            <text x={phoneLimit - 5} y={-inset.y + 11} textAnchor="end" fill="#fbbf24" fontSize={8}>
-              {uiText("手机可视宽度 360")}
-            </text>
           </g>}
         </g>
       </svg>

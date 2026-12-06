@@ -18,7 +18,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, pageInset, projectBook } from "./canvasFit";
+import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -221,6 +221,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
   const book = projectBook(config.campaigns, bookTarget);
+  const canvas = canvasViewport(book, skinId);
   const liveShell = editing || !artifact;
   const editPage = liveShell && campaign && chapter && authored ? {
     ...pagePlacement(campaign.chapters, chapter, authored, []),
@@ -387,12 +388,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
         quest.chapterId === chapter.id && quest.pageId === page.pageId));
-      const offset = pageInset(book, page);
+      const offset = pageInset(canvas, page);
       const contentBounds = {
         left: authoredBounds.left + offset.x, top: authoredBounds.top + offset.y,
         right: authoredBounds.right + offset.x, bottom: authoredBounds.bottom + offset.y,
       };
-      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - book.width) : 0;
+      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - canvas.width) : 0;
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
@@ -413,9 +414,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
               phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
-                quest.x + frameSize(quest) / 2 + pageInset(book, authored ?? page).x - book.width,
+                quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
               )])),
-              contentBounds, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+              contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -522,6 +523,7 @@ type Scene = {
   modalStart: number;
   phone: boolean;
   phoneTarget: boolean;
+  visibleWidth: number;
   phoneOverflowNodes: Map<string, number>;
   contentBounds: ReturnType<typeof canvasContentBounds>;
   drawerOpen: boolean;
@@ -555,10 +557,11 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   })());
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
-  if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen)) return null;
-  if (name === "drawer_input_blocker") {
+  if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
+  if (name === "drawer_input_blocker" || /^scroll_shield_(top|bottom|left|right)$/.test(name)) {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={style} tabIndex={-1} aria-label={uiText("章节抽屉背景")}
+      style={style} tabIndex={-1} aria-label={name === "drawer_input_blocker" ? uiText("章节抽屉背景") : undefined}
+      aria-hidden={name !== "drawer_input_blocker" || undefined}
       disabled={scene.detailOpen || scene.modalOpen} onContextMenu={event => event.preventDefault()} />;
   }
   if (control.type === "toggle") {
@@ -668,14 +671,18 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label}</div>}
+    {canScroll && phoneOverflow && <div className="phone-width-sticky">
+      <span style={{ left: rect.width }}>{uiText("手机可视宽度 {width}").replace("{width}", String(scene.visibleWidth))}</span>
+    </div>}
     {canScroll ? <div className="preview-scroll-extent" style={{ position: "relative", width: contentWidth, height: contentHeight, pointerEvents: "none" }}>
       <div style={{ position: "absolute", left: shiftX, top: shiftY, width: rect.width, height: rect.height }}>
         {drawChildren(control, rect, scene, slot)}
       </div>
+      {phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{
+        position: "absolute", left: rect.width, top: 0, height: contentHeight,
+        width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24", zIndex: 5, pointerEvents: "none",
+      }} />}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
-    {previewGraph && phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{ position: "absolute", left: rect.width,
-      top: 0, height: rect.height, width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24",
-      zIndex: 5, pointerEvents: "none" }}><span>{uiText("手机可视宽度 360")}</span></div>}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;

@@ -1,3 +1,5 @@
+import { BTB_TEXTURES } from "../skin/btb";
+import type { SkinId } from "../skin/frames";
 export const SCREEN_PRESETS = [
   { width: 1920, height: 1080 }, { width: 2400, height: 1080 }, { width: 1280, height: 720 },
 ] as const;
@@ -54,6 +56,14 @@ export function canvasOverflows(page: { width: number; height: number }, chapter
     };
     return fit.width > width / scale || fit.height > height / scale ? [{ width, height, scale, canvas }] : [];
   }));
+}
+
+// The legacy graph uses the generated shade; BTB draws its own nine-sliced panel.
+export const LEGACY_CANVAS_SLICE = { nineslice_size: 1, base_size: [3, 3] };
+
+export function canvasViewport<T extends { width: number; height: number }>(canvas: T, skin: SkinId) {
+  const border = skin === "btb" ? BTB_TEXTURES.panel_bg : LEGACY_CANVAS_SLICE.nineslice_size;
+  return { ...canvas, width: Math.max(1, canvas.width - 2 * border), height: Math.max(1, canvas.height - 2 * border), border };
 }
 
 export function pageInset(canvas: { width: number; height: number; target?: BookTarget }, page: { width: number; height: number }) {

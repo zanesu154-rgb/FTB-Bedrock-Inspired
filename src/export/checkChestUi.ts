@@ -38,7 +38,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !name.startsWith("drawer_page_")) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -116,6 +116,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       for (const [child, value] of children(control)) visit(child, value, expectedSlot);
     }
     if (root) visit(name, root);
+    const scrollChrome = controls.get(`scroll_chrome_${id}`);
+    if (scrollChrome) visit(`scroll_chrome_${id}`, scrollChrome);
     if (drawer.size) {
       const drawerPage = drawer.get(`drawer_page_${id}`);
       if (drawerPage?.collection_index !== 0 ||

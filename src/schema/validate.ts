@@ -2,7 +2,7 @@ import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
-import { projectBook, pageInset, canvasOverflows, type BookTarget } from "../editor/canvasFit";
+import { projectBook, canvasViewport, pageInset, canvasOverflows, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
@@ -66,6 +66,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   }
 
   const book = projectBook(config.campaigns, ctx.bookTarget);
+  const canvas = canvasViewport(book, ctx.skin.id);
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
   if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
@@ -226,8 +227,8 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         if (book.target.kind !== "desktop") {
           const bounds = pageContentBounds(onPage, edges, ctx.edgeWidth ?? STROKE);
           if (bounds) {
-            const inset = pageInset(book, page);
-            const excess = bounds.right + inset.x - book.width;
+            const inset = pageInset(canvas, page);
+            const excess = bounds.right + inset.x - canvas.width;
             if (book.target.kind === "phone" && excess > 0) {
               push({ severity: "error", code: "layout.phoneWidth",
                 message: `页面 ${chapter.id}/${page.id} 的内容宽度为 ${bounds.right - bounds.left} GUI 单位，右边界超出手机画布宽度 ${excess} GUI 单位`,
@@ -237,7 +238,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
             const outside = [["左", -bounds.left - inset.x], ["上", -bounds.top - inset.y]] as const;
             const labels = outside.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
             if (labels.length) push({ severity: "warning", code: "layout.target",
-              message: `页面 ${chapter.id}/${page.id} 的内容超出 ${book.width}×${book.height} 目标画布（${labels.join("、")} GUI 单位）`,
+              message: `页面 ${chapter.id}/${page.id} 的内容超出 ${canvas.width}×${canvas.height} 目标画布（${labels.join("、")} GUI 单位）`,
               loc: ploc,
             });
           }

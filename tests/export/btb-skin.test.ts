@@ -48,18 +48,24 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   }
   const graph = find("graph");
   const footer = find("footer");
-  expect(graph.controls![0].canvas_shade.texture).toBe(btbTexture("panel_bg"));
+  const shade = find("canvas_shade");
+  expect(shade.texture).toBe(btbTexture("panel_bg"));
   expect(find("shell").texture).toBe(btbTexture("panel_bg"));
   const drawer = drawerControl("btb_drawer");
   const rail = drawerControl("btb_drawer_rail");
-  const height = Number(graph.size![1]);
+  const height = Number(shade.size![1]);
   expect(rail.size).toEqual([12, height]);
   expect(rail.texture).toBe(btbTexture("drawer_bg"));
-  expect(graph.offset).toEqual([Number(rail.offset![0]) + 12, rail.offset![1]]);
-  expect(footer.offset).toEqual([7, Number(graph.offset![1]) + height]);
-  expect(footer.size![0]).toBe(Number(graph.size![0]) + 12);
+  expect(graph.offset).toEqual([Number(rail.offset![0]) + 15, Number(rail.offset![1]) + 3]);
+  expect(graph.size).toEqual([Number(shade.size![0]) - 6, height - 6]);
+  expect(footer.offset).toEqual([7, Number(shade.offset![1]) + height]);
+  expect(footer.size![0]).toBe(Number(shade.size![0]) + 12);
   expect(footer.controls!.map(group => Object.values(group)[0].size![0])).toEqual(Array(4).fill("25%"));
-  expect(drawer.offset).toEqual(graph.offset);
+  expect(drawer.offset).toEqual(rail.offset);
+  expect(rail.bindings).toContainEqual(expect.objectContaining({
+    source_control_name: "btb_drawer_toggle",
+    source_property_name: "(not #toggle_state)", target_property_name: "#visible",
+  }));
   expect(drawer.size![1]).toBe(height);
   const blocker = drawer.controls!.find(group => group.drawer_input_blocker)!.drawer_input_blocker;
   const drawerBackground = drawer.controls!.find(group => group.drawer_background)!.drawer_background;
@@ -73,7 +79,7 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
     expect.objectContaining({ from_button_id: "button.menu_select", consume_event: true }),
     expect.objectContaining({ from_button_id: "button.menu_ok", consume_event: true }),
   ]);
-  expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(7);
+  expect(Number(Object.values(page)[0].size![0]) - Number(graph.offset![0]) - Number(graph.size![0])).toBe(10);
   expect(toggle.size).toEqual([8, 16]);
   const handle = drawerControl("btb_drawer_toggle_close");
   expect(handle).toMatchObject({ toggle_name: toggle.toggle_name, radio_toggle_group: true,

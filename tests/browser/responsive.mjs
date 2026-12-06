@@ -154,7 +154,7 @@ try {
     const assertPageRatio = (w, h) => desktop.waitForFunction(({ w, h }) => {
       const layer = document.querySelector("[data-ui-control=page_layer]");
       if (layer?.offsetWidth !== w || layer?.offsetHeight !== h) return false;
-      const page = layer.parentElement.querySelector(".quest-page-boundary").getBoundingClientRect();
+      const page = layer.closest(".tzgq-canvas").querySelector(".quest-page-boundary").getBoundingClientRect();
       const bounds = layer.getBoundingClientRect();
       return Math.abs(page.height - page.width * h / w) <= 1 &&
         Math.abs(bounds.width - page.width) <= 1 && Math.abs(bounds.height - page.height) <= 1;
@@ -262,14 +262,18 @@ try {
     assert.equal(await shell.getAttribute("data-package-scale"), "3");
     const assertCanvasFillsBook = async (pageWidth, pageHeight) => {
       const canvas = shell.locator(".tzgq-canvas");
-      assert.deepEqual(await shell.locator("[data-ui-control=canvas_shade]").boundingBox(), await canvas.boundingBox());
+      assert.deepEqual(await canvas.evaluate(element => {
+        const shade = element.parentElement.querySelector("[data-ui-control=canvas_shade]");
+        return [element.offsetLeft - shade.offsetLeft, element.offsetTop - shade.offsetTop,
+          shade.offsetWidth - element.offsetWidth, shade.offsetHeight - element.offsetHeight];
+      }), [1, 1, 2, 2]);
       const page = shell.locator("[data-ui-control=page_layer]");
       assert.deepEqual(await page.evaluate(element => [element.offsetWidth, element.offsetHeight]), [pageWidth, pageHeight]);
-      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [512, 280]);
+      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [510, 278]);
       assert.deepEqual(await canvas.evaluate(element => {
         const footer = element.parentElement.querySelector("[data-ui-control=footer]");
         return [footer.offsetLeft - element.offsetLeft, footer.offsetTop - element.offsetTop - element.offsetHeight];
-      }), [0, 0]);
+      }), [-1, 1]);
     };
     await assertCanvasFillsBook(512, 200);
     await desktop.getByRole("button", { name: "route", exact: true }).click();
@@ -426,13 +430,13 @@ try {
     const addAt = await logical(380, 135);
     await desktop.mouse.dblclick(addAt.x, addAt.y);
     assert.equal(await graph.locator("[data-quest]").count(), 2);
-    const origin = await logical(240, 135);
+    const origin = await logical(239, 134);
     const destination = await logical(223, 135);
     await desktop.mouse.move(origin.x, origin.y);
     await desktop.mouse.down();
     await desktop.mouse.move(destination.x, destination.y, { steps: 5 });
     await desktop.mouse.up();
-    assert.match(await first.getAttribute("transform"), /translate\(206 118\)/);
+    assert.match(await first.getAttribute("transform"), /translate\(207 118\)/);
     const handleBounds = await first.locator("[data-port]").boundingBox();
     await desktop.mouse.move(handleBounds.x + handleBounds.width / 2, handleBounds.y + handleBounds.height / 2);
     await desktop.mouse.down();
@@ -465,7 +469,7 @@ try {
     assert.equal(await graph.locator("[data-quest]").count(), 4);
     const after = await readyNode.boundingBox();
     assert(Math.abs(original.x - after.x) < 1 && Math.abs(original.y - after.y) < 1);
-    assert.equal(await desktop.locator("[data-ui-control=page_layer]").evaluate(layer => layer.offsetWidth), 512);
+    assert.equal(await desktop.locator("[data-ui-control=page_layer]").evaluate(layer => layer.offsetWidth), 510);
     const mainPack = new JSZip();
     mainPack.file("test_BP/items/token.json", JSON.stringify({ "minecraft:item": {
       description: { identifier: "demo:token" },
