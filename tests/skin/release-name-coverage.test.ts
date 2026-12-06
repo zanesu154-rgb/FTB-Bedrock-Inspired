@@ -1,3 +1,5 @@
+import official from "../../src/editor/officialCatalog.generated.json";
+import type { OfficialCatalog } from "../../src/editor/officialCatalog";
 import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
 import { readFileSync } from "node:fs";
@@ -16,9 +18,14 @@ const knownMissing = new Set([
 ]);
 
 it("has bilingual names for Release blocks and items outside the documented allowlist", () => {
-  const index: typeof releaseIndex = process.env.TZGQ_RELEASE_INDEX
+  const index: typeof releaseIndex & { sources?: Record<string, string>; catalog?: OfficialCatalog } = process.env.TZGQ_RELEASE_INDEX
     ? JSON.parse(readFileSync(process.env.TZGQ_RELEASE_INDEX, "utf8")) : releaseIndex;
-  const ids = [...new Set([...index.blocks, ...index.items])];
+  const ids = [...new Set([...index.blocks, ...index.items])].filter(id =>
+    [index.sources?.[`items/${id}`], index.sources?.[`blocks/${id}`]].some(source => source === "release") || !index.sources);
+  for (const [path, source] of Object.entries(index.sources ?? {})) {
+    if (path.startsWith("entities/") || source === "release") continue;
+    expect((index.catalog ?? official as OfficialCatalog).items[`minecraft:${path.split("/")[1]}`], path).toBeDefined();
+  }
   const missing = ids.filter(id => {
     const name = GENERATED_VANILLA_NAMES[`item/minecraft:${id}`];
     return !name?.en_US.trim() || !name.zh_CN.trim();

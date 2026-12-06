@@ -31,6 +31,7 @@ export type ProjectRow = {
   edgeWidth?: EdgeWidth;
   bookTarget?: BookTarget;
   appearancePresets?: AppearancePreset[];
+  entityVisibility?: Record<string, boolean>;
   createdAt: number;
   updatedAt: number;
 };

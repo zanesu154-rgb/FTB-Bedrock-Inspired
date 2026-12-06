@@ -1,5 +1,6 @@
+import { isTechnicalEntity } from "../../src/editor/officialCatalog";
 import { expect, it } from "vitest";
-import { describeResource, resourceIds, withResource } from "../../src/editor/resourceCatalog";
+import { describeResource, resourceIds, technicalResource, withResource } from "../../src/editor/resourceCatalog";
 
 it("resolves bilingual names and offers the three vanilla dimensions", () => {
   const context = { locale: "zh_CN" as const, itemNames: { "sample:gem": { zh_CN: "宝石", en_US: "Gem" } } };
@@ -28,4 +29,38 @@ it("uses the canonical entity portrait before its spawn egg", () => {
   const context = { locale: "zh_CN" as const };
   const release = { blocks: new Set<string>(), items: new Set(["zombie_spawn_egg"]), entities: new Set(["zombie_adult"]) };
   expect(describeResource("entity", "minecraft:zombie", context, {}, release).icon).toMatch(/entities\/zombie_adult.png$/);
+});
+
+
+it("uses the official identifiers, keeps entity and item catalogs separate, and allows technical visibility overrides", () => {
+  const context = { locale: "zh_CN" as const };
+  const items = resourceIds("item", context, {});
+  expect(items).toContain("minecraft:acacia_planks");
+  expect(items).not.toContain("minecraft:axolotl_color_blue");
+  expect(items).not.toContain("minecraft:zombie");
+  const entities = resourceIds("entity", context, {});
+  expect(entities).not.toContain("minecraft:oak_planks");
+  expect(new Set(entities).size).toBe(entities.length);
+  expect(technicalResource("entity", "minecraft:area_effect_cloud", {}, {})).toBe(true);
+  expect(technicalResource("entity", "minecraft:zombie", {}, {})).toBe(false);
+  expect(technicalResource("entity", "minecraft:zombie", {}, { "minecraft:zombie": false })).toBe(true);
+  expect(technicalResource("item", "minecraft:lit_furnace", {}, {})).toBe(true);
+  expect(describeResource("item", "minecraft:acacia_planks", context, {})).toMatchObject({ en_US: "Acacia Planks" });
+});
+
+it("preserves Release art when a fallback claims the same identifier", () => {
+  const release = { blocks: new Set(["oak_planks"]), items: new Set(["oak_planks"] as const),
+    sources: { "blocks/oak_planks": "official-render", "items/oak_planks": "release" } as const };
+  expect(describeResource("item", "minecraft:oak_planks", { locale: "en_US" }, {}, release).icon)
+    .toMatch(/editor-art\/items\/oak_planks.png$/);
+});
+
+it("recognizes technical entity signals independently", () => {
+  const health = { "minecraft:health": { value: 12 } };
+  expect(isTechnicalEntity("sample:mob", true, false, [health])).toBe(false);
+  expect(isTechnicalEntity("sample:mob", true, true, [{}])).toBe(true);
+  expect(isTechnicalEntity("sample:mob", false, false, [health])).toBe(true);
+  expect(isTechnicalEntity("sample:mob", true, true, [{ "minecraft:projectile": {} }, health])).toBe(true);
+  expect(isTechnicalEntity("sample:mob", true, true, [{ ...health, "minecraft:collision_box": { width: 0 } }])).toBe(true);
+  expect(isTechnicalEntity("sample:mob_hitbox", true, true, [health])).toBe(true);
 });

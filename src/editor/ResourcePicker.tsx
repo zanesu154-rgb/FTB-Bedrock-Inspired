@@ -4,7 +4,7 @@ import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { importedResourceKey, isItemIdentifier } from "./mainPack";
-import { describeResource, resourceIds, resourceLabels, type ResourceTarget } from "./resourceCatalog";
+import { describeResource, resourceIds, resourceLabels, technicalResource, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Field } from "./forms/Field";
 
@@ -26,26 +26,34 @@ type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id:
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
   const release = useReleaseArt();
-  const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, siteLocale: locale } = useEditor();
+  const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
   const [value, setValue] = useState(target.id);
   const [count, setCount] = useState(target.count);
   const [limit, setLimit] = useState(72);
+  const [technicalItems, setTechnicalItems] = useState(false);
+  const [technicalEntitiesOpen, setTechnicalEntitiesOpen] = useState(false);
   const options = useMemo(() => {
     const context = { locale, lang, itemNames };
     return resourceIds(kind, context, iconUrls, release).map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
   }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, uploadedIconIds]);
   const needle = query.trim().toLowerCase();
   const matches = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
-  const groups = new Map<string, typeof matches>();
-  for (const entry of matches) {
-    const group = importedResources[importedResourceKey(entry.id, kind === "entity")]?.packs[0]?.name ?? "";
-    const row = groups.get(group) ?? [];
-    row.push(entry);
-    groups.set(group, row);
+  const isTechnical = (id: string) => technicalResource(kind, id, importedResources, entityVisibility, release);
+  function groupEntries(entries: typeof matches) {
+    const groups = new Map<string, typeof matches>();
+    for (const entry of entries) {
+      const group = importedResources[importedResourceKey(entry.id, kind === "entity")]?.packs[0]?.name ?? "";
+      const row = groups.get(group) ?? [];
+      row.push(entry);
+      groups.set(group, row);
+    }
+    return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, locale)).flatMap(([group, rows]) =>
+      rows.map((entry, index) => ({ ...entry, heading: index === 0 ? group || (groups.size > 1 ? uiText("原版和编辑器资源") : "") : "" })));
   }
-  const results = [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, locale)).flatMap(([group, entries]) =>
-    entries.map((entry, index) => ({ ...entry, heading: index === 0 && groups.size > 1 ? group || uiText("原版和编辑器资源") : group && index === 0 ? group : undefined })));
+  const results = groupEntries(matches.filter(entry => !isTechnical(entry.id) || kind === "item" && technicalItems));
+  const technical = kind === "entity" ? groupEntries(matches.filter(entry => isTechnical(entry.id))) : [];
+  const searchable = technicalEntitiesOpen ? [...results, ...technical] : results;
   const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls, release, uploadedIconIds);
   const valid = isItemIdentifier;
   const submit = (id: string) => {
@@ -53,6 +61,19 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     onCommit(id, count);
     onClose();
   };
+  function renderEntries(entries: ReturnType<typeof groupEntries>) {
+    return <div className={`resource-options resource-${kind}`}>
+      {entries.slice(0, limit).map(entry => <Fragment key={entry.id}>
+        {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
+        <button type="button" title={entry[locale] + "\n" + entry.id}
+          aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
+          <ResourceArt icon={entry.icon} label={entry[locale]} source={artSource(release, entry.icon)} />
+          {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
+        </button>
+      </Fragment>)}
+    </div>;
+  }
+
   return <Modal title={uiText("选择资源") + " · " + uiText(resourceLabels[kind])}
     onClose={onClose} onSubmit={() => submit(value)} footer={<button className="primary" disabled={!valid(value)}>{uiText("确认")}</button>}>
     <label className="field">{uiText("搜索中文名、英文名或 ID")}
@@ -61,7 +82,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
           if (event.key !== "Enter" || !needle) return;
           event.preventDefault();
           if (isItemIdentifier(query.trim())) submit(query.trim());
-          else if (results.length === 1) submit(results[0].id);
+          else if (searchable.length === 1) submit(searchable[0].id);
         }} />
     </label>
     <div className="resource-selected">
@@ -70,17 +91,25 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         <input type="number" min={1} step={1} required value={count || ""} onChange={event => setCount(Number(event.target.value))} />
       </label>}
     </div>
-    <div className={`resource-options resource-${kind}`}>
-      {results.slice(0, limit).map(entry => <Fragment key={entry.id}>
-        {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
-        <button type="button" title={entry[locale] + "\n" + entry.id}
-        aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
-        <ResourceArt icon={entry.icon} label={entry[locale]} source={artSource(release, entry.icon)} />
-        {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
-      </button></Fragment>)}
-    </div>
-    {!results.length && <p>{uiText("没有匹配的资源")}</p>}
-    {results.length > limit && <button type="button" className="ghost" onClick={() => setLimit(limit + 72)}>{uiText("显示更多")}</button>}
+    {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}
+      onChange={event => setTechnicalItems(event.target.checked)} />{uiText("显示技术项")}</label>}
+    {kind === "entity" && options.some(entry => entry.id === value) && <label className="field">
+      {uiText("实体在选择器中的显示")}
+      <select value={entityVisibility[value] === undefined ? "auto" : entityVisibility[value] ? "shown" : "hidden"}
+        onChange={event => setEntityVisibility(value, event.target.value === "auto" ? undefined : event.target.value === "shown")}>
+        <option value="auto">{uiText("自动")}</option>
+        <option value="shown">{uiText("显示")}</option>
+        <option value="hidden">{uiText("隐藏")}</option>
+      </select>
+    </label>}
+    {renderEntries(results)}
+    {technical.length > 0 && <details onToggle={event => setTechnicalEntitiesOpen(event.currentTarget.open)}>
+      <summary>{uiText("技术实体")} ({technical.length})</summary>
+      {technicalEntitiesOpen && renderEntries(technical)}
+    </details>}
+    {!results.length && !technical.length && <p>{uiText("没有匹配的资源")}</p>}
+    {Math.max(results.length, technicalEntitiesOpen ? technical.length : 0) > limit &&
+      <button type="button" className="ghost" onClick={() => setLimit(limit + 72)}>{uiText("显示更多")}</button>}
   </Modal>;
 }
 
