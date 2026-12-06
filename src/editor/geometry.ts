@@ -105,15 +105,31 @@ export function boxesOverlap(
   return al < br && bl < ar && at < bb && bt < ab;
 }
 
+export function pageContentBounds(nodes: readonly (Point & { frameSize?: number })[],
+  edges: readonly { route?: string; waypoints?: readonly Point[] }[] = [], stroke = 0) {
+  let bounds: { left: number; top: number; right: number; bottom: number } | undefined;
+  function include(point: Point, half: number) {
+    const box = { left: point.x - half, top: point.y - half, right: point.x + half, bottom: point.y + half };
+    bounds = bounds ? {
+      left: Math.min(bounds.left, box.left), top: Math.min(bounds.top, box.top),
+      right: Math.max(bounds.right, box.right), bottom: Math.max(bounds.bottom, box.bottom),
+    } : box;
+  }
+  for (const node of nodes) include(node, frameSize(node) / 2);
+  for (const edge of edges) {
+    if (edge.route && edge.route !== "manual") continue;
+    for (const waypoint of edge.waypoints ?? []) include(waypoint, stroke / 2);
+  }
+  return bounds;
+}
+
 export function canvasContentBounds(page: { width: number; height: number },
   nodes: readonly (Point & { frameSize?: number })[], margin = 24) {
-  const bounds = { left: 0, top: 0, right: page.width, bottom: page.height };
-  for (const node of nodes) {
-    const half = frameSize(node) / 2;
-    bounds.left = Math.min(bounds.left, node.x - half);
-    bounds.top = Math.min(bounds.top, node.y - half);
-    bounds.right = Math.max(bounds.right, node.x + half);
-    bounds.bottom = Math.max(bounds.bottom, node.y + half);
-  }
-  return { left: bounds.left - margin, top: bounds.top - margin, right: bounds.right + margin, bottom: bounds.bottom + margin };
+  const bounds = pageContentBounds(nodes);
+  return {
+    left: Math.min(0, bounds?.left ?? 0) - margin,
+    top: Math.min(0, bounds?.top ?? 0) - margin,
+    right: Math.max(page.width, bounds?.right ?? 0) + margin,
+    bottom: Math.max(page.height, bounds?.bottom ?? 0) + margin,
+  };
 }

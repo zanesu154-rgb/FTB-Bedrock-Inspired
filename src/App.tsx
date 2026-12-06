@@ -685,6 +685,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <Field hint={uiText("页面横向可摆放节点的范围。")} label={uiText("宽度")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("页面纵向可摆放节点的范围。")} label={uiText("高度")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />
     <div className="multi-tools">
+      <button className="ghost" onClick={state.tightenPage}>{uiText("收紧到内容")}</button>
       <button className="ghost" onClick={() => state.resizePage(STARTER_PAGE.width, STARTER_PAGE.height)}>{uiText("起步页 158×120")}</button>
       <button className="ghost" onClick={() => state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height)}>{uiText("横向宽页 512×200")}</button>
     </div>
@@ -886,7 +887,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     return () => { canceled = true; };
   }, [release]);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
-  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
+  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -1055,8 +1056,9 @@ function useIssues(): Issue[] {
   const iconUrls = useEditor((state) => state.iconUrls);
   const itemNames = useEditor(state => state.itemNames);
   const bookTarget = useEditor(state => state.bookTarget);
-  return useMemo(() => validate(config, { lang, itemNames, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
-    [config, lang, itemNames, bookTarget, skinId, iconUrls, progressModeLocked, lockedModes]);
+  const edgeWidth = useEditor(state => state.edgeWidth);
+  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
+    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
 function iconPackSummary(count: number, bytes: number) {

@@ -54,20 +54,32 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(projectBook(config.campaigns, { kind: "custom", width: 395, height: 205 })).toMatchObject({ width: 395, height: 205 });
 });
 
-it("rejects a phone page that is wider than the canvas even when its nodes fit", async () => {
+it("tightens wide phone exports to content without rewriting the authored page", async () => {
   const config = loadSampleConfig();
   const chapter = config.campaigns[0].chapters[0];
   const page = chapter.pages[0];
   chapter.pages = [page];
   config.campaigns[0].quests = config.campaigns[0].quests.filter(quest => quest.pageId !== "layout_demo");
-  page.width = 361;
+  page.width = 512;
   const { lang } = context();
   const bookTarget = { kind: "phone" } as const;
   const skin = skinView("btb");
-  const issue = validate(config, { lang, skin, bookTarget }).find(entry => entry.code === "layout.phoneWidth");
-  expect(issue).toMatchObject({ severity: "error", loc: { chapterId: chapter.id, pageId: page.id, field: "width" } });
-  expect(issue?.message).toContain(`${chapter.id}/${page.id} 超出手机画布宽度 1 GUI 单位`);
-  await expect(buildPackFiles({
-    config, lang, skin, bookTarget, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
-  })).rejects.toThrow("超出手机画布宽度 1 GUI 单位");
+  const contextForPhone = { lang, skin, bookTarget };
+  const input = { config, ...contextForPhone, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame };
+  expect(validate(config, contextForPhone).filter(entry => entry.code === "layout.phoneWidth")).toEqual([]);
+  const { built, files } = await buildPackFiles(input);
+  expect(page.width).toBe(512);
+  expect(built.pages.find(entry => entry.pageId === page.id)?.width).toBe(360);
+  const chest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const entry = built.pages.find(item => item.pageId === page.id)!;
+  const controls = Object.assign({}, ...chest.tzgq_quest_book.controls[0].tzgq_data.controls);
+  const graph = Object.assign({}, ...controls[`tzgq_page_${entry.layoutId}`].controls).graph;
+  expect(Object.assign({}, ...graph.controls).page_layer).toMatchObject({ size: [360, page.height], offset: [0, 25] });
+  const last = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
+  last.x = 363;
+  const issues = validate(config, contextForPhone).filter(entry => entry.code === "layout.phoneWidth");
+  expect(issues).toHaveLength(1);
+  expect(issues[0]).toMatchObject({ severity: "error", loc: { chapterId: chapter.id, pageId: page.id, field: "width" } });
+  expect(issues[0].message).toContain("右边界超出手机画布宽度 20 GUI 单位");
+  await expect(buildPackFiles(input)).rejects.toThrow("超出手机画布宽度 20 GUI 单位");
 });

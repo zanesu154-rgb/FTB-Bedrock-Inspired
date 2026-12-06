@@ -12,7 +12,7 @@ import { DESKTOP_TARGET, defaultPageSize, projectBook, pageInset, type BookTarge
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { boxesOverlap, frameSize, type Point } from "../editor/geometry";
+import { boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
@@ -87,6 +87,7 @@ type EditorState = {
   siteLocale: keyof LangPack;
   setSiteLocale: (locale: keyof LangPack) => void;
   setLocale: (locale: keyof LangPack) => void;
+  tightenPage: () => void;
   resizePage: (width: number, height: number) => void;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
   copyNodes: () => void;
@@ -257,6 +258,11 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     clipboard: null,
     setLocale(locale) { set({ locale }); void persistSession(get()); },
+    tightenPage() {
+      const state = get();
+      const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
+      if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
     resizePage(width, height) {
       if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0 && value <= 4096)) return;
       const state = get();

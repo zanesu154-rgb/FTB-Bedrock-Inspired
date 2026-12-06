@@ -11,5 +11,6 @@ it("allows content below the phone viewport and reports only a conflicting width
   const context = { ...withLang(config), bookTarget: { kind: "phone" } as const };
   expect(validate(config, context)).toEqual([]);
   Object.assign(page, { width: 380 });
+  quests[0].x = 363;
   expect(validate(config, context)).toMatchObject([{ code: "layout.phoneWidth", severity: "error" }]);
 });
