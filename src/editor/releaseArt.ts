@@ -1,3 +1,4 @@
+import entityItemIconsJson from "./entityItemIcons.json";
 import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
@@ -92,9 +93,23 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
   return { icons, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
 }
 
+const entityItemIcons: Record<string, string> = entityItemIconsJson;
+
 export function releaseEntityIcon(art: ReleaseArt | undefined, id: string) {
-  if (!art?.entities || !/^minecraft:[a-z0-9_]+$/.test(id)) return;
+  if (!art || !/^minecraft:[a-z0-9_]+$/.test(id)) return;
   const name = id.slice("minecraft:".length);
-  const variant = [name, art.entityAliases?.[name] ?? (entityAliases as Record<string, string>)[name], name + "_adult"].find(candidate => candidate && art.entities!.has(candidate));
+  const sharedAliases: Record<string, string> = entityAliases;
+  const item = releaseIcon(art, entityItemIcons[name] ?? "");
+  if (item) return item;
+  const shared = name === "villager_v2" || name === "zombie_villager_v2" ? sharedAliases[name] : undefined;
+  const candidates: string[] = [];
+  for (let candidate = shared ?? name; candidate && !candidates.includes(candidate); candidate = art.entityAliases?.[candidate] ?? sharedAliases[candidate]) {
+    candidates.push(candidate);
+  }
+  if (shared && !candidates.includes(name)) candidates.push(name);
+  const variant = candidates.flatMap(candidate => [candidate, candidate + "_adult"])
+    .filter(candidate => art.entities?.has(candidate))
+    .sort((a, b) => Number(art.sources?.[`entities/${a}`] === "spawn-egg") -
+      Number(art.sources?.[`entities/${b}`] === "spawn-egg"))[0];
   return variant ? publicUrl(`editor-art/entities/${variant}.png`) : undefined;
 }

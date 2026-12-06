@@ -72,6 +72,10 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
     coverage[folder] = { included: written.size, skipped: skipped.length, entries: skipped.sort((a, b) => a.file.localeCompare(b.file)) };
     if (isEntity) {
       index.entityAliases = Object.fromEntries(Object.entries(entityAliases).filter(([id, variant]) => !written.has(id) && written.has(variant)));
+      for (const id of ["villager_v2", "zombie_villager_v2"]) {
+        const base = entityAliases[id];
+        if (written.has(base) || index.entityAliases[base]) index.entityAliases[id] = base;
+      }
       const common = ["zombie", "skeleton", "creeper", "spider", "enderman", "cow", "pig", "chicken", "sheep", "villager", "iron_golem"];
       const missing = common.filter(id => !written.has(id) && !index.entityAliases[id] && !written.has(id + "_adult"));
       log("Common kill targets without artwork:", missing.length ? missing.join(", ") : "none");

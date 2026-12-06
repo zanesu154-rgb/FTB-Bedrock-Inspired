@@ -18,7 +18,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, canvasViewport, pageInset, projectBook } from "./canvasFit";
+import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -383,9 +383,18 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
     if (isControl(control)) {
-      const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount, skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined);
+      const editingDesktop = editing && bookTarget.kind === "desktop" && !overlay?.enabled;
+      const frame = skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
+      const fitFrame = skinId === "btb" && bookTarget.kind === "phone" ? frame : undefined;
+      const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, editingDesktop ? DESKTOP_CANVAS : fitFrame);
+      // Give the editable book room on screen even when the physical game viewport clips it.
+      const surface = editingDesktop ? {
+        width: Math.max(screen.width, frame.width * gui.scale),
+        height: Math.max(screen.height, frame.height * gui.scale),
+      } : screen;
+      const fitScale = Math.min(space.width / surface.width, space.height / surface.height, 1);
       const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
-      const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
+      const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
         quest.chapterId === chapter.id && quest.pageId === page.pageId));
       const offset = pageInset(canvas, page);
@@ -398,11 +407,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
       if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
-        width: (screen.width + diagnosticOverflow * gui.scale) * displayScale, height: screen.height * displayScale,
+        width: (surface.width + diagnosticOverflow * gui.scale) * displayScale, height: surface.height * displayScale,
         overflow: diagnosticOverflow ? "visible" : undefined,
       }}>
         <div className="simulated-screen" style={{
-          width: screen.width, height: screen.height, overflow: diagnosticOverflow ? "visible" : undefined, transform: `scale(${displayScale})`,
+          width: surface.width, height: surface.height, overflow: diagnosticOverflow ? "visible" : undefined, transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
           <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}

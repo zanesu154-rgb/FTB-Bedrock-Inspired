@@ -1,0 +1,15 @@
+{
+  "armor_stand": "minecraft:armor_stand",
+  "boat": "minecraft:oak_boat",
+  "chest_boat": "minecraft:oak_chest_boat",
+  "chest_minecart": "minecraft:chest_minecart",
+  "command_block_minecart": "minecraft:command_block_minecart",
+  "egg": "minecraft:egg",
+  "arrow": "minecraft:arrow",
+  "snowball": "minecraft:snowball",
+  "dragon_fireball": "minecraft:dragon_fireball",
+  "ender_pearl": "minecraft:ender_pearl",
+  "xp_bottle": "minecraft:experience_bottle",
+  "tnt": "minecraft:tnt",
+  "tnt_minecart": "minecraft:tnt_minecart"
+}

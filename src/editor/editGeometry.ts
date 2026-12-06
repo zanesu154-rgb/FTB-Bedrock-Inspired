@@ -69,7 +69,7 @@ export function snapToAxes(point: Point, candidates: readonly Point[], tolerance
 export type ResizeDirection = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
 export function resizePageBounds(page: { width: number; height: number }, direction: ResizeDirection, delta: Point,
-  content?: { left: number; right: number; top: number; bottom: number }, maxWidth = 4096) {
+  content?: { left: number; right: number; top: number; bottom: number }, maxWidth = 4096, maxHeight = 4096) {
   function axis(size: number, edge: -1 | 0 | 1, move: number, min: number, max: number) {
     if (!edge) return { offset: 0, length: size, limited: false };
     const requested = size + edge * Math.round(move);
@@ -80,7 +80,7 @@ export function resizePageBounds(page: { width: number; height: number }, direct
   const horizontal = axis(page.width, direction.x, delta.x,
     content ? direction.x < 0 ? page.width - content.left : content.right : 1, maxWidth);
   const vertical = axis(page.height, direction.y, delta.y,
-    content ? direction.y < 0 ? page.height - content.top : content.bottom : 1, 4096);
+    content ? direction.y < 0 ? page.height - content.top : content.bottom : 1, maxHeight);
   return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length,
     limited: horizontal.limited || vertical.limited };
 }

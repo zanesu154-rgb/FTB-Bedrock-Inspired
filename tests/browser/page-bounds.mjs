@@ -19,6 +19,30 @@ try {
   assert.equal(await dimensions.count(), 0);
   const initial = await handles.first().boundingBox();
   assert.ok(Math.abs(initial.width - 6) < 0.15 && Math.abs(initial.height - 6) < 0.15);
+  assert.equal(await page.locator(".package-shell").getAttribute("data-package-scale"), "4");
+  const resizeRight = async (distance, expected) => {
+    const beforeWidth = Number(await boundary.getAttribute("width"));
+    const beforeZoom = await page.getByTitle("恢复到 100%").textContent();
+    const beforeScroll = await stage.evaluate(node => [node.scrollLeft, node.scrollTop]);
+    const [start, end] = await svg.evaluate((node, { width, distance }) => {
+      const height = Number(node.querySelector(".quest-page-boundary").getAttribute("height"));
+      return [new DOMPoint(width, height / 2), new DOMPoint(width + distance, height / 2)]
+        .map(point => point.matrixTransform(node.getScreenCTM()).toJSON());
+    }, { width: beforeWidth, distance });
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    assert.ok(Math.abs(Number(await boundary.getAttribute("width")) - expected) <= 1);
+    assert.equal(await page.getByTitle("恢复到 100%").textContent(), beforeZoom);
+    assert.deepEqual(await stage.evaluate(node => [node.scrollLeft, node.scrollTop]), beforeScroll);
+  };
+  await resizeRight(36, 194);
+  await resizeRight(46, 240);
+  await resizeRight(350, 510);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
   const width = Number(await boundary.getAttribute("width"));
   const height = Number(await boundary.getAttribute("height"));
   const position = await svg.locator('[data-quest="ready"]').getAttribute("transform");
@@ -35,6 +59,7 @@ try {
   const after = await quest.boundingBox();
   const handleAfter = await handles.first().boundingBox();
   assert.ok(Math.abs(handleAfter.x - handleBefore.x) < 1 && Math.abs(handleAfter.y - handleBefore.y) < 1);
+  assert.equal(await page.locator(".package-shell").getAttribute("data-package-scale"), "4");
   const manualDrift = Math.max(Math.abs(before.x - after.x), Math.abs(before.y - after.y));
   assert.ok(manualDrift < 1, JSON.stringify({ before, after }));
   assert.ok(Math.abs(Number(await boundary.getAttribute("width")) - width - 20) <= 1);
@@ -61,6 +86,10 @@ try {
 
   await page.getByRole("button", { name: "皮肤", exact: true }).click();
   await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
+  await resizeRight(40, 198);
+  await resizeRight(260, 358);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
   const rect = await stage.boundingBox();
   for (let i = 0; i < 2; i++) await stage.dispatchEvent("wheel", { deltaY: 229, ctrlKey: true, cancelable: true,
     clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 });

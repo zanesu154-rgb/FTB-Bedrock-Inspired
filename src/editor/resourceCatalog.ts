@@ -30,7 +30,8 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
   ])];
   if (kind === "entity") return [...new Set([
     ...Object.keys(directory.entities), ...imported.filter(id => id.startsWith("entity:")).map(id => id.slice(7)),
-  ])].filter(isResourceId);
+  ])].filter(id => isResourceId(id) &&
+    (!(id === "minecraft:villager" || id === "minecraft:zombie_villager") || !directory.entities[id + "_v2"]));
   const generated = kind === "biome" ? Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("biome/")).map(key => key.slice(6)) : [];
   return [...new Set([...builtIn[kind].map(id => "minecraft:" + id), ...generated])].filter(isResourceId);
 }

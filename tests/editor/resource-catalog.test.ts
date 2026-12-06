@@ -72,3 +72,39 @@ it("shows the current villager IDs and keeps legacy and technical entities colla
     expect(describeResource("entity", `minecraft:${id}`, { locale: "zh_CN" }, {})).toMatchObject({ zh_CN });
   }
 });
+
+it("localizes spawn eggs and keeps the Ender Dragon egg selectable without artwork", () => {
+  const context = { locale: "zh_CN" as const };
+  const ids = resourceIds("item", context, {});
+  for (const [id, zh_CN, en_US] of [
+    ["ender_dragon", "末影龙生成蛋", "Ender Dragon Spawn Egg"],
+    ["villager", "村民生成蛋", "Villager Spawn Egg"],
+    ["frostbite", "霜冻 刷怪蛋", "Frostbite Spawn Egg"],
+  ]) {
+    const egg = `minecraft:${id}_spawn_egg`;
+    expect(ids).toContain(egg);
+    expect(technicalResource("item", egg, {}, {})).toBe(false);
+    expect(describeResource("item", egg, context, {})).toMatchObject({ zh_CN, en_US });
+  }
+});
+
+it("prefers the shared villager portrait over a generated egg and uses items for non-living entities", () => {
+  const context = { locale: "zh_CN" as const };
+  const art = { blocks: new Set<string>(), items: new Set(["oak_boat", "experience_bottle"]),
+    entities: new Set(["villager_v2", "villager_plains", "zombie_villager_adult_plains"]),
+    sources: { "entities/villager_v2": "spawn-egg" as const } };
+  expect(describeResource("entity", "minecraft:villager_v2", context, {}, art).icon).toMatch(/villager_plains.png$/);
+  expect(describeResource("entity", "minecraft:zombie_villager_v2", context, {}, art).icon).toMatch(/zombie_villager_adult_plains.png$/);
+  const ids = resourceIds("entity", context, {}, art);
+  expect(ids).not.toContain("minecraft:villager");
+  expect(ids).not.toContain("minecraft:zombie_villager");
+  expect(describeResource("entity", "minecraft:boat", context, {}, art).icon).toMatch(/items\/oak_boat.png$/);
+  expect(describeResource("entity", "minecraft:xp_bottle", context, {}, art).icon).toMatch(/items\/experience_bottle.png$/);
+});
+
+it("hides education and internal items by default", () => {
+  for (const id of ["element_4", "hard_blue_stained_glass_pane", "lab_table", "compound_creator", "material_reducer",
+    "chemical_heat", "colored_torch_blue", "underwater_torch", "disc_press", "unknown", "air"]) {
+    expect(technicalResource("item", `minecraft:${id}`, {}, {}), id).toBe(true);
+  }
+});
