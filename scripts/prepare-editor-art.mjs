@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import JSZip from "jszip";
+import { fillOfficialArt, withOfficialPack } from "./official-editor-art.mjs";
 import entityAliases from "../src/editor/entityArtAliases.json" with { type: "json" };
 
 const release = "https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/releases/download/Sample";
 // Keep structures.zip for a future “find structure” condition.
 const folders = ["blocks", "items", "entities"];
-export async function prepareEditorArt(output, archives = [], log = console.log) {
-  const index = {};
+export async function prepareEditorArt(output, archives = [], log = console.log, official = false) {
+  const index = { sources: {} };
   const coverage = {};
 
   for (const [i, folder] of folders.entries()) {
@@ -64,6 +65,7 @@ export async function prepareEditorArt(output, archives = [], log = console.log)
       }
       await writeFile(join(output, folder, id + ".png"), image);
       written.add(id);
+      index.sources[`${folder}/${id}`] = "release";
     }
     if (!written.size) throw new Error(`No usable images in ${folder}.zip`);
     index[folder] = [...written].sort();
@@ -75,6 +77,15 @@ export async function prepareEditorArt(output, archives = [], log = console.log)
       log("Common kill targets without artwork:", missing.length ? missing.join(", ") : "none");
     }
   }
+  if (official !== false) {
+    try {
+      const report = await withOfficialPack(typeof official === "string" ? official : undefined,
+        resourcePack => fillOfficialArt(resourcePack, output, index));
+      log("Artwork coverage by source:", JSON.stringify(report, null, 2));
+    } catch (error) {
+      log("Warning: Mojang artwork fallback unavailable:", error instanceof Error ? error.message : String(error));
+    }
+  }
   await writeFile(join(output, "index.json"), JSON.stringify(index));
 
   log("Release artwork coverage:", JSON.stringify(coverage, null, 2));
@@ -83,5 +94,5 @@ export async function prepareEditorArt(output, archives = [], log = console.log)
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [output = "dist/editor-art", ...archives] = process.argv.slice(2);
-  await prepareEditorArt(output, archives);
+  await prepareEditorArt(output, archives, console.log, process.env.TZGQ_OFFICIAL_RESOURCE_PACK || true);
 }

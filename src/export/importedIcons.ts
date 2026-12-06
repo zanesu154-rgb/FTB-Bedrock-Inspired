@@ -1,0 +1,42 @@
+import type { ImportedResource, ImportedResources, PackReference } from "../editor/mainPack";
+import type { QuestConfig } from "../schema/quest";
+import { releaseIdFor } from "../skin/vanilla-icons";
+import { entityReleaseKey } from "./releaseIcons";
+
+export function usedImportedResources(config: QuestConfig, resources?: ImportedResources, uploads?: ReadonlySet<string>) {
+  const used = new Map<string, ImportedResource>();
+  const add = (key: string) => {
+    const resource = resources?.[key];
+    if (resource) used.set(key, resource);
+  };
+  const icon = (id: string) => { if (!uploads?.has(id)) add(releaseIdFor(id) ?? id); };
+  for (const campaign of config.campaigns) {
+    campaign.chapters.forEach(chapter => icon(chapter.icon));
+    for (const quest of campaign.quests) {
+      icon(quest.icon);
+      for (const condition of quest.conditions) {
+        if (condition.type === "collect") add(condition.itemId);
+        if (condition.type === "kill") add(entityReleaseKey(condition.entityId));
+      }
+      for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
+    }
+  }
+  return used;
+}
+
+export function requiredMainPacks(resources: Iterable<ImportedResource>): PackReference[] {
+  const packs = new Map<string, PackReference>();
+  for (const resource of resources) for (const pack of resource.packs) packs.set(pack.uuid ?? pack.name, pack);
+  return [...packs.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function importedIconBytes(url: string) {
+  const encoded = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(url)?.[1];
+  if (encoded) return Uint8Array.from(atob(encoded), byte => byte.charCodeAt(0));
+}
+
+export function importedIconTexture(key: string) {
+  const kind = key.startsWith("entity:") ? "entity" : "item";
+  const [namespace, name] = key.replace(/^entity:/, "").split(":");
+  return `textures/tzgq/imported/${kind}/${namespace}/${name}`;
+}

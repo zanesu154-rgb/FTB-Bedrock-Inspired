@@ -1,6 +1,15 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "已识别 {n} 项资源": "Found {n} resources",
+  "原版和编辑器资源": "Vanilla and editor resources",
+  "导入主包文件夹": "Import add-on folder",
+  "需要同时安装的主包": "Add-ons required in the world",
+  "把用到的贴图全部复制进本包": "Copy all used textures into this pack",
+  "把主包写入 manifest 依赖": "Add the imported packs to manifest dependencies",
+  "官方贴图立体渲染": "Rendered from official textures",
+  "官方平面贴图": "Official flat texture",
+  "刷怪蛋贴图": "Spawn egg texture",
   "恢复到 100%": "Reset to 100%",
   "调整页面尺寸": "Resize page",
   "编辑器主题": "Editor theme",

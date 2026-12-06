@@ -1,3 +1,5 @@
+import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
+import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
@@ -33,6 +35,9 @@ export type PackInput = {
   bookTarget?: BookTarget;
   lang: LangPack;
   itemNames?: ItemNames;
+  importedResources?: ImportedResources;
+  copyImportedTextures?: boolean;
+  includeMainPackDependencies?: boolean;
   identity: ExportIdentity;
   skin: SkinView;
   template: Map<string, Uint8Array>;
@@ -48,17 +53,20 @@ export type PackInput = {
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
 
-export type PackResult = { bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+export type PackResult = { packDependencies: PackReference[]; bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
-  const { files, ignoredWarnings, overLimit, uiStats, iconStats, omittedQuestButtons } = await buildPackFiles(input);
-  return { bytes: await zipBytes(files), omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
+  const { files, ignoredWarnings, overLimit, uiStats, iconStats, omittedQuestButtons, packDependencies } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), packDependencies, omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
-  const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys()]);
+  const imported = usedImportedResources(input.config, input.importedResources, uploadedIconIds);
+  const packDependencies = requiredMainPacks(imported.values());
+  const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
+  const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
   const context = {
     lang: input.lang,
     itemNames: input.itemNames,
@@ -77,7 +85,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     throw new Error(detail || "校验未通过");
   }
   const availableIcons = new Set([...iconsForValidation].filter((id) =>
-    uploads.has(id) || STATES.every((state) => input.template.has(resolveStateIcon(id, state).local.slice("template/".length))),
+    importedIcons.has(id) || uploads.has(id) || STATES.every((state) => input.template.has(resolveStateIcon(id, state).local.slice("template/".length))),
   ));
   if (availableIcons.size !== iconsForValidation.size) {
     const missing = validate(input.config, { ...context, skin: { ...context.skin, icons: availableIcons } })
@@ -130,7 +138,24 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const releaseTextures = new Map<string, string>();
   const iconStats = { count: 0, bytes: 0 };
+  const externalTextures = new Set<string>();
+  for (const [id, resource] of imported) {
+    if (!resource.icon) continue;
+    if (!forPreview && !input.copyImportedTextures && resource.icon.path) {
+      releaseTextures.set(id, resource.icon.path);
+      externalTextures.add(resource.icon.path);
+    } else {
+      const bytes = importedIconBytes(resource.icon.url);
+      if (!bytes || !isReleasePng(bytes)) continue;
+      const texture = importedIconTexture(id);
+      put(`Quests_RP/${texture}.png`, bytes);
+      releaseTextures.set(id, texture);
+      iconStats.count++;
+      iconStats.bytes += bytes.byteLength;
+    }
+  }
   for (const id of usedVanillaIcons(input.config, uploadedIconIds)) {
+    if (releaseTextures.has(id)) continue;
     const bytes = input.releaseIcons?.get(id);
     if (!bytes || !isReleasePng(bytes)) continue;
     const texture = releaseIconTexture(id);
@@ -185,7 +210,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
   putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(input.identity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
@@ -238,9 +263,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", `${JSON.stringify(LEGACY_CANVAS_SLICE)}\n`);
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
-  const problems = selfCheck(files, required);
+  const problems = selfCheck(files, required, externalTextures);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { files, built, uiStats, iconStats, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
@@ -281,7 +306,7 @@ function versioned(identity: ExportIdentity) {
   };
 }
 
-function bpManifest(identity: ExportIdentity) {
+function bpManifest(identity: ExportIdentity, external: PackReference[]) {
   return {
     format_version: 2,
     header: { ...versioned(identity), uuid: identity.bpHeader },
@@ -292,6 +317,8 @@ function bpManifest(identity: ExportIdentity) {
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
       { module_name: "@minecraft/server", version: "2.4.0" },
+      ...external.flatMap(({ uuid, version }) => uuid && version && uuid !== identity.bpHeader && uuid !== identity.rpHeader
+        ? [{ uuid, version }] : []),
     ],
   };
 }

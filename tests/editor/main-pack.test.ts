@@ -1,6 +1,15 @@
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { importedIconBytes } from "../../src/export/importedIcons";
+import { isReleasePng } from "../../src/export/releaseIcons";
+import { newIdentity } from "../../src/store/progressMode";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import JSZip from "jszip";
 import { expect, it } from "vitest";
-import { readMainPack } from "../../src/editor/mainPack";
+import { importedNames, readMainPack, readMainPackCatalog, readStoredResources } from "../../src/editor/mainPack";
 import { detailName } from "../../src/export/detailUi";
 
 it("pairs nested behavior and resource packs and resolves names without executing scripts", async () => {
@@ -28,4 +37,83 @@ it("pairs nested behavior and resource packs and resolves names without executin
   });
   expect(detailName("demo:token", "item", names)).toEqual(["Trial Token", "试炼令"]);
   expect(detailName("demo:block", "collect", names)).toEqual(["灵石块", "灵石块"]);
+});
+
+async function fixtureArchive() {
+  const zip = new JSZip();
+  const root = new URL("../fixtures/addon-mini/", import.meta.url);
+  const fixture = fileURLToPath(root);
+  const names = await readdir(fixture, { recursive: true, withFileTypes: true });
+  for (const entry of names) if (entry.isFile()) {
+    const path = join(entry.parentPath, entry.name);
+    zip.file(relative(fixture, path), await readFile(path));
+  }
+  return zip.generateAsync({ type: "uint8array" });
+}
+
+it("extracts WUPO names, direct textures, custom block fallback and both types of spawn egg", async () => {
+  const resources = await readMainPackCatalog([await fixtureArchive()]);
+  expect(Object.keys(resources)).toHaveLength(6);
+  expect(resources["ms:elixir_chenlusui"]).toMatchObject({
+    kind: "item", names: { zh_CN: "晨露髓", en_US: "Marrow of the Morning Dew" },
+    icon: { path: "textures/items/chenlusui" },
+  });
+  expect(resources["block:iron_sword_shrine"]).toMatchObject({
+    kind: "block", names: { zh_CN: "无名残剑" }, icon: { path: "textures/blocks/block_iron_sword_shrine" },
+  });
+  expect(resources["entity:ms:spar_dummy"]).toMatchObject({
+    kind: "entity", spawnEgg: true, icon: { path: "textures/items/dummy/spar_token" },
+  });
+  const egg = resources["entity:ms:target_dummy"];
+  expect(egg.spawnEgg).toBe(true);
+  expect(egg.icon?.path).toBeUndefined();
+  const bytes = importedIconBytes(egg.icon!.url)!;
+  expect(isReleasePng(bytes)).toBe(true);
+  expect(egg.packs.map(pack => pack.version)).toEqual([[1, 8, 81], [1, 8, 81]]);
+  expect(await readStoredResources(new Blob([JSON.stringify(resources)]))).toEqual(JSON.parse(JSON.stringify(resources)));
+});
+
+it("loads resource definitions in a folder with the same parser as ZIP archives", async () => {
+  const contents = await JSZip.loadAsync(await fixtureArchive());
+  const files = await Promise.all(Object.values(contents.files).filter(entry => !entry.dir).map(async entry => {
+    const file = new File([await entry.async("arraybuffer")], entry.name.split("/").at(-1)!);
+    return Object.assign(file, { webkitRelativePath: "fixture/" + entry.name });
+  }));
+  expect(await readMainPackCatalog([], files)).toEqual(await readMainPackCatalog([await fixtureArchive()]));
+});
+
+it("references a used main pack texture, copies generated textures, and optionally declares dependencies", async () => {
+  const importedResources = await readMainPackCatalog([await fixtureArchive()]);
+  const config = loadSampleConfig();
+  const task = config.campaigns[0].quests[0];
+  task.icon = "ms:elixir_chenlusui";
+  task.conditions = [{ type: "kill", id: "dummy", entityId: "ms:target_dummy", count: 1 }];
+  const { lang, skin } = context();
+  const input = { config, lang, skin, importedResources, itemNames: importedNames(importedResources),
+    identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(), confirmOverLimit: true };
+  const manifest = (files: Map<string, Uint8Array>) => JSON.parse(new TextDecoder().decode(files.get("Quests_BP/manifest.json")));
+  const ui = (files: Map<string, Uint8Array>) => new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+  const direct = await buildPackFiles(input);
+  expect(ui(direct.files)).toContain("textures/items/chenlusui");
+  expect(direct.files.has("Quests_RP/textures/items/chenlusui.png")).toBe(false);
+  expect(direct.files.has("Quests_RP/textures/tzgq/imported/entity/ms/target_dummy.png")).toBe(true);
+  expect(direct.files.has("Quests_RP/textures/tzgq/imported/item/ms/elixir_tieguteng.png")).toBe(false);
+  expect(direct.packDependencies.map(pack => pack.version)).toEqual([[1, 8, 81], [1, 8, 81]]);
+  expect(manifest(direct.files).dependencies).toHaveLength(2);
+  const copied = await buildPackFiles({ ...input, copyImportedTextures: true, includeMainPackDependencies: true });
+  expect(ui(copied.files)).toContain("textures/tzgq/imported/item/ms/elixir_chenlusui");
+  expect(copied.files.has("Quests_RP/textures/tzgq/imported/item/ms/elixir_chenlusui.png")).toBe(true);
+  expect(manifest(copied.files).dependencies).toHaveLength(4);
+});
+
+const fullAddon = process.env.TZGQ_FULL_ADDON;
+it.skipIf(!fullAddon || !existsSync(fullAddon))("reports full add-on import coverage", async () => {
+  const resources = Object.values(await readMainPackCatalog([await readFile(fullAddon!)]));
+  expect(resources.length).toBeGreaterThan(0);
+  console.table(["item", "block", "entity"].map(kind => {
+    const group = resources.filter(resource => resource.kind === kind);
+    const coverage = (count: number) => group.length ? `${count}/${group.length} (${(100 * count / group.length).toFixed(1)}%)` : "0/0";
+    return { kind, count: group.length, zh_CN: coverage(group.filter(resource => resource.names.zh_CN).length),
+      en_US: coverage(group.filter(resource => resource.names.en_US).length), icons: coverage(group.filter(resource => resource.icon).length) };
+  }));
 });

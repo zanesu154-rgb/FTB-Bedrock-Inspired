@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ms:elixir_chenlusui",
+      "menu_category": {
+        "category": "nature",
+        "group": "ms:tiancai_dibao"
+      }
+    },
+    "components": {
+      "minecraft:icon": "elixir_chenlusui",
+      "minecraft:display_name": {
+        "value": "item.ms:elixir_chenlusui"
+      }
+    }
+  }
+}

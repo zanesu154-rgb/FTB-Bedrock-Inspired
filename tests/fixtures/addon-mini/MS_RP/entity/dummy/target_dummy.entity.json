@@ -1,0 +1,15 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ms:target_dummy",
+      "textures": {
+        "default": "textures/entity/dummy/target_dummy"
+      },
+      "spawn_egg": {
+        "base_color": "#c9a94a",
+        "overlay_color": "#6b4a2a"
+      }
+    }
+  }
+}

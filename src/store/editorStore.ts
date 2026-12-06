@@ -7,7 +7,7 @@ import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
-import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
+import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readMainPackCatalog, readStoredResources, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
 import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
@@ -104,6 +104,7 @@ type EditorState = {
   blobCount: number;
   iconUrls: Record<string, string>;
   itemNames: ItemNames;
+  importedResources: ImportedResources;
   importMainPack: (files: File[]) => Promise<number>;
   boot: () => Promise<void>;
   dismissGuide: () => void;
@@ -403,6 +404,7 @@ export const useEditor = create<EditorState>((set, get) => {
     blobCount: 0,
     iconUrls: {},
     itemNames: {},
+    importedResources: {},
     async boot() {
       if (booting) return booting;
       booting = bootOnce();
@@ -421,8 +423,10 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {});
-      const itemNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
+      const importedResources = await readStoredResources((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
+      const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
+      const itemNames = { ...legacyNames, ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
       const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
@@ -461,6 +465,7 @@ export const useEditor = create<EditorState>((set, get) => {
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
         uploadedIconIds,
         itemNames,
+        importedResources,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -793,7 +798,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const old = quest.conditions[0] && entryTarget(quest.conditions[0]);
       const target = patch.conditions?.[0] && entryTarget(patch.conditions[0]);
       const resource = naming && target && (initialResource || target.id !== old?.id || target.kind !== old.kind)
-        ? describeResource(target.kind, target.id, { lang: state.lang, itemNames: state.itemNames, locale: "zh_CN" }, state.iconUrls, getReleaseArt())
+        ? describeResource(target.kind, target.id, { lang: state.lang, itemNames: state.itemNames, locale: "zh_CN" }, state.iconUrls, getReleaseArt(), state.uploadedIconIds)
         : undefined;
       const automaticTitle = resource && !nextNaming?.titleEdited ? resource : undefined;
       const slug = automaticTitle && followsQuestTitle(state, key)
@@ -1028,26 +1033,38 @@ export const useEditor = create<EditorState>((set, get) => {
     async importMainPack(files) {
       const projectId = get().projectId;
       if (!projectId) throw new Error("没有打开的项目");
-      const imported = await readMainPack(...await Promise.all(files.map(file => file.arrayBuffer())));
+      const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
+      const imported = await readMainPackCatalog(await Promise.all(archives.map(file => file.arrayBuffer())),
+        files.filter(file => !archives.includes(file)));
       const count = Object.keys(imported).length;
-      if (!count) throw new Error("没有找到物品或方块定义，请导入带有行为包的主包。");
-      let merged: ItemNames = {};
+      if (!count) throw new Error("没有找到物品、方块或实体定义，请导入带有行为包的主包。");
+      let merged: ImportedResources = {};
       await db.transaction("rw", db.blobs, async () => {
-        const id = `${projectId}:${ITEM_CATALOG}`;
+        const id = `${projectId}:${MAIN_PACK_CATALOG}`;
         const existing = await db.blobs.get(id);
-        const previous = await Dexie.waitFor(readStoredItemNames(existing?.blob));
+        const previous = await Dexie.waitFor(readStoredResources(existing?.blob));
         merged = { ...previous };
-        for (const [key, names] of Object.entries(imported)) merged[key] = { ...previous[key], ...names };
-        await db.blobs.put({ id, projectId, logicalId: ITEM_CATALOG, blob: new Blob([JSON.stringify(merged)], { type: "application/json" }) });
+        for (const [key, resource] of Object.entries(imported)) {
+          const old = previous[key];
+          // A newer definition replaces stale texture paths and dependency versions.
+          merged[key] = { ...resource, names: { ...old?.names, ...resource.names } };
+        }
+        await db.blobs.put({ id, projectId, logicalId: MAIN_PACK_CATALOG,
+          blob: new Blob([JSON.stringify(merged)], { type: "application/json" }) });
       });
-      if (projectId === get().projectId) set({ itemNames: merged });
+      if (projectId === get().projectId) {
+        const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides, merged);
+        if (projectId !== get().projectId) replaceIconUrls(iconUrls, {});
+        else set({ importedResources: merged, itemNames: { ...get().itemNames, ...importedNames(merged) },
+          iconUrls: replaceIconUrls(get().iconUrls, iconUrls), uploadedIconIds });
+      }
       return count;
     },
     async importBlobs(files) {
       const projectId = get().projectId;
       if (!projectId) return;
       await db.blobs.bulkPut(files.map((file) => ({ id: `${projectId}:${file.logicalId}`, projectId, logicalId: file.logicalId, blob: file.blob })));
-      const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides);
+      const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides, get().importedResources);
       if (get().projectId !== projectId) {
         replaceIconUrls(iconUrls, {});
         return;
@@ -1121,11 +1138,16 @@ function readBlobs(projectId: string) {
   return db.blobs.where("projectId").equals(projectId).toArray();
 }
 
-async function readIconUrls(projectId: string, overrides: SkinOverrides) {
+async function readIconUrls(projectId: string, overrides: SkinOverrides, imported: ImportedResources) {
   const rows = await readBlobs(projectId);
   const uploads = await resolveIconBlobs(rows, {});
   const icons = Object.keys(overrides).length ? await resolveIconBlobs(rows, overrides) : uploads;
   const iconUrls = Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
+  for (const [key, resource] of Object.entries(imported)) {
+    if (!resource.icon || uploads.has(key)) continue;
+    if (iconUrls[key]) URL.revokeObjectURL(iconUrls[key]);
+    iconUrls[key] = resource.icon.url;
+  }
   return { iconUrls, uploadedIconIds: new Set(uploads.keys()) };
 }
 

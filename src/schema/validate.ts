@@ -323,7 +323,7 @@ function considerIcon(
   push: (issue: Issue) => void,
 ) {
   if (icon.includes(":")) {
-    if (!skin.vanilla.has(icon)) {
+    if (!skin.vanilla.has(icon) && !skin.icons.has(icon)) {
       push({ severity: "warning", code: "texture.vanilla", message: `原版 ID ${icon} 不在图标表中，请改为上传贴图`, loc });
     }
     return;

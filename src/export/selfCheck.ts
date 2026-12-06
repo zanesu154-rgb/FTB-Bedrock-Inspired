@@ -11,7 +11,7 @@ const TEMPLATE_UUIDS = [
 
 const TEXT = /\.(json|js|lang)$/i;
 
-export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[]): string[] {
+export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[], externalTextures?: ReadonlySet<string>): string[] {
   const errors: string[] = [];
   const text = (path: string) => new TextDecoder().decode(files.get(path) ?? new Uint8Array());
   for (const [path, bytes] of files) {
@@ -49,7 +49,7 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[])
     errors.push(`${entityPath}：任务书实体必须允许脚本召唤，且不能生成刷怪蛋`);
   }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
-  errors.push(...checkChestUi(files, layouts));
+  errors.push(...checkChestUi(files, layouts, externalTextures));
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
     if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);

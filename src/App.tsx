@@ -1,3 +1,4 @@
+import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
 import { QuestDetailEditor } from "./editor/QuestDetailEditor";
@@ -876,6 +877,9 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
   const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
   const { grantStarterBook, setGrantStarterBook } = state;
+  const [copyImportedTextures, setCopyImportedTextures] = useState(false);
+  const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
+  const mainPacks = requiredMainPacks(usedImportedResources(state.config, state.importedResources, state.uploadedIconIds).values());
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -894,7 +898,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -908,6 +912,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       </label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
+      {mainPacks.length > 0 && <fieldset className="mb-3">
+        <legend>{uiText("需要同时安装的主包")}</legend>
+        <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
+        <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
+          onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("把用到的贴图全部复制进本包")}</label>
+        <label className="modal-check"><input type="checkbox" checked={includeMainPackDependencies}
+          disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
+          onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("把主包写入 manifest 依赖")}</label>
+      </fieldset>}
       {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
         {art.unavailable && <><br />{uiText(art.icons.size ? "部分立体图标不可用，使用平面贴图" : "立体图标不可用，使用平面贴图")}</>}</p>}
       {over.length > 0 && (
@@ -956,24 +969,30 @@ function MainPackImport() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const count = useEditor(state => Object.keys(state.itemNames).length);
+  const hasEntities = useEditor(state => Object.keys(state.importedResources).some(key => key.startsWith("entity:")));
   const importMainPack = useEditor(state => state.importMainPack);
+  async function load(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (!files.length) return;
+    setBusy(true);
+    setStatus(uiText("正在读取主包…"));
+    try {
+      const imported = await importMainPack(files);
+      const entities = Object.values(useEditor.getState().importedResources).some(resource => resource.kind === "entity");
+      setStatus(uiText(entities ? "已识别 {n} 项资源" : "已识别 {n} 项物品或方块").replace("{n}", String(imported)));
+    } catch (error) {
+      setStatus(`${uiText("主包读取失败")} · ${errorMessage(error)}`);
+    } finally { setBusy(false); }
+  }
   return <div className="pack-catalog-import">
     <label className="tree-btn">{uiText("导入主包")}
-      <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={async event => {
-        const files = Array.from(event.currentTarget.files ?? []);
-        event.currentTarget.value = "";
-        if (!files.length) return;
-        setBusy(true);
-        setStatus(uiText("正在读取主包…"));
-        try {
-          const imported = await importMainPack(files);
-          setStatus(uiText("已识别 {n} 项物品或方块").replace("{n}", String(imported)));
-        } catch (error) {
-          setStatus(`${uiText("主包读取失败")} · ${errorMessage(error)}`);
-        } finally { setBusy(false); }
-      }} />
+      <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={load} />
     </label>
-    {(status || count > 0) && <small role="status">{status || uiText("已识别 {n} 项物品或方块").replace("{n}", String(count))}</small>}
+    <label className="tree-btn">{uiText("导入主包文件夹")}
+      <input className="sr-only" type="file" multiple {...{ webkitdirectory: "" }} disabled={busy} onChange={load} />
+    </label>
+    {(status || count > 0) && <small role="status">{status || uiText(hasEntities ? "已识别 {n} 项资源" : "已识别 {n} 项物品或方块").replace("{n}", String(count))}</small>}
   </div>;
 }
 
@@ -1066,7 +1085,7 @@ function iconPackSummary(count: number, bytes: number) {
   return uiText("立体图标 {count} 张，共 {bytes} 字节").replace("{count}", String(count)).replace("{bytes}", String(bytes));
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1083,6 +1102,8 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       bookTarget: state.bookTarget,
       lang: state.lang,
       itemNames: state.itemNames,
+      importedResources: state.importedResources,
+      ...importOptions,
       identity,
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
@@ -1103,8 +1124,10 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
     const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
       `${campaignId}/${chapterId}/${pageId} · ${questId}`);
+    const mainPacks = result.packDependencies.length ? `\n${uiText("需要同时安装的主包")}\n` +
+      result.packDependencies.map(pack => `${pack.name}${pack.version ? ` · ${pack.version.join(".")}` : ""}`).join("\n") : "";
     const clipping = omitted.length ? `\n${uiText("超出画布，导出仅保留图像的任务")}:\n${omitted.join("\n")}` : "";
-    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}${clipping}`);
+    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}${clipping}${mainPacks}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

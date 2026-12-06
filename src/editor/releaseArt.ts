@@ -6,7 +6,8 @@ import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 
-export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string> };
+export type ArtSource = "release" | "official-render" | "official-flat" | "spawn-egg";
+export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource> };
 let art: ReleaseArt | undefined;
 let pending: Promise<void> | undefined;
 const listeners = new Set<() => void>();
@@ -21,7 +22,7 @@ async function loadReleaseArt() {
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) return;
-      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases };
+      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources };
       for (const listener of listeners) listener();
     }).catch(() => { /* The bundled art remains usable offline. */ });
   await pending;
@@ -31,6 +32,11 @@ async function loadReleaseArt() {
 export function useReleaseArt() {
   useEffect(() => { void loadReleaseArt(); }, []);
   return useSyncExternalStore(subscribe, getReleaseArt, () => undefined);
+}
+
+export function artSource(art: ReleaseArt | undefined, url: string | null | undefined) {
+  const key = url?.match(/(?:^|\/)editor-art\/((?:blocks|items|entities)\/[a-z0-9_]+)\.png$/)?.[1];
+  return key ? art?.sources?.[key] ?? "release" : undefined;
 }
 
 export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = false) {
@@ -44,8 +50,9 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
 
 export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const custom = urls[icon];
+  const imported = urls[releaseIdFor(icon) ?? icon];
   return (custom && (!uploadedIds || uploadedIds.has(icon)) ? custom : undefined) ??
-    releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
+    (imported?.startsWith("data:image/png;base64,") ? imported : undefined) ?? releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
 }
 
 export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
