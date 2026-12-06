@@ -184,7 +184,7 @@ export function GraphCanvas() {
     node.scrollTop = (-inset.y - top) * node.clientHeight / book.height;
   }, [campaignId, chapterId, pageId, inset.x, inset.y, book.width, book.height, left, top]);
 
-  if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
+  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
 
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();

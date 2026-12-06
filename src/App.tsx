@@ -106,7 +106,7 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  if (!ready) return <div className="grid h-full place-items-center text-stone-300">{uiText("正在恢复本地项目…")}</div>;
+  if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
   return <><Shell />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
 
@@ -406,14 +406,14 @@ function ListPreview() {
     <div className="h-full overflow-auto p-4">
       {[...campaign.chapters].sort((a, b) => a.order - b.order).map((chapter) => (
         <section key={chapter.id} className="mb-4">
-          <h3 className="mb-2 text-stone-300">{localized(lang, locale, chapter.titleKey)}</h3>
+          <h3 className="mb-2 text-[var(--text)]">{localized(lang, locale, chapter.titleKey)}</h3>
           {chapter.pages.map((page) => (
             <div key={page.id} className="mb-2 rounded border border-stone-700">
-              <button className="w-full px-3 py-1 text-left text-stone-400" onClick={() => openPage(campaign.id, chapter.id, page.id)}>页 {page.id}</button>
+              <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>页 {page.id}</button>
               {campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id).map((quest) => (
-                <button key={quest.id} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-stone-800" onClick={() => { openPage(campaign.id, chapter.id, page.id); select({ kind: "quest", id: quest.id }); }}>
-                  <span className="w-12 text-xs text-stone-500">{nodeVisual(preview, quest.deps)}</span>
-                  <span>{localized(lang, locale, quest.titleKey)}<small className="block text-stone-400">{localized(lang, locale, quest.descriptionKey)}</small></span>
+                <button key={quest.id} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-[var(--panel-2)]" onClick={() => { openPage(campaign.id, chapter.id, page.id); select({ kind: "quest", id: quest.id }); }}>
+                  <span className="w-12 text-xs text-[var(--muted)]">{nodeVisual(preview, quest.deps)}</span>
+                  <span>{localized(lang, locale, quest.titleKey)}<small className="block text-[var(--muted)]">{localized(lang, locale, quest.descriptionKey)}</small></span>
                 </button>
               ))}
             </div>
@@ -788,11 +788,11 @@ function locateIssue(issue: Issue) {
 }
 
 function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
-  if (!issues.length) return <p className="text-stone-500">{uiText("没有问题。")}</p>;
+  if (!issues.length) return <p className="text-[var(--muted)]">{uiText("没有问题。")}</p>;
   const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning")];
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
     <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
-      <span className={issue.severity === "error" ? "text-red-300" : "text-amber-300"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
+      <span className={issue.severity === "error" ? "text-[var(--error)]" : "text-[var(--warning)]"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
     </button></li>
   ))}</ul>;
 }
@@ -839,13 +839,13 @@ function SkinPanel() {
         </select>
       </label>
       <label className="block">{uiText("皮肤")}
-        <select aria-label={uiText("皮肤")} className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
+        <select aria-label={uiText("皮肤")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="prototype">{uiText("原型（模板四态框）")}</option>
           <option value="adrift">{uiText("默认")}</option>
           <option value="btb">{uiText("BTB 极简")}</option>
         </select>
       </label>
-      <p className="text-xs text-stone-500">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
+      <p className="text-xs text-[var(--muted)]">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
       <div className="flex flex-wrap gap-2">
         <label className="ghost">{uiText("导入 zip")}
           <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
@@ -897,8 +897,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
-      <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full rounded bg-stone-800 px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
+      <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("皮肤")}
         <select aria-label={uiText("皮肤")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
           <option value="prototype">{uiText("原型（模板四态框）")}</option>
@@ -921,8 +921,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={confirmOver} onChange={event => setConfirmOver(event.target.checked)} />
         {uiText("确认带警告导出")} ({warnings.length})
       </label>}
-      {issues.some((issue) => issue.severity === "error") && <ul className="mb-3 text-red-300">{issues.filter((issue) => issue.severity === "error").map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>}
-      {message && <p className="mb-3 whitespace-pre-wrap text-red-300">{message}</p>}
+      {issues.some((issue) => issue.severity === "error") && <ul className="mb-3 text-[var(--error)]">{issues.filter((issue) => issue.severity === "error").map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>}
+      {message && <p className="mb-3 whitespace-pre-wrap text-[var(--error)]">{message}</p>}
     </Modal>
   );
 }
@@ -946,8 +946,8 @@ function Corrupt() {
   return (
     <div className="mx-auto max-w-lg p-8">
       <h1 className="mb-2 text-xl">{uiText("本地项目读不出来")}</h1>
-      <p className="mb-4 text-stone-300">{uiText("损坏的记录没有被覆盖。可以先把原始数据下载下来。")}</p>
-      <button className="rounded bg-amber-700 px-3 py-2" onClick={downloadCorrupt}>{uiText("导出原始数据")}</button>
+      <p className="mb-4 text-[var(--text)]">{uiText("损坏的记录没有被覆盖。可以先把原始数据下载下来。")}</p>
+      <button className="primary px-3 py-2" onClick={downloadCorrupt}>{uiText("导出原始数据")}</button>
     </div>
   );
 }

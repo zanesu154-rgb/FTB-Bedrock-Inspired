@@ -117,18 +117,18 @@ svg image {
   color: var(--accent);
 }
 
-.topbar select,
-.field input,
-.field select,
-.field textarea,
-.prop input,
-.prop select,
-.prop textarea {
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+select,
+textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--input);
+  color: var(--text);
   padding: 6px 8px;
 }
+
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input { accent-color: var(--accent); }
 
 .topbar button,
 .ghost {
