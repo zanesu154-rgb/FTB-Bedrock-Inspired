@@ -26,15 +26,28 @@ try {
     const bounds = await stage.boundingBox();
     const mouse = { clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2 };
     const svg = stage.locator("svg.quest-map-svg");
-    const measure = () => svg.evaluate((node, { clientX, clientY }) => {
-      const rect = node.getBoundingClientRect();
-      return { width: rect.width, x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height };
-    }, mouse);
+    const shell = page.locator(".package-shell");
+    const measure = async () => {
+      const frame = await shell.boundingBox();
+      const graph = await svg.evaluate((node, { clientX, clientY }) => {
+        const matrix = node.getScreenCTM();
+        const cursor = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+        const [a, b] = [...node.querySelectorAll("[data-quest]")].slice(0, 2)
+          .map(quest => new DOMPoint().matrixTransform(quest.getScreenCTM()));
+        return { x: cursor.x, y: cursor.y, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+      }, mouse);
+      return { frame, ...graph };
+    };
     const before = await measure();
     await stage.dispatchEvent("wheel", { ...mouse, ctrlKey: true, deltaY: -70, cancelable: true });
     const after = await measure();
-    assert.ok(after.width > before.width);
-    assert.ok(Math.abs(after.x - before.x) < 0.01 && Math.abs(after.y - before.y) < 0.01);
+    assert.deepEqual(after.frame, before.frame);
+    assert.ok(Math.abs(after.distance / before.distance - Math.exp(0.14)) < 0.01);
+    assert.ok(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1);
+    const reset = page.getByTitle("恢复到 100%");
+    assert.equal(await reset.textContent(), "115%");
+    await reset.click();
+    assert.equal(await reset.textContent(), "100%");
     // Return to known nodes, then test that Shift is intercepted by resize and not by scrolling.
     await page.getByText("route", { exact: true }).first().click();
     const node = stage.locator('[data-quest="ready"]');

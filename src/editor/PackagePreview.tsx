@@ -384,7 +384,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     };
     if (isControl(control)) {
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount, skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined);
-      const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
+      const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
         quest.chapterId === chapter.id && quest.pageId === page.pageId));

@@ -59,15 +59,17 @@ try {
       { x: midX + shift - radius, y: midY, id: 1 },
       { x: midX + shift + radius, y: midY, id: 2 },
     ];
-    const beforePinch = (await book.boundingBox()).width;
+    const beforePinch = await book.boundingBox();
+    const nodeWidth = (await node.boundingBox()).width;
     await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(12, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(26, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    assert((await book.boundingBox()).width > beforePinch);
+    assert.deepEqual(await book.boundingBox(), beforePinch);
+    assert((await node.boundingBox()).width > nodeWidth);
     assert.equal(await node.getAttribute("transform"), worldPosition);
-    await stage.focus();
-    await mobile.keyboard.press("0");
-    assert(Math.abs((await book.boundingBox()).width - beforePinch) <= 1);
+    await mobile.getByTitle("恢复到 100%").tap();
+    assert.deepEqual(await book.boundingBox(), beforePinch);
+    assert(Math.abs((await node.boundingBox()).width - nodeWidth) <= 1);
 
     const openExport = () => mobile.getByRole("button", { name: "导出附加包", exact: true }).tap();
     await openExport();
@@ -436,7 +438,8 @@ try {
     await desktop.mouse.down();
     await desktop.mouse.move(destination.x, destination.y, { steps: 5 });
     await desktop.mouse.up();
-    assert.match(await first.getAttribute("transform"), /translate\(207 118\)/);
+    const [, x, y] = (await first.getAttribute("transform")).match(/translate\(([-\d]+) ([-\d]+)\)/);
+    assert.ok(Math.abs(Number(x) - 207) <= 1 && Math.abs(Number(y) - 118) <= 1);
     const handleBounds = await first.locator("[data-port]").boundingBox();
     await desktop.mouse.move(handleBounds.x + handleBounds.width / 2, handleBounds.y + handleBounds.height / 2);
     await desktop.mouse.down();

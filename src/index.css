@@ -1638,3 +1638,16 @@ dialog.modal-root[open] {
   stroke: var(--accent);
   stroke-dasharray: 4 3;
 }
+
+.graph-zoom-reset {
+  position: absolute;
+  z-index: 8;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--game-text);
+  background: var(--game-info);
+  font-size: 7px;
+}
