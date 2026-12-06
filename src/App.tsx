@@ -1,3 +1,4 @@
+import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
@@ -584,6 +585,7 @@ function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Is
     }
   }, [tab, selectedQuest]);
   const version = useEditor(state => state.identity?.version);
+  const versionLocked = useEditor(state => state.progressModeLocked || Object.keys(state.lockedModes).length > 0);
   const errors = issues.filter((issue) => issue.severity === "error").length;
   return (
     <aside className="prop-col">
@@ -598,7 +600,7 @@ function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Is
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
-        <p className="next-version">{uiText("下次导出版本号")} {(version ?? [1, 0, 0]).join(".")}</p>
+        <p className="next-version">{uiText("下次导出版本号")} {nextPackVersion(version, versionLocked).join(".")}</p>
       </div>
     </aside>
   );
@@ -665,6 +667,9 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       <input aria-label={uiText("章节图标")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
       <Caption text="显示在游戏的章节列表。" />
     </label>
+    <FieldIssues.Provider value={issues.filter(issue => issue.loc?.campaignId === campaign.id && issue.loc.chapterId === chapter.id && !issue.loc.questId)}>
+      <ChapterRequirements key={chapter.id} campaign={campaign} chapter={chapter} />
+    </FieldIssues.Provider>
     <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>
@@ -710,7 +715,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   const title = localized(lang, locale, quest.titleKey);
   const icon = resourceName(quest.icon, "item", summaryContext);
   const appearance = uiText("{shape} · {icon}图标").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
-  const mode = uiText(questDepMode(quest) === "all" ? "全部完成" : "任一完成");
+  const mode = quest.depMode === "count" ? uiText("满足 {count} 个").replace("{count}", String(quest.depCount ?? 1)) :
+    uiText(questDepMode(quest) === "all" ? "全部完成" : "任一完成");
   const dependency = quest.deps.length
     ? uiText("{count} 个，{mode}").replace("{count}", String(quest.deps.length)).replace("{mode}", () => mode)
     : uiText("无");
@@ -788,6 +794,7 @@ function locateIssue(issue: Issue) {
   const page = chapter?.pages.find(entry => entry.id === loc?.pageId) ?? chapter?.pages[0];
   if (!campaign || !chapter || !page) return;
   state.openPage(campaign.id, chapter.id, page.id);
+  if (!loc?.questId && loc?.field === "requires") state.select({ kind: "chapter" });
   if (loc?.questId) state.select({ kind: "quest", id: loc.questId });
   if (loc?.edgeIndex !== undefined) state.select({ kind: "edge", index: loc.edgeIndex });
 }
@@ -879,10 +886,15 @@ function IconOptions() {
   );
 }
 
+function nextPackVersion(current: [number, number, number] | undefined, published: boolean) {
+  if (!current) return [1, 0, 0];
+  return published ? [current[0], current[1], current[2] + 1] : current;
+}
+
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
   const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
-  const [version, setVersion] = useState((state.identity?.version ?? [1, 0, 0]).join("."));
+  const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, state.progressModeLocked || Object.keys(state.lockedModes).length > 0).join("."));
   const { grantStarterBook, setGrantStarterBook } = state;
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
@@ -963,11 +975,13 @@ function Unlock({ onClose }: { onClose: () => void }) {
 }
 
 function Corrupt() {
+  const corruptReason = useEditor(state => state.corruptReason);
   const downloadCorrupt = useEditor((state) => state.downloadCorrupt);
   return (
     <div className="mx-auto max-w-lg p-8">
       <h1 className="mb-2 text-xl">{uiText("本地项目读不出来")}</h1>
       <p className="mb-4 text-[var(--text)]">{uiText("损坏的记录没有被覆盖。可以先把原始数据下载下来。")}</p>
+      {corruptReason && <pre className="mb-3 whitespace-pre-wrap" role="alert">{corruptReason}</pre>}
       <button className="primary px-3 py-2" onClick={downloadCorrupt}>{uiText("导出原始数据")}</button>
     </div>
   );
@@ -1099,6 +1113,13 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
     setMessage("版本要写成 1.0.0 这样的三个整数");
     return;
+  }
+  if (state.identity && (state.progressModeLocked || Object.keys(state.lockedModes).length)) {
+    const index = parts.findIndex((part, i) => part !== state.identity!.version[i]);
+    if (index < 0 || parts[index] < state.identity.version[index]) {
+      setMessage(uiText("导出版本必须高于上次发布的版本。"));
+      return;
+    }
   }
   setBusy(true);
   try {

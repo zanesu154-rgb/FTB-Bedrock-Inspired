@@ -1,6 +1,6 @@
 import { jumpToQuest } from "../questSearch";
-import { blockedPrerequisites } from "../../schema/dependencies";
-import { useEffect, useState } from "react";
+import { deadlockPath } from "../../schema/dependencies";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { localized } from "../preview";
 import { editorArtwork, useReleaseArt } from "../releaseArt";
 import type { Quest } from "../../schema/quest";
@@ -9,6 +9,22 @@ import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
 import { useDependencyHighlight } from "./dependencyHighlight";
 import { useFieldIssues } from "./FieldIssues";
+
+export function PrerequisiteOptions({ quests, title, icon, location, onSelect }: {
+  quests: readonly Quest[]; title: (quest: Quest) => string; icon?: (quest: Quest) => string | null | undefined;
+  location?: (quest: Quest) => ReactNode; onSelect: (id: string) => void;
+}) {
+  return <div className="dependency-options">
+    {quests.map(quest => {
+      const source = icon?.(quest);
+      return <button key={quest.id} type="button" onClick={() => onSelect(quest.id)}>
+        {source && <img src={source} alt="" />}
+        <span><strong>{title(quest)}</strong><small>{quest.id}</small>{location?.(quest)}</span>
+      </button>;
+    })}
+    {!quests.length && <small>{uiText("没有匹配的任务")}</small>}
+  </div>;
+}
 
 export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
   const { config, campaignId, iconUrls, uploadedIconIds, editLocale, lang, addDep, removeDep } = useEditor();
@@ -23,7 +39,10 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
   const highlight = (id: string | null) => useDependencyHighlight.setState({ id });
   useEffect(() => () => useDependencyHighlight.setState({ id: null }), []);
   const needle = query.trim().toLowerCase();
-  const blocked = blockedPrerequisites(all, quest.id);
+  const blocked = useMemo(() => new Set(all.filter(entry => entry.id === quest.id || (campaign && deadlockPath({
+    ...campaign, quests: all.map(value => value.id === quest.id ? { ...value, deps: [...value.deps, entry.id] } : value),
+  }, quest.id))).map(entry => entry.id)), [all, campaign, quest.id]);
+  const countField = useFieldIssues("depCount");
   const candidates = all.filter(entry => !blocked.has(entry.id) && !quest.deps.includes(entry.id) &&
     (entry.id.toLowerCase().includes(needle) || title(entry).toLowerCase().includes(needle)));
   const add = (id: string) => { addDep(id, quest.id); setQuery(""); };
@@ -58,27 +77,25 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         {feedback}
       </label>
       <label className="field">{uiText("依赖组合")}
-        <select aria-label={uiText("依赖组合")} value={questDepMode(quest)} onChange={event => onChange({ depMode: event.target.value as "all" | "any" })}>
-          <option value="all">{uiText("全部")}</option><option value="any">{uiText("任一")}</option>
+        <select aria-label={uiText("依赖组合")} value={questDepMode(quest)} onChange={event => {
+          const depMode = event.target.value as Quest["depMode"];
+          onChange({ depMode, depCount: depMode === "count" ? quest.depCount ?? 1 : undefined });
+        }}>
+          <option value="all">{uiText("全部")}</option><option value="any">{uiText("任一")}</option><option value="count">{uiText("满足 N 个")}</option>
         </select>
       </label>
     </div>
-    {show && <div className="dependency-options">
-      {candidates.map(entry => {
-        const otherChapter = entry.chapterId !== quest.chapterId;
-        const elsewhere = otherChapter || entry.pageId !== quest.pageId;
-        const chapter = campaign?.chapters.find(chapter => chapter.id === entry.chapterId);
-        const source = icon(entry);
-        return <button type="button" key={entry.id} onClick={() => add(entry.id)}>
-          {source && <img src={source} alt="" />}
-          <span><strong>{title(entry)}</strong><small>{entry.id}</small>
-            {elsewhere && <small className="dependency-location">
-              {uiText(otherChapter ? "其他章" : "其他页")} · {chapter ? localized(lang, editLocale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
-            </small>}
-          </span>
-        </button>;
-      })}
-      {!candidates.length && <small>{uiText("没有匹配的任务")}</small>}
-    </div>}
+    {quest.depMode === "count" && <label className="field">{uiText("所需前置数量")}
+      <input {...countField.attributes} type="number" min={1} value={quest.depCount ?? 1}
+        onChange={event => onChange({ depCount: Math.max(1, Math.floor(Number(event.target.value) || 1)) })} />
+      {countField.feedback}
+    </label>}
+    {show && <PrerequisiteOptions quests={candidates} title={title} icon={icon} onSelect={add} location={entry => {
+      const otherChapter = entry.chapterId !== quest.chapterId;
+      const chapter = campaign?.chapters.find(value => value.id === entry.chapterId);
+      return (otherChapter || entry.pageId !== quest.pageId) && <small className="dependency-location">
+        {uiText(otherChapter ? "其他章" : "其他页")} · {chapter ? localized(lang, editLocale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
+      </small>;
+    }} />}
   </div>;
 }

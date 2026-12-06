@@ -2,7 +2,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
-import { key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
+import { chapterForScope, chapterProgress, requiredQuest, key, read, recordFor, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
@@ -96,7 +96,9 @@ function selectPage(player, preferredCampaign) {
   if (!chosen) return;
   const { campaign } = chosen;
   const preference = campaignPreference(saved, campaign.id);
-  const chapter = campaign.chapters.find(entry => entry.id === preference.chapter) ?? campaign.chapters[0];
+  const unlocked = campaign.chapters.filter(entry => chapterForScope(chosen.scope, campaign, entry));
+  const chapter = unlocked.find(entry => entry.id === preference.chapter) ?? unlocked[0];
+  if (!chapter) return { ...chosen, chapter: undefined, page: undefined };
   const page = rememberedPage(chapter, preference);
   return { ...chosen, chapter, page };
 }
@@ -113,7 +115,12 @@ function populate(view) {
 function refreshGraph(view) {
   const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
-    quest => stateFor(scope, campaign, quest), dependencyState);
+    quest => stateFor(scope, campaign, quest), dependencyState, id => {
+      const chapter = campaign.chapters.find(entry => entry.id === id);
+      const locked = !chapterForScope(scope, campaign, chapter);
+      const progress = chapterProgress(campaign, id, questId => recordFor(scope, campaign.questsById.get(questId)).complete);
+      return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
+    }, requiredQuest);
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);
@@ -195,7 +202,7 @@ function pollModal(view) {
 
 function activateModal(view, action) {
   if (action.kind === "modal_close") {
-    if (!view.campaign) {
+    if (!view.chapter && !view.modal.returnTo) {
       closeModal(view);
       return forget(view.player.id);
     }
@@ -203,10 +210,10 @@ function activateModal(view, action) {
     closeModal(view);
     if (prior) openModal(view, prior);
   }
-  if (action.kind === "modal_page") openModal(view, action.id);
+  if (action.kind === "modal_page" && (!action.id.startsWith("|modal:list:") || canUseChapter(view))) openModal(view, action.id);
   if (action.kind === "modal_quest") {
     const live = scopeFor(view.player, view.campaign);
-    if (live?.id !== view.scope.id || live?.revision !== view.scope.revision) return;
+    if (live?.id !== view.scope.id || live?.revision !== view.scope.revision || !canUseChapter(view)) return;
     const origin = view.modal.tag;
     closeModal(view);
     showQuest(view, action.id, origin);
@@ -214,13 +221,14 @@ function activateModal(view, action) {
   if (action.kind === "modal_claim_all") {
     closeModal(view);
     claimChapter(view);
-    populate(view);
+    if (canUseChapter(view)) populate(view);
   }
   if (action.kind === "modal_campaign") {
     const campaign = campaigns.get(action.id);
     if (!campaign || !scopeFor(view.player, campaign)) return openModal(view, "|modal:no_team|", view.modal.tag);
     const chosen = selectPage(view.player, campaign.id);
     if (!chosen || chosen.campaign.id !== campaign.id) return;
+    if (!chosen.chapter) return openModal(view, "|modal:no_chapter|", view.modal.tag);
     closeModal(view);
     Object.assign(view, chosen);
     populate(view);
@@ -248,7 +256,7 @@ function updateDetail(view, record = recordFor(view.scope, view.detail.quest)) {
 function pollDetail(view) {
   const { detail, player, campaign, scope, container } = view;
   const live = scopeFor(player, campaign);
-  if (live?.id !== scope.id || live?.revision !== scope.revision) {
+  if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view)) {
     clearButtons(player);
     forget(player.id);
     return;
@@ -291,6 +299,14 @@ function pollDetail(view) {
   updateDetail(view);
 }
 
+function canUseChapter(view, chapter = view.chapter) {
+  return chapterForScope(view.scope, view.campaign, chapter);
+}
+
+function unavailableModal(view) {
+  return view.campaign ? "|modal:no_chapter|" : "|modal:no_team|";
+}
+
 function activate(view, action) {
   const { player, campaign, scope } = view;
   const current = scopeFor(player, campaign);
@@ -302,12 +318,13 @@ function activate(view, action) {
     forget(player.id);
     return;
   }
+  if (!canUseChapter(view)) return;
   if (action.kind === "quest") return showQuest(view, action.id);
   if (action.kind === "list") return openModal(view, `|modal:list:${campaign.id}:${view.chapter.id}|`);
   if (action.kind === "back") return openModal(view, "|modal:campaign|");
   if (action.kind === "chapter") {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
-    if (chapter && chapter !== view.chapter) {
+    if (chapter && chapter !== view.chapter && canUseChapter(view, chapter)) {
       view.chapter = chapter;
       view.page = rememberedPage(chapter, campaignPreference(readPreference(player), campaign.id));
     }
@@ -325,7 +342,7 @@ function activate(view, action) {
 function showQuest(view, questId, returnModal) {
   const { player, campaign, scope } = view;
   const quest = campaign.questsById.get(questId);
-  if (!quest || quest.chapterId !== view.chapter.id) return;
+  if (!quest || quest.chapterId !== view.chapter?.id || !canUseChapter(view)) return;
   const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
   const id = layout.details?.[questId];
   if (!id) return;
@@ -337,7 +354,7 @@ function showQuest(view, questId, returnModal) {
 function claimChapter(view) {
   const { player, campaign, scope, chapter } = view;
   const live = scopeFor(player, campaign);
-  if (live?.id !== scope.id || live?.revision !== scope.revision) return;
+  if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view)) return;
   for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
     const record = recordFor(scope, quest);
     if (!record.complete) continue;
@@ -358,7 +375,8 @@ function markOpened(player, entity) {
     if (view.open) clearButtons(player);
     if (view.modal) closeModal(view);
     view.open = true;
-    if (!view.campaign) openModal(view, "|modal:no_team|");
+    if (!view.chapter || !canUseChapter(view)) Object.assign(view, selectPage(player, view.campaign?.id));
+    if (!view.chapter) openModal(view, unavailableModal(view));
     else if (view.detail) resetDetail(view, populate);
     else populate(view);
   } catch (error) {
@@ -452,6 +470,12 @@ export function trackQuestBooks() {
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
+          const live = view.open && view.chapter ? scopeFor(player, view.campaign) : undefined;
+          if (view.open && view.chapter && (view.scope.id !== live?.id ||
+              view.scope.revision !== live?.revision || !canUseChapter(view))) {
+            invalidateQuestBook(id);
+            continue;
+          }
           if (view.open && view.modal) pollModal(view);
           else if (view.open && view.detail) pollDetail(view);
           else if (view.open) {
@@ -463,7 +487,7 @@ export function trackQuestBooks() {
             if (index > 0) {
               clearButtons(player);
               void Promise.resolve(activate(view, view.slots[index].action)).catch(error => console.warn(`[TZGQ] Chest action: ${error}`));
-            }
+            } else if (view.chapter && system.currentTick % 10 === 0) refreshGraph(view);
           }
           continue;
         }
@@ -475,8 +499,8 @@ export function trackQuestBooks() {
         views.set(id, view);
         if (view.container) {
           protectChestTitle(entity, chestTitle);
-          if (view.campaign) populate(view);
-          else openModal(view, "|modal:no_team|");
+          if (view.chapter) populate(view);
+          else openModal(view, unavailableModal(view));
         }
       } catch (error) {
         forget(id);

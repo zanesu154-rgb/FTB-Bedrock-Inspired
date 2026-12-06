@@ -42,7 +42,7 @@ describe("page budget", () => {
 
 function wide(count: number) {
   const config = {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     campaigns: [{
       id: "trail",
       titleKey: "tzgq.campaign.trail.title",

@@ -13,6 +13,9 @@ export const backButton: ModalButton = { label: "tzgq.ui.back", action: { kind: 
 
 export function createBookModals(config?: QuestConfig): BookModal[] {
   const modals: BookModal[] = [{ tag: NO_TEAM_MODAL, title: "tzgq.ui.book", body: "tzgq.ui.no_team", rows: [], footer: [backButton] }];
+  modals.push({ tag: modalTag("no_chapter"), title: "tzgq.ui.book", body: "tzgq.ui.no_chapter", rows: [], footer: [
+    { label: "tzgq.ui.switch_campaign", action: { kind: "modal_page", id: modalTag("campaign") } }, backButton,
+  ] });
   modals.push({
     tag: modalTag("claim_all"), title: "tzgq.ui.claim_all", body: "tzgq.ui.batch_prompt", rows: [],
     footer: [{ label: "tzgq.ui.confirm", action: { kind: "modal_claim_all" } }, backButton],

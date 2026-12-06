@@ -28,10 +28,10 @@ export function migrateProject(raw: unknown): StoredProject {
 }
 
 /** Corrupt payloads are returned to the caller and never written back over previous. */
-export function loadOrKeep(raw: unknown, previous: StoredProject | null): { project: StoredProject | null; corrupt?: string } {
+export function loadOrKeep(raw: unknown, previous: StoredProject | null): { project: StoredProject | null; corrupt?: string; error?: string } {
   try {
     return { project: migrateProject(raw) };
-  } catch {
-    return { project: previous, corrupt: JSON.stringify(raw) };
+  } catch (error) {
+    return { project: previous, corrupt: JSON.stringify(raw), error: error instanceof Error ? error.message : String(error) };
   }
 }

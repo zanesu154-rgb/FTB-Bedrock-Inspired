@@ -412,9 +412,28 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
     controls.push({ icon: image(foreground(icon), [4, 4], [12, 12], 3) });
-    controls.push(...sidebarCaption(page.chapterTitles[action.id!] ?? "", "chapter", 19, "100% - 35px"));
+    const chapterLabels = sidebarCaption(page.chapterTitles[action.id!] ?? "", "chapter", 19, "100% - 35px");
+    if (chapterLabels[1].caption_second) Object.assign(chapterLabels[1].caption_second, {
+      collection_index: slot, bindings: [hover, bind("(not " + hasTag("|chapter_empty|") + ")", "#visible")],
+    });
+    controls.push(...chapterLabels);
+    controls.push({ chapter_progress: {
+      ...label("#text", [-2, 11], [19, 9]), anchor_from: "top_right", anchor_to: "top_right",
+      text_alignment: "right", localize: false, font_scale_factor: 0.6, collection_index: slot,
+      bindings: [hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible"),
+        bind("(#hover_text - '§f' - '§o' - '§r' - '|chapter_claimable|' - '|chapter_empty|')", "#text")],
+    } }, { chapter_empty: {
+      ...label("tzgq.ui.no_required_quests", [19, 11], ["100% - 20px", 9]), font_scale_factor: 0.7,
+      collection_index: slot, bindings: [hover, bind(hasTag("|chapter_empty|"), "#visible")],
+    } }, { chapter_locked_shade: {
+      ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 5), alpha: 0.5, collection_index: slot,
+      bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
+    } }, { chapter_lock: {
+      ...image("textures/tzgq/chapter_lock", [-4, 5], [9, 9], 6), anchor_from: "top_right",
+      anchor_to: "top_right", collection_index: slot, bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
+    } });
     controls.push({ claim_badge: {
-      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [-3, 5], [10, 10], 4),
+      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [-3, 1], [10, 10], 4),
       anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
     } });
@@ -424,11 +443,17 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
   if (interactive) controls.push({ press: {
-    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
+    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: kind === "chapter"
+      ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")] : [details],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
     controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
   } });
-  return { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
+  const row: UiControl = { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
+  if (kind !== "chapter") return row;
+  return { ...box(offset, size, 3), type: "panel", collection_index: slot,
+    bindings: [details, hover, bind("(not " + hasTag("|chapter_hidden|") + ")", "#visible")],
+    controls: [{ chapter_row: { ...row, offset: [0, 0], size: FULL_SCREEN, layer: 0 } }],
+  };
 }
 
 function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId): UiControl {

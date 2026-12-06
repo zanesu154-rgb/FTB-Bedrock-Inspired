@@ -1,3 +1,4 @@
+import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
@@ -54,6 +55,7 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
     url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,
   }];
 }));
+editTextures.set("textures/tzgq/chapter_lock", { url: publicUrl("template/Quests_RP/textures/tzgq/chapter_lock.png"), pixels: [9, 9] });
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
@@ -220,6 +222,19 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
+  const completed = (target: NonNullable<typeof campaign>, id: string) => {
+    if (!target.quests.some(quest => quest.id === id)) return false;
+    const visual = overrides[`${target.id}/${id}`] ?? state.preview;
+    return visual === "complete" || visual === "claimable";
+  };
+  const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
+    editing || chapterAvailable(target, entry, id => completed(target, id));
+  const chapterLocked = Boolean(campaign && chapter && !chapterOpen(campaign, chapter));
+  const fallbackChapter = chapterLocked && campaign
+    ? [...campaign.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(campaign, entry)) : undefined;
+  useEffect(() => {
+    if (campaign && fallbackChapter) state.openPage(campaign.id, fallbackChapter.id, fallbackChapter.pages[0].id);
+  }, [campaign, fallbackChapter, state.openPage]);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
   const book = projectBook(config.campaigns, bookTarget);
   const canvas = canvasViewport(book, skinId);
@@ -233,7 +248,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   } : undefined;
   const page = editPage ?? artifact?.built.pages.find((entry) =>
     entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
-  const activeDetail = !editing && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
+  const activeDetail = !editing && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
@@ -264,18 +279,30 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       return match ? sidebarLabel(localized(match[1]), match[2] === "chapter" ? "chapter" : "campaign")[Number(match[3])] : localized(key);
     };
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
+    const status = (quest: Quest) => {
+      if (editing) return questStatus(quest);
+      const owner = campaign.chapters.find(value => value.id === quest.chapterId);
+      if (owner && !chapterOpen(campaign, owner)) return "locked";
+      if (!overrides[`${campaign.id}/${quest.id}`] && state.preview === "derived") {
+        return thresholdMet(quest.deps, quest.depMode ?? "all", quest.depCount, id => completed(campaign, id)) ? "active" : "locked";
+      }
+      return questStatus(quest);
+    };
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
         return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
-          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${questStatus(quest)}` };
+          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${status(quest)}` };
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
-          questStatus(quest) === "claimable");
+          status(quest) === "claimable");
+        const required = campaign.quests.filter(quest => quest.chapterId === chapter.id);
+        const progress = required.length ? `${required.filter(quest => completed(campaign, quest.id)).length}/${required.length}` : "|chapter_empty|";
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
-          data: claimable ? "|chapter_claimable|" : undefined };
+          data: chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") + progress :
+            chapter.hiddenUntilUnlocked ? "|chapter_hidden|" : "|chapter_locked|" };
 
       }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
@@ -285,17 +312,17 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const to = quests.get(edge.to);
       if (!from || !to) continue;
       slots.push({ index: page.actions.length + index, label: "",
-        texture: `textures/tzgq/${edge.texture}_${dependencyState(questStatus(from), questStatus(to))}` });
+        texture: `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}` });
     }
     const detailEntry = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
       ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.[0]?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
-    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === modal);
+    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
-    const rootData = "page:" + page.layoutId + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
+    const rootData = (chapterLocked ? "" : "page:" + page.layoutId) + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };
@@ -303,20 +330,20 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
       const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
-      const data = quest ? `|${questStatus(quest)}|` :
+      const data = quest ? `|${status(quest)}|` :
         target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
     if (detailEntry) {
       const { quest } = detailEntry;
-      const status = questStatus(quest);
+      const visual = status(quest);
       addData(d, "|enabled|", text("tzgq.ui.back"));
       addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
-      addData(d + 4, `|${status}|`);
+      addData(d + 4, `|${visual}|`);
       quest.conditions.forEach((entry, i) => {
         const count = "count" in entry ? entry.count : 1;
-        const complete = status === "claimable" || status === "complete";
-        const ready = status === "active" && entry.type === "checkmark";
+        const complete = visual === "claimable" || visual === "complete";
+        const ready = visual === "active" && entry.type === "checkmark";
         addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
         addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
         if (ready) {
@@ -324,12 +351,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         }
       });
       quest.rewards.forEach((_, i) => {
-        addData(d + 11 + i, status === "complete" ? "|claimed|" : status === "locked" ? "|locked|" :
-          status === "claimable" ? "|available|" : "|reward|");
-        if (status === "claimable") addData(d + 23 + i, "|enabled|", text("tzgq.ui.claim"));
+        addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
+          visual === "claimable" ? "|available|" : "|reward|");
+        if (visual === "claimable") addData(d + 23 + i, "|enabled|", text("tzgq.ui.claim"));
       });
     }
-    detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest} onClick={() =>
+    detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
       setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
       if (activeModal) {
@@ -348,7 +375,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             setModalReturn(activeModal.tag);
             setModal(modalTag("no_team"));
           } else if (target) {
-            const first = [...target.chapters].sort((a, b) => a.order - b.order)[0];
+            const first = [...target.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(target, entry));
+            if (!first) { setModalReturn(activeModal.tag); setModal(modalTag("no_chapter")); return; }
             state.openPage(target.id, first.id, first.pages[0].id);
             setModal(null);
             setDetail(null);
@@ -365,10 +393,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         return;
       }
       const action = page.actions[slot.index];
-      if (!action) return;
+      if (!action || chapterLocked) return;
       if (action.kind === "chapter") {
         const target = campaign.chapters.find(({ id }) => id === action.id);
-        if (target) state.openPage(campaign.id, target.id, target.pages[0].id);
+        if (target && chapterOpen(campaign, target)) state.openPage(campaign.id, target.id, target.pages[0].id);
       } else if (action.kind === "quest" && action.id) {
         state.select({ kind: "quest", id: action.id });
         setDetail(action.id);

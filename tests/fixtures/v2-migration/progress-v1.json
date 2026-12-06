@@ -1,0 +1,69 @@
+{
+  "player": {
+    "tzgq:v1:solo:trail:one": {
+      "version": 1,
+      "revision": 2,
+      "complete": false,
+      "conditions": {
+        "check": {
+          "count": 1,
+          "done": false
+        }
+      },
+      "rewards": {}
+    },
+    "tzgq:v1:solo:trail:two": {
+      "version": 1,
+      "revision": 2,
+      "complete": true,
+      "conditions": {
+        "check": {
+          "count": 1,
+          "done": true
+        }
+      },
+      "rewards": {
+        "xp": {
+          "state": "claimed"
+        }
+      }
+    },
+    "tzgq:v1:solo:trail:three": {
+      "version": 1,
+      "revision": 2,
+      "complete": true,
+      "conditions": {
+        "check": {
+          "count": 1,
+          "done": true
+        }
+      },
+      "rewards": {
+        "xp": {
+          "state": "pending",
+          "player": "tester",
+          "at": 1700000000000
+        }
+      }
+    },
+    "tzgq:v1:membership:team": {
+      "version": 1,
+      "teamId": "team_1",
+      "revision": 1
+    }
+  },
+  "world": {
+    "tzgq:v1:team:team:team_1:one": {
+      "version": 1,
+      "revision": 2,
+      "complete": true,
+      "conditions": {},
+      "rewards": {}
+    },
+    "tzgq:v1:team_meta:team:team_1": {
+      "version": 1,
+      "id": "team_1",
+      "name": "Test"
+    }
+  }
+}

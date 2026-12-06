@@ -1,5 +1,9 @@
 import config from "./quests_config.js";
 
+if (config.schemaVersion !== 1 && config.schemaVersion !== 2) {
+  throw Error(`Unsupported quests_config schemaVersion: ${config.schemaVersion}`);
+}
+
 export const campaigns = new Map();
 for (const campaign of config.campaigns) {
   const questsById = new Map();

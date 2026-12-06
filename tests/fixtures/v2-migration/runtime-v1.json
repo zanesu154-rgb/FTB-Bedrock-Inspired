@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "campaigns": [
+    {
+      "id": "trail",
+      "titleKey": "tzgq.campaign.trail.title",
+      "progressMode": "solo",
+      "chapters": [
+        {
+          "id": "start",
+          "titleKey": "tzgq.campaign.trail.start",
+          "icon": "book",
+          "order": 1,
+          "pages": [
+            {
+              "id": "route",
+              "width": 158,
+              "height": 120
+            }
+          ]
+        },
+        {
+          "id": "next",
+          "titleKey": "tzgq.campaign.trail.next",
+          "icon": "book",
+          "order": 2,
+          "pages": [
+            {
+              "id": "route",
+              "width": 158,
+              "height": 120
+            }
+          ]
+        }
+      ],
+      "quests": [
+        {
+          "id": "one",
+          "chapterId": "start",
+          "pageId": "route",
+          "x": 30,
+          "y": 60,
+          "titleKey": "tzgq.campaign.trail.one",
+          "descriptionKey": "tzgq.campaign.trail.one_desc",
+          "icon": "book",
+          "deps": [],
+          "conditions": [
+            {
+              "id": "check",
+              "type": "checkmark"
+            }
+          ],
+          "rewards": [
+            {
+              "id": "xp",
+              "type": "xp",
+              "amount": 1,
+              "unit": "points"
+            }
+          ]
+        },
+        {
+          "id": "two",
+          "chapterId": "start",
+          "pageId": "route",
+          "x": 90,
+          "y": 60,
+          "titleKey": "tzgq.campaign.trail.two",
+          "descriptionKey": "tzgq.campaign.trail.two_desc",
+          "icon": "book",
+          "deps": [],
+          "conditions": [
+            {
+              "id": "check",
+              "type": "checkmark"
+            }
+          ],
+          "rewards": [
+            {
+              "id": "xp",
+              "type": "xp",
+              "amount": 1,
+              "unit": "points"
+            }
+          ]
+        },
+        {
+          "id": "three",
+          "chapterId": "next",
+          "pageId": "route",
+          "x": 30,
+          "y": 60,
+          "titleKey": "tzgq.campaign.trail.three",
+          "descriptionKey": "tzgq.campaign.trail.three_desc",
+          "icon": "book",
+          "deps": [
+            "one",
+            "two"
+          ],
+          "conditions": [
+            {
+              "id": "check",
+              "type": "checkmark"
+            }
+          ],
+          "rewards": [
+            {
+              "id": "xp",
+              "type": "xp",
+              "amount": 1,
+              "unit": "points"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

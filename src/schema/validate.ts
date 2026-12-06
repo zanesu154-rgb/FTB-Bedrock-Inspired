@@ -1,3 +1,4 @@
+import { deadlockPath } from "./dependencies";
 import { questKeyBudget } from "./propertyKeys";
 export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
@@ -91,26 +92,33 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       push({ severity: "error", code: "id.duplicate", message: `任务 ID 重复：${id}`, loc });
     }
     const questById = new Map(campaign.quests.map((quest) => [quest.id, quest]));
-    const color = new Map<string, number>();
-    let cycleAt: string | undefined;
-    const visit = (id: string) => {
-      const mark = color.get(id) ?? 0;
-      if (mark === 1) {
-        cycleAt = id;
-        return;
-      }
-      if (mark === 2) return;
-      color.set(id, 1);
-      const quest = questById.get(id);
-      if (quest) for (const dep of quest.deps) if (questById.has(dep)) visit(dep);
-      color.set(id, 2);
-    };
-    for (const quest of campaign.quests) visit(quest.id);
-    if (cycleAt) {
-      push({ severity: "error", code: "dep.cycle", message: `依赖成环，涉及 ${cycleAt}`, loc: { ...loc, questId: cycleAt } });
+    const cycle = deadlockPath(campaign);
+    if (cycle) {
+      const quest = campaign.quests.find(entry => cycle.includes(`q:${entry.id}`));
+      const chapterId = cycle.find(id => id.startsWith("c:"))?.slice(2) ?? quest?.chapterId;
+      push({ severity: "error", code: "dep.cycle", message: `依赖成环：${cycle.map(id => id.slice(2)).join(" → ")}`,
+        loc: { ...loc, chapterId, questId: quest?.id, field: quest ? "deps" : "requires" } });
     }
+    const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
+    const tied = dupes(ordered.map(chapter => String(chapter.order))).length > 0;
 
     for (const chapter of campaign.chapters) {
+      const target = { ...loc, chapterId: chapter.id, field: "requires" };
+      const requires = chapter.requires;
+      if (requires && "previousChapter" in requires && (ordered[0] === chapter || tied)) {
+        push({ severity: "error", code: "chapter.previous", message: "上一章要求必须有明确的前一章，章节排序不能重复", loc: target });
+      }
+      if (requires && "quests" in requires) {
+        for (const id of new Set(requires.quests)) {
+          const prerequisite = questById.get(id);
+          if (!prerequisite || prerequisite.chapterId === chapter.id) {
+            push({ severity: "error", code: "chapter.requires", message: `章节前置任务不存在或位于本章：${id}`, loc: target });
+          }
+        }
+        if (!requires.quests.length) push({ severity: "error", code: "chapter.requires", message: "请选择至少一个章节前置任务", loc: target });
+      }
+      if (!requires && chapter.hiddenUntilUnlocked) push({ severity: "warning", code: "chapter.hidden", message: "始终解锁的章节不会隐藏", loc: target });
+
       for (const id of dupes(chapter.pages.map((page) => page.id))) {
         push({ severity: "error", code: "id.duplicate", message: `页面 ID 重复：${id}`, loc: { ...loc, chapterId: chapter.id } });
       }
@@ -141,6 +149,11 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const dep of quest.deps) {
         if (dep === quest.id) push({ severity: "error", code: "dep.self", message: `任务 ${quest.id} 依赖自己`, loc: { ...qloc, field: "deps" } });
         else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: `依赖不存在：${dep}`, loc: { ...qloc, field: "deps" } });
+      }
+      if (quest.depMode === "count" && (!Number.isSafeInteger(quest.depCount) || quest.depCount! < 1 ||
+          quest.depCount! > new Set(quest.deps).size)) {
+        push({ severity: "error", code: "dep.count", message: `前置数量必须介于 1 和 ${new Set(quest.deps).size} 之间`,
+          loc: { ...qloc, field: "depCount" } });
       }
       if (quest.conditions.length > DETAIL_LIMIT || quest.rewards.length > DETAIL_LIMIT) {
         push({ severity: "error", code: "detail.limit", message: `任务 ${quest.id} 的条件和奖励各最多 ${DETAIL_LIMIT} 项`, loc: qloc });

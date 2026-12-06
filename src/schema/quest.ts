@@ -96,12 +96,33 @@ const campaign = z
   })
   .strict();
 
-export const questConfigSchema = z
+export const questConfigV1Schema = z
   .object({
     schemaVersion: z.literal(1),
     campaigns: z.array(campaign).min(1),
   })
   .strict();
+
+const chapterRequirement = z.union([
+  z.object({ quests: z.array(configId).min(1), mode: z.enum(["all", "any"]) }).strict(),
+  z.object({ previousChapter: z.literal(true) }).strict(),
+]);
+
+const chapterV2 = chapter.extend({ requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
+const questV2 = quest.extend({ depMode: z.enum(["all", "any", "count"]).optional(), depCount: positiveInt.optional() })
+  .superRefine((value, ctx) => {
+    if ((value.depMode === "count") !== (value.depCount !== undefined)) {
+      ctx.addIssue({ code: "custom", path: ["depCount"], message: "仅计数依赖需要填写前置数量" });
+    }
+  });
+export const questConfigSchema = questConfigV1Schema.extend({
+  schemaVersion: z.literal(2),
+  campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2) })).min(1),
+});
+
+export function upgradeV1toV2(input: unknown) {
+  return questConfigSchema.parse({ ...questConfigV1Schema.parse(input), schemaVersion: 2 });
+}
 
 export type QuestConfig = z.infer<typeof questConfigSchema>;
 export type Campaign = QuestConfig["campaigns"][number];
@@ -113,7 +134,8 @@ export type Condition = Quest["conditions"][number];
 export type Reward = Quest["rewards"][number];
 
 export function parseConfig(input: unknown): QuestConfig {
-  return questConfigSchema.parse(input);
+  return input && typeof input === "object" && "schemaVersion" in input && input.schemaVersion === 1
+    ? upgradeV1toV2(input) : questConfigSchema.parse(input);
 }
 
 export function normalizeShape(shape?: string): Shape {
@@ -126,6 +148,6 @@ export function questShape(quest: Quest): Shape {
   return normalizeShape(quest.shape);
 }
 
-export function questDepMode(quest: Quest): "all" | "any" {
+export function questDepMode(quest: Quest): "all" | "any" | "count" {
   return quest.depMode ?? "all";
 }

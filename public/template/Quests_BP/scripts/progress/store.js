@@ -68,10 +68,45 @@ export function recordFor(scope, quest) {
   }, recordValid);
 }
 
+export const requiredQuest = () => true;
+
+export function chapterProgress(campaign, chapterId, complete) {
+  const quests = campaign.quests.filter(quest => quest.chapterId === chapterId && requiredQuest(quest));
+  return { done: quests.filter(quest => complete(quest.id)).length, total: quests.length };
+}
+
+function meets(ids, mode, count, complete) {
+  const unique = [...new Set(ids)];
+  const target = mode === "count" ? count : mode === "any" ? Math.min(unique.length, 1) : unique.length;
+  return unique.filter(complete).length >= target;
+}
+
+export function chapterUnlocked(campaign, chapter, complete, seen = new Set()) {
+  if (!chapter) return false;
+  if (!chapter.requires) return true;
+  if ("quests" in chapter.requires) return meets(chapter.requires.quests, chapter.requires.mode, undefined, complete);
+  if (seen.has(chapter.id)) return false;
+  seen.add(chapter.id);
+  const previous = campaign.chapters[campaign.chapters.indexOf(chapter) - 1];
+  if (!chapterUnlocked(campaign, previous, complete, seen)) return false;
+  const progress = chapterProgress(campaign, previous.id, complete);
+  return progress.done === progress.total;
+}
+
+export function chapterForScope(scope, campaign, chapter) {
+  return chapterUnlocked(campaign, chapter, id => {
+    const quest = campaign.questsById.get(id);
+    return quest ? recordFor(scope, quest).complete : false;
+  });
+}
+
 export function unlocked(scope, campaign, quest) {
-  if (!quest.deps.length) return true;
-  const completed = id => recordFor(scope, campaign.questsById.get(id)).complete;
-  return quest.depMode === "any" ? quest.deps.some(completed) : quest.deps.every(completed);
+  const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+  if (chapter?.requires && !chapterForScope(scope, campaign, chapter)) return false;
+  return meets(quest.deps, quest.depMode, quest.depCount, id => {
+    const prerequisite = campaign.questsById.get(id);
+    return prerequisite ? recordFor(scope, prerequisite).complete : false;
+  });
 }
 
 export function stateFor(scope, campaign, quest, record = recordFor(scope, quest)) {
