@@ -60,7 +60,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
     expect(strings["tzgq.ui.back"]).toBe(cancel);
   }
   const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
-  const layer = Object.assign({}, ...graph.controls).graph_gate.controls[0].page_layer;
+  const layer = Object.assign({}, ...graph.controls).page_layer;
   const shade = surfaces.canvas_shade;
   expect(layer.size).toEqual([route.width, route.height]);
   const collectionBindings = [...JSON.stringify(page).matchAll(/"binding_name":"([^"]+)"/g)].map(match => match[1]);
@@ -70,6 +70,10 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   });
   expect(files.has("Quests_RP/textures/tzgq/chest_panel_shade.json")).toBe(true);
   expect(page.collection_index).toBe(0);
+  expect(page.bindings).toContainEqual(expect.objectContaining({
+    target_property_name: "#enabled",
+    source_property_name: "(not (not ((#hover_text - '|overlay|') = #hover_text)))",
+  }));
   expect(page.bindings.find((binding: { target_property_name: string }) => binding.target_property_name === "#visible").source_property_name).toContain(`page:${route.layoutId}`);
   expect(JSON.stringify(page)).not.toContain('"factory"');
   expect(uiStats.total).toBe(files.get(path)!.length);

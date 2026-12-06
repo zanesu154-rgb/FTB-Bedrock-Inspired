@@ -4,6 +4,7 @@ import { isConditionTextKey } from "../schema/conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import type { Condition, Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
+import type { SkinId } from "../skin/frames";
 import type { UiControl } from "./jsonUi";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -27,6 +28,21 @@ const box = (x: number, y: number, w: number | string, h: number | string): UiCo
 const image = (texture: string, alpha = 1): UiControl => ({
   ...box(0, 0, "100%", "100%"), type: "image", texture: `textures/tzgq/${texture}`, alpha,
 });
+export const OVERLAY_TEXTURE = "textures/ui/Black";
+
+export function fullScreenOverlay(skin: SkinId): UiControl {
+  // Legacy books use an inset data root, so expand equally on both sides.
+  const dimension = skin === "btb" ? "100%" : "100% + 16px";
+  return { anchor_from: "center", anchor_to: "center", size: [dimension, dimension] };
+}
+
+export function overlayShield(skin: SkinId): UiControl {
+  return {
+    ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true,
+    controls: [{ dim: { ...box(0, 0, "100%", "100%"), type: "image", texture: OVERLAY_TEXTURE, alpha: skin === "btb" ? 0.6 : 0.7 } }],
+  };
+}
+
 const label = (text: string, x: number, y: number, w: number, h = 14): UiControl => ({
   ...box(x, y, w, h), type: "label", text, localize: true, layer: 3,
 });
@@ -148,13 +164,13 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype"): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
-  const screen = gate(detailMarker(id), 0, {
-    type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 60,
+  return gate(detailMarker(id), 0, {
+    ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 400,
     controls: [
-      { shield: image("chest_panel_shade", 0.7) },
+      { shield: overlayShield(skin) },
       { body: {
         type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
         controls: [
@@ -202,7 +218,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           { confirmation: gate("|confirm|", d + 4, {
             type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 12,
             controls: [
-              { dim: image("chest_panel_shade", 0.75) },
+              { confirmation_shield: overlayShield(skin) },
               { dialog: {
                 type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
                 controls: [
@@ -218,8 +234,6 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       } },
     ],
   });
-  screen.bindings?.push(view(`(not ${hasTag("|modal:")})`, "#enabled"));
-  return screen;
 }
 
 const entityNames: Record<string, [string, string]> = {

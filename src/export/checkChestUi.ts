@@ -2,7 +2,7 @@ import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
-import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
+import { DETAIL_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
 import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
@@ -10,7 +10,7 @@ import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
 
 const path = "Quests_RP/ui/chest_screen.json";
-const vanilla = new Set([VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
+const vanilla = new Set([OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 
@@ -38,7 +38,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name) && name !== "graph_gate") for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -73,8 +73,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const graph = new Map(children(root)).get("graph");
     const graphChildren = new Map(children(graph));
     const port = graphChildren.get("graph_port");
-    const gate = new Map(children(port ?? graph)).get("graph_gate");
-    const layer = new Map(children(gate)).get("page_layer");
+    const layer = new Map(children(port ?? graph)).get("page_layer");
     const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
         !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
