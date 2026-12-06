@@ -1626,3 +1626,15 @@ dialog.modal-root[open] {
   background: var(--swatch);
 }
 .theme-swatches button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+.page-resize-handle {
+  cursor: nwse-resize;
+  fill: var(--accent);
+  stroke: var(--game-label-shadow);
+  stroke-width: 1;
+}
+
+.graph-embedded .quest-page-boundary[data-resizing] {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}

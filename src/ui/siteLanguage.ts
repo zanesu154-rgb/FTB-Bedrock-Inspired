@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "调整页面尺寸": "Resize page",
   "编辑器主题": "Editor theme",
   "跟随系统": "System",
   "深色": "Dark",
