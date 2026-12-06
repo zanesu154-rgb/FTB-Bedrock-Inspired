@@ -107,9 +107,11 @@ try {
     await footer.locator('button').first().waitFor();
     await page.getByText("校对工具", { exact: true }).click();
     await page.getByLabel("屏幕模拟").selectOption("phone");
-    const mobileShell = await control("shell").boundingBox();
-    const mobileScreen = await page.locator(".simulated-screen").boundingBox();
-    assert.ok(mobileShell.width <= mobileScreen.width && mobileShell.height <= mobileScreen.height);
+    assert.ok(await control("shell").evaluate(element => {
+      const book = element.getBoundingClientRect();
+      const screen = element.closest(".simulated-screen").getBoundingClientRect();
+      return book.width <= screen.width && book.height <= screen.height;
+    }));
     await footer.getByRole("button", { name: "下一页", exact: true }).click();
     const port = control("graph_port");
     await port.locator("[data-preview-quest]").first().waitFor({ state: "attached" });
@@ -117,6 +119,8 @@ try {
       element.scrollTop = 24;
       return element.scrollTop > 0;
     }));
+    await footer.getByRole("button", { name: "使用列表" }).click();
+    await modal.getByRole("button", { name: "返回", exact: true }).waitFor();
   } finally {
     await browser.close();
   }
