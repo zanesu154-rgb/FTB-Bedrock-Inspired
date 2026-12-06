@@ -38,7 +38,7 @@
 
 ## 7. 迁移与兼容
 
-v1 项目和备份导入时自动升至 `QuestConfig.schemaVersion: 2`。既有 `all` / `any`、章节顺序、ID 和进度归属原样保留，遗漏的 `requires` 视为始终解锁。已有存档用原 DP 键和 v1 记录读取，章节状态通过已存进度推导，不新增必填进度字段。
+共用流程见 [v2 迁移与兼容](migration-v2.md)。本阶段在任务上增加 `depMode: "count"` 与条件必填的 `depCount`，在章节上新增可选 `requires`、`hiddenUntilUnlocked`。
 
 ## 8. 测试与游戏内验收清单
 
