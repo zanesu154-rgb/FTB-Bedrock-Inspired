@@ -410,7 +410,7 @@ export function GraphCanvas() {
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
-                  stroke={selected ? "#ffffff55" : "transparent"}
+                  stroke={selected ? "color-mix(in srgb, var(--game-text) 33%, transparent)" : "transparent"}
                   strokeWidth={selected ? edgeWidth + 1 : edgeWidth}
                   strokeLinejoin="round"
                   strokeLinecap="square"
@@ -431,7 +431,7 @@ export function GraphCanvas() {
                     cx={point.x}
                     cy={point.y}
                     r={3}
-                    fill="#fafaf9"
+                    fill="var(--game-text)"
                     onDoubleClick={event => {
                       event.stopPropagation();
                       removeWaypoint(index, pointIndex);
@@ -500,14 +500,14 @@ export function GraphCanvas() {
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
                   </text>}
                 {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
-                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="#f4f4f5"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
+                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="var(--game-text)"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
                 }}>
                   <title>添加后继（Tab）</title>
-                  <circle cx={NODE_SIZE + 2} cy={NODE_HALF} r="5" fill="#192432" stroke="white" />
-                  <path d={`M${NODE_SIZE - 1} ${NODE_HALF}h6m-3-3v6`} stroke="white" />
+                  <circle cx={NODE_SIZE + 2} cy={NODE_HALF} r="5" fill="var(--game-info)" stroke="var(--game-text)" />
+                  <path d={`M${NODE_SIZE - 1} ${NODE_HALF}h6m-3-3v6`} stroke="var(--game-text)" />
                 </g>}
               </g>
             );
@@ -518,18 +518,18 @@ export function GraphCanvas() {
                 Object.values(dragPreview.positions).map(point => `x ${point.x}, y ${point.y}`)}
           </text>}
           {draftLink && <line pointerEvents="none" x1={draftLink.source.x} y1={draftLink.source.y}
-            x2={draftLink.target.x} y2={draftLink.target.y} stroke="#8eb6ff" strokeWidth={2} />}
+            x2={draftLink.target.x} y2={draftLink.target.y} stroke="var(--accent)" strokeWidth={2} />}
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
-            fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
+            fill="color-mix(in srgb, var(--accent) 20%, transparent)" stroke="var(--accent)" vectorEffect="non-scaling-stroke" />}
           {bookTarget.kind === "phone" && <g pointerEvents="none">
             <defs><pattern id="phone-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" x2="0" y1="0" y2="9" stroke="#ef4444" strokeOpacity={0.12} strokeWidth={4} />
+              <line x1="0" x2="0" y1="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
             </pattern></defs>
             <rect x={phoneLimit} y={top} width={Math.max(0, left + editingWidth - phoneLimit)}
               height={editingHeight} fill="url(#phone-overflow-hatch)" />
             <line x1={phoneLimit} x2={phoneLimit} y1={top} y2={top + editingHeight}
-              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" />
+              stroke="var(--game-guide)" strokeWidth={2} strokeDasharray="4 3" />
           </g>}
         </g>
       </svg>

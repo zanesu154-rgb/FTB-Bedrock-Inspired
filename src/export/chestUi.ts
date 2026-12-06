@@ -276,7 +276,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
-    type: "collection_panel", collection_name: COLLECTION, clips_children: true,
+    type: "collection_panel", collection_name: COLLECTION, collection_index: 0, clips_children: true,
+    bindings: [details, hover, bind(graphInputAvailable(), "#enabled")],
     controls: [
       ...page.edges.map((edge, index) => {
         if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
@@ -357,6 +358,10 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   ];
 }
 
+function graphInputAvailable(): string {
+  return `(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`;
+}
+
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
   content?: Record<string, UiControl>): UiControl {
   const viewport = {
@@ -366,7 +371,9 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
-    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
+    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    // The scrolling template can instantiate this outside the page input hierarchy.
+    bindings: [details, hover, bind(graphInputAvailable(), "#enabled"), bind(graphInputAvailable(), "#visible")],
     controls: [{ page_layer: pageLayer }],
   };
   return { ...viewport, controls: [{
@@ -419,17 +426,8 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
-  if (interactive && kind === "quest") controls.push({ input_state: {
-    ...box([0, 0], [0, 0]), type: "panel", collection_index: 0, bindings: [details, hover],
-  } });
   if (interactive) controls.push({ press: {
-    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [
-      details,
-      ...(kind === "quest" ? [{
-        ...bind(`(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`, "#enabled"),
-        source_control_name: "input_state", resolve_sibling_scope: true,
-      }] : []),
-    ],
+    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
     controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
   } });

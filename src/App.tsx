@@ -1,3 +1,4 @@
+import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
 import { QuestDetailEditor } from "./editor/QuestDetailEditor";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
@@ -270,7 +271,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       </div>
       <div className="topbar-actions">
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
-          <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button></div>
+          <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button><ThemeSettings /></div>
         </details>
         <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}

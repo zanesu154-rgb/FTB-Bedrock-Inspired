@@ -1,6 +1,15 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "编辑器主题": "Editor theme",
+  "跟随系统": "System",
+  "深色": "Dark",
+  "浅色": "Light",
+  "自选字色": "Custom colors",
+  "主文字": "Main text",
+  "强调色": "Accent",
+  "恢复默认": "Reset",
+  "对比度 {ratio}:1，低于 4.5:1": "Contrast {ratio}:1 is below 4.5:1",
   "收紧到内容": "Fit page to content",
   "手机可视宽度 {width}": "Phone view width {width}",
   "超出手机宽度 {n} GUI 单位": "{n} GUI units past phone width",

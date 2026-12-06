@@ -43,6 +43,17 @@ try {
     await toggle.waitFor();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);
+    const assertClosedHandle = async () => {
+      const [strip, grip] = await Promise.all([rail.boundingBox(), toggle.boundingBox()]);
+      const zoom = strip.width / 12;
+      near(grip.x - strip.x, 2 * zoom);
+      near(grip.width, 8 * zoom);
+      near(grip.height, 16 * zoom);
+      near(grip.y + grip.height / 2, strip.y + strip.height / 2);
+      assert.ok(grip.x >= strip.x && grip.x + grip.width <= strip.x + strip.width);
+      assert.ok(grip.y >= strip.y && grip.y + grip.height <= strip.y + strip.height);
+    };
+    await assertClosedHandle();
     const [g, f, r, t] = await Promise.all([graph, footer, rail, toggle].map(node => node.boundingBox()));
     const scale = r.width / 12;
     near(r.x + r.width + 3 * scale, g.x);
@@ -123,6 +134,9 @@ try {
     }));
     await footer.getByRole("button", { name: "使用列表" }).click();
     await modal.getByRole("button", { name: "返回", exact: true }).waitFor();
+    await modal.getByRole("button", { name: "返回", exact: true }).click();
+    await page.setViewportSize({ width: 760, height: 900 });
+    await assertClosedHandle();
   } finally {
     await browser.close();
   }

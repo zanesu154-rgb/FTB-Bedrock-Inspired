@@ -25,7 +25,7 @@ export function NodeArtwork({ skin, shape, state, icon, selected, overflow }: {
     </>}
     {icon && <image className="node-icon" href={icon} x={7} y={7} width={20} height={20} />}
     {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
-    {(selected || overflow) && <g className="node-ring" fill="none" stroke={overflow ? "#f87171" : "white"} strokeWidth={overflow ? 2 : 1} strokeLinejoin="round">
+    {(selected || overflow) && <g className="node-ring" fill="none" stroke={overflow ? "var(--game-overflow)" : "var(--game-text)"} strokeWidth={overflow ? 2 : 1} strokeLinejoin="round">
       {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} />
         : visualShape === "square" ? <rect x={0.5} y={0.5} width={NODE_SIZE - 1} height={NODE_SIZE - 1} />
         : <polygon points="17,0.5 33.5,17 17,33.5 0.5,17" />}

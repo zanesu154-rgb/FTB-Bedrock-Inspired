@@ -569,7 +569,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     if (closes !== scene.drawerOpen) return null;
     const key = btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open");
     const texture = scene.textures.get(key);
-    return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name} style={style}
+    return <button key={name} type="button" className={`${className} json-ui-button preview-drawer-toggle`} data-ui-control={name} style={style}
       aria-label={uiText(scene.drawerOpen ? "收起章节抽屉" : "展开章节抽屉")} aria-expanded={scene.drawerOpen}
       disabled={scene.detailOpen || scene.modalOpen} onClick={scene.toggleDrawer}>
       {texture && <UiTexture texture={texture} width={rect.width} height={rect.height} />}
@@ -656,13 +656,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
-      outline: excess > 0 ? "1px solid #f87171" : undefined,
+      outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       pointerEvents: canScroll ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : undefined,
       overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
-      backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
+      backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{
@@ -680,7 +680,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       </div>
       {phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{
         position: "absolute", left: rect.width, top: 0, height: contentHeight,
-        width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24", zIndex: 5, pointerEvents: "none",
+        width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed var(--game-guide)", zIndex: 5, pointerEvents: "none",
       }} />}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
