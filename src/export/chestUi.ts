@@ -107,7 +107,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
   return { btb_drawer_chrome: {
-    ...box([0, 0], [frame.width, frame.height], 20),
+    ...box([0, 0], [frame.width, frame.height], 340),
     anchor_from: "center", anchor_to: "center", type: "collection_panel",
     collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover],
@@ -339,7 +339,7 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   });
   return [
     { [`scroll_shield_${id}`]: {
-      ...box([0, 0], FULL_SCREEN, 10), type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
+      ...box([0, 0], FULL_SCREEN, 300), type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
       controls: [
         { scroll_shield_top: shield([0, 0], ["100%", mid(top)]) },
         { scroll_shield_bottom: shield([0, mid(bottom)], ["100%", mid(-bottom)]) },
@@ -348,8 +348,9 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
       ],
     } },
     { [`scroll_chrome_${id}`]: {
-      ...box([0, 0], [frame.width, frame.height], 12), anchor_from: "center", anchor_to: "center",
-      type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings, controls: chrome,
+      ...box([0, 0], [frame.width, frame.height], 320), anchor_from: "center", anchor_to: "center",
+      type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings, controls: chrome.map(group => Object.fromEntries(
+        Object.entries(group).map(([name, control]) => [name, { ...control, layer: 3 }]))),
     } },
   ];
 }
@@ -430,7 +431,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
   const height = footerY + 23;
   const footerWidth = Math.floor((width - 14) / modal.footer.length);
   const control: UiControl = {
-    ...fullScreenOverlay(skin), layer: 600, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    ...fullScreenOverlay(skin), layer: 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
       { modal_shield: overlayShield(skin) },

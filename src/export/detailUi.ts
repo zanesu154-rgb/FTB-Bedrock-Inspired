@@ -168,7 +168,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   return gate(detailMarker(id), 0, {
-    ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 400,
+    ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
     controls: [
       { shield: overlayShield(skin) },
       { body: {
