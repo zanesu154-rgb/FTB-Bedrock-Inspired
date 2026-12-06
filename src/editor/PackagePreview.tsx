@@ -460,11 +460,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         <option value="phone">{uiText("手机（GUI 约 427×240）")}</option>
         <option value="custom">{uiText("自定义")}</option>
       </select></label>
-      {preset === "custom" && (["width", "height"] as const).map((axis) => <input key={axis} type="number" min={1} max={16384}
-        aria-label={axis === "width" ? uiText("屏幕宽度") : uiText("屏幕高度")} value={resolution[axis]} onChange={(event) => {
-          const value = event.target.valueAsNumber;
-          if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
-        }} />)}
+      {preset === "custom" && (["width", "height"] as const).map((axis) => {
+        const label = uiText(axis === "width" ? "屏幕宽度" : "屏幕高度");
+        return <label key={axis}>{label}<input type="number" min={1} max={16384}
+          value={resolution[axis]} onChange={(event) => {
+            const value = event.target.valueAsNumber;
+            if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
+          }} /></label>;
+      })}
       <label>{uiText("GUI 缩放")} <select value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
