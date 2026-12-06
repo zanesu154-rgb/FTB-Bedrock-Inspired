@@ -145,9 +145,10 @@ export function GraphCanvas() {
 
   const book = projectBook(config.campaigns, bookTarget);
   const inset = pageInset(book, page);
+  const editingWidth = bookTarget.kind === "phone" ? Math.max(book.width, inset.x + page.width) : book.width;
   const pointOf = (event: { clientX: number; clientY: number }) => {
-    const rect = viewport.current!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * book.width / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
+    const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * editingWidth / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
   };
 
   const contextMenu = (x: number, y: number, target: Element) => {
@@ -217,7 +218,7 @@ export function GraphCanvas() {
       className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label="任务画布"
-      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none" }}
+      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflowX: editingWidth > book.width ? "auto" : undefined }}
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -343,7 +344,7 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <svg width="100%" height="100%" viewBox={`${-inset.x} ${-inset.y} ${book.width} ${book.height}`} className="quest-map-svg">
+      <svg width={`${editingWidth / book.width * 100}%`} height="100%" viewBox={`${-inset.x} ${-inset.y} ${editingWidth} ${book.height}`} className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
@@ -476,6 +477,12 @@ export function GraphCanvas() {
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="#8eb6ff33" stroke="#8eb6ff" vectorEffect="non-scaling-stroke" />}
+          {bookTarget.kind === "phone" && <>
+            <rect x={book.width - inset.x} y={-inset.y} width={Math.max(0, page.width - book.width + inset.x)}
+              height={Math.max(page.height, book.height)} fill="#000" opacity={0.55} pointerEvents="none" />
+            <line x1={book.width - inset.x} x2={book.width - inset.x} y1={-inset.y} y2={Math.max(page.height, book.height - inset.y)}
+              stroke="#fbbf24" strokeWidth={2} strokeDasharray="4 3" pointerEvents="none" />
+          </>}
         </g>
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}

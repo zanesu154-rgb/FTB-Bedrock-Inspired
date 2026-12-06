@@ -220,6 +220,12 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        if (book.target.kind === "phone" && page.width > book.width) {
+          push({ severity: "error", code: "layout.phoneWidth",
+            message: `页面 ${chapter.id}/${page.id} 超出手机画布宽度 ${page.width - book.width} GUI 单位（${page.width} / ${book.width}）`,
+            loc: { ...ploc, field: "width" },
+          });
+        }
         if (book.target.kind !== "desktop") {
           const inset = pageInset(book, page);
           const overflow = { left: 0, right: 0, top: 0, bottom: 0 };

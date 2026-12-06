@@ -86,6 +86,14 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
     if (!value || typeof value !== "object") return value;
     const output: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
+      if (key === "scroll@common.scrolling_panel") {
+        const target = (child as UiControl).$scrolling_content;
+        const name = typeof target === "string" && /^chest\.graph_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
+        const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer);
+        if (!layer) throw Error(`缺少滚动内容 ${String(target)}`);
+        Object.assign(output, expand(layer, variables, stack));
+        continue;
+      }
       const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+)$/);
       if (!reference) {
         output[key] = expand(child, variables, stack);
