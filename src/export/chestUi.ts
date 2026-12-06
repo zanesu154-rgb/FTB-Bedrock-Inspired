@@ -228,6 +228,18 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
 }
 
+export function questButtonOutsideCanvas(action: BuiltPage["placed"][number], page: BuiltPage,
+  book: ReturnType<typeof projectBook>) {
+  if (action.kind !== "quest" || page.height > book.height) return false;
+  const { x, y } = pageInset(book, page);
+  return !frameFitsCanvas(action.offset[0] - CANVAS_X + x, action.offset[1] - CANVAS_Y + y, action.size, book);
+}
+
+export function frameFitsCanvas(x: number, y: number, [width, height]: readonly [number, number],
+  canvas: { width: number; height: number }) {
+  return x >= 0 && y >= 0 && x + width <= canvas.width && y + height <= canvas.height;
+}
+
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
   foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
@@ -266,7 +278,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
         [`action_${action.index}`]: actionUi(action, page, foreground, [
           action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
-        ]),
+        ], action.size, !questButtonOutsideCanvas(action, page, book)),
       })),
     ],
   };
@@ -333,7 +345,7 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   }] };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -368,7 +380,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
-  controls.push({ press: {
+  if (interactive) controls.push({ press: {
     ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
     controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],

@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "超出画布，导出仅保留图像的任务": "Tasks outside the canvas exported without buttons",
   "目标设备": "Target device",
   "电脑": "Desktop",
   "手机": "Phone",

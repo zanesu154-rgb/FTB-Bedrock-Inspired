@@ -13,7 +13,7 @@ import { exportGate, validate, type SkinView, type ValidateContext } from "../sc
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
 import { configSource } from "./configJs";
-import { buildChestUi, CHEST_TITLE } from "./chestUi";
+import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -45,11 +45,13 @@ export type PackInput = {
   progressModeLocked?: boolean;
 };
 
-export type PackResult = { bytes: Uint8Array; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
+
+export type PackResult = { bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
-  const { files, ignoredWarnings, overLimit, uiStats, iconStats } = await buildPackFiles(input);
-  return { bytes: await zipBytes(files), ignoredWarnings, overLimit, uiStats, iconStats };
+  const { files, ignoredWarnings, overLimit, uiStats, iconStats, omittedQuestButtons } = await buildPackFiles(input);
+  return { bytes: await zipBytes(files), omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
@@ -130,6 +132,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.bytes += bytes.byteLength;
   }
   const book = projectBook(input.config.campaigns, input.bookTarget);
+  const omittedQuestButtons: OmittedQuestButton[] = built.pages.flatMap(page =>
+    page.placed.filter(action => questButtonOutsideCanvas(action, page, book)).map(action => ({
+      campaignId: page.campaignId, chapterId: page.chapterId, pageId: page.pageId, questId: action.id!,
+    })));
   const scrollThumb = built.pages.some(page => page.height > book.height);
   for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
     const path = `Quests_RP/${btbTexture(part)}`;
@@ -227,7 +233,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const problems = selfCheck(files, required);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { files, built, uiStats, iconStats, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, uiStats, iconStats, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {

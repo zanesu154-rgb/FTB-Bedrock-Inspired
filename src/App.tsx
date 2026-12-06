@@ -1098,7 +1098,10 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     }
     downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
     const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
-    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}`);
+    const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
+      `${campaignId}/${chapterId}/${pageId} · ${questId}`);
+    const clipping = omitted.length ? `\n${uiText("超出画布，导出仅保留图像的任务")}:\n${omitted.join("\n")}` : "";
+    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}${clipping}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

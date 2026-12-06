@@ -3,7 +3,7 @@ import { representativeTextures, spawnEggTextures } from "../schema/conditionArt
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
 import { DETAIL_SLOTS, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
-import { CHEST_TITLE } from "./chestUi";
+import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
 import type { LayoutIndex } from "./checkJsonUi";
@@ -80,6 +80,17 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         [...graph.size, ...layer.size].some(size => !Number.isFinite(Number(size)) || Number(size) <= 0)) {
       fail(`${name} 的外框尺寸必须与其他页一致，且画布与页面必须有有效尺寸`);
     }
+    const disabled = new Set<number>();
+    if (!port && graph?.size && layer?.offset && Array.isArray(layer.offset)) {
+      for (const [key, node] of children(layer)) {
+        const index = /^action_(\d+)$/.exec(key)?.[1];
+        if (index === undefined || !node.offset || !Array.isArray(node.offset) || !node.size) continue;
+        const x = Number(layer.offset[0]) + Number(node.offset[0]);
+        const y = Number(layer.offset[1]) + Number(node.offset[1]);
+        if (!frameFitsCanvas(x, y, [Number(node.size[0]), Number(node.size[1])],
+          { width: Number(graph.size[0]), height: Number(graph.size[1]) })) disabled.add(Number(index) + 1);
+      }
+    }
     const clicks = new Set<number>();
     const edges = new Set<number>();
     function visit(key: string, control: UiControl, expectedSlot?: number) {
@@ -90,7 +101,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       }
       const slot = Number(control.collection_index);
       if (control.type === "button") {
-        if (slot !== expectedSlot || clicks.has(slot) || slot < 1 || slot > page.actions.length || !Number.isInteger(slot) ||
+        if (slot !== expectedSlot || disabled.has(slot) || clicks.has(slot) || slot < 1 || slot > page.actions.length || !Number.isInteger(slot) ||
             !control.bindings?.some(binding => binding.binding_collection_name === "container_items") ||
             !Array.isArray(control.button_mappings) ||
             !control.button_mappings.some(mapping => mapping.to_button_id === "button.container_auto_place")) {
@@ -113,7 +124,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         fail(`${name} 缺少章节抽屉绑定`);
       } else visit(`drawer_page_${id}`, drawerPage);
     }
-    if (clicks.size !== page.actions.length || edges.size !== page.edges.length) fail(`${name} 的容器槽与 layout.js 不一致`);
+    if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(`${name} 的容器槽与 layout.js 不一致`);
     if (page.actions.length + page.edges.length + 1 > 500) fail(`${name} 超过 500 个容器槽`);
     if (!page.details) continue; // Older exports and the standalone prototype.
     if (page.detailStart !== detailStart || (Object.keys(page.details).length && detailStart + DETAIL_SLOTS > 500)) {
