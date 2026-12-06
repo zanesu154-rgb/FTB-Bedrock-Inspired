@@ -1,0 +1,76 @@
+# v1 协议基线
+
+本文记录 PR #34 合并后的现行协议。配置以 Zod 和校验器为准，游戏行为以生成器和行为包模板为准。
+
+## 配置结构和标识符
+
+以下结构均为严格对象，额外字段会被 Zod 拒绝。可选字段的运行时或编辑器默认值与 Zod 本身的解析行为分开描述。[配置定义](../../src/schema/quest.ts)
+
+| 层级 | 字段 |
+| --- | --- |
+| 根 | `schemaVersion: 1`，`campaigns` 至少一项 |
+| 战役 | `id`、`titleKey`、`progressMode: "solo" \| "team"`、至少一项 `chapters`、`quests` 数组 |
+| 章节 | `id`、`titleKey`、`icon`、正安全整数 `order`、至少一项 `pages`、可选 `branch: "main" \| "side"`。章节分组是编辑器信息，导出脚本省略 |
+| 页面 | `id`、正安全整数 `width` / `height`、可选 `edges`。连线含 `from`、`to`、可选 `waypoints: {x,y}[]` 和 `route`（`tree`、`diagonal`、`angled`、`orthogonal`、`manual`） |
+| 任务 | `id`、`chapterId`、`pageId`、数值 `x` / `y`、`titleKey`、`descriptionKey`、`icon`、`deps`、`conditions`、`rewards`。可选 `frameSize` 为 16～96 的整数，可选 `shape` 默认按圆形绘制，旧星形和里程碑映射到菱形。可选 `depMode: "all" \| "any"` 缺省为 `all`，无依赖时可解锁 |
+
+配置 ID 为 1～32 个 ASCII 小写字母、数字或下划线。资源 ID 为带命名空间的 `^[a-z0-9_]+:[a-z0-9_./]+$`，最多 128 字符。语言键匹配 `^[a-z0-9_.]+$`。战役 ID 在项目内唯一，章节与任务 ID 各自在所属战役内唯一，页面 ID 在章节内唯一，条件与奖励 ID 各自在所属任务内唯一。同战役依赖须引用有效任务且无环。[配置定义](../../src/schema/quest.ts) · [限制常量](../../src/schema/limits.ts) · [校验器](../../src/schema/validate.ts)
+
+导出的 `quests_config.js` 对章节按 `order` 排序，补齐有效的任务形状和依赖模式，省略 `branch`、`frameSize` 与连线 `route`；布局生成器直接从编辑器配置生成实际节点和连线外观。[配置脚本生成](../../src/export/configJs.ts) · [布局生成](../../src/export/layout.ts)
+
+## 条件和奖励
+
+所有条目用 `type` 区分，带 `id` 和可选 `textKey`。数量、经验均为正安全整数。每项任务的详情区最多容纳 6 个条件和 6 个奖励。[配置定义](../../src/schema/quest.ts) · [详情生成器](../../src/export/detailUi.ts) · [条件运行时](../../public/template/Quests_BP/scripts/conditions/index.js)
+
+| 类别 | 类型 | 字段与行为 |
+| --- | --- | --- |
+| 条件 | `collect` | `itemId,count,consume?`。缺省按不消耗处理，消耗型由玩家提交 |
+| 条件 | `kill` | `entityId,count`，按被击杀的实体 ID 计数 |
+| 条件 | `reach_dimension` | `dimensionId` |
+| 条件 | `reach_biome` | `biomeId,dimensionId?`，可限定维度 |
+| 条件 | `checkmark` | 由玩家在详情中手动勾选 |
+| 奖励 | `item` | `itemId,count` |
+| 奖励 | `xp` | `amount,unit`，单位为 `points` 或 `levels` |
+
+## 动态属性和存档
+
+| 记录 | 持有者 | 键 |
+| --- | --- | --- |
+| 单人任务进度 | 玩家 | `tzgq:v1:solo:<campaignId>:<questId>` |
+| 队伍任务进度 | 世界 | `tzgq:v1:team:<campaignId>:<teamId>:<questId>` |
+| 战役进度模式 | 世界 | `tzgq:v1:campaign:<campaignId>` |
+| 玩家队伍归属 | 玩家 | `tzgq:v1:membership:<campaignId>` |
+| 队伍资料及序号 | 世界 | `tzgq:v1:team_meta:<campaignId>:<teamId>` 和 `tzgq:v1:team_counter:<campaignId>` |
+
+编辑器按 64 个字符预算校验任务进度键。单人键固定部分占 14 字符，战役 ID 与任务 ID 合计最多 50；组队按 `team_999999` 估算，固定部分占 26 字符，合计最多 38。每个 ID 还受 32 字符上限约束。64 是代码中的未实测预算；运行时的队伍序号可超过 6 位，估算不会自动反映这种增长。单条动态属性的 JSON 值有独立的 **8192 UTF-8 字节**上限。[键预算](../../src/schema/propertyKeys.ts) · [限制说明](../../src/schema/limits.ts) · [组队实现](../../public/template/Quests_BP/scripts/team/index.js)
+
+任务记录最初为 `{version:1,revision:0,complete:false,conditions:{},rewards:{}}`。条件按 ID 存 `{count,done,intent?}`，缺项视为 `{count:0,done:false}`；消耗提交的待处理意图为 `{state:"pending",player,at}`。奖励按 ID 保存待处理意图或 `{state:"claimed",...}`。保存前递增 `revision`，同进度归属和任务键的同步事务互斥。已保存的单人和组队模式不匹配时要求迁移。无队伍的玩家没有组队战役进度归属。损坏、版本不兼容或超长的进度记录会报错。[进度记录](../../public/template/Quests_BP/scripts/progress/store.js) · [奖励事务](../../public/template/Quests_BP/scripts/rewards/index.js)
+
+## 箱子界面协议
+
+- 使用 `container_items`。槽 0 的 `nameTag` 经 `#hover_text` 传递当前 `page:<layoutId>`。详情追加 `|detail:<id>|panel:01||overlay|`。弹窗追加具体标签（`|modal:campaign|`、`|modal:claim_all|`、`|modal:list:<campaignId>:<chapterId>|`、`|modal:no_team|`）和 `|overlay|`，关闭时恢复下层标记。
+- 图页从槽 1 排动作，同页连线槽随后。全局详情从最大图页占用末尾开始，保留 37 槽，弹窗再保留 11 槽（列表 8 行和底栏 3 槽）。容器总预算 500 槽，图页、详情、弹窗共用。动作下标加 1 是图页 `collection_index`。
+- 数据槽用 `tzgq:quest_book_button` 数量 1，动作槽用同物品数量 2。按钮把菜单选择映射到 `button.container_auto_place`。轮询发现动作槽为空、物品 ID 改变或数量不再等于 2 时，清理临时按钮并触发动作。详情和弹窗优先于图页处理。
+- `QUEST_STATES` 为 `locked`、`active`、`claimable`、`complete`。图页任务槽当前传节点框贴图路径；`claimable` 和 `complete` 的贴图后缀同时驱动角标。依赖按记录 `complete` 判定，已完成但仍有奖励待领的任务也满足依赖。连线独立使用 `locked/active/complete` 贴图。
+
+[槽位生成](../../src/export/layout.ts) · [契约常量](../../src/export/contract.ts) · [箱子运行时](../../public/template/Quests_BP/scripts/ui/chest.js) · [图页槽位](../../public/template/Quests_BP/scripts/ui/chestSlots.js) · [详情槽位](../../public/template/Quests_BP/scripts/ui/chestDetail.js)
+
+## JSON UI 的硬性规则
+
+- 绑定表达式禁止 ` or `。状态标签用减去字符串并比较的模式检测，例如 `(not ((#hover_text - '|overlay|') = #hover_text))`。需要组合时用经过实机验证的嵌套表达式或分层控件。`page_layer` 和滚动内容的任务集合祖先保留各任务原有格子绑定，避免继承别的 `collection_index`。
+- 弹窗和详情使用 Adrift 式遮罩。全屏 `input_panel` 作为首个子控件，设置 `consume_hover_events: true`，内含 `textures/ui/Black`；BTB 透明度 0.6，其余 0.7。滚动视口四周另有用于拦截的透明 `input_panel`。
+- 游戏图页只支持纵向滚动，超高页用 `common.scrolling_panel`。手机画布扣除皮肤边框后，有效宽度在默认皮肤为 358、BTB 为 354 GUI 单位。校验按节点框与手动拐点的内容边界计算，右边界超出手机可视画布时报错。只有页面声明宽度偏大、内容能放下时，导出可收紧有效页宽。编辑器双向滚动属于编辑操作。
+
+| 控件 | 从书本根起累计层级 |
+| --- | --- |
+| 普通任务按钮 | `2+2+1+3+5 = 13` |
+| 滚动任务按钮 | `14 + 原版滚动模板内部层级`，未知模板按 +50 作测试估算，即 64 |
+| BTB 滚动视口拦截层 | 300 |
+| BTB 滚动外框区、关闭按钮、底栏按钮 | 外框根 320，关闭按钮 325，底栏按钮 328 |
+| BTB 非滚动外框按钮 | 底栏按钮 10，关闭按钮 37 |
+| 默认皮肤外框按钮 | 底栏按钮 13，关闭按钮 10 |
+| BTB 抽屉 | 根 340，细栏 370，抽屉 371，把手 372 |
+| 弹窗 | 遮罩 400，内容根 402 |
+| 详情及内部确认 | 详情遮罩 420，内容根 422，内部确认遮罩 434，内部确认内容根 435 |
+
+层级沿父链相加，表中内容根下的按钮和图像继续叠加自身层级。原版滚动模板的 +50 是测试保守估算。[JSON UI 生成器](../../src/export/chestUi.ts) · [遮罩与详情](../../src/export/detailUi.ts) · [累加计算](../../src/export/uiLayers.ts) · [滚动及层级测试](../../tests/export/mobile-book.test.ts) · [绑定表达式测试](../../tests/export/book-modals.test.ts) · [画布校验](../../src/schema/validate.ts)
