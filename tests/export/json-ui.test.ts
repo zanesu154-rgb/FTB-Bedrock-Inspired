@@ -46,7 +46,7 @@ describe("json ui", () => {
     const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
     const key = `tzgq_page_${built.pages[0].layoutId}`;
     const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
-    const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls.find((group: Record<string, UiControl>) => group.graph_gate).graph_gate.controls.find((group: Record<string, UiControl>) => group.page_layer).page_layer;
+    const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls.find((group: Record<string, UiControl>) => group.page_layer).page_layer;
     expect(layer).toMatchObject({ clips_children: true, size: [220, 220] });
     expect(layer.controls.find((group: Record<string, UiControl>) => group.action_1).action_1.offset[0]).toBe(-7);
   });

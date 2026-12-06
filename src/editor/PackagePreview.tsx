@@ -27,7 +27,7 @@ import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate } from "../export/loadTemplate";
-import { DETAIL_PROGRESS_START, detailMarker, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
@@ -411,7 +411,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
+              textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData,
               phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
               phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
                 quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
@@ -521,9 +521,6 @@ type Scene = {
   editor?: ReactNode;
   slots: Slot[];
   rootData: string;
-  detailOpen: boolean;
-  modalOpen: boolean;
-  modalStart: number;
   phone: boolean;
   phoneTarget: boolean;
   visibleWidth: number;
@@ -561,11 +558,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
-  if (name === "drawer_input_blocker" || /^scroll_shield_(top|bottom|left|right)$/.test(name)) {
+  if (name === "drawer_input_blocker") {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={style} tabIndex={-1} aria-label={name === "drawer_input_blocker" ? uiText("章节抽屉背景") : undefined}
-      aria-hidden={name !== "drawer_input_blocker" || undefined}
-      disabled={scene.detailOpen || scene.modalOpen} onContextMenu={event => event.preventDefault()} />;
+      style={style} tabIndex={-1} aria-label={uiText("章节抽屉背景")} onContextMenu={event => event.preventDefault()} />;
   }
   if (control.type === "toggle") {
     const closes = name === "btb_drawer_toggle_close";
@@ -574,13 +569,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const texture = scene.textures.get(key);
     return <button key={name} type="button" className={`${className} json-ui-button preview-drawer-toggle`} data-ui-control={name} style={style}
       aria-label={uiText(scene.drawerOpen ? "收起章节抽屉" : "展开章节抽屉")} aria-expanded={scene.drawerOpen}
-      disabled={scene.detailOpen || scene.modalOpen} onClick={scene.toggleDrawer}>
+      onClick={scene.toggleDrawer}>
       {texture && <UiTexture texture={texture} width={rect.width} height={rect.height} />}
     </button>;
   }
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
-  if (name === "graph_gate" && visible && (scene.detailOpen || scene.modalOpen)) return null;
-  if (visible && name !== "graph_gate") {
+  if (visible) {
     const expression = visible.source_property_name ?? "";
     const data = control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "";
     const token = /#hover_text - '([^']+)'/.exec(expression)?.[1];
@@ -621,7 +615,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
       } : undefined}
-      disabled={scene.detailOpen && !!action || scene.modalOpen && Number(control.collection_index ?? 0) < scene.modalStart} aria-label={action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      aria-label={action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
       </span>}
@@ -650,6 +644,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
   return <div key={name} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
+    onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
     ref={canScroll ? node => {
       if (!node || node.dataset.initialScroll) return;
       node.dataset.initialScroll = "true";
@@ -662,11 +657,11 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
-      pointerEvents: canScroll ? "auto" : undefined,
+      pointerEvents: canScroll || control.type === "input_panel" ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : undefined,
       overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
-      backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
+      backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{

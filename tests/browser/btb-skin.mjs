@@ -132,9 +132,27 @@ try {
       element.scrollTop = 24;
       return element.scrollTop > 0;
     }));
+    const visibleQuests = await port.locator("[data-preview-quest]").evaluateAll(nodes => nodes.flatMap(node => {
+      const box = node.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      return document.elementFromPoint(x, y) === node ? [{ x, y }] : [];
+    }));
+    assert.ok(visibleQuests.length > 0);
     await footer.getByRole("button", { name: "使用列表" }).click();
     await modal.getByRole("button", { name: "返回", exact: true }).waitFor();
+    const shield = control("modal_shield");
+    assert.equal(await shield.locator('[data-texture="textures/ui/Black"]').evaluate(node => getComputedStyle(node).opacity), "0.6");
+    const covered = await shield.evaluate((element, points) =>
+      points.find(({ x, y }) => document.elementFromPoint(x, y) === element), visibleQuests);
+    assert.ok(covered);
+    assert.ok(await port.locator("[data-preview-quest]").count() > 0);
+    await page.mouse.click(covered.x, covered.y);
+    assert.equal(await detail.count(), 0);
     await modal.getByRole("button", { name: "返回", exact: true }).click();
+    await page.mouse.click(covered.x, covered.y);
+    await detail.waitFor();
+    await detail.getByRole("button", { name: "返回", exact: true }).click();
     await page.setViewportSize({ width: 760, height: 900 });
     await assertClosedHandle();
   } finally {

@@ -61,8 +61,7 @@ export function buildJsonUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<strin
       } },
     ],
   };
-  const tokens = [...pages.map((page) => page.token), DETAIL_TOKEN];
-  return { layouts, serverForm: serverForm(pages, tokens), uiDefs: { ui_defs: ["ui/tzgq/layouts.json"] } };
+  return { layouts, serverForm: serverForm(pages), uiDefs: { ui_defs: ["ui/tzgq/layouts.json"] } };
 }
 
 function pagePanel(page: BuiltPage, items: string): UiControl {
@@ -186,7 +185,7 @@ function visibleWhen(source: string): Record<string, unknown> {
   };
 }
 
-function serverForm(pages: BuiltPage[], tokens: string[]) {
+function serverForm(pages: BuiltPage[]) {
   const controls: Record<string, UiControl>[] = [
     {
       "long_form@common_dialogs.main_panel_no_buttons": {
@@ -199,7 +198,7 @@ function serverForm(pages: BuiltPage[], tokens: string[]) {
         layer: 2,
         bindings: [
           { binding_name: "#title_text" },
-          { binding_type: "view", source_property_name: `(not ${orEquals(tokens)})`, target_property_name: "#visible" },
+          { binding_type: "view", source_property_name: "((#title_text - 'TZGQ/v1/') = #title_text)", target_property_name: "#visible" },
         ],
       },
     },
@@ -223,10 +222,4 @@ function serverForm(pages: BuiltPage[], tokens: string[]) {
     },
   });
   return { namespace: "server_form", long_form: { type: "panel", size: ["100%", "100%"], controls } satisfies UiControl };
-}
-
-function orEquals(tokens: string[]): string {
-  let expr = `(#title_text = '${tokens[0]}')`;
-  for (const token of tokens.slice(1)) expr = `(${expr} or (#title_text = '${token}'))`;
-  return expr;
 }

@@ -1,3 +1,6 @@
+import { controlRect } from "../../src/editor/uiLayout";
+import type { UiControl } from "../../src/export/jsonUi";
+import { skinView } from "../../src/skin/vanilla-icons";
 import { selfCheck } from "../../src/export/selfCheck";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
@@ -64,5 +67,40 @@ it("exports the chest-only runtime without a server-ui dependency", async () => 
   for (const [name, bytes] of files) {
     if (!name.startsWith("Quests_BP/scripts/") || !name.endsWith(".js")) continue;
     expect(new TextDecoder().decode(bytes)).not.toMatch(/ActionFormData|@minecraft\/server-ui/);
+  }
+});
+
+it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input shields and single-marker bindings", async skinId => {
+  const { lang } = context();
+  const { files } = await buildPackFiles({
+    config: loadSampleConfig(), lang, skin: skinView(skinId), identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const doc = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const data = doc.tzgq_quest_book.controls[0].tzgq_data;
+  const entries: [string, UiControl][] = data.controls.flatMap(Object.entries);
+  const graphLayer = Math.max(...entries.filter(([name]) => !/^tzgq_(modal|detail)_/.test(name)).map(([, control]) => control.layer ?? 0));
+  const overlays = entries.filter(([name]) => /^tzgq_(modal|detail)_/.test(name));
+  expect(overlays.length).toBeGreaterThan(4);
+  for (const [name, overlay] of overlays) {
+    const [first, body] = overlay.controls!;
+    const shield = Object.values(first)[0];
+    expect(overlay.layer, name).toBeGreaterThan(graphLayer);
+    expect(shield).toMatchObject({ type: "input_panel", size: ["100%", "100%"], consume_hover_events: true });
+    expect(Object.values(body)[0].layer).toBeGreaterThan(shield.layer ?? 0);
+    expect(shield.controls).toEqual([{ dim: expect.objectContaining({
+      texture: "textures/ui/Black", size: ["100%", "100%"], alpha: skinId === "btb" ? 0.6 : 0.7,
+    }) }]);
+    const screen = { x: 0, y: 0, width: 427, height: 240 };
+    expect(controlRect(controlRect(controlRect(screen, data), overlay), shield)).toEqual(screen);
+  }
+  function checkBindings(value: unknown) {
+    if (!value || typeof value !== "object") return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "source_property_name" && typeof child === "string") expect(child).not.toContain(" or ");
+      checkBindings(child);
+    }
+  }
+  for (const [name, bytes] of files) {
+    if (name.endsWith(".json")) checkBindings(JSON.parse(new TextDecoder().decode(bytes)));
   }
 });

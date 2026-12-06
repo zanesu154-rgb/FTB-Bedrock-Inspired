@@ -30,7 +30,7 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const wide = built.pages.find(page => page.pageId === "layout_demo")!;
   expect(outer[`tzgq_page_${wide.layoutId}`].size).toEqual(book.size);
   const graph = children(book).graph;
-  const page = children(children(graph).graph_gate).page_layer;
+  const page = children(graph).page_layer;
   const contents = children(page);
   const png = files.get(`Quests_RP/${contents.edge_0.texture}.png`)!;
   const header = new DataView(png.buffer, png.byteOffset);

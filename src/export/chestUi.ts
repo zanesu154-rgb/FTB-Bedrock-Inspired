@@ -8,7 +8,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { releaseIdFor, resolveForeground } from "../skin/vanilla-icons";
-import { hasTag, questDetailUi } from "./detailUi";
+import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -110,7 +110,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
     ...box([0, 0], [frame.width, frame.height], 20),
     anchor_from: "center", anchor_to: "center", type: "collection_panel",
     collection_name: COLLECTION, collection_index: 0,
-    bindings: [details, hover, bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
+    bindings: [details, hover],
     controls: [
       { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false, bindings: [drawerVisibility(false)] } },
       { btb_drawer: {
@@ -190,7 +190,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     return (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
@@ -318,7 +318,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : graphGate(pageLayer),
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
       ...(minimal && scrolling && scrollChrome ? [] : chromeControls),
@@ -333,12 +333,9 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   const right = left + viewport.width;
   const bottom = top + viewport.height;
   const mid = (offset: number) => `50% ${offset < 0 ? "-" : "+"} ${Math.abs(offset)}px`;
-  const bindings = [details, hover, bind(hasTag(`page:${id}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")];
+  const bindings = [details, hover, bind(hasTag(`page:${id}`), "#visible")];
   const shield = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>): UiControl => ({
-    ...box(offset, size), type: "button", consume_event: true, consume_hover_events: true, focus_enabled: false,
-    button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
-      from_button_id, to_button_id: "button.tzgq_drawer_block", mapping_type: "pressed", consume_event: true,
-    })),
+    ...box(offset, size), type: "input_panel", consume_hover_events: true,
   });
   return [
     { [`scroll_shield_${id}`]: {
@@ -357,27 +354,17 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   ];
 }
 
-function graphGate(pageLayer: UiControl, scrollSize?: [number, number]): Record<string, UiControl> {
-  const enabled = `(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`;
-  return { graph_gate: {
-    ...box([0, 0], scrollSize ?? FULL_SCREEN), type: "panel", collection_index: 0,
-    bindings: [details, hover, bind(enabled, "#enabled"), ...(scrollSize ? [bind(enabled, "#visible")] : [])],
-    controls: [{ page_layer: pageLayer }],
-  } };
-}
-
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
   content?: Record<string, UiControl>): UiControl {
   const viewport = {
     ...box([0, 0], [book.width, book.height], 1), type: "panel", clips_children: true,
   };
-  const gate = graphGate(pageLayer, [book.width, page.height]);
-  if (!content) return { ...viewport, controls: [gate] };
+  if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
     ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
-    controls: [gate],
+    controls: [{ page_layer: pageLayer }],
   };
   return { ...viewport, controls: [{
     "scroll@common.scrolling_panel": {
@@ -443,10 +430,10 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
   const height = footerY + 23;
   const footerWidth = Math.floor((width - 14) / modal.footer.length);
   const control: UiControl = {
-    ...box([0, 0], ["100%", "100%"], 90), type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    ...fullScreenOverlay(skin), layer: 600, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
-      { modal_shade: { ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.7, keep_ratio: false } },
+      { modal_shield: overlayShield(skin) },
       { modal_body: {
         ...box([0, 0], [width, height], 2), type: "collection_panel", collection_name: COLLECTION,
         anchor_from: "center", anchor_to: "center",
