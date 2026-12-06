@@ -92,7 +92,7 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
       const entity = entry.type === "kill" ? describeResource("entity", entry.entityId, context, icons, release, uploadedIconIds) : undefined;
-      return <EntryCard art={entity && <ResourceArt icon={entity.icon} label={entity[context.locale]} />}
+      return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[context.locale]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>

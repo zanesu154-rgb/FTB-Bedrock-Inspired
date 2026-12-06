@@ -1,3 +1,4 @@
+import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { artSource, useReleaseArt, type ArtSource } from "./releaseArt";
 import { Fragment, useMemo, useState } from "react";
 import { useEditor } from "../store/editorStore";
@@ -12,12 +13,13 @@ const sourceLabel = {
   "official-render": "官方贴图立体渲染", "official-flat": "官方平面贴图", "spawn-egg": "刷怪蛋贴图",
 } as const;
 
-export function ResourceArt({ icon, label, source }: { icon?: string | null; label: string; source?: ArtSource }) {
+export function ResourceArt({ icon, label, source, entityId }: { icon?: string | null; label: string; source?: ArtSource; entityId?: string }) {
+  const frame = useAnimatedEntityIcon(icon, entityId);
   const [failed, setFailed] = useState<string>();
-  return <span className="resource-art" aria-hidden="true">{icon && icon !== failed
-    ? <img src={icon} alt="" loading="lazy" onError={() => setFailed(icon)} />
+  return <span className="resource-art" aria-hidden="true">{frame && frame !== failed
+    ? <img src={frame} alt="" loading="lazy" onError={() => setFailed(frame)} />
     : (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}
-    {source && source !== "release" && icon !== failed && <small className="art-source-marker" title={uiText(sourceLabel[source])}>·</small>}
+    {source && source !== "release" && frame !== failed && <small className="art-source-marker" title={uiText(sourceLabel[source])}>·</small>}
   </span>;
 }
 
@@ -67,7 +69,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
         <button type="button" title={entry[locale] + "\n" + entry.id}
           aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
-          <ResourceArt icon={entry.icon} label={entry[locale]} source={artSource(release, entry.icon)} />
+          <ResourceArt icon={entry.icon} entityId={entry.id} label={entry[locale]} source={artSource(release, entry.icon)} />
           {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
         </button>
       </Fragment>)}
@@ -86,7 +88,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         }} />
     </label>
     <div className="resource-selected">
-      <ResourceArt icon={selected.icon} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
+      <ResourceArt icon={selected.icon} entityId={selected.id} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("数量")}
         <input type="number" min={1} step={1} required value={count || ""} onChange={event => setCount(Number(event.target.value))} />
       </label>}
@@ -122,7 +124,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
   const label = uiText(resourceLabels[target.kind]);
   return <div className="field">
     <button type="button" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
-      <ResourceArt icon={entry.icon} label={entry[locale]} /><span>{label} · {entry[locale] || uiText("选择…")}</span>
+      <ResourceArt icon={entry.icon} entityId={entry.id} label={entry[locale]} /><span>{label} · {entry[locale] || uiText("选择…")}</span>
     </button>
     {advanced ? <Field commitOnEnter field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
     {open && <ResourcePicker target={target} onClose={() => setOpen(false)} onCommit={onCommit} />}

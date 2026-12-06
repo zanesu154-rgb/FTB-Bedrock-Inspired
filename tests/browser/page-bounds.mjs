@@ -20,7 +20,7 @@ try {
   const initial = await handles.first().boundingBox();
   assert.ok(Math.abs(initial.width - 6) < 0.15 && Math.abs(initial.height - 6) < 0.15);
   assert.equal(await page.locator(".package-shell").getAttribute("data-package-scale"), "4");
-  const resizeRight = async (distance, expected) => {
+  const resizeRight = async (distance, expected, limited = false) => {
     const beforeWidth = Number(await boundary.getAttribute("width"));
     const beforeZoom = await page.getByTitle("恢复到 100%").textContent();
     const beforeScroll = await stage.evaluate(node => [node.scrollLeft, node.scrollTop]);
@@ -32,6 +32,10 @@ try {
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 5 });
+    if (limited) {
+      assert.equal(Number(await boundary.getAttribute("width")), expected);
+      assert.equal(await svg.locator("[data-page-dimensions].page-size-limited").count(), 1);
+    }
     await page.mouse.up();
     assert.ok(Math.abs(Number(await boundary.getAttribute("width")) - expected) <= 1);
     assert.equal(await page.getByTitle("恢复到 100%").textContent(), beforeZoom);
@@ -43,6 +47,22 @@ try {
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
+  const desktopRect = await stage.boundingBox();
+  for (let i = 0; i < 3; i++) await stage.dispatchEvent("wheel", { deltaY: 900, ctrlKey: true, cancelable: true,
+    clientX: desktopRect.x + desktopRect.width / 2, clientY: desktopRect.y + desktopRect.height / 2 });
+  assert.equal(await page.getByTitle("恢复到 100%").textContent(), "25%");
+  assert.ok(await svg.evaluate(node => {
+    const { x, y, width, height } = node.viewBox.baseVal;
+    const lines = [...node.querySelectorAll(".page-warning-line")];
+    const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
+    return lines.length === 4 &&
+      lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
+      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
+  }));
+  const rightLimit = Number(await svg.locator(".page-warning-line").nth(1).getAttribute("x1"));
+  await resizeRight(rightLimit - 158 + 40, rightLimit, true);
+  await page.keyboard.press("Control+z");
+  await page.getByTitle("恢复到 100%").click();
   const width = Number(await boundary.getAttribute("width"));
   const height = Number(await boundary.getAttribute("height"));
   const position = await svg.locator('[data-quest="ready"]').getAttribute("transform");

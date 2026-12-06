@@ -1,3 +1,4 @@
+import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { sidebarKey } from "./sidebarText";
@@ -7,7 +8,7 @@ import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageIn
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
-import { releaseIdFor, resolveForeground } from "../skin/vanilla-icons";
+import { resolveForeground } from "../skin/vanilla-icons";
 import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
@@ -186,7 +187,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
 export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype") {
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
-    const releaseId = releaseIdFor(id);
+    const releaseId = nodeReleaseKey(id);
     return releaseTextures.get(id) || (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
