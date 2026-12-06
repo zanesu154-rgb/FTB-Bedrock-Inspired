@@ -61,15 +61,22 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(content).toMatchObject({ size: [354, "100%c"], collection_name: "container_items" });
   expect(content.controls[0].page_layer.size).toEqual([page.width, 230]);
   expect(content.controls[0].page_layer.collection_name).toBe("container_items");
+  for (const container of [content, content.controls[0].page_layer]) {
+    expect(container.collection_index).toBe(0);
+    expect(container.bindings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ binding_type: "collection_details" }),
+      expect.objectContaining({ binding_name: "#hover_text" }),
+      expect.objectContaining({ target_property_name: "#enabled", source_property_name: expect.stringMatching(/\|overlay\|.*\|detail:/) }),
+    ]));
+  }
+  expect(content.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#visible").source_property_name)
+    .toMatch(/\|overlay\|.*\|detail:/);
   const layer = Object.assign({}, ...content.controls[0].page_layer.controls);
   for (const action of built.pages[0].placed.filter(entry => entry.kind === "quest")) {
     const children = Object.assign({}, ...layer[`action_${action.index}`].controls);
     expect(children.press.collection_index).toBe(action.index + 1);
-    const guard = children.press.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#enabled");
-    expect(children.input_state.collection_index).toBe(0);
-    expect(guard).toMatchObject({ source_control_name: "input_state", resolve_sibling_scope: true });
-    expect(guard.source_property_name).toContain("'|overlay|'");
-    expect(guard.source_property_name).toContain("'|detail:'");
+    expect(children.input_state).toBeUndefined();
+    expect(children.press.bindings).toEqual([expect.objectContaining({ binding_type: "collection_details" })]);
     expect(children.frame.collection_index).toBe(action.index + 1);
   }
   expect(built.pages[0].edges.length).toBeGreaterThan(0);
