@@ -195,7 +195,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
   const scrollContents: Record<string, UiControl> = {};
-  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents) }));
+  const scrollChrome: Record<string, UiControl>[] = [];
+  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome) }));
   return { ...templates, ...scrollContents,
     ...(Object.keys(scrollContents).length ? { graph_scroll_thumb: image(btbTexture("btn_default"), [0, 0], [8, "100%"]) } : {}),
     namespace: "chest",
@@ -220,6 +221,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         controls: [
           ...(skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground)] : []),
           ...pageControls,
+          ...scrollChrome,
           ...details,
           ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
         ],
@@ -241,7 +243,7 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[]): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -261,6 +263,15 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     btbChrome(footerControl);
     btbChrome(closeControl);
     closeControl.layer = 33;
+  }
+  const chromeControls = [
+    { footer: footerControl },
+    { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
+  ];
+  const scrolling = page.height > book.height;
+  if (minimal && scrolling && scrollChrome) {
+    scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
+      { x: canvasX, y: chrome.top, width: book.width, height: book.height }, chromeControls));
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
@@ -306,16 +317,43 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
             ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [0, 0], FULL_SCREEN),
             ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
           } },
-          page.height > book.height ? { graph_port: canvasScroll(page, book, pageLayer, scrollContents) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, book, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
-      { footer: footerControl },
-      { [`action_${close.index}`]: {
-        ...closeControl,
-        anchor_from: "top_right", anchor_to: "top_right",
-      } },
+      ...(minimal && scrolling && scrollChrome ? [] : chromeControls),
     ],
   };
+}
+
+function scrollInputChrome(id: string, frame: { width: number; height: number },
+  viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[]): Record<string, UiControl>[] {
+  const left = viewport.x - frame.width / 2;
+  const top = viewport.y - frame.height / 2;
+  const right = left + viewport.width;
+  const bottom = top + viewport.height;
+  const mid = (offset: number) => `50% ${offset < 0 ? "-" : "+"} ${Math.abs(offset)}px`;
+  const bindings = [details, hover, bind(hasTag(`page:${id}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")];
+  const shield = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>): UiControl => ({
+    ...box(offset, size), type: "button", consume_event: true, consume_hover_events: true, focus_enabled: false,
+    button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+      from_button_id, to_button_id: "button.tzgq_drawer_block", mapping_type: "pressed", consume_event: true,
+    })),
+  });
+  return [
+    { [`scroll_shield_${id}`]: {
+      ...box([0, 0], FULL_SCREEN, 10), type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
+      controls: [
+        { scroll_shield_top: shield([0, 0], ["100%", mid(top)]) },
+        { scroll_shield_bottom: shield([0, mid(bottom)], ["100%", mid(-bottom)]) },
+        { scroll_shield_left: shield([0, mid(top)], [mid(left), viewport.height]) },
+        { scroll_shield_right: shield([mid(right), mid(top)], [mid(-right), viewport.height]) },
+      ],
+    } },
+    { [`scroll_chrome_${id}`]: {
+      ...box([0, 0], [frame.width, frame.height], 12), anchor_from: "center", anchor_to: "center",
+      type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings, controls: chrome,
+    } },
+  ];
 }
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,

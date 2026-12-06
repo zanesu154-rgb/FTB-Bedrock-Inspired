@@ -1,3 +1,4 @@
+import { controlRect } from "../../src/editor/uiLayout";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { PHONE_GUI, projectBook } from "../../src/editor/canvasFit";
@@ -31,7 +32,27 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(height).toBeLessThanOrEqual(PHONE_GUI.height);
   const controls = Object.assign({}, ...book.controls);
   expect(controls.graph.size).toEqual([360, 170]);
-  expect(controls.footer.size[1]).toBe(18);
+  const pageControls = Object.assign({}, ...root.controls);
+  const chrome = pageControls[`scroll_chrome_${built.pages[0].layoutId}`];
+  const shield = pageControls[`scroll_shield_${built.pages[0].layoutId}`];
+  expect(Object.assign({}, ...chrome.controls).footer.size[1]).toBe(18);
+  expect(book.layer).toBeLessThan(shield.layer);
+  expect(shield.layer).toBeLessThan(chrome.layer);
+  expect(shield.layer).toBeLessThan(pageControls.btb_drawer_chrome.layer);
+  const screen = { x: 0, y: 0, ...PHONE_GUI };
+  const viewport = controlRect(controlRect(screen, book), controls.graph);
+  const { x, y, width: vw, height: vh } = viewport;
+  expect(shield.controls.flatMap((group: Record<string, object>) => Object.values(group)).map((part: Parameters<typeof controlRect>[1]) => controlRect(screen, part))).toEqual([
+    { x: 0, y: 0, width: screen.width, height: y },
+    { x: 0, y: y + vh, width: screen.width, height: screen.height - y - vh },
+    { x: 0, y, width: x, height: vh },
+    { x: x + vw, y, width: screen.width - x - vw, height: vh },
+  ]);
+  for (const group of shield.controls) {
+    const part = Object.assign({}, ...Object.values(group));
+    expect(part.consume_event).toBe(true);
+    expect(part.collection_index).toBeUndefined();
+  }
   const port = Object.assign({}, ...controls.graph.controls).graph_port;
   const scroll = port.controls[0]["scroll@common.scrolling_panel"];
   expect(port.clips_children).toBe(true);
