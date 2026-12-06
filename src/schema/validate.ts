@@ -1,3 +1,5 @@
+import { questKeyBudget } from "./propertyKeys";
+export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
@@ -8,7 +10,7 @@ import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
-import { BUTTON_WARN, CONFIG_ID_MAX, DP_KEY_MAX, EDGE_BUDGET, NODE_BUDGET } from "./limits";
+import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
@@ -41,11 +43,6 @@ export type ValidateContext = {
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
 };
-
-export function teamPropertyKey(campaignId: string, questId: string): string {
-  const teamId = "a".repeat(CONFIG_ID_MAX);
-  return `tzgq:v1:team:${campaignId}:${teamId}:${questId}`;
-}
 
 function dupes(ids: string[]): string[] {
   const seen = new Set<string>();
@@ -131,12 +128,14 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         push({ severity: "error", code: "node.orphan", message: `任务 ${quest.id} 没有对应的章节或页面`, loc: qloc });
       }
       if (!isConfigId(quest.id)) push({ severity: "error", code: "id.syntax", message: `任务 ID 非法：${quest.id}`, loc: { ...qloc, field: "id" } });
-      if (teamPropertyKey(campaign.id, quest.id).length > DP_KEY_MAX) {
+      const idLength = campaign.id.length + quest.id.length;
+      const idBudget = questKeyBudget(campaign.progressMode);
+      if (idLength > idBudget) {
         push({
           severity: "error",
           code: "id.keylength",
-          message: `任务 ${quest.id} 的队伍动态属性键超过 DP_KEY_MAX（${DP_KEY_MAX}，尚未在目标客户端实测）`,
-          loc: qloc,
+          message: `战役 ID + 任务 ID 共 ${idLength} 字符，最多 ${idBudget} 字符`,
+          loc: { ...qloc, field: "id" },
         });
       }
       for (const dep of quest.deps) {

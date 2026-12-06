@@ -1,3 +1,4 @@
+import { questIdLimit } from "../schema/propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { getReleaseArt } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
@@ -88,7 +89,8 @@ type EditorState = {
   setSiteLocale: (locale: keyof LangPack) => void;
   setLocale: (locale: keyof LangPack) => void;
   tightenPage: () => void;
-  resizePage: (width: number, height: number) => void;
+  resizePage: (width: number, height: number, shift?: Point) => void;
+  shortenQuestId: (id: string) => Promise<void>;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
   copyNodes: () => void;
   pasteNodes: (withDependencies?: boolean) => boolean;
@@ -264,11 +266,13 @@ export const useEditor = create<EditorState>((set, get) => {
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
     },
-    resizePage(width, height) {
-      if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0 && value <= 4096)) return;
+    resizePage(width, height, shift = { x: 0, y: 0 }) {
+      if (![width, height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 4096) ||
+          ![shift.x, shift.y].every(Number.isSafeInteger)) return;
       const state = get();
-      commit(mapPages(state.config, state.campaignId, state.chapterId, (page) =>
-        page.id === state.pageId ? { ...page, width, height } : page), state.lang);
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      if (!page || page.width === width && page.height === height && !shift.x && !shift.y) return;
+      commit(resizePageConfig(state, width, height, shift), state.lang);
     },
     generateChain(count, axis = "x", after, at) {
       const state = get();
@@ -283,7 +287,7 @@ export const useEditor = create<EditorState>((set, get) => {
       let previous = parent?.id;
       const edges: Edge[] = [];
       const nodes = points.map(({ x, y }) => {
-        const id = uniqueId("quest", used);
+        const id = newQuestId(state, used);
         used.add(id);
         const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
         const descriptionKey = `${titleKey}_desc`;
@@ -322,7 +326,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!points) return false;
       const used = reservedQuestIds(state);
       const ids = new Map(clip.nodes.map((node) => {
-        const id = uniqueId("quest", used);
+        const id = newQuestId(state, used);
         used.add(id);
         return [node.id, id];
       }));
@@ -591,19 +595,25 @@ export const useEditor = create<EditorState>((set, get) => {
       const moving = quests.filter(quest => Object.hasOwn(draft.positions, quest.id))
         .map(quest => ({ ...quest, ...draft.positions[quest.id] }));
       if (!moving.length) return;
-      const right = Math.max(...moving.map(quest => quest.x + frameSize(quest) / 2));
-      const bottom = Math.max(...moving.map(quest => quest.y + frameSize(quest) / 2));
-      const width = state.bookTarget.kind === "desktop" && right > page.width ? Math.ceil(right + 8) : page.width;
-      const height = bottom > page.height ? Math.ceil(bottom + 8) : page.height;
+      const bounds = pageContentBounds(moving)!;
+      const shift = { x: bounds.left < 0 ? Math.ceil(8 - bounds.left) : 0, y: bounds.top < 0 ? Math.ceil(8 - bounds.top) : 0 };
+      const right = bounds.right + shift.x;
+      const bottom = bounds.bottom + shift.y;
+      const baseWidth = page.width + shift.x;
+      const baseHeight = page.height + shift.y;
+      const width = state.bookTarget.kind === "desktop" && right > baseWidth ? Math.ceil(right + 8) : baseWidth;
+      const height = bottom > baseHeight ? Math.ceil(bottom + 8) : baseHeight;
       const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id));
+      const translate = (quest: Quest) => ({ ...quest, x: quest.x + shift.x, y: quest.y + shift.y });
+      const shifted = moving.map(translate);
       // Fixed-width targets still allow an intentional overflow for the width validator to report.
-      if (width > 4096 || height > 4096 || !canPlace(moving, occupied, { width: Math.max(width, right), height })) {
+      if (width > 4096 || height > 4096 || !canPlace(shifted, occupied.map(translate), { width: Math.max(width, right), height })) {
         state.notifyPlacement();
         return;
       }
-      const resized = width === page.width && height === page.height ? config :
-        mapPages(config, campaignId, chapterId, entry => entry.id === pageId ? { ...entry, width, height } : entry);
-      const byId = new Map(moving.map(quest => [quest.id, quest]));
+      const resized = width === page.width && height === page.height && !shift.x && !shift.y ? config :
+        resizePageConfig(state, width, height, shift);
+      const byId = new Map(shifted.map(quest => [quest.id, quest]));
       commit(mapQuests(resized, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
     },
     moveQuest(id, x, y) {
@@ -636,7 +646,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       if (!page) return;
-      const id = uniqueId("quest", reservedQuestIds(state));
+      const id = newQuestId(state, reservedQuestIds(state));
       const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
       const descriptionKey = `${titleKey}_desc`;
       const quest: Quest = {
@@ -820,7 +830,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (applyTitle && slug && followsQuestTitle(current, key)) {
         const used = reservedQuestIds(current);
         used.delete(id);
-        const next = uniqueQuestSlug(slug, used);
+        const next = uniqueQuestSlug(slug, used, currentQuestIdLimit(current));
         const renamed = next !== id && renamedQuest({ ...current, config, lang, ...extra }, id, next, true);
         if (renamed) {
           commit(renamed.config, renamed.lang, renamed.extra, { campaignId, from: id, to: next });
@@ -862,6 +872,21 @@ export const useEditor = create<EditorState>((set, get) => {
       else strings[key] = value;
       commit(draft.config, { ...draft.lang, [locale]: strings });
     },
+    async shortenQuestId(id) {
+      const state = get();
+      const { campaignId, projectId } = state;
+      const campaign = state.config.campaigns.find(entry => entry.id === campaignId);
+      const quest = campaign?.quests.find(entry => entry.id === id);
+      if (!campaign || !quest || id.length <= questIdLimit(campaign)) return;
+      const title = state.lang.zh_CN[quest.titleKey] || state.lang.en_US[quest.titleKey] || id;
+      const slug = await questSlug(title);
+      const current = get();
+      if (current.projectId !== projectId || current.campaignId !== campaignId ||
+          current.config.campaigns.find(entry => entry.id === campaignId) !== campaign) return;
+      const used = reservedQuestIds(current);
+      used.delete(id);
+      current.rename("quest", id, uniqueQuestSlug(slug || id, used, questIdLimit(campaign)));
+    },
     async setQuestTitle(questId, locale, title, automatic = false) {
       const state = get();
       const { campaignId, projectId } = state;
@@ -883,7 +908,7 @@ export const useEditor = create<EditorState>((set, get) => {
           (locale === "en_US" && current.lang.zh_CN[quest.titleKey]?.trim())) return;
       const used = reservedQuestIds(current);
       used.delete(questId);
-      current.rename("quest", questId, uniqueQuestSlug(slug, used), undefined, true);
+      current.rename("quest", questId, uniqueQuestSlug(slug, used, currentQuestIdLimit(current)), undefined, true);
     },
     setConditionText(questId, conditionId, input) {
       const state = get();
@@ -1306,6 +1331,28 @@ function mapPages(config: QuestConfig, campaignId: string, chapterId: string, ma
 
 function writeEdges(config: QuestConfig, campaignId: string, chapterId: string, pageId: string, edges: NonNullable<QuestConfig["campaigns"][number]["chapters"][number]["pages"][number]["edges"]>) {
   return mapPages(config, campaignId, chapterId, (page) => page.id === pageId ? { ...page, edges } : page);
+}
+
+function resizePageConfig(state: EditorState, width: number, height: number, shift: Point) {
+  const { config, campaignId, chapterId, pageId } = state;
+  const moved = Boolean(shift.x || shift.y);
+  const translate = <T extends Point>(point: T): T => ({ ...point, x: point.x + shift.x, y: point.y + shift.y });
+  const resized = mapPages(config, campaignId, chapterId, page => page.id !== pageId ? page : {
+    ...page, width, height,
+    ...(moved && page.edges ? { edges: page.edges.map(edge => edge.waypoints ? { ...edge, waypoints: edge.waypoints.map(translate) } : edge) } : {}),
+  });
+  return moved ? mapQuests(resized, campaignId, quest => quest.chapterId === chapterId && quest.pageId === pageId ? translate(quest) : quest) : resized;
+}
+
+function currentQuestIdLimit(state: EditorState) {
+  const campaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+  return campaign ? questIdLimit(campaign) : 32;
+}
+
+function newQuestId(state: EditorState, used: Set<string>) {
+  const limit = currentQuestIdLimit(state);
+  const standard = uniqueId("quest", used);
+  return standard.length <= limit ? standard : uniqueQuestSlug("q", used, limit);
 }
 
 function uniqueId(prefix: string, used: Set<string>): string {

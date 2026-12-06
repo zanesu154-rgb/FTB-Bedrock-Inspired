@@ -9,11 +9,11 @@ export async function questSlug(title: string) {
   }
 }
 
-export function uniqueQuestSlug(slug: string, used: ReadonlySet<string>) {
-  let candidate = slug;
+export function uniqueQuestSlug(slug: string, used: ReadonlySet<string>, maxLength = 32) {
+  let candidate = slug.slice(0, maxLength).replace(/_+$/, "") || "q";
   for (let suffix = 2; used.has(candidate); suffix++) {
     const ending = `_${suffix}`;
-    candidate = slug.slice(0, 32 - ending.length).replace(/_+$/, "") + ending;
+    candidate = slug.slice(0, maxLength - ending.length).replace(/_+$/, "") + ending;
   }
   return candidate;
 }

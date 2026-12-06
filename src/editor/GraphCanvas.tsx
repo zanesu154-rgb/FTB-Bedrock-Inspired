@@ -15,9 +15,16 @@ import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { type Point, canvasContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
-import { pointsInMarquee, snapToAxes } from "./editGeometry";
+import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
 import { edgeTexture, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
+
+const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
+  { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
+  { edge: { x: 1, y: -1 }, cursor: "nesw-resize" }, { edge: { x: -1, y: 0 }, cursor: "ew-resize" },
+  { edge: { x: 1, y: 0 }, cursor: "ew-resize" }, { edge: { x: -1, y: 1 }, cursor: "nesw-resize" },
+  { edge: { x: 0, y: 1 }, cursor: "ns-resize" }, { edge: { x: 1, y: 1 }, cursor: "nwse-resize" },
+];
 
 export function GraphCanvas() {
   const release = useReleaseArt();
@@ -94,8 +101,10 @@ export function GraphCanvas() {
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
-  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; px: number; py: number; ox: number; oy: number } | null>(null);
-  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
+  const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; px: number; py: number; ox: number; oy: number } | null>(null);
+  const [pageSize, setPageSize] = useState<ReturnType<typeof resizePageBounds> | null>(null);
+  const [hoverHandle, setHoverHandle] = useState<number | null>(null);
+  const [handleSize, setHandleSize] = useState({ x: 6, y: 6 });
   const dragPointer = useRef<{ clientX: number; clientY: number } | null>(null);
   const autoScrollFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(autoScrollFrame.current), []);
@@ -163,8 +172,8 @@ export function GraphCanvas() {
   const bounds = canvasContentBounds(authored, quests);
   const startX = Math.min(bounds.left, -inset.x);
   const startY = Math.min(bounds.top, -inset.y);
-  const left = startX - (zoom === 1 ? 0 : book.width / zoom);
-  const top = startY - (zoom === 1 ? 0 : book.height / zoom);
+  const left = startX - book.width / zoom;
+  const top = startY - book.height / zoom;
   const phoneLimit = book.width - inset.x;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
@@ -180,14 +189,32 @@ export function GraphCanvas() {
       node.scrollBy((x - previous.x) * node.clientWidth / book.width * zoom,
         (y - previous.y) * node.clientHeight / book.height * zoom);
     } else {
-      node.scrollLeft = (x * zoom + (zoom === 1 ? 0 : book.width)) * node.clientWidth / book.width;
-      node.scrollTop = (y * zoom + (zoom === 1 ? 0 : book.height)) * node.clientHeight / book.height;
+      node.scrollLeft = (x * zoom + book.width) * node.clientWidth / book.width;
+      node.scrollTop = (y * zoom + book.height) * node.clientHeight / book.height;
     }
     viewportOrigin.current = { key, x, y };
   }, [campaignId, chapterId, pageId, bookTarget, skinId, inset.x, inset.y, startX, startY, book.width, book.height, zoom]);
 
+  useLayoutEffect(() => {
+    const svg = viewport.current?.querySelector<SVGSVGElement>(".quest-map-svg");
+    if (!svg) return;
+    const measure = () => {
+      const matrix = svg.getScreenCTM();
+      if (!matrix || !matrix.a || !matrix.d) return;
+      const x = 6 / Math.abs(matrix.a), y = 6 / Math.abs(matrix.d);
+      setHandleSize(old => Math.abs(old.x - x) < 0.001 && Math.abs(old.y - y) < 0.001 ? old : { x, y });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    const container = viewport.current?.closest(".package-scaled");
+    if (container) observer.observe(container);
+    return () => observer.disconnect();
+  }, [page, zoom, editingWidth, editingHeight]);
+
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
 
+  const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
@@ -196,10 +223,9 @@ export function GraphCanvas() {
   const updatePageDrag = (event: { clientX: number; clientY: number }) => {
     const current = drag.current;
     if (!current) return;
-    if (current.kind === "resize-page") {
+    if (current.kind === "resize-page" && current.edge) {
       const point = pointOf(event);
-      const dimension = (value: number) => Math.min(4096, Math.max(1, Math.round(value)));
-      setPageSize({ width: dimension(point.x + current.ox), height: dimension(point.y + current.oy) });
+      setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy }));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -394,7 +420,7 @@ export function GraphCanvas() {
           if (target) addDep(current.id, target);
         }
         dragPointer.current = null;
-        if (current?.kind === "resize-page" && pageSize) resizePage(pageSize.width, pageSize.height);
+        if (current?.kind === "resize-page" && pageSize) resizePage(pageSize.width, pageSize.height, { x: -pageSize.x, y: -pageSize.y });
         setPageSize(null);
         if (current?.kind === "node" || current?.kind === "point") finishDrag();
         else setDragPreview(null);
@@ -429,7 +455,7 @@ export function GraphCanvas() {
       </div>}
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
-          <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} width={pageSize?.width ?? page.width} height={pageSize?.height ?? page.height} vectorEffect="non-scaling-stroke" />
+          <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
@@ -562,28 +588,39 @@ export function GraphCanvas() {
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="color-mix(in srgb, var(--accent) 20%, transparent)" stroke="var(--accent)" vectorEffect="non-scaling-stroke" />}
-          {bookTarget.kind === "phone" && <g pointerEvents="none">
-            <defs><pattern id="phone-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" x2="0" y1="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
+          <g pointerEvents="none" data-page-warnings="">
+            <defs><pattern id="page-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
             </pattern></defs>
-            <rect x={phoneLimit} y={top} width={Math.max(0, left + editingWidth - phoneLimit)}
-              height={editingHeight} fill="url(#phone-overflow-hatch)" />
-            <line x1={phoneLimit} x2={phoneLimit} y1={top} y2={top + editingHeight}
-              stroke="var(--game-guide)" strokeWidth={2} strokeDasharray="4 3" />
-          </g>}
+            <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
+            <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
+            {bookTarget.kind === "phone" && <rect x={phoneLimit} y={0} width={Math.max(0, left + editingWidth - phoneLimit)}
+              height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
+            {(bookTarget.kind === "phone" ? [0, phoneLimit] : [0]).map(x => <line key={x}
+              x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
+            <line x1={left} x2={left + editingWidth} y1={0} y2={0} className="page-warning-line" />
+          </g>
         </g>
-        <g transform={`translate(${pageSize?.width ?? page.width} ${pageSize?.height ?? page.height})`}>
-          <rect data-page-resize="" className="page-resize-handle" x={-7} y={-7} width={14} height={14}
-            onPointerDown={event => {
-              if (event.button !== 0) return;
-              event.stopPropagation();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              const point = pointOf(event);
-              drag.current = { kind: "resize-page", px: event.clientX, py: event.clientY,
-                ox: page.width - point.x, oy: page.height - point.y };
-            }}><title>{uiText("调整页面尺寸")}</title></rect>
-          {pageSize && <text className="canvas-id-label" x={-8} y={-11} pointerEvents="none">{pageSize.width}×{pageSize.height}</text>}
-        </g>
+        {resizeHandles.map(({ edge, cursor }, index) => {
+          const x = draftPage.x + (edge.x + 1) * draftPage.width / 2;
+          const y = draftPage.y + (edge.y + 1) * draftPage.height / 2;
+          return <g key={index} transform={`translate(${x} ${y})`}>
+            <rect data-page-resize={index} className="page-resize-handle"
+              x={-handleSize.x / 2} y={-handleSize.y / 2} width={handleSize.x} height={handleSize.y}
+              style={{ cursor }} onPointerEnter={() => setHoverHandle(index)} onPointerLeave={() => setHoverHandle(null)}
+              onPointerDown={event => {
+                if (event.button !== 0) return;
+                event.stopPropagation();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const point = pointOf(event);
+                drag.current = { kind: "resize-page", edge, index, px: event.clientX, py: event.clientY,
+                  ox: point.x, oy: point.y };
+              }}><title>{uiText("调整页面尺寸")}</title></rect>
+            {(pageSize ? drag.current?.index === index : hoverHandle === index) &&
+              <text className="canvas-id-label" data-page-dimensions="" x={0} y={-9 / 6 * handleSize.y}
+                pointerEvents="none">{draftPage.width}×{draftPage.height}</text>}
+          </g>;
+        })}
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}

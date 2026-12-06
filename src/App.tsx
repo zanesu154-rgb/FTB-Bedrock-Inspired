@@ -1,3 +1,4 @@
+import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
@@ -697,6 +698,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
 }
 
 function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+  const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
   const locale = useEditor((state) => state.editLocale);
@@ -737,6 +739,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </details>
       {advanced && <details><SectionSummary label="技术" value={`${quest.id} · ${position.x}, ${position.y}`} />
       <Field field="id" label="ID" value={quest.id} onCommit={(value) => useEditor.getState().rename("quest", quest.id, value)} />
+      {campaign && quest.id.length > questIdLimit(campaign) && <button className="ghost" type="button"
+        onClick={() => void useEditor.getState().shortenQuestId(quest.id)}>{uiText("缩短任务 ID")}</button>}
       <Field field="x" label="X" value={String(position.x)} onCommit={(value) => onChange({ x: Number(value) })} />
       <Field field="y" label="Y" value={String(position.y)} onCommit={(value) => onChange({ y: Number(value) })} />
       {quest.conditions.map((entry, index) => <div key={entry.id} className="condition-technical">
@@ -794,7 +798,11 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
     <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
       <span className={issue.severity === "error" ? "text-[var(--error)]" : "text-[var(--warning)]"}>{uiText(issue.severity === "error" ? "错误" : "警告")}</span> {issue.message}
-    </button></li>
+    </button>
+    {issue.code === "id.keylength" && issue.loc?.questId && <button className="ghost" type="button" onClick={() => {
+      locateIssue(issue);
+      void useEditor.getState().shortenQuestId(issue.loc!.questId!);
+    }}>{uiText("缩短任务 ID")}</button>}</li>
   ))}</ul>;
 }
 
