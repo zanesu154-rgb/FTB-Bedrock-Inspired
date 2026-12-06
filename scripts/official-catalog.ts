@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { atlasTexture, fields, resourceJson } from "../src/editor/textureAtlas";
 import { vanillaChineseOverrides, vanillaNameOverrides, vanillaNameVariant } from "../src/skin/vanillaNameOverrides";
 import { parseLang } from "../src/schema/lang";
-import type { OfficialCatalog, OfficialEntry } from "../src/editor/officialCatalog";
+import { vanillaEntityOverrides, type OfficialCatalog, type OfficialEntry } from "../src/editor/officialCatalog";
 
 export async function readOfficialCatalog(resourcePack: string) {
   const source = dirname(resourcePack);
@@ -79,7 +79,7 @@ export async function readOfficialCatalog(resourcePack: string) {
     const bare = name.slice("minecraft:".length);
     const spawnEgg = knownItems.has(name + "_spawn_egg") || clientEntities.has(name) || !!atlasTexture(atlases, "spawn_egg_" + bare);
     catalog.entities[name] = { ...entry(name, ["entity"], [`item.spawn_egg.entity.${bare}.name`]),
-      technical: !spawnable.has(name) && !spawnEgg };
+      technical: !spawnable.has(name) && !spawnEgg, ...vanillaEntityOverrides[name] };
   }
   const discarded = [...new Set([...Object.keys(en), ...Object.keys(zh)])]
     .filter(key => /^(item|tile|entity)\./.test(key) && !usedKeys.has(key)).sort();

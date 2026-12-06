@@ -126,7 +126,7 @@ type EditorState = {
   openPage: (campaignId: string, chapterId: string, pageId: string) => void;
   dragPreview: DragPreview | null;
   setDragPreview: (preview: DragPreview | null) => void;
-  finishDrag: () => void;
+  finishDrag: () => Point | undefined;
   moveQuest: (id: string, x: number, y: number) => boolean;
   nudge: (dx: number, dy: number) => void;
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
@@ -437,6 +437,10 @@ export const useEditor = create<EditorState>((set, get) => {
         set({ corrupt: loaded.corrupt ?? JSON.stringify(row), projectId: id, name: row.name });
         return;
       }
+      if (row.skinId === "prototype") {
+        await db.projects.update(id, { skinId: "adrift" });
+        row.skinId = "adrift";
+      }
       const session = await db.sessions.get(id);
       const importedResources = await readStoredResources((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
@@ -628,6 +632,7 @@ export const useEditor = create<EditorState>((set, get) => {
         resizePageConfig(state, width, height, shift);
       const byId = new Map(shifted.map(quest => [quest.id, quest]));
       commit(mapQuests(resized, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
+      return shift;
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();

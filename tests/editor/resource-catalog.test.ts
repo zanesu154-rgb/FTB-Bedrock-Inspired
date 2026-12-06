@@ -57,10 +57,18 @@ it("preserves Release art when a fallback claims the same identifier", () => {
 
 it("recognizes technical entity signals independently", () => {
   const health = { "minecraft:health": { value: 12 } };
-  expect(isTechnicalEntity("sample:mob", true, false, [health])).toBe(false);
-  expect(isTechnicalEntity("sample:mob", true, true, [{}])).toBe(true);
-  expect(isTechnicalEntity("sample:mob", false, false, [health])).toBe(true);
-  expect(isTechnicalEntity("sample:mob", true, true, [{ "minecraft:projectile": {} }, health])).toBe(true);
-  expect(isTechnicalEntity("sample:mob", true, true, [{ ...health, "minecraft:collision_box": { width: 0 } }])).toBe(true);
-  expect(isTechnicalEntity("sample:mob_hitbox", true, true, [health])).toBe(true);
+  expect(isTechnicalEntity([health])).toBe(false);
+  expect(isTechnicalEntity([{}])).toBe(true);
+  expect(isTechnicalEntity([{ "minecraft:projectile": {} }, health])).toBe(true);
+  expect(isTechnicalEntity([{ ...health, "minecraft:collision_box": { width: 0 } }])).toBe(false);
+});
+
+it("shows the current villager IDs and keeps legacy and technical entities collapsed", () => {
+  for (const id of ["villager", "zombie_villager", "agent", "npc"]) {
+    expect(technicalResource("entity", `minecraft:${id}`, {}, {})).toBe(true);
+  }
+  for (const [id, zh_CN] of [["villager_v2", "村民"], ["zombie_villager_v2", "僵尸村民"]]) {
+    expect(technicalResource("entity", `minecraft:${id}`, {}, {})).toBe(false);
+    expect(describeResource("entity", `minecraft:${id}`, { locale: "zh_CN" }, {})).toMatchObject({ zh_CN });
+  }
 });

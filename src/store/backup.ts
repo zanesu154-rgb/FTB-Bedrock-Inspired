@@ -112,7 +112,7 @@ export async function decodeBackup(text: string) {
   })) ?? [];
   const blobIds = new Set(blobs.map(({ logicalId }) => logicalId));
   if (blobIds.size !== blobs.length) throw new Error("备份含有重复的素材 ID");
-  const skinId = full?.skinId ?? "adrift";
+  const skinId: ProjectRow["skinId"] = full?.skinId === "btb" ? "btb" : "adrift";
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
   for (const [id, source] of Object.entries(skinOverrides)) {

@@ -13,7 +13,7 @@ import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { type Point, canvasContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
+import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
 import { edgeTexture, type EdgeWidth } from "../export/raster";
@@ -98,6 +98,7 @@ export function GraphCanvas() {
     return () => { window.removeEventListener("keydown", cancel); setDragPreview(null); };
   }, [setDragPreview]);
   const viewport = useRef<HTMLDivElement>(null);
+  const widthLabel = useRef<HTMLSpanElement>(null);
   const space = useRef(false);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
@@ -177,6 +178,17 @@ export function GraphCanvas() {
   const phoneLimit = book.width - inset.x;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
+  const phoneLabel = uiText("手机可视宽度 {width}").replace("{width}", String(book.width));
+  const updatePhoneLabel = () => {
+    const node = viewport.current;
+    const label = widthLabel.current;
+    if (!node || !label) return;
+    const boundary = (phoneLimit - left) * node.clientWidth / book.width * zoom - node.scrollLeft;
+    const x = Math.max(4, boundary + 4);
+    label.style.left = `${x}px`;
+    node.toggleAttribute("data-width-label-in-header", x + label.offsetWidth + 4 > node.clientWidth);
+  };
+
   const viewportOrigin = useRef<{ key: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const node = viewport.current;
@@ -199,6 +211,7 @@ export function GraphCanvas() {
     const svg = viewport.current?.querySelector<SVGSVGElement>(".quest-map-svg");
     if (!svg) return;
     const measure = () => {
+      updatePhoneLabel();
       const matrix = svg.getScreenCTM();
       if (!matrix || !matrix.a || !matrix.d) return;
       const x = 6 / Math.abs(matrix.a), y = 6 / Math.abs(matrix.d);
@@ -210,7 +223,7 @@ export function GraphCanvas() {
     const container = viewport.current?.closest(".package-scaled");
     if (container) observer.observe(container);
     return () => observer.disconnect();
-  }, [page, zoom, editingWidth, editingHeight]);
+  }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
 
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
 
@@ -225,7 +238,8 @@ export function GraphCanvas() {
     if (!current) return;
     if (current.kind === "resize-page" && current.edge) {
       const point = pointOf(event);
-      setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy }));
+      setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy }, pageContentBounds(quests),
+        bookTarget.kind === "phone" ? phoneLimit : undefined));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -324,7 +338,10 @@ export function GraphCanvas() {
       tabIndex={0}
       aria-label="任务画布"
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
-      onScroll={() => { if (dragPointer.current) updatePageDrag(dragPointer.current); }}
+      onScroll={() => {
+        updatePhoneLabel();
+        if (dragPointer.current) updatePageDrag(dragPointer.current);
+      }}
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -420,9 +437,35 @@ export function GraphCanvas() {
           if (target) addDep(current.id, target);
         }
         dragPointer.current = null;
-        if (current?.kind === "resize-page" && pageSize) resizePage(pageSize.width, pageSize.height, { x: -pageSize.x, y: -pageSize.y });
-        setPageSize(null);
-        if (current?.kind === "node" || current?.kind === "point") finishDrag();
+        if ((current?.kind === "resize-page" && pageSize) || current?.kind === "node") {
+          const node = viewport.current!;
+          const svg = node.querySelector<SVGSVGElement>(".quest-map-svg")!;
+          const before = svg.getScreenCTM();
+          let shift: Point | undefined;
+          flushSync(() => {
+            if (current.kind === "resize-page" && pageSize) {
+              shift = { x: -pageSize.x, y: -pageSize.y };
+              resizePage(pageSize.width, pageSize.height, shift);
+              setPageSize(null);
+            } else {
+              shift = finishDrag();
+            }
+          });
+          // Expansion moves the page origin in data and can also change the fitted book scale.
+          let after = svg.getScreenCTM();
+          if (shift && (shift.x || shift.y) && before && after) {
+            const editor = useEditor.getState();
+            const correctedZoom = clampGraphZoom(editor.zoom * before.a / after.a);
+            if (Math.abs(correctedZoom - editor.zoom) > 0.001) {
+              flushSync(() => editor.setZoom(correctedZoom, editor.pan));
+              after = svg.getScreenCTM() ?? after;
+            }
+            const target = new DOMPoint(shift.x, shift.y).matrixTransform(after);
+            const rect = svg.getBoundingClientRect();
+            node.scrollBy((target.x - before.e) * svg.clientWidth / rect.width,
+              (target.y - before.f) * svg.clientHeight / rect.height);
+          }
+        } else if (current?.kind === "point") finishDrag();
         else setDragPreview(null);
         setDraftLink(null);
         drag.current = null;
@@ -450,8 +493,8 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      {bookTarget.kind === "phone" && <div className="phone-width-sticky" style={{ width: `${editingWidth / book.width * zoom * 100}%` }}>
-        <span style={{ left: `${(phoneLimit - left) / editingWidth * 100}%` }}>{uiText("手机可视宽度 {width}").replace("{width}", String(book.width))}</span>
+      {bookTarget.kind === "phone" && <div className="phone-width-sticky phone-width-viewport">
+        <span ref={widthLabel} className="phone-width-label">{phoneLabel}</span>
       </div>}
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
@@ -617,7 +660,7 @@ export function GraphCanvas() {
                   ox: point.x, oy: point.y };
               }}><title>{uiText("调整页面尺寸")}</title></rect>
             {(pageSize ? drag.current?.index === index : hoverHandle === index) &&
-              <text className="canvas-id-label" data-page-dimensions="" x={0} y={-9 / 6 * handleSize.y}
+              <text className={pageSize?.limited ? "canvas-id-label page-size-limited" : "canvas-id-label"} data-page-dimensions="" x={0} y={-9 / 6 * handleSize.y}
                 pointerEvents="none">{draftPage.width}×{draftPage.height}</text>}
           </g>;
         })}
@@ -625,6 +668,7 @@ export function GraphCanvas() {
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
     </div>
+      {bookTarget.kind === "phone" && <span className="phone-width-label phone-width-header">{phoneLabel}</span>}
       <button type="button" className="graph-zoom-reset" title={uiText("恢复到 100%")}
         onClick={() => {
           const node = viewport.current;

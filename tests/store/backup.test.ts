@@ -55,3 +55,17 @@ it("round-trips the complete backup and leaves the database intact when import f
   expect(new Set(uuidKeys.flatMap((key) => [copy.identity?.[key], restored.identity?.[key]])).size).toBe(10);
   expect(await db.projects.get(originalId)).toBeDefined();
 });
+
+it("migrates the retired prototype skin when opening projects and importing backups", async () => {
+  await useEditor.getState().createProject();
+  const editor = useEditor.getState();
+  const id = editor.projectId!;
+  const backup = JSON.parse(await editor.backupProject());
+  await db.projects.update(id, { skinId: "prototype" });
+  await editor.selectProject(id);
+  expect(useEditor.getState().skinId).toBe("adrift");
+  expect((await db.projects.get(id))?.skinId).toBe("adrift");
+
+  await editor.restoreProject(JSON.stringify({ ...backup, skinId: "prototype" }));
+  expect(useEditor.getState().skinId).toBe("adrift");
+});

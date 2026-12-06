@@ -22,19 +22,43 @@ try {
   const width = Number(await boundary.getAttribute("width"));
   const height = Number(await boundary.getAttribute("height"));
   const position = await svg.locator('[data-quest="ready"]').getAttribute("transform");
-  const [start, end] = await svg.evaluate(node => [new DOMPoint(0, 0), new DOMPoint(-20, -24)]
+  const [start, end] = await svg.evaluate(node => [new DOMPoint(0, 0), new DOMPoint(-20, -50)]
     .map(point => point.matrixTransform(node.getScreenCTM()).toJSON()));
   await page.mouse.move(start.x, start.y);
   await dimensions.waitFor();
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 5 });
+  const quest = svg.locator('[data-quest="ready"]');
+  const before = await quest.boundingBox();
+  const handleBefore = await handles.first().boundingBox();
   await page.mouse.up();
+  const after = await quest.boundingBox();
+  const handleAfter = await handles.first().boundingBox();
+  assert.ok(Math.abs(handleAfter.x - handleBefore.x) < 1 && Math.abs(handleAfter.y - handleBefore.y) < 1);
+  const manualDrift = Math.max(Math.abs(before.x - after.x), Math.abs(before.y - after.y));
+  assert.ok(manualDrift < 1, JSON.stringify({ before, after }));
   assert.ok(Math.abs(Number(await boundary.getAttribute("width")) - width - 20) <= 1);
-  assert.ok(Math.abs(Number(await boundary.getAttribute("height")) - height - 24) <= 1);
+  assert.ok(Math.abs(Number(await boundary.getAttribute("height")) - height - 50) <= 1);
   assert.notEqual(await svg.locator('[data-quest="ready"]').getAttribute("transform"), position);
   await page.keyboard.press("Control+z");
   assert.equal(Number(await boundary.getAttribute("width")), width);
   assert.equal(await svg.locator('[data-quest="ready"]').getAttribute("transform"), position);
+  const [nodeStart, nodeEnd] = await quest.evaluate(node => {
+    const matrix = node.getScreenCTM();
+    return [new DOMPoint(17, 17), new DOMPoint(-53, -58)].map(point => point.matrixTransform(matrix).toJSON());
+  });
+  await page.mouse.move(nodeStart.x, nodeStart.y);
+  await page.mouse.down();
+  await page.mouse.move(nodeEnd.x, nodeEnd.y, { steps: 5 });
+  const beforeAutoExpand = await quest.boundingBox();
+  await page.mouse.up();
+  const afterAutoExpand = await quest.boundingBox();
+  assert.ok(Number(await boundary.getAttribute("height")) > height);
+  const autoDrift = Math.max(Math.abs(beforeAutoExpand.x - afterAutoExpand.x), Math.abs(beforeAutoExpand.y - afterAutoExpand.y));
+  assert.ok(autoDrift < 1, JSON.stringify({ beforeAutoExpand, afterAutoExpand }));
+  console.log(`Page expansion screen drift: manual ${manualDrift.toFixed(2)}px, automatic ${autoDrift.toFixed(2)}px`);
+  await page.keyboard.press("Control+z");
+
   await page.getByRole("button", { name: "皮肤", exact: true }).click();
   await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
   const rect = await stage.boundingBox();
@@ -51,6 +75,17 @@ try {
       lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
       near(lines[2], "x1", x) && near(lines[2], "x2", x + width);
   }));
+  const headingLabel = page.locator(".phone-width-header");
+  await stage.evaluate(node => { node.scrollLeft = 0; });
+  await headingLabel.waitFor();
+  await stage.evaluate(node => { node.scrollLeft = node.scrollWidth; node.scrollTop += 30; });
+  const guide = stage.locator(".phone-width-label");
+  await guide.waitFor();
+  const guideRect = await guide.boundingBox();
+  const viewRect = await stage.boundingBox();
+  const guideLine = await svg.locator(".page-warning-line").nth(1).boundingBox();
+  assert.ok(guideRect.x >= viewRect.x && guideRect.x >= guideLine.x);
+  assert.ok(Math.abs(guideRect.y - viewRect.y) < 5);
 } finally {
   await browser?.close();
   await new Promise(resolve => server.httpServer.close(resolve));

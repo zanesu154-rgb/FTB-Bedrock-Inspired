@@ -256,8 +256,13 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const canvasX = chrome.inset + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
   const footerControl: UiControl = {
     ...box([minimal ? chrome.inset : canvasX, chrome.top + book.height], [book.width + (minimal ? DRAWER_RAIL_WIDTH : 0), chrome.footer], 3), type: "panel",
-    controls: footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-      [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, chrome.footer]) })),
+    controls: [
+      ...(skin === "adrift" ? [{ footer_contrast: {
+        ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.85,
+      } }] : []),
+      ...footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
+        [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, chrome.footer]) })),
+    ],
   };
   const closeControl = compact ? actionUi(close, page, foreground, [-3, 1], [15, 15]) : actionUi(close, page, foreground, [-4, 4]);
   if (minimal) {
