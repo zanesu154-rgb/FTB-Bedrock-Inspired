@@ -6,7 +6,7 @@ import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
-import { pageInset, projectBook } from "./canvasFit";
+import { canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
@@ -168,7 +168,7 @@ export function GraphCanvas() {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page]);
 
-  const book = projectBook(config.campaigns, bookTarget);
+  const book = canvasViewport(projectBook(config.campaigns, bookTarget), skinId);
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   const bounds = canvasContentBounds(authored, quests);
@@ -385,7 +385,7 @@ export function GraphCanvas() {
       }}
     >
       {bookTarget.kind === "phone" && <div className="phone-width-sticky" style={{ width: `${editingWidth / book.width * 100}%` }}>
-        <span style={{ left: `${(phoneLimit - left) / editingWidth * 100}%` }}>{uiText("手机可视宽度 360")}</span>
+        <span style={{ left: `${(phoneLimit - left) / editingWidth * 100}%` }}>{uiText("手机可视宽度 {width}").replace("{width}", String(book.width))}</span>
       </div>}
       <svg width={`${editingWidth / book.width * 100}%`} height={`${editingHeight / book.height * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>

@@ -3,7 +3,7 @@ import type { SkinId } from "../skin/frames";
 import { sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
-import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, pageInset, projectBook } from "../editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -249,7 +249,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const buttonWidth = 100 / footer.length;
   const minimal = skin === "btb";
   const frame = minimal ? btbFrame(book) : bookSize(book, book.chapterCount);
-  const inset = pageInset(book, page);
+  const canvas = canvasViewport(book, skin);
+  const inset = pageInset(canvas, page);
   const compact = minimal && book.target.kind === "phone";
   const chrome = minimal ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
   const canvasX = chrome.inset + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
@@ -268,10 +269,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { footer: footerControl },
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
-  const scrolling = page.height > book.height;
+  const scrolling = page.height > canvas.height;
   if (minimal && scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
-      { x: canvasX, y: chrome.top, width: book.width, height: book.height }, chromeControls));
+      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, chromeControls));
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
@@ -289,7 +290,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
         [`action_${action.index}`]: actionUi(action, page, foreground, [
           action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
-        ], action.size, !questButtonOutsideCanvas(action, page, book)),
+        ], action.size, !questButtonOutsideCanvas(action, page, canvas)),
       })),
     ],
   };
@@ -309,15 +310,15 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
       ...(minimal ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
+      { canvas_shade: {
+        ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
+        ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
+      } },
       { graph: {
-        ...box([canvasX, chrome.top], [book.width, book.height], 2),
+        ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          { canvas_shade: {
-            ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [0, 0], FULL_SCREEN),
-            ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
-          } },
-          scrolling ? { graph_port: canvasScroll(page, book, pageLayer, scrollContents) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
       ...(minimal && scrolling && scrollChrome ? [] : chromeControls),

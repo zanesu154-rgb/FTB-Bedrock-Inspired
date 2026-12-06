@@ -44,17 +44,18 @@ try {
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);
     const [g, f, r, t] = await Promise.all([graph, footer, rail, toggle].map(node => node.boundingBox()));
-    near(r.x + r.width, g.x);
+    const scale = r.width / 12;
+    near(r.x + r.width + 3 * scale, g.x);
     near(r.y + r.height, f.y);
     near(r.x, f.x);
-    near(f.x + f.width, g.x + g.width);
+    near(f.x + f.width, g.x + g.width + 3 * scale);
     near(t.y + t.height / 2, r.y + r.height / 2);
     for (let attempt = 0; attempt < 2; attempt++) {
       await toggle.click();
       await drawer.waitFor();
       const d = await drawer.boundingBox();
-      near(d.x, g.x);
-      near(d.y, g.y);
+      near(d.x, g.x - 3 * scale);
+      near(d.y, g.y - 3 * scale);
       near(d.y + d.height, f.y);
       assert.equal(await drawer.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
       const blank = { x: d.x + d.width / 2, y: d.y + d.height - 5 };

@@ -8,7 +8,7 @@ import { blockedPrerequisites } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, readMainPack, readStoredItemNames, type ItemNames } from "../editor/mainPack";
-import { DESKTOP_TARGET, defaultPageSize, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
+import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
@@ -1246,7 +1246,7 @@ function currentPage(config: QuestConfig, campaignId: string, chapterId: string,
 function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
-  const book = projectBook(config.campaigns, state.bookTarget);
+  const book = canvasViewport(projectBook(config.campaigns, state.bookTarget), state.skinId);
   if (book.target.kind !== "desktop" && (page.width > book.width || page.height > book.height)) return;
   const offset = pageInset(book, page);
   const x = node.x + offset.x, y = node.y + offset.y;

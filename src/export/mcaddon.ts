@@ -3,7 +3,7 @@ import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
-import { projectBook, type BookTarget } from "../editor/canvasFit";
+import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
 import JSZip from "jszip";
@@ -93,6 +93,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const built = await buildLayouts(input.config);
   const book = projectBook(input.config.campaigns, input.bookTarget);
+  const canvas = canvasViewport(book, input.skin.id);
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -113,9 +114,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
-    if (book.target.kind !== "desktop" && page.width > book.width) {
+    if (book.target.kind !== "desktop" && page.width > canvas.width) {
       const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
-      if (!bounds || (bounds.left >= 0 && bounds.right <= book.width)) page.width = book.width;
+      if (!bounds || (bounds.left >= 0 && bounds.right <= canvas.width)) page.width = canvas.width;
     }
     page.edges.forEach((edge, index) => {
       const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, input.edgeWidth ?? STROKE);
@@ -139,10 +140,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.bytes += bytes.byteLength;
   }
   const omittedQuestButtons: OmittedQuestButton[] = built.pages.flatMap(page =>
-    page.placed.filter(action => questButtonOutsideCanvas(action, page, book)).map(action => ({
+    page.placed.filter(action => questButtonOutsideCanvas(action, page, canvas)).map(action => ({
       campaignId: page.campaignId, chapterId: page.chapterId, pageId: page.pageId, questId: action.id!,
     })));
-  const scrollThumb = built.pages.some(page => page.height > book.height);
+  const scrollThumb = built.pages.some(page => page.height > canvas.height);
   for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
     const path = `Quests_RP/${btbTexture(part)}`;
     const png = await input.loadFrame?.(`${btbFile(part)}.png`);
@@ -234,7 +235,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
   put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));
-  putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", '{"nineslice_size":1,"base_size":[3,3]}\n');
+  putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", `${JSON.stringify(LEGACY_CANVAS_SLICE)}\n`);
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
   const problems = selfCheck(files, required);

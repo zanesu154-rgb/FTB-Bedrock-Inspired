@@ -59,10 +59,10 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     expect(bookFrame).toEqual({ x: (width - 623) / 2, y: (height - 332) / 2, width: 623, height: 332 });
     expect(controlRect(bookFrame, children(book).sidebar)).toEqual({ ...bookFrame, width: 104 });
     const canvas = controlRect(bookFrame, graph);
-    expect(canvas).toEqual({ x: bookFrame.x + 103, y: bookFrame.y + 23, width: 512, height: 280 });
+    expect(canvas).toEqual({ x: bookFrame.x + 104, y: bookFrame.y + 24, width: 510, height: 278 });
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
-    expect(pageFrame).toEqual({ x: canvas.x + 177, y: canvas.y + 80, width: 158, height: 120 });
+    expect(pageFrame).toEqual({ x: canvas.x + 176, y: canvas.y + 79, width: 158, height: 120 });
     expect(edge).toEqual({ x: pageFrame.x + 49, y: pageFrame.y + 48, width: 55, height: 16 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);

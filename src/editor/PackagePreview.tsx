@@ -18,7 +18,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, pageInset, projectBook } from "./canvasFit";
+import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -221,6 +221,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
   const book = projectBook(config.campaigns, bookTarget);
+  const canvas = canvasViewport(book, skinId);
   const liveShell = editing || !artifact;
   const editPage = liveShell && campaign && chapter && authored ? {
     ...pagePlacement(campaign.chapters, chapter, authored, []),
@@ -387,12 +388,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
       const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
         quest.chapterId === chapter.id && quest.pageId === page.pageId));
-      const offset = pageInset(book, page);
+      const offset = pageInset(canvas, page);
       const contentBounds = {
         left: authoredBounds.left + offset.x, top: authoredBounds.top + offset.y,
         right: authoredBounds.right + offset.x, bottom: authoredBounds.bottom + offset.y,
       };
-      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - book.width) : 0;
+      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - canvas.width) : 0;
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
@@ -413,9 +414,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
               phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
               phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
-                quest.x + frameSize(quest) / 2 + pageInset(book, authored ?? page).x - book.width,
+                quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
               )])),
-              contentBounds, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+              contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -522,6 +523,7 @@ type Scene = {
   modalStart: number;
   phone: boolean;
   phoneTarget: boolean;
+  visibleWidth: number;
   phoneOverflowNodes: Map<string, number>;
   contentBounds: ReturnType<typeof canvasContentBounds>;
   drawerOpen: boolean;
@@ -670,7 +672,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label}</div>}
     {canScroll && phoneOverflow && <div className="phone-width-sticky">
-      <span style={{ left: rect.width }}>{uiText("手机可视宽度 360")}</span>
+      <span style={{ left: rect.width }}>{uiText("手机可视宽度 {width}").replace("{width}", String(scene.visibleWidth))}</span>
     </div>}
     {canScroll ? <div className="preview-scroll-extent" style={{ position: "relative", width: contentWidth, height: contentHeight, pointerEvents: "none" }}>
       <div style={{ position: "absolute", left: shiftX, top: shiftY, width: rect.width, height: rect.height }}>
