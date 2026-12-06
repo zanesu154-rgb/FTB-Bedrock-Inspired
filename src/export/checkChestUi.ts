@@ -72,7 +72,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
           binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
     const graph = new Map(children(root)).get("graph");
     const graphChildren = new Map(children(graph));
-    const port = new Map(children(graphChildren.get("canvas_scroll"))).get("graph_port");
+    const port = graphChildren.get("graph_port");
     const layer = graphChildren.get("page_layer") ?? new Map(children(port)).get("page_layer");
     const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||

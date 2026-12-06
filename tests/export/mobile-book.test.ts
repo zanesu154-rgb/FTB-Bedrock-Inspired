@@ -11,7 +11,10 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   const bookTarget = { kind: "phone" } as const;
   const skin = skinView("btb");
   const { lang } = context();
-  const page = config.campaigns[0].chapters[0].pages[0];
+  const chapter = config.campaigns[0].chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages = [page];
+  config.campaigns[0].quests = config.campaigns[0].quests.filter(quest => quest.pageId !== "layout_demo");
   page.height = 230;
   const node = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
   node.y = 200;
@@ -34,8 +37,12 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   const controls = Object.assign({}, ...book.controls);
   expect(controls.graph.size).toEqual([360, 170]);
   expect(controls.footer.size[1]).toBe(18);
-  const scroll = Object.assign({}, ...controls.graph.controls).canvas_scroll;
-  expect(scroll).toMatchObject({ type: "scroll_view", touch_mode: "$pocket_edition", scroll_content: "page_layer" });
-  expect(scroll.controls[0].graph_port.controls[0].page_layer.size).toEqual([page.width, 230]);
+  const port = Object.assign({}, ...controls.graph.controls).graph_port;
+  const scroll = port.controls[0]["scroll@common.scrolling_panel"];
+  expect(port.clips_children).toBe(true);
+  expect(scroll.$scroll_box_visible_touch).toBe(true);
+  const content = chest[scroll.$scrolling_content.replace("chest.", "")];
+  expect(content).toMatchObject({ size: [360, "100%c"], collection_name: "container_items" });
+  expect(content.controls[0].page_layer.size).toEqual([page.width, 230]);
   expect(projectBook(config.campaigns, { kind: "custom", width: 395, height: 205 })).toMatchObject({ width: 395, height: 205 });
 });

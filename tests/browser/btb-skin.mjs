@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -12,7 +13,17 @@ try {
     await page.getByText("文件", { exact: true }).click();
     await page.getByRole("button", { name: "导入备份" }).click();
     const dialog = page.getByRole("dialog", { name: "导入备份" });
-    await dialog.locator("input[type=file]").setInputFiles("public/downloads/tzgq-tree-preview-backup.json");
+    const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
+    const trail = backup.config.campaigns.find(campaign => campaign.id === "trail");
+    const tall = trail.chapters[0].pages.find(entry => entry.id === "layout_demo");
+    tall.width = 360;
+    for (const quest of trail.quests.filter(quest => quest.pageId === tall.id)) {
+      quest.x = Math.round(quest.x * 0.67);
+      quest.frameSize = 22;
+    }
+    await dialog.locator("input[type=file]").setInputFiles({
+      name: "trail-phone.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
+    });
     await dialog.getByRole("button", { name: "导入", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "皮肤", exact: true }).click();

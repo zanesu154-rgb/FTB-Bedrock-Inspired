@@ -194,7 +194,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
-  return { ...templates,
+  const scrollContents: Record<string, UiControl> = {};
+  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents) }));
+  return { ...templates, ...scrollContents,
+    ...(Object.keys(scrollContents).length ? { graph_scroll_thumb: image(btbTexture("btn_default"), [0, 0], [8, "100%"]) } : {}),
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
@@ -216,7 +219,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE,
         controls: [
           ...(skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground)] : []),
-          ...pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin) })),
+          ...pageControls,
           ...details,
           ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
         ],
@@ -226,7 +229,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype"): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -291,7 +294,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
             ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [0, 0], FULL_SCREEN),
             ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
           } },
-          compact && page.height > book.height ? { canvas_scroll: verticalCanvasScroll(book, pageLayer) } : { page_layer: pageLayer },
+          page.height > book.height ? { graph_port: canvasScroll(page, book, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
       { footer: footerControl },
@@ -303,21 +306,31 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   };
 }
 
-function verticalCanvasScroll(book: ReturnType<typeof projectBook>, pageLayer: UiControl): UiControl {
-  return {
-    ...box([0, 0], [book.width, book.height], 1), type: "scroll_view",
-    scroll_content: "page_layer", scroll_view_port: "graph_port",
-    scroll_speed: 15, touch_mode: "$pocket_edition",
-    always_listen_to_input: true, always_handle_pointer: true,
-    scrollbar_touch_button: "button.scrollbar_touch",
-    bindings: [{ binding_name: "#gesture_control_enabled" }],
-    button_mappings: [{ from_button_id: "button.menu_select", to_button_id: "button.scrollbar_touch",
-      mapping_type: "pressed", button_up_right_of_first_refusal: true }],
-    controls: [{ graph_port: {
-      ...box([0, 0], [book.width, book.height]), type: "collection_panel", collection_name: COLLECTION,
-      clips_children: true, controls: [{ page_layer: pageLayer }],
-    } }],
+function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
+  content?: Record<string, UiControl>): UiControl {
+  const viewport = {
+    ...box([0, 0], [book.width, book.height], 1), type: "panel", clips_children: true,
   };
+  if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
+
+  const name = `graph_scroll_content_${page.layoutId}`;
+  content[name] = {
+    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
+    controls: [{ page_layer: pageLayer }],
+  };
+  return { ...viewport, controls: [{
+    "scroll@common.scrolling_panel": {
+      ...box([0, 0], FULL_SCREEN),
+      $show_background: false, $scrolling_content: `chest.${name}`,
+      $scroll_size: [8, "100%"], $scroll_size_touch: [8, "100%"],
+      $scroll_bar_left_padding_size: [0, 0], $scroll_bar_right_padding_size: [0, 0],
+      $scroll_bar_left_padding_size_touch: [0, 0], $scroll_bar_right_padding_size_touch: [0, 0],
+      $scroll_bar_contained_touch: false, $view_port_size_touch: ["fill", "100%"],
+      $scroll_box_visible_touch: true, $scroll_track_image_control: "common.empty_panel",
+      $scroll_box_mouse_image_control: "chest.graph_scroll_thumb", $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+      $scrolling_pane_size: FULL_SCREEN, $scrolling_pane_offset: [0, 0],
+    },
+  }] };
 }
 
 function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size): UiControl {

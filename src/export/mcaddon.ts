@@ -129,7 +129,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconStats.count++;
     iconStats.bytes += bytes.byteLength;
   }
-  if (input.skin.id === "btb") for (const part of BTB_PARTS) {
+  const book = projectBook(input.config.campaigns, input.bookTarget);
+  const scrollThumb = built.pages.some(page => page.height > book.height);
+  for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
     const path = `Quests_RP/${btbTexture(part)}`;
     const png = await input.loadFrame?.(`${btbFile(part)}.png`);
     if (!png || !isPng(png)) throw Error(`缺少素材 ${btbFile(part)}.png`);
@@ -139,7 +141,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, projectBook(input.config.campaigns, input.bookTarget), built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;
