@@ -104,3 +104,16 @@ export function boxesOverlap(
   const bb = b.y + frameSize(b) / 2;
   return al < br && bl < ar && at < bb && bt < ab;
 }
+
+export function canvasContentBounds(page: { width: number; height: number },
+  nodes: readonly (Point & { frameSize?: number })[], margin = 24) {
+  const bounds = { left: 0, top: 0, right: page.width, bottom: page.height };
+  for (const node of nodes) {
+    const half = frameSize(node) / 2;
+    bounds.left = Math.min(bounds.left, node.x - half);
+    bounds.top = Math.min(bounds.top, node.y - half);
+    bounds.right = Math.max(bounds.right, node.x + half);
+    bounds.bottom = Math.max(bounds.bottom, node.y + half);
+  }
+  return { left: bounds.left - margin, top: bounds.top - margin, right: bounds.right + margin, bottom: bounds.bottom + margin };
+}

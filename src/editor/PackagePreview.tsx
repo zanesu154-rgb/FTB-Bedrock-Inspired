@@ -1,3 +1,4 @@
+import { canvasContentBounds } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -17,7 +18,7 @@ import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestTemplates } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
-import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, projectBook } from "./canvasFit";
+import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, pageInset, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -384,14 +385,23 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const { gui, displayScale: fitScale } = simulationMetrics(space, screen, scale, book, book.chapterCount, skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined);
       const displayScale = (zoom === "fit" ? fitScale : Number(zoom) / 100) * state.zoom;
       const rect = controlRect({ x: 0, y: 0, ...gui.screen }, control);
+      const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
+        quest.chapterId === chapter.id && quest.pageId === page.pageId));
+      const offset = pageInset(book, page);
+      const contentBounds = {
+        left: authoredBounds.left + offset.x, top: authoredBounds.top + offset.y,
+        right: authoredBounds.right + offset.x, bottom: authoredBounds.bottom + offset.y,
+      };
+      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - book.width) : 0;
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
       if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}/${displayScale}`} style={{
-        width: screen.width * displayScale, height: screen.height * displayScale,
+        width: (screen.width + diagnosticOverflow * gui.scale) * displayScale, height: screen.height * displayScale,
+        overflow: diagnosticOverflow ? "visible" : undefined,
       }}>
         <div className="simulated-screen" style={{
-          width: screen.width, height: screen.height, transform: `scale(${displayScale})`,
+          width: screen.width, height: screen.height, overflow: diagnosticOverflow ? "visible" : undefined, transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
           <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
@@ -401,7 +411,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             }}>
             {drawChildren(control, rect, {
               textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, detailOpen: !!detailEntry, modalOpen: !!activeModal, modalStart,
-              phone: preset === "phone", drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+              phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
+              contentBounds, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
               editor: editing ? <>
                 <GraphCanvas />
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -507,6 +518,8 @@ type Scene = {
   modalOpen: boolean;
   modalStart: number;
   phone: boolean;
+  phoneTarget: boolean;
+  contentBounds: ReturnType<typeof canvasContentBounds>;
   drawerOpen: boolean;
   toggleDrawer: () => void;
   page: Artifact["built"]["pages"][number];
@@ -614,15 +627,31 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
+  const previewGraph = name === "graph" && !scene.editor;
+  const phoneOverflow = scene.phoneTarget && !scene.editor && (previewGraph || scrollPort) && scene.contentBounds.right - 24 > rect.width;
+  const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
+  const canScroll = scrollPort || directViewport;
+  const shiftX = scene.phoneTarget ? 0 : -Math.min(0, scene.contentBounds.left);
+  const shiftY = -Math.min(0, scene.contentBounds.top);
+  const contentWidth = Math.max(rect.width, scene.contentBounds.right) + shiftX;
+  const contentHeight = Math.max(rect.height, scene.contentBounds.bottom) + shiftY;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
-  return <div key={name} className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
+  return <div key={name}
+    ref={canScroll ? node => {
+      if (!node || node.dataset.initialScroll) return;
+      node.dataset.initialScroll = "true";
+      node.scrollLeft = shiftX;
+      node.scrollTop = shiftY;
+    } : undefined}
+    className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
-      pointerEvents: scrollPort ? "auto" : undefined,
+      width: phoneOverflow ? scene.contentBounds.right : style.width,
+      pointerEvents: canScroll ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : undefined,
-      overflow: scrollPort ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "black" : undefined }}>
     {texture ? <UiTexture texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} /> :
@@ -633,7 +662,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label}</div>}
-    {name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    {canScroll ? <div className="preview-scroll-extent" style={{ position: "relative", width: contentWidth, height: contentHeight, pointerEvents: "none" }}>
+      <div style={{ position: "absolute", left: shiftX, top: shiftY, width: rect.width, height: rect.height }}>
+        {drawChildren(control, rect, scene, slot)}
+      </div>
+    </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    {previewGraph && phoneOverflow && <div aria-hidden="true" style={{ position: "absolute", left: rect.width,
+      top: 0, height: rect.height, width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24",
+      background: "#b91c1c22", zIndex: 5, pointerEvents: "none" }} />}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;

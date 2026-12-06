@@ -8,10 +8,10 @@ import { pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import type { EdgeState } from "../export/contract";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
-import { type Point, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
+import { type Point, canvasContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, snapToAxes } from "./editGeometry";
 import { edgeTexture, type EdgeWidth } from "../export/raster";
@@ -141,14 +141,26 @@ export function GraphCanvas() {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page, pan, setZoom, zoom]);
 
+  const book = projectBook(config.campaigns, bookTarget);
+  const authored = page ?? book;
+  const inset = pageInset(book, authored);
+  const bounds = canvasContentBounds(authored, quests);
+  const left = Math.min(bounds.left, -inset.x);
+  const top = Math.min(bounds.top, -inset.y);
+  const editingWidth = Math.max(bounds.right, book.width - inset.x) - left;
+  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top;
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    node.scrollLeft = (-inset.x - left) * node.clientWidth / book.width;
+    node.scrollTop = (-inset.y - top) * node.clientHeight / book.height;
+  }, [campaignId, chapterId, pageId, inset.x, inset.y, book.width, book.height, left, top]);
+
   if (!page) return <div className="grid h-full place-items-center text-stone-400">这一页不存在</div>;
 
-  const book = projectBook(config.campaigns, bookTarget);
-  const inset = pageInset(book, page);
-  const editingWidth = bookTarget.kind === "phone" ? Math.max(book.width, inset.x + page.width) : book.width;
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * editingWidth / rect.width - inset.x, y: (event.clientY - rect.top) * book.height / rect.height - inset.y };
+    return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
   };
 
   const contextMenu = (x: number, y: number, target: Element) => {
@@ -218,7 +230,7 @@ export function GraphCanvas() {
       className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label="任务画布"
-      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflowX: editingWidth > book.width ? "auto" : undefined }}
+      style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
@@ -245,7 +257,7 @@ export function GraphCanvas() {
       }}
       onPointerDown={(event) => {
         if (event.button === 1 || space.current || event.ctrlKey || event.metaKey) {
-          const scroll = viewport.current?.closest(".package-viewport");
+          const scroll = viewport.current;
           drag.current = { kind: "pan", px: event.clientX, py: event.clientY, ox: scroll?.scrollLeft ?? 0, oy: scroll?.scrollTop ?? 0 };
           event.currentTarget.setPointerCapture(event.pointerId);
         } else if (event.button === 0) {
@@ -273,7 +285,7 @@ export function GraphCanvas() {
         const current = drag.current;
         if (!current) return;
         if (current.kind === "pan") {
-          viewport.current?.closest(".package-viewport")?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
+          viewport.current?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
         }
         if (current.kind === "link") {
           const source = quests.find(quest => quest.id === current.id);
@@ -344,7 +356,7 @@ export function GraphCanvas() {
         addQuest(point.x, point.y);
       }}
     >
-      <svg width={`${editingWidth / book.width * 100}%`} height="100%" viewBox={`${-inset.x} ${-inset.y} ${editingWidth} ${book.height}`} className="quest-map-svg">
+      <svg width={`${editingWidth / book.width * 100}%`} height={`${editingHeight / book.height * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" width={page.width} height={page.height} vectorEffect="non-scaling-stroke" />
           {edges.map((edge, index) => {

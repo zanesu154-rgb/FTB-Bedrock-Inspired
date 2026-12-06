@@ -66,7 +66,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
   } satisfies ValidateContext;
-  const issues = validate(input.config, context).filter((issue) => !forPreview || issue.code !== "layout.margin");
+  const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"

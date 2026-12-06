@@ -297,9 +297,9 @@ try {
     assert(await chapterNames.evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth)));
     const sidebar = shell.locator(".tzgq-sidebar");
     assert.equal(await sidebar.getAttribute("data-texture"), "textures/tzgq/start_sidebar");
-    assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).overflow), "hidden");
+    assert.equal(await shell.locator(".tzgq-canvas").evaluate((item) => getComputedStyle(item).overflow), "auto");
     assert.equal(await shell.locator("[data-ui-control=tzgq_canvas_tiles]").count(), 0);
-    assert.equal(await shell.locator(".package-node").first().evaluate((item) => getComputedStyle(item.parentElement).overflow), "hidden");
+    assert.ok(await shell.locator(".package-node").first().evaluate((item) => item.closest(".preview-scroll-extent")));
     await desktop.getByLabel("GUI 缩放").selectOption("2");
     assert.equal(await shell.getAttribute("data-package-scale"), "2");
     await desktop.getByLabel("屏幕模拟").selectOption("2400x1080");
