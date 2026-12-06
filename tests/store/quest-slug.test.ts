@@ -1,3 +1,5 @@
+import { sampleLang } from "../../src/schema/sample";
+import { questIdLimit } from "../../src/schema/propertyKeys";
 import { expect, it } from "vitest";
 import { questSlug, uniqueQuestSlug } from "../../src/editor/questSlug";
 import { useEditor } from "../../src/store/editorStore";
@@ -49,4 +51,41 @@ it("tracks quests created after an export and uses English only when their Chine
   await state.setQuestTitle(selection.id, "zh_CN", "");
   await state.setQuestTitle(selection.id, "en_US", "English Only");
   expect(useEditor.getState().config.campaigns[0].quests.some(quest => quest.id === "english_only")).toBe(true);
+});
+
+it("shortens an oversized ID and updates dependencies in a long team campaign", async () => {
+  const config = loadSampleConfig();
+  const campaign = config.campaigns[0];
+  const ready = campaign.quests.find(quest => quest.id === "ready")!;
+  campaign.id = "c".repeat(32);
+  campaign.progressMode = "team";
+  const oldId = "find_some_oak_planks";
+  ready.id = oldId;
+  campaign.quests.find(quest => quest.id === "supplies")!.deps = [oldId];
+  useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: campaign.id, chapterId: "start", pageId: "route",
+    history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  await useEditor.getState().shortenQuestId(oldId);
+  const changed = useEditor.getState().config.campaigns[0];
+  expect(changed.quests[0].id.length).toBeLessThanOrEqual(questIdLimit(campaign));
+  expect(changed.quests.find(quest => quest.id === "supplies")?.deps).toEqual([changed.quests[0].id]);
+  expect(useEditor.getState().history).toHaveLength(2);
+});
+
+it("bounds automatic IDs from creation through title changes in a long team campaign", async () => {
+  const config = loadSampleConfig();
+  const campaign = config.campaigns[0];
+  campaign.id = "c".repeat(32);
+  campaign.progressMode = "team";
+  useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: campaign.id, chapterId: "start", pageId: "route",
+    automaticQuestIds: [], frozenQuestIds: [], history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const state = useEditor.getState();
+  state.addQuest(21, 21);
+  const selection = useEditor.getState().selection;
+  if (selection?.kind !== "quest") throw new Error("Expected a new task");
+  expect(selection.id.length).toBeLessThanOrEqual(questIdLimit(campaign));
+  await state.setQuestTitle(selection.id, "zh_CN", "寻找橡木木板");
+  const renamed = useEditor.getState().selection;
+  if (renamed?.kind !== "quest") throw new Error("Expected a renamed task");
+  expect(renamed.id).not.toBe(selection.id);
+  expect(renamed.id.length).toBeLessThanOrEqual(questIdLimit(campaign));
 });

@@ -65,3 +65,15 @@ export function snapToAxes(point: Point, candidates: readonly Point[], tolerance
     y: Math.abs(y - point.y) <= tolerance ? y : Math.round(point.y),
   };
 }
+
+export type ResizeDirection = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
+
+export function resizePageBounds(page: { width: number; height: number }, direction: ResizeDirection, delta: Point) {
+  function axis(size: number, edge: -1 | 0 | 1, move: number) {
+    const length = Math.min(4096, Math.max(1, size + edge * Math.round(move)));
+    return { offset: edge === -1 ? size - length : 0, length };
+  }
+  const horizontal = axis(page.width, direction.x, delta.x);
+  const vertical = axis(page.height, direction.y, delta.y);
+  return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length };
+}

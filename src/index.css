@@ -1223,7 +1223,7 @@ dialog.modal-root[open] {
 }
 .graph-embedded .quest-page-boundary {
   fill: transparent;
-  stroke: none;
+  stroke: color-mix(in srgb, var(--game-text) 25%, transparent);
 }
 .canvas-empty {
   position: absolute;
@@ -1626,10 +1626,7 @@ dialog.modal-root[open] {
 .theme-swatches button[aria-pressed="true"] { outline: 2px solid var(--accent); }
 
 .page-resize-handle {
-  cursor: nwse-resize;
   fill: var(--accent);
-  stroke: var(--game-label-shadow);
-  stroke-width: 1;
 }
 
 .graph-embedded .quest-page-boundary[data-resizing] {
@@ -1666,3 +1663,10 @@ dialog.modal-root[open] {
 }
 
 .resource-group-heading { grid-column: 1 / -1; color: var(--muted); }
+
+.page-warning-line {
+  stroke: var(--game-guide);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}

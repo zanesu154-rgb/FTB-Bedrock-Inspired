@@ -1,6 +1,7 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "缩短任务 ID": "Shorten quest ID",
   "已识别 {n} 项资源": "Found {n} resources",
   "原版和编辑器资源": "Vanilla and editor resources",
   "导入主包文件夹": "Import add-on folder",
