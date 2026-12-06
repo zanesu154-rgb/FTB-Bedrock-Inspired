@@ -276,8 +276,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
-    type: "collection_panel", collection_name: COLLECTION, collection_index: 0, clips_children: true,
-    bindings: [details, hover, bind(graphInputAvailable(), "#enabled")],
+    type: "collection_panel", collection_name: COLLECTION, clips_children: true,
     controls: [
       ...page.edges.map((edge, index) => {
         if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
@@ -319,7 +318,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : graphGate(pageLayer),
         ],
       } },
       ...(minimal && scrolling && scrollChrome ? [] : chromeControls),
@@ -358,8 +357,13 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   ];
 }
 
-function graphInputAvailable(): string {
-  return `(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`;
+function graphGate(pageLayer: UiControl, scrollSize?: [number, number]): Record<string, UiControl> {
+  const enabled = `(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`;
+  return { graph_gate: {
+    ...box([0, 0], scrollSize ?? FULL_SCREEN), type: "panel", collection_index: 0,
+    bindings: [details, hover, bind(enabled, "#enabled"), ...(scrollSize ? [bind(enabled, "#visible")] : [])],
+    controls: [{ page_layer: pageLayer }],
+  } };
 }
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
@@ -367,14 +371,13 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   const viewport = {
     ...box([0, 0], [book.width, book.height], 1), type: "panel", clips_children: true,
   };
-  if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
+  const gate = graphGate(pageLayer, [book.width, page.height]);
+  if (!content) return { ...viewport, controls: [gate] };
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
-    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
-    // The scrolling template can instantiate this outside the page input hierarchy.
-    bindings: [details, hover, bind(graphInputAvailable(), "#enabled"), bind(graphInputAvailable(), "#visible")],
-    controls: [{ page_layer: pageLayer }],
+    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
+    controls: [gate],
   };
   return { ...viewport, controls: [{
     "scroll@common.scrolling_panel": {

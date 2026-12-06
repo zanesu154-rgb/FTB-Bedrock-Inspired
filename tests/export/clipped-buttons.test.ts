@@ -14,7 +14,7 @@ it("reports a partially clipped node, retains its frame slot, and omits its hit 
   const root = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const view = Object.assign({}, ...root.tzgq_quest_book.controls[0].tzgq_data.controls)[`tzgq_page_${page.layoutId}`];
   const graph = Object.assign({}, ...view.controls).graph;
-  const layer = Object.assign({}, ...Object.assign({}, ...graph.controls).page_layer.controls);
+  const layer = Object.assign({}, ...Object.assign({}, ...graph.controls).graph_gate.controls[0].page_layer.controls);
   const clipped = page.placed.find(action => action.id === "supplies")!;
   const visible = page.placed.find(action => action.id === "ready")!;
   expect(omittedQuestButtons).toContainEqual({ campaignId: "trail", chapterId: "start", pageId: "route", questId: "supplies" });

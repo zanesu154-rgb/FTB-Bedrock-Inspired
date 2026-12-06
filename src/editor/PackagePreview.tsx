@@ -576,7 +576,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     </button>;
   }
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
-  if (visible) {
+  if (name === "graph_gate" && visible && (scene.detailOpen || scene.modalOpen)) return null;
+  if (visible && name !== "graph_gate") {
     const expression = visible.source_property_name ?? "";
     const data = control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "";
     const token = /#hover_text - '([^']+)'/.exec(expression)?.[1];

@@ -60,7 +60,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
     expect(strings["tzgq.ui.back"]).toBe(cancel);
   }
   const graph = page.controls.find((control: { graph?: unknown }) => control.graph).graph;
-  const { page_layer: layer } = Object.assign({}, ...graph.controls);
+  const layer = Object.assign({}, ...graph.controls).graph_gate.controls[0].page_layer;
   const shade = surfaces.canvas_shade;
   expect(layer.size).toEqual([route.width, route.height]);
   const collectionBindings = [...JSON.stringify(page).matchAll(/"binding_name":"([^"]+)"/g)].map(match => match[1]);
