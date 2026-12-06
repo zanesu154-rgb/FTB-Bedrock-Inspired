@@ -1,3 +1,4 @@
+import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
@@ -321,7 +322,7 @@ export function GraphCanvas() {
     const point = snapToAxes(pointOf({ clientX: x, clientY: y }), quests);
     openContextMenu(x, y, [
       { label: uiText("新建任务"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
-        label: `${conditionChoices[type][0]}  ${uiText(conditionChoices[type][1])}`, run: () => {
+        label: uiText(conditionChoices[type][1]), icon: <EntryTypeIcon source={conditionChoices[type][0]} />, run: () => {
           const condition = blankCondition("confirm", type);
           const created = addQuest(point.x, point.y, condition);
           if (created) setCreation({ id: created, condition });

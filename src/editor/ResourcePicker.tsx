@@ -1,6 +1,6 @@
 import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { artSource, useReleaseArt, type ArtSource } from "./releaseArt";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
@@ -13,12 +13,12 @@ const sourceLabel = {
   "official-render": "官方贴图立体渲染", "official-flat": "官方平面贴图", "spawn-egg": "刷怪蛋贴图",
 } as const;
 
-export function ResourceArt({ icon, label, source, entityId }: { icon?: string | null; label: string; source?: ArtSource; entityId?: string }) {
+export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?: string | null; label: string; source?: ArtSource; entityId?: string; fallback?: ReactNode }) {
   const frame = useAnimatedEntityIcon(icon, entityId);
   const [failed, setFailed] = useState<string>();
   return <span className="resource-art" aria-hidden="true">{frame && frame !== failed
     ? <img src={frame} alt="" loading="lazy" onError={() => setFailed(frame)} />
-    : (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}
+    : fallback ?? (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}
     {source && source !== "release" && frame !== failed && <small className="art-source-marker" title={uiText(sourceLabel[source])}>·</small>}
   </span>;
 }

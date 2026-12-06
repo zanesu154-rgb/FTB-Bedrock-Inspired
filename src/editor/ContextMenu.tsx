@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { uiText } from "../ui/siteLanguage";
 
-export type MenuItem = { label: string; disabled?: boolean; run?: () => void; children?: MenuItem[] };
+export type MenuItem = { label: string; icon?: ReactNode; disabled?: boolean; run?: () => void; children?: MenuItem[] };
 type Menu = { x: number; y: number; items: MenuItem[]; previous: HTMLElement | null };
 const useMenu = create<{ menu?: Menu }>(() => ({}));
 
@@ -95,6 +95,6 @@ export function ContextMenu() {
       aria-haspopup={item.children ? "menu" : undefined} onClick={() => {
         if (item.children) setChild(item);
         else { if (!child || item !== items[0]) close(); item.run?.(); }
-      }}>{item.label}{item.children && <span aria-hidden="true">›</span>}</button>)}
+      }}><span className="context-menu-label">{item.icon}{item.label}</span>{item.children && <span aria-hidden="true">›</span>}</button>)}
   </div>, [...document.querySelectorAll("dialog.modal-root[open]")].at(-1) ?? document.body);
 }
