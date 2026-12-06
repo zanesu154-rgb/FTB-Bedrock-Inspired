@@ -1462,3 +1462,29 @@ dialog.modal-root[open] {
 .json-ui-button:active .json-ui-button-pressed {
   opacity: 1;
 }
+
+.graph-embedded::-webkit-scrollbar { width: 6px; height: 6px; }
+.graph-embedded:hover::-webkit-scrollbar { width: 10px; height: 10px; }
+.graph-embedded::-webkit-scrollbar-button { display: none; }
+.graph-embedded::-webkit-scrollbar-thumb { background: rgb(166 185 209 / 45%); border-radius: 6px; }
+
+@supports not selector(::-webkit-scrollbar) {
+  .graph-embedded { scrollbar-width: thin; scrollbar-color: rgb(166 185 209 / 45%) transparent; }
+  .graph-embedded:hover { scrollbar-width: auto; }
+}
+
+.graph-wheel-hint {
+  position: absolute;
+  z-index: 8;
+  bottom: 13px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgb(16 23 32 / 87%);
+  color: #d4dce8;
+  font-size: 7px;
+  transition: opacity 220ms ease-out;
+}
+.graph-wheel-hint button { margin-left: 6px; text-decoration: underline; }
+.graph-wheel-hint.faded { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 220ms ease-out, visibility 0s linear 220ms; }

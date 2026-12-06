@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import { canvasWheelAction } from "./canvasWheel";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { QuestCreation } from "./QuestCreation";
@@ -25,8 +27,6 @@ export function GraphCanvas() {
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
   const preview = "derived";
-  const zoom = useEditor((state) => state.zoom);
-  const pan = useEditor((state) => state.pan);
   const selection = useEditor((state) => state.selection);
   const setZoom = useEditor((state) => state.setZoom);
   const select = useEditor((state) => state.select);
@@ -46,6 +46,13 @@ export function GraphCanvas() {
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
   const [showIds, setShowIds] = useState(false);
+  const [wheelHint, setWheelHint] = useState(() => localStorage.getItem("tzgq.hideWheelHint") !== "true");
+  const [wheelHintFaded, setWheelHintFaded] = useState(false);
+  useEffect(() => {
+    if (!wheelHint) return;
+    const timer = setTimeout(() => setWheelHintFaded(true), 3000);
+    return () => clearTimeout(timer);
+  }, [wheelHint]);
   const [resizing, setResizing] = useState(false);
   const resizeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(resizeTimer.current), []);
@@ -122,24 +129,44 @@ export function GraphCanvas() {
     const node = viewport.current;
     if (!node || !page) return;
     const onWheel = (event: WheelEvent) => {
-      if (event.shiftKey) {
-        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        const steps = Math.sign(-delta) * Math.max(1, event.deltaMode === 0 ? Math.round(Math.abs(delta) / 100) : 1);
-        if (useEditor.getState().resizeSelectedNodes(steps)) {
-          event.preventDefault();
-          setResizing(true);
-          clearTimeout(resizeTimer.current);
-          resizeTimer.current = setTimeout(() => setResizing(false), NODE_RESIZE_GAP_MS);
-          return;
-        }
-      }
+      const editor = useEditor.getState();
+      const action = canvasWheelAction(event, selectedIds(editor.selection).length > 0, node.clientHeight);
       event.preventDefault();
-      const next = Math.max(0.25, Math.min(12, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
-      setZoom(next, pan);
+      if (action.kind === "resize") {
+        if (!editor.resizeSelectedNodes(action.steps)) return;
+        setResizing(true);
+        clearTimeout(resizeTimer.current);
+        resizeTimer.current = setTimeout(() => setResizing(false), NODE_RESIZE_GAP_MS);
+        return;
+      }
+      if (action.kind === "pan") {
+        node.scrollBy(action.x, action.y);
+        return;
+      }
+      const svg = node.querySelector(".quest-map-svg");
+      if (!svg) return;
+      const before = svg.getBoundingClientRect();
+      if (!before.width || !before.height) return;
+      const x = (event.clientX - before.left) / before.width;
+      const y = (event.clientY - before.top) / before.height;
+      const next = Math.max(0.25, Math.min(12, editor.zoom * action.factor));
+      if (next === editor.zoom) return;
+      flushSync(() => editor.setZoom(next, editor.pan));
+      const after = svg.getBoundingClientRect();
+      if (!after.width || !after.height) return;
+      node.scrollBy(
+        (after.left + x * after.width - event.clientX) * (svg.clientWidth / after.width),
+        (after.top + y * after.height - event.clientY) * (svg.clientHeight / after.height),
+      );
+      const scrolled = svg.getBoundingClientRect();
+      node.closest(".package-viewport")?.scrollBy(
+        scrolled.left + x * scrolled.width - event.clientX,
+        scrolled.top + y * scrolled.height - event.clientY,
+      );
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
-  }, [page, pan, setZoom, zoom]);
+  }, [page]);
 
   const book = projectBook(config.campaigns, bookTarget);
   const authored = page ?? book;
@@ -500,6 +527,13 @@ export function GraphCanvas() {
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
     </div>
+      {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
+        <span>{uiText("滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布")}</span>
+        <button type="button" onClick={() => {
+          localStorage.setItem("tzgq.hideWheelHint", "true");
+          setWheelHint(false);
+        }}>{uiText("不再显示")}</button>
+      </div>}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
     </>
