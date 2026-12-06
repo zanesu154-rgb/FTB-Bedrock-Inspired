@@ -1501,3 +1501,18 @@ dialog.modal-root[open] {
   color: #fbbf24;
   white-space: nowrap;
 }
+
+.graph-embedded::-webkit-scrollbar-corner,
+.package-viewport::-webkit-scrollbar-corner,
+.json-ui-scene [data-ui-control="graph"]::-webkit-scrollbar-corner,
+.json-ui-scene [data-ui-control="graph_port"]::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .package-viewport,
+  .json-ui-scene [data-ui-control="graph"],
+  .json-ui-scene [data-ui-control="graph_port"] {
+    scrollbar-color: rgb(166 185 209 / 45%) transparent;
+  }
+}
