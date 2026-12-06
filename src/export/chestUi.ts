@@ -380,8 +380,17 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
+  if (interactive && kind === "quest") controls.push({ input_state: {
+    ...box([0, 0], [0, 0]), type: "panel", collection_index: 0, bindings: [details, hover],
+  } });
   if (interactive) controls.push({ press: {
-    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [details],
+    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: [
+      details,
+      ...(kind === "quest" ? [{
+        ...bind(`(not (${hasTag(OVERLAY_MARKER)} or ${hasTag("|detail:")}))`, "#enabled"),
+        source_control_name: "input_state", resolve_sibling_scope: true,
+      }] : []),
+    ],
     button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
     controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
   } });
