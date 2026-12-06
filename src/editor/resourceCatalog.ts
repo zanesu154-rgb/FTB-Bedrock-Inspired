@@ -1,5 +1,5 @@
 import catalog from "./officialCatalog.generated.json";
-import { isTechnicalEntityId, isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
+import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
 import { importedResourceKey, type ImportedResources } from "./mainPack";
 import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
 import { editorArtwork, releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
@@ -41,7 +41,7 @@ export function technicalResource(kind: ResourceKind, id: string, imported: Impo
   if (kind !== "entity") return false;
   const entry = imported[importedResourceKey(id, true)];
   if (visibility[id] !== undefined) return !visibility[id];
-  if (entry) return entry.technical ?? (entry.spawnEgg === false || isTechnicalEntityId(id));
+  if (entry) return entry.technical ?? false;
   return (release?.catalog ?? official).entities[id]?.technical ?? false;
 }
 

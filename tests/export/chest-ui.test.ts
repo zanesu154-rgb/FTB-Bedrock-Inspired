@@ -1,3 +1,6 @@
+import { skinView } from "../../src/skin/vanilla-icons";
+import { contrastRatio } from "../../src/ui/contrast";
+import type { UiControl } from "../../src/export/jsonUi";
 import { factorChestDetails } from "../../src/export/chestTemplates";
 import { questDetailUi, tooltipBounds } from "../../src/export/detailUi";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
@@ -136,4 +139,29 @@ it("sizes bilingual tooltips and flips them inside the panel", () => {
   expect(long.above).toBe(true);
   expect(325 + long.center + long.width / 2).toBeLessThanOrEqual(346);
   expect(174 - long.height - 4).toBeGreaterThanOrEqual(4);
+});
+
+
+it("keeps default-skin footer captions readable over bright and dark backgrounds", async () => {
+  const { files, built } = await buildPackFiles({
+    config: loadSampleConfig(), lang: context().lang, skin: skinView("adrift"), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const rawUi = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const ui = expandChestTemplates(rawUi);
+  const page = ui.tzgq_quest_book.controls[0].tzgq_data.controls
+    .find((group: Record<string, unknown>) => group[`tzgq_page_${built.pages[0].layoutId}`])[`tzgq_page_${built.pages[0].layoutId}`];
+  const footer = Object.assign({}, ...page.controls).footer;
+  const { footer_contrast: backing, ...actions } = Object.assign({}, ...footer.controls);
+  expect(backing.texture).toBe("textures/tzgq/chest_panel_shade");
+  for (const action of Object.values(actions) as UiControl[]) {
+    const { background, press } = Object.assign({}, ...action.controls!);
+    const hover = press.controls[0].highlight.alpha;
+    for (const world of [0, 255]) {
+      // White is the brightest possible button/hover texture.
+      const shade = Math.ceil(((world * (1 - backing.alpha) * (1 - background.alpha) + 255 * background.alpha) *
+        (1 - hover) + 255 * hover)).toString(16).padStart(2, "0");
+      expect(contrastRatio("#ffffff", "#" + shade.repeat(3))).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });

@@ -849,7 +849,6 @@ function SkinPanel() {
       </label>
       <label className="block">{uiText("皮肤")}
         <select aria-label={uiText("皮肤")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
-          <option value="prototype">{uiText("原型（模板四态框）")}</option>
           <option value="adrift">{uiText("默认")}</option>
           <option value="btb">{uiText("BTB 极简")}</option>
         </select>
@@ -913,7 +912,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("皮肤")}
         <select aria-label={uiText("皮肤")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
-          <option value="prototype">{uiText("原型（模板四态框）")}</option>
           <option value="adrift">{uiText("默认")}</option>
           <option value="btb">{uiText("BTB 极简")}</option>
         </select>

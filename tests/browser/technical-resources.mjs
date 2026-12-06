@@ -12,7 +12,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.getByText("文件", { exact: true }).click();
   await page.getByLabel("导入主包文件夹", { exact: true }).setInputFiles(resolve("tests/fixtures/addon-mini"));
-  await page.getByText("已识别 7 项资源", { exact: true }).waitFor();
+  await page.getByText("已识别 8 项资源", { exact: true }).waitFor();
 
   async function openPicker(type) {
     await page.locator('[data-quest="ready"] svg').click();
@@ -22,6 +22,10 @@ try {
   }
 
   const entityPicker = await openPicker(/击杀/);
+  await entityPicker.getByRole("textbox").fill("unspawnable_boss");
+  const boss = entityPicker.getByRole("button", { name: /ms:unspawnable_boss/ });
+  await boss.waitFor();
+  assert.equal(await boss.locator("xpath=ancestor::details").count(), 0);
   await entityPicker.getByRole("textbox").fill("placement_marker");
   const marker = entityPicker.getByRole("button", { name: /ms:placement_marker/ });
   await entityPicker.getByText("技术实体 (1)", { exact: true }).waitFor();

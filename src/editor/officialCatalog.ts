@@ -17,14 +17,17 @@ export function isTechnicalItem(id: string) {
     /^(?:lit_|double_.*slab$|element_\d+$|underwater_tnt$|colored_torch_|sparkler_)|(?:^|_)(?:double_(?:.*_)?slab|wall_sign|wall_hanging_sign|hard_stained_glass(?:_pane)?)$/.test(name);
 }
 
-export const isTechnicalEntityId = (id: string) => /(?:marker|dummy|hitbox|fireball|_head_)/i.test(id);
+export const vanillaEntityOverrides: Record<string, OfficialEntry> = {
+  "minecraft:villager": { technical: true },
+  "minecraft:zombie_villager": { technical: true },
+  "minecraft:villager_v2": { technical: false, en_US: "Villager", zh_CN: "村民" },
+  "minecraft:zombie_villager_v2": { technical: false, en_US: "Zombie Villager", zh_CN: "僵尸村民" },
+  "minecraft:agent": { technical: true },
+  "minecraft:npc": { technical: true },
+};
 
-export function isTechnicalEntity(id: string, spawnable: unknown, spawnEgg: boolean, groups: Record<string, unknown>[]) {
-  return (spawnable === false && !spawnEgg) || isTechnicalEntityId(id) ||
-    !groups.some(components => Object.hasOwn(components, "minecraft:health")) ||
-    groups.some(components => {
-      const collision = components["minecraft:collision_box"];
-      const box = collision && typeof collision === "object" ? collision as Record<string, unknown> : {};
-      return Object.hasOwn(components, "minecraft:projectile") || collision === 0 || box.width === 0 || box.height === 0;
-    });
+export function isTechnicalEntity(groups: Record<string, unknown>[]) {
+  // A zero-sized collision box alone does not make a living entity technical.
+  return !groups.some(components => Object.hasOwn(components, "minecraft:health")) ||
+    groups.some(components => Object.hasOwn(components, "minecraft:projectile"));
 }

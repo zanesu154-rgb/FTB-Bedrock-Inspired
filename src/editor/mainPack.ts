@@ -196,7 +196,7 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
       const entityComponents = kind === "entity" ? [...Object.values(fields(definition.component_groups)).map(fields), components] : [];
       catalog[importedResourceKey(id, kind === "entity")] = {
         id, kind, names, packs: [...refs.values()],
-        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(id, description.is_spawnable, spawnEgg, entityComponents) } : {}),
+        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } : {}),
         ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),
       };
     }

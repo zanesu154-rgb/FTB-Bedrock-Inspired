@@ -1992,7 +1992,7 @@
     "minecraft:yellow_wool_double_slab": {"key":"tile.yellow_wool_double_slab.name","en_US":"Yellow Wool Double Slab","zh_CN":"黄色羊毛双层台阶","block":true}
   },
   "entities": {
-    "minecraft:agent": {"key":"entity.agent.name","en_US":"Agent","zh_CN":"代理机器人","technical":false},
+    "minecraft:agent": {"key":"entity.agent.name","en_US":"Agent","zh_CN":"代理机器人","technical":true},
     "minecraft:allay": {"key":"entity.allay.name","en_US":"Allay","zh_CN":"悦灵","technical":false},
     "minecraft:area_effect_cloud": {"key":"entity.area_effect_cloud.name","en_US":"Area Effect Cloud","zh_CN":"区域效果云雾","technical":true},
     "minecraft:armadillo": {"key":"entity.armadillo.name","en_US":"Armadillo","zh_CN":"犰狳","technical":false},
@@ -2059,7 +2059,7 @@
     "minecraft:mooshroom": {"key":"entity.mooshroom.name","en_US":"Mooshroom","zh_CN":"哞菇","technical":false},
     "minecraft:mule": {"key":"entity.mule.name","en_US":"Mule","zh_CN":"骡","technical":false},
     "minecraft:nautilus": {"key":"entity.nautilus.name","en_US":"Nautilus","zh_CN":"鹦鹉螺","technical":false},
-    "minecraft:npc": {"key":"entity.npc.name","en_US":"NPC","zh_CN":"NPC","technical":false},
+    "minecraft:npc": {"key":"entity.npc.name","en_US":"NPC","zh_CN":"NPC","technical":true},
     "minecraft:ocelot": {"key":"entity.ocelot.name","en_US":"Ocelot","zh_CN":"豹猫","technical":false},
     "minecraft:ominous_item_spawner": {"key":"entity.ominous_item_spawner.name","en_US":"Ominous Item Spawner","zh_CN":"不祥物品生成器","technical":true},
     "minecraft:panda": {"key":"entity.panda.name","en_US":"Panda","zh_CN":"熊猫","technical":false},
@@ -2102,7 +2102,7 @@
     "minecraft:tropicalfish": {"key":"entity.tropicalfish.name","en_US":"Tropical Fish","zh_CN":"热带鱼","technical":false},
     "minecraft:turtle": {"key":"entity.turtle.name","en_US":"Turtle","zh_CN":"海龟","technical":false},
     "minecraft:vex": {"key":"entity.vex.name","en_US":"Vex","zh_CN":"恼鬼","technical":false},
-    "minecraft:villager": {"key":"entity.villager.name","en_US":"Villager","zh_CN":"村民","technical":false},
+    "minecraft:villager": {"key":"entity.villager.name","en_US":"Villager","zh_CN":"村民","technical":true},
     "minecraft:villager_v2": {"key":"entity.villager_v2.name","en_US":"Villager","zh_CN":"村民","technical":false},
     "minecraft:vindicator": {"key":"entity.vindicator.name","en_US":"Vindicator","zh_CN":"卫道士","technical":false},
     "minecraft:wandering_trader": {"key":"entity.wandering_trader.name","en_US":"Wandering Trader","zh_CN":"流浪商人","technical":false},
@@ -2121,7 +2121,7 @@
     "minecraft:zombie_horse": {"key":"entity.zombie_horse.name","en_US":"Zombie Horse","zh_CN":"僵尸马","technical":false},
     "minecraft:zombie_nautilus": {"key":"entity.zombie_nautilus.name","en_US":"Zombie Nautilus","zh_CN":"僵尸鹦鹉螺","technical":false},
     "minecraft:zombie_pigman": {"key":"entity.zombie_pigman.name","en_US":"Zombified Piglin","zh_CN":"僵尸猪灵","technical":false},
-    "minecraft:zombie_villager": {"key":"entity.zombie_villager.name","en_US":"Zombie Villager","zh_CN":"僵尸村民","technical":false},
-    "minecraft:zombie_villager_v2": {"key":"entity.zombie_villager_v2.name","en_US":"Zombie Villager","zh_CN":"怪人村民","technical":false}
+    "minecraft:zombie_villager": {"key":"entity.zombie_villager.name","en_US":"Zombie Villager","zh_CN":"僵尸村民","technical":true},
+    "minecraft:zombie_villager_v2": {"key":"entity.zombie_villager_v2.name","en_US":"Zombie Villager","zh_CN":"僵尸村民","technical":false}
   }
 }

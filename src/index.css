@@ -1566,9 +1566,9 @@ dialog.modal-root[open] {
   height: 0;
   pointer-events: none;
 }
-.phone-width-sticky span {
+.phone-width-sticky span, .phone-width-header {
   position: absolute;
-  transform: translateX(calc(-100% - 4px));
+  transform: translateX(4px);
   padding: 2px 4px;
   background: var(--game-guide-bg);
   color: var(--game-guide);
@@ -1670,3 +1670,17 @@ dialog.modal-root[open] {
   stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke;
 }
+
+.graph-embedded { overflow-anchor: none; }
+.phone-width-viewport { left: 0; width: 100%; }
+.phone-width-viewport .phone-width-label, .phone-width-header { transform: none; }
+.graph-embedded[data-width-label-in-header] .phone-width-label { visibility: hidden; }
+.phone-width-header {
+  display: none;
+  top: -16px;
+  right: 22px;
+  z-index: 3;
+  pointer-events: none;
+}
+.graph-embedded[data-width-label-in-header] + .phone-width-header { display: block; }
+.canvas-id-label.page-size-limited { fill: var(--error); }

@@ -1,0 +1,55 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { expect, it } from "vitest";
+import { encodePNG } from "../../src/export/png";
+
+// @ts-expect-error The deployment script is an ES module without declarations.
+import { fillOfficialArt } from "../../scripts/official-editor-art.mjs";
+
+it("matches reordered and aliased texture keys, shares egg artwork, and reports unresolved textures", async () => {
+  const root = await mkdtemp(join(tmpdir(), "btb-art-test-"));
+  const resourcePack = join(root, "resource_pack");
+  const output = join(root, "output");
+  const pixel = encodePNG(Uint8Array.of(20, 30, 40, 255), 1, 1);
+  async function put(path: string, value: unknown) {
+    const target = join(root, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, value instanceof Uint8Array || typeof value === "string" ? value : JSON.stringify(value));
+  }
+  const itemIds = ["empty_map", "magenta_bundle", "glow_frame", "frame", "pig_spawn_egg", "cow_spawn_egg", "unmatched", "missing"];
+  const data = (ids: string[]) => ({ data_items: ids.map(id => ({ name: `minecraft:${id}` })) });
+  try {
+    await Promise.all([
+      put("metadata/vanilladata_modules/mojang-items.json", data(itemIds)),
+      put("metadata/vanilladata_modules/mojang-blocks.json", data([])),
+      put("metadata/vanilladata_modules/mojang-entities.json", data(["pig", "cow"])),
+      put("resource_pack/texts/en_US.lang", ""),
+      put("resource_pack/texts/zh_CN.lang", ""),
+      put("resource_pack/textures/terrain_texture.json", {}),
+      put("resource_pack/blocks.json", {}),
+      put("resource_pack/textures/item_texture.json", { texture_data: {
+        map_empty: { textures: "textures/items/example_map" },
+        bundle_magenta: { textures: "textures/items/example_bundle" },
+        glow_item_frame: { textures: "textures/items/example_frame" },
+        item_frame: { textures: "textures/items/example_frame" },
+      } }),
+      ...["example_map", "example_bundle", "example_frame", "spawn_eggs/cow"].map(name => put(`resource_pack/textures/items/${name}.png`, pixel)),
+      put("resource_pack/textures/items/unmatched.png", "invalid"),
+      put("resource_pack/entity/different_filename.json", { "minecraft:client_entity": { description: {
+        identifier: "minecraft:pig", spawn_egg: { base_color: "#aa5577", overlay_color: "#332211" },
+      } } }),
+    ]);
+    const index = { blocks: [], items: [], entities: [], sources: {}, entityAliases: {} };
+    const report = await fillOfficialArt(resourcePack, output, index);
+    expect(index.items).toEqual(["cow_spawn_egg", "empty_map", "frame", "glow_frame", "magenta_bundle", "pig_spawn_egg"]);
+    expect(index.entities).toEqual(["cow", "pig"]);
+    expect(index.sources).toMatchObject({ "items/pig_spawn_egg": "spawn-egg", "items/cow_spawn_egg": "spawn-egg",
+      "entities/pig": "spawn-egg", "entities/cow": "spawn-egg" });
+    expect(report.missingNoTexture).toEqual(["item/minecraft:missing"]);
+    expect(report.missingUnmatched).toEqual([{ id: "item/minecraft:unmatched",
+      candidates: ["textures/items/unmatched", "textures/items/unmatched.png"] }]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

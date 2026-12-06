@@ -24,9 +24,11 @@ it("resolves named atlas entries and individual block faces", () => {
 
 it("uses flat fallbacks for special Bedrock block shapes", () => {
   for (const id of ["chipped_anvil", "oak_hanging_sign", "chain", "soul_lantern", "bell", "water_cauldron",
-    "hopper", "brewing_stand", "grindstone", "lectern", "bed", "oak_door", "oak_trapdoor", "stone_stairs"]) {
+    "hopper", "brewing_stand", "grindstone", "lectern", "bed", "oak_door", "oak_trapdoor", "stone_stairs", "frame", "glow_item_frame"]) {
     expect(isPartialBlock(id), id).toBe(true);
   }
   expect(isPartialBlock("oak_planks")).toBe(false);
-  expect(isPartialBlock("stone_double_slab")).toBe(false);
+  for (const id of ["stone_double_slab", "sea_lantern", "jack_o_lantern", "chain_command_block"]) {
+    expect(isPartialBlock(id), id).toBe(false);
+  }
 });

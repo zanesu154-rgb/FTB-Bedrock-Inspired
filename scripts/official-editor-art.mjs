@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readOfficialCatalog } from "./official-catalog.ts";
@@ -44,7 +44,32 @@ export async function fillOfficialArt(root, output, index) {
   ]);
   const sets = Object.fromEntries(["blocks", "items", "entities"].map(folder => [folder, new Set(index[folder])]));
   const frequencies = { release: Object.keys(index.sources).length, "official-render": 0, "official-flat": 0, "spawn-egg": 0 };
-  const missing = [];
+  const missingNoTexture = [];
+  const missingUnmatched = [];
+  const wordKey = id => id.split("_").sort().join("_");
+  const flatAliases = { glow_frame: "glow_item_frame", glow_item_frame: "glow_frame", frame: "item_frame", item_frame: "frame" };
+  const itemKeys = Map.groupBy(Object.keys(items.texture_data ?? {}).sort(), wordKey);
+  const texturePaths = new Set();
+  const texturesByName = new Map();
+  for (const folder of ["items", "blocks", "entity"]) {
+    for (const file of await readdir(join(root, "textures", folder), { recursive: true }).catch(() => [])) {
+      if (!/\.(png|tga)$/i.test(file)) continue;
+      const path = `textures/${folder}/${file}`;
+      texturePaths.add(path.replace(/\.(png|tga)$/i, ""));
+      const key = wordKey(file.split("/").at(-1).replace(/\.(png|tga)$/i, ""));
+      const matches = texturesByName.get(key) ?? [];
+      matches.push(path);
+      texturesByName.set(key, matches);
+    }
+  }
+  function reportMissing(qualified, ids, paths) {
+    const candidates = [...new Set([
+      ...paths.filter(path => path && texturePaths.has(path.replace(/\.(png|tga)$/i, ""))),
+      ...ids.flatMap(id => texturesByName.get(wordKey(id)) ?? []),
+    ])].sort();
+    if (candidates.length) missingUnmatched.push({ id: qualified, candidates });
+    else missingNoTexture.push(qualified);
+  }
   const decoded = new Map();
   async function pixels(path) {
     if (!path || !/^textures\/[a-z0-9_./-]+$/i.test(path) || path.split("/").includes("..")) return;
@@ -62,6 +87,30 @@ export async function fillOfficialArt(root, output, index) {
     }
   }
   const lookup = (atlas, key, dir) => key && (atlasTexture(atlas, key) ?? (key.startsWith("textures/") ? key : `textures/${dir}/${key}`));
+  const clients = new Map();
+  for (const file of (await readdir(join(root, "entity")).catch(() => [])).sort()) {
+    if (!file.endsWith(".json")) continue;
+    const definition = await json(`entity/${file}`).catch(() => undefined);
+    const client = definition?.["minecraft:client_entity"]?.description;
+    if (client?.identifier) clients.set(client.identifier.replace(/^minecraft:/, ""), client);
+  }
+  const eggs = new Map();
+  async function spawnEgg(id) {
+    if (eggs.has(id)) return eggs.get(id);
+    const client = clients.get(id);
+    const egg = client?.spawn_egg;
+    const paths = [atlasTexture(items, egg?.texture, Number(egg?.texture_index ?? 0)),
+      lookup(items, egg?.texture, "items"), atlasTexture(items, id + "_spawn_egg"), atlasTexture(items, "spawn_egg_" + id),
+      `textures/items/spawn_eggs/spawn_egg_${id}`, `textures/items/spawn_eggs/${id}_spawn_egg`,
+      `textures/items/spawn_eggs/${id}`];
+    const image = await first(paths);
+    const hex = /^#[a-f0-9]{6}$/i;
+    const png = image ? flatIcon(image) : hex.test(egg?.base_color) && hex.test(egg?.overlay_color)
+      ? colorEgg(egg.base_color, egg.overlay_color) : undefined;
+    const result = { png, evidence: [...paths, ...Object.values(client?.textures ?? {}).filter(path => typeof path === "string")] };
+    eggs.set(id, result);
+    return result;
+  }
   async function put(folder, id, source, png) {
     await mkdir(join(output, folder), { recursive: true });
     await writeFile(join(output, folder, id + ".png"), png);
@@ -77,36 +126,37 @@ export async function fillOfficialArt(root, output, index) {
     const [, category, id] = match;
     if (category === "entity") {
       if (sets.entities.has(id) || index.entityAliases[id] || sets.entities.has(id + "_adult")) continue;
-      const definition = await json(`entity/${id}.entity.json`).catch(() => undefined);
-      const egg = definition?.["minecraft:client_entity"]?.description?.spawn_egg;
-      const image = await first([lookup(items, egg?.texture, "items"), atlasTexture(items, id + "_spawn_egg"),
-        atlasTexture(items, "spawn_egg_" + id), `textures/items/spawn_eggs/spawn_egg_${id}`]);
-      const hex = /^#[a-f0-9]{6}$/i;
-      const png = image ? flatIcon(image) : hex.test(egg?.base_color) && hex.test(egg?.overlay_color)
-        ? colorEgg(egg.base_color, egg.overlay_color) : undefined;
+      const { png, evidence } = await spawnEgg(id);
       if (png) await put("entities", id, "spawn-egg", png);
-      else missing.push(qualified);
+      else reportMissing(qualified, [id, id + "_spawn_egg", "spawn_egg_" + id], evidence);
       continue;
     }
     if (sets.blocks.has(id) || sets.items.has(id)) continue;
     const alias = textureAliases[`minecraft:${id}`] ?? id;
-    const flat = await first([atlasTexture(items, id), atlasTexture(items, alias), `textures/items/${id}`,
-      `textures/items/${alias}`]);
+    const flatKeys = [id, alias, flatAliases[id], ...(itemKeys.get(wordKey(id)) ?? [])].filter(Boolean);
+    const flatPaths = flatKeys.flatMap(key => [atlasTexture(items, key), `textures/items/${key}`]);
+    const flat = await first(flatPaths);
     if (flat) {
       await put("items", id, "official-flat", flatIcon(flat));
       continue;
     }
+    const egg = id.endsWith("_spawn_egg") ? await spawnEgg(id.slice(0, -"_spawn_egg".length)) : undefined;
+    if (egg?.png) {
+      await put("items", id, "spawn-egg", egg.png);
+      continue;
+    }
     const block = blocks[id] ?? blocks[`minecraft:${id}`] ?? blocks[alias];
     const faces = blockFaces(block?.textures ?? (atlasTexture(terrain, id) ? id : undefined));
-    const [top, left, right] = await Promise.all([faces.top, faces.left, faces.right].map(face => pixels(lookup(terrain, face, "blocks"))));
+    const facePaths = [faces.top, faces.left, faces.right].map(face => lookup(terrain, face, "blocks"));
+    const [top, left, right] = await Promise.all(facePaths.map(pixels));
     if (blockId && top && left && right && !isPartialBlock(id)) {
       await put("blocks", id, "official-render", cubeIcon(top, left, right));
       continue;
     }
     const side = left ?? right ?? top ?? await first([`textures/blocks/${id}`, `textures/blocks/${alias}`]);
     if (side) await put("blocks", id, "official-flat", flatIcon(side));
-    else missing.push(qualified);
+    else reportMissing(qualified, flatKeys, [...flatPaths, ...facePaths, ...egg?.evidence ?? []]);
   }
   for (const folder of Object.keys(sets)) index[folder].sort();
-  return { sources: frequencies, missingCount: missing.length, missing, duplicates, discarded };
+  return { sources: frequencies, missingCount: missingNoTexture.length + missingUnmatched.length, missingNoTexture, missingUnmatched, duplicates, discarded };
 }
