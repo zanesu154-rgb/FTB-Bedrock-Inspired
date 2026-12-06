@@ -1,3 +1,4 @@
+import type { BookTarget } from "../editor/canvasFit";
 import type { EdgeWidth } from "../export/raster";
 import type { Selection } from "./editorStore";
 import type { SkinOverrides } from "../skin/uploads";
@@ -28,6 +29,7 @@ export type ProjectRow = {
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
   edgeWidth?: EdgeWidth;
+  bookTarget?: BookTarget;
   appearancePresets?: AppearancePreset[];
   createdAt: number;
   updatedAt: number;

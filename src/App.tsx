@@ -808,12 +808,29 @@ function LangEditor() {
 
 function SkinPanel() {
   const edgeWidth = useEditor(state => state.edgeWidth);
+  const bookTarget = useEditor(state => state.bookTarget);
+  const setBookTarget = useEditor(state => state.setBookTarget);
   const setEdgeWidth = useEditor(state => state.setEdgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const setSkin = useEditor((state) => state.setSkin);
   const importBlobs = useEditor((state) => state.importBlobs);
   return (
     <div className="space-y-3">
+      <label className="field">{uiText("目标设备")}
+        <select value={bookTarget.kind} onChange={event => {
+          const kind = event.target.value;
+          setBookTarget(kind === "custom" ? { kind, width: 360, height: 170 } : { kind: kind === "phone" ? "phone" : "desktop" });
+        }}>
+          <option value="desktop">{uiText("电脑")}</option>
+          <option value="phone">{uiText("手机")}（360×170）</option>
+          <option value="custom">{uiText("自定义")}</option>
+        </select>
+      </label>
+      {bookTarget.kind === "custom" && (["width", "height"] as const).map(axis =>
+        <Field key={axis} label={uiText(axis === "width" ? "画布宽度" : "画布高度")} value={String(bookTarget[axis])} onCommit={value => {
+          const number = Number(value);
+          if (Number.isFinite(number)) setBookTarget({ ...bookTarget, [axis]: Math.max(80, Math.min(1024, Math.round(number))) });
+        }} />)}
       <label className="field">{uiText("连线粗细")}
         <select value={edgeWidth} onChange={event => setEdgeWidth(Number(event.target.value) as typeof edgeWidth)}>
           <option value={4}>{uiText("细")}（4）</option><option value={6}>{uiText("中")}（6）</option><option value={8}>{uiText("粗")}（8）</option>
@@ -869,7 +886,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     return () => { canceled = true; };
   }, [release]);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
-  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
+  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -1037,8 +1054,9 @@ function useIssues(): Issue[] {
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const itemNames = useEditor(state => state.itemNames);
-  return useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
-    [config, lang, itemNames, skinId, iconUrls, progressModeLocked, lockedModes]);
+  const bookTarget = useEditor(state => state.bookTarget);
+  return useMemo(() => validate(config, { lang, itemNames, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
+    [config, lang, itemNames, bookTarget, skinId, iconUrls, progressModeLocked, lockedModes]);
 }
 
 function iconPackSummary(count: number, bytes: number) {
@@ -1059,6 +1077,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const result = await buildPack({
       config: state.config,
       edgeWidth: state.edgeWidth,
+      bookTarget: state.bookTarget,
       lang: state.lang,
       itemNames: state.itemNames,
       identity,

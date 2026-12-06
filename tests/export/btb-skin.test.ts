@@ -63,6 +63,7 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
   expect(drawer.size![1]).toBe(height);
   const blocker = drawer.controls!.find(group => group.drawer_input_blocker)!.drawer_input_blocker;
   const drawerBackground = drawer.controls!.find(group => group.drawer_background)!.drawer_background;
+  expect(drawer.controls![0].drawer_opaque).toMatchObject({ texture: btbTexture("drawer_opaque"), offset: [0, 0], size: ["100%", "100%"], alpha: 1 });
   expect(blocker).toMatchObject({ type: "button", size: ["100%", "100%"], consume_hover_events: true, focus_enabled: true });
   expect(blocker.collection_index).toBeUndefined();
   expect(blocker.layer).toBeGreaterThan(drawerBackground.layer!);
