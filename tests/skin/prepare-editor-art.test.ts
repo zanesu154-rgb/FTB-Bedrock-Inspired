@@ -24,14 +24,16 @@ it("recognizes extensionless PNGs, reports skipped files, and indexes entity ali
     }));
     const output = join(root, "out");
     const messages: string[] = [];
-    await prepareEditorArt(output, archives, (...parts) => messages.push(parts.join(" ")));
+    await prepareEditorArt(output, archives, (...parts) => messages.push(parts.join(" ")), join(root, "unavailable-resource-pack"));
     const report = messages.join("\n");
+    expect(report).toContain("Warning: Mojang artwork fallback unavailable");
     expect(report).toContain("blocks/invalid");
     expect(report).toContain("items/egg (2).png");
     expect(report).toContain("Common kill targets without artwork:");
     expect(JSON.parse(await readFile(join(output, "index.json"), "utf8"))).toMatchObject({
       blocks: ["stone"], items: ["sniffer_egg"], entities: ["skeleton_right_handed"],
       entityAliases: { skeleton: "skeleton_right_handed" },
+      sources: { "blocks/stone": "release", "items/sniffer_egg": "release", "entities/skeleton_right_handed": "release" },
     });
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -1,4 +1,4 @@
-import { useReleaseArt } from "./releaseArt";
+import { artSource, useReleaseArt, type ArtSource } from "./releaseArt";
 import { useMemo, useState } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -8,11 +8,17 @@ import { describeResource, resourceIds, resourceLabels, type ResourceTarget } fr
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Field } from "./forms/Field";
 
-export function ResourceArt({ icon, label }: { icon?: string | null; label: string }) {
+const sourceLabel = {
+  "official-render": "官方贴图立体渲染", "official-flat": "官方平面贴图", "spawn-egg": "刷怪蛋贴图",
+} as const;
+
+export function ResourceArt({ icon, label, source }: { icon?: string | null; label: string; source?: ArtSource }) {
   const [failed, setFailed] = useState<string>();
   return <span className="resource-art" aria-hidden="true">{icon && icon !== failed
     ? <img src={icon} alt="" loading="lazy" onError={() => setFailed(icon)} />
-    : (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}</span>;
+    : (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}
+    {source && source !== "release" && icon !== failed && <small className="art-source-marker" title={uiText(sourceLabel[source])}>·</small>}
+  </span>;
 }
 
 type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number) => void };
@@ -50,7 +56,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         }} />
     </label>
     <div className="resource-selected">
-      <ResourceArt icon={selected.icon} label={selected[locale]} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
+      <ResourceArt icon={selected.icon} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("数量")}
         <input type="number" min={1} step={1} required value={count || ""} onChange={event => setCount(Number(event.target.value))} />
       </label>}
@@ -58,7 +64,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     <div className={`resource-options resource-${kind}`}>
       {results.slice(0, limit).map(entry => <button key={entry.id} type="button" title={entry[locale] + "\n" + entry.id}
         aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
-        <ResourceArt icon={entry.icon} label={entry[locale]} />
+        <ResourceArt icon={entry.icon} label={entry[locale]} source={artSource(release, entry.icon)} />
         {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
       </button>)}
     </div>

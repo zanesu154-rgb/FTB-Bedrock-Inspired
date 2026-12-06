@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "dexie": "4.2.1",
+    "fast-png": "8.0.0",
     "fflate": "0.8.2",
+    "jsonc-parser": "3.3.1",
     "jszip": "3.10.1",
     "pinyin-pro": "3.29.5",
     "react": "19.0.0",

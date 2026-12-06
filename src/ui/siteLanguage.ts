@@ -1,6 +1,9 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "官方贴图立体渲染": "Rendered from official textures",
+  "官方平面贴图": "Official flat texture",
+  "刷怪蛋贴图": "Spawn egg texture",
   "恢复到 100%": "Reset to 100%",
   "调整页面尺寸": "Resize page",
   "编辑器主题": "Editor theme",

@@ -1649,3 +1649,18 @@ dialog.modal-root[open] {
   background: var(--game-info);
   font-size: 7px;
 }
+
+
+.resource-art { position: relative; }
+.art-source-marker {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--accent);
+  text-align: center;
+  line-height: 7px;
+}
