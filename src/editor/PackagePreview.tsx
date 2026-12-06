@@ -668,14 +668,18 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label}</div>}
+    {canScroll && phoneOverflow && <div className="phone-width-sticky">
+      <span style={{ left: rect.width }}>{uiText("手机可视宽度 360")}</span>
+    </div>}
     {canScroll ? <div className="preview-scroll-extent" style={{ position: "relative", width: contentWidth, height: contentHeight, pointerEvents: "none" }}>
       <div style={{ position: "absolute", left: shiftX, top: shiftY, width: rect.width, height: rect.height }}>
         {drawChildren(control, rect, scene, slot)}
       </div>
+      {phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{
+        position: "absolute", left: rect.width, top: 0, height: contentHeight,
+        width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24", zIndex: 5, pointerEvents: "none",
+      }} />}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
-    {previewGraph && phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{ position: "absolute", left: rect.width,
-      top: 0, height: rect.height, width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed #fbbf24",
-      zIndex: 5, pointerEvents: "none" }}><span>{uiText("手机可视宽度 360")}</span></div>}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
