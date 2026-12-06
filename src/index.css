@@ -1533,13 +1533,11 @@ dialog.modal-root[open] {
 }
 
 .graph-embedded::-webkit-scrollbar { width: 6px; height: 6px; }
-.graph-embedded:hover::-webkit-scrollbar { width: 10px; height: 10px; }
 .graph-embedded::-webkit-scrollbar-button { display: none; }
 .graph-embedded::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 58%, transparent); border-radius: 6px; }
 
 @supports not selector(::-webkit-scrollbar) {
   .graph-embedded { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent; }
-  .graph-embedded:hover { scrollbar-width: auto; }
 }
 
 .graph-wheel-hint {
