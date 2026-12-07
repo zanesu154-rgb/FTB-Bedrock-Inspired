@@ -8,8 +8,18 @@ const MAX_SCALE = 4;
 const MAX_SIDE = 2048;
 const MAX_PIXELS = 2_097_152;
 export type EdgeWidth = 4 | 6 | 8;
+export type EdgeTextureState = EdgeState | "hover";
 const PERIOD = 8;
 const SAMPLE_OFFSETS = [.25, .75];
+
+const hoverTile = (source: number[][][]) => {
+  const high = Math.max(...source.flatMap(row => row.map(c => c[0])));
+  return source.map(row => row.map(c => c[0] === high ? [255, 255, 255] : [210, 210, 210]));
+};
+const edgeTiles: Record<EdgeTextureState, { horizontal: number[][][]; vertical: number[][][] }> = {
+  ...tiles,
+  hover: { horizontal: hoverTile(tiles.active.horizontal), vertical: hoverTile(tiles.active.vertical) },
+};
 
 type Area = { x: number; y: number; width: number; height: number };
 
@@ -19,7 +29,7 @@ export function edgePixelSize(width: number, height: number) {
   return { scale, width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
 }
 
-export function edgeTexture(width: number, height: number, points: Point[], state: EdgeState, crop = false, stroke: EdgeWidth = STROKE) {
+export function edgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop = false, stroke: EdgeWidth = STROKE) {
   const pixels = edgePixelSize(width, height);
   const scaleX = pixels.width / width;
   const scaleY = pixels.height / height;
@@ -42,7 +52,7 @@ function bounds(points: readonly Point[], sx: number, sy: number, clip: Area, ha
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
-function rasterize(points: readonly Point[], state: EdgeState, sx: number, sy: number, area: Area, stroke: EdgeWidth) {
+function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number, sy: number, area: Area, stroke: EdgeWidth) {
   const half = stroke / 2;
   const pixels = new Uint8Array(area.width * area.height * 4);
   let distance = 0;
@@ -74,7 +84,7 @@ function rasterize(points: readonly Point[], state: EdgeState, sx: number, sy: n
     const length = Math.hypot(dx, dy);
     if (!length) continue;
     const ux = dx / length, uy = dy / length;
-    const tile = tiles[state][dx === 0 ? "vertical" : "horizontal"];
+    const tile = edgeTiles[state][dx === 0 ? "vertical" : "horizontal"];
     paint(bounds([a, b], sx, sy, area, half), (x, y) => {
       const along = (x - a.x) * ux + (y - a.y) * uy;
       const across = -(x - a.x) * uy + (y - a.y) * ux + half;
@@ -86,7 +96,7 @@ function rasterize(points: readonly Point[], state: EdgeState, sx: number, sy: n
     distance += length;
   }
 
-  const joint = tiles[state].vertical[0][5];
+  const joint = edgeTiles[state].vertical[0][5];
   for (const vertex of points.slice(1, -1)) {
     paint(bounds([vertex], sx, sy, area, half),
       (x, y) => (x - vertex.x) ** 2 + (y - vertex.y) ** 2 <= half ** 2 ? joint : undefined);

@@ -12,8 +12,8 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Export uses full-node start_hover_<shape> tinted black for locked_shade and updated ui/graph.js dependencyState.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f378ad4e428d433fb5015a6d421aa2cbb058cd11f2daf9baa8f1bb2a32016305"`);
+  // Export includes _hover edge PNGs and incoming/outgoing hover_edge_* copies in quest button highlight panels.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"78a85c17f626500bd4603d975599d7abfb18aea93bbb53003bab5cc24a380a41"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +32,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"201c318c10ac5fa1ce861510140b47974e767feedab75fc2254d395c7baeeee7"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"66249eceb919428e02768b62b31386ced51919055c2564588ef7d1bb2f0ec7ae"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

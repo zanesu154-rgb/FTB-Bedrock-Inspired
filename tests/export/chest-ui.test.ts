@@ -215,3 +215,68 @@ it("exports locked node dim overlay and lock icon with _locked tag bindings in t
   expect(drawerText).toContain("textures/tzgq/icon_lock");
   expect(drawerText).not.toContain("textures/tzgq/chapter_lock");
 });
+
+it("exports blue incoming and yellow outgoing hover edge copies on quest buttons without changing input bindings", async () => {
+  const config = loadSampleConfig();
+  const campaign = config.campaigns[0];
+  const chapter = campaign.chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages = [page];
+  campaign.quests = campaign.quests.filter(quest => quest.pageId === page.id);
+  const [first, second, third] = campaign.quests;
+  first.deps = [];
+  second.deps = [first.id];
+  third.deps = [second.id];
+  const fourth = structuredClone(third);
+  fourth.id = "fourth_branch";
+  fourth.x = third.x;
+  fourth.y = third.y + 44;
+  fourth.deps = [second.id];
+  campaign.quests.push(fourth);
+  page.height = Math.max(page.height, fourth.y + 30);
+  page.edges = undefined;
+  const { files, built } = await buildPackFiles({
+    config, lang: context().lang, skin: skinView("btb"), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const builtPage = built.pages[0];
+  for (const edge of builtPage.edges) {
+    expect(files.has(`Quests_RP/textures/tzgq/${edge.texture}_hover.png`)).toBe(true);
+  }
+  const ui = expandChestTemplates(JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"))));
+  const root = ui.tzgq_quest_book.controls[0].tzgq_data;
+  const pageControl = Object.assign({}, ...root.controls)[`tzgq_page_${builtPage.layoutId}`];
+  const graph = Object.assign({}, ...pageControl.controls).graph;
+  const pageLayer = Object.assign({}, ...graph.controls).page_layer;
+  const layerControls = Object.assign({}, ...pageLayer.controls);
+  const targetAction = builtPage.placed.find(entry => entry.kind === "quest" && entry.id === second.id)!;
+  const node = layerControls[`action_${targetAction.index}`];
+  const press = Object.assign({}, ...node.controls).press;
+  expect(press.collection_index).toBe(targetAction.index + 1);
+  expect(press.button_mappings).toEqual([
+    { from_button_id: "button.menu_select", to_button_id: "button.container_auto_place", mapping_type: "pressed" },
+    { from_button_id: "button.menu_ok", to_button_id: "button.container_auto_place", mapping_type: "pressed" },
+  ]);
+  const highlight = press.controls[0].highlight;
+  expect(highlight.type).toBe("panel");
+  const hoverCopies = highlight.controls
+    .flatMap((group: Record<string, UiControl>) => Object.entries(group))
+    .filter(([name]: [string, UiControl]) => name.startsWith("hover_edge_"));
+  expect(hoverCopies).toHaveLength(3);
+  const nodeX = Number(node.offset[0]);
+  const nodeY = Number(node.offset[1]);
+  const incoming = builtPage.edges.findIndex(edge => edge.to === second.id);
+  const outgoing = builtPage.edges.map((edge, idx) => edge.from === second.id ? idx : -1).filter(idx => idx >= 0);
+  expect(incoming).toBeGreaterThanOrEqual(0);
+  expect(outgoing).toHaveLength(2);
+  for (const [name, copy] of hoverCopies as [string, UiControl][]) {
+    const edgeIndex = Number(name.replace("hover_edge_", ""));
+    const edge = builtPage.edges[edgeIndex];
+    expect(copy.texture).toBe(`textures/tzgq/${edge.texture}_hover`);
+    expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
+    expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);
+    expect(copy.color).toEqual(edgeIndex === incoming ? [0.35, 0.65, 1.0] : [1.0, 0.85, 0.25]);
+    expect(copy.collection_index).toBeUndefined();
+    expect(copy.bindings).toBeUndefined();
+  }
+});

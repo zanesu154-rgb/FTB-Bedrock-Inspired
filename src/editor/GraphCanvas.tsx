@@ -9,15 +9,15 @@ import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
-import type { EdgeState } from "../export/contract";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
-import { edgeTexture, type EdgeWidth } from "../export/raster";
+import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
+import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
@@ -55,6 +55,7 @@ export function GraphCanvas() {
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
+  const [hoveredQuest, setHoveredQuest] = useState<string | null>(null);
   const [showIds, setShowIds] = useState(false);
   const [wheelHint, setWheelHint] = useState(() => localStorage.getItem("tzgq.hideWheelHint") !== "true");
   const [wheelHintFaded, setWheelHintFaded] = useState(false);
@@ -84,7 +85,7 @@ export function GraphCanvas() {
     const timer = setTimeout(() => setClipboardStatus(""), 2400);
     return () => clearTimeout(timer);
   }, [clipboardStatus]);
-  useEffect(() => { setLinkFrom(undefined); }, [campaignId, chapterId, pageId]);
+  useEffect(() => { setLinkFrom(undefined); setHoveredQuest(null); }, [campaignId, chapterId, pageId]);
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -517,9 +518,12 @@ export function GraphCanvas() {
 
             const labelPoint = showIds ? edgeLabelPoint(points) : undefined;
             const selected = selection?.kind === "edge" && selection.index === index;
+            const hoverKind = hoveredQuest ? edge.to === hoveredQuest ? "incoming" : edge.from === hoveredQuest ? "outgoing" : undefined : undefined;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
                 <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />
+                {hoverKind && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state="hover" stroke={edgeWidth}
+                  color={hoverKind === "incoming" ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING} hoverKind={hoverKind} />}
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
@@ -573,6 +577,8 @@ export function GraphCanvas() {
                 data-quest={quest.id}
                 data-dependency-highlight={highlighted === quest.id || undefined}
                 transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
+                onPointerEnter={() => setHoveredQuest(quest.id)}
+                onPointerLeave={() => setHoveredQuest(current => current === quest.id ? null : current)}
                 onClick={event => {
                   if (linkFrom && event.detail && linkFrom !== quest.id) {
                     addDep(linkFrom, quest.id);
@@ -715,7 +721,8 @@ function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from
   node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
 }
 
-function EdgeArtwork({ width, height, origin, points, state, stroke }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeState; stroke: EdgeWidth }) {
+function EdgeArtwork({ width, height, origin, points, state, stroke, color, hoverKind }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeTextureState; stroke: EdgeWidth; color?: [number, number, number]; hoverKind?: "incoming" | "outgoing" }) {
+  const id = useId();
   const { x: dx, y: dy } = origin;
   const path = points.map(({ x, y }) => `${x + dx},${y + dy}`).join(" ");
   const sprite = useMemo(() => {
@@ -726,6 +733,11 @@ function EdgeArtwork({ width, height, origin, points, state, stroke }: { width: 
     for (const byte of image.bytes) binary += String.fromCharCode(byte);
     return { ...image, href: `data:image/png;base64,${btoa(binary)}` };
   }, [width, height, path, state, stroke]);
-  return sprite && <image data-edge-sprite x={sprite.x - dx} y={sprite.y - dy} width={sprite.width} height={sprite.height}
-    preserveAspectRatio="none" href={sprite.href} pointerEvents="none" />;
+  const tint = color ? `${id}-edge-tint` : undefined;
+  return sprite && <>
+    {tint && color && <defs><filter id={tint}><feColorMatrix type="matrix"
+      values={`${color[0]} 0 0 0 0 0 ${color[1]} 0 0 0 0 0 ${color[2]} 0 0 0 0 0 1 0`} /></filter></defs>}
+    <image data-edge-sprite data-hover-edge={hoverKind} x={sprite.x - dx} y={sprite.y - dy} width={sprite.width} height={sprite.height}
+      preserveAspectRatio="none" href={sprite.href} filter={tint ? `url(#${tint})` : undefined} pointerEvents="none" />
+  </>;
 }

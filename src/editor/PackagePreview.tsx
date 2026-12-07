@@ -646,6 +646,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         })}
       </div>
     ) : null;
+    const hoverChildren = !hover && !hoverPanel && highlight?.type === "panel" && highlight.controls?.length
+      ? drawChildren(highlight, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={buttonStyle} data-preview-quest={slot?.questId}
@@ -654,8 +656,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
       } : undefined}
       aria-label={action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
-      {(hover || hoverPanel) && <span className="json-ui-button-hover">
-        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel}
+      {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
+        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel ?? hoverChildren}
       </span>}
       {pressed && <span className="json-ui-button-pressed"><UiTexture texture={pressed} width={rect.width} height={rect.height} /></span>}
     </button>;
