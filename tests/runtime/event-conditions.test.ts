@@ -532,4 +532,39 @@ describe("event conditions runtime", () => {
     h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
     expect(h.record("q_xbow").conditions.c1).toEqual({ count: 1, done: false });
   });
+
+  it("handles stop-before-release within 1 tick and ignores stale stops after 5 ticks", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_bow", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:bow", count: 5 }] },
+      ],
+    });
+
+    // start -> stop -> release (same tick): credits 1, and duplicate release does not re-credit.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 1, done: false });
+
+    // start -> stop -> release (+1 tick): credits 1 (total 2).
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.system.currentTick += 1;
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 2, done: false });
+
+    // start -> stop -> release (5 ticks later): stale, credits 0 (stays 2).
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.system.currentTick += 5;
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 2, done: false });
+
+    // start -> release -> stop: credits 1 (total 3).
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 3, done: false });
+  });
 });

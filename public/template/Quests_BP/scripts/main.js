@@ -12,6 +12,7 @@ console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
 const BOOK_VIEW_ENTITY = "tzgq:quest_book_view";
 const chargingUse = new Map();
+const recentStop = new Map();
 const pendingInstantUse = new Map();
 
 function forPlayer(player, operation) {
@@ -101,6 +102,7 @@ const IGNORE_COMPLETE_USE = new Set(["minecraft:crossbow"]);
 world.afterEvents.itemStartUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id || !itemStack?.typeId) return;
   chargingUse.set(source.id, { itemId: itemStack.typeId, tick: system.currentTick ?? 0 });
+  recentStop.delete(source.id);
   pendingInstantUse.delete(source.id);
 });
 world.afterEvents.itemUse?.subscribe(({ source, itemStack }) => {
@@ -128,26 +130,38 @@ world.afterEvents.itemCompleteUse?.subscribe(({ source, itemStack }) => {
   const itemId = itemStack?.typeId;
   if (!source?.id || !itemId) return;
   chargingUse.delete(source.id);
+  recentStop.delete(source.id);
   pendingInstantUse.delete(source.id);
   if (IGNORE_COMPLETE_USE.has(itemId)) return;
   forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
 });
 world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id) return;
+  const tick = system.currentTick ?? 0;
   const active = chargingUse.get(source.id);
+  const stopped = recentStop.get(source.id);
   chargingUse.delete(source.id);
+  recentStop.delete(source.id);
   pendingInstantUse.delete(source.id);
   const itemId = itemStack?.typeId;
-  if (!itemId || !RELEASE_TO_USE.has(itemId) || active?.itemId !== itemId) return;
+  if (!itemId || !RELEASE_TO_USE.has(itemId)) return;
+  const fromCharging = active?.itemId === itemId;
+  const fromRecentStop = stopped?.itemId === itemId && tick - stopped.tick >= 0 && tick - stopped.tick <= 1;
+  if (!fromCharging && !fromRecentStop) return;
   forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
 });
 world.afterEvents.itemStopUse?.subscribe(({ source }) => {
   if (!source?.id) return;
+  const active = chargingUse.get(source.id);
+  if (active && RELEASE_TO_USE.has(active.itemId)) {
+    recentStop.set(source.id, { itemId: active.itemId, tick: system.currentTick ?? 0 });
+  }
   chargingUse.delete(source.id);
   pendingInstantUse.delete(source.id);
 });
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
   chargingUse.delete(playerId);
+  recentStop.delete(playerId);
   pendingInstantUse.delete(playerId);
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
