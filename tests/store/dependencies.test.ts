@@ -54,11 +54,13 @@ it("leaves implicit and cross-page edges alone", () => {
   expect(explicit.warnings()).toEqual([]);
 });
 
-it("excludes all transitive dependents and prevents the store from adding them", () => {
+it("allows a cycle that has an outside any-mode prerequisite, and blocks actual deadlocks", () => {
   const { addDep, current, deps } = setup(true);
   const blocked = blockedPrerequisites(current().campaigns[0].quests, "supplies");
   expect(blocked).toEqual(new Set(["supplies", "nether", "wastes"]));
   addDep("wastes", "supplies");
   addDep("missing", "supplies");
-  expect(deps("supplies")).toEqual(["ready"]);
+  expect(deps("supplies")).toEqual(["ready", "wastes"]);
+  addDep("wastes", "hunter");
+  expect(deps("hunter")).toEqual(["ready"]);
 });

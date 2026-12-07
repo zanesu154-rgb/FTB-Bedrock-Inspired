@@ -1,6 +1,16 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "导出版本必须高于上次发布的版本。": "The export version must be newer than the last published version.",
+  "章节解锁": "Chapter unlock",
+  "无要求": "No requirements",
+  "指定任务": "Specific quests",
+  "未解锁时隐藏章节": "Hide chapter until unlocked",
+  "必做任务": "Required quests",
+  "无必做任务": "No required quests",
+  "满足 N 个": "Complete N prerequisites",
+  "满足 {count} 个": "Complete {count}",
+  "所需前置数量": "Required prerequisite count",
   "缩短任务 ID": "Shorten quest ID",
   "已识别 {n} 项资源": "Found {n} resources",
   "原版和编辑器资源": "Vanilla and editor resources",

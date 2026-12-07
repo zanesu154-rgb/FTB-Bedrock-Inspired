@@ -5,7 +5,7 @@ import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
-import { blockedPrerequisites } from "../schema/dependencies";
+import { deadlockPath } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readMainPackCatalog, readStoredResources, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
@@ -18,10 +18,11 @@ import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/edi
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
+import { parseConfig } from "../schema/quest";
 import { loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import { isConfigId, isResourceId, type Edge, type Quest, type QuestConfig } from "../schema/quest";
+import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { decodeBackup, encodeBackup } from "./backup";
 import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
@@ -49,6 +50,7 @@ type EditorState = {
   ready: boolean;
   guide: boolean;
   corrupt: string | null;
+  corruptReason?: string;
   projects: { id: string; name: string }[];
   projectId: string | null;
   name: string;
@@ -145,6 +147,7 @@ type EditorState = {
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string) => void;
+  updateChapter: (id: string, patch: Pick<Chapter, "requires" | "hiddenUntilUnlocked">) => void;
   setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
   unlockModes: () => void;
@@ -434,7 +437,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!row) return;
       const loaded = loadOrKeep(row, null);
       if (loaded.corrupt || !loaded.project) {
-        set({ corrupt: loaded.corrupt ?? JSON.stringify(row), projectId: id, name: row.name });
+        set({ corrupt: loaded.corrupt ?? JSON.stringify(row), corruptReason: loaded.error, projectId: id, name: row.name });
         return;
       }
       if (row.skinId === "prototype") {
@@ -447,7 +450,21 @@ export const useEditor = create<EditorState>((set, get) => {
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const itemNames = { ...legacyNames, ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
-      const config = session?.history?.[session.historyIndex]?.config ?? loaded.project.config;
+      let history = session?.history;
+      try {
+        history = history?.map(entry => ({ ...entry, config: parseConfig(entry.config) }));
+      } catch (error) {
+        set({ corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
+        return;
+      }
+      const upgraded = loaded.project;
+      if (row.config.schemaVersion !== 2 || session?.history?.some(entry => entry.config.schemaVersion !== 2)) {
+        await db.transaction("rw", db.projects, db.sessions, async () => {
+          await db.projects.update(id, { config: upgraded.config });
+          if (session && history) await db.sessions.update(id, { history });
+        });
+      }
+      const config = history?.[session?.historyIndex ?? 0]?.config ?? loaded.project.config;
       const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
       const loc = firstLocation(config);
       set({
@@ -479,7 +496,7 @@ export const useEditor = create<EditorState>((set, get) => {
         display: session?.display ?? "graph",
         locale: session?.locale ?? get().siteLocale,
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
-        history: session?.history?.length ? session.history : [{ config, lang }],
+        history: history?.length ? history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
@@ -494,7 +511,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const titleKey = "tzgq.campaign.main.title";
       const chapterKey = "tzgq.campaign.main.start";
       const config: QuestConfig = template === "sample" ? loadSampleConfig() : {
-        schemaVersion: 1,
+        schemaVersion: 2,
         campaigns: [{
           id: "main", titleKey, progressMode: "solo", quests: [],
           chapters: [{ id: "start", titleKey: chapterKey, icon: "book", order: 1,
@@ -964,6 +981,12 @@ export const useEditor = create<EditorState>((set, get) => {
       });
       scheduleProject();
     },
+    updateChapter(id, patch) {
+      const { config, campaignId, lang } = get();
+      commit({ ...config, campaigns: config.campaigns.map(campaign => campaign.id !== campaignId ? campaign : {
+        ...campaign, chapters: campaign.chapters.map(chapter => chapter.id === id ? { ...chapter, ...patch } : chapter),
+      }) }, lang);
+    },
     setChapterIcon(chapterId, icon) {
       const state = get();
       const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
@@ -1420,11 +1443,15 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
   const quests = currentQuests(config, campaignId);
   const from = quests.find(quest => quest.id === fromId);
   const to = quests.find(quest => quest.id === toId);
-  if (!to || (add && (!from || blockedPrerequisites(quests, toId).has(fromId)))) return config;
+  if (!to || (add && (!from || fromId === toId))) return config;
 
   const next = to.deps.includes(fromId) === add ? config : mapQuests(config, campaignId, quest => quest.id !== toId ? quest : {
     ...quest, deps: add ? [...quest.deps, fromId] : quest.deps.filter(id => id !== fromId),
   });
+  if (add && next !== config) {
+    const campaign = next.campaigns.find(entry => entry.id === campaignId)!;
+    if (deadlockPath(campaign, toId)) return config;
+  }
   if (from?.chapterId !== to.chapterId || from.pageId !== to.pageId) return next;
   const page = currentPage(next, campaignId, to.chapterId, to.pageId);
   if (!page?.edges) return next;
@@ -1495,6 +1522,9 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
     })),
     chapters: campaign.chapters.map((chapter) => ({
       ...chapter,
+      ...(chapter.requires && "quests" in chapter.requires ? {
+        requires: { ...chapter.requires, quests: chapter.requires.quests.map(dep => dep === id ? next : dep) },
+      } : {}),
       pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
     })),
   }));

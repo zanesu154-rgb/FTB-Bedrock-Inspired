@@ -10,7 +10,7 @@ describe("quests_config.js", () => {
     const source = configSource(config);
     expect(source.startsWith("export default ")).toBe(true);
     const parsed = JSON.parse(source.slice("export default ".length).trim().replace(/;$/, ""));
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(parsed.campaigns[0].quests[0].shape).toBe("circle");
     expect(parsed.campaigns[0].quests[1].shape).toBe("circle");
     expect(parsed.campaigns[0].quests[2].shape).toBe("circle");

@@ -7,7 +7,7 @@ export function configSource(config: QuestConfig): string {
 
 export function canonicalize(config: QuestConfig): unknown {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     campaigns: config.campaigns.map((campaign) => ({
       id: campaign.id,
       titleKey: campaign.titleKey,
@@ -19,6 +19,8 @@ export function canonicalize(config: QuestConfig): unknown {
           titleKey: chapter.titleKey,
           icon: chapter.icon,
           order: chapter.order,
+          ...(chapter.requires ? { requires: chapter.requires } : {}),
+          ...(chapter.hiddenUntilUnlocked ? { hiddenUntilUnlocked: true } : {}),
           pages: chapter.pages.map((page) => ({
             id: page.id,
             width: page.width,
@@ -48,6 +50,7 @@ function canonQuest(quest: Quest): unknown {
     shape: questShape(quest),
     deps: [...quest.deps],
     depMode: questDepMode(quest),
+    ...(quest.depMode === "count" ? { depCount: quest.depCount } : {}),
     conditions: quest.conditions.map(canonCondition),
     rewards: quest.rewards.map(canonReward),
   };

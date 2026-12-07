@@ -42,7 +42,7 @@ it("requires confirmation before claiming available rewards in the current chapt
   const container = mockContainer(500);
   const player = { sendMessage, getComponent: () => undefined };
   const view = {
-    container, player, scope, campaign: { id: "campaign", quests: [quest] }, chapter: { id: "chapter" }, page: { id: "page" }, slots: [],
+    container, player, scope, campaign: { id: "campaign", quests: [quest], questsById: new Map([[quest.id, quest]]) }, chapter: { id: "chapter" }, page: { id: "page" }, slots: [],
   };
   runtime.activate(view, { kind: "claim_all" });
   expect(container.getItem(0)?.nameTag).toBe("|modal:claim_all||overlay|");
@@ -53,7 +53,7 @@ it("requires confirmation before claiming available rewards in the current chapt
   runtime.activate(view, { kind: "claim_all" });
   container.setItem(modalStart + MODAL_ROWS);
   runtime.pollModal(view);
-  expect(claim).toHaveBeenCalledExactlyOnceWith(player, view.campaign, scope, quest, reward);
+  expect(claim).toHaveBeenCalledExactlyOnceWith(player, view.campaign, scope, quest, reward, expect.any(Object));
   expect(sendMessage).toHaveBeenCalledWith("success");
   expect(container.getItem(0)?.nameTag).toBe("page:sample");
 });

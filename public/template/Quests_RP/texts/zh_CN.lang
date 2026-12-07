@@ -76,3 +76,5 @@ tzgq.ui.detail_rewards=任务奖励
 tzgq.ui.detail_click_claim=点击领取
 tzgq.ui.detail_click_submit=点击提交
 tzgq.ui.open_book_hint=手持任务书右键打开。
+tzgq.ui.no_chapter=当前没有已解锁的章节。
+tzgq.ui.no_required_quests=无必做任务
