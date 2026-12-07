@@ -10,6 +10,11 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const config = loadSampleConfig();
   config.campaigns[0].quests[0].repeatable = { cooldownSec: 60 };
   config.campaigns[0].quests[0].optional = true;
+  config.campaigns[0].quests[0].rewards.push({
+    id: "r_rand",
+    type: "random",
+    pool: [{ reward: { type: "xp", amount: 5, unit: "points" }, weight: 1 }],
+  });
   config.campaigns[0].quests[1].visibility = "secret";
 
   const { files, built } = await buildPackFiles({
