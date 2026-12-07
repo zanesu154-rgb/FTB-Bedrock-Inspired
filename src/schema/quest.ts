@@ -17,10 +17,27 @@ export function isFamilyId(value: string): boolean {
   return /^[a-z0-9_-]{1,64}$/.test(value);
 }
 
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+export function isTagText(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length >= 1 && trimmed.length <= 64 && !CONTROL_CHARS.test(value);
+}
+
+export function isObjectiveText(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length >= 1 && trimmed.length <= 32 && !CONTROL_CHARS.test(value);
+}
+
 const configId = z.string().refine(isConfigId);
 const resourceId = z.string().refine(isResourceId);
 const langKey = z.string().refine(isLangKey);
 const familyId = z.string().refine(isFamilyId);
+const tagText = z.string().refine(isTagText);
+const objectiveText = z.string().refine(isObjectiveText);
+const finiteNumber = z.number().finite();
+const coord3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
+const safeInt = z.number().refine((value) => Number.isSafeInteger(value));
 const positiveInt = z.number().refine((value) => Number.isSafeInteger(value) && value >= 1);
 
 export const shapes = ["circle", "square", "diamond"] as const;
@@ -55,6 +72,11 @@ const conditionV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("reach_height"), y: finiteNumber, direction: z.enum(["above", "below"]), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("reach_area"), dimensionId: resourceId, min: coord3, max: coord3, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("has_tag"), tag: tagText, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("scoreboard"), objective: objectiveText, min: safeInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("script_event"), eventId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("checkmark"), textKey: langKey.optional() }).strict(),
 ]).superRefine((value, ctx) => {
   if (value.type === "kill") {
@@ -66,6 +88,16 @@ const conditionV2 = z.discriminatedUnion("type", [
         path: [hasEntity ? "family" : "entityId"],
         message: hasEntity ? "击杀条件不能同时填写实体 ID 和家族" : "击杀条件必须填写实体 ID 或家族之一",
       });
+    }
+  } else if (value.type === "reach_area") {
+    for (let axis = 0; axis < 3; axis++) {
+      if (value.min[axis] > value.max[axis]) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["max", axis],
+          message: "区域坐标要求每个轴都满足 min ≤ max",
+        });
+      }
     }
   }
 });

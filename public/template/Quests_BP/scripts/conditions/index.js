@@ -60,6 +60,20 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
   }
 }
 
+export function completeCondition(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
+  let changed = false;
+  const completed = transact(scope, campaign, quest, (record, save) => {
+    const current = conditionState(record, condition.id);
+    if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
+    markCondition(record, quest, condition, condition.count ?? 1);
+    changed = true;
+    save();
+    return record.complete;
+  }, snapshot);
+  if (completed && player) autoClaim(player, campaign, scope, quest, snapshot);
+  return changed;
+}
+
 export function creditEvent(player, campaign, scope, type, target, snapshot) {
   const key = `${type}:${target}`;
   const candidates = campaign.events?.get(key) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);

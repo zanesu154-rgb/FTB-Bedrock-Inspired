@@ -12,6 +12,11 @@ const fallbackSymbols = {
   "minecraft:ender_pearl": "◉",
   "minecraft:netherrack": "◈",
   "minecraft:grass_block": "♧",
+  "minecraft:elytra": "▲",
+  "minecraft:compass": "⌖",
+  "minecraft:command_block": "⌘",
+  "minecraft:name_tag": "⚑",
+  "minecraft:oak_sign": "▤",
   [BTB_CHECK]: "✓",
   "minecraft:experience_bottle": "✦",
 } as const;

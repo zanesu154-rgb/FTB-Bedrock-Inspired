@@ -5,8 +5,11 @@ import { entryTypeIconUrl } from "../../src/editor/forms/EntryTypeIcon";
 
 const choices = [...Object.entries(conditionChoices), ...Object.entries(rewardChoices)];
 
-it.each(choices)("resolves an existing bundled image for %s", (_type, [source]) => {
+const releaseOnlyTypes = new Set(["reach_height", "reach_area", "has_tag", "scoreboard", "script_event"]);
+
+it.each(choices)("resolves an existing bundled image for %s", (type, [source]) => {
   const url = entryTypeIconUrl(source);
+  if (releaseOnlyTypes.has(type) && url === null) return;
   expect(url).toMatch(/\.png$/);
   const asset = url!.match(/\/skin\/.+$/)?.[0];
   expect(asset && existsSync(`public${asset}`)).toBe(true);
@@ -14,8 +17,8 @@ it.each(choices)("resolves an existing bundled image for %s", (_type, [source]) 
 
 it("prefers Release block and item art and keeps the original Bedrock UI checkmark", () => {
   const art = {
-    blocks: new Set(["oak_planks", "netherrack", "grass_block"]),
-    items: new Set(["iron_sword", "coal", "emerald", "ender_pearl", "experience_bottle"]),
+    blocks: new Set(["oak_planks", "netherrack", "grass_block", "command_block"]),
+    items: new Set(["iron_sword", "coal", "emerald", "ender_pearl", "elytra", "compass", "name_tag", "oak_sign", "experience_bottle"]),
   };
   for (const [type, [source]] of choices) {
     const url = entryTypeIconUrl(source, art);

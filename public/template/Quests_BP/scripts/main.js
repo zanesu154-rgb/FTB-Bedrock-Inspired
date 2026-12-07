@@ -3,6 +3,7 @@ import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
 import { creditEvent, creditKill, inspect } from "./conditions/index.js";
+import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
@@ -159,10 +160,28 @@ world.afterEvents.itemStopUse?.subscribe(({ source }) => {
   chargingUse.delete(source.id);
   pendingInstantUse.delete(source.id);
 });
+const SIGNAL_ID_PATTERN = /^[a-z0-9_]+:[a-z0-9_./]+$/;
+system.afterEvents?.scriptEventReceive?.subscribe(({ id, message, sourceEntity }) => {
+  if (id !== "tzgq:signal") return;
+  if (!sourceEntity?.isValid || sourceEntity.typeId !== "minecraft:player") return;
+  const eventId = typeof message === "string" ? message.trim() : "";
+  if (!eventId || eventId.length > 128 || !SIGNAL_ID_PATTERN.test(eventId)) return;
+  forPlayer(sourceEntity, (campaign, scope) => creditEvent(sourceEntity, campaign, scope, "script_event", eventId));
+});
+
+function broadcastPresence() {
+  try {
+    system.sendScriptEvent?.("tzgq:present", JSON.stringify({ build: buildId, schemaVersion: 2 }));
+  } catch (error) {
+    report(error);
+  }
+}
+
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
   chargingUse.delete(playerId);
   recentStop.delete(playerId);
   pendingInstantUse.delete(playerId);
+  if (typeof clearPollState === "function") clearPollState(playerId);
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true)));
@@ -180,6 +199,7 @@ export function giveStarterBook(player) {
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   if (!initialSpawn) return;
+  broadcastPresence();
   try {
     giveStarterBook(player);
   } catch (error) {
@@ -188,4 +208,6 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
 });
 
+system.run?.(() => broadcastPresence());
+if (typeof startPolling === "function") startPolling();
 trackQuestBooks();

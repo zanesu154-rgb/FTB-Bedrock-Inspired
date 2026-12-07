@@ -85,6 +85,20 @@ function canonCondition(condition: Condition): unknown {
   } else if (condition.type === "reach_biome") {
     base.biomeId = condition.biomeId;
     if (condition.dimensionId) base.dimensionId = condition.dimensionId;
+  } else if (condition.type === "reach_height") {
+    base.y = condition.y;
+    base.direction = condition.direction;
+  } else if (condition.type === "reach_area") {
+    base.dimensionId = condition.dimensionId;
+    base.min = [...condition.min];
+    base.max = [...condition.max];
+  } else if (condition.type === "has_tag") {
+    base.tag = condition.tag;
+  } else if (condition.type === "scoreboard") {
+    base.objective = condition.objective;
+    base.min = condition.min;
+  } else if (condition.type === "script_event") {
+    base.eventId = condition.eventId;
   }
   if (condition.textKey) base.textKey = condition.textKey;
   return base;

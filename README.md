@@ -62,6 +62,10 @@ npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/
 
 覆盖率测试会列出缺少官方双语名称的已知文件 ID。Pages 构建会用本次下载的 Release 索引重新验证。
 
+## 外部附加包接入
+
+需要在其他基岩版附加包中联动 BTB 任务进度或共存任务系统，请参见 [外部附加包接入指南](docs/integration.md)。
+
 ## 许可证
 
 本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、Unifont 字体等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。

@@ -5,6 +5,7 @@
   "Quests_BP/manifest.json",
   "Quests_BP/recipes/quest_book.json",
   "Quests_BP/scripts/conditions/index.js",
+  "Quests_BP/scripts/conditions/poll.js",
   "Quests_BP/scripts/config/index.js",
   "Quests_BP/scripts/config/quests_config.js",
   "Quests_BP/scripts/generated/build.js",

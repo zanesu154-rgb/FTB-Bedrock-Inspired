@@ -21,6 +21,11 @@ export const conditionChoices = {
   use_item: ["minecraft:ender_pearl", "使用物品", "记录玩家使用指定物品的次数。"],
   reach_dimension: ["minecraft:netherrack", "到达维度", "检测玩家是否进入目标维度。"],
   reach_biome: ["minecraft:grass_block", "到达群系", "检测玩家是否进入目标群系。"],
+  reach_height: ["minecraft:elytra", "到达高度", "检测玩家是否到达指定高度。"],
+  reach_area: ["minecraft:compass", "到达区域", "检测玩家是否进入指定维度中的坐标区域。"],
+  has_tag: ["minecraft:name_tag", "拥有标签", "检测玩家是否拥有指定标签。"],
+  scoreboard: ["minecraft:oak_sign", "计分板分数", "检测玩家在指定计分板目标上的分数是否达标。"],
+  script_event: ["minecraft:command_block", "外部信号", "接收外部附加包或命令以玩家身份发送的信号。"],
   checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
 const COMMON_FAMILIES = [
@@ -91,7 +96,27 @@ function conditionTargetKey(entry: Condition): string {
   if ("entityId" in entry) return `${entry.type}:${entry.entityId}`;
   if ("biomeId" in entry) return `${entry.type}:${entry.biomeId}`;
   if (entry.type === "reach_dimension") return `${entry.type}:${entry.dimensionId}`;
+  if (entry.type === "reach_height") return `${entry.type}:${entry.direction}:${entry.y}`;
+  if (entry.type === "reach_area") return `${entry.type}:${entry.dimensionId}:${entry.min.join(",")}:${entry.max.join(",")}`;
+  if (entry.type === "has_tag") return `${entry.type}:${entry.tag}`;
+  if (entry.type === "scoreboard") return `${entry.type}:${entry.objective}:${entry.min}`;
+  if (entry.type === "script_event") return `${entry.type}:${entry.eventId}`;
   return entry.type;
+}
+
+function CopySnippet({ label, code }: { label: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  return <div className="field">
+    <span>{uiText(label)}</span>
+    <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+      <code style={{ flex: 1, fontSize: "12px", overflowX: "auto", padding: "3px 6px", background: "rgba(0,0,0,0.2)", borderRadius: "4px" }}>{code}</code>
+      <button type="button" className="ghost" onClick={() => {
+        navigator.clipboard?.writeText(code).catch(() => {});
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1200);
+      }}>{uiText(copied ? "已复制" : "复制")}</button>
+    </div>
+  </div>;
 }
 
 function conditionResourceField(entry: Condition): string {
@@ -156,6 +181,58 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
         {target && <ResourceField advanced={advanced} target={target}
           field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count) => replace(withResource(entry, id, count))} />}
+        {entry.type === "reach_height" && <>
+          <Field field={`conditions.${index}.y`} label={uiText("目标高度 Y")} value={String(entry.y)}
+            onCommit={value => replace({ ...entry, y: Number(value) })} />
+          <label className="field">{uiText("方向")}
+            <select value={entry.direction} onChange={event => replace({ ...entry, direction: event.target.value as "above" | "below" })}>
+              <option value="above">{uiText("高于或等于 (≥)")}</option>
+              <option value="below">{uiText("低于或等于 (≤)")}</option>
+            </select>
+          </label>
+        </>}
+        {entry.type === "reach_area" && <>
+          <div className="field">
+            <span>{uiText("最小坐标 (min)")}</span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+              {(["X", "Y", "Z"] as const).map((axis, i) => (
+                <Field key={axis} field={`conditions.${index}.min`} label={axis} value={String(entry.min[i])} placeholder={String([0, 60, 0][i])}
+                  onCommit={value => {
+                    const next: [number, number, number] = [...entry.min];
+                    next[i] = Number(value);
+                    replace({ ...entry, min: next });
+                  }} />
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>{uiText("最大坐标 (max)")}</span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+              {(["X", "Y", "Z"] as const).map((axis, i) => (
+                <Field key={axis} field={`conditions.${index}.max`} label={axis} value={String(entry.max[i])} placeholder={String([10, 80, 10][i])}
+                  onCommit={value => {
+                    const next: [number, number, number] = [...entry.max];
+                    next[i] = Number(value);
+                    replace({ ...entry, max: next });
+                  }} />
+              ))}
+            </div>
+          </div>
+        </>}
+        {entry.type === "has_tag" && <Field field={`conditions.${index}.tag`} label={uiText("标签")} value={entry.tag}
+          onCommit={value => replace({ ...entry, tag: value })} />}
+        {entry.type === "scoreboard" && <>
+          <Field field={`conditions.${index}.objective`} label={uiText("计分板目标")} value={entry.objective}
+            onCommit={value => replace({ ...entry, objective: value })} />
+          <Field field={`conditions.${index}.min`} label={uiText("最低分数")} value={String(entry.min)}
+            onCommit={value => replace({ ...entry, min: Number(value) })} />
+        </>}
+        {entry.type === "script_event" && <>
+          <Field field={`conditions.${index}.eventId`} label={uiText("事件 ID")} value={entry.eventId}
+            onCommit={value => replace({ ...entry, eventId: value.trim() })} />
+          <CopySnippet label="示例命令" code={`/execute as <玩家> run scriptevent tzgq:signal ${entry.eventId}`} />
+          <CopySnippet label="示例脚本" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
+        </>}
         {targetChanged && <Caption text="沿用原条件 ID 会保留原进度。" />}
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
@@ -209,6 +286,11 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "use_item") return { id, type, itemId: "minecraft:ender_pearl", count: 1 };
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
+  if (type === "reach_height") return { id, type, y: 200, direction: "above" };
+  if (type === "reach_area") return { id, type, dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] };
+  if (type === "has_tag") return { id, type, tag: "quest_tag" };
+  if (type === "scoreboard") return { id, type, objective: "kills", min: 1 };
+  if (type === "script_event") return { id, type, eventId: "custom:signal" };
   return { id, type: "checkmark" };
 }
 

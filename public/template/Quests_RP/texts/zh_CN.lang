@@ -86,4 +86,9 @@ tzgq.ui.place_block=放置 %2 个 %1
 tzgq.ui.interact_entity=与 %1 交互 %2 次
 tzgq.ui.use_item=使用 %1 %2 次
 tzgq.ui.kill_family=击杀 %2 个 %1 家族的实体
-
+tzgq.ui.reach_height_above=到达 Y ≥ %1
+tzgq.ui.reach_height_below=到达 Y ≤ %1
+tzgq.ui.reach_area=到达 %1 的 (%2) 至 (%3)
+tzgq.ui.has_tag=拥有标签 %1
+tzgq.ui.scoreboard=%1 分数达到 %2
+tzgq.ui.script_event=接收信号 %1
