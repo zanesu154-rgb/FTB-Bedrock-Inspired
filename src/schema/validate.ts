@@ -12,7 +12,7 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { isConfigId, isFamilyId, isLangKey, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
+import { isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
 export type Issue = {
@@ -259,16 +259,63 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           push({ severity: "error", code: "id.syntax", message: `条件文案键非法`, loc: at("textKey") });
         }
       }
+      const validateLeafReward = (leaf: Record<string, unknown>, baseField: string, label: string) => {
+        const atLeaf = (field: string) => ({ ...qloc, field: `${baseField}.${field}` });
+        const type = leaf.type;
+        if (type === "item") {
+          if (typeof leaf.itemId !== "string" || !isResourceId(leaf.itemId)) {
+            push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${String(leaf.itemId ?? "")}`, loc: atLeaf("itemId") });
+          }
+          if (!isPositiveInt(leaf.count)) push({ severity: "error", code: "count.invalid", message: `奖励 ${label} 的数量必须是有限正整数`, loc: atLeaf("count") });
+        } else if (type === "xp") {
+          if (leaf.unit !== "points" && leaf.unit !== "levels") {
+            push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: atLeaf("unit") });
+          }
+          if (!isPositiveInt(leaf.amount)) push({ severity: "error", code: "count.invalid", message: `奖励 ${label} 的数量必须是有限正整数`, loc: atLeaf("amount") });
+        } else if (type === "command") {
+          if (typeof leaf.command !== "string" || !isCommandText(leaf.command)) {
+            push({ severity: "error", code: "reward.command", message: `命令奖励不能为空、不能含控制字符且不超过 512 字符`, loc: atLeaf("command") });
+          }
+          if (typeof leaf.textKey !== "string" || !isLangKey(leaf.textKey)) {
+            push({ severity: "error", code: "id.syntax", message: `命令奖励必须填写合法的显示文字键`, loc: atLeaf("textKey") });
+          }
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(leaf.icon, ctx.skin, atLeaf("icon"), push);
+          push({ severity: "warning", code: "reward.command", message: `任务 ${quest.id} 包含命令奖励，将以领取玩家身份执行，请确认命令安全`, loc: atLeaf("command") });
+        } else if (type === "loot_table") {
+          if (typeof leaf.table !== "string" || !isLootTablePath(leaf.table)) {
+            push({ severity: "error", code: "id.syntax", message: `战利品表路径非法：${String(leaf.table ?? "")}`, loc: atLeaf("table") });
+          }
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(leaf.icon, ctx.skin, atLeaf("icon"), push);
+        } else {
+          push({ severity: "error", code: "type.unknown", message: `不允许的子奖励类型：${String(type)}`, loc: { ...qloc, field: baseField } });
+        }
+      };
       for (const [index, reward] of quest.rewards.entries()) {
-        const at = (field: string) => ({ ...qloc, field: `rewards.${index}.${field}` });
-        if (reward.type !== "item" && reward.type !== "xp") {
+        const base = `rewards.${index}`;
+        const at = (field: string) => ({ ...qloc, field: `${base}.${field}` });
+        if (reward.type === "random") {
+          if (!Array.isArray(reward.pool) || reward.pool.length < 1 || reward.pool.length > 8) {
+            push({ severity: "error", code: "reward.pool", message: `随机奖励池必须包含 1～8 项`, loc: at("pool") });
+          } else {
+            let totalWeight = 0;
+            reward.pool.forEach((entry, j) => {
+              if (!isPositiveInt(entry.weight)) {
+                push({ severity: "error", code: "count.invalid", message: `随机池第 ${j + 1} 项权重必须是有限正整数`, loc: at(`pool.${j}.weight`) });
+              } else {
+                totalWeight += entry.weight;
+                if (!Number.isSafeInteger(totalWeight)) {
+                  push({ severity: "error", code: "count.invalid", message: `随机池权重总和超出安全整数范围`, loc: at("pool") });
+                }
+              }
+              validateLeafReward(entry.reward as unknown as Record<string, unknown>, `${base}.pool.${j}.reward`, `${reward.id}[${j}]`);
+            });
+          }
+          if (reward.icon) considerIcon(reward.icon, ctx.skin, at("icon"), push);
+        } else if (reward.type === "item" || reward.type === "xp" || reward.type === "command" || reward.type === "loot_table") {
+          validateLeafReward(reward as unknown as Record<string, unknown>, base, reward.id);
+        } else {
           push({ severity: "error", code: "type.unknown", message: `未知奖励类型：${(reward as { type: string }).type}`, loc: qloc });
         }
-        if (reward.type === "xp" && reward.unit !== "points" && reward.unit !== "levels") {
-          push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: at("unit") });
-        }
-        const amount = reward.type === "item" ? reward.count : reward.amount;
-        if (!isPositiveInt(amount)) push({ severity: "error", code: "count.invalid", message: `奖励 ${reward.id} 的数量必须是有限正整数`, loc: at(reward.type === "item" ? "count" : "amount") });
       }
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: `任务 ${quest.id} 的坐标必须是整数`, loc: { ...qloc, field: Number.isInteger(quest.x) ? "y" : "x" } });
@@ -430,7 +477,12 @@ function referencedKeys(config: QuestConfig): string[] {
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
       for (const condition of quest.conditions) if (condition.textKey && !isConditionTextKey(condition.textKey)) keys.push(condition.textKey);
-      for (const reward of quest.rewards) if (reward.textKey) keys.push(reward.textKey);
+      for (const reward of quest.rewards) {
+        if (reward.textKey) keys.push(reward.textKey);
+        if (reward.type === "random") {
+          for (const entry of reward.pool) if (entry.reward.textKey) keys.push(entry.reward.textKey);
+        }
+      }
     }
   }
   return [...new Set(keys)];

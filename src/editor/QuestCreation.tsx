@@ -11,8 +11,9 @@ export function QuestCreation({ initial, onCommit, onClose }: {
   const target = entryTarget(initial);
   if (target) return <ResourcePicker target={target} onClose={onClose}
     onCommit={(id, count) => onCommit(withResource(initial, id, count))} />;
-  return <Modal title={uiText(conditionChoices.checkmark[1])} onClose={onClose}
+  const [, title, help] = conditionChoices[initial.type];
+  return <Modal title={uiText(title)} onClose={onClose}
     onSubmit={() => { onCommit(initial); onClose(); }} footer={<button className="primary">{uiText("确认")}</button>}>
-    <p>{uiText(conditionChoices.checkmark[2])}</p>
+    <p>{uiText(help)}</p>
   </Modal>;
 }

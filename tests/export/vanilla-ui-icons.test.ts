@@ -22,7 +22,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   });
 
   // None of the vanilla textures/ui icons should be copied into Quests_RP.
-  for (const name of ["timer", "refresh", "refresh_hover", "creator_icon", "time", "trade_icon"]) {
+  for (const name of ["timer", "refresh", "refresh_hover", "creator_icon", "time", "trade_icon", "random_dice"]) {
     expect([...files.keys()].some(path => path.endsWith(`/${name}.png`))).toBe(false);
   }
   // Edited question_icon is packed into Quests_RP/textures/tzgq/question_icon.png.

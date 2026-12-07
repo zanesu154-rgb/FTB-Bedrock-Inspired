@@ -1,0 +1,434 @@
+import { describe, expect, it, vi } from "vitest";
+import { questConfigSchema } from "../../src/schema/quest";
+import { validate } from "../../src/schema/validate";
+import { canonicalize } from "../../src/export/configJs";
+import { detailLanguage, questDetailUi } from "../../src/export/detailUi";
+import { prototypeSkin } from "../../src/skin/vanilla-icons";
+import { loadRuntime } from "./chest-harness";
+
+function makeConfig(rewards: unknown[]) {
+  return {
+    schemaVersion: 2,
+    campaigns: [{
+      id: "main",
+      titleKey: "tzgq.campaign.main.title",
+      progressMode: "solo",
+      chapters: [{
+        id: "ch1",
+        titleKey: "tzgq.campaign.main.ch1",
+        icon: "book",
+        order: 1,
+        pages: [{ id: "p1", width: 158, height: 120 }],
+      }],
+      quests: [{
+        id: "q1",
+        chapterId: "ch1",
+        pageId: "p1",
+        x: 40,
+        y: 40,
+        titleKey: "tzgq.campaign.main.q1",
+        descriptionKey: "tzgq.campaign.main.q1_desc",
+        icon: "book",
+        deps: [],
+        conditions: [{ id: "c1", type: "checkmark" }],
+        rewards,
+      }],
+    }],
+  };
+}
+
+describe("rewards-v2 schema, validation, normalization, and detail UI", () => {
+  it("accepts command, loot_table (3 path forms), and random rewards, and normalizes on export", () => {
+    const raw = makeConfig([
+      { id: "r1", type: "command", command: "  /effect @s speed 30 1  ", textKey: "tzgq.campaign.main.r1" },
+      { id: "r2", type: "loot_table", table: "loot_tables/chests/simple_dungeon.json" },
+      { id: "r3", type: "loot_table", table: "chests/desert_pyramid" },
+      { id: "r4", type: "loot_table", table: "chests/abandoned_mineshaft.json" },
+      {
+        id: "r5",
+        type: "random",
+        pool: [
+          { reward: { type: "item", itemId: "minecraft:diamond", count: 2 }, weight: 1 },
+          { reward: { type: "loot_table", table: "loot_tables/chests/simple_dungeon" }, weight: 3 },
+        ],
+      },
+    ]);
+    const parsed = questConfigSchema.parse(raw);
+    const canon = canonicalize(parsed) as any;
+    const exported = canon.campaigns[0].quests[0].rewards;
+    expect(exported[0].command).toBe("effect @s speed 30 1");
+    expect(exported[1].table).toBe("chests/simple_dungeon");
+    expect(exported[2].table).toBe("chests/desert_pyramid");
+    expect(exported[3].table).toBe("chests/abandoned_mineshaft");
+    expect(exported[4].pool[1].reward.table).toBe("chests/simple_dungeon");
+  });
+
+  it("rejects invalid command, loot_table, and random rewards (missing textKey, >512 chars, bad path, >8 pool, nested random)", () => {
+    // Missing textKey on command
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "command", command: "say hi" },
+    ])).success).toBe(false);
+    // Empty command
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "command", command: "  /  ", textKey: "tzgq.campaign.main.r1" },
+    ])).success).toBe(false);
+    // >512 chars
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "command", command: "a".repeat(513), textKey: "tzgq.campaign.main.r1" },
+    ])).success).toBe(false);
+    // Control char
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "command", command: "say\nhi", textKey: "tzgq.campaign.main.r1" },
+    ])).success).toBe(false);
+    // Invalid loot_table path
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "loot_table", table: "../escape" },
+    ])).success).toBe(false);
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "loot_table", table: 'chests/"bad"' },
+    ])).success).toBe(false);
+    // Empty or >8 pool
+    expect(questConfigSchema.safeParse(makeConfig([
+      { id: "r1", type: "random", pool: [] },
+    ])).success).toBe(false);
+    expect(questConfigSchema.safeParse(makeConfig([
+      {
+        id: "r1", type: "random",
+        pool: Array.from({ length: 9 }, () => ({ reward: { type: "xp", amount: 1, unit: "points" }, weight: 1 })),
+      },
+    ])).success).toBe(false);
+    // Nested random rejected
+    expect(questConfigSchema.safeParse(makeConfig([
+      {
+        id: "r1", type: "random",
+        pool: [{ reward: { type: "random", pool: [] }, weight: 1 }],
+      },
+    ])).success).toBe(false);
+
+    // validate() emits warning for command reward
+    const parsed = questConfigSchema.parse(makeConfig([
+      { id: "r1", type: "command", command: "effect @s speed 30 1", textKey: "tzgq.campaign.main.r1" },
+    ]));
+    const issues = validate(parsed, {
+      lang: {
+        en_US: {
+          "tzgq.campaign.main.title": "M", "tzgq.campaign.main.ch1": "C",
+          "tzgq.campaign.main.q1": "Q", "tzgq.campaign.main.q1_desc": "D",
+          "tzgq.campaign.main.r1": "Speed boost",
+        },
+        zh_CN: {
+          "tzgq.campaign.main.title": "M", "tzgq.campaign.main.ch1": "C",
+          "tzgq.campaign.main.q1": "Q", "tzgq.campaign.main.q1_desc": "D",
+          "tzgq.campaign.main.r1": "速度加成",
+        },
+      },
+      skin: prototypeSkin(),
+    });
+    expect(issues.some(i => i.severity === "warning" && i.code === "reward.command")).toBe(true);
+  });
+
+  it("renders random '?' badge, hides count on command/loot_table, and formats pool detailLanguage keys", () => {
+    const parsed = questConfigSchema.parse(makeConfig([
+      { id: "r0", type: "command", command: "effect @s speed 30 1", textKey: "tzgq.campaign.main.r0" },
+      { id: "r1", type: "loot_table", table: "loot_tables/chests/simple_dungeon.json" },
+      {
+        id: "r2", type: "random",
+        pool: [
+          { reward: { type: "item", itemId: "minecraft:diamond", count: 3 }, weight: 1 },
+          { reward: { type: "xp", amount: 5, unit: "levels" }, weight: 2 },
+        ],
+      },
+    ]));
+    const quest = parsed.campaigns[0].quests[0];
+    const lang = detailLanguage([{ id: quest.id, quest }], {
+      en_US: {
+        "tzgq.campaign.main.r0": "Speed Boost",
+        "tzgq.ui.loot_table": "Loot table: %1",
+        "tzgq.ui.random_reward": "Random reward (1 of %1)",
+        "tzgq.ui.item": "Reward %2 x %1",
+        "tzgq.ui.levels": "Reward %2 XP levels",
+      },
+      zh_CN: {
+        "tzgq.campaign.main.r0": "速度加成",
+        "tzgq.ui.loot_table": "战利品表：%1",
+        "tzgq.ui.random_reward": "随机奖励（%1 选 1）",
+        "tzgq.ui.item": "奖励 %2 个 %1",
+        "tzgq.ui.levels": "奖励 %2 级经验",
+      },
+    });
+    expect(lang.zh_CN["tzgq.detail.q1.reward.0"]).toBe("速度加成");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.1"]).toBe("战利品表：chests/simple_dungeon");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.2"]).toBe("随机奖励（2 选 1）");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.2.pool.0"]).toContain("3");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.2.pool.1"]).toBe("奖励 5 级经验");
+
+    const ui = questDetailUi(quest, quest.id, 10, lang);
+    const body = ui.controls!.find(c => "body" in c)!.body;
+    const controls = new Map<string, any>();
+    for (const entry of body.controls!) for (const [k, v] of Object.entries(entry)) controls.set(k, v);
+    expect(controls.has("reward_count_0")).toBe(false);
+    expect(controls.has("reward_count_1")).toBe(false);
+    expect(controls.get("reward_count_2")?.text).toBe("?");
+    expect(controls.get("reward_icon_0")?.texture).toBe("textures/blocks/command_block_front_mipmap");
+    expect(controls.get("reward_icon_1")?.texture).toBe("textures/blocks/chest_front");
+    expect(controls.get("reward_icon_2")?.texture).toBe("textures/ui/random_dice");
+  });
+});
+
+class MockItemStack {
+  maxAmount = 64;
+  constructor(public typeId: string, public amount = 1) {}
+  clone() { return new MockItemStack(this.typeId, this.amount); }
+  isStackableWith(other: MockItemStack) { return this.typeId === other.typeId; }
+}
+
+function createRewardRuntimeHarness(questSpec: {
+  id?: string;
+  autoClaim?: boolean;
+  repeatable?: { cooldownSec: number };
+  rewards: Record<string, unknown>[];
+}, opts: { containerSize?: number; prefillSlots?: number } = {}) {
+  const playerProps = new Map<string, string>();
+  const worldProps = new Map<string, string>();
+  const world = {
+    getDynamicProperty: vi.fn((k: string) => worldProps.get(k)),
+    setDynamicProperty: vi.fn((k: string, v?: string) => { if (v === undefined) worldProps.delete(k); else worldProps.set(k, v); }),
+  };
+
+  const size = opts.containerSize ?? 4;
+  const slots: (MockItemStack | undefined)[] = Array.from({ length: size }, (_, i) =>
+    i < (opts.prefillSlots ?? 0) ? new MockItemStack("minecraft:stone", 64) : undefined);
+  const container = {
+    size,
+    getItem: (i: number) => slots[i],
+    setItem: (i: number, item?: MockItemStack) => { slots[i] = item; },
+  };
+  const spawned: Array<{ item: MockItemStack; pos: { x: number; y: number; z: number } }> = [];
+  const commands: string[] = [];
+  const messages: unknown[] = [];
+  const player = {
+    id: "p1",
+    isValid: true,
+    typeId: "minecraft:player",
+    location: { x: 10, y: 64, z: -5 },
+    dimension: {
+      spawnItem: vi.fn((item: MockItemStack, pos: { x: number; y: number; z: number }) => { spawned.push({ item, pos }); }),
+    },
+    getComponent: (id: string) => id === "minecraft:inventory" ? { container } : undefined,
+    addExperience: vi.fn(),
+    addLevels: vi.fn(),
+    runCommand: vi.fn((cmd: string) => { commands.push(cmd); }),
+    sendMessage: vi.fn((msg: unknown) => { messages.push(msg); }),
+    getDynamicProperty: vi.fn((k: string) => playerProps.get(k)),
+    setDynamicProperty: vi.fn((k: string, v?: string) => { if (v === undefined) playerProps.delete(k); else playerProps.set(k, v); }),
+  };
+
+  const quest = {
+    id: questSpec.id ?? "q1",
+    deps: [],
+    conditions: [{ id: "c1", type: "checkmark" }],
+    rewards: questSpec.rewards,
+    autoClaim: questSpec.autoClaim,
+    repeatable: questSpec.repeatable,
+  };
+  const campaign = {
+    id: "main",
+    progressMode: "solo",
+    quests: [quest],
+    questsById: new Map([[quest.id, quest]]),
+    chapters: [],
+  };
+  const scope = { owner: player, id: player.id, parts: ["solo", campaign.id] };
+
+  const store = loadRuntime<{
+    createProgressSnapshot: (...args: unknown[]) => any;
+    transact: (...args: unknown[]) => any;
+    recordFor: (...args: unknown[]) => any;
+    rollRepeatable: (...args: unknown[]) => any;
+    stateFor: (...args: unknown[]) => string;
+  }>("progress/store.js", ["createProgressSnapshot", "transact", "recordFor", "rollRepeatable", "stateFor"], { world });
+
+  const rewardsMod = loadRuntime<{
+    claim: (...args: unknown[]) => string;
+    autoClaim: (...args: unknown[]) => number;
+  }>("rewards/index.js", ["claim", "autoClaim"], {
+    ItemStack: MockItemStack,
+    inventory: () => container,
+    transact: store.transact,
+  });
+
+  // Mark quest complete by default.
+  const snapshot = store.createProgressSnapshot(scope, campaign);
+  store.transact(scope, campaign, quest, (record: any, save: () => void) => {
+    record.complete = true;
+    save();
+  }, snapshot);
+
+  return {
+    player, quest, campaign, scope, store, rewardsMod, snapshot,
+    slots, spawned, commands, messages,
+    record: () => store.recordFor(scope, quest),
+  };
+}
+
+describe("rewards-v2 runtime", () => {
+  it("drops overflowing item stacks at player feet (y+0.5) with notification and never returns 'full'", () => {
+    // 4-slot inventory with 3 slots filled -> 1 empty slot; reward is 192 dirt (3 stacks of 64).
+    const h = createRewardRuntimeHarness({
+      rewards: [{ id: "r1", type: "item", itemId: "minecraft:dirt", count: 192 }],
+    }, { containerSize: 4, prefillSlots: 3 });
+
+    const res = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
+    expect(res).toBe("success");
+    expect(h.slots[3]?.typeId).toBe("minecraft:dirt");
+    expect(h.slots[3]?.amount).toBe(64);
+    expect(h.spawned).toHaveLength(2);
+    expect(h.spawned[0].item.amount).toBe(64);
+    expect(h.spawned[1].item.amount).toBe(64);
+    expect(h.spawned[0].pos).toEqual({ x: 10, y: 64.5, z: -5 });
+    expect(h.messages).toContainEqual({ translate: "tzgq.ui.overflow_dropped", with: ["128"] });
+    expect(h.record().rewards.r1.state).toBe("claimed");
+  });
+
+  it("does not retry pending item or random rewards and renders |pending| without a claim button in detailSlots", () => {
+    const h = createRewardRuntimeHarness({
+      rewards: [
+        { id: "r_item", type: "item", itemId: "minecraft:diamond", count: 2 },
+        {
+          id: "r_rand",
+          type: "random",
+          pool: [
+            { reward: { type: "xp", amount: 10, unit: "points" }, weight: 1 },
+            { reward: { type: "xp", amount: 2, unit: "levels" }, weight: 1 },
+          ],
+        },
+      ],
+    }, { containerSize: 2, prefillSlots: 0 });
+    const detailMod = loadRuntime<{
+      detailSlots: (...args: unknown[]) => Array<{ text?: string; action?: unknown } | undefined>;
+    }>("ui/chestDetail.js", ["detailSlots"], {});
+
+    // Pre-existing pending item reward (e.g. previous grant threw mid-flight).
+    h.store.transact(h.scope, h.campaign, h.quest, (rec: any, save: () => void) => {
+      rec.rewards.r_item = { state: "pending", player: "p1", at: Date.now() - 5000 };
+      save();
+    }, h.snapshot);
+
+    // Random reward whose first grant throws leaves { state: "pending", pick: 1 }.
+    const rand = vi.spyOn(Math, "random").mockReturnValue(0.75);
+    h.player.addLevels.mockImplementationOnce(() => { throw new Error("transient xp error"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const firstRand = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot);
+    warn.mockRestore();
+    rand.mockRestore();
+    expect(firstRand).toBe("pending");
+    expect(h.record().rewards.r_rand).toMatchObject({ state: "pending", pick: 1 });
+    expect(h.player.addLevels).toHaveBeenCalledTimes(1);
+
+    // Re-claiming pending item or pending random returns "pending" and never calls grant functions again.
+    expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot)).toBe("pending");
+    expect(h.slots[0]).toBeUndefined();
+    expect(h.player.dimension.spawnItem).not.toHaveBeenCalled();
+
+    expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot)).toBe("pending");
+    expect(h.player.addLevels).toHaveBeenCalledTimes(1);
+    expect(h.player.addExperience).not.toHaveBeenCalled();
+    expect(h.player.sendMessage).not.toHaveBeenCalled();
+
+    // Detail slots show |pending| with no claim button for both rewards.
+    const slots = detailMod.detailSlots(h.quest, h.record(), "complete");
+    expect(slots[11]).toEqual({ text: "|pending|" });
+    expect(slots[12]).toEqual({ text: "|pending|" });
+    expect(slots[23]).toBeUndefined();
+    expect(slots[24]).toBeUndefined();
+    expect(h.store.stateFor(h.scope, h.campaign, h.quest, undefined, h.snapshot)).toBe("complete");
+  });
+
+  it("writes claimed BEFORE running command and loot_table (using loot spawn), and does not rollback on command failure", () => {
+    const h = createRewardRuntimeHarness({
+      rewards: [
+        { id: "r_cmd", type: "command", command: "effect @s speed 30 1", textKey: "t.cmd" },
+        { id: "r_loot", type: "loot_table", table: "chests/simple_dungeon" },
+      ],
+    });
+
+    let stateDuringCommand: string | undefined;
+    h.player.runCommand.mockImplementationOnce((cmd: string) => {
+      stateDuringCommand = h.record().rewards.r_cmd?.state;
+      h.commands.push(cmd);
+      throw new Error("simulated command failure");
+    });
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res1 = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
+    warn.mockRestore();
+    expect(res1).toBe("success");
+    expect(stateDuringCommand).toBe("claimed");
+    expect(h.record().rewards.r_cmd.state).toBe("claimed");
+    // Re-claiming does not re-run command.
+    expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot)).toBe("claimed");
+    expect(h.commands).toEqual(["effect @s speed 30 1"]);
+
+    // loot_table uses loot spawn ~ ~ ~ loot "<table>" (NOT /loot give).
+    const res2 = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot);
+    expect(res2).toBe("success");
+    expect(h.commands[1]).toBe('loot spawn ~ ~ ~ loot "chests/simple_dungeon"');
+    expect(h.record().rewards.r_loot.state).toBe("claimed");
+  });
+
+  it("claims random reward with weighted pick, sends reward_got notification, and re-rolls on new repeatable cycle", () => {
+    const h = createRewardRuntimeHarness({
+      repeatable: { cooldownSec: 1 },
+      rewards: [{
+        id: "r_rand",
+        type: "random",
+        pool: [
+          { reward: { type: "xp", amount: 10, unit: "points" }, weight: 1 },
+          { reward: { type: "xp", amount: 2, unit: "levels" }, weight: 1 },
+        ],
+      }],
+    });
+
+    const rand = vi.spyOn(Math, "random").mockReturnValue(0.75);
+    const first = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
+    expect(first).toBe("success");
+    expect(h.player.addLevels).toHaveBeenCalledWith(2);
+    expect(h.player.addExperience).not.toHaveBeenCalled();
+    expect(h.record().rewards.r_rand).toMatchObject({ state: "claimed", pick: 1 });
+    expect(h.messages).toContainEqual({
+      translate: "tzgq.ui.reward_got",
+      with: { rawtext: [{ translate: "tzgq.detail.q1.reward.0.pool.1" }] },
+    });
+
+    // Next repeatable cycle after cooldown resets rewards and allows rolling pick = 0.
+    rand.mockReturnValue(0.0);
+    h.store.rollRepeatable(h.scope, h.campaign, h.quest, h.snapshot, Date.now() + 5000);
+    h.store.transact(h.scope, h.campaign, h.quest, (rec: any, save: () => void) => { rec.complete = true; save(); }, h.snapshot);
+    const nextCycle = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
+    expect(nextCycle).toBe("success");
+    expect(h.record().rewards.r_rand).toMatchObject({ state: "claimed", pick: 0 });
+    expect(h.player.addExperience).toHaveBeenCalledWith(10);
+    rand.mockRestore();
+  });
+
+  it("autoClaim grants command, loot_table, random, and overflowing item rewards together", () => {
+    const h = createRewardRuntimeHarness({
+      autoClaim: true,
+      rewards: [
+        { id: "r1", type: "command", command: "effect @s speed 30 1", textKey: "t.cmd" },
+        { id: "r2", type: "loot_table", table: "chests/simple_dungeon" },
+        { id: "r3", type: "random", pool: [{ reward: { type: "xp", amount: 5, unit: "points" }, weight: 1 }] },
+        { id: "r4", type: "item", itemId: "minecraft:dirt", count: 128 },
+      ],
+    }, { containerSize: 1, prefillSlots: 1 });
+
+    const count = h.rewardsMod.autoClaim(h.player, h.campaign, h.scope, h.quest, h.snapshot);
+    expect(count).toBe(4);
+    expect(h.commands).toEqual([
+      "effect @s speed 30 1",
+      'loot spawn ~ ~ ~ loot "chests/simple_dungeon"',
+    ]);
+    expect(h.player.addExperience).toHaveBeenCalledWith(5);
+    expect(h.spawned).toHaveLength(2);
+  });
+});

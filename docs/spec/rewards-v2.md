@@ -26,7 +26,7 @@
 | `item`（已有） | `itemId: ResourceId`，`count: 正安全整数`，`textKey?: LangKey` | 发放指定物品 |
 | `xp`（已有） | `amount: 正安全整数`，`unit: "points" \| "levels"`，`textKey?: LangKey` | 发放经验点数或等级 |
 | `command`（新增） | `command: string`，`textKey: LangKey`（**必填**），`icon?: string` | 命令正文不适合直接展示给玩家，因此 `textKey` 必填；`icon` 缺省时使用 `minecraft:command_block` |
-| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（基岩版 `/loot` 预期为相对 `loot_tables/` 目录、不带 `.json` 的路径，如 `chests/simple_dungeon`，实现前实测确认）；`icon` 缺省时使用 `minecraft:chest` |
+| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（实测确认基岩版 `/loot` 路径为相对 `loot_tables/` 目录、不带 `.json` 的形式，如 `chests/simple_dungeon`；带前缀或 `.json` 无效）；`icon` 缺省时使用 `minecraft:chest` |
 
 ### 2.2 复合奖励（顶层专属）
 
@@ -46,7 +46,7 @@
 
 `canonReward` 按各分支严格输出上述字段；省略未设置的 `textKey` 与 `icon`。
 - `command`：导出时去掉首尾空白（若以 `/` 开头则规范去掉前导 `/` 以匹配 `player.runCommand` 约定）。
-- `loot_table`：编辑器接受 `"loot_tables/chests/x"`、`"chests/x"`、`"chests/x.json"` 三种输入，导出时统一规范化为游戏需要的形式（去掉可选的 `loot_tables/` 前缀与 `.json` 后缀，例如 `chests/x`；最终形式以基岩版实测确认结果为准）。
+- `loot_table`：实测确认基岩版 `/loot` 路径必须为相对 `loot_tables/` 且不带 `.json` 的形式（如 `chests/simple_dungeon`，带 `loot_tables/` 前缀或 `.json` 后缀均无效）。编辑器接受 `"loot_tables/chests/x"`、`"chests/x"`、`"chests/x.json"` 三种输入，导出时统一规范化为 `"chests/x"`。
 
 ---
 
@@ -166,27 +166,27 @@
 
 ### 6.2 各类型领取事务与幂等语义
 
-1. **`item` / `xp`（已有）**：保持现有 `pending → 发放 → claimed` 事务；背包满时回滚或保留 `pending` 供重试。
+1. **`item` / `xp`（物品溢出掉落）**：
+   - `item` 奖励先尽量放进玩家背包（补满同类堆叠、填入空位）；放不下的剩余部分通过 `player.dimension.spawnItem` 生成在玩家脚下（`y + 0.5`），并发送 `tzgq.ui.overflow_dropped` 提示（`背包已满，%1 个物品已掉落在脚下` / `Inventory full: %1 item(s) dropped at your feet`）。
+   - 因此 `item` 奖励不再返回 `"full"`；`pending` 表示发放过程中出错、结果不明，不自动重试。
+   - `xp` 奖励沿用 `pending → 发放 → claimed`。
 2. **`command` 与 `loot_table`（不可回读型——先写后发，不重试）**：
-   - `player.runCommand(...)` 和 `/loot give @s loot "<table>"` 的执行结果无法可靠回读（无法验证背包增量或外部副作用是否已部分发生）。
-   - **待实测项（背包满时的 `/loot give` 表现）**：实现前需在基岩版实机确认背包全满时 `/loot give @s loot "<table>"` 是将多余物品掉落在玩家脚下还是直接丢失。如果实测会丢失，则在领取 `loot_table` 之前先检查玩家背包空位，空位不足时返回「背包空间不足」（`tzgq.ui.full`），**不发放也不写已领取**；若实测会安全掉落地面，则直接进入先写后发流程。
+   - 实测确认背包满时 `/loot give` 会直接丢失多余物品，因此 `loot_table` 改用 `loot spawn ~ ~ ~ loot "<table>"` 在玩家脚下生成掉落物（有空位时自动拾取，背包满时留在地面不丢失），不使用 `/loot give`。
+   - `player.runCommand(...)` 和 `loot spawn` 的执行结果无法可靠回读。
    - 事务顺序：**先在同一事务内将 `record.rewards[id]` 写入 `{ state: "claimed" }`（并视需要写入 `claimedAt`）并落盘 DP，再执行命令**：
      - `command`：`player.runCommand(reward.command)`
-     - `loot_table`：`player.runCommand(\`loot give @s loot "${reward.table}"\`)`
+     - `loot_table`：`player.runCommand(\`loot spawn ~ ~ ~ loot "${reward.table}"\`)`
    - 若执行抛错或返回失败，**仅记录服务端 `console.warn` 日志，不回滚状态、不自动重试**，从根源上避免任何重复发放风险。
 3. **`random`（先抽签落盘，再按子奖励发放）**：
-   - 在领取事务内，检查 `record.rewards[id]`：
-     - 若尚无记录，按 `pool[i].weight` 加权随机抽出下标 `pick`（`0 <= pick < pool.length`），立即将 `{ state: "pending", player: player.id, at: Date.now(), pick }` 写入 DP。
-     - 若已有 `pending` 记录且带 `pick`（例如上次抽中 `item` 但背包满导致失败，本次重试），**沿用已保存的 `pick`，绝不重新抽签**。
-   - 随后按 `pool[pick].reward` 的类型执行发放：
-     - 若抽中 `item`/`xp`：走现有可回滚发放流程，成功后改为 `{ state: "claimed", pick }`；背包满时保留 `pending` + `pick` 供清理背包后重试。
+   - 在领取事务内，若 `record.rewards[id]` 已存在（`claimed` 或 `pending`），直接返回其状态、不重试；否则按 `pool[i].weight` 加权随机抽出下标 `pick`（`0 <= pick < pool.length`），先写 `pending` 和 `pick`（`{ state: "pending", player: player.id, at: Date.now(), pick }`）并落盘 DP，再发放子奖励：
+     - 若抽中 `item`/`xp`：发放子奖励，成功后写 `{ state: "claimed", pick }`；发放出错时保持 `pending`，不重试。
      - 若抽中 `command`/`loot_table`：先改为 `{ state: "claimed", pick }` 落盘，再执行命令（不重试）。
    - **领取成功反馈**：发放成功后，向领取玩家本人发送一条聊天提示（`tzgq.ui.reward_got`，即「获得：%1」 / `Received: %1`），`%1` 为实际发放子奖励的本地化名称与数量；**组队模式下只提示领取者本人**。
    - **可重复任务**：冷却结束进入下一轮（`rollRepeatable` 清空 `record.rewards`）后，新的一轮会重新抽签。
 4. **`choice`（玩家选定后锁定，不可更改）**：
    - 玩家点击详情页的 `choice` 奖励按钮 → 打开 `choice_dialog` 选项面板（此时不写存档）。
-   - 玩家点击选项 `k`（`0 <= k < options.length`）→ 事务检查若已存在 `claimed` 则拒绝；若已有 `pending` 且 `choice` 已定则沿用已定 `choice`（防竞态）；否则写入 `{ state: "pending", player: player.id, at: Date.now(), choice: k }` 并落盘，**选定后不可再改选其他项**。
-   - 随后按 `options[k]` 执行与 `random` 相同的子奖励发放逻辑（`item`/`xp` 可因背包满重试同一选项；`command`/`loot_table` 先落盘 `claimed` 再执行）。
+   - 玩家点击选项 `k`（`0 <= k < options.length`）→ 事务检查若已存在 `claimed` 或 `pending` 则直接返回其状态、不重试；否则写入 `{ state: "pending", player: player.id, at: Date.now(), choice: k }` 并落盘，**选定后不可再改选其他项**。
+   - 随后按 `options[k]` 执行与 `random` 相同的子奖励发放逻辑（`item`/`xp` 发放成功后写 `claimed`，出错保持 `pending` 不重试；`command`/`loot_table` 先落盘 `claimed` 再执行）。
    - **领取成功反馈**：发放成功后，同样向领取玩家本人发送一条 `tzgq.ui.reward_got` 聊天提示，内容为所选子奖励的名称与数量；**组队模式下只提示领取者本人**。
    - 若玩家点击选项面板的「返回」，关闭面板不写存档，保留未领取状态。
 
@@ -203,7 +203,7 @@
 
 - `command` 由任务包作者编写并打包进 `.mcaddon`，与行为包脚本同属可信作者内容，不开放给普通玩家运行时输入。
 - 编辑器在 `command` 表单显示明确风险提示；校验层禁止空命令、控制字符与超长命令（> 512 字符）。
-- `loot_table` 路径校验禁止引号与路径穿越字符，规范化后拼接进 `loot give @s loot "..."` 保证安全。
+- `loot_table` 路径校验禁止引号与路径穿越字符，规范化后拼接进 `loot spawn ~ ~ ~ loot "..."` 保证安全。
 
 ---
 
@@ -223,17 +223,17 @@
 - [ ] **Zod 与校验**：覆盖 `command`（缺 `textKey`、空命令、超 512 字符、控制字符）、`loot_table`（`loot_tables/chests/x`、`chests/x`、`chests/x.json` 三种合法输入与规范化导出，以及非法字符、`..` 反例）、`random`（空池、>8 项、非正权重、嵌套 `random`/`choice`）、`choice`（<2 项、>4 项、嵌套）的正反例。
 - [ ] **导出与槽位预算**：`loot_table` 默认图标为 `minecraft:chest`，`random` 为 `textures/ui/random_dice` 且右下角显示 `"?"`，`choice` 为 `textures/ui/icon_blackfriday`；`choice` 复用详情已有槽位，`DETAIL_SLOTS` 保持 37；生成的 JSON UI 不含 `" or "`；原版图标 `textures/ui/icon_blackfriday` 和 `textures/ui/random_dice` 不被复制进 `Quests_RP`。
 - [ ] **运行时事务**：
-  - `random` 抽中 `item` 但背包满时保留 `pending + pick`，清理背包重试时沿用同一个 `pick` 不重抽；可重复任务下一轮重置后重新抽；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）。
-  - `choice` 选定后锁定 `choice` 下标不可更改；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）；在 `autoClaim` 与 `claimChapter` 中自动跳过。
+  - `item` 背包满时剩余物品掉落脚下（`y + 0.5`）并发送 `tzgq.ui.overflow_dropped`，永不返回 `"full"`；`pending` 状态的 `item` 奖励再次 `claim` 返回 `"pending"`、不重新发放，详情不生成领取按钮。
+  - `random` 先写 `pending + pick` 再发放子奖励，成功后写 `claimed`；发放出错时保持 `pending`，再次 `claim` 返回 `"pending"` 且不重新发放、详情不生成领取按钮；可重复任务下一轮重置后重新抽；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）。
+  - `choice` 选定后锁定 `choice` 下标不可更改；发放出错时保持 `pending` 不重试；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）；在 `autoClaim` 与 `claimChapter` 中自动跳过。
   - `command` 与 `loot_table` 先写入 `claimed` 再调用 `player.runCommand`；模拟命令抛错时记录日志且不回滚、不重复执行。
   - 组队模式下首位领取者生效，其余队员看到已领取。
 
-### 8.2 基岩版实机验收清单（实现 PR 前/后执行）
+### 8.2 基岩版实机验收清单
 
-- [ ] **实现前先实测 `/loot` 路径格式**：确认基岩版 `/loot give @s loot "chests/simple_dungeon"` 与是否带 `loot_tables/` 或 `.json` 的实际行为，按实测结果定死导出规范化格式。
-- [ ] **实现前先实测背包满时 `/loot give` 的表现**：填满背包执行 `/loot give @s loot "chests/simple_dungeon"`，确认多余物品是掉落在地面还是丢失；若会丢失则按第 6.2 节启用背包空位预检。
+- [ ] `item` 奖励：填满背包后领取，剩余物品掉落在玩家脚下（`y + 0.5`）并收到溢出掉落提示，奖励标记已领取。
 - [ ] `command` 奖励：`/give @s diamond 1` 或 `/effect @s speed 30 1` 正确作用于领取玩家自身，详情显示自定义 `textKey` 文本而非命令原文。
-- [ ] `loot_table` 奖励：配置 `chests/simple_dungeon`，详情图标显示原版箱子（`minecraft:chest`），点击领取后战利品正确发放到玩家背包。
-- [ ] `random` 奖励：详情图标显示原版骰子（`random_dice`）与右下角 `"?"`；领取后聊天栏收到「获得：<子奖励名与数量>」提示；填满背包触发失败后清出空位重试，拿到的仍是同一项抽中结果；可重复任务冷却后下一轮可重新抽取。
+- [ ] `loot_table` 奖励：配置 `chests/simple_dungeon`（或带 `loot_tables/`、`.json` 的输入），详情图标显示原版箱子（`minecraft:chest`），点击领取后在脚下生成战利品掉落物（背包满也不丢物品）。
+- [ ] `random` 奖励：详情图标显示原版骰子（`random_dice`）与右下角 `"?"`；领取后聊天栏收到「获得：<子奖励名与数量>」提示；可重复任务冷却后下一轮可重新抽取。
 - [ ] `choice` 奖励：详情图标显示原版魔法箱子（`icon_blackfriday`）；点击打开选项面板（2～4 项 + 返回），点返回不领奖，选定一项后发放对应奖励、聊天栏收到「获得：<子奖励名与数量>」提示且不能再改；测试自动领奖与章节一键领取时会跳过 `choice` 奖励。
 - [ ] 组队模式下一人领取 `command` / `loot_table` / `random` / `choice` 后，队友界面同步变为已领取且无法二次领取；`random` / `choice` 的获得提示仅发给领取者本人。

@@ -428,6 +428,23 @@ const english: Record<string, string> = {
   "拥有标签 {name}": "Have tag {name}",
   "{name} 分数达到 {count}": "{name} score ≥ {count}",
   "接收信号 {name}": "Receive signal {name}",
+  "命令": "Command",
+  "以领取玩家身份执行一条命令。": "Run a command as the claiming player.",
+  "战利品表": "Loot table",
+  "在玩家脚下生成指定战利品表的掉落物。": "Spawn drops from a behavior-pack loot table at the player's feet.",
+  "随机奖励": "Random reward",
+  "按权重从候选池中随机抽取 1 项发放。": "Pick one reward from a weighted pool.",
+  "命令奖励": "Command reward",
+  "命令正文": "Command",
+  "指令将以领取玩家身份执行（@s 指代领取者），请确认命令安全无副作用。": "This command runs as the claiming player (@s). Verify it is safe before exporting.",
+  "战利品表路径": "Loot table path",
+  "支持 chests/x、loot_tables/chests/x 或 chests/x.json，导出时自动规范化。": "Accepts chests/x, loot_tables/chests/x, or chests/x.json (normalized on export).",
+  "随机池（最多 8 项）": "Random pool (max 8)",
+  "添加候选项": "Add pool entry",
+  "权重": "Weight",
+  "概率": "Chance",
+  "战利品表 {name}": "Loot table {name}",
+  "随机奖励（{count} 选 1）": "Random reward (1 of {count})",
 };
 
 export function uiText(text: string, locale = useEditor.getState().siteLocale) {

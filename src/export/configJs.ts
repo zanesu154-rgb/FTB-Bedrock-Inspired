@@ -1,5 +1,5 @@
 import { pageEdges } from "../schema/edges";
-import { questDepMode, questShape, type Condition, type Quest, type QuestConfig, type Reward } from "../schema/quest";
+import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 
 export function configSource(config: QuestConfig): string {
   return `export default ${JSON.stringify(canonicalize(config), null, 2)};\n`;
@@ -104,9 +104,38 @@ function canonCondition(condition: Condition): unknown {
   return base;
 }
 
-function canonReward(reward: Reward): unknown {
+function canonLeafReward(reward: LeafReward): Record<string, unknown> {
   if (reward.type === "item") {
-    return { id: reward.id, type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+    return { type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
   }
-  return { id: reward.id, type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+  if (reward.type === "xp") {
+    return { type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+  }
+  if (reward.type === "command") {
+    return {
+      type: reward.type,
+      command: normalizeCommand(reward.command),
+      textKey: reward.textKey,
+      ...(reward.icon ? { icon: reward.icon } : {}),
+    };
+  }
+  return {
+    type: reward.type,
+    table: normalizeLootTable(reward.table),
+    ...(reward.textKey ? { textKey: reward.textKey } : {}),
+    ...(reward.icon ? { icon: reward.icon } : {}),
+  };
+}
+
+function canonReward(reward: Reward): unknown {
+  if (reward.type === "random") {
+    return {
+      id: reward.id,
+      type: reward.type,
+      pool: reward.pool.map(entry => ({ reward: canonLeafReward(entry.reward), weight: entry.weight })),
+      ...(reward.textKey ? { textKey: reward.textKey } : {}),
+      ...(reward.icon ? { icon: reward.icon } : {}),
+    };
+  }
+  return { id: reward.id, ...canonLeafReward(reward) };
 }

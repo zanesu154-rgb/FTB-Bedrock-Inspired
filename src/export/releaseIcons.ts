@@ -40,7 +40,14 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (condition.type === "scoreboard") add("minecraft:oak_sign");
         if (condition.type === "script_event") add("minecraft:command_block");
       }
-      for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
+      for (const reward of quest.rewards) {
+        if (reward.type === "item") add(reward.itemId);
+        else if (reward.type === "command") reward.icon ? addNode(reward.icon) : add("minecraft:command_block");
+        else if (reward.type === "loot_table") reward.icon ? addNode(reward.icon) : add("minecraft:chest");
+        else if (reward.type === "random") {
+          if (reward.icon) addNode(reward.icon);
+        }
+      }
     }
   }
   return ids;

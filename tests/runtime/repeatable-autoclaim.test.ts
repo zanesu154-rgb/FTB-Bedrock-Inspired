@@ -42,16 +42,22 @@ function makePlayer(id: string, slots = 4, initialItems: { slot: number; typeId:
   const container = mockContainer(slots);
   for (const item of initialItems) container.setItem(item.slot, new MockItemStack(item.typeId, item.amount) as any);
   const messages: unknown[] = [];
+  const spawned: { item: MockItemStack; loc: { x: number; y: number; z: number } }[] = [];
   let xp = 0;
   const props = new Map<string, string>();
   return {
     id,
     isValid: true,
     typeId: "minecraft:player",
-    dimension: { id: "minecraft:overworld", getBiome: () => ({ id: "minecraft:plains" }) },
+    dimension: {
+      id: "minecraft:overworld",
+      getBiome: () => ({ id: "minecraft:plains" }),
+      spawnItem: (item: MockItemStack, loc: { x: number; y: number; z: number }) => spawned.push({ item, loc }),
+    },
     location: { x: 0, y: 64, z: 0 },
     container,
     messages,
+    spawned,
     get xp() { return xp; },
     getComponent: () => ({ container }),
     addExperience: (amount: number) => { xp += amount; },
@@ -259,7 +265,7 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(store.cooldownRemainingMs(q1, snap2.record(q1.id), claimedAt + 10_000)).toBe(50_000);
   });
 
-  it("auto-claims on completion, stops cleanly when inventory is full, and grants only to triggerer in team mode", () => {
+  it("auto-claims on completion, drops overflowing items at feet, and grants only to triggerer in team mode", () => {
     const { world, store } = createStoreHost();
     const campaign = makeCampaign("team");
     const scope = { owner: world, id: "team_1", revision: 1, parts: ["team", campaign.id, "team_1"] };
@@ -284,22 +290,23 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
       autoClaim: rewards.autoClaim,
     });
 
-    // Player 1 has only 1 inventory slot: r1 succeeds, r2 stops because full and remains manual.
+    // Player 1 has only 1 inventory slot: r1 fits in inventory, r2 overflows and spawns at p1's feet.
     const p1 = makePlayer("p1", 1);
     const p2 = makePlayer("p2", 4);
     const snap = store.createProgressSnapshot(scope, campaign);
     expect(conditions.submit(p1, campaign, scope, q1, q1.conditions[0], snap)).toBe("success");
     expect(p1.container.getItem(0)?.typeId).toBe("minecraft:diamond");
+    expect(p1.spawned).toHaveLength(1);
+    expect(p1.spawned[0].item.typeId).toBe("minecraft:emerald");
+    expect(p1.spawned[0].item.amount).toBe(1);
+    expect(p1.spawned[0].loc).toEqual({ x: 0, y: 64.5, z: 0 });
+    expect(p1.messages).toContainEqual({ translate: "tzgq.ui.overflow_dropped", with: ["1"] });
     expect(p1.messages).toContainEqual({ translate: "tzgq.ui.auto_claimed", with: { rawtext: [{ translate: q1.titleKey }] } });
     expect(snap.record(q1.id).rewards.r1?.state).toBe("claimed");
-    expect(snap.record(q1.id).rewards.r2).toBeUndefined();
-    expect(snap.record(q1.id).claimedAt).toBeUndefined();
-    expect(p2.container.getItem(0)).toBeUndefined();
-
-    // Teammate p2 can manually claim the remaining r2, which finishes settlement and writes claimedAt.
-    expect(rewards.claim(p2, campaign, scope, q1, q1.rewards[1], snap)).toBe("success");
-    expect(p2.container.getItem(0)?.typeId).toBe("minecraft:emerald");
+    expect(snap.record(q1.id).rewards.r2?.state).toBe("claimed");
     expect(typeof snap.record(q1.id).claimedAt).toBe("number");
+    expect(p2.container.getItem(0)).toBeUndefined();
+    expect(p2.spawned).toHaveLength(0);
   });
 
   it("initializes claimedAt on first rollRepeatable for legacy completed records missing cycle and claimedAt", () => {

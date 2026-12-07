@@ -5,7 +5,7 @@ import { entryTypeIconUrl } from "../../src/editor/forms/EntryTypeIcon";
 
 const choices = [...Object.entries(conditionChoices), ...Object.entries(rewardChoices)];
 
-const releaseOnlyTypes = new Set(["reach_height", "reach_area", "has_tag", "scoreboard", "script_event"]);
+const releaseOnlyTypes = new Set(["reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "command", "loot_table"]);
 
 it.each(choices)("resolves an existing bundled image for %s", (type, [source]) => {
   const url = entryTypeIconUrl(source);
@@ -17,12 +17,13 @@ it.each(choices)("resolves an existing bundled image for %s", (type, [source]) =
 
 it("prefers Release block and item art and keeps the original Bedrock UI checkmark", () => {
   const art = {
-    blocks: new Set(["oak_planks", "netherrack", "grass_block", "command_block"]),
+    blocks: new Set(["oak_planks", "netherrack", "grass_block", "command_block", "chest"]),
     items: new Set(["iron_sword", "coal", "emerald", "ender_pearl", "elytra", "compass", "name_tag", "oak_sign", "experience_bottle"]),
   };
   for (const [type, [source]] of choices) {
     const url = entryTypeIconUrl(source, art);
     if (type === "checkmark") expect(url).toMatch(/skin\/vanilla\/realms_slot_check.png$/);
+    else if (source.startsWith("textures/ui/")) expect(url).toMatch(/skin\/vanilla\/random_dice\.png$/);
     else {
       const id = source.split(":")[1];
       expect(url).toMatch(new RegExp(`/editor-art/${art.blocks.has(id) ? "blocks" : "items"}/${id}\\.png$`));

@@ -27,7 +27,7 @@ it("requires confirmation before claiming available rewards in the current chapt
   const modalStart = 90;
   const reward = { id: "xp" };
   const quest = { id: "ready", chapterId: "chapter", rewards: [reward, { id: "already_claimed" }] };
-  const record = { complete: true, rewards: { already_claimed: true } };
+  const record = { complete: true, rewards: { already_claimed: { state: "claimed" } } };
   const claim = vi.fn(() => "success");
   const sendMessage = vi.fn();
   const scope = { id: "solo", revision: 0 };

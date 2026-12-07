@@ -92,3 +92,7 @@ tzgq.ui.reach_area=Reach %1 (%2) to (%3)
 tzgq.ui.has_tag=Have tag %1
 tzgq.ui.scoreboard=%1 score >= %2
 tzgq.ui.script_event=Receive signal %1
+tzgq.ui.loot_table=Loot table: %1
+tzgq.ui.random_reward=Random reward (1 of %1)
+tzgq.ui.reward_got=Received: %1
+tzgq.ui.overflow_dropped=Inventory full: %1 item(s) dropped at your feet
