@@ -737,7 +737,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
-        onChange={event => onChange({ optional: event.target.checked || undefined })} />{uiText("可选任务")}</label>
+        onChange={event => onChange({ optional: event.target.checked || undefined })} />
+        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
+        {uiText("可选任务")}</label>
       <label className="field">{uiText("可见性")}
         <select aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
@@ -749,7 +751,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         </select>
       </label>
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
-        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />{uiText("可重复")}</label>
+        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
+        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/refresh.png")} alt="" />
+        {uiText("可重复")}</label>
       {quest.repeatable && <CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} />}
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
@@ -829,7 +833,7 @@ function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; onChang
     setDraft(String(Math.max(1, Math.round(seconds / nextFactor))));
   };
   return (
-    <label className="field">{uiText("冷却时间")}
+    <label className="field"><span><img className="inline-block h-3.5 w-3.5 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/time.png")} alt="" />{uiText("冷却时间")}</span>
       <div className="flex gap-1">
         <input type="number" min={1} max={Math.floor(MAX_COOLDOWN_SEC / unit.factor)} step={1}
           aria-label={uiText("冷却时间")} value={draft}

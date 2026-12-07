@@ -80,7 +80,4 @@ tzgq.ui.no_chapter=当前没有已解锁的章节。
 tzgq.ui.no_required_quests=无必做任务
 tzgq.ui.secret_quest=？？？
 tzgq.ui.auto_claimed=已自动领取：%1
-tzgq.ui.cooldown_remaining=冷却中 剩余 
-tzgq.ui.tag_optional=可选
-tzgq.ui.tag_repeatable=可重复
 

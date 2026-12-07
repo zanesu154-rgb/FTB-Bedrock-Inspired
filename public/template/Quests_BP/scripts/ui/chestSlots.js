@@ -1,5 +1,5 @@
 // Slot 0 switches the active page; the remaining slots match layout.js.
-export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete) {
+export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false) {
   const states = new Map();
   const visibilities = new Map();
   const slots = [{ text: "page:" + layout.token.split("/").at(-1) }];
@@ -25,7 +25,8 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         continue;
       }
       const state = states.get(action.id);
-      text = `textures/tzgq/start_frame_${quest.shape ?? "normal"}_${state}`;
+      const suffix = state === "complete" && isCooldown(quest) ? "_cooldown" : "";
+      text = `textures/tzgq/start_frame_${quest.shape ?? "normal"}_${state}${suffix}`;
     }
     if (action.kind === "chapter") {
       const status = chapterStatus(action.id);
