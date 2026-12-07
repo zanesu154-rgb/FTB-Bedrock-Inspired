@@ -26,7 +26,7 @@ import type { ExportIdentity } from "../store/progressMode";
 
 const ZIP_EPOCH = new Date(1980, 0, 1, 0, 0, 0);
 const STATES = [LOCKED, ACTIVE, CLAIMABLE, COMPLETE] as const;
-const EDGE_STATES = [LOCKED, ACTIVE, COMPLETE] as const;
+const EDGE_STATES = [LOCKED, ACTIVE, COMPLETE, "hover"] as const;
 const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 
 export type PackInput = {

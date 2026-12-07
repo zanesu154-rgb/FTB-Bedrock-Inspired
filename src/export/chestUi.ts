@@ -39,6 +39,8 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
 
 export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "100% - 16px"];
 export const FULL_SCREEN: NonNullable<UiControl["size"]> = ["100%", "100%"];
+export const HOVER_EDGE_INCOMING: [number, number, number] = [0.35, 0.65, 1.0];
+export const HOVER_EDGE_OUTGOING: [number, number, number] = [1.0, 0.85, 0.25];
 export function btbFullscreen() {
   return { btb_fullscreen: { ...image(btbTexture("fullscreen_bg"), [0, 0], FULL_SCREEN), alpha: 0.8, keep_ratio: false } };
 }
@@ -450,12 +452,31 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
-  if (interactive) controls.push({ press: {
-    ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: kind === "chapter"
-      ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")] : [details],
-    button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
-    controls: [{ highlight: { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 5), alpha: 0.2 } }],
-  } });
+  if (interactive) {
+    const hoverEdges: Record<string, UiControl>[] = kind === "quest" && action.id
+      ? page.edges.flatMap((edge, edgeIndex) => {
+        if (!edge.rect || (edge.to !== action.id && edge.from !== action.id)) return [];
+        const color: [number, number, number] = edge.to === action.id ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING;
+        return [{ [`hover_edge_${edgeIndex}`]: {
+          ...image(`textures/tzgq/${edge.texture}_hover`, [edge.rect.x - Number(offset[0]), edge.rect.y - Number(offset[1])],
+            [edge.rect.width, edge.rect.height], 1),
+          keep_ratio: false, color,
+        } }];
+      }) : [];
+    const highlight: UiControl = hoverEdges.length ? {
+      ...box([0, 0], FULL_SCREEN, 0), type: "panel",
+      controls: [
+        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 5), alpha: 0.2 } },
+        ...hoverEdges,
+      ],
+    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, 5), alpha: 0.2 };
+    controls.push({ press: {
+      ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: kind === "chapter"
+        ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")] : [details],
+      button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
+      controls: [{ highlight }],
+    } });
+  }
   const row: UiControl = { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };
   if (kind !== "chapter") return row;
   return { ...box(offset, size, 3), type: "panel", collection_index: slot,
