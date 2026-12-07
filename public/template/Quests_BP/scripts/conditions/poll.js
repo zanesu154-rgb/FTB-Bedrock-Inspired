@@ -8,11 +8,13 @@ export const MAX_PLAYERS_PER_TICK = 8;
 export const MAX_CHECKS_PER_TICK = 64;
 
 const lastCheckedTick = new Map();
+const conditionCursor = new Map();
 const requestedSignals = new Map();
 let playerCursor = 0;
 
 export function clearPollState(playerId) {
   lastCheckedTick.delete(playerId);
+  conditionCursor.delete(playerId);
   requestedSignals.delete(playerId);
 }
 
@@ -72,11 +74,11 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
     visited = offset + 1;
     const player = players[(start + offset) % players.length];
     if (!player?.isValid) continue;
+    const startCursor = conditionCursor.get(player.id) ?? 0;
     const last = lastCheckedTick.get(player.id);
-    if (last !== undefined && nowTick - last < POLL_INTERVAL_TICKS) continue;
+    if (startCursor === 0 && last !== undefined && nowTick - last < POLL_INTERVAL_TICKS) continue;
 
     playersChecked++;
-    lastCheckedTick.set(player.id, nowTick);
 
     let location;
     let dimensionId;
@@ -85,25 +87,48 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
     const getLocation = () => (location ??= player.location);
     const getDimensionId = () => (dimensionId ??= player.dimension?.id);
 
+    let cursor = 0;
+    let hitBudget = false;
+
     for (const campaign of campaigns.values()) {
       const polls = campaign.pollConditions;
       const signals = campaign.scriptEvents;
-      if (!polls?.length && !signals?.length) continue;
+      const totalInCampaign = (polls?.length ?? 0) + (signals?.length ?? 0);
+      if (!totalInCampaign) continue;
+      if (cursor + totalInCampaign <= startCursor) {
+        cursor += totalInCampaign;
+        continue;
+      }
+
       let scope;
       try {
         scope = scopeFor(player, campaign);
       } catch {
+        cursor += totalInCampaign;
         continue;
       }
-      if (!scope) continue;
-      const snapshot = createProgressSnapshot(scope, campaign);
+      if (!scope) {
+        cursor += totalInCampaign;
+        continue;
+      }
+      let snapshot;
+      const getSnapshot = () => (snapshot ??= createProgressSnapshot(scope, campaign));
 
       if (polls?.length) {
         for (const { quest, condition } of polls) {
-          if (checks >= MAX_CHECKS_PER_TICK) break;
-          rollRepeatable(scope, campaign, quest, snapshot);
-          const record = snapshot.record(quest.id);
-          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snapshot)) {
+          if (cursor < startCursor) {
+            cursor++;
+            continue;
+          }
+          if (checks >= MAX_CHECKS_PER_TICK) {
+            hitBudget = true;
+            break;
+          }
+          cursor++;
+          const snap = getSnapshot();
+          rollRepeatable(scope, campaign, quest, snap);
+          const record = snap.record(quest.id);
+          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snap)) {
             continue;
           }
           checks++;
@@ -130,23 +155,32 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
             const score = readPlayerScore(player, condition.objective, scoreCache);
             matched = typeof score === "number" && Number.isFinite(score) && score >= condition.min;
           }
-          if (matched) completeCondition(player, campaign, scope, quest, condition, snapshot);
+          if (matched) completeCondition(player, campaign, scope, quest, condition, snap);
         }
       }
 
+      if (hitBudget) break;
+
       if (signals?.length) {
         for (const { quest, condition } of signals) {
-          rollRepeatable(scope, campaign, quest, snapshot);
-          const record = snapshot.record(quest.id);
-          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snapshot)) {
+          if (cursor < startCursor) {
+            cursor++;
             continue;
           }
-          let sent = requestedSignals.get(player.id);
+          cursor++;
+          const existingSent = requestedSignals.get(player.id);
+          if (existingSent?.has(condition.eventId)) continue;
+          const snap = getSnapshot();
+          rollRepeatable(scope, campaign, quest, snap);
+          const record = snap.record(quest.id);
+          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snap)) {
+            continue;
+          }
+          let sent = existingSent;
           if (!sent) {
             sent = new Set();
             requestedSignals.set(player.id, sent);
           }
-          if (sent.has(condition.eventId)) continue;
           sent.add(condition.eventId);
           try {
             system.sendScriptEvent?.("tzgq:request_signal", JSON.stringify({
@@ -161,8 +195,13 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
           }
         }
       }
+    }
 
-      if (checks >= MAX_CHECKS_PER_TICK) break;
+    if (hitBudget) {
+      conditionCursor.set(player.id, cursor);
+    } else {
+      conditionCursor.delete(player.id);
+      lastCheckedTick.set(player.id, nowTick);
     }
   }
 

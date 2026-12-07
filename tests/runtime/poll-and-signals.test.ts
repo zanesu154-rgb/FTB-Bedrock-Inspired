@@ -484,4 +484,50 @@ describe("polling scheduler, boundaries, scoreboard, signals, and presence", () 
     h.listeners.scriptEventReceive({ id: "tzgq:signal", message: "wupo:step_2", sourceEntity: p });
     expect(h.record("q2", p).complete).toBe(true);
   });
+
+  it("resumes from per-player conditionCursor on budget hit and completes the 140th of 150 conditions within 3 ticks", () => {
+    const p = makePlayer("p1", { y: 100 });
+    const quests = Array.from({ length: 150 }, (_, i) => ({
+      id: `q_${i}`,
+      conditions: [{
+        id: "c1",
+        type: "reach_height",
+        y: i === 139 ? 100 : 300,
+        direction: "above",
+      }],
+    }));
+    const h = createPollAndSignalHarness({ players: [p], quests });
+
+    const s1 = h.pollMod.pollStep(100);
+    expect(s1.checks).toBeLessThanOrEqual(64);
+    expect(h.record("q_139", p).complete).toBe(false);
+
+    const s2 = h.pollMod.pollStep(101);
+    expect(s2.checks).toBeLessThanOrEqual(64);
+    expect(h.record("q_139", p).complete).toBe(false);
+
+    const s3 = h.pollMod.pollStep(102);
+    expect(s3.checks).toBeLessThanOrEqual(64);
+    expect(h.record("q_139", p).complete).toBe(true);
+  });
+
+  it("skips DP reads for script_event quests whose eventId was already requested in this session", () => {
+    const p = makePlayer("p1");
+    const h = createPollAndSignalHarness({
+      players: [p],
+      quests: [
+        { id: "q_sig", conditions: [{ id: "c1", type: "script_event", eventId: "wupo:cached_once" }] },
+      ],
+    });
+
+    // First poll reads q_sig and emits tzgq:request_signal.
+    h.pollMod.pollStep(100);
+    expect(h.sendScriptEvent).toHaveBeenCalledWith("tzgq:request_signal", expect.stringContaining('"eventId":"wupo:cached_once"'));
+    expect(p.getDynamicProperty).toHaveBeenCalled();
+
+    // Subsequent poll after 20 ticks sees eventId in requestedSignals and performs ZERO DP reads.
+    p.getDynamicProperty.mockClear();
+    h.pollMod.pollStep(120);
+    expect(p.getDynamicProperty).not.toHaveBeenCalled();
+  });
 });
