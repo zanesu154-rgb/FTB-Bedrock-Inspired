@@ -137,5 +137,14 @@ function canonReward(reward: Reward): unknown {
       ...(reward.icon ? { icon: reward.icon } : {}),
     };
   }
+  if (reward.type === "choice") {
+    return {
+      id: reward.id,
+      type: reward.type,
+      options: reward.options.map(canonLeafReward),
+      ...(reward.textKey ? { textKey: reward.textKey } : {}),
+      ...(reward.icon ? { icon: reward.icon } : {}),
+    };
+  }
   return { id: reward.id, ...canonLeafReward(reward) };
 }

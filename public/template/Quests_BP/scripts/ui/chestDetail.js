@@ -11,13 +11,17 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex) {
   const slots = Array.from({ length: 37 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
-  const button = (index, kind, entry) => {
-    slots[index] = { text: "|enabled|", action: { kind, entry } };
+  const button = (index, kind, entry, extra) => {
+    slots[index] = { text: "|enabled|", action: { kind, entry, ...extra } };
   };
-  if (cooldownMs > 0 && !pending) {
+  const choiceReward = Number.isInteger(choiceIndex) ? quest.rewards[choiceIndex] : undefined;
+  const inChoice = choiceReward?.type === "choice" && record.complete && !Object.hasOwn(record.rewards, choiceReward.id);
+  if (inChoice) {
+    data(4, `|choice:${choiceIndex}|`);
+  } else if (cooldownMs > 0 && !pending) {
     data(4, "|cooldown|");
     data(2, formatCooldown(cooldownMs));
   } else {
@@ -37,15 +41,28 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     } else {
       data(31 + i, `${count}/${target}`);
     }
-    if (!pending && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
+    if (!pending && !inChoice && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
   quest.rewards.forEach((entry, i) => {
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
     const status = saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
     data(11 + i, `|${status}|`);
-    if (!pending && status === "available") button(23 + i, "claim", entry);
+    if (!pending && !inChoice && status === "available") {
+      if (entry.type === "choice") button(23 + i, "choice_open", entry, { rewardIndex: i });
+      else button(23 + i, "claim", entry);
+    }
   });
-  if (pending) {
+  if (inChoice) {
+    choiceReward.options.forEach((_, k) => {
+      button(23 + k, "choice_pick", choiceReward, {
+        rewardIndex: choiceIndex,
+        optionIndex: k,
+        revision: record.revision,
+        cycle: record.cycle ?? 0,
+      });
+    });
+    button(30, "choice_cancel");
+  } else if (pending) {
     button(29, "confirm");
     button(30, "cancel");
   } else {
@@ -57,6 +74,11 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 
 export function detailAction(action, pending, revision, cycle = 0) {
   if (action.kind === "cancel") return {};
+  if (action.kind === "choice_open") return { choice: action.rewardIndex };
+  if (action.kind === "choice_cancel") return {};
+  if (action.kind === "choice_pick") {
+    return { execute: action.revision === revision && (action.cycle ?? 0) === cycle ? action : undefined };
+  }
   if (action.kind === "confirm") {
     return { execute: pending?.revision === revision && (pending?.cycle ?? 0) === cycle ? pending : undefined };
   }

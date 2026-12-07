@@ -171,7 +171,7 @@
    - 因此 `item` 奖励不再返回 `"full"`；`pending` 表示发放过程中出错、结果不明，不自动重试。
    - `xp` 奖励沿用 `pending → 发放 → claimed`。
 2. **`command` 与 `loot_table`（不可回读型——先写后发，不重试）**：
-   - 实测确认背包满时 `/loot give` 会直接丢失多余物品，因此 `loot_table` 改用 `loot spawn ~ ~ ~ loot "<table>"` 在玩家脚下生成掉落物（有空位时自动拾取，背包满时留在地面不丢失），不使用 `/loot give`。
+   - 实测确认背包满时 `/loot give` 会直接丢失多余物品，因此 `loot_table` 改用 `loot spawn ~ ~ ~ loot "<table>"` 在玩家脚下生成掉落物（有空位时自动拾取，背包满时留在地面不丢失），不使用 `/loot give`。实测确认 `loot spawn ~ ~ ~` 生成的战利品掉落物具有归属保护，其他玩家无法捡走。
    - `player.runCommand(...)` 和 `loot spawn` 的执行结果无法可靠回读。
    - 事务顺序：**先在同一事务内将 `record.rewards[id]` 写入 `{ state: "claimed" }`（并视需要写入 `claimedAt`）并落盘 DP，再执行命令**：
      - `command`：`player.runCommand(reward.command)`

@@ -23,7 +23,7 @@ it("prefers Release block and item art and keeps the original Bedrock UI checkma
   for (const [type, [source]] of choices) {
     const url = entryTypeIconUrl(source, art);
     if (type === "checkmark") expect(url).toMatch(/skin\/vanilla\/realms_slot_check.png$/);
-    else if (source.startsWith("textures/ui/")) expect(url).toMatch(/skin\/vanilla\/random_dice\.png$/);
+    else if (source.startsWith("textures/ui/")) expect(url).toMatch(new RegExp(`skin/vanilla/${source.split("/").at(-1)}\\.png$`));
     else {
       const id = source.split(":")[1];
       expect(url).toMatch(new RegExp(`/editor-art/${art.blocks.has(id) ? "blocks" : "items"}/${id}\\.png$`));

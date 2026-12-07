@@ -311,6 +311,15 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
             });
           }
           if (reward.icon) considerIcon(reward.icon, ctx.skin, at("icon"), push);
+        } else if (reward.type === "choice") {
+          if (!Array.isArray(reward.options) || reward.options.length < 2 || reward.options.length > 4) {
+            push({ severity: "error", code: "reward.choice", message: `自选奖励必须包含 2～4 项`, loc: at("options") });
+          } else {
+            reward.options.forEach((entry, j) => {
+              validateLeafReward(entry as unknown as Record<string, unknown>, `${base}.options.${j}`, `${reward.id}[${j}]`);
+            });
+          }
+          if (reward.icon) considerIcon(reward.icon, ctx.skin, at("icon"), push);
         } else if (reward.type === "item" || reward.type === "xp" || reward.type === "command" || reward.type === "loot_table") {
           validateLeafReward(reward as unknown as Record<string, unknown>, base, reward.id);
         } else {
@@ -481,6 +490,8 @@ function referencedKeys(config: QuestConfig): string[] {
         if (reward.textKey) keys.push(reward.textKey);
         if (reward.type === "random") {
           for (const entry of reward.pool) if (entry.reward.textKey) keys.push(entry.reward.textKey);
+        } else if (reward.type === "choice") {
+          for (const option of reward.options) if (option.textKey) keys.push(option.textKey);
         }
       }
     }

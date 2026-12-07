@@ -4,7 +4,7 @@ import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
-import { claim } from "../rewards/index.js";
+import { claim, claimChoice } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
@@ -292,7 +292,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
       scores.set(entry.objective, undefined);
     }
   }
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id));
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id), detail.choice);
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -330,6 +330,7 @@ function pollDetail(view) {
   if (dirty || graphChanged) clearButtons(player);
   if (record.revision !== detail.revision || cycle !== (detail.cycle ?? 0) || state !== detail.state) {
     detail.pending = undefined;
+    detail.choice = undefined;
   } else if (clicked >= 0) {
     const action = detail.slots[clicked].action;
     if (action.kind === "back") {
@@ -338,10 +339,14 @@ function pollDetail(view) {
       if (origin) openModal(view, origin);
       return;
     }
-    const { pending, execute } = detailAction(action, detail.pending, record.revision, cycle);
+    const { pending, choice, execute } = detailAction(action, detail.pending, record.revision, cycle);
     detail.pending = pending;
+    detail.choice = choice;
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest, snapshot);
-    else if (execute) {
+    else if (execute?.kind === "choice_pick") {
+      const result = claimChoice(player, campaign, scope, detail.quest, execute.entry, execute.optionIndex, snapshot);
+      if (result) player.sendMessage(ui(result));
+    } else if (execute) {
       const result = execute.kind === "claim" ? claim(player, campaign, scope, detail.quest, execute.entry, snapshot) :
         submit(player, campaign, scope, detail.quest, execute.entry, snapshot);
       if (result) player.sendMessage(ui(result));
@@ -431,6 +436,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
   const { player, campaign, scope, chapter } = view;
   const live = scopeFor(player, campaign);
   if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view, chapter, snapshot)) return;
+  let hasUnclaimedChoice = false;
   for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
     rollRepeatable(scope, campaign, quest, snapshot);
     if (visibilityFor(view, quest, snapshot) !== "visible") continue;
@@ -438,10 +444,15 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
     if (!record.complete) continue;
     for (const reward of quest.rewards) {
       if (Object.hasOwn(record.rewards, reward.id)) continue;
+      if (reward.type === "choice") {
+        hasUnclaimedChoice = true;
+        continue;
+      }
       const result = claim(player, campaign, scope, quest, reward, snapshot);
       if (result) player.sendMessage(ui(result));
     }
   }
+  if (hasUnclaimedChoice) player.sendMessage(ui("choice_pending"));
   return true;
 }
 

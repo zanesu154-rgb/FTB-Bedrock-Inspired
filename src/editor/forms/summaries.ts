@@ -128,6 +128,9 @@ export function rewardSummary(reward: Reward, context: SummaryContext): string {
   if (reward.type === "random") {
     return uiText("随机奖励（{count} 选 1）", context.locale).replace("{count}", String(reward.pool.length));
   }
+  if (reward.type === "choice") {
+    return uiText("自选奖励（{count} 选 1）", context.locale).replace("{count}", String(reward.options.length));
+  }
   return leafRewardSummary(reward, context);
 }
 

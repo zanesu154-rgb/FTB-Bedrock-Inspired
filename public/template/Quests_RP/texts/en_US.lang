@@ -94,5 +94,9 @@ tzgq.ui.scoreboard=%1 score >= %2
 tzgq.ui.script_event=Receive signal %1
 tzgq.ui.loot_table=Loot table: %1
 tzgq.ui.random_reward=Random reward (1 of %1)
+tzgq.ui.choice_reward=Choose 1 of %1 rewards
+tzgq.ui.choice_prompt=Choose one reward
+tzgq.ui.detail_click_choose=Click to choose
+tzgq.ui.choice_pending=Some rewards still need to be chosen manually in quest details
 tzgq.ui.reward_got=Received: %1
 tzgq.ui.overflow_dropped=Inventory full: %1 item(s) dropped at your feet

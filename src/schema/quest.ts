@@ -145,6 +145,7 @@ const rewardV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional() }).strict(),
   z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional() }).strict(),
   z.object({ id: configId, type: z.literal("random"), pool: z.array(randomPoolEntry).min(1).max(8), textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+  z.object({ id: configId, type: z.literal("choice"), options: z.array(leafRewardV2).min(2).max(4), textKey: langKey.optional(), icon: z.string().optional() }).strict(),
 ]).superRefine((value, ctx) => {
   if (value.type === "random") {
     let total = 0;
