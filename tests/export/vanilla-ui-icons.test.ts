@@ -22,7 +22,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   });
 
   // None of the vanilla textures/ui icons should be copied into Quests_RP.
-  for (const name of ["timer", "refresh", "refresh_hover", "team_icon", "question_icon", "time"]) {
+  for (const name of ["timer", "refresh", "refresh_hover", "team_icon", "question_icon", "time", "trade_icon"]) {
     expect([...files.keys()].some(path => path.endsWith(`/${name}.png`))).toBe(false);
   }
   // Cooldown frame copy exists for used shapes.
@@ -32,14 +32,18 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   expect(rawJson).not.toContain(" or ");
   expect(rawJson).toContain("textures/ui/timer");
   expect(rawJson).toContain("textures/ui/refresh");
+  expect(rawJson).toContain("textures/ui/trade_icon");
   expect(rawJson).toContain("textures/ui/team_icon");
   expect(rawJson).toContain("textures/ui/question_icon");
+  expect(rawJson).not.toContain("tzgq.ui.cooldown_remaining");
+  expect(rawJson).not.toContain("tzgq.ui.tag_repeatable");
+  expect(rawJson).not.toContain("tzgq.ui.tag_optional");
 
   const ui = expandChestTemplates(JSON.parse(rawJson));
   const root = ui.tzgq_quest_book.controls[0].tzgq_data;
   const rootControls = Object.assign({}, ...root.controls);
 
-  // Quest node cooldown_icon (bottom-left refresh) and complete badge use hasTag without " or ".
+  // Quest node cooldown_icon (bottom-left timer) and complete badge use hasTag without " or ".
   const builtPage = built.pages[0];
   const pageControl = rootControls[`tzgq_page_${builtPage.layoutId}`];
   const pageLayer = Object.assign({}, ...Object.assign({}, ...pageControl.controls).graph.controls).page_layer;
@@ -48,7 +52,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const nodeChildren = Object.assign({}, ...node.controls);
   expect(nodeChildren.cooldown_icon).toMatchObject({
     type: "image",
-    texture: "textures/ui/refresh",
+    texture: "textures/ui/timer",
     collection_index: action0.index + 1,
   });
   expect(nodeChildren.cooldown_icon.bindings).toContainEqual(expect.objectContaining({
@@ -60,20 +64,34 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     source_property_name: "(not ((#hover_text - '_complete') = #hover_text))",
   }));
 
-  // Detail UI: timer icon in repeatable header tag and left of cooldown countdown.
+  // Detail UI: icon-only optional (trade_icon, left) and repeatable (refresh, right) tags; timer icon + numeric countdown only (no cooldown text label).
   const detailId = builtPage.details![0].id;
   const detailControl = rootControls[`tzgq_detail_${detailId}`];
   const detailBody = Object.assign({}, ...detailControl.controls).body;
   const detailChildren = Object.assign({}, ...detailBody.controls);
+  expect(detailChildren.state_cooldown).toBeUndefined();
   expect(detailChildren.state_cooldown_icon).toMatchObject({
     type: "image",
     texture: "textures/ui/timer",
   });
+  expect(detailChildren.state_cooldown_time).toMatchObject({
+    type: "label",
+    text: "#text",
+    offset: [29, 28],
+  });
   const tagRepeatableChildren = Object.assign({}, ...detailChildren.tag_repeatable.controls);
+  expect(tagRepeatableChildren.caption).toBeUndefined();
   expect(tagRepeatableChildren.icon).toMatchObject({
     type: "image",
-    texture: "textures/ui/timer",
+    texture: "textures/ui/refresh",
   });
+  const tagOptionalChildren = Object.assign({}, ...detailChildren.tag_optional.controls);
+  expect(tagOptionalChildren.caption).toBeUndefined();
+  expect(tagOptionalChildren.icon).toMatchObject({
+    type: "image",
+    texture: "textures/ui/trade_icon",
+  });
+  expect(Number(detailChildren.tag_optional.offset[0])).toBeLessThan(Number(detailChildren.tag_repeatable.offset[0]));
 
   // Modals: no_team modal has team_icon, team campaign row uses team_icon, quest list row has secret_icon (question_icon).
   const modalEntries = Object.entries(rootControls).filter(([name]) => name.startsWith("tzgq_modal_")) as [string, UiControl][];

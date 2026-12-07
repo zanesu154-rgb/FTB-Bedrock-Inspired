@@ -340,7 +340,8 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     const bodyControls = Object.assign({}, ...ui.controls![1].body.controls!);
     expect(bodyControls.tag_optional.bindings).toBeUndefined();
     expect(bodyControls.tag_repeatable.bindings).toBeUndefined();
-    expect(bodyControls.state_cooldown).toBeDefined();
+    expect(bodyControls.state_cooldown).toBeUndefined();
+    expect(bodyControls.state_cooldown_icon).toBeDefined();
     expect(bodyControls.state_cooldown_time.collection_index).toBe(12);
   });
 });

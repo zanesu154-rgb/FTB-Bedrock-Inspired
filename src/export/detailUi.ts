@@ -168,23 +168,22 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
-  const tagColor: [number, number, number] = skin === "btb" ? [0.85, 0.9, 0.96] : [0.16, 0.16, 0.16];
   let tagRight = 321;
-  const pushTag = (name: string, key: string, width: number, iconTexture?: string) => {
+  const pushTag = (name: string, iconTexture: string, iconWidth: number, iconHeight: number) => {
+    const width = 16;
+    const height = 13;
     tagRight -= width;
-    const iconPad = iconTexture ? 11 : 0;
     headerTags.push({ [name]: {
-      ...box(tagRight, 6, width, 13), type: "panel", layer: 3,
+      ...box(tagRight, 6, width, height), type: "panel", layer: 3,
       controls: [
         { bg: image("start_hover", 0.3) },
-        ...(iconTexture ? [{ icon: { ...box(3, 2, 9, 9), type: "image", texture: iconTexture, layer: 3 } }] : []),
-        { caption: { ...label(key, 1 + iconPad, 2, width - 2 - iconPad, 11), text_alignment: "center", font_scale_factor: 0.8, color: tagColor } },
+        { icon: { ...box(Math.round((width - iconWidth) / 2), Math.round((height - iconHeight) / 2), iconWidth, iconHeight), type: "image", texture: iconTexture, layer: 3 } },
       ],
     } });
     tagRight -= 3;
   };
-  if (quest.repeatable) pushTag("tag_repeatable", "tzgq.ui.tag_repeatable", 62, "textures/ui/timer");
-  if (quest.optional) pushTag("tag_optional", "tzgq.ui.tag_optional", 46);
+  if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh", 12, 9);
+  if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const headingWidth = headerTags.length ? Math.max(80, tagRight - 9) : 304;
   return gate(detailMarker(id), 0, {
     ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
@@ -200,9 +199,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
           ...(quest.repeatable ? [
             { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
-            { state_cooldown: gate("|cooldown|", d + 4, label("tzgq.ui.cooldown_remaining", 29, 28, 60)) },
             { state_cooldown_time: {
-              ...label("#text", 89, 28, 245), localize: false, collection_index: d + 2,
+              ...label("#text", 29, 28, 305), localize: false, collection_index: d + 2,
               bindings: [details, hover, view(hasTag("|cooldown|"), "#visible"), view("(#hover_text - '§f' - '§o' - '§r' - '|cooldown|')", "#text")],
             } },
           ] : []),

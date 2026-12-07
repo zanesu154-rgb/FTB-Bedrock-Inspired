@@ -13,7 +13,7 @@ const path = "Quests_RP/ui/chest_screen.json";
 const vanilla = new Set([
   OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR,
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
-  "textures/ui/team_icon", "textures/ui/question_icon", "textures/ui/time",
+  "textures/ui/team_icon", "textures/ui/question_icon", "textures/ui/time", "textures/ui/trade_icon",
   ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA),
 ]);
 const children = (control?: UiControl): [string, UiControl][] =>

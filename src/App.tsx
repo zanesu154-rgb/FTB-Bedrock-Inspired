@@ -737,7 +737,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
-        onChange={event => onChange({ optional: event.target.checked || undefined })} />{uiText("可选任务")}</label>
+        onChange={event => onChange({ optional: event.target.checked || undefined })} />
+        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
+        {uiText("可选任务")}</label>
       <label className="field">{uiText("可见性")}
         <select aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";

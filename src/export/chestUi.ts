@@ -420,7 +420,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } });
     controls.push({ cooldown_icon: {
-      ...image("textures/ui/refresh", [0, 24 * ratio], [12 * ratio, 9 * ratio], 4),
+      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
     } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {

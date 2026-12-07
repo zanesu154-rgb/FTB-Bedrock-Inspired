@@ -12,8 +12,8 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Export includes vanilla textures/ui icons (refresh, timer, team_icon, question_icon), complete_cooldown frames, and chestSlots/chest.js cooldown suffix.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"549849b0066db024ef3cde5a68bd5447ca4acdfe4b0ed7b8320678eb7736bd35"`);
+  // Export includes icon-only status badges (timer cooldown badge, icon-only trade_icon/refresh detail tags, timer + numeric countdown) and trimmed lang keys.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"3db81db96b63b4d238d0eb05353f8658795a58a7dc8a06214ebe8a9371982b88"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +32,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"c67e1ada8d3e681609d1a9db3e8d070db7dac32263ea54328392bec45e3ff987"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"f5929a3fcc187c13c76f814cf6c1b86f013178486058e31f4ea80e9d687f67fa"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
