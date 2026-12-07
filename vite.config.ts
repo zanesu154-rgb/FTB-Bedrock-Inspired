@@ -61,7 +61,7 @@ function excludePublicAssets(): Plugin {
 export default defineConfig(({ command, mode }) => {
   const buildId = mode === "test" ? "test" : resolveBuildId();
   return {
-    // Project site: https://zanesu154-rgb/FTB-Bedrock-Inspired/
+    // Project site: https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/
     base: command === "build" ? "/FTB-Bedrock-Inspired/" : "/",
     define: {
       __BTB_BUILD__: JSON.stringify(buildId),
