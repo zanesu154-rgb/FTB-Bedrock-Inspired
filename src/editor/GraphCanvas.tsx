@@ -518,7 +518,8 @@ export function GraphCanvas() {
 
             const labelPoint = showIds ? edgeLabelPoint(points) : undefined;
             const selected = selection?.kind === "edge" && selection.index === index;
-            const hoverKind = hoveredQuest ? edge.to === hoveredQuest ? "incoming" : edge.from === hoveredQuest ? "outgoing" : undefined : undefined;
+            const allowHover = page.visibilityMode !== "lookahead" && from?.visibility !== "hidden" && to?.visibility !== "hidden";
+            const hoverKind = allowHover && hoveredQuest ? edge.to === hoveredQuest ? "incoming" : edge.from === hoveredQuest ? "outgoing" : undefined : undefined;
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
                 <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />

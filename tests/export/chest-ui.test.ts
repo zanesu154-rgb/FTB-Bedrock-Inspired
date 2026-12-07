@@ -243,6 +243,7 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   expect(files.has("Quests_RP/textures/tzgq/start_concealed_hidden.png")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq/edge_hidden.png")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq/start_concealed_secret_circle.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/secret_mark.png")).toBe(true);
   for (const edge of builtPage.edges) {
     expect(files.has(`Quests_RP/textures/tzgq/${edge.texture}_hover.png`)).toBe(true);
   }
@@ -258,6 +259,14 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   const node = layerControls[`action_${targetAction.index}`];
   expect(node.collection_index).toBeUndefined();
   const nodeChildren = Object.assign({}, ...node.controls);
+  expect(nodeChildren.secret_mark).toMatchObject({
+    type: "image",
+    texture: "textures/tzgq/secret_mark",
+    anchor_from: "center",
+    anchor_to: "center",
+    offset: [0, 0],
+    collection_index: targetAction.index + 1,
+  });
   expect(nodeChildren.secret_mark.bindings).toContainEqual(expect.objectContaining({
     target_property_name: "#visible",
     source_property_name: "(not ((#hover_text - '_concealed_secret') = #hover_text))",
@@ -291,10 +300,79 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
     expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
     expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);
     expect(copy.color).toEqual(edgeIndex === incoming ? [0.35, 0.65, 1.0] : [1.0, 0.85, 0.25]);
-    expect(copy.collection_index).toBe(builtPage.actions.length + edgeIndex + 1);
-    expect(copy.bindings).toContainEqual(expect.objectContaining({
-      target_property_name: "#visible",
-      source_property_name: "(not (not ((#hover_text - 'edge_hidden') = #hover_text)))",
-    }));
+    expect(copy.collection_index).toBeUndefined();
+    expect(copy.bindings).toBeUndefined();
   }
 });
+
+it("statically excludes hover edge copies for hidden endpoints and lookahead pages, while keeping secret endpoints", async () => {
+  const config = loadSampleConfig();
+  const campaign = config.campaigns[0];
+  const chapter = campaign.chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages = [page];
+  campaign.quests = campaign.quests.filter(quest => quest.pageId === page.id);
+  const [first, second, third] = campaign.quests;
+  first.deps = [];
+  second.deps = [first.id];
+  third.deps = [second.id];
+  third.visibility = "secret";
+  const hiddenQuest = structuredClone(third);
+  hiddenQuest.id = "hidden_branch";
+  hiddenQuest.x = third.x;
+  hiddenQuest.y = third.y + 44;
+  hiddenQuest.deps = [second.id];
+  hiddenQuest.visibility = "hidden";
+  campaign.quests.push(hiddenQuest);
+  page.height = Math.max(page.height, hiddenQuest.y + 30);
+  page.edges = undefined;
+
+  const hoverEdgesFor = (uiJson: string, layoutId: string, actionIndex: number) => {
+    const ui = expandChestTemplates(JSON.parse(uiJson));
+    const root = ui.tzgq_quest_book.controls[0].tzgq_data;
+    const pageControl = Object.assign({}, ...root.controls)[`tzgq_page_${layoutId}`];
+    const pageLayer = Object.assign({}, ...Object.assign({}, ...pageControl.controls).graph.controls).page_layer;
+    const node = Object.assign({}, ...pageLayer.controls)[`action_${actionIndex}`];
+    const press = Object.assign({}, ...node.controls).press;
+    const highlight = press.controls[0].highlight;
+    return (highlight.controls ?? [])
+      .flatMap((group: Record<string, UiControl>) => Object.entries(group))
+      .filter(([name]: [string, UiControl]) => name.startsWith("hover_edge_"));
+  };
+
+  // Visibility mode "all": second has incoming from first (visible), outgoing to third (secret),
+  // and outgoing to hidden_branch (hidden — must be skipped).
+  const allResult = await buildPackFiles({
+    config, lang: context().lang, skin: skinView("btb"), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const allPage = allResult.built.pages[0];
+  const allUi = new TextDecoder().decode(allResult.files.get("Quests_RP/ui/chest_screen.json"));
+  const secondAction = allPage.placed.find(entry => entry.kind === "quest" && entry.id === second.id)!;
+  const hiddenAction = allPage.placed.find(entry => entry.kind === "quest" && entry.id === hiddenQuest.id)!;
+  const secondHover = hoverEdgesFor(allUi, allPage.layoutId, secondAction.index);
+  expect(secondHover).toHaveLength(2);
+  const hiddenEdgeIndex = allPage.edges.findIndex(edge => edge.to === hiddenQuest.id);
+  const secretEdgeIndex = allPage.edges.findIndex(edge => edge.to === third.id);
+  expect(secondHover.map(([name]: [string, UiControl]) => name)).not.toContain(`hover_edge_${hiddenEdgeIndex}`);
+  expect(secondHover.map(([name]: [string, UiControl]) => name)).toContain(`hover_edge_${secretEdgeIndex}`);
+  for (const [, copy] of secondHover as [string, UiControl][]) {
+    expect(copy.collection_index).toBeUndefined();
+    expect(copy.bindings).toBeUndefined();
+  }
+  expect(hoverEdgesFor(allUi, allPage.layoutId, hiddenAction.index)).toHaveLength(0);
+
+  // Visibility mode "lookahead": all edges on the page skip hover copies.
+  const lookaheadConfig = structuredClone(config);
+  lookaheadConfig.campaigns[0].chapters[0].pages[0].visibilityMode = "lookahead";
+  const lookaheadResult = await buildPackFiles({
+    config: lookaheadConfig, lang: context().lang, skin: skinView("btb"), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const lookaheadPage = lookaheadResult.built.pages[0];
+  const lookaheadUi = new TextDecoder().decode(lookaheadResult.files.get("Quests_RP/ui/chest_screen.json"));
+  for (const action of lookaheadPage.placed.filter(entry => entry.kind === "quest")) {
+    expect(hoverEdgesFor(lookaheadUi, lookaheadPage.layoutId, action.index)).toHaveLength(0);
+  }
+});
+

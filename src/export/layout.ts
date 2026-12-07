@@ -25,6 +25,7 @@ export type BuiltPage = {
   chapterTitleKey: string;
   chapterTitles: Record<string, string>;
   pageId: string;
+  visibilityMode?: Page["visibilityMode"];
   layoutId: string;
   token: string;
   width: number;
@@ -52,6 +53,7 @@ export async function buildLayouts(config: QuestConfig): Promise<{ pages: BuiltP
             chapterTitleKey: chapter.titleKey,
             chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             pageId: page.id,
+            visibilityMode: page.visibilityMode,
             width: page.width,
             height: page.height,
             actions,
