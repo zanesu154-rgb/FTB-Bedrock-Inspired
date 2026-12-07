@@ -3,20 +3,23 @@ import { renderNineSlice, type Size, type TextureMetadata } from "./nineSlice";
 
 export type Texture = { url: string; pixels: Size; metadata?: TextureMetadata };
 
-export function UiTexture({ texture, width, height, tiled = false }: {
-  texture: Texture; width: number; height: number; tiled?: boolean;
+export function UiTexture({ texture, width, height, tiled = false, color }: {
+  texture: Texture; width: number; height: number; tiled?: boolean; color?: [number, number, number];
 }) {
   const id = useId();
   const [pixelWidth, pixelHeight] = texture.pixels;
   if (width <= 0 || height <= 0) return null;
+  const tint = color ? `${id}-tint` : undefined;
   const slices = texture.metadata ? renderNineSlice(texture.pixels, { ...texture.metadata, tiled: tiled || texture.metadata.tiled }, width, height) : [{
     source: { x: 0, y: 0, width: pixelWidth, height: pixelHeight },
     destination: { x: 0, y: 0, width, height }, tile: tiled,
   }];
   return <svg width={width} height={height} aria-hidden="true" className="json-ui-texture">
+    {tint && color && <defs><filter id={tint}><feColorMatrix type="matrix"
+      values={`${color[0]} 0 0 0 0 0 ${color[1]} 0 0 0 0 0 ${color[2]} 0 0 0 0 0 1 0`} /></filter></defs>}
     {slices.map(({ source, destination, tile }, index) => {
       const viewBox = `${source.x} ${source.y} ${source.width} ${source.height}`;
-      const image = <image href={texture.url} width={pixelWidth} height={pixelHeight} />;
+      const image = <image href={texture.url} width={pixelWidth} height={pixelHeight} filter={tint ? `url(#${tint})` : undefined} />;
       if (!tile) return <svg key={index} {...destination} viewBox={viewBox} preserveAspectRatio="none">{image}</svg>;
       const base = texture.metadata?.base_size ?? texture.pixels;
       const tileWidth = source.width * base[0] / pixelWidth;

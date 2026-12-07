@@ -21,7 +21,7 @@ export const UNLOCK_WARNING =
 export const DETAIL_TOKEN = "TZGQ/v1/starter_detail";
 
 export const DEPENDENCY_DONE_SNIPPET = 'state === "complete" || state === "claimable"';
-export const DEPENDENCY_LOCKED_SNIPPET = 'from === "locked" || to === "locked"';
+export const DEPENDENCY_ACTIVE_SNIPPET = 'if (completed(from)) return "active"';
 export const STATE_FOR_REWARD_SNIPPET = '? "claimable" : "complete"';
 export const STATE_FOR_UNLOCK_SNIPPET = '? "active" : "locked"';
 export const CONFIG_DEPS_SNIPPET = "for (const dependency of quest.deps)";
@@ -50,7 +50,7 @@ export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
   },
   {
     file: "Quests_BP/scripts/ui/graph.js",
-    snippets: [DEPENDENCY_DONE_SNIPPET, DEPENDENCY_LOCKED_SNIPPET, LOCKED, ACTIVE, CLAIMABLE, COMPLETE],
+    snippets: [DEPENDENCY_DONE_SNIPPET, DEPENDENCY_ACTIVE_SNIPPET, LOCKED, ACTIVE, CLAIMABLE, COMPLETE],
   },
   {
     file: "Quests_BP/scripts/progress/store.js",
@@ -65,8 +65,8 @@ export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
 export function dependencyState(from: QuestState, to: QuestState): EdgeState {
   const done = (state: QuestState) => state === COMPLETE || state === CLAIMABLE;
   if (done(from) && done(to)) return COMPLETE;
-  if (from === LOCKED || to === LOCKED) return LOCKED;
-  return ACTIVE;
+  if (done(from)) return ACTIVE;
+  return LOCKED;
 }
 
 /** Mirrors progress/store.js stateFor for preview labels. Rewards still claimable count as claimable. */

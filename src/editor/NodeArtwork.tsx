@@ -29,7 +29,11 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, selected, over
     </>}
     {image && <image className="node-icon" href={image} x={7} y={7} width={20} height={20} />}
     {showLock && state === "locked" && <>
-      <rect className="node-locked-shade" x={7} y={7} width={20} height={20} fill="#000000" fillOpacity={0.45} />
+      <g className="node-locked-shade" fill="#000000" fillOpacity={0.4}>
+        {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF} />
+          : visualShape === "square" ? <rect width={NODE_SIZE} height={NODE_SIZE} />
+          : <polygon points={`${NODE_HALF},0 ${NODE_SIZE},${NODE_HALF} ${NODE_HALF},${NODE_SIZE} 0,${NODE_HALF}`} />}
+      </g>
       <image className="node-locked-icon" href={publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png")} x={22} y={23} width={12} height={11} />
     </>}
     {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
