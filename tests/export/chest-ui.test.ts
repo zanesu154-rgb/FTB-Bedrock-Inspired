@@ -191,8 +191,9 @@ it("exports locked node dim overlay and lock icon with _locked tag bindings in t
     const children = Object.assign({}, ...node.controls);
     const ratio = action.size[0] / 34;
     expect(children.locked_shade).toMatchObject({
-      type: "image", texture: "textures/ui/Black", alpha: 0.45,
-      offset: [7 * ratio, 7 * ratio], size: [20 * ratio, 20 * ratio],
+      type: "image", texture: `textures/tzgq/start_hover_${action.shape}`,
+      color: [0, 0, 0], alpha: 0.4,
+      offset: [0, 0], size: action.size,
       collection_index: action.index + 1,
     });
     expect(children.locked_icon).toMatchObject({
