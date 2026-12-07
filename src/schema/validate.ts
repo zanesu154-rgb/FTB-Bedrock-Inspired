@@ -12,7 +12,7 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { isConfigId, isFamilyId, isLangKey, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
+import { isConfigId, isFamilyId, isLangKey, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
 export type Issue = {
@@ -206,6 +206,46 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
             push({ severity: "error", code: "id.syntax", message: `实体家族名非法：${condition.family}`, loc: at("family") });
           }
         }
+        if (condition.type === "reach_height") {
+          if (typeof condition.y !== "number" || !Number.isFinite(condition.y)) {
+            push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的高度坐标必须是有限数`, loc: at("y") });
+          }
+          if (condition.direction !== "above" && condition.direction !== "below") {
+            push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的高度方向必须为 above 或 below`, loc: at("direction") });
+          }
+        }
+        if (condition.type === "reach_area") {
+          const validVec = (v: unknown): v is [number, number, number] =>
+            Array.isArray(v) && v.length === 3 && v.every(n => typeof n === "number" && Number.isFinite(n));
+          if (!validVec(condition.min)) {
+            push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的最小坐标必须是 3 个有限数`, loc: at("min") });
+          }
+          if (!validVec(condition.max)) {
+            push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的最大坐标必须是 3 个有限数`, loc: at("max") });
+          }
+          if (validVec(condition.min) && validVec(condition.max)) {
+            for (let axis = 0; axis < 3; axis++) {
+              if (condition.min[axis] > condition.max[axis]) {
+                push({ severity: "error", code: "area.bounds", message: `区域坐标要求每个轴都满足 min ≤ max`, loc: at("max") });
+                break;
+              }
+            }
+          }
+        }
+        if (condition.type === "has_tag" && (typeof condition.tag !== "string" || !isTagText(condition.tag))) {
+          push({ severity: "error", code: "id.syntax", message: `标签非法：不能为空、不能含控制字符且不超过 64 字符`, loc: at("tag") });
+        }
+        if (condition.type === "scoreboard") {
+          if (typeof condition.objective !== "string" || !isObjectiveText(condition.objective)) {
+            push({ severity: "error", code: "id.syntax", message: `计分板目标非法：不能为空、不能含控制字符且不超过 32 字符`, loc: at("objective") });
+          }
+          if (typeof condition.min !== "number" || !Number.isSafeInteger(condition.min)) {
+            push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的最低分数必须是安全整数`, loc: at("min") });
+          }
+        }
+        if (condition.type === "script_event" && (typeof condition.eventId !== "string" || !isResourceId(condition.eventId))) {
+          push({ severity: "error", code: "id.syntax", message: `事件 ID 非法：${condition.eventId}`, loc: at("eventId") });
+        }
         for (const field of ["itemId", "blockId", "entityId", "dimensionId", "biomeId"] as const) {
           if (field in condition) {
             const value = (condition as Record<string, unknown>)[field];
@@ -359,7 +399,10 @@ function isPositiveInt(value: unknown): boolean {
 }
 
 function knownCondition(type: string): boolean {
-  return ["collect", "kill", "break_block", "place_block", "interact_entity", "use_item", "reach_dimension", "reach_biome", "checkmark"].includes(type);
+  return [
+    "collect", "kill", "break_block", "place_block", "interact_entity", "use_item",
+    "reach_dimension", "reach_biome", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+  ].includes(type);
 }
 
 function considerIcon(

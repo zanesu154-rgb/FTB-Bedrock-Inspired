@@ -4,10 +4,14 @@ if (config.schemaVersion !== 1 && config.schemaVersion !== 2) {
   throw Error(`Unsupported quests_config schemaVersion: ${config.schemaVersion}`);
 }
 
+const POLL_TYPES = new Set(["reach_height", "reach_area", "has_tag", "scoreboard"]);
+
 export function indexCampaignEvents(quests) {
   const events = new Map();
   const kills = new Map();
   const killFamilies = new Set();
+  const pollConditions = [];
+  const scriptEvents = [];
   const add = (key, entry) => {
     if (!events.has(key)) events.set(key, []);
     events.get(key).push(entry);
@@ -30,10 +34,15 @@ export function indexCampaignEvents(quests) {
         add(`interact_entity:${condition.entityId}`, entry);
       } else if (condition.type === "use_item") {
         add(`use_item:${condition.itemId}`, entry);
+      } else if (condition.type === "script_event") {
+        add(`script_event:${condition.eventId}`, entry);
+        scriptEvents.push(entry);
+      } else if (POLL_TYPES.has(condition.type)) {
+        pollConditions.push(entry);
       }
     }
   }
-  return { events, kills, killFamilies };
+  return { events, kills, killFamilies, pollConditions, scriptEvents };
 }
 
 export const campaigns = new Map();
@@ -47,9 +56,9 @@ for (const campaign of config.campaigns) {
       successors.get(dependency).push(quest);
     }
   }
-  const { events, kills, killFamilies } = indexCampaignEvents(campaign.quests);
+  const { events, kills, killFamilies, pollConditions, scriptEvents } = indexCampaignEvents(campaign.quests);
   campaigns.set(campaign.id, {
-    ...campaign, questsById, events, kills, killFamilies, successors,
+    ...campaign, questsById, events, kills, killFamilies, pollConditions, scriptEvents, successors,
     chapters: [...campaign.chapters].sort((left, right) => left.order - right.order)
   });
 }

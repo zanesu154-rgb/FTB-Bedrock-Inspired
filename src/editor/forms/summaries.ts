@@ -77,6 +77,30 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       label = "到达 {name} 群系";
       target = name(condition.biomeId);
       break;
+    case "reach_height":
+      label = condition.direction === "above" ? "到达 Y ≥ {count}" : "到达 Y ≤ {count}";
+      count = condition.y;
+      break;
+    case "reach_area": {
+      const dim = resourceName(condition.dimensionId, "reach_dimension", context);
+      return uiText("到达 {name} 的 ({min}) 至 ({max})", context.locale)
+        .replace("{name}", () => dim)
+        .replace("{min}", () => condition.min.join(", "))
+        .replace("{max}", () => condition.max.join(", "));
+    }
+    case "has_tag":
+      label = "拥有标签 {name}";
+      target = condition.tag;
+      break;
+    case "scoreboard":
+      label = "{name} 分数达到 {count}";
+      target = condition.objective;
+      count = condition.min;
+      break;
+    case "script_event":
+      label = "接收信号 {name}";
+      target = condition.eventId;
+      break;
     case "checkmark":
       label = "手动勾选完成";
       break;

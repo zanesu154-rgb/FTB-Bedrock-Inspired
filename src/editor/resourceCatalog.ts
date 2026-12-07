@@ -76,7 +76,7 @@ export function entryTarget(entry: Condition | Reward): ResourceTarget | undefin
   if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count };
   if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
-  if (entry.type === "reach_dimension") return { kind: "dimension", id: entry.dimensionId };
+  if (entry.type === "reach_dimension" || entry.type === "reach_area") return { kind: "dimension", id: entry.dimensionId };
 }
 
 export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number): T {
@@ -84,6 +84,6 @@ export function withResource<T extends Condition | Reward>(entry: T, id: string,
   if ("blockId" in entry) return { ...entry, blockId: id, count: count ?? entry.count };
   if ("entityId" in entry && entry.entityId !== undefined) return { ...entry, entityId: id, count: count ?? entry.count };
   if ("biomeId" in entry) return { ...entry, biomeId: id };
-  if (entry.type === "reach_dimension") return { ...entry, dimensionId: id };
+  if (entry.type === "reach_dimension" || entry.type === "reach_area") return { ...entry, dimensionId: id };
   return entry;
 }

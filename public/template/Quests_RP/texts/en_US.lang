@@ -86,4 +86,9 @@ tzgq.ui.place_block=Place %2 %1
 tzgq.ui.interact_entity=Interact with %1 %2 times
 tzgq.ui.use_item=Use %1 %2 times
 tzgq.ui.kill_family=Defeat %2 %1 family entities
-
+tzgq.ui.reach_height_above=Reach Y >= %1
+tzgq.ui.reach_height_below=Reach Y <= %1
+tzgq.ui.reach_area=Reach %1 (%2) to (%3)
+tzgq.ui.has_tag=Have tag %1
+tzgq.ui.scoreboard=%1 score >= %2
+tzgq.ui.script_event=Receive signal %1

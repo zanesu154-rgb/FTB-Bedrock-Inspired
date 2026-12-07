@@ -195,7 +195,12 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
     : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
     : condition.type === "break_block" || condition.type === "place_block" ? condition.blockId
     : condition.type === "reach_dimension" ? dimensionItems[condition.dimensionId]
+    : condition.type === "reach_area" ? dimensionItems[condition.dimensionId] ?? "minecraft:compass"
     : condition.type === "reach_biome" ? biomeItem(condition.biomeId)
+    : condition.type === "reach_height" ? "minecraft:elytra"
+    : condition.type === "has_tag" ? "minecraft:name_tag"
+    : condition.type === "scoreboard" ? "minecraft:oak_sign"
+    : condition.type === "script_event" ? "minecraft:command_block"
     : undefined;
   return item ? release?.get(item) ?? representativeTextures[item] ??
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
@@ -379,6 +384,22 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           text = format(key, [count]);
         } else if (entry.type === "kill" && entry.family) {
           text = format("tzgq.ui.kill_family", [entry.family, count]);
+          if (key) strings[key] = text;
+        } else if (entry.type === "reach_height") {
+          text = format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
+          if (key) strings[key] = text;
+        } else if (entry.type === "reach_area") {
+          const dim = detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId;
+          text = format("tzgq.ui.reach_area", [dim, entry.min.join(", "), entry.max.join(", ")]);
+          if (key) strings[key] = text;
+        } else if (entry.type === "has_tag") {
+          text = format("tzgq.ui.has_tag", [entry.tag]);
+          if (key) strings[key] = text;
+        } else if (entry.type === "scoreboard") {
+          text = format("tzgq.ui.scoreboard", [entry.objective, String(entry.min)]);
+          if (key) strings[key] = text;
+        } else if (entry.type === "script_event") {
+          text = format("tzgq.ui.script_event", [entry.eventId]);
           if (key) strings[key] = text;
         } else {
           const target = "itemId" in entry ? entry.itemId : "blockId" in entry ? entry.blockId :

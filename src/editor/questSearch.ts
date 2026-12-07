@@ -12,11 +12,15 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
         terms.push(condition.family);
         continue;
       }
+      if (condition.type === "has_tag") { terms.push(condition.tag); continue; }
+      if (condition.type === "scoreboard") { terms.push(condition.objective); continue; }
+      if (condition.type === "script_event") { terms.push(condition.eventId); continue; }
       const id = "itemId" in condition ? condition.itemId
         : "blockId" in condition ? condition.blockId
         : "entityId" in condition && condition.entityId ? condition.entityId
+        : condition.type === "reach_area" ? condition.dimensionId
         : undefined;
-      if (id) terms.push(id, ...locales.map(locale => resourceName(id, condition.type, { ...context, locale })));
+      if (id) terms.push(id, ...locales.map(locale => resourceName(id, condition.type === "reach_area" ? "reach_dimension" : condition.type, { ...context, locale })));
     }
     return tokens.every(token => terms.some(term => term.toLowerCase().includes(token)));
   });

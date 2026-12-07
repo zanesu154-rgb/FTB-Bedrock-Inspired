@@ -282,7 +282,17 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
     const item = carried.getItem(i);
     if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
   }
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs);
+  const scores = new Map();
+  for (const entry of detail.quest.conditions) {
+    if (entry.type !== "scoreboard" || scores.has(entry.objective)) continue;
+    try {
+      const objective = world.scoreboard?.getObjective(entry.objective);
+      scores.set(entry.objective, objective ? objective.getScore(view.player) : undefined);
+    } catch {
+      scores.set(entry.objective, undefined);
+    }
+  }
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id));
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }

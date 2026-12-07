@@ -30,11 +30,15 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
           add(condition.entityId + "_spawn_egg");
         }
         if (condition.type === "kill" && condition.family) add("minecraft:iron_sword");
-        if (condition.type === "reach_dimension") {
-          const item = dimensionItems[condition.dimensionId];
+        if (condition.type === "reach_dimension" || condition.type === "reach_area") {
+          const item = dimensionItems[condition.dimensionId] ?? (condition.type === "reach_area" ? "minecraft:compass" : undefined);
           if (item) add(item);
         }
         if (condition.type === "reach_biome") add(biomeItem(condition.biomeId));
+        if (condition.type === "reach_height") add("minecraft:elytra");
+        if (condition.type === "has_tag") add("minecraft:name_tag");
+        if (condition.type === "scoreboard") add("minecraft:oak_sign");
+        if (condition.type === "script_event") add("minecraft:command_block");
       }
       for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
     }
