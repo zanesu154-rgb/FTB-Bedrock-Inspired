@@ -276,9 +276,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
   const scrolling = page.height > canvas.height;
-  if (minimal && scrolling && scrollChrome) {
+  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground) }, ...chromeControls];
+  if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
-      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, chromeControls));
+      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
@@ -315,7 +316,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
+      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -327,13 +328,13 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
-      ...(minimal && scrolling && scrollChrome ? [] : chromeControls),
+      ...(scrolling && scrollChrome ? [] : chromeControls),
     ],
   };
 }
 
 function scrollInputChrome(id: string, frame: { width: number; height: number },
-  viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[]): Record<string, UiControl>[] {
+  viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[], skin: SkinId): Record<string, UiControl>[] {
   const left = viewport.x - frame.width / 2;
   const top = viewport.y - frame.height / 2;
   const right = left + viewport.width;
@@ -345,7 +346,7 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   });
   return [
     { [`scroll_shield_${id}`]: {
-      ...box([0, 0], FULL_SCREEN, 300), type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
+      ...fullScreenOverlay(skin), layer: 300, type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
       controls: [
         { scroll_shield_top: shield([0, 0], ["100%", mid(top)]) },
         { scroll_shield_bottom: shield([0, mid(bottom)], ["100%", mid(-bottom)]) },

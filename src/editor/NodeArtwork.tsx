@@ -5,7 +5,7 @@ import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, 
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
-export function NodeArtwork({ skin, shape, state, icon, entityId, selected, overflow }: {
+export function NodeArtwork({ skin, shape, state, icon, entityId, selected, overflow, showLock = false }: {
   skin: SkinId;
   shape: Shape;
   state: QuestState;
@@ -13,6 +13,7 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, selected, over
   entityId?: string;
   selected: boolean;
   overflow?: boolean;
+  showLock?: boolean;
 }) {
   const image = useAnimatedEntityIcon(icon, entityId);
   const visualShape = visualFrameShape(skin, shape);
@@ -27,6 +28,10 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, selected, over
         width={NODE_SIZE} height={NODE_SIZE} preserveAspectRatio="none" />
     </>}
     {image && <image className="node-icon" href={image} x={7} y={7} width={20} height={20} />}
+    {showLock && state === "locked" && <>
+      <rect className="node-locked-shade" x={7} y={7} width={20} height={20} fill="#000000" fillOpacity={0.45} />
+      <image className="node-locked-icon" href={publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png")} x={22} y={23} width={12} height={11} />
+    </>}
     {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
     {(selected || overflow) && <g className="node-ring" fill="none" stroke={overflow ? "var(--game-overflow)" : "var(--game-text)"} strokeWidth={overflow ? 2 : 1} strokeLinejoin="round">
       {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF - 0.5} />

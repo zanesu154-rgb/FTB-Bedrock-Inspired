@@ -45,6 +45,7 @@ try {
 
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   assert.equal(await page.locator('[data-ui-control="locked_icon"]').count(), 0);
+  assert.equal(await page.locator(".node-locked-icon").count(), 0);
   await page.locator('[data-quest="nether"] svg').click();
   await page.locator(".inspector-quest summary").filter({ hasText: /^依赖/ }).click();
   await page.getByLabel("依赖组合").selectOption("count");

@@ -34,6 +34,7 @@ export function GraphCanvas() {
   const campaignId = useEditor((state) => state.campaignId);
   const chapterId = useEditor((state) => state.chapterId);
   const pageId = useEditor((state) => state.pageId);
+  const display = useEditor((state) => state.display);
   const preview = "derived";
   const selection = useEditor((state) => state.selection);
   const zoom = useEditor(state => clampGraphZoom(state.zoom));
@@ -607,7 +608,7 @@ export function GraphCanvas() {
                 }}
               >
                 {overflow > 0 && <title>{uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
-                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} selected={selected || highlighted === quest.id} />
+                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} selected={selected || highlighted === quest.id} showLock={display !== "graph"} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
