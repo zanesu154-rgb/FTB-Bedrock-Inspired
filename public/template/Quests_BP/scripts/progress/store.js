@@ -68,7 +68,7 @@ export function recordFor(scope, quest) {
   }, recordValid);
 }
 
-export const requiredQuest = () => true;
+export const requiredQuest = quest => !quest?.optional;
 
 export function chapterProgress(campaign, chapterId, complete) {
   const quests = campaign.quests.filter(quest => quest.chapterId === chapterId && requiredQuest(quest));
@@ -153,15 +153,26 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete));
     return totals.get(id);
   };
+  const chapter = id => {
+    sync();
+    access ??= chapterAccess(campaign, complete, progress);
+    return access.get(id) ?? false;
+  };
+  const isUnlocked = id => {
+    sync();
+    const quest = campaign.questsById?.get(id);
+    if (!quest) return false;
+    const owner = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+    if (owner?.requires && !chapter(owner.id)) return false;
+    return meets(quest.deps, quest.depMode, quest.depCount, complete);
+  };
   return {
+    campaign,
     record,
     complete,
     progress,
-    chapter(id) {
-      sync();
-      access ??= chapterAccess(campaign, complete, progress);
-      return access.get(id) ?? false;
-    },
+    chapter,
+    unlocked: isUnlocked,
     saved(id, value) {
       if (progressRevision(scope) !== revision + 1) records.clear();
       revision = progressRevision(scope);
@@ -169,6 +180,33 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
       clearDerived();
     },
   };
+}
+
+export function questVisibility(quest, snapshot, page) {
+  if (!quest) return "hidden";
+  if (snapshot.complete(quest.id)) return "visible";
+  const own = quest.visibility ?? "visible";
+  const open = snapshot.unlocked(quest.id);
+  const mode = page?.visibilityMode ?? "all";
+  if (mode !== "lookahead") {
+    return own === "visible" || open ? "visible" : own;
+  }
+  if (own === "hidden" && !open) return "hidden";
+  if (!quest.deps?.length) return own === "secret" && !open ? "secret" : "visible";
+  const byId = snapshot.campaign?.questsById;
+  const blocked = node => (node.visibility ?? "visible") === "hidden" && !snapshot.complete(node.id) && !snapshot.unlocked(node.id);
+  let reached = false;
+  for (const parentId of quest.deps) {
+    if (snapshot.complete(parentId)) { reached = true; break; }
+    const parent = byId?.get(parentId);
+    if (!parent || blocked(parent)) continue;
+    for (const grandId of parent.deps ?? []) {
+      if (snapshot.complete(grandId)) { reached = true; break; }
+    }
+    if (reached) break;
+  }
+  if (!reached) return "hidden";
+  return own === "secret" && !open ? "secret" : "visible";
 }
 
 export function chapterForScope(scope, campaign, chapter, snapshot = createProgressSnapshot(scope, campaign)) {

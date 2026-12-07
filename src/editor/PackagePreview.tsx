@@ -1,4 +1,5 @@
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
+import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
@@ -288,17 +289,37 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       }
       return questStatus(quest);
     };
+    const visibilitySnapshot = {
+      complete: (id: string) => completed(campaign, id),
+      unlocked: (id: string) => {
+        const target = quests.get(id);
+        if (!target) return false;
+        const owner = campaign.chapters.find(value => value.id === target.chapterId);
+        if (owner && !chapterOpen(campaign, owner)) return false;
+        return status(target) !== "locked";
+      },
+      questsById: quests,
+    };
+    const questVis = (quest: Quest) => {
+      if (editing) return "visible" as const;
+      const questPage = campaign.chapters.find(entry => entry.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
+      return questVisibility(quest, visibilitySnapshot, questPage);
+    };
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
+        const vis = questVis(quest);
+        if (vis === "hidden") return { index, questId: quest.id, label: "", texture: "textures/tzgq/start_concealed_hidden" };
+        if (vis === "secret") return { index, questId: quest.id, label: text("tzgq.ui.secret_quest"),
+          texture: `textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
         return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
           texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${status(quest)}` };
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
-          status(quest) === "claimable");
-        const required = campaign.quests.filter(quest => quest.chapterId === chapter.id);
+          !quest.optional && questVis(quest) === "visible" && status(quest) === "claimable");
+        const required = campaign.quests.filter(quest => quest.chapterId === chapter.id && !quest.optional);
         const progress = required.length ? `${required.filter(quest => completed(campaign, quest.id)).length}/${required.length}` : "|chapter_empty|";
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
           data: chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") + progress :
@@ -311,13 +332,15 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const from = quests.get(edge.from);
       const to = quests.get(edge.to);
       if (!from || !to) continue;
-      slots.push({ index: page.actions.length + index, label: "",
-        texture: `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}` });
+      const texture = questVis(from) === "hidden" || questVis(to) === "hidden"
+        ? "textures/tzgq/edge_hidden"
+        : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}`;
+      slots.push({ index: page.actions.length + index, label: "", texture });
     }
-    const detailEntry = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+    const detailEntry = activeDetail && questVis(activeDetail) === "visible" && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
       ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
-    const firstQuest = page.details?.[0]?.quest.id;
+    const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
@@ -330,7 +353,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
       const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
-      const data = quest ? `|${status(quest)}|` :
+      const questVisState = quest ? questVis(quest) : undefined;
+      const data = quest ? (questVisState === "hidden" || questVisState === "secret" ? `|${questVisState}|` : `|${status(quest)}|`) :
         target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
@@ -357,12 +381,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       });
     }
     detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
-      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest)?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
+      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
     const act = (slot: Slot) => {
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
         if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
         if (action?.kind === "modal_quest" && action.id) {
+          const targetQuest = quests.get(action.id);
+          if (!targetQuest || questVis(targetQuest) !== "visible") return;
           setDetailReturn(activeModal.tag);
           setModal(null);
           setDetail(action.id);
@@ -398,6 +424,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         const target = campaign.chapters.find(({ id }) => id === action.id);
         if (target && chapterOpen(campaign, target)) state.openPage(campaign.id, target.id, target.pages[0].id);
       } else if (action.kind === "quest" && action.id) {
+        const targetQuest = quests.get(action.id);
+        if (!targetQuest || questVis(targetQuest) !== "visible") return;
         state.select({ kind: "quest", id: action.id });
         setDetail(action.id);
       } else if (action.kind === "prev" || action.kind === "next") {

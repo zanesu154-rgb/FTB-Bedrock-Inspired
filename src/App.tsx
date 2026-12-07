@@ -689,6 +689,15 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   return <>
     <p className="pack-label">{uiText("页面")}</p>
+    <label className="field">{uiText("页面可见模式")}
+      <select aria-label={uiText("页面可见模式")} value={page.visibilityMode ?? "all"} onChange={event => {
+        state.setPageVisibilityMode(event.target.value as "all" | "lookahead");
+      }}>
+        <option value="all">{uiText("全部显示")}</option>
+        <option value="lookahead">{uiText("前瞻")}</option>
+      </select>
+      <Caption text="前瞻模式仅显示已完成节点往后两层与无前置起点。" />
+    </label>
     {advanced && <details><SectionSummary label="技术" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("页面 ID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
     <Field hint={uiText("页面横向可摆放节点的范围。")} label={uiText("宽度")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("页面纵向可摆放节点的范围。")} label={uiText("高度")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />
@@ -726,6 +735,18 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     <details open><SectionSummary label="内容" value={title || uiText("无")} />
       <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
+        onChange={event => onChange({ optional: event.target.checked || undefined })} />{uiText("可选任务")}</label>
+      <label className="field">{uiText("可见性")}
+        <select aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
+          const value = event.target.value as "visible" | "secret" | "hidden";
+          onChange({ visibility: value === "visible" ? undefined : value });
+        }}>
+          <option value="visible">{uiText("普通可见")}</option>
+          <option value="secret">{uiText("保密（问号框）")}</option>
+          <option value="hidden">{uiText("隐藏")}</option>
+        </select>
+      </label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>

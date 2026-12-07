@@ -25,6 +25,7 @@ export function canonicalize(config: QuestConfig): unknown {
             id: page.id,
             width: page.width,
             height: page.height,
+            ...(page.visibilityMode && page.visibilityMode !== "all" ? { visibilityMode: page.visibilityMode } : {}),
             edges: (page.edges ?? pageEdges(config, campaign.id, chapter.id, page.id)).map((edge) => ({
               from: edge.from,
               to: edge.to,
@@ -51,6 +52,8 @@ function canonQuest(quest: Quest): unknown {
     deps: [...quest.deps],
     depMode: questDepMode(quest),
     ...(quest.depMode === "count" ? { depCount: quest.depCount } : {}),
+    ...(quest.optional ? { optional: true } : {}),
+    ...(quest.visibility && quest.visibility !== "visible" ? { visibility: quest.visibility } : {}),
     conditions: quest.conditions.map(canonCondition),
     rewards: quest.rewards.map(canonReward),
   };

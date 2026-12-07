@@ -240,10 +240,15 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
     loadFrame: loadPublicFrame, template: loadTemplate(),
   });
   const builtPage = built.pages[0];
+  expect(files.has("Quests_RP/textures/tzgq/start_concealed_hidden.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/edge_hidden.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/start_concealed_secret_circle.png")).toBe(true);
   for (const edge of builtPage.edges) {
     expect(files.has(`Quests_RP/textures/tzgq/${edge.texture}_hover.png`)).toBe(true);
   }
-  const ui = expandChestTemplates(JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"))));
+  const rawJson = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+  expect(rawJson).not.toContain(" or ");
+  const ui = expandChestTemplates(JSON.parse(rawJson));
   const root = ui.tzgq_quest_book.controls[0].tzgq_data;
   const pageControl = Object.assign({}, ...root.controls)[`tzgq_page_${builtPage.layoutId}`];
   const graph = Object.assign({}, ...pageControl.controls).graph;
@@ -251,8 +256,18 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   const layerControls = Object.assign({}, ...pageLayer.controls);
   const targetAction = builtPage.placed.find(entry => entry.kind === "quest" && entry.id === second.id)!;
   const node = layerControls[`action_${targetAction.index}`];
-  const press = Object.assign({}, ...node.controls).press;
+  expect(node.collection_index).toBeUndefined();
+  const nodeChildren = Object.assign({}, ...node.controls);
+  expect(nodeChildren.secret_mark.bindings).toContainEqual(expect.objectContaining({
+    target_property_name: "#visible",
+    source_property_name: "(not ((#hover_text - '_concealed_secret') = #hover_text))",
+  }));
+  const press = nodeChildren.press;
   expect(press.collection_index).toBe(targetAction.index + 1);
+  expect(press.bindings).toContainEqual(expect.objectContaining({
+    target_property_name: "#visible",
+    source_property_name: "(not (not ((#hover_text - '_concealed') = #hover_text)))",
+  }));
   expect(press.button_mappings).toEqual([
     { from_button_id: "button.menu_select", to_button_id: "button.container_auto_place", mapping_type: "pressed" },
     { from_button_id: "button.menu_ok", to_button_id: "button.container_auto_place", mapping_type: "pressed" },
@@ -276,7 +291,10 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
     expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
     expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);
     expect(copy.color).toEqual(edgeIndex === incoming ? [0.35, 0.65, 1.0] : [1.0, 0.85, 0.25]);
-    expect(copy.collection_index).toBeUndefined();
-    expect(copy.bindings).toBeUndefined();
+    expect(copy.collection_index).toBe(builtPage.actions.length + edgeIndex + 1);
+    expect(copy.bindings).toContainEqual(expect.objectContaining({
+      target_property_name: "#visible",
+      source_property_name: "(not (not ((#hover_text - 'edge_hidden') = #hover_text)))",
+    }));
   }
 });
