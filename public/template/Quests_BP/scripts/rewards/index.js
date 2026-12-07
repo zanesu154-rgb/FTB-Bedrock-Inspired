@@ -84,9 +84,7 @@ function notifyGot(player, quest, reward, pick) {
 export function claim(player, campaign, scope, quest, reward, snapshot) {
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
-    const prev = Object.hasOwn(record.rewards, reward.id) ? record.rewards[reward.id] : undefined;
-    if (prev?.state === "claimed") return "claimed";
-    if (prev && prev.state !== "pending") return prev.state;
+    if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
 
     const recipient = { player: player.id, at: Date.now() };
     const logError = error => console.warn(`[TZGQ] Reward ${campaign.id}/${scope.id}/${quest.id}/${reward.id} for ${player.id}: ${error}`);
@@ -104,8 +102,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
     }
 
     if (reward.type === "random") {
-      const pick = Number.isSafeInteger(prev?.pick) && prev.pick >= 0 && prev.pick < reward.pool.length
-        ? prev.pick : pickWeighted(reward.pool);
+      const pick = pickWeighted(reward.pool);
       const sub = reward.pool[pick].reward;
       record.rewards[reward.id] = { state: "pending", ...recipient, pick };
       save();
@@ -158,7 +155,7 @@ export function autoClaim(player, campaign, scope, quest, snapshot) {
   for (const reward of quest.rewards) {
     if (!player.isValid) break;
     const record = snapshot.record(quest.id);
-    if (record.rewards[reward.id]?.state === "claimed") continue;
+    if (Object.hasOwn(record.rewards, reward.id)) continue;
     let result;
     try {
       result = claim(player, campaign, scope, quest, reward, snapshot);

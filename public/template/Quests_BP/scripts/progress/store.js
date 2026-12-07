@@ -243,7 +243,7 @@ export function unlocked(scope, campaign, quest, snapshot = createProgressSnapsh
 export function stateFor(scope, campaign, quest, record, snapshot = createProgressSnapshot(scope, campaign)) {
   record ??= snapshot.record(quest.id);
   if (record.complete) {
-    return quest.rewards.some(reward => record.rewards[reward.id]?.state !== "claimed") ? "claimable" : "complete";
+    return quest.rewards.some(reward => !Object.hasOwn(record.rewards, reward.id)) ? "claimable" : "complete";
   }
   return unlocked(scope, campaign, quest, snapshot) ? "active" : "locked";
 }

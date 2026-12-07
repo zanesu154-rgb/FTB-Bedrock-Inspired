@@ -437,7 +437,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
     const record = snapshot.record(quest.id);
     if (!record.complete) continue;
     for (const reward of quest.rewards) {
-      if (record.rewards[reward.id]?.state === "claimed") continue;
+      if (Object.hasOwn(record.rewards, reward.id)) continue;
       const result = claim(player, campaign, scope, quest, reward, snapshot);
       if (result) player.sendMessage(ui(result));
     }

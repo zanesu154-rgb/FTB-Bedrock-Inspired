@@ -1,6 +1,6 @@
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
@@ -16,22 +16,48 @@ import { FieldIssues } from "./FieldIssues";
 export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
 
+function needsPickerOrModal(entry: Condition | Reward): boolean {
+  return Boolean(entryTarget(entry)) || entry.type === "xp";
+}
+
 export function EntryToolbar({ quest, onChange, onOpen }: {
   quest: Quest; onChange: (patch: Partial<Quest>) => void; onOpen?: (group: Group, id: string) => void;
 }) {
   const { itemNames, iconUrls, uploadedIconIds, lang, siteLocale: locale } = useEditor();
   const [choosing, setChoosing] = useState<Group>();
   const [pending, setPending] = useState<Pending>();
+  const [focusEntry, setFocusEntry] = useState<{ group: Group; id: string }>();
   const [clipboardStatus, setClipboardStatus] = useState("");
   const release = useReleaseArt();
   const press = useMenuLongPress();
   const context = { itemNames, lang, locale };
   const issues = useContext(FieldIssues);
-  const append = (value: Pending) => {
+  const append = (value: Pending, focusFirstInput = false) => {
     if (value.group === "conditions") onChange({ conditions: [...quest.conditions, value.entry] });
     else onChange({ rewards: [...quest.rewards, value.entry] });
     onOpen?.(value.group, value.entry.id);
+    if (focusFirstInput) setFocusEntry({ group: value.group, id: value.entry.id });
   };
+  useEffect(() => {
+    if (!focusEntry) return;
+    const list = focusEntry.group === "conditions" ? quest.conditions : quest.rewards;
+    if (!list.some(entry => entry.id === focusEntry.id)) return;
+    const card = document.querySelector<HTMLElement>(`[data-entry-key="${CSS.escape(focusEntry.group + "/" + focusEntry.id)}"]`);
+    if (!card) return;
+    const details = card.closest("details");
+    if (details) details.open = true;
+    const firstInput = card.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
+    (firstInput ?? card).focus({ preventScroll: true });
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setFocusEntry(undefined);
+  }, [focusEntry, quest.conditions, quest.rewards]);
+  useEffect(() => {
+    if (!pending) return;
+    if (!needsPickerOrModal(pending.entry)) {
+      append(pending, true);
+      setPending(undefined);
+    }
+  }, [pending]);
   const nextId = (group: Group) => nextEntryId(quest[group], group === "conditions" ? "cond" : "reward");
   const openCard = (group: Group, id: string) => {
     if (onOpen) { onOpen(group, id); return; }
@@ -93,7 +119,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       ? { group: "conditions", entry: blankCondition(nextId(choosing), type as Condition["type"]) }
       : { group: "rewards", entry: blankReward(nextId(choosing), type as Reward["type"]) };
     setChoosing(undefined);
-    if (value.entry.type === "checkmark") append(value);
+    if (!needsPickerOrModal(value.entry)) append(value, true);
     else setPending(value);
   };
   const target = pending && entryTarget(pending.entry);

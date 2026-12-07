@@ -290,23 +290,58 @@ describe("rewards-v2 runtime", () => {
     expect(h.record().rewards.r1.state).toBe("claimed");
   });
 
-  it("retries legacy pending item rewards cleanly under the new overflow logic", () => {
+  it("does not retry pending item or random rewards and renders |pending| without a claim button in detailSlots", () => {
     const h = createRewardRuntimeHarness({
-      rewards: [{ id: "r1", type: "item", itemId: "minecraft:diamond", count: 2 }],
-    }, { containerSize: 2, prefillSlots: 2 });
+      rewards: [
+        { id: "r_item", type: "item", itemId: "minecraft:diamond", count: 2 },
+        {
+          id: "r_rand",
+          type: "random",
+          pool: [
+            { reward: { type: "xp", amount: 10, unit: "points" }, weight: 1 },
+            { reward: { type: "xp", amount: 2, unit: "levels" }, weight: 1 },
+          ],
+        },
+      ],
+    }, { containerSize: 2, prefillSlots: 0 });
+    const detailMod = loadRuntime<{
+      detailSlots: (...args: unknown[]) => Array<{ text?: string; action?: unknown } | undefined>;
+    }>("ui/chestDetail.js", ["detailSlots"], {});
 
-    // Simulate legacy pending item record left by old full-inventory flow.
+    // Pre-existing pending item reward (e.g. previous grant threw mid-flight).
     h.store.transact(h.scope, h.campaign, h.quest, (rec: any, save: () => void) => {
-      rec.rewards.r1 = { state: "pending", player: "p1", at: Date.now() - 5000 };
+      rec.rewards.r_item = { state: "pending", player: "p1", at: Date.now() - 5000 };
       save();
     }, h.snapshot);
-    expect(h.store.stateFor(h.scope, h.campaign, h.quest, undefined, h.snapshot)).toBe("claimable");
 
-    const res = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
-    expect(res).toBe("success");
-    expect(h.spawned).toHaveLength(1);
-    expect(h.spawned[0].item.typeId).toBe("minecraft:diamond");
-    expect(h.record().rewards.r1.state).toBe("claimed");
+    // Random reward whose first grant throws leaves { state: "pending", pick: 1 }.
+    const rand = vi.spyOn(Math, "random").mockReturnValue(0.75);
+    h.player.addLevels.mockImplementationOnce(() => { throw new Error("transient xp error"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const firstRand = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot);
+    warn.mockRestore();
+    rand.mockRestore();
+    expect(firstRand).toBe("pending");
+    expect(h.record().rewards.r_rand).toMatchObject({ state: "pending", pick: 1 });
+    expect(h.player.addLevels).toHaveBeenCalledTimes(1);
+
+    // Re-claiming pending item or pending random returns "pending" and never calls grant functions again.
+    expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot)).toBe("pending");
+    expect(h.slots[0]).toBeUndefined();
+    expect(h.player.dimension.spawnItem).not.toHaveBeenCalled();
+
+    expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot)).toBe("pending");
+    expect(h.player.addLevels).toHaveBeenCalledTimes(1);
+    expect(h.player.addExperience).not.toHaveBeenCalled();
+    expect(h.player.sendMessage).not.toHaveBeenCalled();
+
+    // Detail slots show |pending| with no claim button for both rewards.
+    const slots = detailMod.detailSlots(h.quest, h.record(), "complete");
+    expect(slots[11]).toEqual({ text: "|pending|" });
+    expect(slots[12]).toEqual({ text: "|pending|" });
+    expect(slots[23]).toBeUndefined();
+    expect(slots[24]).toBeUndefined();
+    expect(h.store.stateFor(h.scope, h.campaign, h.quest, undefined, h.snapshot)).toBe("complete");
   });
 
   it("writes claimed BEFORE running command and loot_table (using loot spawn), and does not rollback on command failure", () => {
@@ -341,7 +376,7 @@ describe("rewards-v2 runtime", () => {
     expect(h.record().rewards.r_loot.state).toBe("claimed");
   });
 
-  it("persists random pick across retries, sends reward_got notification, and re-rolls on new repeatable cycle", () => {
+  it("claims random reward with weighted pick, sends reward_got notification, and re-rolls on new repeatable cycle", () => {
     const h = createRewardRuntimeHarness({
       repeatable: { cooldownSec: 1 },
       rewards: [{
@@ -354,20 +389,10 @@ describe("rewards-v2 runtime", () => {
       }],
     });
 
-    // Force first roll to pick index 1, and make addLevels fail once.
     const rand = vi.spyOn(Math, "random").mockReturnValue(0.75);
-    h.player.addLevels.mockImplementationOnce(() => { throw new Error("transient xp error"); });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const first = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
-    warn.mockRestore();
-    expect(first).toBe("pending");
-    expect(h.record().rewards.r_rand.pick).toBe(1);
-
-    // Even if Math.random now returns 0.0 (would pick 0), retry MUST keep pick = 1!
-    rand.mockReturnValue(0.0);
-    const retry = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
-    expect(retry).toBe("success");
-    expect(h.player.addLevels).toHaveBeenCalledTimes(2);
+    expect(first).toBe("success");
+    expect(h.player.addLevels).toHaveBeenCalledWith(2);
     expect(h.player.addExperience).not.toHaveBeenCalled();
     expect(h.record().rewards.r_rand).toMatchObject({ state: "claimed", pick: 1 });
     expect(h.messages).toContainEqual({
@@ -376,6 +401,7 @@ describe("rewards-v2 runtime", () => {
     });
 
     // Next repeatable cycle after cooldown resets rewards and allows rolling pick = 0.
+    rand.mockReturnValue(0.0);
     h.store.rollRepeatable(h.scope, h.campaign, h.quest, h.snapshot, Date.now() + 5000);
     h.store.transact(h.scope, h.campaign, h.quest, (rec: any, save: () => void) => { rec.complete = true; save(); }, h.snapshot);
     const nextCycle = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot);
