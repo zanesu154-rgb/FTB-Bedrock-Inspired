@@ -19,7 +19,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   };
   if (cooldownMs > 0 && !pending) {
     data(4, "|cooldown|");
-    data(2, `|cooldown|${formatCooldown(cooldownMs)}`);
+    data(2, formatCooldown(cooldownMs));
   } else {
     data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : ""}`);
   }

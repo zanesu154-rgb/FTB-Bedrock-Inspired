@@ -377,7 +377,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
       if (inCooldown && quest.repeatable) {
         addData(d + 4, "|cooldown|");
-        addData(d + 2, `|cooldown|${formatCooldown(quest.repeatable.cooldownSec * 1000)}`);
+        addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
       } else {
         addData(d + 4, `|${visual}|`);
       }

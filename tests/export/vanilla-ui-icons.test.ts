@@ -66,29 +66,31 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     source_property_name: "(not ((#hover_text - '_complete') = #hover_text))",
   }));
 
-  // Detail UI: borderless image-only optional (trade_icon, left) and repeatable (refresh_hover, right) tags;
-  // state_cooldown_time bindings match chapter_progress (no binding_condition: "once").
+  // Detail UI: borderless image-only optional (trade_icon, left) and repeatable (refresh_hover, right + hover tooltip);
+  // cooldown uses hover tooltip button reading progress slot d+2 (no state_cooldown_time label).
   const detailId = builtPage.details![0].id;
   const detailControl = rootControls[`tzgq_detail_${detailId}`];
   const detailBody = Object.assign({}, ...detailControl.controls).body;
   const detailChildren = Object.assign({}, ...detailBody.controls);
   expect(detailChildren.state_cooldown).toBeUndefined();
+  expect(detailChildren.state_cooldown_time).toBeUndefined();
   expect(detailChildren.state_cooldown_icon).toMatchObject({
     type: "image",
     texture: "textures/ui/timer",
   });
-  expect(detailChildren.state_cooldown_time).toMatchObject({
-    type: "label",
-    text: "#text",
-    offset: [29, 28],
-    localize: false,
+  expect(detailChildren.state_cooldown_tip).toMatchObject({
+    type: "button",
+    hover_control: "highlight",
+    collection_index: builtPage.detailStart! + 4,
   });
-  expect(detailChildren.state_cooldown_time.bindings).toHaveLength(3);
-  expect(detailChildren.state_cooldown_time.bindings.some((b: Record<string, unknown>) => b.binding_condition === "once")).toBe(false);
-  expect(detailChildren.state_cooldown_time.bindings[0]).toMatchObject({
-    binding_type: "collection",
-    binding_collection_name: "container_items",
-    binding_name: "#hover_text",
+  const tipRows = Object.assign({}, ...detailChildren.state_cooldown_tip.controls[0].highlight.controls
+    .find((group: Record<string, UiControl>) => group.body_text).body_text.controls);
+  expect(tipRows.name).toMatchObject({ type: "label", text: "tzgq.ui.cooldown" });
+  expect(tipRows.count).toMatchObject({
+    type: "label",
+    text: "#tzgq_progress",
+    localize: false,
+    collection_index: builtPage.detailStart! + 2,
   });
 
   expect(detailChildren.tag_repeatable).toMatchObject({
@@ -96,6 +98,17 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     texture: "textures/ui/refresh_hover",
   });
   expect(detailChildren.tag_repeatable.controls).toBeUndefined();
+  expect(detailChildren.tag_repeatable_tip).toMatchObject({
+    type: "button",
+    hover_control: "highlight",
+  });
+  const repTipRows = Object.assign({}, ...detailChildren.tag_repeatable_tip.controls[0].highlight.controls
+    .find((group: Record<string, UiControl>) => group.body_text).body_text.controls);
+  expect(repTipRows.name).toMatchObject({ type: "label", text: `tzgq.detail.${detailId}.repeatable` });
+  const zhLang = new TextDecoder().decode(files.get("Quests_RP/texts/zh_CN.lang"));
+  expect(zhLang).toContain(`tzgq.detail.${detailId}.repeatable=可重复 · 冷却 1m 0s`);
+  expect(zhLang).toContain("tzgq.ui.cooldown=冷却中");
+
   expect(detailChildren.tag_optional).toMatchObject({
     type: "image",
     texture: "textures/ui/trade_icon",
@@ -103,10 +116,11 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   expect(detailChildren.tag_optional.controls).toBeUndefined();
   expect(Number(detailChildren.tag_optional.offset[0])).toBeLessThan(Number(detailChildren.tag_repeatable.offset[0]));
 
-  // Checkmark condition swaps main 20x20 icon instead of adding a corner badge.
+  // Checkmark condition swaps main 20x20 icon instead of adding a corner badge, and BTB skin preserves start_badge_complete.
   expect(detailChildren.condition_ready_0).toBeUndefined();
   expect(detailChildren.condition_done_0).toBeUndefined();
   expect(detailChildren.condition_active_0_ready.texture).toBe("textures/tzgq/detail_check_ready");
+  expect(detailChildren.condition_active_0_done.texture).toBe("textures/tzgq/start_badge_complete");
 
   // Non-checkmark condition and reward claimed badge share identical bottom-right relative offset (+12, +12) and size (9x9);
   // reward available (!) stays top-right (+12, -2).

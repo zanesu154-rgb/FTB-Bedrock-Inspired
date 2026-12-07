@@ -341,11 +341,13 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(bodyControls.tag_optional.bindings).toBeUndefined();
     expect(bodyControls.tag_repeatable.bindings).toBeUndefined();
     expect(bodyControls.state_cooldown).toBeUndefined();
+    expect(bodyControls.state_cooldown_time).toBeUndefined();
     expect(bodyControls.state_cooldown_icon).toBeDefined();
-    expect(bodyControls.state_cooldown_time.collection_index).toBe(12);
+    const tipRows = Object.assign({}, ...bodyControls.state_cooldown_tip.controls[0].highlight.controls[1].body_text.controls);
+    expect(tipRows.count.collection_index).toBe(12);
   });
 
-  it("writes updated cooldown countdown text into container slot detailStart+2 across consecutive updateDetail calls", () => {
+  it("writes updated pure cooldown countdown text into container slot detailStart+2 across consecutive updateDetail calls", () => {
     const { world, store } = createStoreHost();
     const player = makePlayer("p1");
     const campaign = makeCampaign("solo");
@@ -404,13 +406,13 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
       Date.now = () => baseNow + 10_000;
       chest.updateDetail(view, store.createProgressSnapshot(scope, campaign));
       const firstText = container.getItem(12)?.nameTag;
-      expect(firstText).toBe("|cooldown|50s");
+      expect(firstText).toBe("50s");
 
       currentTick = 20;
       Date.now = () => baseNow + 15_000;
       chest.updateDetail(view, store.createProgressSnapshot(scope, campaign));
       const secondText = container.getItem(12)?.nameTag;
-      expect(secondText).toBe("|cooldown|45s");
+      expect(secondText).toBe("45s");
       expect(secondText).not.toBe(firstText);
     } finally {
       Date.now = origNow;
