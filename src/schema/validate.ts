@@ -12,7 +12,7 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { isConfigId, isLangKey, questShape, type QuestConfig } from "./quest";
+import { isConfigId, isLangKey, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
 export type Issue = {
@@ -228,6 +228,25 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         if (!key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: `文案键 ${key} 不在系列前缀下`, loc: qloc });
         }
+      }
+      if (quest.repeatable !== undefined) {
+        const sec = quest.repeatable.cooldownSec;
+        if (!Number.isSafeInteger(sec) || sec < 1 || sec > MAX_COOLDOWN_SEC) {
+          push({
+            severity: "error",
+            code: "repeatable.cooldown",
+            message: `任务 ${quest.id} 的可重复冷却时间必须为 1～${MAX_COOLDOWN_SEC} 秒的整数`,
+            loc: { ...qloc, field: "repeatable" },
+          });
+        }
+      }
+      if (quest.autoClaim && quest.rewards.length === 0) {
+        push({
+          severity: "warning",
+          code: "autoclaim.empty",
+          message: `任务 ${quest.id} 启用了自动领奖，但没有奖励（无效果）`,
+          loc: { ...qloc, field: "autoClaim" },
+        });
       }
     }
 

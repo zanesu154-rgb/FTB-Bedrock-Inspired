@@ -371,7 +371,15 @@ const english: Record<string, string> = {
   "原图": "Original",
   "正在生成包内预览…": "Generating package preview…",
   "正在读取包内素材…": "Loading textures…",
-  "网站语言": "Site language"
+  "网站语言": "Site language",
+  "可重复": "Repeatable",
+  "冷却时间": "Cooldown",
+  "秒": "sec",
+  "分": "min",
+  "时": "hr",
+  "天": "day",
+  "自动领奖": "Auto-claim",
+  "冷却中": "Cooldown"
 };
 
 export function uiText(text: string, locale = useEditor.getState().siteLocale) {

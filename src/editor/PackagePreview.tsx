@@ -25,7 +25,7 @@ import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, can
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
-import { simulatedNodeVisual } from "./preview";
+import { formatCooldown, simulatedNodeVisual } from "./preview";
 import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
@@ -163,13 +163,17 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [inspect, setInspect] = useState(false);
   const editing = state.display === "graph";
   const [closed, setClosed] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, QuestState>>({});
+  const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown">>({});
   useEffect(() => setOverrides({}), [state.projectId]);
   const questStatus = (quest: Quest) => simulatedNodeVisual(editing ? "derived" : state.preview, quest.deps,
     editing ? undefined : overrides[`${state.campaignId}/${quest.id}`]);
   const contextQuest = editing ? undefined : (id: string, x: number, y: number) => {
     const key = `${state.campaignId}/${id}`;
-    const options = [[LOCKED, "锁定"], [ACTIVE, "进行中"], [CLAIMABLE, "可领取"], [COMPLETE, "已完成"]] as const;
+    const targetQuest = state.config.campaigns.find(entry => entry.id === state.campaignId)?.quests.find(entry => entry.id === id);
+    const options: readonly (readonly [QuestState | "cooldown", string])[] = [
+      [LOCKED, "锁定"], [ACTIVE, "进行中"], [CLAIMABLE, "可领取"], [COMPLETE, "已完成"],
+      ...(targetQuest?.repeatable ? [["cooldown", "冷却中"] as const] : []),
+    ];
     openContextMenu(x, y, [
       ...options.map(([status, label]) => ({
         label: uiText(label), run: () => setOverrides(current => ({ ...current, [key]: status })),
@@ -228,7 +232,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const completed = (target: NonNullable<typeof campaign>, id: string) => {
     if (!target.quests.some(quest => quest.id === id)) return false;
     const visual = overrides[`${target.id}/${id}`] ?? state.preview;
-    return visual === "complete" || visual === "claimable";
+    return visual === "complete" || visual === "claimable" || visual === "cooldown";
   };
   const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
     editing || chapterAvailable(target, entry, id => completed(target, id));
@@ -363,9 +367,16 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     if (detailEntry) {
       const { quest } = detailEntry;
       const visual = status(quest);
+      const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
+      const inCooldown = Boolean(quest.repeatable) && rawSim === "cooldown";
       addData(d, "|enabled|", text("tzgq.ui.back"));
       addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
-      addData(d + 4, `|${visual}|`);
+      if (inCooldown && quest.repeatable) {
+        addData(d + 4, "|cooldown|");
+        addData(d + 2, `|cooldown|${formatCooldown(quest.repeatable.cooldownSec * 1000)}`);
+      } else {
+        addData(d + 4, `|${visual}|`);
+      }
       quest.conditions.forEach((entry, i) => {
         const count = "count" in entry ? entry.count : 1;
         const complete = visual === "claimable" || visual === "complete";

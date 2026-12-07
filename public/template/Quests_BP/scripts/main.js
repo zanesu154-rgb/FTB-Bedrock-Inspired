@@ -76,7 +76,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
 
 world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
   const entityId = deadEntity.typeId;
-  forPlayer(damageSource.damagingEntity, (campaign, scope) => creditKill(campaign, scope, entityId));
+  forPlayer(damageSource.damagingEntity, (campaign, scope) => creditKill(campaign, scope, entityId, damageSource.damagingEntity));
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true)));

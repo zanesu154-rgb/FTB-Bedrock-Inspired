@@ -1,4 +1,5 @@
-import { createProgressSnapshot, conditionState, markCondition, transact, unlocked } from "../progress/store.js";
+import { createProgressSnapshot, conditionState, markCondition, rollRepeatable, transact, unlocked } from "../progress/store.js";
+import { autoClaim } from "../rewards/index.js";
 
 export function inventory(player) {
   const container = player.getComponent("minecraft:inventory")?.container;
@@ -13,6 +14,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
   const queue = firstQuest ? [firstQuest] : [...campaign.quests];
   for (let index = 0; index < queue.length; index++) {
     const quest = queue[index];
+    rollRepeatable(scope, campaign, quest, snapshot);
     const completed = transact(scope, campaign, quest, (record, save) => {
       if (record.complete || !unlocked(scope, campaign, quest, snapshot)) return false;
       let changed = false;
@@ -51,30 +53,39 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       if (changed) save();
       return record.complete;
     }, snapshot);
-    if (completed) queue.push(...(campaign.successors.get(quest.id) ?? []));
+    if (completed) {
+      autoClaim(player, campaign, scope, quest, snapshot);
+      queue.push(...(campaign.successors.get(quest.id) ?? []));
+    }
   }
 }
 
-export function creditKill(campaign, scope, entityId) {
+export function creditKill(campaign, scope, entityId, player) {
   const snapshot = createProgressSnapshot(scope, campaign);
-  const eligible = (campaign.kills.get(entityId) ?? []).filter(({ quest }) => unlocked(scope, campaign, quest, snapshot));
+  const candidates = campaign.kills.get(entityId) ?? [];
+  for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
+  const eligible = candidates.filter(({ quest }) => unlocked(scope, campaign, quest, snapshot));
   for (const { quest, condition } of eligible) {
-    transact(scope, campaign, quest, (record, save) => {
+    const completed = transact(scope, campaign, quest, (record, save) => {
       const current = conditionState(record, condition.id);
-      if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return;
+      if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
       markCondition(record, quest, condition, current.count + 1);
       save();
+      return record.complete;
     }, snapshot);
+    if (completed && player) autoClaim(player, campaign, scope, quest, snapshot);
   }
 }
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
-  return transact(scope, campaign, quest, (record, save) => {
+  let becameComplete = false;
+  const result = transact(scope, campaign, quest, (record, save) => {
     const current = conditionState(record, condition.id);
     if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return "unavailable";
     if (current.intent) return "pending";
     if (condition.type === "checkmark") {
       markCondition(record, quest, condition, 1);
+      becameComplete = record.complete;
       save();
       return "success";
     }
@@ -118,7 +129,10 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
       return "failed";
     }
     markCondition(record, quest, condition, condition.count);
+    becameComplete = record.complete;
     save();
     return "success";
   }, snapshot);
+  if (result === "success" && becameComplete) autoClaim(player, campaign, scope, quest, snapshot);
+  return result;
 }

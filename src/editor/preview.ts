@@ -1,9 +1,10 @@
 import type { LangPack } from "../schema/lang";
-import { ACTIVE, dependencyState, LOCKED, type EdgeState, type QuestState } from "../export/contract";
+import { ACTIVE, COMPLETE, dependencyState, LOCKED, type EdgeState, type QuestState } from "../export/contract";
 
-export type PreviewMode = "derived" | QuestState;
+export type PreviewMode = "derived" | QuestState | "cooldown";
 
 export function nodeVisual(mode: PreviewMode, deps: readonly string[]): QuestState {
+  if (mode === "cooldown") return COMPLETE;
   if (mode !== "derived") return mode;
   return deps.length === 0 ? ACTIVE : LOCKED;
 }
@@ -16,6 +17,19 @@ export function localized(lang: LangPack, locale: keyof LangPack, key: string) {
   return lang[locale][key] || lang.en_US[key] || key;
 }
 
-export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState): QuestState {
+export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState | "cooldown"): QuestState {
+  if (override === "cooldown") return COMPLETE;
   return override ?? nodeVisual(mode, deps);
+}
+
+export function formatCooldown(ms: number): string {
+  const total = Math.max(1, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const parts: string[] = [];
+  if (hours) parts.push(`${hours}h`);
+  if (minutes || hours) parts.push(`${minutes}m`);
+  parts.push(`${seconds}s`);
+  return parts.join(" ");
 }
