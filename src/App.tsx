@@ -752,7 +752,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </label>
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
         onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
-        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/refresh.png")} alt="" />
+        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
         {uiText("可重复")}</label>
       {quest.repeatable && <CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} />}

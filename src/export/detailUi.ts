@@ -170,19 +170,14 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const headerTags: Record<string, UiControl>[] = [];
   let tagRight = 321;
   const pushTag = (name: string, iconTexture: string, iconWidth: number, iconHeight: number) => {
-    const width = 16;
-    const height = 13;
-    tagRight -= width;
+    tagRight -= iconWidth;
     headerTags.push({ [name]: {
-      ...box(tagRight, 6, width, height), type: "panel", layer: 3,
-      controls: [
-        { bg: image("start_hover", 0.3) },
-        { icon: { ...box(Math.round((width - iconWidth) / 2), Math.round((height - iconHeight) / 2), iconWidth, iconHeight), type: "image", texture: iconTexture, layer: 3 } },
-      ],
+      ...box(tagRight, 6 + Math.round((13 - iconHeight) / 2), iconWidth, iconHeight),
+      type: "image", texture: iconTexture, layer: 3,
     } });
     tagRight -= 3;
   };
-  if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh", 12, 9);
+  if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const headingWidth = headerTags.length ? Math.max(80, tagRight - 9) : 304;
   return gate(detailMarker(id), 0, {
@@ -200,8 +195,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ...(quest.repeatable ? [
             { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
             { state_cooldown_time: {
-              ...label("#text", 29, 28, 305), localize: false, collection_index: d + 2,
-              bindings: [details, hover, view(hasTag("|cooldown|"), "#visible"), view("(#hover_text - '§f' - '§o' - '§r' - '|cooldown|')", "#text")],
+              ...label("#text", 29, 28, 305), text_alignment: "left", localize: false, collection_index: d + 2,
+              bindings: [hover, view(hasTag("|cooldown|"), "#visible"), view("(#hover_text - '§f' - '§o' - '§r' - '|cooldown|')", "#text")],
             } },
           ] : []),
           { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
@@ -213,15 +208,21 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const slot = d + 5 + i;
             const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures) };
             const badge = { ...box(x + 12, y + 12, 9, 9), type: "image", layer: 2 };
+            const isCheckmark = condition.type === "checkmark";
             return [
               { [`condition_icon_${i}`]: gate("|incomplete|", slot, { ...target, alpha: 0.6 }) },
               { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
-              ...["ready", "done"].flatMap(status => [
-                { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 1 }) },
-                { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
-                  ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
-                }) },
-              ]),
+              ...["ready", "done"].flatMap(status => isCheckmark
+                ? [{ [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, {
+                  ...target, alpha: 1, layer: 1,
+                  texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
+                }) }]
+                : [
+                  { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 1 }) },
+                  { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
+                    ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
+                  }) },
+                ]),
               { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
             ];
           }),
@@ -233,7 +234,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             return [
               { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
-                ...box(x + 12, y - 2, 10, 10), type: "image", layer: 4,
+                ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y + 12, 9, 9)),
+                type: "image", layer: 4,
                 texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
               }) })),
               { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, "tzgq.ui.detail_click_claim", language) },
