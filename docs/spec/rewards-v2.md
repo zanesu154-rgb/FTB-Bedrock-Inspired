@@ -26,25 +26,27 @@
 | `item`（已有） | `itemId: ResourceId`，`count: 正安全整数`，`textKey?: LangKey` | 发放指定物品 |
 | `xp`（已有） | `amount: 正安全整数`，`unit: "points" \| "levels"`，`textKey?: LangKey` | 发放经验点数或等级 |
 | `command`（新增） | `command: string`，`textKey: LangKey`（**必填**），`icon?: string` | 命令正文不适合直接展示给玩家，因此 `textKey` 必填；`icon` 缺省时使用 `minecraft:command_block` |
-| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 行为包内战利品表路径（如 `loot_tables/chests/simple_dungeon`）；`icon` 缺省时使用原版 `textures/ui/icon_blackfriday` |
+| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（基岩版 `/loot` 预期为相对 `loot_tables/` 目录、不带 `.json` 的路径，如 `chests/simple_dungeon`，实现前实测确认）；`icon` 缺省时使用 `minecraft:chest` |
 
 ### 2.2 复合奖励（顶层专属）
 
 | 类型 | 字段 | 说明与默认值 |
 | --- | --- | --- |
 | `random`（新增） | `pool: Array<{ reward: LeafReward, weight: 正安全整数 }>`（1～8 项），`textKey?: LangKey`，`icon?: string` | 按 `weight` 加权抽取 1 项；`icon` 缺省时使用原版 `textures/ui/random_dice`，右下角角标固定显示 `"?"` |
-| `choice`（新增） | `options: Array<LeafReward>`（2～4 项），`textKey?: LangKey`，`icon?: string` | 玩家手动选择 1 项领取；`icon` 缺省时使用原版 `textures/ui/random_dice`（可自定义图标） |
+| `choice`（新增） | `options: Array<LeafReward>`（2～4 项），`textKey?: LangKey`，`icon?: string` | 玩家手动选择 1 项领取；`icon` 缺省时使用原版 `textures/ui/icon_blackfriday`（魔法箱子，可自定义图标） |
 
 ### 2.3 编辑器新建默认值
 
 - `command`：`command: ""`（需作者填写），自动生成或提示填写 `textKey`，默认图标 `minecraft:command_block`。
-- `loot_table`：`table: "loot_tables/chests/simple_dungeon"`。
+- `loot_table`：`table: "chests/simple_dungeon"`。
 - `random`：`pool` 预填 2 项（权重均为 `1`，默认 `item`）。
 - `choice`：`options` 预填 2 项（默认 `item`）。
 
 ### 2.4 序列化形式（`quests_config.js`）
 
-`canonReward` 按各分支严格输出上述字段；省略未设置的 `textKey` 与 `icon`。`command` 导出时去掉首尾空白（若以 `/` 开头则规范去掉前导 `/` 以匹配 `player.runCommand` 约定）。
+`canonReward` 按各分支严格输出上述字段；省略未设置的 `textKey` 与 `icon`。
+- `command`：导出时去掉首尾空白（若以 `/` 开头则规范去掉前导 `/` 以匹配 `player.runCommand` 约定）。
+- `loot_table`：编辑器接受 `"loot_tables/chests/x"`、`"chests/x"`、`"chests/x.json"` 三种输入，导出时统一规范化为游戏需要的形式（去掉可选的 `loot_tables/` 前缀与 `.json` 后缀，例如 `chests/x`；最终形式以基岩版实测确认结果为准）。
 
 ---
 
@@ -56,7 +58,7 @@
   - `textKey` 必填且非空（且在 `en_US` 中有非空文案）；缺失时报错定位到 `rewards.<index>.textKey`。
   - 编辑器发出**信息/警告提示**（不阻断导出）：提示作者指令将以领取玩家身份执行，请确认命令安全无副作用。
 - **`loot_table`**：
-  - `table` 去掉首尾空白后须符合相对路径规则：`^[a-z0-9_./-]+$`，长度 1～128，禁止 `..`、禁止前导 `/`、禁止引号与控制字符；建议以 `loot_tables/` 开头（否则给出警告）。错误定位到 `rewards.<index>.table`。
+  - 去掉首尾空白后，允许可选的 `loot_tables/` 前缀和 `.json` 后缀；剥离规范化后长度须为 1～128 且符合字符集 `^[a-z0-9_./-]+$`，禁止 `..`、禁止前导 `/`、禁止引号与控制字符。错误定位到 `rewards.<index>.table`。
 - **`random`**：
   - `pool` 长度必须为 **1～8**（超过 8 或为空报错，定位到 `rewards.<index>.pool`）。
   - 每项 `weight` 必须是有限正安全整数（`≥ 1`），且总权重不超过 `Number.MAX_SAFE_INTEGER`。
@@ -75,11 +77,11 @@
 | 类型 | 默认图标 | 详情右下角角标 | 默认摘要（中 / 英） |
 | --- | --- | --- | --- |
 | `command` | `minecraft:command_block`（可自定义） | 无 | 使用必填 `textKey` 文案（编辑器卡片副标题预览命令原文） |
-| `loot_table` | 原版 `textures/ui/icon_blackfriday`（魔法箱子，可自定义） | 无 | 「战利品表 {table}」 / `Loot table {table}` |
+| `loot_table` | `minecraft:chest`（原版箱子物品图，可自定义） | 无 | 「战利品表 {table}」 / `Loot table {table}` |
 | `random` | 原版 `textures/ui/random_dice`（骰子，可自定义） | `"?"` | 「随机奖励（{n} 选 1）」 / `Random reward (1 of {n})` |
-| `choice` | 原版 `textures/ui/random_dice`（可自定义） | 无（可选显示选项数或省略） | 「自选奖励（{n} 选 1）」 / `Choose 1 of {n}` |
+| `choice` | 原版 `textures/ui/icon_blackfriday`（魔法箱子，可自定义） | 无（可选显示选项数或省略） | 「自选奖励（{n} 选 1）」 / `Choose 1 of {n}` |
 
-> 注：`textures/ui/icon_blackfriday` 与 `textures/ui/random_dice` 已在 `Mojang/bedrock-samples/resource_pack/textures/ui/` 核对存在。导出时不复制进 `Quests_RP`，直接引用原版路径；编辑器预览副本放 `public/skin/vanilla/` 并登记在 `NOTICE.md`（若引入）。
+> 注：`textures/ui/icon_blackfriday` 与 `textures/ui/random_dice` 已在 `Mojang/bedrock-samples/resource_pack/textures/ui/` 核对存在；`minecraft:chest` 已在 `VANILLA_ICONS` 中（`textures/blocks/chest_front`）。原版 `textures/ui/` 图标导出时不复制进 `Quests_RP`，直接引用原版路径；编辑器预览副本放 `public/skin/vanilla/` 并登记在 `NOTICE.md`（若引入）。
 
 ### 4.2 表单控件
 
@@ -88,7 +90,7 @@
   - 醒目安全提示条：“指令由任务包作者编写，将以领取者身份执行，请勿填入破坏性或不可信命令。”
   - 必填「显示文字」输入框（对应 `textKey`）与可选自定义图标选择器。
 - **`loot_table`**：
-  - 战利品表路径输入框（placeholder：`loot_tables/chests/simple_dungeon`），可选「显示文字」与自定义图标。
+  - 战利品表路径输入框（placeholder：`chests/simple_dungeon`，提示支持 `chests/x`、`loot_tables/chests/x`、`chests/x.json` 并在导出时自动规范化），可选「显示文字」与自定义图标。
 - **`random`**：
   - 候选池子列表（支持新增、删除、上移/下移，上限 8 项）：每项内嵌基础奖励编辑器（仅限 `item`/`xp`/`command`/`loot_table`）+ 整数「权重」输入框，旁边实时显示归一化概率百分比（如 `25%`）。
 - **`choice`**：
@@ -125,6 +127,7 @@
 - `tzgq.ui.choice_reward`：`Choose 1 of %1 rewards` / `自选奖励（%1 选 1）`
 - `tzgq.ui.choice_prompt`：`Choose one reward` / `请选择一项奖励`
 - `tzgq.ui.detail_click_choose`：`Click to choose` / `点击选择`
+- `tzgq.ui.reward_got`：`Received: %1` / `获得：%1`
 
 ### 5.3 脚本与原版贴图
 
@@ -166,6 +169,7 @@
 1. **`item` / `xp`（已有）**：保持现有 `pending → 发放 → claimed` 事务；背包满时回滚或保留 `pending` 供重试。
 2. **`command` 与 `loot_table`（不可回读型——先写后发，不重试）**：
    - `player.runCommand(...)` 和 `/loot give @s loot "<table>"` 的执行结果无法可靠回读（无法验证背包增量或外部副作用是否已部分发生）。
+   - **待实测项（背包满时的 `/loot give` 表现）**：实现前需在基岩版实机确认背包全满时 `/loot give @s loot "<table>"` 是将多余物品掉落在玩家脚下还是直接丢失。如果实测会丢失，则在领取 `loot_table` 之前先检查玩家背包空位，空位不足时返回「背包空间不足」（`tzgq.ui.full`），**不发放也不写已领取**；若实测会安全掉落地面，则直接进入先写后发流程。
    - 事务顺序：**先在同一事务内将 `record.rewards[id]` 写入 `{ state: "claimed" }`（并视需要写入 `claimedAt`）并落盘 DP，再执行命令**：
      - `command`：`player.runCommand(reward.command)`
      - `loot_table`：`player.runCommand(\`loot give @s loot "${reward.table}"\`)`
@@ -177,27 +181,29 @@
    - 随后按 `pool[pick].reward` 的类型执行发放：
      - 若抽中 `item`/`xp`：走现有可回滚发放流程，成功后改为 `{ state: "claimed", pick }`；背包满时保留 `pending` + `pick` 供清理背包后重试。
      - 若抽中 `command`/`loot_table`：先改为 `{ state: "claimed", pick }` 落盘，再执行命令（不重试）。
+   - **领取成功反馈**：发放成功后，向领取玩家本人发送一条聊天提示（`tzgq.ui.reward_got`，即「获得：%1」 / `Received: %1`），`%1` 为实际发放子奖励的本地化名称与数量；**组队模式下只提示领取者本人**。
    - **可重复任务**：冷却结束进入下一轮（`rollRepeatable` 清空 `record.rewards`）后，新的一轮会重新抽签。
 4. **`choice`（玩家选定后锁定，不可更改）**：
    - 玩家点击详情页的 `choice` 奖励按钮 → 打开 `choice_dialog` 选项面板（此时不写存档）。
    - 玩家点击选项 `k`（`0 <= k < options.length`）→ 事务检查若已存在 `claimed` 则拒绝；若已有 `pending` 且 `choice` 已定则沿用已定 `choice`（防竞态）；否则写入 `{ state: "pending", player: player.id, at: Date.now(), choice: k }` 并落盘，**选定后不可再改选其他项**。
    - 随后按 `options[k]` 执行与 `random` 相同的子奖励发放逻辑（`item`/`xp` 可因背包满重试同一选项；`command`/`loot_table` 先落盘 `claimed` 再执行）。
+   - **领取成功反馈**：发放成功后，同样向领取玩家本人发送一条 `tzgq.ui.reward_got` 聊天提示，内容为所选子奖励的名称与数量；**组队模式下只提示领取者本人**。
    - 若玩家点击选项面板的「返回」，关闭面板不写存档，保留未领取状态。
 
 ### 6.3 组队、自动领奖与批量领取交互
 
 | 场景 | `item` / `xp` | `command` / `loot_table` | `random` | `choice` |
 | --- | --- | --- | --- | --- |
-| **单人手动领取** | 正常发放 | 先落盘后以玩家执行 | 先抽签落盘再发放 | 打开选项面板手动选 1 项 |
-| **组队手动领取** | 首位领取者获得，全队记已领 | 首位领取者为 `@s` 执行，全队记已领 | 首位领取者抽签并获得，全队记已领 | 首位选定的队员选定并获得，全队记已领；并发点击受 `transact` 锁与 `revision` 保护 |
-| **自动领奖（`autoClaim`）** | 完成瞬间自动发放 | 完成瞬间以触发玩家为 `@s` 自动执行 | 完成瞬间自动抽签发放 | **跳过**（不自动帮玩家选，留待玩家打开详情手动选择；任务保持 `claimable` 状态） |
-| **章节批量领取（`claimChapter`）** | 自动领取 | 自动执行 | 自动抽签领取 | **跳过**（保留在对应任务详情中由玩家手动选择；批量提示可说明仍有需手动选择的奖励） |
+| **单人手动领取** | 正常发放 | 先落盘后以玩家执行 | 先抽签落盘再发放，聊天提示结果 | 打开选项面板手动选 1 项，聊天提示结果 |
+| **组队手动领取** | 首位领取者获得，全队记已领 | 首位领取者为 `@s` 执行，全队记已领 | 首位领取者抽签并获得（仅提示本人），全队记已领 | 首位选定的队员选定并获得（仅提示本人），全队记已领；并发点击受 `transact` 锁与 `revision` 保护 |
+| **自动领奖（`autoClaim`）** | 完成瞬间自动发放 | 完成瞬间以触发玩家为 `@s` 自动执行 | 完成瞬间自动抽签发放并提示触发者 | **跳过**（不自动帮玩家选，留待玩家打开详情手动选择；任务保持 `claimable` 状态） |
+| **章节批量领取（`claimChapter`）** | 自动领取 | 自动执行 | 自动抽签领取并提示领取者 | **跳过**（保留在对应任务详情中由玩家手动选择；批量提示可说明仍有需手动选择的奖励） |
 
 ### 6.4 安全说明
 
 - `command` 由任务包作者编写并打包进 `.mcaddon`，与行为包脚本同属可信作者内容，不开放给普通玩家运行时输入。
 - 编辑器在 `command` 表单显示明确风险提示；校验层禁止空命令、控制字符与超长命令（> 512 字符）。
-- `loot_table` 路径校验禁止引号与路径穿越字符，拼接进 `loot give @s loot "..."` 前保证安全。
+- `loot_table` 路径校验禁止引号与路径穿越字符，规范化后拼接进 `loot give @s loot "..."` 保证安全。
 
 ---
 
@@ -214,18 +220,20 @@
 
 ### 8.1 自动化测试
 
-- [ ] **Zod 与校验**：覆盖 `command`（缺 `textKey`、空命令、超 512 字符、控制字符）、`loot_table`（非法字符、`..`）、`random`（空池、>8 项、非正权重、嵌套 `random`/`choice`）、`choice`（<2 项、>4 项、嵌套）的正反例。
-- [ ] **导出与槽位预算**：`random` 右下角显示 `"?"`；`choice` 复用详情已有槽位，`DETAIL_SLOTS` 保持 37；生成的 JSON UI 不含 `" or "`；原版图标 `textures/ui/icon_blackfriday` 和 `textures/ui/random_dice` 不被复制进 `Quests_RP`。
+- [ ] **Zod 与校验**：覆盖 `command`（缺 `textKey`、空命令、超 512 字符、控制字符）、`loot_table`（`loot_tables/chests/x`、`chests/x`、`chests/x.json` 三种合法输入与规范化导出，以及非法字符、`..` 反例）、`random`（空池、>8 项、非正权重、嵌套 `random`/`choice`）、`choice`（<2 项、>4 项、嵌套）的正反例。
+- [ ] **导出与槽位预算**：`loot_table` 默认图标为 `minecraft:chest`，`random` 为 `textures/ui/random_dice` 且右下角显示 `"?"`，`choice` 为 `textures/ui/icon_blackfriday`；`choice` 复用详情已有槽位，`DETAIL_SLOTS` 保持 37；生成的 JSON UI 不含 `" or "`；原版图标 `textures/ui/icon_blackfriday` 和 `textures/ui/random_dice` 不被复制进 `Quests_RP`。
 - [ ] **运行时事务**：
-  - `random` 抽中 `item` 但背包满时保留 `pending + pick`，清理背包重试时沿用同一个 `pick` 不重抽；可重复任务下一轮重置后重新抽。
-  - `choice` 选定后锁定 `choice` 下标不可更改；在 `autoClaim` 与 `claimChapter` 中自动跳过。
+  - `random` 抽中 `item` 但背包满时保留 `pending + pick`，清理背包重试时沿用同一个 `pick` 不重抽；可重复任务下一轮重置后重新抽；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）。
+  - `choice` 选定后锁定 `choice` 下标不可更改；领取成功向领取者发送 `tzgq.ui.reward_got` 聊天提示（组队只提示本人）；在 `autoClaim` 与 `claimChapter` 中自动跳过。
   - `command` 与 `loot_table` 先写入 `claimed` 再调用 `player.runCommand`；模拟命令抛错时记录日志且不回滚、不重复执行。
   - 组队模式下首位领取者生效，其余队员看到已领取。
 
-### 8.2 基岩版实机验收清单（实现 PR 后执行）
+### 8.2 基岩版实机验收清单（实现 PR 前/后执行）
 
+- [ ] **实现前先实测 `/loot` 路径格式**：确认基岩版 `/loot give @s loot "chests/simple_dungeon"` 与是否带 `loot_tables/` 或 `.json` 的实际行为，按实测结果定死导出规范化格式。
+- [ ] **实现前先实测背包满时 `/loot give` 的表现**：填满背包执行 `/loot give @s loot "chests/simple_dungeon"`，确认多余物品是掉落在地面还是丢失；若会丢失则按第 6.2 节启用背包空位预检。
 - [ ] `command` 奖励：`/give @s diamond 1` 或 `/effect @s speed 30 1` 正确作用于领取玩家自身，详情显示自定义 `textKey` 文本而非命令原文。
-- [ ] `loot_table` 奖励：配置 `loot_tables/chests/simple_dungeon`，点击领取后箱子战利品直接进入背包，图标显示原版魔法箱子（`icon_blackfriday`）。
-- [ ] `random` 奖励：配置权重池，详情图标显示原版骰子（`random_dice`）与右下角 `"?"`；填满背包触发失败后清出空位重试，拿到的仍是同一项抽中结果；可重复任务冷却后下一轮可重新抽取。
-- [ ] `choice` 奖励：点击奖励打开选项面板（2～4 项 + 返回），点返回不领奖，选定一项后发放对应奖励且不能再改；测试自动领奖与章节一键领取时会跳过 `choice` 奖励。
-- [ ] 组队模式下一人领取 `command` / `loot_table` / `random` / `choice` 后，队友界面同步变为已领取且无法二次领取。
+- [ ] `loot_table` 奖励：配置 `chests/simple_dungeon`，详情图标显示原版箱子（`minecraft:chest`），点击领取后战利品正确发放到玩家背包。
+- [ ] `random` 奖励：详情图标显示原版骰子（`random_dice`）与右下角 `"?"`；领取后聊天栏收到「获得：<子奖励名与数量>」提示；填满背包触发失败后清出空位重试，拿到的仍是同一项抽中结果；可重复任务冷却后下一轮可重新抽取。
+- [ ] `choice` 奖励：详情图标显示原版魔法箱子（`icon_blackfriday`）；点击打开选项面板（2～4 项 + 返回），点返回不领奖，选定一项后发放对应奖励、聊天栏收到「获得：<子奖励名与数量>」提示且不能再改；测试自动领奖与章节一键领取时会跳过 `choice` 奖励。
+- [ ] 组队模式下一人领取 `command` / `loot_table` / `random` / `choice` 后，队友界面同步变为已领取且无法二次领取；`random` / `choice` 的获得提示仅发给领取者本人。
