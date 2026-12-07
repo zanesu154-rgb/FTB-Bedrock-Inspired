@@ -26,7 +26,7 @@ export function edgePolyline(
   if (!start || !end) return [];
 
   const lastSegment = path.length - 2 - end.segment;
-  if (start.segment + start.fraction >= lastSegment + (1 - end.fraction)) return [];
+  if (start.segment + start.exit >= lastSegment + (1 - end.exit)) return [];
   const visible = [start.point, ...path.slice(start.segment + 1, lastSegment + 1), end.point]
     .map(({ x, y }) => ({ x, y }));
   return visible.filter((point, index) => {
@@ -129,23 +129,20 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId, stroke: num
     const to = path[segment + 1];
     const dx = to.x - from.x, dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
-    if (!length) continue;
-    const nx = -dy / length * stroke / 2, ny = dx / length * stroke / 2;
-    const touchesFrame = ({ x, y }: Point) => inside({ x, y }) ||
-      inside({ x: x + nx, y: y + ny }) || inside({ x: x - nx, y: y - ny });
-    if (touchesFrame(to)) continue;
+    if (!length || inside(to)) continue;
     const pointAt = (fraction: number) => ({
-      x: from.x + (to.x - from.x) * fraction,
-      y: from.y + (to.y - from.y) * fraction,
+      x: from.x + dx * fraction,
+      y: from.y + dy * fraction,
     });
     let low = 0;
     let high = 1;
     for (let step = 0; step < 24; step++) {
       const mid = (low + high) / 2;
-      if (touchesFrame(pointAt(mid))) low = mid;
+      if (inside(pointAt(mid))) low = mid;
       else high = mid;
     }
-    return { segment, fraction: high, point: pointAt(high) };
+    const extended = Math.max(0, high - stroke / 2 / length);
+    return { segment, exit: high, fraction: extended, point: pointAt(extended) };
   }
 }
 

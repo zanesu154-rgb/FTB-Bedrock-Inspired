@@ -15,7 +15,7 @@ function setup(grantStarterBook = true, full = false) {
     setDynamicProperty: (key: string, value: boolean) => properties.set(key, value),
   };
   loadRuntime("main.js", [], {
-    ItemStack, grantStarterBook, campaigns: new Map(), trackQuestBooks: vi.fn(),
+    ItemStack, buildId: "test", grantStarterBook, campaigns: new Map(), trackQuestBooks: vi.fn(),
     system: { beforeEvents: { startup: signal("startup") } },
     world: { afterEvents: Object.fromEntries(["playerSpawn", "playerLeave", "entityDie", "playerDimensionChange"].map(name => [name, signal(name)])) },
   });

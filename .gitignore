@@ -4,3 +4,4 @@ public/assets
 .DS_Store
 *.local
 tests/browser/screenshots/
+public/template/build.json

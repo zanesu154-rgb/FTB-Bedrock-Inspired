@@ -29,7 +29,7 @@ import { simulatedNodeVisual } from "./preview";
 import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
-import { fetchAsset, loadTemplate } from "../export/loadTemplate";
+import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
@@ -104,6 +104,7 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 }
 
 async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+  await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   const result = await buildPackFiles({

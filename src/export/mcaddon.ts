@@ -22,6 +22,7 @@ import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, STROKE, type EdgeWidth } from "./raster";
 import { selfCheck } from "./selfCheck";
+import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
 const ZIP_EPOCH = new Date(1980, 0, 1, 0, 0, 0);
@@ -31,6 +32,7 @@ const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 
 export type PackInput = {
   config: QuestConfig;
+  buildId?: string;
   edgeWidth?: EdgeWidth;
   bookTarget?: BookTarget;
   lang: LangPack;
@@ -108,6 +110,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\n`);
+  putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
@@ -281,6 +284,7 @@ function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) =>
 function replaced(path: string): boolean {
   return path.startsWith("Quests_RP/textures/tzgq/")
     || path === "Quests_BP/scripts/config/quests_config.js"
+    || path === "Quests_BP/scripts/generated/build.js"
     || path === "Quests_BP/scripts/generated/layout.js"
     || path === "Quests_BP/manifest.json"
     || path === "Quests_RP/manifest.json"

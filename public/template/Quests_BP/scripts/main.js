@@ -1,4 +1,5 @@
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, ItemStack, system, world } from "@minecraft/server";
+import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
 import { creditKill, inspect } from "./conditions/index.js";
@@ -7,6 +8,7 @@ import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
 
+console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
 
 function forPlayer(player, operation) {
