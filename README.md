@@ -61,3 +61,8 @@ npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/
 村民和僵尸村民在编辑器中轮播群系图，导出附加包时每种实体固定使用一张沙漠图。
 
 覆盖率测试会列出缺少官方双语名称的已知文件 ID。Pages 构建会用本次下载的 Release 索引重新验证。
+
+## 许可证
+
+本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、Unifont 字体等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
+
