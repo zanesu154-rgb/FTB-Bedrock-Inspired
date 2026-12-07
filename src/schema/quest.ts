@@ -108,8 +108,14 @@ const chapterRequirement = z.union([
   z.object({ previousChapter: z.literal(true) }).strict(),
 ]);
 
-const chapterV2 = chapter.extend({ requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
-const questV2 = quest.extend({ depMode: z.enum(["all", "any", "count"]).optional(), depCount: positiveInt.optional() })
+const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
+const chapterV2 = chapter.extend({ pages: z.array(pageV2).min(1), requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
+const questV2 = quest.extend({
+  depMode: z.enum(["all", "any", "count"]).optional(),
+  depCount: positiveInt.optional(),
+  optional: z.boolean().optional(),
+  visibility: z.enum(["visible", "secret", "hidden"]).optional(),
+})
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {
       ctx.addIssue({ code: "custom", path: ["depCount"], message: "仅计数依赖需要填写前置数量" });
@@ -129,6 +135,8 @@ export type Campaign = QuestConfig["campaigns"][number];
 export type Chapter = Campaign["chapters"][number];
 export type Page = Chapter["pages"][number];
 export type Quest = Campaign["quests"][number];
+export type QuestVisibility = NonNullable<Quest["visibility"]>;
+export type PageVisibilityMode = NonNullable<Page["visibilityMode"]>;
 export type Edge = NonNullable<Page["edges"]>[number];
 export type Condition = Quest["conditions"][number];
 export type Reward = Quest["rewards"][number];

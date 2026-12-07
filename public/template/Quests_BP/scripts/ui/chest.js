@@ -2,7 +2,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
-import { chapterForScope, createProgressSnapshot, forgetProgressRevision, progressRevision, requiredQuest, key, read, scopeFor, stateFor, write } from "../progress/store.js";
+import { chapterForScope, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
@@ -117,6 +117,14 @@ function snapshotFor(view) {
   return createProgressSnapshot(view.scope, view.campaign);
 }
 
+function pageForQuest(campaign, quest) {
+  return campaign.chapters?.find(entry => entry.id === quest.chapterId)?.pages?.find(entry => entry.id === quest.pageId);
+}
+
+function visibilityFor(view, quest, snapshot) {
+  return questVisibility(quest, snapshot, pageForQuest(view.campaign, quest));
+}
+
 function refreshGraph(view, snapshot = snapshotFor(view)) {
   const { campaign, scope, chapter, page, container } = view;
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
@@ -125,7 +133,7 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       const locked = !chapterForScope(scope, campaign, chapter, snapshot);
       const progress = snapshot.progress(id);
       return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
-    }, requiredQuest);
+    }, requiredQuest, quest => visibilityFor(view, quest, snapshot));
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);
@@ -168,7 +176,16 @@ function openModal(view, tag, returnTo, snapshot) {
   for (const entry of entries) {
     if (entry.action.kind === "modal_quest") {
       const quest = view.campaign.questsById.get(entry.action.id);
-      if (quest) entry.text = `|${stateFor(view.scope, view.campaign, quest, undefined, snapshot ??= snapshotFor(view))}|`;
+      if (quest) {
+        const snap = snapshot ??= snapshotFor(view);
+        const vis = visibilityFor(view, quest, snap);
+        if (vis === "hidden" || vis === "secret") {
+          entry.text = `|${vis}|`;
+          entry.disabled = true;
+        } else {
+          entry.text = `|${stateFor(view.scope, view.campaign, quest, undefined, snap)}|`;
+        }
+      }
     }
     if (entry.action.kind !== "modal_campaign") continue;
     const campaign = campaigns.get(entry.action.id);
@@ -176,7 +193,7 @@ function openModal(view, tag, returnTo, snapshot) {
       campaign.id === view.campaign?.id ? "|selected|" : undefined;
   }
   view.modal = { tag, underlay, entries, returnTo };
-  for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry);
+  for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry.disabled ? { text: entry.text } : entry);
   syncSlot(view.container, 0, { text: underlay + tag + "|overlay|" });
 }
 
@@ -194,6 +211,7 @@ function closeModal(view) {
 function pollModal(view) {
   const { player, container, modal } = view;
   const clicked = modal.entries.find(entry => {
+    if (entry.disabled) return false;
     const item = container.getItem(modalStart + entry.offset);
     return item?.typeId !== BUTTON || item.amount !== 2;
   });
@@ -376,6 +394,7 @@ function showQuest(view, questId, returnModal, snapshot = snapshotFor(view)) {
   const { player, campaign, scope } = view;
   const quest = campaign.questsById.get(questId);
   if (!quest || quest.chapterId !== view.chapter?.id || !canUseChapter(view, view.chapter, snapshot)) return;
+  if (visibilityFor(view, quest, snapshot) !== "visible") return;
   const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
   const id = layout.details?.[questId];
   if (!id) return;
@@ -389,6 +408,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
   const live = scopeFor(player, campaign);
   if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view, chapter, snapshot)) return;
   for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
+    if (visibilityFor(view, quest, snapshot) !== "visible") continue;
     const record = snapshot.record(quest.id);
     if (!record.complete) continue;
     for (const reward of quest.rewards) {

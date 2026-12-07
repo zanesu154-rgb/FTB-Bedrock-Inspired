@@ -94,6 +94,7 @@ type EditorState = {
   setLocale: (locale: keyof LangPack) => void;
   tightenPage: () => void;
   resizePage: (width: number, height: number, shift?: Point) => void;
+  setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
   copyNodes: () => void;
@@ -279,6 +280,19 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
+    setPageVisibilityMode(mode) {
+      const state = get();
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      const next = mode === "lookahead" ? "lookahead" : undefined;
+      if (!page || page.visibilityMode === next) return;
+      commit(mapPages(state.config, state.campaignId, state.chapterId, entry => {
+        if (entry.id !== state.pageId) return entry;
+        const copy = { ...entry };
+        if (next) copy.visibilityMode = next;
+        else delete copy.visibilityMode;
+        return copy;
+      }), state.lang);
     },
     resizePage(width, height, shift = { x: 0, y: 0 }) {
       if (![width, height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 4096) ||

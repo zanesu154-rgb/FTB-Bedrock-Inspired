@@ -37,7 +37,7 @@ export function chapterAvailable(campaign: Campaign, chapter: Chapter, done: (id
   const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const previous = ordered[ordered.findIndex(value => value.id === chapter.id) - 1];
   return Boolean(previous && chapterAvailable(campaign, previous, done, seen) &&
-    campaign.quests.filter(quest => quest.chapterId === previous.id).every(quest => done(quest.id)));
+    campaign.quests.filter(quest => quest.chapterId === previous.id && !quest.optional).every(quest => done(quest.id)));
 }
 
 export function deadlockPath(campaign: Campaign, startingQuest?: string): string[] | undefined {
@@ -63,7 +63,7 @@ export function deadlockPath(campaign: Campaign, startingQuest?: string): string
     const previous = ordered[index - 1];
     graph.set(`c:${chapter.id}`, requires && "quests" in requires
       ? requires.quests.filter(id => !complete.has(id)).map(id => `q:${id}`)
-      : previous ? [`c:${previous.id}`, ...campaign.quests.filter(q => q.chapterId === previous.id && !complete.has(q.id)).map(q => `q:${q.id}`)] : []);
+      : previous ? [`c:${previous.id}`, ...campaign.quests.filter(q => q.chapterId === previous.id && !q.optional && !complete.has(q.id)).map(q => `q:${q.id}`)] : []);
   }
   for (const quest of campaign.quests) {
     if (complete.has(quest.id)) continue;

@@ -403,7 +403,15 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       bindings: [hover, bind(normalized, "#texture")],
     } });
     const ratio = Number(size[0]) / 34;
-    controls.push({ icon: image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
+    controls.push({ icon: {
+      ...image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3),
+      collection_index: slot, bindings: [hover, bind(`(not ${hasTag("_concealed")})`, "#visible")],
+    } });
+    controls.push({ secret_mark: {
+      ...label("?", [0, Math.round(9 * ratio)], [size[0], Math.round(16 * ratio)], true),
+      localize: false, font_scale_factor: Number((1.4 * ratio).toFixed(3)),
+      collection_index: slot, bindings: [hover, bind(hasTag("_concealed_secret"), "#visible")],
+    } });
     controls.push({ locked_shade: {
       ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 4),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
@@ -461,6 +469,8 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
           ...image(`textures/tzgq/${edge.texture}_hover`, [edge.rect.x - Number(offset[0]), edge.rect.y - Number(offset[1])],
             [edge.rect.width, edge.rect.height], 1),
           keep_ratio: false, color,
+          collection_index: page.actions.length + edgeIndex + 1,
+          bindings: [hover, bind(`(not ${hasTag("edge_hidden")})`, "#visible")],
         } }];
       }) : [];
     const highlight: UiControl = hoverEdges.length ? {
@@ -472,7 +482,8 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, 5), alpha: 0.2 };
     controls.push({ press: {
       ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: kind === "chapter"
-        ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")] : [details],
+        ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
+        : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
       controls: [{ highlight }],
     } });
@@ -508,12 +519,25 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
             const y = row ? 23 + index * 20 : footerY;
             const size: [number, number] = [row ? width - 14 : footerWidth - 2, 18];
             const slot = start + offset;
+            const isQuestRow = action.kind === "modal_quest";
+            const notSecret = [hover, bind(`(not ${hasTag("|secret|")})`, "#visible")];
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
-                ...(icon ? [{ icon: image(foreground(icon), [3, 2], [14, 14], 3) }] : []),
-                { caption: label(caption, [icon ? 21 : 2, 4], [size[0] - (action.kind === "modal_quest" ? 88 : icon ? 28 : 4), 13], !row) },
+                ...(icon ? [{ icon: {
+                  ...image(foreground(icon), [3, 2], [14, 14], 3),
+                  ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
+                } }] : []),
+                { caption: {
+                  ...label(caption, [icon ? 21 : 2, 4], [size[0] - (isQuestRow ? 88 : icon ? 28 : 4), 13], !row),
+                  ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
+                } },
+                ...(isQuestRow ? [{ secret_caption: {
+                  ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, 4], [size[0] - 88, 13], false),
+                  collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
+                } }] : []),
                 { press: {
-                  ...box([0, 0], size, 5), type: "button", collection_index: slot, bindings: [details],
+                  ...box([0, 0], size, 5), type: "button", collection_index: slot,
+                  bindings: isQuestRow ? [details, hover, bind(`(not ${hasTag("|secret|")})`, "#visible")] : [details],
                   button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
                   controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }],
                 } },
@@ -528,7 +552,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
               } });
             }
-            if (action.kind === "modal_quest") {
+            if (isQuestRow) {
               for (const state of QUEST_STATES) {
                 const visibility = [hover, bind(hasTag(`|${state}|`), "#visible")];
                 controls.push({ [`status_${state}`]: {
@@ -542,7 +566,14 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
                 } });
               }
             }
-            return { [`modal_button_${offset}`]: { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls } };
+            const panel: UiControl = { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls };
+            if (!isQuestRow) return { [`modal_button_${offset}`]: panel };
+            const wrapped: UiControl = {
+              ...box([x, y], size, 4), type: "panel", collection_index: slot,
+              bindings: [details, hover, bind(`(not ${hasTag("|hidden|")})`, "#visible")],
+              controls: [{ modal_row: { ...panel, offset: [0, 0], size: FULL_SCREEN, layer: 0 } }],
+            };
+            return { [`modal_button_${offset}`]: wrapped };
           }),
         ],
       } },

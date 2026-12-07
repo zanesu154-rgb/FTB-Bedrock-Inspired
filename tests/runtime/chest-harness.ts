@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 export function loadRuntime<T>(path: string, exports: string[], dependencies: Record<string, unknown>): T {
   if (path === "ui/chest.js") {
     const helpers = loadRuntime<Record<string, unknown>>("progress/store.js",
-      ["chapterForScope", "createProgressSnapshot", "forgetProgressRevision", "progressRevision", "requiredQuest"], { world: dependencies.world });
+      ["chapterForScope", "createProgressSnapshot", "forgetProgressRevision", "progressRevision", "questVisibility", "requiredQuest"], { world: dependencies.world });
     if (dependencies.recordFor && !dependencies.createProgressSnapshot) {
       const create = helpers.createProgressSnapshot as (...args: unknown[]) => unknown;
       const recordFor = dependencies.recordFor;

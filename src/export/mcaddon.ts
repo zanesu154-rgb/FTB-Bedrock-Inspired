@@ -240,8 +240,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         frames.set(source, bytes);
       }
       put(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`, bytes);
+      if (state === LOCKED) put(`Quests_RP/textures/tzgq/start_concealed_secret_${shape}.png`, bytes);
     }
   }
+  const transparent = encodePNG(new Uint8Array(4), 1, 1);
+  put("Quests_RP/textures/tzgq/start_concealed_hidden.png", transparent);
+  put("Quests_RP/textures/tzgq/edge_hidden.png", transparent);
   for (const icon of icons) {
     for (const state of STATES) {
       const { name } = resolveStateIcon(icon, state);
