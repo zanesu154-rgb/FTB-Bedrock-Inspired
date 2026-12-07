@@ -454,4 +454,82 @@ describe("event conditions runtime", () => {
     expect(readKeys.some(k => k.includes("q_match"))).toBe(true);
     expect(readKeys.some(k => k.includes("q_other_1") || k.includes("q_other_2"))).toBe(false);
   });
+
+  it("credits bow and trident on release after charging, ignores stop, and deduplicates release + stop", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_bow", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:bow", count: 5 }] },
+        { id: "q_trident", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:trident", count: 5 }] },
+      ],
+    });
+
+    // Bow: start -> release credits 1.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.flushTick();
+    expect(h.record("q_bow").conditions.c1).toBeUndefined();
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Bow: start -> stop credits 0.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Bow: start -> release -> stop credits only 1 (total 2).
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 2, done: false });
+
+    // Bow: itemUse -> release (without itemStartUse) also credits 1 (total 3).
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    h.flushTick();
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 2, done: false });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 3, done: false });
+
+    // Bow: stray release without charging credits 0.
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:bow" } });
+    expect(h.record("q_bow").conditions.c1).toEqual({ count: 3, done: false });
+
+    // Trident: start -> release credits 1; start -> stop credits 0; start -> release -> stop credits 1 (total 2).
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    expect(h.record("q_trident").conditions.c1).toEqual({ count: 1, done: false });
+
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    expect(h.record("q_trident").conditions.c1).toEqual({ count: 1, done: false });
+
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:trident" } });
+    expect(h.record("q_trident").conditions.c1).toEqual({ count: 2, done: false });
+  });
+
+  it("ignores crossbow loading (itemCompleteUse) and credits only firing (instant itemUse)", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_xbow", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:crossbow", count: 3 }] },
+      ],
+    });
+
+    // Loading a crossbow: start + use -> complete must NOT credit.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    h.flushTick();
+    h.listeners.itemCompleteUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    expect(h.record("q_xbow").conditions.c1).toBeUndefined();
+
+    // Firing a loaded crossbow: instant itemUse without itemStartUse credits 1.
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    h.flushTick();
+    expect(h.record("q_xbow").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Aborted load: start -> release does NOT credit.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:crossbow" } });
+    expect(h.record("q_xbow").conditions.c1).toEqual({ count: 1, done: false });
+  });
 });

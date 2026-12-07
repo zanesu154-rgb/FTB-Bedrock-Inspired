@@ -95,6 +95,9 @@ world.afterEvents.playerInteractWithEntity?.subscribe(({ player, target }) => {
   if (!entityId || entityId === BOOK_VIEW_ENTITY) return;
   forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId));
 });
+const RELEASE_TO_USE = new Set(["minecraft:bow", "minecraft:trident"]);
+const IGNORE_COMPLETE_USE = new Set(["minecraft:crossbow"]);
+
 world.afterEvents.itemStartUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id || !itemStack?.typeId) return;
   chargingUse.set(source.id, { itemId: itemStack.typeId, tick: system.currentTick ?? 0 });
@@ -104,6 +107,11 @@ world.afterEvents.itemUse?.subscribe(({ source, itemStack }) => {
   const itemId = itemStack?.typeId;
   if (!source?.id || !itemId) return;
   const tick = system.currentTick ?? 0;
+  if (RELEASE_TO_USE.has(itemId)) {
+    if (chargingUse.get(source.id)?.itemId !== itemId) chargingUse.set(source.id, { itemId, tick });
+    pendingInstantUse.delete(source.id);
+    return;
+  }
   if (chargingUse.get(source.id)?.tick === tick) return;
   const token = { itemId, tick };
   pendingInstantUse.set(source.id, token);
@@ -121,15 +129,23 @@ world.afterEvents.itemCompleteUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id || !itemId) return;
   chargingUse.delete(source.id);
   pendingInstantUse.delete(source.id);
+  if (IGNORE_COMPLETE_USE.has(itemId)) return;
   forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
 });
-const cancelItemUse = ({ source }) => {
+world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
+  if (!source?.id) return;
+  const active = chargingUse.get(source.id);
+  chargingUse.delete(source.id);
+  pendingInstantUse.delete(source.id);
+  const itemId = itemStack?.typeId;
+  if (!itemId || !RELEASE_TO_USE.has(itemId) || active?.itemId !== itemId) return;
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
+});
+world.afterEvents.itemStopUse?.subscribe(({ source }) => {
   if (!source?.id) return;
   chargingUse.delete(source.id);
   pendingInstantUse.delete(source.id);
-};
-world.afterEvents.itemStopUse?.subscribe(cancelItemUse);
-world.afterEvents.itemReleaseUse?.subscribe(cancelItemUse);
+});
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
   chargingUse.delete(playerId);
   pendingInstantUse.delete(playerId);
