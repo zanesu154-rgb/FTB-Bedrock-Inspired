@@ -341,7 +341,9 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(bodyControls.tag_optional.bindings).toBeUndefined();
     expect(bodyControls.tag_repeatable.bindings).toBeUndefined();
     expect(bodyControls.state_cooldown).toBeUndefined();
-    expect(bodyControls.state_cooldown_time).toBeUndefined();
+    expect(bodyControls.state_cooldown_time.controls[0].text.text).toBe("#hover_text");
+    expect(bodyControls.state_cooldown_time.controls[0].text.collection_index).toBe(12);
+    expect(bodyControls.state_cooldown_time.controls[0].text.bindings[0].binding_condition).toBe("always");
     expect(bodyControls.state_cooldown_icon).toBeDefined();
     const tipRows = Object.assign({}, ...bodyControls.state_cooldown_tip.controls[0].highlight.controls[1].body_text.controls);
     expect(tipRows.count.collection_index).toBe(12);
