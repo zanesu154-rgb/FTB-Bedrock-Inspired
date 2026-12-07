@@ -27,6 +27,7 @@ export type UiBinding = {
   binding_name?: string;
   binding_name_override?: string;
   binding_collection_name?: string;
+  binding_condition?: string;
   source_control_name?: string;
   source_property_name?: string;
   target_property_name?: string;

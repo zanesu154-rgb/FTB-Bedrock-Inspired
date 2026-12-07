@@ -74,6 +74,12 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:oak_sapling": "textures/blocks/sapling_oak",
   "minecraft:wheat": "textures/items/wheat",
   "minecraft:wheat_seeds": "textures/items/seeds_wheat",
+  "minecraft:name_tag": "textures/items/name_tag",
+  "minecraft:oak_sign": "textures/items/sign",
+  "minecraft:command_block": "textures/blocks/command_block_front_mipmap",
+  "minecraft:lead": "textures/items/lead",
+  "minecraft:iron_pickaxe": "textures/items/iron_pickaxe",
+  "minecraft:grass_block": "textures/blocks/grass_side_carried",
 };
 
 export const VANILLA_ICONS: Record<string, string> = { ...COMMON_VANILLA_ICONS, ...GENERATED_VANILLA_ICONS };

@@ -73,7 +73,8 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const detailBody = Object.assign({}, ...detailControl.controls).body;
   const detailChildren = Object.assign({}, ...detailBody.controls);
   expect(detailChildren.state_cooldown).toBeUndefined();
-  expect(detailChildren.state_cooldown_time).toBeUndefined();
+  expect(detailChildren.state_cooldown_time.controls[0].text.text).toBe("#hover_text");
+  expect(detailChildren.state_cooldown_time.controls[0].text.bindings[0].binding_condition).toBe("always");
   expect(detailChildren.state_cooldown_icon).toMatchObject({
     type: "image",
     texture: "textures/ui/timer",

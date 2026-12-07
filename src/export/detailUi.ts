@@ -206,6 +206,30 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
 }
 
+const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
+  "collect", "kill", "break_block", "place_block", "interact_entity", "use_item", "scoreboard",
+]);
+
+export function rewardCountText(reward: { type: string; count?: number; amount?: number; unit?: "points" | "levels" }): string | undefined {
+  if (reward.type === "item") return (reward.count ?? 1) > 1 ? String(reward.count) : undefined;
+  if (reward.type === "xp") return reward.unit === "levels" ? `Lv${reward.amount}` : String(reward.amount);
+  return "?";
+}
+
+function countBadgeBase(x: number, y: number): UiControl {
+  return {
+    ...box(x - 6, y + 13, 26, 8),
+    type: "label",
+    localize: false,
+    color: [1, 1, 1],
+    shadow: true,
+    text_alignment: "right",
+    font_scale_factor: 0.5,
+    layer: 5,
+    allow_clipping: false,
+  };
+}
+
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype"): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
@@ -240,6 +264,17 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
           ...(quest.repeatable ? [
             { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
+            { state_cooldown_time: gate("|cooldown|", d + 4, {
+              ...box(29, 29, 90, 10), type: "collection_panel", collection_name: collection, layer: 3,
+              controls: [{
+                text: {
+                  ...box(0, 0, 90, 10), type: "label", text: "#hover_text", localize: false,
+                  color: [1, 1, 1], shadow: true, font_scale_factor: 0.8,
+                  collection_index: d + 2,
+                  bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection, binding_condition: "always" }],
+                },
+              }],
+            }) },
             { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2)) },
           ] : []),
           { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
@@ -250,8 +285,9 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const y = 65;
             const slot = d + 5 + i;
             const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures) };
-            const badge = { ...box(x + 12, y + 12, 9, 9), type: "image", layer: 2 };
+            const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 2 };
             const isCheckmark = condition.type === "checkmark";
+            const countable = COUNTABLE_CONDITIONS.has(condition.type);
             return [
               { [`condition_icon_${i}`]: gate("|incomplete|", slot, { ...target, alpha: 0.6 }) },
               { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
@@ -266,6 +302,32 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                     ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
                   }) },
                 ]),
+              ...(countable ? [{ [`condition_count_${i}`]: {
+                ...box(x - 6, y + 13, 26, 8),
+                type: "collection_panel",
+                collection_name: collection,
+                layer: 5,
+                controls: [{
+                  text: {
+                    ...box(0, 0, "100%", "100%"),
+                    type: "label",
+                    text: "#hover_text",
+                    localize: false,
+                    color: [1, 1, 1] as [number, number, number],
+                    shadow: true,
+                    text_alignment: "right",
+                    font_scale_factor: 0.5,
+                    allow_clipping: false,
+                    collection_index: d + DETAIL_PROGRESS_START + i,
+                    bindings: [{
+                      binding_name: "#hover_text",
+                      binding_type: "collection",
+                      binding_collection_name: collection,
+                      binding_condition: "always",
+                    }],
+                  },
+                }],
+              } }] : []),
               { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
             ];
           }),
@@ -274,13 +336,15 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const y = 65;
             const slot = d + 11 + i;
             const texture = reward.type === "item" ? releaseTextures?.get(reward.itemId) ?? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
+            const countText = rewardCountText(reward);
             return [
               { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
-                ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y + 12, 9, 9)),
+                ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
                 type: "image", layer: 4,
                 texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
               }) })),
+              ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
               { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, "tzgq.ui.detail_click_claim", language) },
             ];
           }),

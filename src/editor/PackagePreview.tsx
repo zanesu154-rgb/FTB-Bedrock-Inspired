@@ -382,7 +382,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         addData(d + 4, `|${visual}|`);
       }
       quest.conditions.forEach((entry, i) => {
-        const count = "count" in entry ? entry.count : 1;
+        const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
         const complete = visual === "claimable" || visual === "complete";
         const ready = visual === "active" && entry.type === "checkmark";
         addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
@@ -713,7 +713,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
   const texture = textureKey && scene.textures.get(textureKey);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
-  const dataLabel = control.text === "#text" ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "") : undefined;
+  const dataLabel = control.text === "#text"
+    ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
+    : control.text === "#hover_text" ? (slot?.data ?? "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
@@ -740,12 +742,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     style={{ ...style,
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
+      textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       pointerEvents: canScroll || control.type === "input_panel" ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : undefined,
       overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
+      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
