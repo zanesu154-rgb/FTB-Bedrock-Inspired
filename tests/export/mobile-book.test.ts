@@ -176,3 +176,109 @@ it("tightens wide phone exports to content without rewriting the authored page",
   expect(issues[0].message).toContain("右边界超出手机画布宽度 26 GUI 单位");
   await expect(buildPackFiles(input)).rejects.toThrow("超出手机画布宽度 26 GUI 单位");
 });
+
+it("scrolls tall desktop pages vertically with a native scrolling_panel and viewport input shields", async () => {
+  const config = loadSampleConfig();
+  const bookTarget = { kind: "desktop" } as const;
+  const skin = skinView("btb");
+  const { lang } = context();
+  const chapter = config.campaigns[0].chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages = [page];
+  config.campaigns[0].quests = config.campaigns[0].quests.filter(quest => quest.pageId !== "layout_demo");
+  page.height = 420;
+  const node = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
+  node.y = 380;
+  expect(validate(config, { lang, skin, bookTarget }).filter(issue => ["layout.canvasfit", "layout.target"].includes(issue.code))).toEqual([]);
+  const { files, built } = await buildPackFiles({
+    config, lang, skin, bookTarget, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+  });
+  const chest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const root = chest.tzgq_quest_book.controls[0].tzgq_data;
+  const pageControls = Object.assign({}, ...root.controls);
+  const layoutId = built.pages[0].layoutId;
+  const book = pageControls[`tzgq_page_${layoutId}`];
+  const controls = Object.assign({}, ...book.controls);
+  expect(controls.graph.size[1]).toBeLessThan(page.height);
+  const port = Object.assign({}, ...controls.graph.controls).graph_port;
+  const scroll = port.controls[0]["scroll@common.scrolling_panel"];
+  const content = chest[scroll.$scrolling_content.replace("chest.", "")];
+  const pageLayer = content.controls[0].page_layer;
+  expect(pageLayer.offset[1]).toBe(0);
+  expect(pageLayer.size).toEqual([page.width, 420]);
+  const shield = pageControls[`scroll_shield_${layoutId}`];
+  const chrome = pageControls[`scroll_chrome_${layoutId}`];
+  expect(shield.layer).toBe(300);
+  expect(chrome.layer).toBe(320);
+  const shieldMin = Math.min(...shield.controls.map((group: Record<string, UiControl>) =>
+    cumulativeUiLayer([root, shield, Object.values(group)[0]])));
+  const layer = Object.assign({}, ...pageLayer.controls);
+  for (const action of built.pages[0].placed.filter(entry => entry.kind === "quest")) {
+    const questControl = layer[`action_${action.index}`];
+    expect(questControl.collection_index).toBeUndefined();
+    const { press } = Object.assign({}, ...questControl.controls);
+    expect(press.collection_index).toBe(action.index + 1);
+    expect(cumulativeUiLayer([root, book, controls.graph, port, scroll, content, pageLayer, questControl, press])).toBeLessThan(shieldMin);
+  }
+});
+
+it("adds scroll viewport shields and raises chrome layers for tall desktop pages on default skin", async () => {
+  const config = loadSampleConfig();
+  const bookTarget = { kind: "desktop" } as const;
+  const skin = skinView("prototype");
+  const { lang } = context();
+  const chapter = config.campaigns[0].chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages = [page];
+  config.campaigns[0].quests = config.campaigns[0].quests.filter(quest => quest.pageId !== "layout_demo");
+  page.height = 420;
+  const node = config.campaigns[0].quests.find(quest => quest.pageId === page.id)!;
+  node.y = 380;
+  const { files, built } = await buildPackFiles({
+    config, lang, skin, bookTarget, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+  });
+  const chest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+  const root = chest.tzgq_quest_book.controls[0].tzgq_data;
+  const pageControls = Object.assign({}, ...root.controls);
+  const layoutId = built.pages[0].layoutId;
+  const book = pageControls[`tzgq_page_${layoutId}`];
+  const controls = Object.assign({}, ...book.controls);
+  const port = Object.assign({}, ...controls.graph.controls).graph_port;
+  const scroll = port.controls[0]["scroll@common.scrolling_panel"];
+  const content = chest[scroll.$scrolling_content.replace("chest.", "")];
+  const pageLayer = content.controls[0].page_layer;
+  const shield = pageControls[`scroll_shield_${layoutId}`];
+  const chrome = pageControls[`scroll_chrome_${layoutId}`];
+  expect(shield).toBeDefined();
+  expect(shield.layer).toBe(300);
+  expect(shield.size).toEqual(["100% + 16px", "100% + 16px"]);
+  expect(chrome).toBeDefined();
+  expect(chrome.layer).toBe(320);
+  const shieldLayers = shield.controls.map((group: Record<string, UiControl>) =>
+    cumulativeUiLayer([root, shield, Object.values(group)[0]]));
+  const shieldMin = Math.min(...shieldLayers);
+  const shieldMax = Math.max(...shieldLayers);
+  const layer = Object.assign({}, ...pageLayer.controls);
+  for (const action of built.pages[0].placed.filter(entry => entry.kind === "quest")) {
+    const questControl = layer[`action_${action.index}`];
+    expect(questControl.collection_index).toBeUndefined();
+    const { press } = Object.assign({}, ...questControl.controls);
+    expect(cumulativeUiLayer([root, book, controls.graph, port, scroll, content, pageLayer, questControl, press])).toBeLessThan(shieldMin);
+  }
+  const chromeParts = Object.assign({}, ...chrome.controls);
+  expect(chromeParts.footer).toBeDefined();
+  expect(chromeParts.sidebar_content).toBeDefined();
+  const closeAction = built.pages[0].placed.find(entry => entry.kind === "close")!;
+  const closeControl = chromeParts[`action_${closeAction.index}`];
+  const closePress = Object.assign({}, ...closeControl.controls).press;
+  expect(cumulativeUiLayer([root, chrome, closeControl, closePress])).toBeGreaterThan(shieldMax);
+  for (const group of chromeParts.footer.controls) {
+    const actionControl = Object.values(group)[0] as UiControl;
+    const press = Object.assign({}, ...actionControl.controls!).press;
+    expect(cumulativeUiLayer([root, chrome, chromeParts.footer, actionControl, press])).toBeGreaterThan(shieldMax);
+  }
+  const modalMin = Math.min(...Object.entries(pageControls)
+    .filter(([name]) => name.startsWith("tzgq_modal_"))
+    .map(([, modal]) => cumulativeUiLayer([root, modal as UiControl])));
+  expect(cumulativeUiLayer([root, chrome, closeControl, closePress])).toBeLessThan(modalMin);
+});

@@ -90,6 +90,8 @@ it("warns only when a preset cannot fit even at its minimum scale", () => {
   const fitWarnings = () => validate(config, context()).filter(issue => issue.code === "layout.canvasfit");
   expect(fitWarnings()).toHaveLength(0);
   config.campaigns[0].chapters[0].pages[0].height = 800;
+  expect(fitWarnings()).toHaveLength(0);
+  config.campaigns[0].chapters[0].pages[0].width = 1200;
   expect(fitWarnings()).toEqual([expect.objectContaining({
     severity: "warning",
     message: expect.stringContaining("1280×720 / GUI 1"),

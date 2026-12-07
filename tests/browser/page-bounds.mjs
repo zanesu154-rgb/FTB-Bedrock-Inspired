@@ -55,12 +55,27 @@ try {
     const { x, y, width, height } = node.viewBox.baseVal;
     const lines = [...node.querySelectorAll(".page-warning-line")];
     const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
-    return lines.length === 4 &&
+    return lines.length === 3 &&
       lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
-      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
+      near(lines[2], "x1", x) && near(lines[2], "x2", x + width);
   }));
   const rightLimit = Number(await svg.locator(".page-warning-line").nth(1).getAttribute("x1"));
   await resizeRight(rightLimit - 158 + 40, rightLimit, true);
+  await page.keyboard.press("Control+z");
+  const beforeBottomHeight = Number(await boundary.getAttribute("height"));
+  const [bottomStart, bottomEnd] = await svg.evaluate((node, distance) => {
+    const rect = node.querySelector(".quest-page-boundary");
+    const width = Number(rect.getAttribute("width"));
+    const height = Number(rect.getAttribute("height"));
+    return [new DOMPoint(width / 2, height), new DOMPoint(width / 2, height + distance)]
+      .map(point => point.matrixTransform(node.getScreenCTM()).toJSON());
+  }, 300);
+  await page.mouse.move(bottomStart.x, bottomStart.y);
+  await page.mouse.down();
+  await page.mouse.move(bottomEnd.x, bottomEnd.y, { steps: 5 });
+  assert.equal(await svg.locator("[data-page-dimensions].page-size-limited").count(), 0);
+  await page.mouse.up();
+  assert.ok(Number(await boundary.getAttribute("height")) >= beforeBottomHeight + 290);
   await page.keyboard.press("Control+z");
   await page.getByTitle("恢复到 100%").click();
   const width = Number(await boundary.getAttribute("width"));

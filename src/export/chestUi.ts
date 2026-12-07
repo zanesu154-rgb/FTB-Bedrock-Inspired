@@ -9,7 +9,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
+import { fullScreenOverlay, hasTag, OVERLAY_TEXTURE, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -276,9 +276,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
   const scrolling = page.height > canvas.height;
-  if (minimal && scrolling && scrollChrome) {
+  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground) }, ...chromeControls];
+  if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
-      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, chromeControls));
+      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
   }
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
@@ -315,7 +316,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
+      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -327,13 +328,13 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
-      ...(minimal && scrolling && scrollChrome ? [] : chromeControls),
+      ...(scrolling && scrollChrome ? [] : chromeControls),
     ],
   };
 }
 
 function scrollInputChrome(id: string, frame: { width: number; height: number },
-  viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[]): Record<string, UiControl>[] {
+  viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[], skin: SkinId): Record<string, UiControl>[] {
   const left = viewport.x - frame.width / 2;
   const top = viewport.y - frame.height / 2;
   const right = left + viewport.width;
@@ -345,7 +346,7 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   });
   return [
     { [`scroll_shield_${id}`]: {
-      ...box([0, 0], FULL_SCREEN, 300), type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
+      ...fullScreenOverlay(skin), layer: 300, type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
       controls: [
         { scroll_shield_top: shield([0, 0], ["100%", mid(top)]) },
         { scroll_shield_bottom: shield([0, mid(bottom)], ["100%", mid(-bottom)]) },
@@ -401,6 +402,13 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
+    controls.push({ locked_shade: {
+      ...image(OVERLAY_TEXTURE, [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 4),
+      alpha: 0.45, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
+    } }, { locked_icon: {
+      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 4),
+      collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
+    } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
       ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
@@ -429,7 +437,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 5), alpha: 0.5, collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } }, { chapter_lock: {
-      ...image("textures/tzgq/chapter_lock", [-4, 5], [9, 9], 6), anchor_from: "top_right",
+      ...image("textures/tzgq/icon_lock", [-4, 5], [10, 9], 6), anchor_from: "top_right",
       anchor_to: "top_right", collection_index: slot, bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } });
     controls.push({ claim_badge: {

@@ -1339,7 +1339,7 @@ function placementInBook(state: EditorState, page: { width: number; height: numb
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
   const book = canvasViewport(projectBook(config.campaigns, state.bookTarget), state.skinId);
-  if (book.target.kind !== "desktop" && (page.width > book.width || page.height > book.height)) return;
+  if (page.height > book.height || (book.target.kind !== "desktop" && page.width > book.width)) return;
   const offset = pageInset(book, page);
   const x = node.x + offset.x, y = node.y + offset.y;
   if (!inPageSafeArea({ ...node, x, y }, book)) return;

@@ -30,7 +30,7 @@ export function projectBook(campaigns: readonly {
   const width = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width));
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
   const size = target.kind === "custom" ? { width: target.width, height: target.height } :
-    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(DESKTOP_CANVAS.height, minimumHeight, ...pages.map(page => page.height)) };
+    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(DESKTOP_CANVAS.height, minimumHeight) };
   return {
     ...size,
     target,
@@ -67,9 +67,8 @@ export function canvasViewport<T extends { width: number; height: number }>(canv
 }
 
 export function pageInset(canvas: { width: number; height: number; target?: BookTarget }, page: { width: number; height: number }) {
-  const axis = (available: number, authored: number) => {
-    const center = Math.floor((available - authored) / 2);
-    return canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, center) : center;
-  };
-  return { x: axis(canvas.width, page.width), y: axis(canvas.height, page.height) };
+  const center = (available: number, authored: number) => Math.floor((available - authored) / 2);
+  const x = center(canvas.width, page.width);
+  const y = center(canvas.height, page.height);
+  return { x: canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, x) : x, y: Math.max(0, y) };
 }

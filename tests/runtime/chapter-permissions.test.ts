@@ -68,7 +68,8 @@ it("exports chapter lock, progress and hide bindings without changing chapter sl
   expect(ui).toContain("|chapter_locked|");
   expect(ui).toContain("chapter_progress");
   expect(ui).not.toContain(" or ");
-  expect(files.has("Quests_RP/textures/tzgq/chapter_lock.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/icon_lock.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/chapter_lock.png")).toBe(false);
   const next = await buildPackFiles({ ...input, identity: { ...identity, version: [1, 3, 1] } });
   const manifest = (map: typeof files, pack: string) => JSON.parse(new TextDecoder().decode(map.get(`${pack}/manifest.json`)));
   for (const pack of ["Quests_BP", "Quests_RP"]) {
