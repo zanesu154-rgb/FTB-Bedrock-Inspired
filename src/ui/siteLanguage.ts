@@ -445,6 +445,12 @@ const english: Record<string, string> = {
   "概率": "Chance",
   "战利品表 {name}": "Loot table {name}",
   "随机奖励（{count} 选 1）": "Random reward (1 of {count})",
+  "自选奖励": "Choice reward",
+  "让玩家从 2～4 项奖励中任选 1 项领取。": "Let the player choose 1 of 2–4 rewards.",
+  "自选奖励（{count} 选 1）": "Choose 1 of {count}",
+  "可选奖励（2～4 项）": "Choice options (2–4)",
+  "添加选项": "Add option",
+  "选项面板预览": "Preview choice panel",
 };
 
 export function uiText(text: string, locale = useEditor.getState().siteLocale) {

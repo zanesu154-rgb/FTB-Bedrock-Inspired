@@ -191,13 +191,16 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [choicePreview, setChoicePreview] = useState<number | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
+  useEffect(() => { setChoicePreview(null); }, [detail]);
   useEffect(() => {
     setModal(null);
     setModalReturn(null);
     setDetailReturn(null);
+    setChoicePreview(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
   const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
@@ -373,32 +376,59 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const visual = status(quest);
       const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
       const inCooldown = Boolean(quest.repeatable) && rawSim === "cooldown";
-      addData(d, "|enabled|", text("tzgq.ui.back"));
-      addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
-      if (inCooldown && quest.repeatable) {
-        addData(d + 4, "|cooldown|");
-        addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
+      const activeChoice = choicePreview !== null && quest.rewards[choicePreview]?.type === "choice"
+        ? quest.rewards[choicePreview] : undefined;
+      if (activeChoice && choicePreview !== null) {
+        addData(d + 4, `|choice:${choicePreview}|`);
+        quest.conditions.forEach((entry, i) => {
+          const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
+          const complete = visual === "claimable" || visual === "complete";
+          addData(d + 5 + i, complete ? "|done|" : "|incomplete|");
+          addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
+        });
+        quest.rewards.forEach((_, i) => {
+          addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
+            visual === "claimable" ? "|available|" : "|reward|");
+        });
+        activeChoice.options.forEach((_, k) => {
+          addData(d + 23 + k, "|enabled|", text("tzgq.ui.detail_click_choose"));
+        });
+        addData(d + 30, "|enabled|", text("tzgq.ui.back"));
       } else {
-        addData(d + 4, `|${visual}|`);
-      }
-      quest.conditions.forEach((entry, i) => {
-        const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
-        const complete = visual === "claimable" || visual === "complete";
-        const ready = visual === "active" && entry.type === "checkmark";
-        addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
-        addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
-        if (ready) {
-          addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
+        addData(d, "|enabled|", text("tzgq.ui.back"));
+        addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
+        if (inCooldown && quest.repeatable) {
+          addData(d + 4, "|cooldown|");
+          addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
+        } else {
+          addData(d + 4, `|${visual}|`);
         }
-      });
-      quest.rewards.forEach((_, i) => {
-        addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
-          visual === "claimable" ? "|available|" : "|reward|");
-        if (visual === "claimable") addData(d + 23 + i, "|enabled|", text("tzgq.ui.claim"));
-      });
+        quest.conditions.forEach((entry, i) => {
+          const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
+          const complete = visual === "claimable" || visual === "complete";
+          const ready = visual === "active" && entry.type === "checkmark";
+          addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
+          addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
+          if (ready) {
+            addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
+          }
+        });
+        quest.rewards.forEach((reward, i) => {
+          addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
+            visual === "claimable" ? "|available|" : "|reward|");
+          if (visual === "claimable") {
+            addData(d + 23 + i, "|enabled|", text(reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.claim"));
+          }
+        });
+      }
     }
-    detailToggle = !editing && <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
-      setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>;
+    const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
+    detailToggle = !editing && <>
+      <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
+        setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>
+      {detailEntry && firstChoiceIndex >= 0 && <button type="button" aria-pressed={choicePreview !== null}
+        onClick={() => setChoicePreview(current => current === null ? firstChoiceIndex : null)}>{uiText("选项面板预览")}</button>}
+    </>;
     const act = (slot: Slot) => {
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
@@ -428,10 +458,17 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         return;
       }
       if (detailEntry) {
-        if (slot.index + 1 === d) {
+        const offset = slot.index + 1 - d;
+        if (choicePreview !== null) {
+          if (offset === 30 || (offset >= 23 && offset < 27)) setChoicePreview(null);
+          return;
+        }
+        if (offset === 0) {
           setDetail(null);
           setModal(detailReturn);
           setDetailReturn(null);
+        } else if (offset >= 23 && offset < 29 && detailEntry.quest.rewards[offset - 23]?.type === "choice") {
+          setChoicePreview(offset - 23);
         }
         return;
       }

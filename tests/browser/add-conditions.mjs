@@ -118,7 +118,10 @@ try {
       const cardTitle = await page.locator('[data-entry-key^="conditions/"] header strong').first().textContent();
       assert.equal(cardTitle?.trim(), label, `right-click new quest condition type for ${label}`);
       assert.equal(await page.locator('[data-entry-key^="conditions/"]').count(), 1);
-      // Clean up created quest (re-read ID in case ResourcePicker auto-renamed it) so the spot is free.
+      // Clean up created quest (wait for async pinyin auto-rename when ResourcePicker committed).
+      if (TARGET_TYPES.includes(label)) {
+        await page.waitForFunction(() => !document.querySelector('.graph-embedded [data-quest="quest_1"]'));
+      }
       const liveIds = await canvas.locator("[data-quest]").evaluateAll(els => els.map(e => e.getAttribute("data-quest")));
       const liveCreatedId = liveIds.find(id => !beforeIds.includes(id));
       assert.ok(liveCreatedId, `expected live quest id for ${label}`);

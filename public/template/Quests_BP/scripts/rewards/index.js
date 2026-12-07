@@ -1,5 +1,6 @@
 import { ItemStack } from "@minecraft/server";
 import { inventory } from "../conditions/index.js";
+import { layouts } from "../generated/layout.js";
 import { transact } from "../progress/store.js";
 
 function giveItemSafely(player, itemId, count) {
@@ -71,13 +72,14 @@ function markClaimedAt(quest, record) {
   }
 }
 
-function notifyGot(player, quest, reward, pick) {
+function notifyGot(player, campaign, quest, reward, subIndex, subKind) {
   if (player.isValid === false) return;
   const rewardIndex = quest.rewards.findIndex(entry => entry.id === reward.id);
   if (rewardIndex < 0) return;
+  const detailId = (typeof layouts !== "undefined" && layouts?.[campaign?.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id]) || quest.id;
   player.sendMessage?.({
     translate: "tzgq.ui.reward_got",
-    with: { rawtext: [{ translate: `tzgq.detail.${quest.id}.reward.${rewardIndex}.pool.${pick}` }] },
+    with: { rawtext: [{ translate: `tzgq.detail.${detailId}.reward.${rewardIndex}.${subKind}.${subIndex}` }] },
   });
 }
 
@@ -85,6 +87,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
     if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
+    if (reward.type === "choice") return "unavailable";
 
     const recipient = { player: player.id, at: Date.now() };
     const logError = error => console.warn(`[TZGQ] Reward ${campaign.id}/${scope.id}/${quest.id}/${reward.id} for ${player.id}: ${error}`);
@@ -126,7 +129,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
         markClaimedAt(quest, record);
         save();
       }
-      notifyGot(player, quest, reward, pick);
+      notifyGot(player, campaign, quest, reward, pick, "pool");
       return "success";
     }
 
@@ -149,11 +152,51 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
   }, snapshot);
 }
 
+export function claimChoice(player, campaign, scope, quest, reward, optionIndex, snapshot) {
+  return transact(scope, campaign, quest, (record, save) => {
+    if (!record.complete) return "unavailable";
+    if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
+    if (reward.type !== "choice" || !Number.isSafeInteger(optionIndex) || optionIndex < 0 || optionIndex >= reward.options.length) {
+      return "unavailable";
+    }
+
+    const recipient = { player: player.id, at: Date.now() };
+    const logError = error => console.warn(`[TZGQ] Choice reward ${campaign.id}/${scope.id}/${quest.id}/${reward.id}[${optionIndex}] for ${player.id}: ${error}`);
+    const sub = reward.options[optionIndex];
+
+    record.rewards[reward.id] = { state: "pending", ...recipient, choice: optionIndex };
+    save();
+    if (sub.type === "command" || sub.type === "loot_table") {
+      record.rewards[reward.id] = { state: "claimed", ...recipient, choice: optionIndex };
+      markClaimedAt(quest, record);
+      save();
+      try {
+        grantLeaf(player, sub);
+      } catch (error) {
+        logError(error);
+      }
+    } else {
+      try {
+        grantLeaf(player, sub);
+      } catch (error) {
+        logError(error);
+        return "pending";
+      }
+      record.rewards[reward.id] = { state: "claimed", ...recipient, choice: optionIndex };
+      markClaimedAt(quest, record);
+      save();
+    }
+    notifyGot(player, campaign, quest, reward, optionIndex, "option");
+    return "success";
+  }, snapshot);
+}
+
 export function autoClaim(player, campaign, scope, quest, snapshot) {
   if (!quest?.autoClaim || !quest.rewards?.length || !player?.isValid) return 0;
   let claimed = 0;
   for (const reward of quest.rewards) {
     if (!player.isValid) break;
+    if (reward.type === "choice") continue;
     const record = snapshot.record(quest.id);
     if (Object.hasOwn(record.rewards, reward.id)) continue;
     let result;

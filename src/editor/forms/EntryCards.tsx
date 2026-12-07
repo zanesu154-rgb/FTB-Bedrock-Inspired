@@ -37,6 +37,7 @@ export const rewardChoices = {
   command: ["minecraft:command_block", "命令", "以领取玩家身份执行一条命令。"],
   loot_table: ["minecraft:chest", "战利品表", "在玩家脚下生成指定战利品表的掉落物。"],
   random: ["textures/ui/random_dice", "随机奖励", "按权重从候选池中随机抽取 1 项发放。"],
+  choice: ["textures/ui/icon_blackfriday", "自选奖励", "让玩家从 2～4 项奖励中任选 1 项领取。"],
 } as const;
 type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
@@ -318,11 +319,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
           replace(next);
         }}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type !== "random" ? (
-          <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
-            editLocale={editLocale} lang={context.lang} setLang={setLang}
-            onChange={next => replace({ id: entry.id, ...next })} />
-        ) : (
+        {entry.type === "random" ? (
           <div className="field">
             <span>{uiText("随机池（最多 8 项）")}</span>
             {entry.pool.map((item, j) => {
@@ -359,6 +356,45 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
               ...entry, pool: [...entry.pool, { reward: blankLeafReward("item"), weight: 1 }],
             })}>+ {uiText("添加候选项")}</button>}
           </div>
+        ) : entry.type === "choice" ? (
+          <div className="field">
+            <span>{uiText("可选奖励（2～4 项）")}</span>
+            {entry.options.map((option, k) => {
+              const replaceOptions = (nextOptions: typeof entry.options) => replace({ ...entry, options: nextOptions });
+              return <div key={k} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
+                  <select value={option.type} onChange={event => {
+                    const nextType = event.target.value as LeafReward["type"];
+                    const key = commandTextKey(entry.id, `_o${k}`);
+                    const nextLeaf = blankLeafReward(nextType, key);
+                    if (nextType === "command") {
+                      setLang("en_US", key, context.lang.en_US[key] || "Speed boost");
+                      setLang("zh_CN", key, context.lang.zh_CN[key] || "获得速度效果");
+                    }
+                    replaceOptions(changeAt(entry.options, k, nextLeaf));
+                  }}>
+                    <option value="item">{uiText("物品")}</option>
+                    <option value="xp">{uiText("经验")}</option>
+                    <option value="command">{uiText("命令")}</option>
+                    <option value="loot_table">{uiText("战利品表")}</option>
+                  </select>
+                  <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("上移")}</button>
+                  <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("下移")}</button>
+                  {entry.options.length > 2 && <button type="button" className="ghost" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
+                </div>
+                <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
+                  editLocale={editLocale} lang={context.lang} setLang={setLang}
+                  onChange={nextLeaf => replaceOptions(changeAt(entry.options, k, nextLeaf))} />
+              </div>;
+            })}
+            {entry.options.length < 4 && <button type="button" className="ghost" onClick={() => replace({
+              ...entry, options: [...entry.options, blankLeafReward("item")],
+            })}>+ {uiText("添加选项")}</button>}
+          </div>
+        ) : (
+          <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
+            editLocale={editLocale} lang={context.lang} setLang={setLang}
+            onChange={next => replace({ id: entry.id, ...next })} />
         )}
       </EntryCard>;
     })}
@@ -404,6 +440,15 @@ export function blankReward(id: string, type: Reward["type"], textKey = `tzgq.ca
       pool: [
         { reward: { type: "item", itemId: "minecraft:diamond", count: 1 }, weight: 1 },
         { reward: { type: "item", itemId: "minecraft:gold_ingot", count: 4 }, weight: 1 },
+      ],
+    };
+  }
+  if (type === "choice") {
+    return {
+      id, type,
+      options: [
+        { type: "item", itemId: "minecraft:diamond", count: 1 },
+        { type: "item", itemId: "minecraft:emerald", count: 2 },
       ],
     };
   }

@@ -217,7 +217,7 @@ export function rewardCountText(reward: { type: string; count?: number; amount?:
   return undefined;
 }
 
-function rewardArt(reward: Reward, releaseTextures?: ReadonlyMap<string, string>): string {
+function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
   if (reward.type === "item") {
     return releaseTextures?.get(reward.itemId) ??
       (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : "textures/tzgq/start_badge_claimable");
@@ -232,6 +232,7 @@ function rewardArt(reward: Reward, releaseTextures?: ReadonlyMap<string, string>
   if (reward.type === "loot_table") {
     return releaseTextures?.get("minecraft:chest") ?? resolveForeground("minecraft:chest", false).texture;
   }
+  if (reward.type === "choice") return "textures/ui/icon_blackfriday";
   return "textures/ui/random_dice";
 }
 
@@ -364,7 +365,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                 texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
               }) })),
               ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
-              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`, "tzgq.ui.detail_click_claim", language) },
+              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
+                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.detail_click_claim", language) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
@@ -384,6 +386,32 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               } },
             ],
           }) },
+          ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
+            [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
+              type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 12,
+              controls: [
+                { choice_shield: overlayShield(skin) },
+                { dialog: {
+                  type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
+                  controls: [
+                    { frame: image("start_canvas") },
+                    { prompt: { ...label("tzgq.ui.choice_prompt", 12, 12, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+                    ...reward.options.flatMap((option, k) => {
+                      const ox = iconX(105, k, reward.options.length);
+                      const oy = 40;
+                      const optCount = rewardCountText(option);
+                      return [
+                        { [`option_icon_${k}`]: { ...box(ox, oy, 20, 20), type: "image", texture: rewardArt(option, releaseTextures), layer: 3 } },
+                        ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
+                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language) },
+                      ];
+                    }),
+                    { cancel: button("back", d + 30, 62, 82, 86) },
+                  ],
+                } },
+              ],
+            }),
+          }]),
         ],
       } },
     ],
@@ -512,6 +540,13 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
           entry.pool.forEach((option, j) => {
             strings[`${prefix}.reward.${i}.pool.${j}`] = formatLeaf(option.reward);
+          });
+        } else if (entry.type === "choice") {
+          strings[`${prefix}.reward.${i}`] = entry.textKey
+            ? format(entry.textKey, [])
+            : format("tzgq.ui.choice_reward", [String(entry.options.length)]);
+          entry.options.forEach((option, k) => {
+            strings[`${prefix}.reward.${i}.option.${k}`] = formatLeaf(option);
           });
         } else {
           strings[`${prefix}.reward.${i}`] = formatLeaf(entry);

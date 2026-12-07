@@ -19,6 +19,7 @@ const fallbackSymbols = {
   "minecraft:oak_sign": "▤",
   "minecraft:chest": "▧",
   "textures/ui/random_dice": "⚄",
+  "textures/ui/icon_blackfriday": "🎁",
   [BTB_CHECK]: "✓",
   "minecraft:experience_bottle": "✦",
 } as const;

@@ -10,11 +10,21 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const config = loadSampleConfig();
   config.campaigns[0].quests[0].repeatable = { cooldownSec: 60 };
   config.campaigns[0].quests[0].optional = true;
-  config.campaigns[0].quests[0].rewards.push({
-    id: "r_rand",
-    type: "random",
-    pool: [{ reward: { type: "xp", amount: 5, unit: "points" }, weight: 1 }],
-  });
+  config.campaigns[0].quests[0].rewards.push(
+    {
+      id: "r_rand",
+      type: "random",
+      pool: [{ reward: { type: "xp", amount: 5, unit: "points" }, weight: 1 }],
+    },
+    {
+      id: "r_choice",
+      type: "choice",
+      options: [
+        { type: "item", itemId: "minecraft:diamond", count: 1 },
+        { type: "xp", amount: 10, unit: "points" },
+      ],
+    },
+  );
   config.campaigns[0].quests[1].visibility = "secret";
 
   const { files, built } = await buildPackFiles({
@@ -27,7 +37,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   });
 
   // None of the vanilla textures/ui icons should be copied into Quests_RP.
-  for (const name of ["timer", "refresh", "refresh_hover", "creator_icon", "time", "trade_icon", "random_dice"]) {
+  for (const name of ["timer", "refresh", "refresh_hover", "creator_icon", "time", "trade_icon", "random_dice", "icon_blackfriday"]) {
     expect([...files.keys()].some(path => path.endsWith(`/${name}.png`))).toBe(false);
   }
   // Edited question_icon is packed into Quests_RP/textures/tzgq/question_icon.png.
