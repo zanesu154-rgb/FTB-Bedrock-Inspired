@@ -17,6 +17,8 @@ const fallbackSymbols = {
   "minecraft:command_block": "⌘",
   "minecraft:name_tag": "⚑",
   "minecraft:oak_sign": "▤",
+  "minecraft:chest": "▧",
+  "textures/ui/random_dice": "⚄",
   [BTB_CHECK]: "✓",
   "minecraft:experience_bottle": "✦",
 } as const;
@@ -30,7 +32,7 @@ const localBlockArt: Partial<Record<keyof typeof fallbackSymbols, string>> = {
 export type EntryTypeIconSource = keyof typeof fallbackSymbols;
 
 export function entryTypeIconUrl(source: EntryTypeIconSource, art?: ReleaseArt) {
-  if (source === BTB_CHECK) return vanillaTextureUrl(BTB_CHECK);
+  if (source === BTB_CHECK || source.startsWith("textures/ui/")) return vanillaTextureUrl(source);
   const block = localBlockArt[source];
   return releaseIcon(art, source) ?? (block ? publicUrl(`skin/entry-types/${block}.png`) : shownIcon(source));
 }

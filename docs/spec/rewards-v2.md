@@ -26,7 +26,7 @@
 | `item`（已有） | `itemId: ResourceId`，`count: 正安全整数`，`textKey?: LangKey` | 发放指定物品 |
 | `xp`（已有） | `amount: 正安全整数`，`unit: "points" \| "levels"`，`textKey?: LangKey` | 发放经验点数或等级 |
 | `command`（新增） | `command: string`，`textKey: LangKey`（**必填**），`icon?: string` | 命令正文不适合直接展示给玩家，因此 `textKey` 必填；`icon` 缺省时使用 `minecraft:command_block` |
-| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（基岩版 `/loot` 预期为相对 `loot_tables/` 目录、不带 `.json` 的路径，如 `chests/simple_dungeon`，实现前实测确认）；`icon` 缺省时使用 `minecraft:chest` |
+| `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（实测确认基岩版 `/loot` 路径为相对 `loot_tables/` 目录、不带 `.json` 的形式，如 `chests/simple_dungeon`；带前缀或 `.json` 无效）；`icon` 缺省时使用 `minecraft:chest` |
 
 ### 2.2 复合奖励（顶层专属）
 
@@ -46,7 +46,7 @@
 
 `canonReward` 按各分支严格输出上述字段；省略未设置的 `textKey` 与 `icon`。
 - `command`：导出时去掉首尾空白（若以 `/` 开头则规范去掉前导 `/` 以匹配 `player.runCommand` 约定）。
-- `loot_table`：编辑器接受 `"loot_tables/chests/x"`、`"chests/x"`、`"chests/x.json"` 三种输入，导出时统一规范化为游戏需要的形式（去掉可选的 `loot_tables/` 前缀与 `.json` 后缀，例如 `chests/x`；最终形式以基岩版实测确认结果为准）。
+- `loot_table`：实测确认基岩版 `/loot` 路径必须为相对 `loot_tables/` 且不带 `.json` 的形式（如 `chests/simple_dungeon`，带 `loot_tables/` 前缀或 `.json` 后缀均无效）。编辑器接受 `"loot_tables/chests/x"`、`"chests/x"`、`"chests/x.json"` 三种输入，导出时统一规范化为 `"chests/x"`。
 
 ---
 
@@ -166,13 +166,16 @@
 
 ### 6.2 各类型领取事务与幂等语义
 
-1. **`item` / `xp`（已有）**：保持现有 `pending → 发放 → claimed` 事务；背包满时回滚或保留 `pending` 供重试。
+1. **`item` / `xp`（物品溢出掉落）**：
+   - `item` 奖励先尽量放进玩家背包（补满同类堆叠、填入空位）；放不下的剩余部分通过 `player.dimension.spawnItem` 生成在玩家脚下（`y + 0.5`），并发送 `tzgq.ui.overflow_dropped` 提示（`背包已满，%1 个物品已掉落在脚下` / `Inventory full: %1 item(s) dropped at your feet`）。
+   - 因此 `item` 奖励不再返回 `"full"`；旧存档中因背包满而停在 `pending` 的 `item` 奖励，下次领取时按新逻辑正常发放并标记 `claimed`。
+   - `xp` 奖励沿用 `pending → 发放 → claimed`。
 2. **`command` 与 `loot_table`（不可回读型——先写后发，不重试）**：
-   - `player.runCommand(...)` 和 `/loot give @s loot "<table>"` 的执行结果无法可靠回读（无法验证背包增量或外部副作用是否已部分发生）。
-   - **待实测项（背包满时的 `/loot give` 表现）**：实现前需在基岩版实机确认背包全满时 `/loot give @s loot "<table>"` 是将多余物品掉落在玩家脚下还是直接丢失。如果实测会丢失，则在领取 `loot_table` 之前先检查玩家背包空位，空位不足时返回「背包空间不足」（`tzgq.ui.full`），**不发放也不写已领取**；若实测会安全掉落地面，则直接进入先写后发流程。
+   - 实测确认背包满时 `/loot give` 会直接丢失多余物品，因此 `loot_table` 改用 `loot spawn ~ ~ ~ loot "<table>"` 在玩家脚下生成掉落物（有空位时自动拾取，背包满时留在地面不丢失），不使用 `/loot give`。
+   - `player.runCommand(...)` 和 `loot spawn` 的执行结果无法可靠回读。
    - 事务顺序：**先在同一事务内将 `record.rewards[id]` 写入 `{ state: "claimed" }`（并视需要写入 `claimedAt`）并落盘 DP，再执行命令**：
      - `command`：`player.runCommand(reward.command)`
-     - `loot_table`：`player.runCommand(\`loot give @s loot "${reward.table}"\`)`
+     - `loot_table`：`player.runCommand(\`loot spawn ~ ~ ~ loot "${reward.table}"\`)`
    - 若执行抛错或返回失败，**仅记录服务端 `console.warn` 日志，不回滚状态、不自动重试**，从根源上避免任何重复发放风险。
 3. **`random`（先抽签落盘，再按子奖励发放）**：
    - 在领取事务内，检查 `record.rewards[id]`：

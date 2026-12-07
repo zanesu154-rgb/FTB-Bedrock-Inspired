@@ -102,10 +102,61 @@ const conditionV2 = z.discriminatedUnion("type", [
   }
 });
 
+export function normalizeCommand(value: string): string {
+  return value.trim().replace(/^\/+/, "");
+}
+
+export function isCommandText(value: string): boolean {
+  const normalized = normalizeCommand(value);
+  return normalized.length >= 1 && normalized.length <= 512 && !CONTROL_CHARS.test(value);
+}
+
+export function normalizeLootTable(value: string): string {
+  return value.trim().replace(/^loot_tables\//, "").replace(/\.json$/, "");
+}
+
+export function isLootTablePath(value: string): boolean {
+  const normalized = normalizeLootTable(value);
+  return normalized.length >= 1 && normalized.length <= 128 &&
+    !CONTROL_CHARS.test(value) && !normalized.includes("..") &&
+    !normalized.startsWith("/") && /^[a-z0-9_./-]+$/.test(normalized);
+}
+
+const commandText = z.string().refine(isCommandText);
+const lootTablePath = z.string().refine(isLootTablePath);
+
+const leafRewardV2 = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional() }).strict(),
+  z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional() }).strict(),
+  z.object({ type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+]);
+
+const randomPoolEntry = z.object({ reward: leafRewardV2, weight: positiveInt }).strict();
+
 const reward = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional() }).strict(),
 ]);
+
+const rewardV2 = z.discriminatedUnion("type", [
+  z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional() }).strict(),
+  z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+  z.object({ id: configId, type: z.literal("random"), pool: z.array(randomPoolEntry).min(1).max(8), textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+]).superRefine((value, ctx) => {
+  if (value.type === "random") {
+    let total = 0;
+    for (const entry of value.pool) {
+      total += entry.weight;
+      if (!Number.isSafeInteger(total)) {
+        ctx.addIssue({ code: "custom", path: ["pool"], message: "随机池权重总和超出安全整数范围" });
+        break;
+      }
+    }
+  }
+});
 
 const quest = z
   .object({
@@ -175,6 +226,7 @@ const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).option
 const chapterV2 = chapter.extend({ pages: z.array(pageV2).min(1), requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
 const questV2 = quest.extend({
   conditions: z.array(conditionV2),
+  rewards: z.array(rewardV2),
   depMode: z.enum(["all", "any", "count"]).optional(),
   depCount: positiveInt.optional(),
   optional: z.boolean().optional(),
@@ -206,6 +258,7 @@ export type PageVisibilityMode = NonNullable<Page["visibilityMode"]>;
 export type Edge = NonNullable<Page["edges"]>[number];
 export type Condition = Quest["conditions"][number];
 export type Reward = Quest["rewards"][number];
+export type LeafReward = z.infer<typeof leafRewardV2>;
 
 export function parseConfig(input: unknown): QuestConfig {
   return input && typeof input === "object" && "schemaVersion" in input && input.schemaVersion === 1

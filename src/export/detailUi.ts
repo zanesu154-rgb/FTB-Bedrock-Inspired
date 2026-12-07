@@ -2,7 +2,7 @@ import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } f
 import { entityReleaseKey } from "./releaseIcons";
 import { isConditionTextKey } from "../schema/conditionText";
 import type { ItemNames } from "../editor/mainPack";
-import type { Condition, Quest } from "../schema/quest";
+import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { SkinId } from "../skin/frames";
 import type { UiControl } from "./jsonUi";
@@ -213,7 +213,26 @@ const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
 export function rewardCountText(reward: { type: string; count?: number; amount?: number; unit?: "points" | "levels" }): string | undefined {
   if (reward.type === "item") return (reward.count ?? 1) > 1 ? String(reward.count) : undefined;
   if (reward.type === "xp") return reward.unit === "levels" ? `Lv${reward.amount}` : String(reward.amount);
-  return "?";
+  if (reward.type === "random") return "?";
+  return undefined;
+}
+
+function rewardArt(reward: Reward, releaseTextures?: ReadonlyMap<string, string>): string {
+  if (reward.type === "item") {
+    return releaseTextures?.get(reward.itemId) ??
+      (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : "textures/tzgq/start_badge_claimable");
+  }
+  if (reward.type === "xp") return VANILLA_ICONS["minecraft:experience_bottle"];
+  if (reward.icon) {
+    return releaseTextures?.get(reward.icon) ?? resolveForeground(reward.icon, false).texture;
+  }
+  if (reward.type === "command") {
+    return releaseTextures?.get("minecraft:command_block") ?? resolveForeground("minecraft:command_block", false).texture;
+  }
+  if (reward.type === "loot_table") {
+    return releaseTextures?.get("minecraft:chest") ?? resolveForeground("minecraft:chest", false).texture;
+  }
+  return "textures/ui/random_dice";
 }
 
 function countBadgeBase(x: number, y: number): UiControl {
@@ -335,10 +354,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const x = iconX(259, i, quest.rewards.length);
             const y = 65;
             const slot = d + 11 + i;
-            const texture = reward.type === "item" ? releaseTextures?.get(reward.itemId) ?? (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : undefined) : VANILLA_ICONS["minecraft:experience_bottle"];
+            const texture = rewardArt(reward, releaseTextures);
             const countText = rewardCountText(reward);
             return [
-              { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture: texture ?? "textures/tzgq/start_badge_claimable", layer: 3 } },
+              { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture, layer: 3 } },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
                 ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
                 type: "image", layer: 4,
@@ -474,11 +493,29 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         }
         strings[`${prefix}.condition.${i}`] = text;
       });
+      const formatLeaf = (entry: LeafReward) => {
+        if (entry.type === "item") {
+          return entry.textKey ? format(entry.textKey, [String(entry.count)])
+            : format("tzgq.ui.item", [detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId, String(entry.count)]);
+        }
+        if (entry.type === "xp") {
+          return entry.textKey ? format(entry.textKey, [String(entry.amount)])
+            : format(`tzgq.ui.${entry.unit}`, ["", String(entry.amount)]);
+        }
+        if (entry.type === "command") return format(entry.textKey, []);
+        return entry.textKey ? format(entry.textKey, []) : format("tzgq.ui.loot_table", [normalizeLootTable(entry.table)]);
+      };
       quest.rewards.forEach((entry, i) => {
-        const count = String(entry.type === "item" ? entry.count : entry.amount);
-        strings[`${prefix}.reward.${i}`] = entry.textKey ? format(entry.textKey, [count]) :
-          format(`tzgq.ui.${entry.type === "item" ? "item" : entry.unit}`,
-            [entry.type === "item" ? detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId : "", count]);
+        if (entry.type === "random") {
+          strings[`${prefix}.reward.${i}`] = entry.textKey
+            ? format(entry.textKey, [])
+            : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
+          entry.pool.forEach((option, j) => {
+            strings[`${prefix}.reward.${i}.pool.${j}`] = formatLeaf(option.reward);
+          });
+        } else {
+          strings[`${prefix}.reward.${i}`] = formatLeaf(entry);
+        }
       });
     }
   }

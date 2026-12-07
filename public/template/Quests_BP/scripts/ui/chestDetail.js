@@ -41,7 +41,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   });
   quest.rewards.forEach((entry, i) => {
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
-    const status = saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
+    const retryable = saved?.state === "pending" && (entry.type === "item" || entry.type === "random");
+    const status = retryable ? "available" : saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
     data(11 + i, `|${status}|`);
     if (!pending && status === "available") button(23 + i, "claim", entry);
   });

@@ -1,6 +1,6 @@
 import { detailName } from "../../export/detailUi";
 import type { LangPack } from "../../schema/lang";
-import type { Condition, Reward } from "../../schema/quest";
+import { normalizeLootTable, type Condition, type LeafReward, type Reward } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
 import type { ItemNames } from "../mainPack";
 
@@ -108,13 +108,27 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   return uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
 }
 
-export function rewardSummary(reward: Reward, context: SummaryContext) {
+export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {
   if (reward.type === "item") {
     return uiText("{count} 个 {name}", context.locale).replace("{count}", String(reward.count))
       .replace("{name}", () => resourceName(reward.itemId, "item", context));
   }
-  return uiText(reward.unit === "points" ? "{count} 点经验" : "{count} 级经验", context.locale)
-    .replace("{count}", String(reward.amount));
+  if (reward.type === "xp") {
+    return uiText(reward.unit === "points" ? "{count} 点经验" : "{count} 级经验", context.locale)
+      .replace("{count}", String(reward.amount));
+  }
+  if (reward.type === "command") {
+    const label = context.lang?.[context.locale]?.[reward.textKey]?.trim();
+    return label || reward.command || uiText("命令奖励", context.locale);
+  }
+  return uiText("战利品表 {name}", context.locale).replace("{name}", () => normalizeLootTable(reward.table));
+}
+
+export function rewardSummary(reward: Reward, context: SummaryContext): string {
+  if (reward.type === "random") {
+    return uiText("随机奖励（{count} 选 1）", context.locale).replace("{count}", String(reward.pool.length));
+  }
+  return leafRewardSummary(reward, context);
 }
 
 export function listSummary<T>(entries: readonly T[], describe: (entry: T) => string, locale: Locale) {

@@ -2,7 +2,7 @@ import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
-import type { Condition, Quest, Reward } from "../../schema/quest";
+import type { Condition, LeafReward, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -34,6 +34,9 @@ const COMMON_FAMILIES = [
 export const rewardChoices = {
   item: ["minecraft:oak_planks", "物品", "发放指定物品。"],
   xp: ["minecraft:experience_bottle", "经验", "发放经验点数或等级。"],
+  command: ["minecraft:command_block", "命令", "以领取玩家身份执行一条命令。"],
+  loot_table: ["minecraft:chest", "战利品表", "在玩家脚下生成指定战利品表的掉落物。"],
+  random: ["textures/ui/random_dice", "随机奖励", "按权重从候选池中随机抽取 1 项发放。"],
 } as const;
 type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
@@ -247,23 +250,116 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
   </div>;
 }
 
+function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setLang, onChange }: {
+  entry: LeafReward;
+  fieldPrefix: string;
+  advanced: boolean;
+  editLocale: "en_US" | "zh_CN";
+  lang: { en_US: Record<string, string>; zh_CN: Record<string, string> };
+  setLang: (locale: "en_US" | "zh_CN", key: string, value: string | undefined) => void;
+  onChange: (next: LeafReward) => void;
+}) {
+  if (entry.type === "item") {
+    return <>
+      <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count }}
+        field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
+      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)}
+        onCommit={value => onChange({ ...entry, count: Number(value) })} />
+    </>;
+  }
+  if (entry.type === "xp") {
+    return <>
+      <Field field={`${fieldPrefix}.amount`} label={uiText("数量")} value={String(entry.amount)}
+        onCommit={value => onChange({ ...entry, amount: Number(value) })} />
+      <label className="field">{uiText("经验单位")}
+        <RewardUnit field={`${fieldPrefix}.unit`} value={entry.unit} onChange={unit => onChange({ ...entry, unit })} />
+        <Caption text="经验点数与玩家等级按不同单位计算。" />
+      </label>
+    </>;
+  }
+  if (entry.type === "command") {
+    return <>
+      <Field field={`${fieldPrefix}.command`} label={uiText("命令正文")} value={entry.command} placeholder="effect @s speed 30 1"
+        onCommit={value => onChange({ ...entry, command: value })} />
+      <Caption text="指令将以领取玩家身份执行（@s 指代领取者），请确认命令安全无副作用。" />
+      <Field field={`${fieldPrefix}.textKey`} label={uiText("显示文字")} value={lang[editLocale][entry.textKey] ?? ""}
+        placeholder={entry.textKey}
+        onCommit={value => setLang(editLocale, entry.textKey, value.trim() ? value : undefined)} />
+    </>;
+  }
+  return <>
+    <Field field={`${fieldPrefix}.table`} label={uiText("战利品表路径")} value={entry.table} placeholder="chests/simple_dungeon"
+      onCommit={value => onChange({ ...entry, table: value.trim() })} />
+    <Caption text="支持 chests/x、loot_tables/chests/x 或 chests/x.json，导出时自动规范化。" />
+  </>;
+}
+
 export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
   const context = useContextForSummary();
+  const campaignId = useEditor(state => state.campaignId);
+  const editLocale = useEditor(state => state.editLocale);
+  const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
+  const commandTextKey = (rewardId: string, suffix = "") => `tzgq.campaign.${campaignId}.${quest.id}.reward.${rewardId}${suffix}`;
   return <div>
     {entries.map((entry, index) => {
       if (onlyId && entry.id !== onlyId) return null;
       const replace = (value: Reward) => change(changeAt(entries, index, value));
+      const totalWeight = entry.type === "random" ? entry.pool.reduce((sum, item) => sum + (item.weight > 0 ? item.weight : 0), 0) : 0;
       return <EntryCard key={entry.id} entryKey={`rewards/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={rewardChoices}
-        summary={rewardSummary(entry, context)} onType={kind => replace({ ...blankReward(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
+        summary={rewardSummary(entry, context)}
+        onType={kind => {
+          const next = blankReward(entry.id, kind, commandTextKey(entry.id));
+          if (kind === "command") {
+            setLang("en_US", next.textKey!, context.lang.en_US[next.textKey!] || "Speed boost");
+            setLang("zh_CN", next.textKey!, context.lang.zh_CN[next.textKey!] || "获得速度效果");
+          }
+          replace(next);
+        }}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "item" && <ResourceField advanced={advanced} target={entryTarget(entry)!} field={`rewards.${index}.itemId`} onCommit={(id, count) => replace(withResource(entry, id, count))} />}
-        <Field field={`rewards.${index}.${entry.type === "item" ? "count" : "amount"}`} label={uiText("数量")} value={String(entry.type === "item" ? entry.count : entry.amount)}
-          onCommit={value => replace(entry.type === "item" ? { ...entry, count: Number(value) } : { ...entry, amount: Number(value) })} />
-        {entry.type === "xp" && <label className="field">{uiText("经验单位")}
-          <RewardUnit field={`rewards.${index}.unit`} value={entry.unit} onChange={unit => replace({ ...entry, unit })} /><Caption text="经验点数与玩家等级按不同单位计算。" />
-        </label>}
+        {entry.type !== "random" ? (
+          <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
+            editLocale={editLocale} lang={context.lang} setLang={setLang}
+            onChange={next => replace({ id: entry.id, ...next })} />
+        ) : (
+          <div className="field">
+            <span>{uiText("随机池（最多 8 项）")}</span>
+            {entry.pool.map((item, j) => {
+              const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
+              const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
+              return <div key={j} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px" }}>
+                  <select value={item.reward.type} onChange={event => {
+                    const nextType = event.target.value as LeafReward["type"];
+                    const key = commandTextKey(entry.id, `_p${j}`);
+                    const nextLeaf = blankLeafReward(nextType, key);
+                    if (nextType === "command") {
+                      setLang("en_US", key, context.lang.en_US[key] || "Speed boost");
+                      setLang("zh_CN", key, context.lang.zh_CN[key] || "获得速度效果");
+                    }
+                    replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
+                  }}>
+                    <option value="item">{uiText("物品")}</option>
+                    <option value="xp">{uiText("经验")}</option>
+                    <option value="command">{uiText("命令")}</option>
+                    <option value="loot_table">{uiText("战利品表")}</option>
+                  </select>
+                  <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("概率")}: {pct}%</span>
+                  {entry.pool.length > 1 && <button type="button" className="ghost" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
+                </div>
+                <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}
+                  onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: Number(value) }))} />
+                <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
+                  editLocale={editLocale} lang={context.lang} setLang={setLang}
+                  onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />
+              </div>;
+            })}
+            {entry.pool.length < 8 && <button type="button" className="ghost" onClick={() => replace({
+              ...entry, pool: [...entry.pool, { reward: blankLeafReward("item"), weight: 1 }],
+            })}>+ {uiText("添加候选项")}</button>}
+          </div>
+        )}
       </EntryCard>;
     })}
     {!onlyId && <button type="button" className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
@@ -294,7 +390,22 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   return { id, type: "checkmark" };
 }
 
+export function blankLeafReward(type: LeafReward["type"], textKey = "tzgq.campaign.reward.cmd"): LeafReward {
+  if (type === "item") return { type, itemId: "minecraft:torch", count: 1 };
+  if (type === "xp") return { type, amount: 1, unit: "points" };
+  if (type === "command") return { type, command: "effect @s speed 30 1", textKey };
+  return { type: "loot_table", table: "chests/simple_dungeon" };
+}
 
-export function blankReward(id: string, type: Reward["type"]): Reward {
-  return type === "item" ? { id, type, itemId: "minecraft:torch", count: 1 } : { id, type, amount: 1, unit: "points" };
+export function blankReward(id: string, type: Reward["type"], textKey = `tzgq.campaign.reward.${id}`): Reward {
+  if (type === "random") {
+    return {
+      id, type,
+      pool: [
+        { reward: { type: "item", itemId: "minecraft:diamond", count: 1 }, weight: 1 },
+        { reward: { type: "item", itemId: "minecraft:gold_ingot", count: 4 }, weight: 1 },
+      ],
+    };
+  }
+  return { id, ...blankLeafReward(type, textKey) };
 }

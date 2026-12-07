@@ -16,7 +16,9 @@ const recordValid = record => Number.isSafeInteger(record.revision) && record.re
   Object.values(record.conditions).every(entry => object(entry) &&
     Number.isSafeInteger(entry.count) && entry.count >= 0 && typeof entry.done === "boolean" &&
     (entry.intent === undefined || intent(entry.intent))) &&
-  Object.values(record.rewards).every(entry => intent(entry) || (object(entry) && entry.state === "claimed"));
+  Object.values(record.rewards).every(entry => (intent(entry) || (object(entry) && entry.state === "claimed")) &&
+    (entry.pick === undefined || (Number.isSafeInteger(entry.pick) && entry.pick >= 0)) &&
+    (entry.choice === undefined || (Number.isSafeInteger(entry.choice) && entry.choice >= 0)));
 
 export const key = (...parts) => prefix + parts.join(":");
 
@@ -241,7 +243,7 @@ export function unlocked(scope, campaign, quest, snapshot = createProgressSnapsh
 export function stateFor(scope, campaign, quest, record, snapshot = createProgressSnapshot(scope, campaign)) {
   record ??= snapshot.record(quest.id);
   if (record.complete) {
-    return quest.rewards.some(reward => !Object.hasOwn(record.rewards, reward.id)) ? "claimable" : "complete";
+    return quest.rewards.some(reward => record.rewards[reward.id]?.state !== "claimed") ? "claimable" : "complete";
   }
   return unlocked(scope, campaign, quest, snapshot) ? "active" : "locked";
 }

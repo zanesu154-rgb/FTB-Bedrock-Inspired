@@ -92,3 +92,7 @@ tzgq.ui.reach_area=到达 %1 的 (%2) 至 (%3)
 tzgq.ui.has_tag=拥有标签 %1
 tzgq.ui.scoreboard=%1 分数达到 %2
 tzgq.ui.script_event=接收信号 %1
+tzgq.ui.loot_table=战利品表：%1
+tzgq.ui.random_reward=随机奖励（%1 选 1）
+tzgq.ui.reward_got=获得：%1
+tzgq.ui.overflow_dropped=背包已满，%1 个物品已掉落在脚下
