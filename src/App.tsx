@@ -749,7 +749,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         </select>
       </label>
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
-        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />{uiText("可重复")}</label>
+        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
+        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/refresh.png")} alt="" />
+        {uiText("可重复")}</label>
       {quest.repeatable && <CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} />}
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
@@ -829,7 +831,7 @@ function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; onChang
     setDraft(String(Math.max(1, Math.round(seconds / nextFactor))));
   };
   return (
-    <label className="field">{uiText("冷却时间")}
+    <label className="field"><span><img className="inline-block h-3.5 w-3.5 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/time.png")} alt="" />{uiText("冷却时间")}</span>
       <div className="flex gap-1">
         <input type="number" min={1} max={Math.floor(MAX_COOLDOWN_SEC / unit.factor)} step={1}
           aria-label={uiText("冷却时间")} value={draft}

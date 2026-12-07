@@ -11,7 +11,7 @@ import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
-import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
+import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
 
 const COLLECTION = "container_items";
@@ -419,9 +419,13 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } });
+    controls.push({ cooldown_icon: {
+      ...image("textures/ui/refresh", [0, 24 * ratio], [12 * ratio, 9 * ratio], 4),
+      collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
+    } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
       ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
-      collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
+      collection_index: slot, bindings: [hover, bind(Badge === COMPLETE ? hasTag("_complete") : `(${normalized} = '${prefix}_${Badge}')`, "#visible")],
     } });
   } else if (kind === "close") {
     controls.push({ close_icon: image("textures/tzgq/start_close", [6, 6], [5, 5], 3) });
@@ -511,7 +515,8 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
         anchor_from: "center", anchor_to: "center",
         controls: [
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
-          { modal_title: { ...label(modal.title, [10, 6], [width - 20, 14]), color: [0.137, 0.137, 0.137] } },
+          ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/team_icon", [10, 6], [14, 12], 3) }] : []),
+          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : 10, 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : 20), 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
           ...modalButtons(modal).map(({ label: caption, icon, offset, action }, index) => {
             const row = index < modal.rows.length;
@@ -524,17 +529,23 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: {
-                  ...image(foreground(icon), [3, 2], [14, 14], 3),
+                  ...image(icon.startsWith("textures/") ? icon : foreground(icon), [3, 2], [14, 14], 3),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {
                   ...label(caption, [icon ? 21 : 2, 4], [size[0] - (isQuestRow ? 88 : icon ? 28 : 4), 13], !row),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } },
-                ...(isQuestRow ? [{ secret_caption: {
-                  ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, 4], [size[0] - 88, 13], false),
-                  collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
-                } }] : []),
+                ...(isQuestRow ? [
+                  { secret_icon: {
+                    ...image("textures/ui/question_icon", [3, 2], [14, 14], 3),
+                    collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
+                  } },
+                  { secret_caption: {
+                    ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, 4], [size[0] - 88, 13], false),
+                    collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
+                  } },
+                ] : []),
                 { press: {
                   ...box([0, 0], size, 5), type: "button", collection_index: slot,
                   bindings: isQuestRow ? [details, hover, bind(`(not ${hasTag("|secret|")})`, "#visible")] : [details],

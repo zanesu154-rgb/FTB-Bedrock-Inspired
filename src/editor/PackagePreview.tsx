@@ -319,8 +319,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         if (vis === "hidden") return { index, questId: quest.id, label: "", texture: "textures/tzgq/start_concealed_hidden" };
         if (vis === "secret") return { index, questId: quest.id, label: text("tzgq.ui.secret_quest"),
           texture: `textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
+        const simState = status(quest);
+        const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
+        const suffix = Boolean(quest.repeatable) && simState === COMPLETE && rawSim === "cooldown" ? "_cooldown" : "";
         return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
-          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${status(quest)}` };
+          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${simState}${suffix}` };
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&

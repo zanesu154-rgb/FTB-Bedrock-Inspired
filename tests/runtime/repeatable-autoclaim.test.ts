@@ -162,14 +162,24 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(store.stateFor(scope, campaign, q1, settled, snap)).toBe("complete");
     expect(store.chapterForScope(scope, campaign, campaign.chapters[1], snap)).toBe(true);
 
-    // Before cooldown expires: no reset.
+    // Before cooldown expires: no reset, and node slot uses _cooldown suffix.
+    const chestSlotsMod = loadRuntime<{ chestSlots: any }>("ui/chestSlots.js", ["chestSlots"], {});
+    const layout = { token: "TZGQ/v1/p1", actions: [{ kind: "quest", id: q1.id }], edges: [] };
     const beforeSnap = store.createProgressSnapshot(scope, campaign);
     expect(store.cooldownRemainingMs(q1, beforeSnap.record(q1.id), settled.claimedAt + 30_000)).toBe(30_000);
     expect(store.rollRepeatable(scope, campaign, q1, beforeSnap, settled.claimedAt + 59_999)).toBe(false);
     expect(beforeSnap.record(q1.id).complete).toBe(true);
     expect(beforeSnap.record(q1.id).cycle ?? 0).toBe(0);
+    const cooldownSlots = chestSlotsMod.chestSlots(
+      layout, campaign.questsById,
+      (q: any) => store.stateFor(scope, campaign, q, undefined, beforeSnap),
+      () => "locked", () => ({}), () => true, () => "visible",
+      (id: string) => beforeSnap.complete(id),
+      (q: any) => store.cooldownRemainingMs(q, beforeSnap.record(q.id), settled.claimedAt + 30_000) > 0,
+    );
+    expect(cooldownSlots[1].text).toBe("textures/tzgq/start_frame_normal_complete_cooldown");
 
-    // After cooldown expires: resets cleanly with cycle = 1, downstream & chapter 2 stay unlocked.
+    // After cooldown expires: resets cleanly with cycle = 1, downstream & chapter 2 stay unlocked, slot returns to normal path.
     const afterSnap = store.createProgressSnapshot(scope, campaign);
     expect(store.rollRepeatable(scope, campaign, q1, afterSnap, settled.claimedAt + 60_000)).toBe(true);
     const reset = afterSnap.record(q1.id);
@@ -182,6 +192,14 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(store.unlocked(scope, campaign, q2, afterSnap)).toBe(true);
     expect(store.chapterForScope(scope, campaign, campaign.chapters[1], afterSnap)).toBe(true);
     expect(store.stateFor(scope, campaign, q1, reset, afterSnap)).toBe("active");
+    const resumedSlots = chestSlotsMod.chestSlots(
+      layout, campaign.questsById,
+      (q: any) => store.stateFor(scope, campaign, q, undefined, afterSnap),
+      () => "locked", () => ({}), () => true, () => "visible",
+      (id: string) => afterSnap.complete(id),
+      (q: any) => store.cooldownRemainingMs(q, afterSnap.record(q.id), settled.claimedAt + 60_000) > 0,
+    );
+    expect(resumedSlots[1].text).toBe("textures/tzgq/start_frame_normal_active");
   });
 
   it("does not reset when a pending intent exists and rejects stale cross-cycle confirmations", () => {

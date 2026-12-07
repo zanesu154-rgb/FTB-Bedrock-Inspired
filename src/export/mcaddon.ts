@@ -244,6 +244,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       }
       put(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`, bytes);
       if (state === LOCKED) put(`Quests_RP/textures/tzgq/start_concealed_secret_${shape}.png`, bytes);
+      if (state === COMPLETE) put(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${COMPLETE}_cooldown.png`, bytes);
     }
   }
   const transparent = encodePNG(new Uint8Array(4), 1, 1);

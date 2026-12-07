@@ -22,7 +22,9 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
   });
   const campaigns = config?.campaigns.map(campaign => ({
     label: campaign.titleKey,
-    icon: [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
+    icon: campaign.progressMode === "team"
+      ? "textures/ui/team_icon"
+      : [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
     action: { kind: "modal_campaign", id: campaign.id },
   })) ?? [];
   const lists = config?.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter => {
