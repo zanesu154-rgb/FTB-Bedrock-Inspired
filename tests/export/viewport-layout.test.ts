@@ -36,9 +36,9 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
   const header = new DataView(png.buffer, png.byteOffset);
   const pixelWidth = header.getUint32(16);
   const pixelHeight = header.getUint32(20);
-  expect([pixelWidth, pixelHeight]).toEqual([220, 64]);
-  expect(contents.edge_0).toMatchObject({ offset: [49, 48], size: [55, 16], keep_ratio: false });
-  expect(route.edges[0].rect).toEqual({ x: 49, y: 48, width: 55, height: 16 });
+  expect([pixelWidth, pixelHeight]).toEqual([248, 76]);
+  expect(contents.edge_0).toMatchObject({ offset: [45, 45], size: [62, 19], keep_ratio: false });
+  expect(route.edges[0].rect).toEqual({ x: 45, y: 45, width: 62, height: 19 });
   for (const state of [LOCKED, ACTIVE, COMPLETE]) {
     const bytes = files.get(`Quests_RP/textures/tzgq/${route.edges[0].texture}_${state}.png`)!;
     const view = new DataView(bytes.buffer, bytes.byteOffset);
@@ -63,16 +63,16 @@ it("keeps the generated page and its raster endpoints at 1:1 on both GUI screens
     const pageFrame = controlRect(canvas, page);
     const edge = controlRect(pageFrame, contents.edge_0);
     expect(pageFrame).toEqual({ x: canvas.x + 176, y: canvas.y + 79, width: 158, height: 120 });
-    expect(edge).toEqual({ x: pageFrame.x + 49, y: pageFrame.y + 48, width: 55, height: 16 });
+    expect(edge).toEqual({ x: pageFrame.x + 45, y: pageFrame.y + 45, width: 62, height: 19 });
     const start = controlRect(pageFrame, contents.action_2);
     const end = controlRect(pageFrame, contents.action_3);
     expect(start).toEqual({ x: pageFrame.x + 19, y: pageFrame.y + 43, width: 34, height: 34 });
     expect(end).toEqual({ x: pageFrame.x + 95, y: pageFrame.y + 23, width: 34, height: 34 });
     const alpha = (x: number, y: number) => pixels[(y - edge.y) * 4 * (pixelWidth * 4 + 1) + (x - edge.x) * 16 + 4];
     const points = edgePolyline(config.campaigns[0].quests, { from: "ready", to: "supplies", route: "diagonal" }, skin.id);
-    expect(points.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))).toEqual([{ x: 53, y: 60 }, { x: 92, y: 60 }, { x: 100, y: 52 }]);
+    expect(points.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }))).toEqual([{ x: 49, y: 60 }, { x: 92, y: 60 }, { x: 103, y: 49 }]);
     const endpoint = points.at(-1)!;
-    expect(Math.hypot(endpoint.x + pageFrame.x - end.x - 17, endpoint.y + pageFrame.y - end.y - 17)).toBeCloseTo(17, 0);
+    expect(Math.hypot(endpoint.x + pageFrame.x - end.x - 17, endpoint.y + pageFrame.y - end.y - 17)).toBeCloseTo(13, 0);
     expect(alpha(start.x + start.width, start.y + 17)).toBe(255);
     expect(alpha(pageFrame.x + Math.round(endpoint.x) - 1, pageFrame.y + Math.round(endpoint.y) + 1)).toBe(255);
   }

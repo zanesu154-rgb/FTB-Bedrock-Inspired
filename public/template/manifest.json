@@ -7,6 +7,7 @@
   "Quests_BP/scripts/conditions/index.js",
   "Quests_BP/scripts/config/index.js",
   "Quests_BP/scripts/config/quests_config.js",
+  "Quests_BP/scripts/generated/build.js",
   "Quests_BP/scripts/generated/layout.js",
   "Quests_BP/scripts/generated/settings.js",
   "Quests_BP/scripts/main.js",
