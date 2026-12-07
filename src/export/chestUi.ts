@@ -515,7 +515,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
         anchor_from: "center", anchor_to: "center",
         controls: [
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
-          ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/team_icon", [10, 6], [14, 12], 3) }] : []),
+          ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/creator_icon", [10, 6], [14, 12], 3) }] : []),
           { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : 10, 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : 20), 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
           ...modalButtons(modal).map(({ label: caption, icon, offset, action }, index) => {
@@ -538,7 +538,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
                 } },
                 ...(isQuestRow ? [
                   { secret_icon: {
-                    ...image("textures/ui/question_icon", [3, 2], [14, 14], 3),
+                    ...image("textures/tzgq/question_icon", [3, 2], [14, 14], 3),
                     collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
                   } },
                   { secret_caption: {

@@ -344,4 +344,76 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(bodyControls.state_cooldown_icon).toBeDefined();
     expect(bodyControls.state_cooldown_time.collection_index).toBe(12);
   });
+
+  it("writes updated cooldown countdown text into container slot detailStart+2 across consecutive updateDetail calls", () => {
+    const { world, store } = createStoreHost();
+    const player = makePlayer("p1");
+    const campaign = makeCampaign("solo");
+    const scope = { owner: player, id: player.id, parts: ["solo", campaign.id] };
+    const [q1] = campaign.quests;
+    const baseNow = 1_700_000_000_000;
+    store.write(scope.owner, store.key(...scope.parts, q1.id), {
+      version: 1,
+      revision: 2,
+      complete: true,
+      claimedAt: baseNow,
+      conditions: { c1: { count: 1, done: true } },
+      rewards: { r1: { state: "claimed", player: "p1", at: baseNow } },
+    });
+    const detailMod = loadRuntime<{ detailSlots: any; detailPageTag: any }>("ui/chestDetail.js", ["detailSlots", "detailPageTag"], {});
+    let currentTick = 0;
+    const chest = loadRuntime<{ updateDetail: any }>("ui/chest.js", ["updateDetail"], {
+      ItemStack: MockItemStack,
+      world,
+      system: { get currentTick() { return currentTick; } },
+      campaigns: new Map([[campaign.id, campaign]]),
+      chestTitle: "Quests",
+      bookModals: [],
+      layouts: {},
+      modalStart: 400,
+      inspect: () => {},
+      submit: () => "success",
+      claim: () => "success",
+      detailAction: () => ({}),
+      detailPageTag: detailMod.detailPageTag,
+      detailSlots: detailMod.detailSlots,
+      resetDetail: () => {},
+      protectChestTitle: () => {},
+      chestSlots: () => [],
+      dependencyState: () => "locked",
+      ui: (id: string) => id,
+      key: store.key,
+      read: () => ({}),
+      write: () => {},
+      scopeFor: () => scope,
+      stateFor: store.stateFor,
+      createProgressSnapshot: store.createProgressSnapshot,
+      cooldownRemainingMs: store.cooldownRemainingMs,
+      rollAllRepeatables: () => false,
+      rollRepeatable: store.rollRepeatable,
+    });
+    const container = mockContainer(60);
+    const view = {
+      player, campaign, scope, container,
+      slots: [{ text: "page:p1" }],
+      detail: { id: "d0", quest: q1, start: 10 },
+    };
+
+    const origNow = Date.now;
+    try {
+      Date.now = () => baseNow + 10_000;
+      chest.updateDetail(view, store.createProgressSnapshot(scope, campaign));
+      const firstText = container.getItem(12)?.nameTag;
+      expect(firstText).toBe("|cooldown|50s");
+
+      currentTick = 20;
+      Date.now = () => baseNow + 15_000;
+      chest.updateDetail(view, store.createProgressSnapshot(scope, campaign));
+      const secondText = container.getItem(12)?.nameTag;
+      expect(secondText).toBe("|cooldown|45s");
+      expect(secondText).not.toBe(firstText);
+    } finally {
+      Date.now = origNow;
+    }
+  });
 });

@@ -22,19 +22,21 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   });
 
   // None of the vanilla textures/ui icons should be copied into Quests_RP.
-  for (const name of ["timer", "refresh", "refresh_hover", "team_icon", "question_icon", "time", "trade_icon"]) {
+  for (const name of ["timer", "refresh", "refresh_hover", "creator_icon", "time", "trade_icon"]) {
     expect([...files.keys()].some(path => path.endsWith(`/${name}.png`))).toBe(false);
   }
+  // Edited question_icon is packed into Quests_RP/textures/tzgq/question_icon.png.
+  expect(files.has("Quests_RP/textures/tzgq/question_icon.png")).toBe(true);
   // Cooldown frame copy exists for used shapes.
   expect(files.has("Quests_RP/textures/tzgq/start_frame_circle_complete_cooldown.png")).toBe(true);
 
   const rawJson = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
   expect(rawJson).not.toContain(" or ");
   expect(rawJson).toContain("textures/ui/timer");
-  expect(rawJson).toContain("textures/ui/refresh");
+  expect(rawJson).toContain("textures/ui/refresh_hover");
   expect(rawJson).toContain("textures/ui/trade_icon");
-  expect(rawJson).toContain("textures/ui/team_icon");
-  expect(rawJson).toContain("textures/ui/question_icon");
+  expect(rawJson).toContain("textures/ui/creator_icon");
+  expect(rawJson).toContain("textures/tzgq/question_icon");
   expect(rawJson).not.toContain("tzgq.ui.cooldown_remaining");
   expect(rawJson).not.toContain("tzgq.ui.tag_repeatable");
   expect(rawJson).not.toContain("tzgq.ui.tag_optional");
@@ -64,7 +66,8 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     source_property_name: "(not ((#hover_text - '_complete') = #hover_text))",
   }));
 
-  // Detail UI: icon-only optional (trade_icon, left) and repeatable (refresh, right) tags; timer icon + numeric countdown only (no cooldown text label).
+  // Detail UI: borderless image-only optional (trade_icon, left) and repeatable (refresh_hover, right) tags;
+  // state_cooldown_time bindings match chapter_progress (no binding_condition: "once").
   const detailId = builtPage.details![0].id;
   const detailControl = rootControls[`tzgq_detail_${detailId}`];
   const detailBody = Object.assign({}, ...detailControl.controls).body;
@@ -78,30 +81,59 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     type: "label",
     text: "#text",
     offset: [29, 28],
+    localize: false,
   });
-  const tagRepeatableChildren = Object.assign({}, ...detailChildren.tag_repeatable.controls);
-  expect(tagRepeatableChildren.caption).toBeUndefined();
-  expect(tagRepeatableChildren.icon).toMatchObject({
+  expect(detailChildren.state_cooldown_time.bindings).toHaveLength(3);
+  expect(detailChildren.state_cooldown_time.bindings.some((b: Record<string, unknown>) => b.binding_condition === "once")).toBe(false);
+  expect(detailChildren.state_cooldown_time.bindings[0]).toMatchObject({
+    binding_type: "collection",
+    binding_collection_name: "container_items",
+    binding_name: "#hover_text",
+  });
+
+  expect(detailChildren.tag_repeatable).toMatchObject({
     type: "image",
-    texture: "textures/ui/refresh",
+    texture: "textures/ui/refresh_hover",
   });
-  const tagOptionalChildren = Object.assign({}, ...detailChildren.tag_optional.controls);
-  expect(tagOptionalChildren.caption).toBeUndefined();
-  expect(tagOptionalChildren.icon).toMatchObject({
+  expect(detailChildren.tag_repeatable.controls).toBeUndefined();
+  expect(detailChildren.tag_optional).toMatchObject({
     type: "image",
     texture: "textures/ui/trade_icon",
   });
+  expect(detailChildren.tag_optional.controls).toBeUndefined();
   expect(Number(detailChildren.tag_optional.offset[0])).toBeLessThan(Number(detailChildren.tag_repeatable.offset[0]));
 
-  // Modals: no_team modal has team_icon, team campaign row uses team_icon, quest list row has secret_icon (question_icon).
+  // Checkmark condition swaps main 20x20 icon instead of adding a corner badge.
+  expect(detailChildren.condition_ready_0).toBeUndefined();
+  expect(detailChildren.condition_done_0).toBeUndefined();
+  expect(detailChildren.condition_active_0_ready.texture).toBe("textures/tzgq/detail_check_ready");
+
+  // Non-checkmark condition and reward claimed badge share identical bottom-right relative offset (+12, +12) and size (9x9);
+  // reward available (!) stays top-right (+12, -2).
+  const collectDetailId = builtPage.details![1].id;
+  const collectBody = Object.assign({}, ...rootControls[`tzgq_detail_${collectDetailId}`].controls).body;
+  const collectChildren = Object.assign({}, ...collectBody.controls);
+  const condRel = [
+    Number(collectChildren.condition_done_0.offset[0]) - Number(collectChildren.condition_icon_0.offset[0]),
+    Number(collectChildren.condition_done_0.offset[1]) - Number(collectChildren.condition_icon_0.offset[1]),
+  ];
+  const rewardRel = [
+    Number(collectChildren.reward_badge_0_claimed.offset[0]) - Number(collectChildren.reward_icon_0.offset[0]),
+    Number(collectChildren.reward_badge_0_claimed.offset[1]) - Number(collectChildren.reward_icon_0.offset[1]),
+  ];
+  expect(rewardRel).toEqual(condRel);
+  expect(collectChildren.reward_badge_0_claimed.size).toEqual(collectChildren.condition_done_0.size);
+  expect(Number(collectChildren.reward_badge_0_available.offset[1])).toBeLessThan(Number(collectChildren.reward_icon_0.offset[1]));
+
+  // Modals: no_team modal & team campaign row use creator_icon; quest list row uses packed textures/tzgq/question_icon.
   const modalEntries = Object.entries(rootControls).filter(([name]) => name.startsWith("tzgq_modal_")) as [string, UiControl][];
   const noTeamModal = modalEntries.find(([, control]) => JSON.stringify(control).includes("|modal:no_team|"))![1];
   const noTeamBody = Object.assign({}, ...noTeamModal.controls!).modal_body;
   const noTeamChildren = Object.assign({}, ...noTeamBody.controls!);
-  expect(noTeamChildren.team_icon).toMatchObject({ type: "image", texture: "textures/ui/team_icon" });
+  expect(noTeamChildren.team_icon).toMatchObject({ type: "image", texture: "textures/ui/creator_icon" });
 
   const campaignModal = modalEntries.find(([, control]) => JSON.stringify(control).includes("|modal:campaign|"))![1];
-  expect(JSON.stringify(campaignModal)).toContain("textures/ui/team_icon");
+  expect(JSON.stringify(campaignModal)).toContain("textures/ui/creator_icon");
 
   const listModal = modalEntries.find(([, control]) => JSON.stringify(control).includes("|modal:list:"))![1];
   const listBody = Object.assign({}, ...listModal.controls!).modal_body;
@@ -109,7 +141,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const listRowChildren = Object.assign({}, ...listRow.controls);
   expect(listRowChildren.secret_icon).toMatchObject({
     type: "image",
-    texture: "textures/ui/question_icon",
+    texture: "textures/tzgq/question_icon",
   });
   expect(listRowChildren.secret_icon.bindings).toContainEqual(expect.objectContaining({
     target_property_name: "#visible",
