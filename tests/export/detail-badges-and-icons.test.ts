@@ -44,8 +44,13 @@ describe("detail count badges and top-right status checkmarks", () => {
     ]);
     const controls = bodyControls(countable, d);
     for (let i = 0; i < 6; i++) {
-      const badge = controls.get(`condition_count_${i}`);
-      expect(badge).toBeDefined();
+      const panel = controls.get(`condition_count_${i}`);
+      expect(panel).toBeDefined();
+      expect(panel.type).toBe("collection_panel");
+      expect(panel.collection_name).toBe("container_items");
+      expect(panel.collection_index).toBeUndefined();
+      expect(panel.layer).toBe(5);
+      const badge = panel.controls[0].text;
       expect(badge.type).toBe("label");
       expect(badge.text).toBe("#hover_text");
       expect(badge.collection_index).toBe(d + DETAIL_PROGRESS_START + i);
@@ -59,7 +64,6 @@ describe("detail count badges and top-right status checkmarks", () => {
       expect(badge.font_scale_factor).toBe(0.5);
       expect(badge.text_alignment).toBe("right");
       expect(badge.shadow).toBe(true);
-      expect(badge.layer).toBe(5);
     }
 
     const nonCountable = makeQuest([
