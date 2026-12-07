@@ -79,3 +79,8 @@ tzgq.ui.open_book_hint=Hold the quest book and use it to open.
 tzgq.ui.no_chapter=No chapters are unlocked.
 tzgq.ui.no_required_quests=No required quests
 tzgq.ui.secret_quest=???
+tzgq.ui.auto_claimed=Auto-claimed: %1
+tzgq.ui.cooldown_remaining=Cooldown 
+tzgq.ui.tag_optional=Optional
+tzgq.ui.tag_repeatable=Repeatable
+

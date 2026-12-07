@@ -11,6 +11,8 @@ const intent = entry => object(entry) && entry.state === "pending" &&
   typeof entry.player === "string" && Number.isFinite(entry.at);
 const recordValid = record => Number.isSafeInteger(record.revision) && record.revision >= 0 &&
   typeof record.complete === "boolean" && object(record.conditions) && object(record.rewards) &&
+  (record.cycle === undefined || (Number.isSafeInteger(record.cycle) && record.cycle >= 0)) &&
+  (record.claimedAt === undefined || (Number.isFinite(record.claimedAt) && record.claimedAt >= 0)) &&
   Object.values(record.conditions).every(entry => object(entry) &&
     Number.isSafeInteger(entry.count) && entry.count >= 0 && typeof entry.done === "boolean" &&
     (entry.intent === undefined || intent(entry.intent))) &&
@@ -127,9 +129,25 @@ export function chapterUnlocked(campaign, chapter, complete) {
   return !!chapter && (chapterAccess(campaign, complete, id => chapterProgress(campaign, id, complete)).get(chapter.id) ?? false);
 }
 
+export const hasEverCompleted = record => record?.complete === true || (record?.cycle ?? 0) > 0;
+
+export const allRewardsClaimed = (quest, record) =>
+  (quest?.rewards ?? []).every(reward => Object.hasOwn(record.rewards, reward.id) && record.rewards[reward.id]?.state === "claimed");
+
+export const hasPendingIntent = record =>
+  Object.values(record?.conditions ?? {}).some(entry => Boolean(entry?.intent)) ||
+  Object.values(record?.rewards ?? {}).some(entry => entry?.state === "pending");
+
+export function cooldownRemainingMs(quest, record, now = Date.now()) {
+  if (!quest?.repeatable || !record?.complete || !allRewardsClaimed(quest, record) || hasPendingIntent(record)) return 0;
+  if (!Number.isFinite(record.claimedAt)) return 0;
+  return Math.max(0, record.claimedAt + quest.repeatable.cooldownSec * 1000 - now);
+}
+
 export function createProgressSnapshot(scope, campaign, readRecord = recordFor) {
   const records = new Map();
   const totals = new Map();
+  const rolled = new Set();
   let access;
   let revision = progressRevision(scope);
   const clearDerived = () => { totals.clear(); access = undefined; };
@@ -147,7 +165,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     if (!records.has(id)) records.set(id, readRecord(scope, quest));
     return records.get(id);
   };
-  const complete = id => record(id)?.complete === true;
+  const complete = id => hasEverCompleted(record(id));
   const progress = id => {
     sync();
     if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete));
@@ -168,6 +186,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
   };
   return {
     campaign,
+    rolled,
     record,
     complete,
     progress,
@@ -248,6 +267,42 @@ export function transact(scope, campaign, quest, operation, snapshot = createPro
   }
 }
 
+export function rollRepeatable(scope, campaign, quest, snapshot = createProgressSnapshot(scope, campaign), now = Date.now()) {
+  if (!quest?.repeatable) return false;
+  if (snapshot.rolled?.has(quest.id)) return false;
+  snapshot.rolled?.add(quest.id);
+  const current = snapshot.record(quest.id);
+  if (!current?.complete || !allRewardsClaimed(quest, current) || hasPendingIntent(current)) return false;
+  if (current.claimedAt === undefined) {
+    transact(scope, campaign, quest, (record, save) => {
+      if (!record.complete || !allRewardsClaimed(quest, record) || hasPendingIntent(record) || record.claimedAt !== undefined) return;
+      record.claimedAt = now;
+      save();
+    }, snapshot);
+    return false;
+  }
+  if (now < current.claimedAt + quest.repeatable.cooldownSec * 1000) return false;
+  return Boolean(transact(scope, campaign, quest, (record, save) => {
+    if (!record.complete || !allRewardsClaimed(quest, record) || hasPendingIntent(record)) return false;
+    if (record.claimedAt === undefined || now < record.claimedAt + quest.repeatable.cooldownSec * 1000) return false;
+    record.complete = false;
+    record.conditions = {};
+    record.rewards = {};
+    delete record.claimedAt;
+    record.cycle = (record.cycle ?? 0) + 1;
+    save();
+    return true;
+  }, snapshot));
+}
+
+export function rollAllRepeatables(scope, campaign, quests, snapshot, now = Date.now()) {
+  let changed = false;
+  for (const quest of quests ?? []) {
+    if (quest.repeatable && rollRepeatable(scope, campaign, quest, snapshot, now)) changed = true;
+  }
+  return changed;
+}
+
 export function conditionState(record, id) {
   return Object.hasOwn(record.conditions, id) ? record.conditions[id] : {count: 0, done: false};
 }
@@ -255,5 +310,9 @@ export function conditionState(record, id) {
 export function markCondition(record, quest, condition, count) {
   const target = condition.count ?? 1;
   record.conditions[condition.id] = { count: Math.min(count, target), done: count >= target };
+  const wasComplete = record.complete;
   record.complete ||= quest.conditions.every(entry => conditionState(record, entry.id).done);
+  if (!wasComplete && record.complete && !(quest.rewards?.length)) {
+    record.claimedAt = Date.now();
+  }
 }

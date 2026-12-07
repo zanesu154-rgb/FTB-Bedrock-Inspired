@@ -2,7 +2,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
-import { chapterForScope, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, key, read, scopeFor, stateFor, write } from "../progress/store.js";
+import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
@@ -106,6 +106,7 @@ function selectPage(player, preferredCampaign) {
 
 function populate(view, snapshot = snapshotFor(view)) {
   const { player, campaign, scope, chapter, page, container } = view;
+  rollAllRepeatables(scope, campaign, campaign.quests, snapshot);
   inspect(player, campaign, scope, false, undefined, snapshot);
   refreshGraph(view, snapshot);
   syncSlot(container, 0, view.slots[0]);
@@ -133,7 +134,7 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       const locked = !chapterForScope(scope, campaign, chapter, snapshot);
       const progress = snapshot.progress(id);
       return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
-    }, requiredQuest, quest => visibilityFor(view, quest, snapshot));
+    }, requiredQuest, quest => visibilityFor(view, quest, snapshot), id => snapshot.complete(id));
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);
@@ -265,9 +266,14 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   const { detail, container, scope, campaign } = view;
   const record = snapshot.record(detail.quest.id);
   const state = knownState ?? stateFor(scope, campaign, detail.quest, record, snapshot);
-  if (detail.pending && (detail.pending.revision !== record.revision || detail.state !== state)) detail.pending = undefined;
+  const cycle = record.cycle ?? 0;
+  if (detail.pending && (detail.pending.revision !== record.revision || (detail.pending.cycle ?? 0) !== cycle || detail.state !== state)) detail.pending = undefined;
   detail.state = state;
   detail.revision = record.revision;
+  detail.cycle = cycle;
+  const cooldownMs = cooldownRemainingMs(detail.quest, record);
+  detail.inCooldown = cooldownMs > 0;
+  detail.cooldownTick = system.currentTick;
   const counts = new Map();
   const carried = detail.quest.conditions.some(entry => entry.type === "collect" && entry.consume)
     ? inventory(view.player) : undefined;
@@ -275,7 +281,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
     const item = carried.getItem(i);
     if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
   }
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0);
+  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs);
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -283,12 +289,18 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
 function pollDetail(view) {
   const { detail, player, campaign, scope, container } = view;
   const snapshot = snapshotFor(view);
+  let cooldownRefresh = false;
+  if (detail.quest.repeatable && detail.inCooldown && system.currentTick - (detail.cooldownTick ?? 0) >= CHAPTER_CHECK_TICKS) {
+    rollRepeatable(scope, campaign, detail.quest, snapshot);
+    cooldownRefresh = true;
+  }
   const record = snapshot.record(detail.quest.id);
+  const cycle = record.cycle ?? 0;
   const clicked = detail.slots.findIndex((entry, i) => entry?.action &&
     (container.getItem(detail.start + i)?.amount !== 2 || container.getItem(detail.start + i)?.typeId !== BUTTON));
-  const progressChanged = record.revision !== detail.revision ||
+  const progressChanged = record.revision !== detail.revision || cycle !== (detail.cycle ?? 0) ||
     (view.eligibility && progressRevision(scope) !== view.eligibility.revision);
-  const checking = progressChanged || eligibilityDue(view);
+  const checking = progressChanged || cooldownRefresh || eligibilityDue(view);
   if (checking ? !checkEligibility(view, snapshot) : clicked >= 0 && !scopeMatches(view)) {
     clearButtons(player);
     forget(player.id);
@@ -305,7 +317,7 @@ function pollDetail(view) {
     if (entry.action && syncSlot(container, i, entry)) graphChanged = true;
   });
   if (dirty || graphChanged) clearButtons(player);
-  if (record.revision !== detail.revision || state !== detail.state) {
+  if (record.revision !== detail.revision || cycle !== (detail.cycle ?? 0) || state !== detail.state) {
     detail.pending = undefined;
   } else if (clicked >= 0) {
     const action = detail.slots[clicked].action;
@@ -315,7 +327,7 @@ function pollDetail(view) {
       if (origin) openModal(view, origin);
       return;
     }
-    const { pending, execute } = detailAction(action, detail.pending, record.revision);
+    const { pending, execute } = detailAction(action, detail.pending, record.revision, cycle);
     detail.pending = pending;
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest, snapshot);
     else if (execute) {
@@ -324,7 +336,7 @@ function pollDetail(view) {
       if (result) player.sendMessage(ui(result));
       if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true, undefined, snapshot);
     }
-  } else if (!dirty && !graphChanged && !progressChanged) return;
+  } else if (!dirty && !graphChanged && !progressChanged && !cooldownRefresh) return;
   const changed = progressChanged || state !== detail.state || progressRevision(scope) !== view.eligibility?.revision;
   if (changed) refreshGraph(view, snapshot);
   updateDetail(view, snapshot, changed ? undefined : state);
@@ -398,6 +410,7 @@ function showQuest(view, questId, returnModal, snapshot = snapshotFor(view)) {
   const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
   const id = layout.details?.[questId];
   if (!id) return;
+  rollRepeatable(scope, campaign, quest, snapshot);
   inspect(player, campaign, scope, false, quest, snapshot);
   view.detail = { id, quest, start: layout.detailStart, returnModal };
   updateDetail(view, snapshot);
@@ -408,6 +421,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
   const live = scopeFor(player, campaign);
   if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view, chapter, snapshot)) return;
   for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
+    rollRepeatable(scope, campaign, quest, snapshot);
     if (visibilityFor(view, quest, snapshot) !== "visible") continue;
     const record = snapshot.record(quest.id);
     if (!record.complete) continue;
@@ -544,7 +558,10 @@ export function trackQuestBooks() {
             if (index > 0) {
               clearButtons(player);
               void Promise.resolve(activate(view, view.slots[index].action)).catch(error => console.warn(`[TZGQ] Chest action: ${error}`));
-            } else if (check) refreshGraph(view, snapshot);
+            } else if (check) {
+              rollAllRepeatables(view.scope, view.campaign, view.campaign.quests, snapshot);
+              refreshGraph(view, snapshot);
+            }
           }
           continue;
         }

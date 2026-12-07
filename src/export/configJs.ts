@@ -54,6 +54,8 @@ function canonQuest(quest: Quest): unknown {
     ...(quest.depMode === "count" ? { depCount: quest.depCount } : {}),
     ...(quest.optional ? { optional: true } : {}),
     ...(quest.visibility && quest.visibility !== "visible" ? { visibility: quest.visibility } : {}),
+    ...(quest.repeatable ? { repeatable: { cooldownSec: quest.repeatable.cooldownSec } } : {}),
+    ...(quest.autoClaim ? { autoClaim: true } : {}),
     conditions: quest.conditions.map(canonCondition),
     rewards: quest.rewards.map(canonReward),
   };

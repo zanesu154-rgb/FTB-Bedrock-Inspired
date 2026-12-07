@@ -25,23 +25,24 @@ import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
-import { localized, nodeVisual } from "./editor/preview";
-import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type QuestState } from "./export/contract";
+import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
+import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { questDepMode, questShape, type Quest } from "./schema/quest";
+import { MAX_COOLDOWN_SEC, questDepMode, questShape, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 
-const PREVIEW: { id: "derived" | QuestState; label: string }[] = [
+const PREVIEW: { id: PreviewMode; label: string }[] = [
   { id: "derived", label: "按依赖" },
   { id: LOCKED, label: "锁定" },
   { id: ACTIVE, label: "进行" },
   { id: CLAIMABLE, label: "可领" },
   { id: COMPLETE, label: "完成" },
+  { id: "cooldown", label: "冷却中" },
 ];
 
 export function App() {
@@ -747,6 +748,12 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
           <option value="hidden">{uiText("隐藏")}</option>
         </select>
       </label>
+      <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
+        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />{uiText("可重复")}</label>
+      {quest.repeatable && <CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
+        onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} />}
+      <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
+        onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />{uiText("自动领奖")}</label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
@@ -787,6 +794,57 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <button className="ghost" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
       </div>
     </div>
+  );
+}
+
+const COOLDOWN_UNITS = [
+  { id: "s", label: "秒", factor: 1 },
+  { id: "m", label: "分", factor: 60 },
+  { id: "h", label: "时", factor: 3600 },
+  { id: "d", label: "天", factor: 86400 },
+] as const;
+
+function pickCooldownUnit(seconds: number) {
+  if (seconds % 86400 === 0) return COOLDOWN_UNITS[3];
+  if (seconds % 3600 === 0) return COOLDOWN_UNITS[2];
+  if (seconds % 60 === 0) return COOLDOWN_UNITS[1];
+  return COOLDOWN_UNITS[0];
+}
+
+function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; onChange: (seconds: number) => void }) {
+  const [unitId, setUnitId] = useState<(typeof COOLDOWN_UNITS)[number]["id"]>(() => pickCooldownUnit(cooldownSec).id);
+  const unit = COOLDOWN_UNITS.find(entry => entry.id === unitId) ?? COOLDOWN_UNITS[0];
+  const [draft, setDraft] = useState(() => String(Math.max(1, Math.round(cooldownSec / unit.factor))));
+  useEffect(() => {
+    setDraft(String(Math.max(1, Math.round(cooldownSec / unit.factor))));
+  }, [cooldownSec, unit.factor]);
+  const commit = (raw: string, nextFactor: number) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraft(String(Math.max(1, Math.round(cooldownSec / nextFactor))));
+      return;
+    }
+    const seconds = Math.min(MAX_COOLDOWN_SEC, Math.max(1, Math.round(parsed * nextFactor)));
+    onChange(seconds);
+    setDraft(String(Math.max(1, Math.round(seconds / nextFactor))));
+  };
+  return (
+    <label className="field">{uiText("冷却时间")}
+      <div className="flex gap-1">
+        <input type="number" min={1} max={Math.floor(MAX_COOLDOWN_SEC / unit.factor)} step={1}
+          aria-label={uiText("冷却时间")} value={draft}
+          onChange={event => setDraft(event.target.value)}
+          onBlur={event => commit(event.target.value, unit.factor)}
+          onKeyDown={event => { if (event.key === "Enter") commit(event.currentTarget.value, unit.factor); }} />
+        <select aria-label={uiText("冷却时间")} value={unitId} onChange={event => {
+          const next = COOLDOWN_UNITS.find(entry => entry.id === event.target.value) ?? COOLDOWN_UNITS[0];
+          setUnitId(next.id);
+          commit(draft, next.factor);
+        }}>
+          {COOLDOWN_UNITS.map(entry => <option key={entry.id} value={entry.id}>{uiText(entry.label)}</option>)}
+        </select>
+      </div>
+    </label>
   );
 }
 

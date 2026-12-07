@@ -1,11 +1,28 @@
+export function formatCooldown(ms) {
+  const total = Math.max(1, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const parts = [];
+  if (hours) parts.push(`${hours}h`);
+  if (minutes || hours) parts.push(`${minutes}m`);
+  parts.push(`${seconds}s`);
+  return parts.join(" ");
+}
+
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0) {
   const slots = Array.from({ length: 37 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry) => {
     slots[index] = { text: "|enabled|", action: { kind, entry } };
   };
-  data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : ""}`);
+  if (cooldownMs > 0 && !pending) {
+    data(4, "|cooldown|");
+    data(2, `|cooldown|${formatCooldown(cooldownMs)}`);
+  } else {
+    data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : ""}`);
+  }
   quest.conditions.forEach((entry, i) => {
     const saved = Object.hasOwn(record.conditions, entry.id) ? record.conditions[entry.id] : { count: 0 };
     const consumes = entry.type === "collect" && entry.consume;
@@ -33,10 +50,12 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0) 
   return slots;
 }
 
-export function detailAction(action, pending, revision) {
+export function detailAction(action, pending, revision, cycle = 0) {
   if (action.kind === "cancel") return {};
-  if (action.kind === "confirm") return { execute: pending?.revision === revision ? pending : undefined };
-  if (action.kind === "claim" || action.kind === "consume") return { pending: { ...action, revision } };
+  if (action.kind === "confirm") {
+    return { execute: pending?.revision === revision && (pending?.cycle ?? 0) === cycle ? pending : undefined };
+  }
+  if (action.kind === "claim" || action.kind === "consume") return { pending: { ...action, revision, cycle } };
   return { execute: action };
 }
 

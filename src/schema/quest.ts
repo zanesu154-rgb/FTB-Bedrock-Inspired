@@ -108,6 +108,8 @@ const chapterRequirement = z.union([
   z.object({ previousChapter: z.literal(true) }).strict(),
 ]);
 
+export const MAX_COOLDOWN_SEC = 31_536_000;
+
 const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
 const chapterV2 = chapter.extend({ pages: z.array(pageV2).min(1), requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
 const questV2 = quest.extend({
@@ -115,6 +117,8 @@ const questV2 = quest.extend({
   depCount: positiveInt.optional(),
   optional: z.boolean().optional(),
   visibility: z.enum(["visible", "secret", "hidden"]).optional(),
+  repeatable: z.object({ cooldownSec: z.number().int().min(1).max(MAX_COOLDOWN_SEC) }).strict().optional(),
+  autoClaim: z.boolean().optional(),
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {
