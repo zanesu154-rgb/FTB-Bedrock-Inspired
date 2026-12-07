@@ -179,7 +179,6 @@ export function GraphCanvas() {
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
   const maxWidth = desktop || bookTarget.kind === "phone" ? book.width : undefined;
-  const maxHeight = desktop ? book.height : undefined;
   const phoneLimit = book.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
@@ -244,7 +243,7 @@ export function GraphCanvas() {
     if (current.kind === "resize-page" && current.edge && current.screenToPage) {
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(current.screenToPage);
       setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy },
-        pageContentBounds(quests), maxWidth, maxHeight));
+        pageContentBounds(quests), maxWidth));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -643,13 +642,10 @@ export function GraphCanvas() {
             <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
             <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
             {maxWidth !== undefined && <rect x={maxWidth} y={0} width={Math.max(0, left + editingWidth - maxWidth)}
-              height={maxHeight ?? top + editingHeight} fill="url(#page-overflow-hatch)" />}
-            {maxHeight !== undefined && <rect x={0} y={maxHeight} width={left + editingWidth}
-              height={Math.max(0, top + editingHeight - maxHeight)} fill="url(#page-overflow-hatch)" />}
+              height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
             {(maxWidth === undefined ? [0] : [0, maxWidth]).map(x => <line key={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
-            {(maxHeight === undefined ? [0] : [0, maxHeight]).map(y => <line key={y}
-              x1={left} x2={left + editingWidth} y1={y} y2={y} className="page-warning-line" />)}
+            <line x1={left} x2={left + editingWidth} y1={0} y2={0} className="page-warning-line" />
           </g>
         </g>
         {resizeHandles.map(({ edge, cursor }, index) => {

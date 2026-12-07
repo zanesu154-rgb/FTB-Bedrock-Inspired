@@ -165,3 +165,52 @@ it("keeps default-skin footer captions readable over bright and dark backgrounds
     }
   }
 });
+
+it("exports locked node dim overlay and lock icon with _locked tag bindings in the valid layer range", async () => {
+  const config = loadSampleConfig();
+  const { files, built } = await buildPackFiles({
+    config, lang: context().lang, skin: skinView("btb"), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  expect(files.has("Quests_RP/textures/tzgq/icon_lock.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/chapter_lock.png")).toBe(false);
+  const raw = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+  expect(raw).not.toContain(" or ");
+  const ui = expandChestTemplates(JSON.parse(raw));
+  const root = ui.tzgq_quest_book.controls[0].tzgq_data;
+  const route = built.pages.find(page => page.pageId === "route")!;
+  const page = Object.assign({}, ...root.controls)[`tzgq_page_${route.layoutId}`];
+  const graph = Object.assign({}, ...page.controls).graph;
+  const pageLayer = Object.assign({}, ...graph.controls).page_layer;
+  const layerControls = Object.assign({}, ...pageLayer.controls);
+  const expectedExpr = "(not ((#hover_text - '_locked') = #hover_text))";
+  for (const action of route.placed.filter(entry => entry.kind === "quest")) {
+    const node = layerControls[`action_${action.index}`];
+    expect(node.type).toBe("collection_panel");
+    expect(node.collection_index).toBeUndefined();
+    const children = Object.assign({}, ...node.controls);
+    const ratio = action.size[0] / 34;
+    expect(children.locked_shade).toMatchObject({
+      type: "image", texture: "textures/ui/Black", alpha: 0.45,
+      offset: [7 * ratio, 7 * ratio], size: [20 * ratio, 20 * ratio],
+      collection_index: action.index + 1,
+    });
+    expect(children.locked_icon).toMatchObject({
+      type: "image", texture: "textures/tzgq/icon_lock",
+      offset: [22 * ratio, 23 * ratio], size: [12 * ratio, 11 * ratio],
+      collection_index: action.index + 1,
+    });
+    for (const part of [children.locked_shade, children.locked_icon]) {
+      expect(part.layer).toBeGreaterThan(children.icon.layer);
+      expect(part.layer).toBeLessThan(children.press.layer);
+      const visible = part.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#visible");
+      expect(visible.source_property_name).toBe(expectedExpr);
+      expect(visible.source_property_name).not.toContain(" or ");
+    }
+    expect(children.press.collection_index).toBe(action.index + 1);
+  }
+  const drawer = Object.assign({}, ...root.controls).btb_drawer_chrome;
+  const drawerText = JSON.stringify(drawer);
+  expect(drawerText).toContain("textures/tzgq/icon_lock");
+  expect(drawerText).not.toContain("textures/tzgq/chapter_lock");
+});

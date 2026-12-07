@@ -9,7 +9,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
+import { fullScreenOverlay, hasTag, OVERLAY_TEXTURE, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -401,6 +401,13 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3) });
+    controls.push({ locked_shade: {
+      ...image(OVERLAY_TEXTURE, [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 4),
+      alpha: 0.45, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
+    } }, { locked_icon: {
+      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 4),
+      collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
+    } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
       ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
       collection_index: slot, bindings: [hover, bind(`(${normalized} = '${prefix}_${Badge}')`, "#visible")],
@@ -429,7 +436,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 5), alpha: 0.5, collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } }, { chapter_lock: {
-      ...image("textures/tzgq/chapter_lock", [-4, 5], [9, 9], 6), anchor_from: "top_right",
+      ...image("textures/tzgq/icon_lock", [-4, 5], [10, 9], 6), anchor_from: "top_right",
       anchor_to: "top_right", collection_index: slot, bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } });
     controls.push({ claim_badge: {

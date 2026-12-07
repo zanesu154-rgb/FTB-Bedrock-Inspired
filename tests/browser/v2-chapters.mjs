@@ -30,14 +30,21 @@ try {
   await page.getByRole("button", { name: "玩家视角", exact: true }).click();
   const lock = page.locator('[data-ui-control="chapter_lock"]');
   await lock.waitFor();
+  assert.equal(await lock.getAttribute("data-texture"), "textures/tzgq/icon_lock");
+  const lockedQuestIcon = page.locator('[data-ui-control="locked_icon"]');
+  await lockedQuestIcon.first().waitFor();
+  assert.ok(await page.locator('[data-ui-control="locked_shade"]').count() > 0);
+  const lockedCountBefore = await lockedQuestIcon.count();
   assert.equal(await page.locator(".package-shell").getByRole("button", { name: "穿过传送门", exact: true }).count(), 0);
   await page.locator('[data-preview-quest="ready"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "已完成", exact: true }).click();
   await lock.waitFor({ state: "hidden" });
+  assert.ok(await lockedQuestIcon.count() < lockedCountBefore);
   await page.locator(".package-shell").getByRole("button", { name: "穿过传送门", exact: true }).click();
   await page.locator('[data-preview-quest="nether"]').waitFor();
 
   await page.getByRole("button", { name: "编辑", exact: true }).click();
+  assert.equal(await page.locator('[data-ui-control="locked_icon"]').count(), 0);
   await page.locator('[data-quest="nether"] svg').click();
   await page.locator(".inspector-quest summary").filter({ hasText: /^依赖/ }).click();
   await page.getByLabel("依赖组合").selectOption("count");

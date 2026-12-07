@@ -55,7 +55,7 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
     url: publicUrl(resolvePanelTexture(part)), pixels: metadata?.base_size ?? [16, 16], metadata,
   }];
 }));
-editTextures.set("textures/tzgq/chapter_lock", { url: publicUrl("template/Quests_RP/textures/tzgq/chapter_lock.png"), pixels: [9, 9] });
+editTextures.set("textures/tzgq/icon_lock", { url: publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png"), pixels: [24, 22] });
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
