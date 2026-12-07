@@ -73,14 +73,16 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
 
 export function entryTarget(entry: Condition | Reward): ResourceTarget | undefined {
   if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count };
-  if ("entityId" in entry) return { kind: "entity", id: entry.entityId, count: entry.count };
+  if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count };
+  if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
   if (entry.type === "reach_dimension") return { kind: "dimension", id: entry.dimensionId };
 }
 
 export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number): T {
   if ("itemId" in entry) return { ...entry, itemId: id, count: count ?? entry.count };
-  if ("entityId" in entry) return { ...entry, entityId: id, count: count ?? entry.count };
+  if ("blockId" in entry) return { ...entry, blockId: id, count: count ?? entry.count };
+  if ("entityId" in entry && entry.entityId !== undefined) return { ...entry, entityId: id, count: count ?? entry.count };
   if ("biomeId" in entry) return { ...entry, biomeId: id };
   if (entry.type === "reach_dimension") return { ...entry, dimensionId: id };
   return entry;

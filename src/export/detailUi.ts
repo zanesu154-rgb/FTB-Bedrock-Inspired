@@ -185,14 +185,18 @@ const states = ["locked", "active", "claimable", "complete"];
 const defaultConditionArt = "textures/tzgq/detail_check_incomplete";
 
 function conditionArt(condition: Condition, release?: ReadonlyMap<string, string>) {
-  if (condition.type === "kill") {
-    const id = condition.entityId;
+  if ((condition.type === "kill" && condition.entityId) || condition.type === "interact_entity") {
+    const id = condition.entityId!;
     const egg = id + "_spawn_egg";
     const originalEgg = VANILLA_ICONS[egg] ?? spawnEggTextures[egg];
     return release?.get(entityReleaseKey(id)) ?? release?.get(egg) ?? originalEgg ?? defaultConditionArt;
   }
-  const item = condition.type === "collect" ? condition.itemId : condition.type === "reach_dimension"
-    ? dimensionItems[condition.dimensionId] : condition.type === "reach_biome" ? biomeItem(condition.biomeId) : undefined;
+  const item = condition.type === "kill" ? "minecraft:iron_sword"
+    : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
+    : condition.type === "break_block" || condition.type === "place_block" ? condition.blockId
+    : condition.type === "reach_dimension" ? dimensionItems[condition.dimensionId]
+    : condition.type === "reach_biome" ? biomeItem(condition.biomeId)
+    : undefined;
   return item ? release?.get(item) ?? representativeTextures[item] ??
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
 }
@@ -336,15 +340,18 @@ export const vanillaItemNameIds = [...new Set([
   ...Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("item/")).map(key => key.slice(5)),
 ])];
 
+const isEntityType = (type: string) => type === "kill" || type === "interact_entity";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "use_item";
+
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
-  const imported = type === "kill" ? itemNames?.["entity:" + id] : type === "item" || type === "collect" ? itemNames?.[id] : undefined;
+  const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] : undefined;
   if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
-  const category = type === "collect" || type === "item" ? "item" : type === "kill" ? "entity" :
+  const category = isItemType(type) ? "item" : isEntityType(type) ? "entity" :
     type === "reach_biome" ? "biome" : "dimension";
   const generated = GENERATED_VANILLA_NAMES[`${category}/${id}`];
   if (generated) return [generated.en_US, generated.zh_CN];
-  if (type === "collect" || type === "item") return fallbackItemNames[id];
-  if (type === "kill") return entityNames[id];
+  if (isItemType(type)) return fallbackItemNames[id];
+  if (isEntityType(type)) return entityNames[id];
   if (type === "reach_biome") return biomeNames[id];
   return dimensionNames[id];
 }
@@ -365,14 +372,18 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           : `Repeatable · Cooldown ${duration}`;
       }
       quest.conditions.forEach((entry, i) => {
-        const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
-          "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
         const count = String("count" in entry ? entry.count : 1);
         const key = entry.textKey;
         let text: string;
         if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
           text = format(key, [count]);
+        } else if (entry.type === "kill" && entry.family) {
+          text = format("tzgq.ui.kill_family", [entry.family, count]);
+          if (key) strings[key] = text;
         } else {
+          const target = "itemId" in entry ? entry.itemId : "blockId" in entry ? entry.blockId :
+            "entityId" in entry && entry.entityId ? entry.entityId :
+            "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
           text = format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
           if (key) strings[key] = text;
         }

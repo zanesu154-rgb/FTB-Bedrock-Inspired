@@ -15,7 +15,7 @@ it.each(choices)("resolves an existing bundled image for %s", (_type, [source]) 
 it("prefers Release block and item art and keeps the original Bedrock UI checkmark", () => {
   const art = {
     blocks: new Set(["oak_planks", "netherrack", "grass_block"]),
-    items: new Set(["iron_sword", "experience_bottle"]),
+    items: new Set(["iron_sword", "coal", "emerald", "ender_pearl", "experience_bottle"]),
   };
   for (const [type, [source]] of choices) {
     const url = entryTypeIconUrl(source, art);

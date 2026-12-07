@@ -379,7 +379,26 @@ const english: Record<string, string> = {
   "时": "hr",
   "天": "day",
   "自动领奖": "Auto-claim",
-  "冷却中": "Cooldown"
+  "冷却中": "Cooldown",
+  "记录玩家击败指定实体或实体家族的次数。": "Count defeating a specific entity or entity family.",
+  "破坏方块": "Break block",
+  "记录玩家破坏指定方块的次数。": "Count breaking a specific block.",
+  "放置方块": "Place block",
+  "记录玩家放置指定方块的次数。": "Count placing a specific block.",
+  "交互实体": "Interact with entity",
+  "记录玩家与指定实体交互的次数。": "Count interacting with a specific entity.",
+  "使用物品": "Use item",
+  "记录玩家使用指定物品的次数。": "Count using a specific item.",
+  "匹配方式": "Match by",
+  "实体 ID": "Entity ID",
+  "实体家族": "Entity family",
+  "常用家族": "Common families",
+  "沿用原条件 ID 会保留原进度。": "Keeping the same condition ID preserves existing progress.",
+  "击杀 {count} 只 {name} 家族实体": "Defeat {count} {name} family entities",
+  "破坏 {count} 个 {name}": "Break {count} {name}",
+  "放置 {count} 个 {name}": "Place {count} {name}",
+  "与 {name} 交互 {count} 次": "Interact with {name} {count} times",
+  "使用 {name} {count} 次": "Use {name} {count} times",
 };
 
 export function uiText(text: string, locale = useEditor.getState().siteLocale) {

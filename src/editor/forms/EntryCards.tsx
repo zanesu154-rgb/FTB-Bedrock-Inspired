@@ -1,7 +1,7 @@
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
@@ -14,11 +14,18 @@ import { conditionSummary, rewardSummary } from "./summaries";
 
 export const conditionChoices = {
   collect: ["minecraft:oak_planks", "收集", "检查玩家背包中的指定物品。"],
-  kill: ["minecraft:iron_sword", "击杀", "记录玩家击败指定实体的次数。"],
+  kill: ["minecraft:iron_sword", "击杀", "记录玩家击败指定实体或实体家族的次数。"],
+  break_block: ["minecraft:coal", "破坏方块", "记录玩家破坏指定方块的次数。"],
+  place_block: ["minecraft:grass_block", "放置方块", "记录玩家放置指定方块的次数。"],
+  interact_entity: ["minecraft:emerald", "交互实体", "记录玩家与指定实体交互的次数。"],
+  use_item: ["minecraft:ender_pearl", "使用物品", "记录玩家使用指定物品的次数。"],
   reach_dimension: ["minecraft:netherrack", "到达维度", "检测玩家是否进入目标维度。"],
   reach_biome: ["minecraft:grass_block", "到达群系", "检测玩家是否进入目标群系。"],
   checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
+const COMMON_FAMILIES = [
+  "monster", "undead", "arthropod", "animal", "player", "illager", "villager", "zombie", "skeleton", "mob",
+] as const;
 export const rewardChoices = {
   item: ["minecraft:oak_planks", "物品", "发放指定物品。"],
   xp: ["minecraft:experience_bottle", "经验", "发放经验点数或等级。"],
@@ -77,6 +84,24 @@ function useContextForSummary() {
   return { locale, lang, itemNames };
 }
 
+function conditionTargetKey(entry: Condition): string {
+  if (entry.type === "kill") return entry.family !== undefined ? `kill:family:${entry.family}` : `kill:entity:${entry.entityId ?? ""}`;
+  if ("itemId" in entry) return `${entry.type}:${entry.itemId}`;
+  if ("blockId" in entry) return `${entry.type}:${entry.blockId}`;
+  if ("entityId" in entry) return `${entry.type}:${entry.entityId}`;
+  if ("biomeId" in entry) return `${entry.type}:${entry.biomeId}`;
+  if (entry.type === "reach_dimension") return `${entry.type}:${entry.dimensionId}`;
+  return entry.type;
+}
+
+function conditionResourceField(entry: Condition): string {
+  if ("itemId" in entry) return "itemId";
+  if ("blockId" in entry) return "blockId";
+  if ("entityId" in entry) return "entityId";
+  if ("biomeId" in entry) return "biomeId";
+  return "dimensionId";
+}
+
 export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
   const context = useContextForSummary();
   const release = useReleaseArt();
@@ -85,22 +110,53 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
   const issue = useFieldIssues("conditions");
   const editLocale = useEditor(state => state.editLocale);
   const setConditionText = useEditor(state => state.setConditionText);
+  const initialTargets = useRef(new Map<string, string>());
   const entries = quest.conditions;
   const change = (conditions: Condition[]) => onChange({ conditions });
   return <div>
     {entries.map((entry, index) => {
       if (onlyId && entry.id !== onlyId) return null;
+      const trackKey = `${quest.id}:${entry.id}`;
+      const currentTarget = conditionTargetKey(entry);
+      if (!initialTargets.current.has(trackKey)) initialTargets.current.set(trackKey, currentTarget);
+      const targetChanged = initialTargets.current.get(trackKey) !== currentTarget;
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
-      const entity = entry.type === "kill" ? describeResource("entity", entry.entityId, context, icons, release, uploadedIconIds) : undefined;
+      const entityId = entry.type === "kill" ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
+      const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
+      const target = entryTarget(entry);
+      const isKillFamily = entry.type === "kill" && entry.family !== undefined;
       return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[context.locale]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type !== "checkmark" && <ResourceField advanced={advanced} target={entryTarget(entry)!}
-          field={`conditions.${index}.${entry.type === "collect" ? "itemId" : entry.type === "kill" ? "entityId" : entry.type === "reach_biome" ? "biomeId" : "dimensionId"}`}
+        {entry.type === "kill" && <label className="field">{uiText("匹配方式")}
+          <select value={isKillFamily ? "family" : "entityId"} onChange={event => {
+            const base = { id: entry.id, type: "kill" as const, count: entry.count, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
+            replace(event.target.value === "family"
+              ? { ...base, family: "monster" }
+              : { ...base, entityId: "minecraft:zombie" });
+          }}>
+            <option value="entityId">{uiText("实体 ID")}</option>
+            <option value="family">{uiText("实体家族")}</option>
+          </select>
+        </label>}
+        {isKillFamily && <>
+          <label className="field">{uiText("常用家族")}
+            <select value={COMMON_FAMILIES.includes(entry.family as typeof COMMON_FAMILIES[number]) ? entry.family : ""}
+              onChange={event => { if (event.target.value) replace({ ...entry, family: event.target.value }); }}>
+              <option value="">{uiText("自定义")}</option>
+              {COMMON_FAMILIES.map(fam => <option key={fam} value={fam}>{fam}</option>)}
+            </select>
+          </label>
+          <Field field={`conditions.${index}.family`} label={uiText("实体家族")} value={entry.family ?? ""}
+            onCommit={value => replace({ ...entry, family: value.trim() })} />
+        </>}
+        {target && <ResourceField advanced={advanced} target={target}
+          field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count) => replace(withResource(entry, id, count))} />}
+        {targetChanged && <Caption text="沿用原条件 ID 会保留原进度。" />}
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
@@ -147,6 +203,10 @@ function RewardUnit({ field, value, onChange }: { field: string; value: "points"
 export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
   if (type === "kill") return { id, type, entityId: "minecraft:zombie", count: 1 };
+  if (type === "break_block") return { id, type, blockId: "minecraft:oak_log", count: 1 };
+  if (type === "place_block") return { id, type, blockId: "minecraft:stone", count: 1 };
+  if (type === "interact_entity") return { id, type, entityId: "minecraft:villager_v2", count: 1 };
+  if (type === "use_item") return { id, type, itemId: "minecraft:ender_pearl", count: 1 };
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
   return { id, type: "checkmark" };

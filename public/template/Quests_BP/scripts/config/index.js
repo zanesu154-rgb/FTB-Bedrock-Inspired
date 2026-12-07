@@ -4,10 +4,41 @@ if (config.schemaVersion !== 1 && config.schemaVersion !== 2) {
   throw Error(`Unsupported quests_config schemaVersion: ${config.schemaVersion}`);
 }
 
+export function indexCampaignEvents(quests) {
+  const events = new Map();
+  const kills = new Map();
+  const killFamilies = new Set();
+  const add = (key, entry) => {
+    if (!events.has(key)) events.set(key, []);
+    events.get(key).push(entry);
+  };
+  for (const quest of quests) {
+    for (const condition of quest.conditions) {
+      const entry = { quest, condition };
+      if (condition.type === "kill") {
+        if (condition.entityId) {
+          add(`kill:${condition.entityId}`, entry);
+          if (!kills.has(condition.entityId)) kills.set(condition.entityId, []);
+          kills.get(condition.entityId).push(entry);
+        } else if (condition.family) {
+          add(`kill_family:${condition.family}`, entry);
+          killFamilies.add(condition.family);
+        }
+      } else if (condition.type === "break_block" || condition.type === "place_block") {
+        add(`${condition.type}:${condition.blockId}`, entry);
+      } else if (condition.type === "interact_entity") {
+        add(`interact_entity:${condition.entityId}`, entry);
+      } else if (condition.type === "use_item") {
+        add(`use_item:${condition.itemId}`, entry);
+      }
+    }
+  }
+  return { events, kills, killFamilies };
+}
+
 export const campaigns = new Map();
 for (const campaign of config.campaigns) {
   const questsById = new Map();
-  const kills = new Map();
   const successors = new Map();
   for (const quest of campaign.quests) {
     questsById.set(quest.id, quest);
@@ -15,13 +46,10 @@ for (const campaign of config.campaigns) {
       if (!successors.has(dependency)) successors.set(dependency, []);
       successors.get(dependency).push(quest);
     }
-    for (const condition of quest.conditions.filter(condition => condition.type === "kill")) {
-      if (!kills.has(condition.entityId)) kills.set(condition.entityId, []);
-      kills.get(condition.entityId).push({ quest, condition });
-    }
   }
+  const { events, kills, killFamilies } = indexCampaignEvents(campaign.quests);
   campaigns.set(campaign.id, {
-    ...campaign, questsById, kills, successors,
+    ...campaign, questsById, events, kills, killFamilies, successors,
     chapters: [...campaign.chapters].sort((left, right) => left.order - right.order)
   });
 }

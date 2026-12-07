@@ -13,9 +13,14 @@ export function isLangKey(value: string): boolean {
   return /^[a-z0-9_.]+$/.test(value);
 }
 
+export function isFamilyId(value: string): boolean {
+  return /^[a-z0-9_-]{1,64}$/.test(value);
+}
+
 const configId = z.string().refine(isConfigId);
 const resourceId = z.string().refine(isResourceId);
 const langKey = z.string().refine(isLangKey);
+const familyId = z.string().refine(isFamilyId);
 const positiveInt = z.number().refine((value) => Number.isSafeInteger(value) && value >= 1);
 
 export const shapes = ["circle", "square", "diamond"] as const;
@@ -40,6 +45,30 @@ const condition = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("checkmark"), textKey: langKey.optional() }).strict(),
 ]);
+
+const conditionV2 = z.discriminatedUnion("type", [
+  z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), family: familyId.optional(), count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("checkmark"), textKey: langKey.optional() }).strict(),
+]).superRefine((value, ctx) => {
+  if (value.type === "kill") {
+    const hasEntity = value.entityId !== undefined;
+    const hasFamily = value.family !== undefined;
+    if (hasEntity === hasFamily) {
+      ctx.addIssue({
+        code: "custom",
+        path: [hasEntity ? "family" : "entityId"],
+        message: hasEntity ? "击杀条件不能同时填写实体 ID 和家族" : "击杀条件必须填写实体 ID 或家族之一",
+      });
+    }
+  }
+});
 
 const reward = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
@@ -113,6 +142,7 @@ export const MAX_COOLDOWN_SEC = 31_536_000;
 const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
 const chapterV2 = chapter.extend({ pages: z.array(pageV2).min(1), requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
 const questV2 = quest.extend({
+  conditions: z.array(conditionV2),
   depMode: z.enum(["all", "any", "count"]).optional(),
   depCount: positiveInt.optional(),
   optional: z.boolean().optional(),

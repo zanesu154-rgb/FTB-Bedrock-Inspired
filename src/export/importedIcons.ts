@@ -15,8 +15,9 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
     for (const quest of campaign.quests) {
       icon(quest.icon);
       for (const condition of quest.conditions) {
-        if (condition.type === "collect") add(condition.itemId);
-        if (condition.type === "kill") add(entityReleaseKey(condition.entityId));
+        if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
+        if (condition.type === "break_block" || condition.type === "place_block") add(condition.blockId);
+        if ((condition.type === "kill" || condition.type === "interact_entity") && condition.entityId) add(entityReleaseKey(condition.entityId));
       }
       for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
     }

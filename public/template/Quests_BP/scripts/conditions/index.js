@@ -60,21 +60,54 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
   }
 }
 
-export function creditKill(campaign, scope, entityId, player) {
-  const snapshot = createProgressSnapshot(scope, campaign);
-  const candidates = campaign.kills.get(entityId) ?? [];
+export function creditEvent(player, campaign, scope, type, target, snapshot) {
+  const key = `${type}:${target}`;
+  const candidates = campaign.events?.get(key) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
+  if (!candidates?.length) return 0;
+  snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
-  const eligible = candidates.filter(({ quest }) => unlocked(scope, campaign, quest, snapshot));
+  const eligible = candidates.filter(({ quest, condition }) => {
+    const record = snapshot.record(quest.id);
+    return !record.complete && !conditionState(record, condition.id).done && unlocked(scope, campaign, quest, snapshot);
+  });
+  let credited = 0;
   for (const { quest, condition } of eligible) {
     const completed = transact(scope, campaign, quest, (record, save) => {
       const current = conditionState(record, condition.id);
       if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
       markCondition(record, quest, condition, current.count + 1);
+      credited++;
       save();
       return record.complete;
     }, snapshot);
     if (completed && player) autoClaim(player, campaign, scope, quest, snapshot);
   }
+  return credited;
+}
+
+export function creditKill(campaign, scope, entityId, player, deadEntity) {
+  const matchedFamilies = [];
+  if (campaign.killFamilies?.size && deadEntity) {
+    try {
+      const familyComponent = deadEntity.getComponent?.("minecraft:type_family");
+      if (familyComponent?.hasTypeFamily) {
+        for (const family of campaign.killFamilies) {
+          if (familyComponent.hasTypeFamily(family)) matchedFamilies.push(family);
+        }
+      }
+    } catch {
+      // Unreadable or removed entity skips family counting for this event.
+    }
+  }
+  const hasDirect = Boolean(campaign.events?.get(`kill:${entityId}`)?.length || campaign.kills?.get(entityId)?.length);
+  if (!hasDirect && !matchedFamilies.length) return 0;
+  const snapshot = createProgressSnapshot(scope, campaign);
+  let total = 0;
+  if (hasDirect) total += creditEvent(player, campaign, scope, "kill", entityId, snapshot);
+  for (const family of matchedFamilies) {
+    total += creditEvent(player, campaign, scope, "kill_family", family, snapshot);
+  }
+  return total;
 }
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {

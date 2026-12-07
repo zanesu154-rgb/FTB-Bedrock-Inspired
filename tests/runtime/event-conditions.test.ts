@@ -1,0 +1,457 @@
+import { describe, expect, it, vi } from "vitest";
+import { questConfigSchema as configSchema } from "../../src/schema/quest";
+import { validate } from "../../src/schema/validate";
+import { prototypeSkin } from "../../src/skin/vanilla-icons";
+import { detailLanguage, questDetailUi } from "../../src/export/detailUi";
+import { ItemStack, loadRuntime } from "./chest-harness";
+
+function makeConfig(conditions: unknown[]) {
+  return {
+    schemaVersion: 2,
+    campaigns: [{
+      id: "main",
+      titleKey: "t.main",
+      progressMode: "solo",
+      chapters: [{
+        id: "ch1",
+        titleKey: "t.ch1",
+        icon: "book",
+        order: 1,
+        pages: [{ id: "p1", width: 158, height: 120 }],
+      }],
+      quests: [{
+        id: "q1",
+        chapterId: "ch1",
+        pageId: "p1",
+        x: 20,
+        y: 20,
+        titleKey: "t.q1",
+        descriptionKey: "d.q1",
+        icon: "book",
+        deps: [],
+        conditions,
+        rewards: [],
+      }],
+    }],
+  };
+}
+
+describe("event conditions schema & validation", () => {
+  it("accepts valid break_block, place_block, interact_entity, use_item, and kill(family) conditions", () => {
+    const parsed = configSchema.safeParse(makeConfig([
+      { id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 4 },
+      { id: "c2", type: "place_block", blockId: "minecraft:stone", count: 2 },
+      { id: "c3", type: "interact_entity", entityId: "minecraft:villager_v2", count: 1 },
+      { id: "c4", type: "use_item", itemId: "minecraft:ender_pearl", count: 3 },
+      { id: "c5", type: "kill", family: "undead", count: 5 },
+      { id: "c6", type: "kill", entityId: "minecraft:zombie", count: 2 },
+    ]));
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects invalid counts and invalid resource IDs on new conditions", () => {
+    expect(configSchema.safeParse(makeConfig([
+      { id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 0 },
+    ])).success).toBe(false);
+    expect(configSchema.safeParse(makeConfig([
+      { id: "c2", type: "place_block", blockId: "not_a_resource", count: 1 },
+    ])).success).toBe(false);
+    expect(configSchema.safeParse(makeConfig([
+      { id: "c3", type: "interact_entity", entityId: "Bad:Id", count: 1 },
+    ])).success).toBe(false);
+    expect(configSchema.safeParse(makeConfig([
+      { id: "c4", type: "use_item", itemId: "minecraft:apple", count: -1 },
+    ])).success).toBe(false);
+  });
+
+  it("enforces mutual exclusion and syntax on kill entityId vs family", () => {
+    const both = configSchema.safeParse(makeConfig([
+      { id: "c1", type: "kill", entityId: "minecraft:zombie", family: "undead", count: 1 },
+    ]));
+    expect(both.success).toBe(false);
+    if (!both.success) expect(both.error.issues.some(i => i.path.includes("family"))).toBe(true);
+
+    const neither = configSchema.safeParse(makeConfig([
+      { id: "c1", type: "kill", count: 1 },
+    ]));
+    expect(neither.success).toBe(false);
+    if (!neither.success) expect(neither.error.issues.some(i => i.path.includes("entityId"))).toBe(true);
+
+    const badFamily = configSchema.safeParse(makeConfig([
+      { id: "c1", type: "kill", family: "Undead Monster", count: 1 },
+    ]));
+    expect(badFamily.success).toBe(false);
+    if (!badFamily.success) expect(badFamily.error.issues.some(i => i.path.includes("family"))).toBe(true);
+
+    const tooLong = configSchema.safeParse(makeConfig([
+      { id: "c1", type: "kill", family: "a".repeat(65), count: 1 },
+    ]));
+    expect(tooLong.success).toBe(false);
+
+    // Editor-level validate also reports field-targeted issues.
+    const ctx = { lang: { en_US: {}, zh_CN: {} }, skin: prototypeSkin() };
+    const rawBoth = makeConfig([{ id: "c1", type: "kill", entityId: "minecraft:zombie", family: "undead", count: 1 }]);
+    const issuesBoth = validate(rawBoth as never, ctx);
+    expect(issuesBoth.some(i => i.code === "kill.target" && i.loc?.field === "conditions.0.family")).toBe(true);
+
+    const rawNeither = makeConfig([{ id: "c1", type: "kill", count: 1 }]);
+    const issuesNeither = validate(rawNeither as never, ctx);
+    expect(issuesNeither.some(i => i.code === "kill.target" && i.loc?.field === "conditions.0.entityId")).toBe(true);
+  });
+
+  it("renders detail language and icons for new event conditions and kill.family", () => {
+    const parsed = configSchema.parse(makeConfig([
+      { id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 4 },
+      { id: "c2", type: "place_block", blockId: "minecraft:stone", count: 2 },
+      { id: "c3", type: "interact_entity", entityId: "minecraft:zombie", count: 1 },
+      { id: "c4", type: "use_item", itemId: "minecraft:ender_pearl", count: 3 },
+      { id: "c5", type: "kill", family: "undead", count: 5 },
+    ]));
+    const quest = parsed.campaigns[0].quests[0];
+    const lang = detailLanguage([{ id: quest.id, quest }], {
+      en_US: {
+        "tzgq.ui.break_block": "Break %2 %1",
+        "tzgq.ui.place_block": "Place %2 %1",
+        "tzgq.ui.interact_entity": "Interact with %1 x%2",
+        "tzgq.ui.use_item": "Use %1 x%2",
+        "tzgq.ui.kill_family": "Defeat %2 %1",
+      },
+      zh_CN: {
+        "tzgq.ui.break_block": "破坏 %2 个 %1",
+        "tzgq.ui.place_block": "放置 %2 个 %1",
+        "tzgq.ui.interact_entity": "与 %1 交互 %2 次",
+        "tzgq.ui.use_item": "使用 %1 %2 次",
+        "tzgq.ui.kill_family": "击杀 %2 只 %1 家族实体",
+      },
+    });
+    expect(lang.zh_CN["tzgq.detail.q1.condition.0"]).toContain("破坏 4 个");
+    expect(lang.zh_CN["tzgq.detail.q1.condition.1"]).toContain("放置 2 个");
+    expect(lang.zh_CN["tzgq.detail.q1.condition.2"]).toContain("交互 1 次");
+    expect(lang.zh_CN["tzgq.detail.q1.condition.3"]).toContain("使用");
+    expect(lang.zh_CN["tzgq.detail.q1.condition.4"]).toBe("击杀 5 只 undead 家族实体");
+    expect(lang.en_US["tzgq.detail.q1.condition.4"]).toBe("Defeat 5 undead");
+
+    const ui = JSON.stringify(questDetailUi(quest, quest.id, 10, lang));
+    expect(ui).toContain("textures/items/iron_sword");
+    expect(ui).toContain("textures/items/ender_pearl");
+  });
+});
+
+function createRuntimeHarness(campaignSpec: {
+  id?: string;
+  progressMode?: "solo" | "team";
+  quests: Array<{
+    id: string;
+    dependencies?: string[];
+    autoClaim?: boolean;
+    conditions: Record<string, unknown>[];
+    rewards?: Record<string, unknown>[];
+  }>;
+}) {
+  const properties = new Map<string, string>();
+  const getDynamicProperty = vi.fn((key: string) => properties.get(key));
+  const setDynamicProperty = vi.fn((key: string, value?: string) => {
+    if (value === undefined) properties.delete(key);
+    else properties.set(key, value);
+  });
+  const world = { getDynamicProperty, setDynamicProperty };
+
+  const { indexCampaignEvents } = loadRuntime<{
+    indexCampaignEvents: (quests: unknown[]) => {
+      events: Map<string, unknown[]>;
+      killFamilies: Set<string>;
+      kills: Map<string, unknown[]>;
+    };
+  }>("config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+
+  const quests = campaignSpec.quests.map(q => ({
+    deps: q.dependencies ?? [],
+    rewards: [],
+    ...q,
+  }));
+  const questsById = new Map(quests.map(q => [q.id, q]));
+  const successors = new Map(quests.map(q => [q.id, [] as typeof quests]));
+  for (const q of quests) {
+    for (const dep of q.deps) successors.get(dep)?.push(q);
+  }
+  const indexed = indexCampaignEvents(quests);
+  const campaign = {
+    id: campaignSpec.id ?? "main",
+    progressMode: campaignSpec.progressMode ?? "solo",
+    quests,
+    questsById,
+    successors,
+    ...indexed,
+  };
+
+  const store = loadRuntime<{
+    createProgressSnapshot: (...args: unknown[]) => unknown;
+    conditionState: (...args: unknown[]) => { count: number; done: boolean };
+    markCondition: (...args: unknown[]) => void;
+    rollRepeatable: (...args: unknown[]) => void;
+    transact: (...args: unknown[]) => unknown;
+    unlocked: (...args: unknown[]) => boolean;
+    recordFor: (...args: unknown[]) => { complete: boolean; conditions: Record<string, { count: number; done: boolean }>; rewards: Record<string, boolean> };
+    scopeFor: (...args: unknown[]) => string | undefined;
+  }>("progress/store.js", [
+    "createProgressSnapshot", "conditionState", "markCondition", "rollRepeatable",
+    "transact", "unlocked", "recordFor", "scopeFor",
+  ], { world });
+
+  const autoClaim = vi.fn();
+  const createProgressSnapshotSpy = vi.fn((...args: unknown[]) => store.createProgressSnapshot(...args));
+
+  const conditionsMod = loadRuntime<{
+    creditEvent: (...args: unknown[]) => void;
+    creditKill: (...args: unknown[]) => void;
+    inspect: (...args: unknown[]) => void;
+  }>("conditions/index.js", ["creditEvent", "creditKill", "inspect"], {
+    createProgressSnapshot: createProgressSnapshotSpy,
+    conditionState: store.conditionState,
+    markCondition: store.markCondition,
+    rollRepeatable: store.rollRepeatable,
+    transact: store.transact,
+    unlocked: store.unlocked,
+    autoClaim,
+  });
+
+  const listeners: Record<string, (...args: any[]) => void> = {};
+  const signal = (name: string) => ({ subscribe: (cb: (...args: any[]) => void) => { listeners[name] = cb; } });
+  const pendingRuns: Array<() => void> = [];
+  const system = {
+    currentTick: 10,
+    beforeEvents: { startup: signal("startup") },
+    run: (fn: () => void) => { pendingRuns.push(fn); },
+  };
+  const flushTick = () => {
+    system.currentTick += 1;
+    while (pendingRuns.length) pendingRuns.shift()!();
+  };
+
+  const playerProps = new Map<string, string>();
+  const playerGetDynamicProperty = vi.fn((key: string) => playerProps.get(key));
+  const playerSetDynamicProperty = vi.fn((key: string, value?: string) => {
+    if (value === undefined) playerProps.delete(key);
+    else playerProps.set(key, value);
+  });
+  const player = {
+    id: "player-1", isValid: true, typeId: "minecraft:player",
+    getDynamicProperty: playerGetDynamicProperty,
+    setDynamicProperty: playerSetDynamicProperty,
+  };
+
+  const teamMap = new Map<string, string>();
+  const scopeFor = (p: typeof player, camp: typeof campaign) => {
+    if (camp.progressMode === "team") {
+      const teamId = teamMap.get(p.id);
+      return teamId ? { owner: world, id: teamId, revision: 1, parts: ["team", camp.id, teamId] } : undefined;
+    }
+    return { owner: p, id: p.id, parts: ["solo", camp.id] };
+  };
+
+  loadRuntime("main.js", [], {
+    ItemStack,
+    buildId: "test",
+    grantStarterBook: false,
+    campaigns: new Map([[campaign.id, campaign]]),
+    creditEvent: conditionsMod.creditEvent,
+    creditKill: conditionsMod.creditKill,
+    inspect: conditionsMod.inspect,
+    scopeFor,
+    editTeam: vi.fn(),
+    invalidateQuestBook: vi.fn(),
+    trackQuestBooks: vi.fn(),
+    ui: (k: string) => k,
+    system,
+    world: {
+      afterEvents: Object.fromEntries([
+        "playerSpawn", "playerLeave", "entityDie", "playerDimensionChange",
+        "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity",
+        "itemStartUse", "itemUse", "itemCompleteUse", "itemStopUse", "itemReleaseUse",
+      ].map(name => [name, signal(name)])),
+    },
+  });
+
+  return {
+    campaign, player, listeners, system, flushTick, store, autoClaim,
+    getDynamicProperty: campaign.progressMode === "team" ? getDynamicProperty : playerGetDynamicProperty,
+    createProgressSnapshotSpy, teamMap,
+    record: (questId: string, teamId?: string) => {
+      const scope = teamId
+        ? { owner: world, id: teamId, revision: 1, parts: ["team", campaign.id, teamId] }
+        : { owner: player, id: player.id, parts: ["solo", campaign.id] };
+      return store.recordFor(scope, campaign.questsById.get(questId)!);
+    },
+  };
+}
+
+describe("event conditions runtime", () => {
+  it("credits break_block, place_block, interact_entity (excluding quest_book_view), and clamps at target count", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_break", conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 2 }] },
+        { id: "q_place", conditions: [{ id: "c1", type: "place_block", blockId: "minecraft:stone", count: 1 }] },
+        { id: "q_inter", conditions: [{ id: "c1", type: "interact_entity", entityId: "minecraft:villager_v2", count: 2 }] },
+        { id: "q_book", conditions: [{ id: "c1", type: "interact_entity", entityId: "tzgq:quest_book_view", count: 1 }] },
+      ],
+    });
+
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q_break").conditions.c1).toEqual({ count: 1, done: false });
+    expect(h.record("q_break").complete).toBe(false);
+
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q_break").conditions.c1).toEqual({ count: 2, done: true });
+    expect(h.record("q_break").complete).toBe(true);
+    expect(h.autoClaim).toHaveBeenCalledTimes(1);
+
+    // Extra breaks do not exceed target count.
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q_break").conditions.c1.count).toBe(2);
+
+    h.listeners.playerPlaceBlock({ player: h.player, block: { typeId: "minecraft:stone" } });
+    expect(h.record("q_place").complete).toBe(true);
+
+    h.listeners.playerInteractWithEntity({ player: h.player, target: { typeId: "minecraft:villager_v2" } });
+    expect(h.record("q_inter").conditions.c1).toEqual({ count: 1, done: false });
+    h.listeners.playerInteractWithEntity({ player: h.player, target: { typeId: "minecraft:villager_v2" } });
+    expect(h.record("q_inter").complete).toBe(true);
+
+    // Quest book view entity is excluded from interact_entity.
+    h.listeners.playerInteractWithEntity({ player: h.player, target: { typeId: "tzgq:quest_book_view" } });
+    expect(h.record("q_book").complete).toBe(false);
+  });
+
+  it("distinguishes instant itemUse from continuous itemStartUse + itemCompleteUse without double-counting", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_pearl", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:ender_pearl", count: 2 }] },
+        { id: "q_apple", conditions: [{ id: "c1", type: "use_item", itemId: "minecraft:apple", count: 2 }] },
+      ],
+    });
+
+    // Instant use: itemUse without itemStartUse credits once after 1 tick.
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:ender_pearl" } });
+    expect(h.record("q_pearl").conditions.c1).toBeUndefined();
+    h.flushTick();
+    expect(h.record("q_pearl").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Continuous use (itemStartUse before itemUse in same tick): canceled via itemStopUse -> 0 credit.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.flushTick();
+    h.listeners.itemStopUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    expect(h.record("q_apple").conditions.c1).toBeUndefined();
+
+    // Continuous use (itemUse before itemStartUse in same tick): completed via itemCompleteUse -> exactly 1 credit.
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.flushTick();
+    expect(h.record("q_apple").conditions.c1).toBeUndefined();
+    h.listeners.itemCompleteUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    expect(h.record("q_apple").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Continuous use released early via itemReleaseUse -> 0 credit.
+    h.listeners.itemStartUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.listeners.itemUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    h.flushTick();
+    h.listeners.itemReleaseUse({ source: h.player, itemStack: { typeId: "minecraft:apple" } });
+    expect(h.record("q_apple").conditions.c1).toEqual({ count: 1, done: false });
+  });
+
+  it("credits kill by family, handles missing type_family safely, and shares one snapshot with entityId kill", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_zombie", conditions: [{ id: "c1", type: "kill", entityId: "minecraft:zombie", count: 2 }] },
+        { id: "q_undead", conditions: [{ id: "c1", type: "kill", family: "undead", count: 2 }] },
+      ],
+    });
+
+    const zombie = {
+      typeId: "minecraft:zombie",
+      getComponent: (id: string) => id === "minecraft:type_family" ? { hasTypeFamily: (f: string) => f === "undead" || f === "monster" } : undefined,
+    };
+    const creeper = {
+      typeId: "minecraft:creeper",
+      getComponent: (id: string) => id === "minecraft:type_family" ? { hasTypeFamily: (f: string) => f === "monster" } : undefined,
+    };
+    const brokenEntity = {
+      typeId: "minecraft:armor_stand",
+      getComponent: () => { throw new Error("unavailable"); },
+    };
+
+    h.createProgressSnapshotSpy.mockClear();
+    h.listeners.entityDie({ deadEntity: zombie, damageSource: { damagingEntity: h.player } });
+    expect(h.record("q_zombie").conditions.c1).toEqual({ count: 1, done: false });
+    expect(h.record("q_undead").conditions.c1).toEqual({ count: 1, done: false });
+    // Single snapshot shared between direct entityId and family checks.
+    expect(h.createProgressSnapshotSpy).toHaveBeenCalledTimes(1);
+
+    h.listeners.entityDie({ deadEntity: creeper, damageSource: { damagingEntity: h.player } });
+    expect(h.record("q_undead").conditions.c1).toEqual({ count: 1, done: false });
+
+    expect(() => h.listeners.entityDie({ deadEntity: brokenEntity, damageSource: { damagingEntity: h.player } })).not.toThrow();
+    expect(h.record("q_undead").conditions.c1).toEqual({ count: 1, done: false });
+  });
+
+  it("does not credit locked quests until their prerequisite completes", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q1", conditions: [{ id: "c1", type: "place_block", blockId: "minecraft:stone", count: 1 }] },
+        { id: "q2", dependencies: ["q1"], conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 1 }] },
+      ],
+    });
+
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q2").conditions.c1).toBeUndefined();
+
+    h.listeners.playerPlaceBlock({ player: h.player, block: { typeId: "minecraft:stone" } });
+    expect(h.record("q1").complete).toBe(true);
+
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q2").complete).toBe(true);
+  });
+
+  it("credits team progress and stops crediting old team after leaving", () => {
+    const h = createRuntimeHarness({
+      progressMode: "team",
+      quests: [
+        { id: "q1", conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 3 }] },
+      ],
+    });
+
+    h.teamMap.set(h.player.id, "t:alpha");
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q1", "t:alpha").conditions.c1).toEqual({ count: 1, done: false });
+
+    // Player leaves team alpha.
+    h.teamMap.delete(h.player.id);
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.record("q1", "t:alpha").conditions.c1).toEqual({ count: 1, done: false });
+  });
+
+  it("avoids DP reads on unmatched events and only reads indexed quests on matched events", () => {
+    const h = createRuntimeHarness({
+      quests: [
+        { id: "q_match", conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 2 }] },
+        { id: "q_other_1", conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:stone", count: 2 }] },
+        { id: "q_other_2", conditions: [{ id: "c1", type: "place_block", blockId: "minecraft:dirt", count: 2 }] },
+      ],
+    });
+
+    h.getDynamicProperty.mockClear();
+    h.createProgressSnapshotSpy.mockClear();
+
+    // Unmatched block: zero DP reads, zero snapshots.
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:sand" } } });
+    expect(h.createProgressSnapshotSpy).not.toHaveBeenCalled();
+    expect(h.getDynamicProperty).not.toHaveBeenCalled();
+
+    // Matched block: 1 snapshot and only reads q_match, not q_other_1 or q_other_2.
+    h.listeners.playerBreakBlock({ player: h.player, brokenBlockPermutation: { type: { id: "minecraft:oak_log" } } });
+    expect(h.createProgressSnapshotSpy).toHaveBeenCalledTimes(1);
+    const readKeys = h.getDynamicProperty.mock.calls.map(call => String(call[0]));
+    expect(readKeys.some(k => k.includes("q_match"))).toBe(true);
+    expect(readKeys.some(k => k.includes("q_other_1") || k.includes("q_other_2"))).toBe(false);
+  });
+});
