@@ -93,8 +93,13 @@ try {
       const backdrop = await shell.locator('[data-ui-control="btb_fullscreen"]').boundingBox();
       assert.ok(screen && backdrop && Math.abs(screen.width / screen.height - ratio) < 0.01);
       assert.ok(Math.abs(backdrop.width - screen.width) < 1 && Math.abs(backdrop.height - screen.height) < 1);
-      const graphLayout = () => graph.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
+      const graphLayout = () => graph.evaluate(node => {
+        // Compare the geometry assigned by the UI renderer, independent of focus and visibility.
+        const { left, top, width, height } = node.style;
+        return [left, top, width, height].map(Number.parseFloat);
+      });
       const graphBefore = await graphLayout();
+      assert.ok(graphBefore[2] > 0 && graphBefore[3] > 0);
       await toggle.focus();
       await toggle.press("Enter");
       await drawer.waitFor();
