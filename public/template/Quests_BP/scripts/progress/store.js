@@ -81,53 +81,128 @@ function meets(ids, mode, count, complete) {
   return unique.filter(complete).length >= target;
 }
 
-export function chapterUnlocked(campaign, chapter, complete, seen = new Set()) {
-  if (!chapter) return false;
-  if (!chapter.requires) return true;
-  if ("quests" in chapter.requires) return meets(chapter.requires.quests, chapter.requires.mode, undefined, complete);
-  if (seen.has(chapter.id)) return false;
-  seen.add(chapter.id);
-  const previous = campaign.chapters[campaign.chapters.indexOf(chapter) - 1];
-  if (!chapterUnlocked(campaign, previous, complete, seen)) return false;
-  const progress = chapterProgress(campaign, previous.id, complete);
-  return progress.done === progress.total;
+const soloRevisions = new Map();
+const teamRevisions = new Map();
+
+function revisionTable(scope) {
+  return scope.parts[0] === "solo" ? soloRevisions.get(scope.id) : teamRevisions;
 }
 
-export function chapterForScope(scope, campaign, chapter) {
-  return chapterUnlocked(campaign, chapter, id => {
-    const quest = campaign.questsById.get(id);
-    return quest ? recordFor(scope, quest).complete : false;
-  });
+export function progressRevision(scope) {
+  return scope?.parts ? revisionTable(scope)?.get(scope.parts.join(":")) ?? 0 : 0;
 }
 
-export function unlocked(scope, campaign, quest) {
+export function forgetProgressRevision(playerId) {
+  soloRevisions.delete(playerId);
+}
+
+function notifyProgressWrite(scope) {
+  let table = revisionTable(scope);
+  if (!table) soloRevisions.set(scope.id, table = new Map());
+  table.set(scope.parts.join(":"), progressRevision(scope) + 1);
+}
+
+function chapterAccess(campaign, complete, progress) {
+  const results = new Map();
+  let previous;
+  for (const chapter of campaign.chapters ?? []) {
+    const requirement = chapter.requires;
+    let allowed = true;
+    if (requirement && "quests" in requirement) {
+      allowed = meets(requirement.quests, requirement.mode, undefined, complete);
+    } else if (requirement) {
+      allowed = false;
+      if (previous && results.get(previous.id)) {
+        const { done, total } = progress(previous.id);
+        allowed = done === total;
+      }
+    }
+    results.set(chapter.id, allowed);
+    previous = chapter;
+  }
+  return results;
+}
+
+export function chapterUnlocked(campaign, chapter, complete) {
+  return !!chapter && (chapterAccess(campaign, complete, id => chapterProgress(campaign, id, complete)).get(chapter.id) ?? false);
+}
+
+export function createProgressSnapshot(scope, campaign, readRecord = recordFor) {
+  const records = new Map();
+  const totals = new Map();
+  let access;
+  let revision = progressRevision(scope);
+  const clearDerived = () => { totals.clear(); access = undefined; };
+  const sync = () => {
+    const current = progressRevision(scope);
+    if (revision === current) return;
+    records.clear();
+    clearDerived();
+    revision = current;
+  };
+  const record = id => {
+    sync();
+    const quest = campaign.questsById?.get(id);
+    if (!quest) return undefined;
+    if (!records.has(id)) records.set(id, readRecord(scope, quest));
+    return records.get(id);
+  };
+  const complete = id => record(id)?.complete === true;
+  const progress = id => {
+    sync();
+    if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete));
+    return totals.get(id);
+  };
+  return {
+    record,
+    complete,
+    progress,
+    chapter(id) {
+      sync();
+      access ??= chapterAccess(campaign, complete, progress);
+      return access.get(id) ?? false;
+    },
+    saved(id, value) {
+      if (progressRevision(scope) !== revision + 1) records.clear();
+      revision = progressRevision(scope);
+      records.set(id, JSON.parse(JSON.stringify(value)));
+      clearDerived();
+    },
+  };
+}
+
+export function chapterForScope(scope, campaign, chapter, snapshot = createProgressSnapshot(scope, campaign)) {
+  return !!chapter && (!chapter.requires || snapshot.chapter(chapter.id));
+}
+
+export function unlocked(scope, campaign, quest, snapshot = createProgressSnapshot(scope, campaign)) {
   const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
-  if (chapter?.requires && !chapterForScope(scope, campaign, chapter)) return false;
-  return meets(quest.deps, quest.depMode, quest.depCount, id => {
-    const prerequisite = campaign.questsById.get(id);
-    return prerequisite ? recordFor(scope, prerequisite).complete : false;
-  });
+  if (chapter?.requires && !chapterForScope(scope, campaign, chapter, snapshot)) return false;
+  return meets(quest.deps, quest.depMode, quest.depCount, snapshot.complete);
 }
 
-export function stateFor(scope, campaign, quest, record = recordFor(scope, quest)) {
+export function stateFor(scope, campaign, quest, record, snapshot = createProgressSnapshot(scope, campaign)) {
+  record ??= snapshot.record(quest.id);
   if (record.complete) {
     return quest.rewards.some(reward => !Object.hasOwn(record.rewards, reward.id)) ? "claimable" : "complete";
   }
-  return unlocked(scope, campaign, quest) ? "active" : "locked";
+  return unlocked(scope, campaign, quest, snapshot) ? "active" : "locked";
 }
 
 // All inventory, XP and DP updates inside an operation run synchronously on the game thread.
-export function transact(scope, campaign, quest, operation) {
+export function transact(scope, campaign, quest, operation, snapshot = createProgressSnapshot(scope, campaign)) {
   const name = key(...scope.parts, quest.id);
   const lock = JSON.stringify([scope.id, name]);
   if (busy.has(lock)) return;
   busy.add(lock);
   try {
-    const record = recordFor(scope, quest);
+    const record = JSON.parse(JSON.stringify(snapshot.record(quest.id) ?? recordFor(scope, quest)));
     const save = () => {
       verifyMode(campaign, true);
       record.revision++;
       write(scope.owner, name, record);
+      notifyProgressWrite(scope);
+      snapshot.saved(quest.id, record);
     };
     return operation(record, save);
   } finally {

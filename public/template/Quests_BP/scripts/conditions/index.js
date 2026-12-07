@@ -1,4 +1,4 @@
-import { conditionState, markCondition, transact, unlocked } from "../progress/store.js";
+import { createProgressSnapshot, conditionState, markCondition, transact, unlocked } from "../progress/store.js";
 
 export function inventory(player) {
   const container = player.getComponent("minecraft:inventory")?.container;
@@ -6,7 +6,7 @@ export function inventory(player) {
   return container;
 }
 
-export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest) {
+export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
   let counts;
   let biome;
   let queriedBiome = false;
@@ -14,7 +14,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
   for (let index = 0; index < queue.length; index++) {
     const quest = queue[index];
     const completed = transact(scope, campaign, quest, (record, save) => {
-      if (record.complete || !unlocked(scope, campaign, quest)) return false;
+      if (record.complete || !unlocked(scope, campaign, quest, snapshot)) return false;
       let changed = false;
       for (const condition of quest.conditions) {
         if (conditionState(record, condition.id).done) continue;
@@ -50,27 +50,28 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       }
       if (changed) save();
       return record.complete;
-    });
+    }, snapshot);
     if (completed) queue.push(...(campaign.successors.get(quest.id) ?? []));
   }
 }
 
 export function creditKill(campaign, scope, entityId) {
-  const eligible = (campaign.kills.get(entityId) ?? []).filter(({ quest }) => unlocked(scope, campaign, quest));
+  const snapshot = createProgressSnapshot(scope, campaign);
+  const eligible = (campaign.kills.get(entityId) ?? []).filter(({ quest }) => unlocked(scope, campaign, quest, snapshot));
   for (const { quest, condition } of eligible) {
     transact(scope, campaign, quest, (record, save) => {
       const current = conditionState(record, condition.id);
-      if (record.complete || current.done || !unlocked(scope, campaign, quest)) return;
+      if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return;
       markCondition(record, quest, condition, current.count + 1);
       save();
-    });
+    }, snapshot);
   }
 }
 
-export function submit(player, campaign, scope, quest, condition) {
+export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
   return transact(scope, campaign, quest, (record, save) => {
     const current = conditionState(record, condition.id);
-    if (record.complete || current.done || !unlocked(scope, campaign, quest)) return "unavailable";
+    if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return "unavailable";
     if (current.intent) return "pending";
     if (condition.type === "checkmark") {
       markCondition(record, quest, condition, 1);
@@ -119,5 +120,5 @@ export function submit(player, campaign, scope, quest, condition) {
     markCondition(record, quest, condition, condition.count);
     save();
     return "success";
-  });
+  }, snapshot);
 }

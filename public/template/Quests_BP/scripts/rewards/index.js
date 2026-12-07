@@ -34,7 +34,7 @@ function planItems(player, reward) {
   };
 }
 
-export function claim(player, campaign, scope, quest, reward) {
+export function claim(player, campaign, scope, quest, reward, snapshot) {
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
     if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
@@ -57,5 +57,5 @@ export function claim(player, campaign, scope, quest, reward) {
     record.rewards[reward.id] = { state: "claimed", ...recipient };
     save();
     return "success";
-  });
+  }, snapshot);
 }
