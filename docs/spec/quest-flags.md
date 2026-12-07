@@ -37,9 +37,9 @@
 - 保密（`secret`）：`textures/tzgq/start_concealed_secret_<shape>`（导出时按形状复用锁定框贴图），运行时不附带动作（物品数量 1）
 - 隐藏（`hidden`）：`textures/tzgq/start_concealed_hidden`（导出时生成 1×1 全透明贴图），运行时不附带动作（物品数量 1）
 
-任务节点内的图标、按钮（`press`）绑定 `(not hasTag("_concealed"))`；问号标签 `secret_mark`（`"?"`）绑定 `hasTag("_concealed_secret")`；锁定遮罩与锁图标沿用 `hasTag("_locked")`，完成/待领角标沿用精确路径匹配，所有表达式均不使用 ` or `。隐藏节点由于底框透明且按钮隐藏，整体不可见也不可点击。
+任务节点内的图标、按钮（`press`）绑定 `(not hasTag("_concealed"))`；问号贴图 `secret_mark`（`textures/tzgq/secret_mark`，锚点 `center`、偏移 `[0, 0]`）绑定 `hasTag("_concealed_secret")`；锁定遮罩与锁图标沿用 `hasTag("_locked")`，完成/待领角标沿用精确路径匹配，所有表达式均不使用 ` or `。隐藏节点由于底框透明且按钮隐藏，整体不可见也不可点击。
 
-任一端节点为 `hidden`（或因前瞻规则不可见）时，运行时将该连线槽写成 `textures/tzgq/edge_hidden`（共享 1×1 全透明贴图）；两端重新可见时恢复按进度计算的连线贴图。节点悬停时显示的彩色连线副本各自绑定对应连线槽的 `(not hasTag("edge_hidden"))`，不改动按钮最近的 `collection_panel` 祖先。
+任一端节点为 `hidden`（或因前瞻规则不可见）时，运行时将该连线槽写成 `textures/tzgq/edge_hidden`（共享 1×1 全透明贴图）；两端重新可见时恢复按进度计算的连线贴图。按钮 `hover_control` 内的跨格子绑定实机不生效，所以悬停彩线副本不带 `collection_index` 与 `bindings`，改为在导出时静态排除可能隐藏的连线（任一端 `visibility` 为 `"hidden"`，或所在页 `visibilityMode` 为 `"lookahead"`）；`visibility` 为 `"secret"` 的端点照常生成。
 
 ```text
 page_layer（保留原任务集合上下文）
@@ -47,13 +47,13 @@ page_layer（保留原任务集合上下文）
 └─ 任务（collection_panel，不带 collection_index）
    ├─ frame（#texture 绑定本槽：start_frame_* / start_concealed_secret_* / start_concealed_hidden）
    ├─ icon（#visible = not hasTag("_concealed")）
-   ├─ secret_mark（"?"，#visible = hasTag("_concealed_secret")）
+   ├─ secret_mark（textures/tzgq/secret_mark，center 锚点，#visible = hasTag("_concealed_secret")）
    ├─ locked_shade / locked_icon（#visible = hasTag("_locked")）
    ├─ claimable / complete 角标（#visible = 精确贴图匹配）
    └─ press 按钮（collection_index = 本槽，#visible = not hasTag("_concealed")）
       └─ highlight
          ├─ glow（节点悬停高光）
-         └─ hover_edge_*（绑定对应连线槽，#visible = not hasTag("edge_hidden")）
+         └─ hover_edge_*（静态排除 hidden 端点及 lookahead 页连线，不带 bindings）
 ```
 
 列表弹窗（`modal_quest`）在槽位写入 `|hidden|`、`|<state>|` 或 `|secret|`（后两类不可点时不发动作槽）：`hidden` 行整行关闭，`secret` 行隐藏原图标/标题/按钮并显示 `tzgq.ui.secret_quest`（`？？？` / `???`）。开详情、列表进入和批量领取前，服务端均按当前快照复验可见性，仅 `visible` 任务可打开或领取。
