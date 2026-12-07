@@ -23,11 +23,13 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
     for (const quest of campaign.quests) {
       addNode(quest.icon);
       for (const condition of quest.conditions) {
-        if (condition.type === "collect") add(condition.itemId);
-        if (condition.type === "kill" && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {
+        if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
+        if (condition.type === "break_block" || condition.type === "place_block") add(condition.blockId);
+        if ((condition.type === "kill" || condition.type === "interact_entity") && condition.entityId && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {
           ids.add(entityReleaseKey(condition.entityId));
           add(condition.entityId + "_spawn_egg");
         }
+        if (condition.type === "kill" && condition.family) add("minecraft:iron_sword");
         if (condition.type === "reach_dimension") {
           const item = dimensionItems[condition.dimensionId];
           if (item) add(item);

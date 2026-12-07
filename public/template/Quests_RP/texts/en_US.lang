@@ -81,4 +81,9 @@ tzgq.ui.no_required_quests=No required quests
 tzgq.ui.secret_quest=???
 tzgq.ui.auto_claimed=Auto-claimed: %1
 tzgq.ui.cooldown=Cooling down
+tzgq.ui.break_block=Break %2 %1
+tzgq.ui.place_block=Place %2 %1
+tzgq.ui.interact_entity=Interact with %1 %2 times
+tzgq.ui.use_item=Use %1 %2 times
+tzgq.ui.kill_family=Defeat %2 %1 family entities
 

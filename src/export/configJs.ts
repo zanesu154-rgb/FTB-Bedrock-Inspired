@@ -68,7 +68,17 @@ function canonCondition(condition: Condition): unknown {
     base.count = condition.count;
     if (condition.consume) base.consume = true;
   } else if (condition.type === "kill") {
+    if (condition.entityId) base.entityId = condition.entityId;
+    if (condition.family) base.family = condition.family;
+    base.count = condition.count;
+  } else if (condition.type === "break_block" || condition.type === "place_block") {
+    base.blockId = condition.blockId;
+    base.count = condition.count;
+  } else if (condition.type === "interact_entity") {
     base.entityId = condition.entityId;
+    base.count = condition.count;
+  } else if (condition.type === "use_item") {
+    base.itemId = condition.itemId;
     base.count = condition.count;
   } else if (condition.type === "reach_dimension") {
     base.dimensionId = condition.dimensionId;

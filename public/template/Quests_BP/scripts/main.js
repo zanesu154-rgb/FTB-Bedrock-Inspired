@@ -2,7 +2,7 @@ import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, Cu
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
-import { creditKill, inspect } from "./conditions/index.js";
+import { creditEvent, creditKill, inspect } from "./conditions/index.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
@@ -10,6 +10,9 @@ import { ui } from "./ui/session.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
+const BOOK_VIEW_ENTITY = "tzgq:quest_book_view";
+const chargingUse = new Map();
+const pendingInstantUse = new Map();
 
 function forPlayer(player, operation) {
   if (!player?.isValid || player.typeId !== "minecraft:player") return;
@@ -76,7 +79,60 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
 
 world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
   const entityId = deadEntity.typeId;
-  forPlayer(damageSource.damagingEntity, (campaign, scope) => creditKill(campaign, scope, entityId, damageSource.damagingEntity));
+  forPlayer(damageSource.damagingEntity, (campaign, scope) =>
+    creditKill(campaign, scope, entityId, damageSource.damagingEntity, deadEntity));
+});
+world.afterEvents.playerBreakBlock?.subscribe(({ player, brokenBlockPermutation }) => {
+  const blockId = brokenBlockPermutation?.type?.id;
+  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "break_block", blockId));
+});
+world.afterEvents.playerPlaceBlock?.subscribe(({ player, block }) => {
+  const blockId = block?.typeId;
+  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "place_block", blockId));
+});
+world.afterEvents.playerInteractWithEntity?.subscribe(({ player, target }) => {
+  const entityId = target?.typeId;
+  if (!entityId || entityId === BOOK_VIEW_ENTITY) return;
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId));
+});
+world.afterEvents.itemStartUse?.subscribe(({ source, itemStack }) => {
+  if (!source?.id || !itemStack?.typeId) return;
+  chargingUse.set(source.id, { itemId: itemStack.typeId, tick: system.currentTick ?? 0 });
+  pendingInstantUse.delete(source.id);
+});
+world.afterEvents.itemUse?.subscribe(({ source, itemStack }) => {
+  const itemId = itemStack?.typeId;
+  if (!source?.id || !itemId) return;
+  const tick = system.currentTick ?? 0;
+  if (chargingUse.get(source.id)?.tick === tick) return;
+  const token = { itemId, tick };
+  pendingInstantUse.set(source.id, token);
+  const run = () => {
+    if (pendingInstantUse.get(source.id) !== token) return;
+    pendingInstantUse.delete(source.id);
+    if (chargingUse.has(source.id)) return;
+    forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
+  };
+  if (typeof system.run === "function") system.run(run);
+  else run();
+});
+world.afterEvents.itemCompleteUse?.subscribe(({ source, itemStack }) => {
+  const itemId = itemStack?.typeId;
+  if (!source?.id || !itemId) return;
+  chargingUse.delete(source.id);
+  pendingInstantUse.delete(source.id);
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId));
+});
+const cancelItemUse = ({ source }) => {
+  if (!source?.id) return;
+  chargingUse.delete(source.id);
+  pendingInstantUse.delete(source.id);
+};
+world.afterEvents.itemStopUse?.subscribe(cancelItemUse);
+world.afterEvents.itemReleaseUse?.subscribe(cancelItemUse);
+world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
+  chargingUse.delete(playerId);
+  pendingInstantUse.delete(playerId);
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true)));

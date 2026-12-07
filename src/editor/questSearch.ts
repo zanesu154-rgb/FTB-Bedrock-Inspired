@@ -8,7 +8,14 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
   return campaign.quests.filter(quest => {
     const terms = [quest.id, ...locales.map(locale => context.lang?.[locale][quest.titleKey] ?? "")];
     for (const condition of quest.conditions) {
-      const id = condition.type === "collect" ? condition.itemId : condition.type === "kill" ? condition.entityId : undefined;
+      if (condition.type === "kill" && condition.family) {
+        terms.push(condition.family);
+        continue;
+      }
+      const id = "itemId" in condition ? condition.itemId
+        : "blockId" in condition ? condition.blockId
+        : "entityId" in condition && condition.entityId ? condition.entityId
+        : undefined;
       if (id) terms.push(id, ...locales.map(locale => resourceName(id, condition.type, { ...context, locale })));
     }
     return tokens.every(token => terms.some(term => term.toLowerCase().includes(token)));

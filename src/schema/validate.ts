@@ -12,7 +12,7 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { isConfigId, isLangKey, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
+import { isConfigId, isFamilyId, isLangKey, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
 export type Issue = {
@@ -165,7 +165,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       }
       for (const [collection, entries] of [["conditions", quest.conditions], ["rewards", quest.rewards]] as const) {
         for (const [index, entry] of entries.entries()) {
-          const field = "itemId" in entry ? "itemId" : "entityId" in entry ? "entityId" :
+          const field = "itemId" in entry ? "itemId" : "blockId" in entry ? "blockId" : "entityId" in entry && entry.entityId ? "entityId" :
             "biomeId" in entry ? "biomeId" : "dimensionId" in entry ? "dimensionId" : undefined;
           const target = field ? (entry as Record<string, unknown>)[field] : undefined;
           if (typeof target === "string" && target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
@@ -191,7 +191,22 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         if ("count" in condition && !isPositiveInt(condition.count)) {
           push({ severity: "error", code: "count.invalid", message: `条件 ${condition.id} 的数量必须是有限正整数`, loc: at("count") });
         }
-        for (const field of ["itemId", "entityId", "dimensionId", "biomeId"] as const) {
+        if (condition.type === "kill") {
+          const hasEntity = condition.entityId !== undefined;
+          const hasFamily = condition.family !== undefined;
+          if (hasEntity === hasFamily) {
+            push({
+              severity: "error",
+              code: "kill.target",
+              message: hasEntity ? "击杀条件不能同时填写实体 ID 和家族" : "击杀条件必须填写实体 ID 或家族之一",
+              loc: at(hasEntity ? "family" : "entityId"),
+            });
+          }
+          if (hasFamily && !isFamilyId(condition.family!)) {
+            push({ severity: "error", code: "id.syntax", message: `实体家族名非法：${condition.family}`, loc: at("family") });
+          }
+        }
+        for (const field of ["itemId", "blockId", "entityId", "dimensionId", "biomeId"] as const) {
           if (field in condition) {
             const value = (condition as Record<string, unknown>)[field];
             if (typeof value === "string" && !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(value)) {
@@ -344,7 +359,7 @@ function isPositiveInt(value: unknown): boolean {
 }
 
 function knownCondition(type: string): boolean {
-  return ["collect", "kill", "reach_dimension", "reach_biome", "checkmark"].includes(type);
+  return ["collect", "kill", "break_block", "place_block", "interact_entity", "use_item", "reach_dimension", "reach_biome", "checkmark"].includes(type);
 }
 
 function considerIcon(
