@@ -150,7 +150,7 @@ function btbChrome(root: UiControl) {
       Object.assign(control, image(BTB_CLOSE, [0, 0], [15, 15], 3), { anchor_from: "center", anchor_to: "center" });
     }
     if (name === "frame" && control.texture === "textures/tzgq/start_canvas") control.texture = btbTexture("panel_bg");
-    if (name === "badge_complete" || (control.texture === "textures/tzgq/start_badge_complete")) control.texture = BTB_CHECK;
+    if (name === "badge_complete" || (control.texture === "textures/tzgq/start_badge_complete" && !/^condition_active_\d+_done$/.test(name))) control.texture = BTB_CHECK;
     if (name === "unavailable") {
       (control.controls ??= []).push({ error_icon: image(BTB_ERROR, [2, 4], [9, 9], 5) });
     }

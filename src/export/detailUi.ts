@@ -6,6 +6,7 @@ import type { Condition, Quest } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
 import type { SkinId } from "../skin/frames";
 import type { UiControl } from "./jsonUi";
+import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 
@@ -117,6 +118,38 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
   };
 }
 
+function hoverTooltip(slot: number, x: number, y: number, width: number, height: number, title: string, language?: LangPack, progressSlot?: number): UiControl {
+  const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
+  const layout = tooltipBounds(x, y, text.length ? text : [title]);
+  const { center, above } = layout;
+  const textAnchor = above ? "bottom_middle" : "top_middle";
+  const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
+  const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
+    ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
+    bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
+  };
+  const highlight: UiControl = {
+    ...box(center, above ? -4 : height + 4, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    controls: [
+      { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
+        anchor_to: textAnchor, offset: [0, 0], layer: 0 } },
+      { body_text: {
+        ...box(0, above ? -4 : 4, "100%c", "100%c"), anchor_to: textAnchor, type: "stack_panel", orientation: "vertical", layer: 1,
+        collection_name: collection,
+        controls: [
+          { name: line },
+          ...(progress ? [{ count: progress }] : []),
+        ],
+      } },
+    ],
+  };
+  return {
+    ...box(x, y, width, height), type: "button", collection_index: slot, layer: 6,
+    consume_hover_events: true, hover_control: "highlight",
+    controls: [{ highlight }],
+  };
+}
+
 function titleClose(slot: number): UiControl {
   const control = button("close", slot, 325, 4, 18, enabled);
   const press = control.controls![2].press;
@@ -169,15 +202,19 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
   let tagRight = 321;
-  const pushTag = (name: string, iconTexture: string, iconWidth: number, iconHeight: number) => {
+  const pushTag = (name: string, iconTexture: string, iconWidth: number, iconHeight: number, tooltipKey?: string) => {
     tagRight -= iconWidth;
+    const tagY = 6 + Math.round((13 - iconHeight) / 2);
     headerTags.push({ [name]: {
-      ...box(tagRight, 6 + Math.round((13 - iconHeight) / 2), iconWidth, iconHeight),
+      ...box(tagRight, tagY, iconWidth, iconHeight),
       type: "image", texture: iconTexture, layer: 3,
     } });
+    if (tooltipKey) {
+      headerTags.push({ [`${name}_tip`]: hoverTooltip(d + 4, tagRight, tagY, iconWidth, iconHeight, tooltipKey, language) });
+    }
     tagRight -= 3;
   };
-  if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9);
+  if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const headingWidth = headerTags.length ? Math.max(80, tagRight - 9) : 304;
   return gate(detailMarker(id), 0, {
@@ -194,10 +231,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
           ...(quest.repeatable ? [
             { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
-            { state_cooldown_time: {
-              ...label("#text", 29, 28, 305), text_alignment: "left", localize: false, collection_index: d + 2,
-              bindings: [hover, view(hasTag("|cooldown|"), "#visible"), view("(#hover_text - '§f' - '§o' - '§r' - '|cooldown|')", "#text")],
-            } },
+            { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2)) },
           ] : []),
           { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
@@ -324,6 +358,12 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
     }
     for (const { id, quest } of quests) {
       const prefix = `tzgq.detail.${id}`;
+      if (quest.repeatable) {
+        const duration = formatCooldown(quest.repeatable.cooldownSec * 1000);
+        strings[`${prefix}.repeatable`] = locale === "zh_CN"
+          ? `可重复 · 冷却 ${duration}`
+          : `Repeatable · Cooldown ${duration}`;
+      }
       quest.conditions.forEach((entry, i) => {
         const target = "itemId" in entry ? entry.itemId : "entityId" in entry ? entry.entityId :
           "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
