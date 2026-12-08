@@ -22,7 +22,7 @@ it("keeps group previews outside history and commits the move in one step", () =
 });
 
 
-it.each(["desktop", "phone"] as const)("grows the %s page and undoes the move and growth together", kind => {
+it.each(["desktop", "phone"] as const)("keeps the %s page size when a node is dragged outside", kind => {
   const config = loadSampleConfig();
   const chapter = config.campaigns[0].chapters[0];
   const page = chapter.pages[0];
@@ -36,42 +36,51 @@ it.each(["desktop", "phone"] as const)("grows the %s page and undoes the move an
     delta: { x: x - quest.x, y: y - quest.y }, pointer: { x, y } });
   store.finishDrag();
   const next = useEditor.getState();
-  const resized = next.config.campaigns[0].chapters[0].pages[0];
-  const margin = (quest.frameSize ?? 34) / 2 + 8;
-  expect(resized.height).toBe(Math.ceil(y + margin));
-  expect(resized.width).toBe(kind === "phone" ? page.width : Math.ceil(x + margin));
+  expect(next.config.campaigns[0].chapters[0].pages[0]).toMatchObject({ width: page.width, height: page.height });
   expect(next.config.campaigns[0].quests.find(entry => entry.id === quest.id)).toMatchObject({ x, y });
   expect(next.history).toHaveLength(2);
   store.undo();
   expect(useEditor.getState().config).toEqual(config);
 });
 
-it.each(["handle", "drag"] as const)("grows northwest through %s, shifts existing waypoints, then restores the page in one undo", action => {
+it.each([["left", -40, 40], ["right", 400, 40], ["top", 40, -30]] as const)("dragging past the %s edge leaves the page bounds unchanged", (_side, x, y) => {
+  const config = loadSampleConfig();
+  const chapter = config.campaigns[0].chapters[0];
+  const page = chapter.pages[0];
+  const quest = config.campaigns[0].quests.find(entry => entry.id === "ready")!;
+  useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: { kind: "desktop" }, campaignId: "trail",
+    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const store = useEditor.getState();
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x, y } },
+    delta: { x: x - quest.x, y: y - quest.y }, pointer: { x, y } });
+  store.finishDrag();
+  const next = useEditor.getState();
+  expect(next.config.campaigns[0].chapters[0].pages[0]).toMatchObject({ width: page.width, height: page.height });
+  expect(next.config.campaigns[0].quests.find(entry => entry.id === "ready")).toMatchObject({ x, y });
+  expect(next.config.campaigns[0].quests.find(entry => entry.id === "supplies")).toMatchObject({
+    x: config.campaigns[0].quests.find(entry => entry.id === "supplies")!.x,
+    y: config.campaigns[0].quests.find(entry => entry.id === "supplies")!.y,
+  });
+});
+
+it("grows northwest through the page handle, shifts existing waypoints, then restores the page in one undo", () => {
   const config = loadSampleConfig();
   const chapter = config.campaigns[0].chapters[0];
   const page = chapter.pages[0];
   page.edges = [{ from: "ready", to: "supplies", waypoints: [{ x: 60, y: 44 }], route: "manual" }];
   const quest = config.campaigns[0].quests.find(entry => entry.id === "ready")!;
   const other = config.campaigns[0].quests.find(entry => entry.id === "supplies")!;
-  const x = -20, y = -30;
   const shift = { x: 45, y: 55 };
   useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: { kind: "desktop" }, campaignId: "trail",
     chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0 });
   const store = useEditor.getState();
-  if (action === "handle") store.resizePage(page.width + shift.x, page.height + shift.y, shift);
-  else {
-    store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x, y } },
-      delta: { x: x - quest.x, y: y - quest.y }, pointer: { x, y } });
-    store.finishDrag();
-  }
+  store.resizePage(page.width + shift.x, page.height + shift.y, shift);
   const next = useEditor.getState();
   const updated = next.config.campaigns[0];
   expect(updated.chapters[0].pages[0]).toMatchObject({ width: page.width + shift.x, height: page.height + shift.y,
     edges: [{ waypoints: [{ x: 60 + shift.x, y: 44 + shift.y }] }] });
   expect(updated.quests.find(entry => entry.id === other.id)).toMatchObject({ x: other.x + shift.x, y: other.y + shift.y });
-  expect(updated.quests.find(entry => entry.id === quest.id)).toMatchObject({
-    x: (action === "handle" ? quest.x : x) + shift.x, y: (action === "handle" ? quest.y : y) + shift.y,
-  });
+  expect(updated.quests.find(entry => entry.id === quest.id)).toMatchObject({ x: quest.x + shift.x, y: quest.y + shift.y });
   expect(next.history).toHaveLength(2);
   store.undo();
   expect(useEditor.getState().config).toEqual(config);

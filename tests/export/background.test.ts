@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { cumulativeUiLayer } from "../../src/export/uiLayers";
 import { buildPackFiles } from "../../src/export/mcaddon";
-import { backgroundFileError, BG_MAX_BYTES, coverCrop } from "../../src/export/background";
+import { backgroundFileError, backgroundSource, BG_MAX_BYTES, coverCrop, defaultScrollPlacement, effectiveBackground } from "../../src/export/background";
 import { canvasViewport, projectBook } from "../../src/editor/canvasFit";
 import { encodePNG } from "../../src/export/png";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -124,4 +124,46 @@ it("exports the book background, a chapter override, and skips a chapter set to 
   expect(cumulativeUiLayer([page, graph, bg])).toBeLessThan(cumulativeUiLayer([
     page, graph, named(graph.controls, "page_layer")!, named(named(graph.controls, "page_layer")!.controls, "edge_0")!,
   ]));
+});
+
+it("lets a page override a chapter, and sizes an unplaced scrolling image from the viewport", async () => {
+  const config = loadSampleConfig();
+  const chapter = config.campaigns[0].chapters[0];
+  const authored = chapter.pages[0];
+  config.background = { assetId: "book", scroll: "scroll" };
+  chapter.background = { assetId: "ch_start", scroll: "fixed" };
+  for (const campaign of config.campaigns) for (const other of campaign.chapters) if (other !== chapter) other.background = null;
+  expect(backgroundSource(config.background, chapter, authored).level).toBe("chapter");
+  authored.background = null;
+  expect(effectiveBackground(config.background, chapter, authored)).toBeUndefined();
+  for (const other of chapter.pages) if (other !== authored) other.background = null;
+  authored.background = { assetId: "pg_route", scroll: "scroll", placement: { x: 4, y: 6, width: 40, height: 20 } };
+  expect(backgroundSource(config.background, chapter, authored)).toMatchObject({ level: "page", config: { assetId: "pg_route" } });
+  const pixels = encodePNG(new Uint8Array(8 * 4 * 4).fill(255), 8, 4);
+  const { files } = await buildPackFiles({
+    config, ...context(), identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+    backgrounds: new Map([["pg_route", pixels], ["book", pixels], ["ch_start", pixels]]),
+  });
+  expect(files.has("Quests_RP/textures/tzgq/bg/pg_route.png")).toBe(true);
+  expect(files.has("Quests_RP/textures/tzgq/bg/book.png")).toBe(false);
+  const hud = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!)) as Record<string, UiControl>;
+  const serialized = JSON.stringify(hud);
+  expect(serialized).toContain("textures/tzgq/bg/pg_route");
+  expect(serialized).not.toContain("textures/tzgq/bg/ch_start");
+  const placed = serialized.match(/"texture":"textures\/tzgq\/bg\/pg_route"[\s\S]{0,240}/)?.[0] ?? "";
+  expect(placed).toContain('"offset":[4,6]');
+  expect(placed).toContain('"size":[40,20]');
+
+  delete config.background;
+  chapter.background = null;
+  authored.background = { assetId: "pg_route", scroll: "scroll" };
+  const scrolled = await buildPackFiles({
+    config, ...context(), identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+    backgrounds: new Map([["pg_route", pixels]]),
+  });
+  const view = canvasViewport(projectBook(config.campaigns), "prototype");
+  const expected = defaultScrollPlacement([8, 4], view.width);
+  const text = new TextDecoder().decode(scrolled.files.get("Quests_RP/ui/chest_screen.json")!);
+  expect(text).toContain(`"size":[${expected.width},${expected.height}]`);
+  expect(text).toContain("textures/tzgq/bg/pg_route");
 });

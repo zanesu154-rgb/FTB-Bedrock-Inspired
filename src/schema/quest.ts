@@ -257,15 +257,26 @@ const chapterRequirement = z.union([
 
 export const MAX_COOLDOWN_SEC = 31_536_000;
 
-const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
 export const backgroundFits = ["stretch", "cover", "tile"] as const;
 export const backgroundScrolls = ["fixed", "scroll"] as const;
+const backgroundPlacement = z.object({
+  x: finiteNumber,
+  y: finiteNumber,
+  width: z.number().finite().positive(),
+  height: z.number().finite().positive(),
+}).strict();
 const backgroundConfig = z.object({
   assetId: configId,
   fit: z.enum(backgroundFits).optional(),
   opacity: z.number().min(0.05).max(1).optional(),
   scroll: z.enum(backgroundScrolls).optional(),
+  placement: backgroundPlacement.optional(),
 }).strict();
+const pageV2 = page.extend({
+  visibilityMode: z.enum(["all", "lookahead"]).optional(),
+  /** undefined follows the chapter, null clears this page, an object overrides it. */
+  background: backgroundConfig.nullable().optional(),
+});
 export type BackgroundFit = (typeof backgroundFits)[number];
 export type BackgroundScroll = (typeof backgroundScrolls)[number];
 export type BackgroundConfig = z.infer<typeof backgroundConfig>;

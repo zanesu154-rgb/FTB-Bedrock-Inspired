@@ -237,7 +237,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find(entry => entry.id === page.campaignId);
     const chapter = campaign?.chapters.find(entry => entry.id === page.chapterId);
-    const chosen = chapter ? effectiveBackground(input.config.background, chapter) : undefined;
+    const authored = chapter?.pages.find(entry => entry.id === page.pageId);
+    const chosen = chapter ? effectiveBackground(input.config.background, chapter, authored) : undefined;
     const bytes = chosen ? backgroundBytes.get(chosen.assetId) : undefined;
     if (!chosen || !bytes) continue;
     page.background = toPageBackground(chosen, pngSize(bytes));
