@@ -5,6 +5,7 @@ import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
+import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
@@ -43,6 +44,7 @@ export type ValidateContext = {
   skin: SkinView;
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
+  iconSequenceCounts?: ReadonlyMap<string, number>;
 };
 
 function dupes(ids: string[]): string[] {
@@ -454,6 +456,17 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     for (const [locale, strings] of Object.entries(ctx.lang)) {
       if (/[\r\n]/.test(strings[key] ?? "")) {
         push({ severity: "error", code: "lang.newline", message: `${locale} 文案 ${key} 不允许包含换行` });
+      }
+    }
+  }
+  if (ctx.iconSequenceCounts) {
+    for (const [key, count] of ctx.iconSequenceCounts) {
+      if (count > MAX_SEQUENCE_FRAMES) {
+        push({
+          severity: "warning",
+          code: "icon.sequenceLimit",
+          message: `图标序列 ${key} 共有 ${count} 帧，超过 ${MAX_SEQUENCE_FRAMES} 帧上限，导出时仅保留前 ${MAX_SEQUENCE_FRAMES} 帧`,
+        });
       }
     }
   }

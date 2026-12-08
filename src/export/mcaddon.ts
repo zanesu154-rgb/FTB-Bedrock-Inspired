@@ -17,6 +17,7 @@ import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
+import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -45,6 +46,8 @@ export type PackInput = {
   template: Map<string, Uint8Array>;
   loadFrame?: (path: string) => Promise<Uint8Array>;
   releaseIcons?: ReadonlyMap<string, Uint8Array>;
+  releaseIconSequences?: ReadonlyMap<string, readonly Uint8Array[]>;
+  animateIconSequences?: boolean;
   uploadedIconIds?: ReadonlySet<string>;
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
@@ -69,6 +72,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const packDependencies = requiredMainPacks(imported.values());
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
+  const animateSequences = input.animateIconSequences !== false;
+  const iconSequenceCounts = animateSequences && input.releaseIconSequences?.size
+    ? new Map([...input.releaseIconSequences].map(([id, frames]) => [stripKeyForReleaseId(id), frames.length]))
+    : undefined;
   const context = {
     lang: input.lang,
     itemNames: input.itemNames,
@@ -77,6 +84,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     skin: { ...input.skin, icons: iconsForValidation },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
+    iconSequenceCounts,
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
   const gate = exportGate(issues, input.confirmOverLimit === true);
@@ -158,9 +166,31 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       iconStats.bytes += bytes.byteLength;
     }
   }
+  const iconStrips = new Map<string, IconStripMeta>();
+  const builtStripKeys = new Set<string>();
   for (const id of usedVanillaIcons(input.config, uploadedIconIds)) {
     if (releaseTextures.has(id)) continue;
-    const bytes = input.releaseIcons?.get(id);
+    const seqFrames = animateSequences ? input.releaseIconSequences?.get(id)?.filter(isPng) : undefined;
+    if (seqFrames && seqFrames.length >= 2) {
+      const key = stripKeyForReleaseId(id);
+      const strip = buildIconStrip({
+        key,
+        source: "entity_variants",
+        frames: seqFrames.map(bytes => ({ kind: "png", bytes })),
+      });
+      if (strip) {
+        if (!builtStripKeys.has(key)) {
+          builtStripKeys.add(key);
+          put(`Quests_RP/${strip.texture}.png`, strip.png);
+          iconStats.count++;
+          iconStats.bytes += strip.png.byteLength;
+        }
+        releaseTextures.set(id, strip.texture);
+        iconStrips.set(strip.texture, { texture: strip.texture, frameCount: strip.frameCount, frameSize: strip.frameSize });
+        continue;
+      }
+    }
+    const bytes = input.releaseIcons?.get(id) ?? input.releaseIconSequences?.get(id)?.[0];
     if (!bytes || !isReleasePng(bytes)) continue;
     const texture = releaseIconTexture(id);
     put(`Quests_RP/${texture}.png`, bytes);
@@ -183,7 +213,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;

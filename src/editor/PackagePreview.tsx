@@ -862,9 +862,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
 }
 
 function PreviewTexture({ textureKey, texture, ...props }: ComponentProps<typeof UiTexture> & { textureKey?: string }) {
-  const entity = textureKey?.match(/^(?:textures\/tzgq\/icons\/(?:entity_)?|editor:icon\/minecraft:)((?:zombie_)?villager_v2)$/)?.[1];
+  const entity = textureKey?.match(/^(?:textures\/tzgq\/(?:icons|strips)\/(?:entity_)?|editor:icon\/minecraft:)((?:zombie_)?villager_v2)$/)?.[1];
   const url = useAnimatedEntityIcon(texture.url, entity ? `minecraft:${entity}` : undefined,
-    Boolean(textureKey?.startsWith("textures/tzgq/icons/")));
+    Boolean(textureKey?.startsWith("textures/tzgq/icons/") || textureKey?.startsWith("textures/tzgq/strips/")));
   return <UiTexture texture={url && url !== texture.url ? { ...texture, url } : texture} {...props} />;
 }
 

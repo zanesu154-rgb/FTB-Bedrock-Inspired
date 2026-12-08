@@ -66,6 +66,7 @@ export function editorArtwork(icon: string, urls: Record<string, string | null>,
 export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const index = await loadReleaseArt();
   const icons = new Map<string, Uint8Array>();
+  const iconSequences = new Map<string, Uint8Array[]>();
   let unavailable = !index;
   const ids = [...usedVanillaIcons(config, uploadedIds)];
   const independentIcons = new Set(config.campaigns.flatMap(campaign => [
@@ -74,25 +75,45 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
       ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
+  const fetchPng = async (url: string) => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(String(response.status));
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!isReleasePng(bytes)) throw new Error("Invalid icon");
+    return bytes;
+  };
   // Keep large projects from opening a request per icon at the same time.
   for (let offset = 0; index && offset < ids.length; offset += 16) {
     await Promise.all(ids.slice(offset, offset + 16).map(async id => {
-      const url = id.startsWith("entity:") ? releaseEntityIcon(index, id.slice("entity:".length)) : releaseIcon(index, id);
+      if (id.startsWith("entity:")) {
+        const urls = releaseEntityIcons(index, id.slice("entity:".length));
+        if (!urls.length) return;
+        const frames: Uint8Array[] = [];
+        for (const url of urls) {
+          try {
+            frames.push(await fetchPng(url));
+          } catch {
+            unavailable = true;
+          }
+        }
+        if (frames.length) {
+          icons.set(id, frames[0]);
+          if (frames.length >= 2) iconSequences.set(id, frames);
+        }
+        return;
+      }
+      const url = releaseIcon(index, id);
       if (id.endsWith("_spawn_egg") && ids.includes("entity:" + id.slice(0, -10)) &&
           releaseEntityIcon(index, id.slice(0, -10)) && !independentIcons.has(id)) return;
       if (!url) return;
       try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        if (!response.ok) throw new Error(String(response.status));
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (!isReleasePng(bytes)) throw new Error("Invalid icon");
-        icons.set(id, bytes);
+        icons.set(id, await fetchPng(url));
       } catch {
         unavailable = true;
       }
     }));
   }
-  return { icons, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
+  return { icons, iconSequences, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
 }
 
 const entityItemIcons: Record<string, string> = entityItemIconsJson;

@@ -19,7 +19,7 @@ it("resolves seven adult biome portraits in desert-first order", () => {
   }
 });
 
-it("fetches and packs only the desert portrait, shared by the node and the kill objective", async () => {
+it("fetches all seven biome portraits in order and packs a shared strip (or single desert frame when disabled)", async () => {
   vi.resetModules();
   const png = encodePNG(new Uint8Array(64 * 64 * 4), 64, 64);
   const fetchArt = vi.fn(async (url: string) => url.endsWith("index.json")
@@ -31,12 +31,26 @@ it("fetches and packs only the desert portrait, shared by the node and the kill 
   const task = config.campaigns[0].quests[0];
   task.icon = "minecraft:villager_v2";
   task.conditions = [{ id: "hunt", type: "kill", entityId: "minecraft:villager_v2", count: 1 }];
-  const { icons } = await loadPackReleaseIcons(config);
-  expect(fetchArt.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["index.json", "villager_desert.png"]);
-  const { files, iconStats } = await buildPackFiles({ config, ...context(), identity: newIdentity(),
-    loadFrame: loadPublicFrame, template: loadTemplate(), releaseIcons: icons });
-  expect(iconStats.count).toBe(1);
+  const { icons, iconSequences } = await loadPackReleaseIcons(config);
+  expect(fetchArt.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual([
+    "index.json",
+    ...variants.villager_v2.map(name => `${name}.png`),
+  ]);
+  expect(iconSequences.get("entity:minecraft:villager_v2")).toHaveLength(7);
+
+  // Animated (default): packs one shared strip texture used by both node and kill objective.
+  const animated = await buildPackFiles({ config, ...context(), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(), releaseIcons: icons, releaseIconSequences: iconSequences });
+  expect(animated.iconStats.count).toBe(1);
+  const stripPath = "textures/tzgq/strips/entity_villager_v2";
+  expect(animated.files.has(`Quests_RP/${stripPath}.png`)).toBe(true);
+  expect(new TextDecoder().decode(animated.files.get("Quests_RP/ui/chest_screen.json")).split(stripPath).length).toBeGreaterThanOrEqual(3);
+
+  // Disabled: falls back to single desert portrait.
+  const staticPack = await buildPackFiles({ config, ...context(), identity: newIdentity(),
+    loadFrame: loadPublicFrame, template: loadTemplate(), releaseIcons: icons, releaseIconSequences: iconSequences, animateIconSequences: false });
+  expect(staticPack.iconStats.count).toBe(1);
   const path = "textures/tzgq/icons/entity_villager_v2";
-  expect(files.get(`Quests_RP/${path}.png`)).toEqual(png);
-  expect(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")).split(path).length).toBeGreaterThanOrEqual(3);
+  expect(staticPack.files.get(`Quests_RP/${path}.png`)).toEqual(png);
+  expect(new TextDecoder().decode(staticPack.files.get("Quests_RP/ui/chest_screen.json")).split(path).length).toBeGreaterThanOrEqual(3);
 });

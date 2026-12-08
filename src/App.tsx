@@ -979,7 +979,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
   const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
   const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, state.progressModeLocked || Object.keys(state.lockedModes).length > 0).join("."));
-  const { grantStarterBook, setGrantStarterBook } = state;
+  const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
   const mainPacks = requiredMainPacks(usedImportedResources(state.config, state.importedResources, state.uploadedIconIds).values());
@@ -1001,7 +1001,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -1014,6 +1014,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       </label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
+      <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
+        onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("多变种实体轮播")}</label>
       {mainPacks.length > 0 && <fieldset className="mb-3">
         <legend>{uiText("需要同时安装的主包")}</legend>
         <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
@@ -1024,8 +1026,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("把主包写入 manifest 依赖")}</label>
       </fieldset>}
       {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
-        {[...art.icons.keys()].some(id => /^(?:entity:)?minecraft:(?:zombie_)?villager_v2$/.test(id)) &&
-          <><br />{uiText("村民和僵尸村民导出时固定使用沙漠图。")}</>}
         {art.unavailable && <><br />{uiText(art.icons.size ? "部分立体图标不可用，使用平面贴图" : "立体图标不可用，使用平面贴图")}</>}</p>}
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
@@ -1191,7 +1191,7 @@ function iconPackSummary(count: number, bytes: number) {
   return uiText("立体图标 {count} 张，共 {bytes} 字节").replace("{count}", String(count)).replace("{bytes}", String(bytes));
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1222,6 +1222,8 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       template,
       uploads,
       releaseIcons: art.icons,
+      releaseIconSequences: art.iconSequences,
+      animateIconSequences,
       uploadedIconIds: state.uploadedIconIds,
       loadFrame: fetchAsset,
       confirmOverLimit,

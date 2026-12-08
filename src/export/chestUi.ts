@@ -10,6 +10,7 @@ import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker } from "./detailUi";
+import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -93,19 +94,19 @@ export function btbFrame(book: ReturnType<typeof projectBook>) {
     height: book.height + chrome.top + chrome.footer + chrome.bottom };
 }
 
-function sidebarContent(page: BuiltPage, foreground: (id: string) => string): UiControl {
+function sidebarContent(page: BuiltPage, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   return {
     ...box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"]), type: "panel", clips_children: true,
     controls: [
       ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
       ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-        [2, 23 + index * 23], ["100% - 4px", 21]) })),
+        [2, 23 + index * 23], ["100% - 4px", 21], true, iconStrips, usedAnims) })),
     ],
   };
 }
 
-export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string): Record<string, UiControl> {
+export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): Record<string, UiControl> {
   const frame = btbFrame(book);
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
@@ -133,7 +134,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           } },
           { drawer_scroll_blocker: scrollBlocker(1) },
           ...pages.map(page => ({ [`drawer_page_${page.layoutId}`]: {
-            ...sidebarContent(page, foreground), ...box([8, 0], [width - 9, "100%"], 2),
+            ...sidebarContent(page, foreground, iconStrips, usedAnims), ...box([8, 0], [width - 9, "100%"], 2),
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
             bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible")],
           } })),
@@ -187,12 +188,13 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype") {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry) {
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = nodeReleaseKey(id);
     return releaseTextures.get(id) || (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
   };
+  const usedAnims: UsedFlipAnimations = new Map();
   const frame = skin === "btb" ? btbFrame(book) : bookSize(book, book.chapterCount);
   const outerWidth = Math.max(623, frame.width);
   const outerHeight = Math.max(332, frame.height);
@@ -203,17 +205,24 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
-  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome) }));
+  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims) }));
+  const drawerControl = skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground, iconStrips, usedAnims)] : [];
+  const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
-  return { ...templates, ...scrollContents,
+  const flipAnimations = Object.fromEntries(
+    [...usedAnims.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
+  );
+  return { ...templates, ...scrollContents, ...flipAnimations,
     ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
     ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
@@ -236,11 +245,11 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE,
         controls: [
-          ...(skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground)] : []),
+          ...drawerControl,
           ...pageControls,
           ...scrollChrome,
           ...details,
-          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
+          ...modalControls,
         ],
       } }],
     },
@@ -260,7 +269,7 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[]): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -278,10 +287,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.85,
       } }] : []),
       ...footer.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-        [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, chrome.footer]) })),
+        [percent(index * buttonWidth), 0], [minimal ? percent(buttonWidth) : `${percent(buttonWidth)} - 2px`, chrome.footer], true, iconStrips, usedAnims) })),
     ],
   };
-  const closeControl = compact ? actionUi(close, page, foreground, [-3, 1], [15, 15]) : actionUi(close, page, foreground, [-4, 4]);
+  const closeControl = compact ? actionUi(close, page, foreground, [-3, 1], [15, 15], true, iconStrips, usedAnims) : actionUi(close, page, foreground, [-4, 4], close.size, true, iconStrips, usedAnims);
   if (minimal) {
     btbChrome(footerControl);
     btbChrome(closeControl);
@@ -292,7 +301,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
   const scrolling = page.height > canvas.height;
-  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground) }, ...chromeControls];
+  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims) }, ...chromeControls];
   if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
       { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
@@ -313,7 +322,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
         [`action_${action.index}`]: actionUi(action, page, foreground, [
           action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
-        ], action.size, !questButtonOutsideCanvas(action, page, canvas)),
+        ], action.size, !questButtonOutsideCanvas(action, page, canvas), iconStrips, usedAnims),
       })),
     ],
   };
@@ -332,7 +341,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground) }]),
+      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -406,7 +415,7 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   }] };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -419,7 +428,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
-      ...image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5),
+      ...resolveIconControl(foreground(icon), box([7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5), iconStrips, usedAnims),
       collection_index: slot, bindings: [hover, bind(`(not ${hasTag("_concealed")})`, "#visible")],
     } });
     controls.push({ secret_mark: {
@@ -448,7 +457,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     if (action.id === page.chapterId) {
       controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
     }
-    controls.push({ icon: image(foreground(icon), [4, 4], [12, 12], 3) });
+    controls.push({ icon: resolveIconControl(foreground(icon), box([4, 4], [12, 12], 3), iconStrips, usedAnims) });
     const chapterLabels = sidebarCaption(page.chapterTitles[action.id!] ?? "", "chapter", 19, "100% - 35px");
     if (chapterLabels[1].caption_second) Object.assign(chapterLabels[1].caption_second, {
       collection_index: slot, bindings: [hover, bind("(not " + hasTag("|chapter_empty|") + ")", "#visible")],
@@ -516,7 +525,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   };
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;
@@ -545,7 +554,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: {
-                  ...image(icon.startsWith("textures/") ? icon : foreground(icon), [3, 2], [14, 14], 3),
+                  ...resolveIconControl(icon.startsWith("textures/") ? icon : foreground(icon), box([3, 2], [14, 14], 3), iconStrips, usedAnims),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {

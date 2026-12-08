@@ -74,6 +74,7 @@ type EditorState = {
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
+  animateIconSequences: boolean;
   edgeWidth: EdgeWidth;
   bookTarget: BookTarget;
   setBookTarget: (target: BookTarget) => void;
@@ -84,6 +85,7 @@ type EditorState = {
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
   setGrantStarterBook: (value: boolean) => void;
+  setAnimateIconSequences: (value: boolean) => void;
   questNaming: Record<string, QuestNaming>;
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string, automatic?: boolean) => Promise<void>;
   setEditLocale: (locale: keyof LangPack) => void;
@@ -218,6 +220,7 @@ export const useEditor = create<EditorState>((set, get) => {
     questNaming: {},
     frozenQuestIds: [],
     grantStarterBook: true,
+    animateIconSequences: true,
     edgeWidth: 6,
     bookTarget: DESKTOP_TARGET,
     setBookTarget(bookTarget) { set({ bookTarget }); scheduleProject(); },
@@ -494,6 +497,7 @@ export const useEditor = create<EditorState>((set, get) => {
         questNaming: row.questNaming ?? {},
         frozenQuestIds: row.frozenQuestIds ?? (row.progressModeLocked ? questKeys(config) : []),
         grantStarterBook: row.grantStarterBook ?? true,
+        animateIconSequences: row.animateIconSequences ?? true,
         edgeWidth: row.edgeWidth ?? STROKE,
         bookTarget: row.bookTarget ?? DESKTOP_TARGET,
         appearancePresets: row.appearancePresets ?? [],
@@ -1098,6 +1102,10 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ grantStarterBook: value });
       scheduleProject();
     },
+    setAnimateIconSequences(value) {
+      set({ animateIconSequences: value });
+      scheduleProject();
+    },
     noteIdentity(identity) {
       set({ identity });
       scheduleProject();
@@ -1282,6 +1290,7 @@ async function persistProject(state: EditorState) {
     questNaming: state.questNaming,
     frozenQuestIds: state.frozenQuestIds,
     grantStarterBook: state.grantStarterBook,
+    animateIconSequences: state.animateIconSequences,
     edgeWidth: state.edgeWidth,
     bookTarget: state.bookTarget,
     appearancePresets: state.appearancePresets,
