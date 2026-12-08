@@ -482,6 +482,14 @@ const english: Record<string, string> = {
   "滚动方式": "Scrolling",
   "固定": "Fixed",
   "跟随画布": "Scroll with the canvas",
+  "发生条件": "Where and when",
+  "最低": "Minimum",
+  "最高": "Maximum",
+  "清除区域": "Clear area",
+  "不限": "Any time",
+  "白天": "Day",
+  "夜晚": "Night",
+  "时间": "Time",
 };
 
 export function uiText(text: string, locale = useEditor.getState().siteLocale) {

@@ -1,4 +1,5 @@
 import { detailName } from "../../export/detailUi";
+import { whenClause, whenIsActive } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
 import { normalizeLootTable, type Condition, type LeafReward, type Reward } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
@@ -105,7 +106,10 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       label = "手动勾选完成";
       break;
   }
-  return uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
+  const sentence = uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
+  if (!("when" in condition) || !whenIsActive(condition.when)) return sentence;
+  const clause = whenClause(condition.when, context.locale, (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context));
+  return clause ? `${sentence} · ${clause}` : sentence;
 }
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {

@@ -1,5 +1,6 @@
 import { pageEdges } from "../schema/edges";
-import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
+import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
+import { whenIsActive } from "./whenText";
 
 export function configSource(config: QuestConfig): string {
   return `export default ${JSON.stringify(canonicalize(config), null, 2)};\n`;
@@ -102,7 +103,20 @@ function canonCondition(condition: Condition): unknown {
     base.eventId = condition.eventId;
   }
   if (condition.textKey) base.textKey = condition.textKey;
+  if ("when" in condition && condition.when && whenIsActive(condition.when)) base.when = canonWhen(condition.when);
   return base;
+}
+
+function canonWhen(when: EventWhen) {
+  const out: Record<string, unknown> = {};
+  if (when.dimension) out.dimension = when.dimension;
+  if (when.biome?.length) out.biome = [...when.biome];
+  if (when.height && (when.height.min !== undefined || when.height.max !== undefined)) {
+    out.height = { ...(when.height.min !== undefined ? { min: when.height.min } : {}), ...(when.height.max !== undefined ? { max: when.height.max } : {}) };
+  }
+  if (when.area) out.area = { dimensionId: when.area.dimensionId, min: [...when.area.min], max: [...when.area.max] };
+  if (when.time) out.time = when.time;
+  return out;
 }
 
 function canonLeafReward(reward: LeafReward): Record<string, unknown> {

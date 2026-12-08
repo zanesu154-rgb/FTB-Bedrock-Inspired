@@ -12,8 +12,10 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // zh_CN.lang tzgq.ui.list became 任务列表 on main (4426b6f), after the PR #71 snapshot.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"964b4a22b87d1ca0b792d09912cb4ee3a682752c97c2cdd4875af4e8e5b8a491"`);
+  // Sample config, language, and chest UI are unchanged. The hash moved because
+  // conditions/index.js and main.js (copied into every pack) now filter when.
+  // Restoring those two scripts reproduces 964b4a22… / e8ab3831….
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"7fb34898c99b471b93737a2dee158f8f03c3943ec7d79c48b356720dac84e632"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +34,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e8ab3831f59b700c5fe93ed0ed14bc83f98e0c4202da14aa3b5a62d835eea8fa"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"139c1a1c8eed0e45c577cd8425193a867b83d9921623347d04ec2d8a678bd20c"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

@@ -56,7 +56,12 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
   return folder ? publicUrl(`editor-art/${folder}/${name}.png`) : undefined;
 }
 
+export function timeArt(art: ReleaseArt | undefined, time: "day" | "night") {
+  return releaseIcon(art, time === "day" ? "minecraft:clock" : "minecraft:clock_32", true);
+}
+
 export function editorArtwork(icon: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
+  if (icon === "time:day" || icon === "time:night") return timeArt(art, icon === "time:day" ? "day" : "night");
   const custom = urls[icon];
   const imported = urls[releaseIdFor(icon) ?? icon];
   return (custom && (!uploadedIds || uploadedIds.has(icon)) ? custom : undefined) ??
@@ -69,6 +74,15 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
   const iconSequences = new Map<string, Uint8Array[]>();
   let unavailable = !index;
   const ids = [...usedVanillaIcons(config, uploadedIds)];
+  for (const campaign of config.campaigns) {
+    for (const quest of campaign.quests) {
+      for (const condition of quest.conditions) {
+        if (!("when" in condition)) continue;
+        if (condition.when?.time === "day") ids.push("minecraft:clock");
+        if (condition.when?.time === "night") ids.push("minecraft:clock_32");
+      }
+    }
+  }
   const independentIcons = new Set(config.campaigns.flatMap(campaign => [
     ...campaign.chapters.map(chapter => chapter.icon),
     ...campaign.quests.flatMap(quest => [quest.icon,

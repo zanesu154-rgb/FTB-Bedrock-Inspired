@@ -63,13 +63,24 @@ const condition = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("checkmark"), textKey: langKey.optional() }).strict(),
 ]);
 
+const whenHeight = z.object({ min: finiteNumber.optional(), max: finiteNumber.optional() }).strict();
+const whenArea = z.object({ dimensionId: resourceId, min: coord3, max: coord3 }).strict();
+const eventWhen = z.object({
+  dimension: resourceId.optional(),
+  biome: z.array(resourceId).min(1).max(8).optional(),
+  height: whenHeight.optional(),
+  area: whenArea.optional(),
+  time: z.enum(["day", "night"]).optional(),
+}).strict();
+const withWhen = { when: eventWhen.optional(), textKey: langKey.optional() };
+
 const conditionV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), family: familyId.optional(), count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_height"), y: finiteNumber, direction: z.enum(["above", "below"]), textKey: langKey.optional() }).strict(),
@@ -100,7 +111,30 @@ const conditionV2 = z.discriminatedUnion("type", [
       }
     }
   }
+  if ("when" in value && value.when) refineWhen(value.when, ctx);
 });
+
+function refineWhen(when: z.infer<typeof eventWhen>, ctx: z.RefinementCtx) {
+  if (when.biome && new Set(when.biome).size !== when.biome.length) {
+    ctx.addIssue({ code: "custom", path: ["when", "biome"], message: "群系不能重复" });
+  }
+  if (when.height && when.height.min === undefined && when.height.max === undefined) {
+    ctx.addIssue({ code: "custom", path: ["when", "height"], message: "高度至少填写最低或最高" });
+  }
+  if (when.height?.min !== undefined && when.height.max !== undefined && when.height.min > when.height.max) {
+    ctx.addIssue({ code: "custom", path: ["when", "height", "max"], message: "高度要求 min ≤ max" });
+  }
+  if (when.area) {
+    for (let axis = 0; axis < 3; axis++) {
+      if (when.area.min[axis] > when.area.max[axis]) {
+        ctx.addIssue({ code: "custom", path: ["when", "area", "max", axis], message: "区域坐标要求每个轴都满足 min ≤ max" });
+      }
+    }
+  }
+  if (when.dimension && when.area && when.dimension !== when.area.dimensionId) {
+    ctx.addIssue({ code: "custom", path: ["when", "dimension"], message: "维度必须与区域维度一致" });
+  }
+}
 
 export function normalizeCommand(value: string): string {
   return value.trim().replace(/^\/+/, "");
@@ -279,6 +313,7 @@ export type QuestVisibility = NonNullable<Quest["visibility"]>;
 export type PageVisibilityMode = NonNullable<Page["visibilityMode"]>;
 export type Edge = NonNullable<Page["edges"]>[number];
 export type Condition = Quest["conditions"][number];
+export type EventWhen = NonNullable<Extract<Condition, { when?: unknown }>["when"]>;
 export type Reward = Quest["rewards"][number];
 export type LeafReward = z.infer<typeof leafRewardV2>;
 
