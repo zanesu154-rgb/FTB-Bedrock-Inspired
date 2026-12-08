@@ -26,7 +26,8 @@ export const PANEL_TEXTURES = {
   complete: "start_badge_complete",
 } as const;
 
-export const START_CANVAS_NINESLICE: readonly [number, number, number, number] = [8, 23, 8, 8];
+// start_canvas.png (18x33, 1:1) visible left/right border width in UI pixels; distinct from nineslice_size [8, 23, 8, 8].
+export const START_CANVAS_BORDER = 3;
 
 export const TEMPLATE_TEXTURES = "template/Quests_RP/textures/tzgq/";
 
