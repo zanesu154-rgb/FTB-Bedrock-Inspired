@@ -89,16 +89,31 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(stackBindings[0]).toEqual({ binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" });
     expect(JSON.stringify(hud.tzgq_toast_stack)).not.toContain("#hud_title_text_string");
     expect(hud.tzgq_toast_stack.controls.length).toBe(3);
+    // BA step-wise parsing on stack and on every slot.
+    for (const bindings of [stackBindings, ...[0, 1, 2].map((i) => hud[`tzgq_toast_slot_${i}`].bindings)]) {
+      expect(bindings).toEqual(
+        expect.arrayContaining([
+          { binding_type: "view", source_property_name: "(#tzgq_latched - 'CUSTOMHUD:tzgq_toast:')", target_property_name: "#tzgq_stateful" },
+          { binding_type: "view", source_property_name: "('%.3s' * #tzgq_stateful)", target_property_name: "#tzgq_state" },
+          { binding_type: "view", source_property_name: "(#tzgq_stateful - #tzgq_state)", target_property_name: "#tzgq_body" },
+          { binding_type: "view", source_property_name: "(#tzgq_state = '[s]')", target_property_name: "#tzgq_show" },
+        ]),
+      );
+      expect(JSON.stringify(bindings)).not.toContain("- '[");
+    }
     for (const idx of [0, 1, 2]) {
       const slot = hud[`tzgq_toast_slot_${idx}`];
       expect(JSON.stringify(slot)).not.toContain("#hud_title_text_string");
       expect(slot.bindings).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${idx}_id`, target_property_name: "#tzgq_id" }),
+          expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", resolve_sibling_scope: true }),
           expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (not (#tzgq_id = '')))" }),
         ]),
       );
     }
+    // Debug lines live inside the stack and are absent from formal exports.
+    expect(JSON.stringify(hud.tzgq_toast_stack.controls)).not.toContain("tzgq_debug");
+    expect(JSON.stringify(buildHudScreenUi(true).tzgq_toast_stack.controls)).toContain("tzgq_debug_stateful_line");
     expect(hud.tzgq_toast_slot_0).toMatchObject({ type: "image", texture: "textures/ui/greyBorder", nineslice_size: 4, size: [160, 32], offset: [-4, 4] });
     expect(hud.tzgq_toast_slot_1.offset).toEqual([-4, 38]);
     expect(hud.tzgq_toast_slot_2.offset).toEqual([-4, 72]);

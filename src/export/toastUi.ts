@@ -26,23 +26,27 @@ export const CUSTOMHUD_TITLE_CONTROLS = [
 ] as const;
 
 const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
-const SHOW_PREFIX_LEN = BTB_SHOW_PREFIX.length; // 24
 const HEAD_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN; // 6
 
-function buildStackBindings() {
-  const v = (src: string, tgt: string) => ({ binding_type: "view", source_property_name: src, target_property_name: tgt });
-  // BA-proven pattern: read the latch by name WITHOUT resolve_sibling_scope; stack is re-instantiated per title.
+const v = (src: string, tgt: string) => ({ binding_type: "view", source_property_name: src, target_property_name: tgt });
+
+// BA-proven step-by-step parsing (no bracket literals inside subtraction).
+function buildParseBindings(slotCount: number) {
   const bindings: Record<string, unknown>[] = [
-    { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" },
-    v(`(#tzgq_latched - '${BTB_SHOW_PREFIX}')`, "#tzgq_body"),
-    v(`((('%.${SHOW_PREFIX_LEN}s' * #tzgq_latched) = '${BTB_SHOW_PREFIX}'))`, "#tzgq_show"),
+    v(`(#tzgq_latched - '${BTB_TOAST_PREFIX}')`, "#tzgq_stateful"),
+    v("('%.3s' * #tzgq_stateful)", "#tzgq_state"),
+    v("(#tzgq_stateful - #tzgq_state)", "#tzgq_body"),
+    v("(#tzgq_state = '[s]')", "#tzgq_show"),
     v(`('%.${BTB_SLOT_LEN}s' * #tzgq_body)`, "#tzgq_s0_raw"),
-    v("(#tzgq_body - #tzgq_s0_raw)", "#tzgq_after0"),
-    v(`('%.${BTB_SLOT_LEN}s' * #tzgq_after0)`, "#tzgq_s1_raw"),
-    v("(#tzgq_after0 - #tzgq_s1_raw)", "#tzgq_after1"),
-    v(`('%.${BTB_SLOT_LEN}s' * #tzgq_after1)`, "#tzgq_s2_raw"),
   ];
-  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
+  for (let i = 1; i < slotCount; i++) {
+    const prevRest = i === 1 ? "#tzgq_body" : `#tzgq_after${i - 2}`;
+    bindings.push(
+      v(`(${prevRest} - #tzgq_s${i - 1}_raw)`, `#tzgq_after${i - 1}`),
+      v(`('%.${BTB_SLOT_LEN}s' * #tzgq_after${i - 1})`, `#tzgq_s${i}_raw`),
+    );
+  }
+  for (let i = 0; i < slotCount; i++) {
     bindings.push(
       v(`('%.${HEAD_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_head`),
       v(`((#tzgq_s${i}_head - '${i}:') - '$')`, `#tzgq_s${i}_id`),
@@ -53,13 +57,24 @@ function buildStackBindings() {
   return bindings;
 }
 
+function buildStackBindings() {
+  // BA-proven: read the latch by name WITHOUT resolve_sibling_scope; stack is re-instantiated per title.
+  return [
+    { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" },
+    ...buildParseBindings(BTB_MAX_SLOTS),
+  ];
+}
+
+// Slot reads only the stack's #tzgq_latched (proven readable via the STACK debug line, BA toast_header style:
+// source_control_name = generated control + resolve_sibling_scope), then re-derives everything on itself.
 function buildSlotBindings(index: number) {
   return [
-    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_show", target_property_name: "#tzgq_show", resolve_sibling_scope: true },
-    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_id`, target_property_name: "#tzgq_id", resolve_sibling_scope: true },
-    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_icon`, target_property_name: "#tzgq_icon", resolve_sibling_scope: true },
-    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_key`, target_property_name: "#tzgq_title_key", resolve_sibling_scope: true },
-    { binding_type: "view", source_property_name: "(#tzgq_show and (not (#tzgq_id = '')))", target_property_name: "#visible" },
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", target_property_name: "#tzgq_latched", resolve_sibling_scope: true },
+    ...buildParseBindings(index + 1),
+    v(`#tzgq_s${index}_id`, "#tzgq_id"),
+    v(`#tzgq_s${index}_icon`, "#tzgq_icon"),
+    v(`#tzgq_s${index}_key`, "#tzgq_title_key"),
+    v("(#tzgq_show and (not (#tzgq_id = '')))", "#visible"),
   ];
 }
 
@@ -146,6 +161,17 @@ function buildToastSlot(index: number) {
   };
 }
 
+// Debug lines live INSIDE tzgq_toast_stack (driven by the stack's own properties; same read pattern as the working STACK line).
+const STACK_DEBUG_LINES: [string, string, string, number][] = [
+  ["tzgq_debug_stack_line", "STACK", "#tzgq_latched", 40],
+  ["tzgq_debug_stateful_line", "STATEFUL", "#tzgq_stateful", 40],
+  ["tzgq_debug_state_line", "STATE", "#tzgq_state", 8],
+  ["tzgq_debug_body_line", "BODY", "#tzgq_body", 40],
+  ["tzgq_debug_id_line", "ID0", "#tzgq_s0_id", 8],
+  ["tzgq_debug_icon_line", "ICON0", "#tzgq_s0_icon", 70],
+  ["tzgq_debug_key_line", "KEY0", "#tzgq_s0_key", 40],
+];
+
 function debugLabel(name: string, prop: string, y: number) {
   return {
     [name]: {
@@ -175,23 +201,28 @@ function debugLabel(name: string, prop: string, y: number) {
 
 function buildDebugControls() {
   return {
-    tzgq_debug_stack_line: {
-      type: "label",
-      layer: 201,
-      text: "#text",
-      localize: false,
-      shadow: true,
-      color: [0.4, 1, 0.4],
-      font_scale_factor: 0.7,
-      anchor_from: "top_left",
-      anchor_to: "top_left",
-      offset: [8, 100],
-      size: [300, 12],
-      bindings: [
-        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", target_property_name: "#dbg_stack_src", resolve_sibling_scope: true },
-        { binding_type: "view", source_property_name: "('STACK: ' + ('%.40s' * #dbg_stack_src))", target_property_name: "#text" },
-      ],
-    },
+    ...Object.fromEntries(
+      STACK_DEBUG_LINES.map(([name, label, prop, len], i) => [
+        name,
+        {
+          type: "label",
+          layer: 201,
+          text: "#text",
+          localize: false,
+          shadow: true,
+          color: [0.4, 1, 0.4],
+          font_scale_factor: 0.7,
+          anchor_from: "top_left",
+          anchor_to: "top_left",
+          offset: [8, 54 + i * 11],
+          size: [300, 12],
+          bindings: [
+            { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: prop, target_property_name: "#dbg_src", resolve_sibling_scope: true },
+            { binding_type: "view", source_property_name: `('${label}: ' + ('%.${len}s' * #dbg_src))`, target_property_name: "#text" },
+          ],
+        },
+      ]),
+    ),
     tzgq_debug_slot0_frame: {
       type: "image",
       texture: "textures/ui/White",
@@ -210,28 +241,19 @@ function buildDebugControls() {
       anchor_from: "top_left",
       anchor_to: "top_left",
       offset: [4, 4],
-      size: [310, 92],
+      size: [310, 46],
       layer: 200,
       bindings: [
         { binding_name: "#hud_title_text_string" },
         { binding_type: "view", source_property_name: "('RAW: ' + ('%.60s' * #hud_title_text_string))", target_property_name: "#dbg_raw" },
         { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#dbg_latch_src", resolve_sibling_scope: true },
         { binding_type: "view", source_property_name: "('LATCH: ' + ('%.60s' * #dbg_latch_src))", target_property_name: "#dbg_latch" },
-        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_body", target_property_name: "#dbg_body_src", resolve_sibling_scope: true },
-        { binding_type: "view", source_property_name: "('BODY: ' + ('%.40s' * #dbg_body_src))", target_property_name: "#dbg_body" },
-        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_s0_icon", target_property_name: "#dbg_icon_src", resolve_sibling_scope: true },
-        { binding_type: "view", source_property_name: "('ICON: ' + #dbg_icon_src)", target_property_name: "#dbg_icon" },
-        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_s0_key", target_property_name: "#dbg_title_src", resolve_sibling_scope: true },
-        { binding_type: "view", source_property_name: "('KEY: ' + #dbg_title_src)", target_property_name: "#dbg_title" },
         { binding_type: "view", source_property_name: "('T400:' + ('%.18s' * (#hud_title_text_string - ('%.400s' * #hud_title_text_string))) + ' | T500:' + ('%.18s' * (#hud_title_text_string - ('%.500s' * #hud_title_text_string))))", target_property_name: "#dbg_tail" },
       ],
       controls: [
         debugLabel("dbg_line_raw", "#dbg_raw", 4),
         debugLabel("dbg_line_latch", "#dbg_latch", 18),
-        debugLabel("dbg_line_body", "#dbg_body", 32),
-        debugLabel("dbg_line_icon", "#dbg_icon", 46),
-        debugLabel("dbg_line_title", "#dbg_title", 60),
-        debugLabel("dbg_line_tail", "#dbg_tail", 74),
+        debugLabel("dbg_line_tail", "#dbg_tail", 32),
       ],
     },
   };
@@ -305,7 +327,7 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
         { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
         { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
         { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
-        ...(debugOverlay ? [{ "tzgq_debug_stack_line@hud.tzgq_debug_stack_line": {} }] : []),
+        ...(debugOverlay ? STACK_DEBUG_LINES.map(([n]) => ({ [`${n}@hud.${n}`]: {} })) : []),
       ],
     },
     tzgq_toast_factory: {
