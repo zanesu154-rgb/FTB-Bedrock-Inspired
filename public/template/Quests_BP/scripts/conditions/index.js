@@ -1,5 +1,6 @@
 import { createProgressSnapshot, conditionState, markCondition, rollRepeatable, transact, unlocked } from "../progress/store.js";
 import { autoClaim } from "../rewards/index.js";
+import { enqueueQuestToast } from "../ui/toast.js";
 
 export function inventory(player) {
   const container = player.getComponent("minecraft:inventory")?.container;
@@ -54,6 +55,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       return record.complete;
     }, snapshot);
     if (completed) {
+      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
       autoClaim(player, campaign, scope, quest, snapshot);
       queue.push(...(campaign.successors.get(quest.id) ?? []));
     }
@@ -70,7 +72,10 @@ export function completeCondition(player, campaign, scope, quest, condition, sna
     save();
     return record.complete;
   }, snapshot);
-  if (completed && player) autoClaim(player, campaign, scope, quest, snapshot);
+  if (completed && player) {
+    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+    autoClaim(player, campaign, scope, quest, snapshot);
+  }
   return changed;
 }
 
@@ -94,7 +99,10 @@ export function creditEvent(player, campaign, scope, type, target, snapshot) {
       save();
       return record.complete;
     }, snapshot);
-    if (completed && player) autoClaim(player, campaign, scope, quest, snapshot);
+    if (completed && player) {
+      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+      autoClaim(player, campaign, scope, quest, snapshot);
+    }
   }
   return credited;
 }
@@ -180,6 +188,9 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
     save();
     return "success";
   }, snapshot);
-  if (result === "success" && becameComplete) autoClaim(player, campaign, scope, quest, snapshot);
+  if (result === "success" && becameComplete) {
+    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+    autoClaim(player, campaign, scope, quest, snapshot);
+  }
   return result;
 }

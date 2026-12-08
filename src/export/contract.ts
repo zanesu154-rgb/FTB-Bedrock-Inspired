@@ -29,6 +29,7 @@ export const CONFIG_KILL_SNIPPET = "condition.entityId";
 export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 
 export const STARTER_BOOK_SETTING = "grantStarterBook";
+export const COMPLETION_TOAST_SETTING = "completionToastEnabled";
 export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
 
 export const OVERLAY_MARKER = "|overlay|";
