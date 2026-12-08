@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { canvasViewport, projectBook, visibleCanvasGuide } from "../../src/editor/canvasFit";
+import { DESKTOP_MAX_CANVAS, PHONE_CANVAS, projectBook, visibleCanvasGuide } from "../../src/editor/canvasFit";
+import { validate } from "../../src/schema/validate";
+import { context } from "../helpers";
 import { useEditor } from "../../src/store/editorStore";
 import { loadSampleConfig, sampleLang } from "../../src/schema/sample";
 
@@ -40,40 +42,47 @@ it.each(["desktop", "phone"] as const)("grows the %s page and undoes the move an
   const resized = next.config.campaigns[0].chapters[0].pages[0];
   const margin = (quest.frameSize ?? 34) / 2 + 8;
   expect(resized.height).toBe(Math.ceil(y + margin));
-  expect(resized.width).toBe(kind === "phone" ? page.width : Math.ceil(x + margin));
+  expect(resized.width).toBe(Math.ceil(x + margin));
   expect(next.config.campaigns[0].quests.find(entry => entry.id === quest.id)).toMatchObject({ x, y });
   expect(next.history).toHaveLength(2);
   store.undo();
   expect(useEditor.getState().config).toEqual(config);
 });
 
-function canvasOf(config: ReturnType<typeof loadSampleConfig>) {
-  return canvasViewport(projectBook(config.campaigns, { kind: "desktop" }), "prototype");
-}
-
-it.each([["left", -40, 40], ["right", 400, 40], ["top", 40, -30]] as const)("dragging past the %s edge grows the page and keeps the canvas guide on the game viewport", (side, x, y) => {
+it.each([
+  ["desktop", { kind: "desktop" } as const, "prototype" as const],
+  ["phone", { kind: "phone" } as const, "prototype" as const],
+  ["phone-btb", { kind: "phone" } as const, "btb" as const],
+  ["custom", { kind: "custom", width: 400, height: 220 } as const, "prototype" as const],
+])("dragging past the %s canvas grows the page and leaves the guide fixed", (_name, target, skin) => {
   const config = loadSampleConfig();
+  for (const campaign of config.campaigns) for (const chapter of campaign.chapters) {
+    for (const entry of chapter.pages) Object.assign(entry, { width: 120, height: 80 });
+  }
   const chapter = config.campaigns[0].chapters[0];
   const page = chapter.pages[0];
   const quest = config.campaigns[0].quests.find(entry => entry.id === "ready")!;
-  const beforeCanvas = canvasOf(config);
-  const before = visibleCanvasGuide(page, beforeCanvas);
-  useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: { kind: "desktop" }, campaignId: "trail",
-    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const before = visibleCanvasGuide(target, skin);
+  useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: target, campaignId: "trail",
+    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0, skinId: skin });
   const store = useEditor.getState();
-  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x, y } },
-    delta: { x: x - quest.x, y: y - quest.y }, pointer: { x, y } });
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x: 2000, y: 1500 } },
+    delta: { x: 2000 - quest.x, y: 1500 - quest.y }, pointer: { x: 2000, y: 1500 } });
   store.finishDrag();
   const next = useEditor.getState();
   const resized = next.config.campaigns[0].chapters[0].pages[0];
-  if (side === "top") expect(resized.height).toBeGreaterThan(page.height);
-  else expect(resized.width).toBeGreaterThan(page.width);
-  const afterCanvas = canvasOf(next.config);
-  const after = visibleCanvasGuide(resized, afterCanvas);
-  expect(afterCanvas.width).toBe(beforeCanvas.width);
-  expect(after.width).toBe(before.width);
-  expect(after.width).toBe(afterCanvas.width);
-  expect(after.width).not.toBe(resized.width);
+  expect(resized.width).toBeGreaterThan(before.width);
+  expect(resized.height).toBeGreaterThan(before.height);
+  expect(visibleCanvasGuide(target, skin)).toEqual(before);
+  if (target.kind === "phone" && skin === "prototype") expect(before.width).toBe(358);
+  if (target.kind === "phone" && skin === "btb") expect(before.width).toBe(354);
+  if (target.kind === "desktop") expect(before).toMatchObject({ x: 0, y: 0, width: DESKTOP_MAX_CANVAS.width - 2, height: DESKTOP_MAX_CANVAS.height - 2 });
+  const book = projectBook(next.config.campaigns, target);
+  if (target.kind === "desktop") expect(book.width).toBe(DESKTOP_MAX_CANVAS.width);
+  if (target.kind === "phone") expect(book).toMatchObject(PHONE_CANVAS);
+  if (target.kind === "custom") expect(book).toMatchObject({ width: 400, height: 220 });
+  const issues = validate(next.config, { ...context(), bookTarget: target, skin: { ...context().skin, id: skin } });
+  expect(issues.some(issue => issue.code === "layout.canvas" || issue.code === "layout.phoneWidth")).toBe(true);
 });
 
 it.each(["handle", "drag"] as const)("grows northwest through %s, shifts existing waypoints, then restores the page in one undo", action => {

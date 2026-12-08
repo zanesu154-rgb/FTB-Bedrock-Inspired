@@ -6,7 +6,7 @@ import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
-import { projectBook, canvasViewport, pageInset, canvasOverflows, type BookTarget } from "../editor/canvasFit";
+import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
@@ -415,8 +415,9 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
-        if (book.target.kind !== "desktop") {
+        {
           const bounds = pageContentBounds(onPage, edges, ctx.edgeWidth ?? STROKE);
+          const guide = visibleCanvasGuide(book.target, ctx.skin.id);
           if (bounds) {
             const inset = pageInset(canvas, page);
             const excess = bounds.right + inset.x - canvas.width;
@@ -426,10 +427,18 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
                 loc: { ...ploc, field: "width" },
               });
             }
-            const outside = [["左", -bounds.left - inset.x], ["上", -bounds.top - inset.y]] as const;
-            const labels = outside.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
-            if (labels.length) push({ severity: "warning", code: "layout.target",
-              message: `页面 ${chapter.id}/${page.id} 的内容超出 ${canvas.width}×${canvas.height} 目标画布（${labels.join("、")} GUI 单位）`,
+            if (book.target.kind !== "desktop") {
+              const outside = [["左", -bounds.left - inset.x], ["上", -bounds.top - inset.y]] as const;
+              const labels = outside.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${amount}`);
+              if (labels.length) push({ severity: "warning", code: "layout.target",
+                message: `页面 ${chapter.id}/${page.id} 的内容超出 ${canvas.width}×${canvas.height} 目标画布（${labels.join("、")} GUI 单位）`,
+                loc: ploc,
+              });
+            }
+            const past = [["右", bounds.right - (guide.x + guide.width)], ["下", bounds.bottom - (guide.y + guide.height)]] as const;
+            const pastLabels = past.filter(([, amount]) => amount > 0).map(([side, amount]) => `${side}侧 ${Math.ceil(amount)}`);
+            if (pastLabels.length && book.target.kind !== "phone") push({ severity: "warning", code: "layout.canvas",
+              message: `页面 ${chapter.id}/${page.id} 的内容超出可见画布 ${guide.width}×${guide.height}（${pastLabels.join("、")} GUI 单位）`,
               loc: ploc,
             });
           }

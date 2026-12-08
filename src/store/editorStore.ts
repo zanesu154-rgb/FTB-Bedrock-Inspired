@@ -669,7 +669,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const bottom = bounds.bottom + shift.y;
       const baseWidth = page.width + shift.x;
       const baseHeight = page.height + shift.y;
-      const width = state.bookTarget.kind === "desktop" && right > baseWidth ? Math.ceil(right + 8) : baseWidth;
+      const width = right > baseWidth ? Math.ceil(right + 8) : baseWidth;
       const height = bottom > baseHeight ? Math.ceil(bottom + 8) : baseHeight;
       const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id));
       const translate = (quest: Quest) => ({ ...quest, x: quest.x + shift.x, y: quest.y + shift.y });
