@@ -5,7 +5,7 @@ import { questVisibility, scopeFor } from "../progress/store.js";
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_COOLDOWN_MS = 1500;
-export const TOAST_SOUND = "random.toast";
+export const TOAST_SOUND = "random.orb";
 
 // WUPO protocol constants (verified against WUPOV1.8.81 MS_BP/scripts/core/toast.js).
 export const WUPO_PREFIX = "toast.";

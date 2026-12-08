@@ -13,7 +13,8 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type QuestConfig } from "./quest";
+import { backgroundFileError, BG_MAX_TOTAL } from "../export/background";
+import { isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 
 export type Issue = {
@@ -45,6 +46,7 @@ export type ValidateContext = {
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   iconSequenceCounts?: ReadonlyMap<string, number>;
+  backgrounds?: ReadonlyMap<string, Uint8Array>;
 };
 
 function dupes(ids: string[]): string[] {
@@ -74,6 +76,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       overflows.map(({ width, height, scale, canvas }) =>
         `${width}×${height} / GUI ${scale}（${Math.floor(canvas.width)}×${Math.floor(canvas.height)}）`).join("、"),
   });
+  for (const issue of backgroundIssues(config, ctx.backgrounds)) push(issue);
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -520,6 +523,37 @@ function referencedKeys(config: QuestConfig): string[] {
     }
   }
   return [...new Set(keys)];
+}
+
+function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8Array> | undefined): Issue[] {
+  const issues: Issue[] = [];
+  const counted = new Map<string, number>();
+  const check = (background: BackgroundConfig, loc: Issue["loc"], label: string) => {
+    const bytes = files?.get(background.assetId);
+    if (!bytes) {
+      issues.push({ severity: "error", code: "background.missing", message: `${label}的背景图 ${background.assetId} 缺少素材`, loc });
+      return;
+    }
+    const problem = backgroundFileError(bytes);
+    if (problem) issues.push({ severity: "error", code: "background.invalid", message: `${label}：${problem}`, loc });
+    if (!counted.has(background.assetId)) counted.set(background.assetId, bytes.byteLength);
+  };
+  if (config.background) check(config.background, { field: "background" }, "书本");
+  for (const campaign of config.campaigns) {
+    for (const chapter of campaign.chapters) {
+      if (!chapter.background) continue;
+      check(chapter.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, `章节 ${chapter.id}`);
+    }
+  }
+  const total = [...counted.values()].reduce((sum, size) => sum + size, 0);
+  if (counted.size && total > BG_MAX_TOTAL) {
+    issues.push({
+      severity: "error", code: "background.total",
+      message: `背景图合计不能超过 2 MB，当前为 ${Math.ceil(total / 1024)} KB`,
+      loc: { field: "background" },
+    });
+  }
+  return issues;
 }
 
 export function exportGate(issues: Issue[], confirmOverLimit: boolean): { ok: boolean; reason?: string; ignored: number; overLimit: Issue[] } {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { QUEST_STATES } from "../export/contract";
 import { migrateProject, type StoredProject } from "../schema/migrate";
 import { validate } from "../schema/validate";
-import { isUploadIconId, resolveIconBlobs } from "../skin/uploads";
+import { isPng, isUploadIconId, resolveIconBlobs } from "../skin/uploads";
 import { skinView } from "../skin/vanilla-icons";
 import type { BlobRow, ProjectRow, SessionRow } from "./db";
 
@@ -121,8 +121,14 @@ export async function decodeBackup(text: string) {
 
   const progressModeLocked = full?.progressModeLocked ?? false;
   const lockedModes = full?.lockedModes ?? {};
+  const backgrounds = new Map<string, Uint8Array>();
+  for (const { logicalId, blob } of blobs) {
+    if (!logicalId.startsWith("bg:")) continue;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (isPng(bytes)) backgrounds.set(logicalId.slice("bg:".length), bytes);
+  }
   const errors = validate(document.config, {
-    lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes,
+    lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes, backgrounds,
   }).filter((issue) => issue.severity === "error");
   if (errors.length) throw new Error(errors.map((issue) => issue.message).join("\n"));
 

@@ -3,14 +3,17 @@ import { renderNineSlice, type Size, type TextureMetadata } from "./nineSlice";
 
 export type Texture = { url: string; pixels: Size; metadata?: TextureMetadata };
 
-export function UiTexture({ texture, width, height, tiled = false, color }: {
+export function UiTexture({ texture, width, height, tiled = false, color, crop }: {
   texture: Texture; width: number; height: number; tiled?: boolean; color?: [number, number, number];
+  crop?: { x: number; y: number; width: number; height: number };
 }) {
   const id = useId();
   const [pixelWidth, pixelHeight] = texture.pixels;
   if (width <= 0 || height <= 0) return null;
   const tint = color ? `${id}-tint` : undefined;
-  const slices = texture.metadata ? renderNineSlice(texture.pixels, { ...texture.metadata, tiled: tiled || texture.metadata.tiled }, width, height) : [{
+  const slices = crop ? [{
+    source: crop, destination: { x: 0, y: 0, width, height }, tile: false,
+  }] : texture.metadata ? renderNineSlice(texture.pixels, { ...texture.metadata, tiled: tiled || texture.metadata.tiled }, width, height) : [{
     source: { x: 0, y: 0, width: pixelWidth, height: pixelHeight },
     destination: { x: 0, y: 0, width, height }, tile: tiled,
   }];

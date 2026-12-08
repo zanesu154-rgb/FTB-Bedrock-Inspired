@@ -270,7 +270,7 @@ export type IconSequence = {
    - 在 `hud_title_text/title_frame`、`hud_title_text/title_frame/title`、`hud_title_text/title_frame/title_background`、`hud_title_text/subtitle_frame`、`hud_title_text/subtitle_frame/subtitle`、`hud_title_text/subtitle_frame/subtitle_background` 上追加 `{ binding_name: "#hud_title_text_string", binding_type: "global" }` 与 `#visible = (not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))`，与 `CUSTOMHUD:` 共享约定逐字一致。
 2. **锁存与最多 5 个槽位（`root_panel` `modifications` `insert_front` 挂载 `tzgq_toast_root`）**：
    - `tzgq_toast_latch`（0×0，`property_bag: { "#tzgq_toast_title": "" }`）：`#visible` 仅在标题以 `CUSTOMHUD:tzgq_toast:` 开头且不等于已锁存 `#tzgq_toast_title` 时短暂为真，触发全局 `binding_name_override` + `binding_condition: "visibility_changed"` 将新标题复制到 `#tzgq_toast_title`；其他包的 `/title` 不会改变已锁存内容。
-   - `tzgq_toast_stack` 按导出的同时显示数（1～5，默认 5）生成 `tzgq_toast_slot_0`…，`size: [160, 32]`，`layer: 120`，纵向间距 34。每个槽位自行解析 71 字符（标记字母 + 状态字母 + `q0001` + 64 字符图标），标题行用 `('tzgq.toast.' + #tzgq_id)` 且 `localize: true`。显示条件为 `(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))`，空槽不出现。状态字母选择 0.5 秒动画：`i` 从右侧滑入、`o` 滑出、`u` 从下一格上移、`h` 原位停留。全部结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]`。
+   - `tzgq_toast_stack` 按导出的同时显示数（1～5，默认 5）生成 `tzgq_toast_slot_0`…，`size: [160, 32]`，`layer: 120`，纵向间距 34。每个槽位自行解析 71 字符（标记字母 + 状态字母 + `q0001` + 64 字符图标），标题行用 `('tzgq.toast.' + #tzgq_id)` 且 `localize: true`。显示条件为 `(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))`，空槽不出现。状态字母通过 `offset: "$slot_offset"` 选择 0.5 秒位移动画：默认值是该槽静止坐标，`i` 从右侧滑入、`o` 滑出后停在屏外、`u` 从下一格上移、`h` 保持默认坐标。不使用 `anims` 数组，也不引用 `wait` 动画。三种适配器播放 `random.orb`。全部结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]`。
 
 ### 3.6 谁会收到通知
 - **章节开关**：见 §3.3。关闭的章节不弹窗，其他章节照常。
@@ -338,7 +338,7 @@ export type IconSequence = {
 - 未设置背景（或某章节显式禁用）时，不生成 `textures/tzgq/bg/` 目录及任何背景控件。
 - **填充方式在基岩版 JSON UI 中的实现**：
   - `stretch`（拉伸）：`keep_ratio: false`，`fill: false`，`size: ["100%", "100%"]`。
-  - `cover`（铺满裁切）：`keep_ratio: true`，`fill: true`，`size: ["100%", "100%"]`，父容器 `clips_children: true`（超出部分自动裁切）。
+  - `cover`（铺满裁切）：按图片与视口宽高比计算居中 `uv` / `uv_size`，`size: ["100%", "100%"]`，父容器 `clips_children: true`（超出部分裁掉）。
   - `tile`（平铺）：`tiled: true`（基岩版 JSON UI `image` 原生属性，**待实机确认**在缩放画布下的瓦片尺寸；若 `tiled: true` 缩放行为异常，可在导出期按画布尺寸预平铺或降级提示）。
 
 ### 4.4 JSON UI 结构与层级

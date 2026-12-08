@@ -7,6 +7,8 @@ import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
+import { effectiveBackground } from "../export/background";
+import { pngSize } from "./nineSlice";
 import { canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
@@ -52,6 +54,8 @@ export function GraphCanvas() {
   const skinId = useEditor((state) => state.skinId);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const iconUrls = useEditor((state) => state.iconUrls);
+  const backgroundFiles = useEditor(state => state.backgroundFiles);
+  const backgroundUrls = useEditor(state => state.backgroundUrls);
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
@@ -234,6 +238,16 @@ export function GraphCanvas() {
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
 
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
+  const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
+  const scrollBackground = useMemo(() => {
+    if (!chapter) return undefined;
+    const chosen = effectiveBackground(config.background, chapter);
+    if (!chosen || chosen.scroll !== "scroll") return undefined;
+    const bytes = backgroundFiles[chosen.assetId];
+    const url = backgroundUrls[chosen.assetId];
+    if (!bytes || !url) return undefined;
+    try { return { ...chosen, url, pixels: pngSize(bytes) }; } catch { return undefined; }
+  }, [chapter, config.background, backgroundFiles, backgroundUrls]);
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
@@ -505,6 +519,7 @@ export function GraphCanvas() {
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
+          {scrollBackground && <ScrollBackground background={scrollBackground} url={scrollBackground.url} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} />}
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
@@ -720,6 +735,24 @@ function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from
   if (!matrix || !rect.width || !rect.height) return;
   const projected = point.matrixTransform(matrix);
   node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
+}
+
+function ScrollBackground({ background, url, x, y, width, height }: {
+  background: { fit: "stretch" | "cover" | "tile"; opacity: number; pixels: readonly [number, number] };
+  url: string; x: number; y: number; width: number; height: number;
+}) {
+  const id = useId();
+  if (background.fit === "tile") {
+    const [tileWidth, tileHeight] = background.pixels;
+    return <g pointerEvents="none" opacity={background.opacity}>
+      <defs><pattern id={id} patternUnits="userSpaceOnUse" width={tileWidth} height={tileHeight}>
+        <image href={url} width={tileWidth} height={tileHeight} />
+      </pattern></defs>
+      <rect x={x} y={y} width={width} height={height} fill={`url(#${id})`} />
+    </g>;
+  }
+  return <image href={url} x={x} y={y} width={width} height={height} opacity={background.opacity} pointerEvents="none"
+    preserveAspectRatio={background.fit === "cover" ? "xMidYMid slice" : "none"} />;
 }
 
 function EdgeArtwork({ width, height, origin, points, state, stroke, color, hoverKind }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeTextureState; stroke: EdgeWidth; color?: [number, number, number]; hoverKind?: "incoming" | "outgoing" }) {

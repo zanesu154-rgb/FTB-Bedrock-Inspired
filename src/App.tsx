@@ -14,6 +14,7 @@ import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { BookBackgroundCard, ChapterBackgroundCard } from "./editor/forms/BackgroundCard";
 import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
@@ -682,6 +683,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       </select>
       <Caption text="跟随书本时使用导出设置中的完成通知开关。" />
     </label>
+    <ChapterBackgroundCard key={chapter.id} chapterId={chapter.id} value={chapter.background} />
     <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>
@@ -956,6 +958,7 @@ function SkinPanel() {
         </select>
       </label>
       <p className="text-xs text-[var(--muted)]">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
+      <BookBackgroundCard />
       <div className="flex flex-wrap gap-2">
         <label className="ghost">{uiText("导入 zip")}
           <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
@@ -1008,7 +1011,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     return () => { canceled = true; };
   }, [release]);
   const skin = skinView(state.skinId, Object.keys(state.iconUrls));
-  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes });
+  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -1212,8 +1215,9 @@ function useIssues(): Issue[] {
   const itemNames = useEditor(state => state.itemNames);
   const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
-  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes }),
-    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes]);
+  const backgroundFiles = useEditor(state => state.backgroundFiles);
+  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
+    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles]);
 }
 
 function iconPackSummary(count: number, bytes: number) {
@@ -1257,6 +1261,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       loadFrame: fetchAsset,
       confirmOverLimit,
       grantStarterBook,
+      backgrounds: new Map(Object.entries(state.backgroundFiles)),
       toastStyle,
       toastMaxVisible,
       progressModeLocked: state.progressModeLocked,

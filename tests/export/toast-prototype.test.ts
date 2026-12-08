@@ -111,28 +111,32 @@ describe("HUD completion toast adapter (§3)", () => {
           expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))" }),
         ]),
       );
-      // Per-slot animation chosen via variables/requires on the fixed-position state letter in $title_text.
-      expect(slot["$slot_anim|default"]).toBe("@hud.tzgq_anim_hold");
-      expect(slot.anims).toEqual(["$slot_anim"]);
+      // Rest position is the offset default. i/o/u swap in an offset animation. A wait anim cannot be referenced.
+      const y = 4 + 34 * idx;
+      expect(slot["$slot_offset|default"]).toEqual([-4, y]);
+      expect(slot.offset).toBe("$slot_offset");
+      expect(slot.anims).toBeUndefined();
+      expect(hud.tzgq_anim_hold).toBeUndefined();
+    expect(new TextDecoder().decode(files.get("Quests_BP/scripts/ui/toast.js"))).toContain('export const TOAST_SOUND = "random.orb"');
       const pos = 24 + 71 * idx + 1;
       const letter = `(('%.${pos + 1}s' * $title_text) - ('%.${pos}s' * $title_text))`;
       for (const [ch, name] of [["i", "in"], ["o", "out"], ["u", "up"]] as const) {
         expect(slot.variables).toContainEqual({
           requires: `((('%.24s' * $title_text) = 'CUSTOMHUD:tzgq_toast:[s]') and (${letter} = '${ch}'))`,
-          "$slot_anim": `@hud.tzgq_anim_${name}_${idx}`,
+          "$slot_offset": `@hud.tzgq_anim_${name}_${idx}`,
         });
       }
-      const y = 4 + 34 * idx;
       expect(hud[`tzgq_anim_in_${idx}`]).toMatchObject({ anim_type: "offset", duration: 0.5, from: [160, y], to: [-4, y] });
       expect(hud[`tzgq_anim_out_${idx}`]).toMatchObject({ duration: 0.5, from: [-4, y], to: [160, y], next: `@hud.tzgq_anim_off_${idx}` });
+      expect(hud[`tzgq_anim_off_${idx}`]).toMatchObject({ anim_type: "offset", from: [160, y], to: [160, y] });
       expect(hud[`tzgq_anim_up_${idx}`]).toMatchObject({ duration: 0.5, from: [-4, y + 34], to: [-4, y] });
     }
     // Debug lines live inside the stack and are absent from formal exports.
     expect(JSON.stringify(hud.tzgq_toast_stack.controls)).not.toContain("tzgq_debug");
     expect(JSON.stringify(buildHudScreenUi(true).tzgq_toast_stack.controls)).toContain("tzgq_debug_stateful_line");
-    expect(hud.tzgq_toast_slot_0).toMatchObject({ type: "image", texture: "textures/ui/greyBorder", nineslice_size: 4, size: [160, 32], offset: [-4, 4] });
-    expect(hud.tzgq_toast_slot_1.offset).toEqual([-4, 38]);
-    expect(hud.tzgq_toast_slot_4.offset).toEqual([-4, 140]);
+    expect(hud.tzgq_toast_slot_0).toMatchObject({ type: "image", texture: "textures/ui/greyBorder", nineslice_size: 4, size: [160, 32], offset: "$slot_offset" });
+    expect(hud.tzgq_toast_slot_1["$slot_offset|default"]).toEqual([-4, 38]);
+    expect(hud.tzgq_toast_slot_4["$slot_offset|default"]).toEqual([-4, 140]);
     expect(hud.tzgq_toast_slot_5).toBeUndefined();
     // Debug panel is excluded from formal exports by default, and included when toastDebugOverlay is true.
     expect(hud.tzgq_debug_panel).toBeUndefined();
@@ -175,7 +179,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(forcedSettings).toContain("export const toastMaxVisible = 5;");
     const hudClamped = JSON.parse(new TextDecoder().decode(forcedClamped.files.get("Quests_RP/ui/hud_screen.json")!));
     expect(hudClamped.tzgq_toast_stack.controls.length).toBe(5);
-    expect(hudClamped.tzgq_toast_slot_4.offset).toEqual([-4, 4 + 4 * 34]);
+    expect(hudClamped.tzgq_toast_slot_4["$slot_offset|default"]).toEqual([-4, 4 + 4 * 34]);
     expect(hudClamped.tzgq_toast_slot_5).toBeUndefined();
     for (const count of [1, 2, 3, 4, 5]) {
       const ui = buildHudScreenUi(false, count) as Record<string, unknown>;

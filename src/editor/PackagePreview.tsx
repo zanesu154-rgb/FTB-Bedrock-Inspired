@@ -9,6 +9,7 @@ import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
+import { effectiveBackground, toPageBackground } from "../export/background";
 import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
@@ -62,7 +63,7 @@ editTextures.set("textures/tzgq/question_icon", { url: publicUrl("template/Quest
 const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads">;
+  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles">;
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -77,8 +78,8 @@ let lastPreview: PreviewEntry | undefined;
 function findPreview(inputs: PreviewInputs) {
   const cached = lastPreview?.inputs;
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
-      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth && cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
-      cached.readUploads === inputs.readUploads) return lastPreview;
+      cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth &&       cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
+      cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles) return lastPreview;
 }
 
 function cachedPreview(inputs: PreviewInputs): PreviewEntry {
@@ -105,13 +106,14 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   return entry;
 }
 
-async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles }: PreviewInputs, urls: string[]): Promise<Artifact> {
   await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   const result = await buildPackFiles({
     config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
+    backgrounds: new Map(Object.entries(backgroundFiles)),
   }, true);
   const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
@@ -202,7 +204,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     setDetailReturn(null);
     setChoicePreview(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
-  const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId } = state;
+  const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId, backgroundFiles, backgroundUrls } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
 
   const comparison = useComparison(projectId);
@@ -220,7 +222,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   useEffect(() => {
     if (!loadPack) return;
-    const entry = cachedPreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads });
+    const entry = cachedPreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -229,7 +231,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, loadPack]);
+  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles, loadPack]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
@@ -277,10 +279,22 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       liveTextures.set(key, { url, pixels: [64, 64] });
       return key;
     };
+    const chosen = effectiveBackground(config.background, chapter);
+    const chosenBytes = chosen ? backgroundFiles[chosen.assetId] : undefined;
+    let liveBackground: ReturnType<typeof toPageBackground> | undefined;
+    if (chosen && chosenBytes) {
+      try {
+        liveBackground = toPageBackground(chosen, pngSize(chosenBytes));
+        const url = backgroundUrls[chosen.assetId];
+        if (url) liveTextures.set(liveBackground.texture, { url, pixels: liveBackground.pixels });
+      } catch {
+        liveBackground = undefined;
+      }
+    }
     const control = liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
-        { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId) },
+        { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined, liveBackground) },
       ],
     } : artifact?.controls[`tzgq_page_${page.layoutId}`];
     const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
@@ -831,12 +845,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       height: name === "description" ? "auto" : style.height,
-      pointerEvents: canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
+      pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
       scrollbarWidth: scrollPort ? "none" : descScroll ? "thin" : undefined,
       overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
-    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} /> :
+    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{
       whiteSpace: wraps ? "pre-wrap" : "nowrap",

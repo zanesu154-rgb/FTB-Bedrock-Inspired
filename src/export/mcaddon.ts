@@ -25,7 +25,9 @@ import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, STROKE, type EdgeWidth } from "./raster";
+import { effectiveBackground, toPageBackground } from "./background";
 import { selfCheck } from "./selfCheck";
+import { pngSize } from "../editor/nineSlice";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -61,6 +63,7 @@ export type PackInput = {
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
+  backgrounds?: ReadonlyMap<string, Uint8Array>;
 };
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
@@ -92,6 +95,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
     iconSequenceCounts,
+    backgrounds: input.backgrounds,
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
   const gate = exportGate(issues, input.confirmOverLimit === true);
@@ -224,6 +228,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
+  }
+  const backgroundBytes = input.backgrounds ?? new Map<string, Uint8Array>();
+  for (const page of built.pages) {
+    const campaign = input.config.campaigns.find(entry => entry.id === page.campaignId);
+    const chapter = campaign?.chapters.find(entry => entry.id === page.chapterId);
+    const chosen = chapter ? effectiveBackground(input.config.background, chapter) : undefined;
+    const bytes = chosen ? backgroundBytes.get(chosen.assetId) : undefined;
+    if (!chosen || !bytes) continue;
+    page.background = toPageBackground(chosen, pngSize(bytes));
+    put(`Quests_RP/textures/tzgq/bg/${chosen.assetId}.png`, bytes);
   }
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined);
   const uiSource = `${JSON.stringify(chestUi)}\n`;

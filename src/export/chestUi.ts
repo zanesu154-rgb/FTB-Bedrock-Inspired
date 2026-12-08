@@ -1,3 +1,4 @@
+import { coverCrop, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
@@ -268,8 +269,19 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
   return x >= 0 && y >= 0 && x + width <= canvas.width && y + height <= canvas.height;
 }
 
+function backgroundControl(background: PageBackground, view: { width: number; height: number }): UiControl {
+  const control: UiControl = {
+    type: "image", texture: background.texture, layer: 0, size: ["100%", "100%"],
+    offset: [0, 0], anchor_from: "top_left", anchor_to: "top_left", alpha: background.opacity,
+  };
+  if (background.fit === "tile") return { ...control, tiled: true };
+  if (background.fit === "stretch") return { ...control, keep_ratio: false };
+  const crop = coverCrop(background.pixels, [view.width, view.height]);
+  return { ...control, keep_ratio: false, uv: crop.uv, uv_size: crop.uv_size };
+}
+
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, background = page.background): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -310,6 +322,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     ...box([inset.x, inset.y], [page.width, page.height], 1),
     type: "collection_panel", collection_name: COLLECTION, clips_children: true,
     controls: [
+      ...(background?.scroll === "scroll" ? [{ custom_bg: backgroundControl(background, { width: page.width, height: page.height }) }] : []),
       ...page.edges.map((edge, index) => {
         if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
         const { x, y, width, height } = edge.rect;
@@ -350,6 +363,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
+          ...(background && background.scroll !== "scroll" ? [{ custom_bg: backgroundControl(background, canvas) }] : []),
           scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },

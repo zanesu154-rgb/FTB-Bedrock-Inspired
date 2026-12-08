@@ -24,8 +24,9 @@ import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
+import { backgroundFileError, backgroundTotalBytes, BG_MAX_TOTAL, usedBackgroundIds } from "../export/background";
 import { decodeBackup, encodeBackup } from "./backup";
-import { resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
+import { isPng, resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
 import { shouldShowImportGuide } from "./guide";
 import {
@@ -112,6 +113,8 @@ type EditorState = {
   publicAssets: boolean;
   blobCount: number;
   iconUrls: Record<string, string>;
+  backgroundFiles: Record<string, Uint8Array>;
+  backgroundUrls: Record<string, string>;
   itemNames: ItemNames;
   importedResources: ImportedResources;
   importMainPack: (files: File[]) => Promise<number>;
@@ -150,7 +153,9 @@ type EditorState = {
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string) => void;
-  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast">>) => void;
+  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "background">>) => void;
+  setBookBackground: (background: QuestConfig["background"]) => void;
+  saveBackground: (assetId: string, bytes: Uint8Array) => Promise<string | null>;
   setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
   unlockModes: () => void;
@@ -438,6 +443,8 @@ export const useEditor = create<EditorState>((set, get) => {
     publicAssets: false,
     blobCount: 0,
     iconUrls: {},
+    backgroundFiles: {},
+    backgroundUrls: {},
     itemNames: {},
     importedResources: {},
     async boot() {
@@ -464,6 +471,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const session = await db.sessions.get(id);
       const importedResources = await readStoredResources((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
+      const backgrounds = await readBackgroundState(id);
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const itemNames = { ...legacyNames, ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
@@ -518,6 +526,7 @@ export const useEditor = create<EditorState>((set, get) => {
         historyIndex: session?.history?.length ? session.historyIndex : 0,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
+        ...replaceBackgrounds(get().backgroundUrls, backgrounds),
         uploadedIconIds,
         itemNames,
         importedResources,
@@ -1001,9 +1010,40 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     updateChapter(id, patch) {
       const { config, campaignId, lang } = get();
-      commit({ ...config, campaigns: config.campaigns.map(campaign => campaign.id !== campaignId ? campaign : {
+      const next = { ...config, campaigns: config.campaigns.map(campaign => campaign.id !== campaignId ? campaign : {
         ...campaign, chapters: campaign.chapters.map(chapter => chapter.id === id ? { ...chapter, ...patch } : chapter),
-      }) }, lang);
+      }) };
+      commit(next, lang);
+      const dropped = patch.background === undefined || patch.background === null;
+      if (dropped) void dropUnusedBackgrounds(next);
+    },
+    setBookBackground(background) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (background) next.background = background;
+      else delete next.background;
+      commit(next, lang);
+      if (!background) void dropUnusedBackgrounds(next);
+    },
+    async saveBackground(assetId, bytes) {
+      const problem = backgroundFileError(bytes);
+      if (problem) return problem;
+      const { projectId, config, backgroundFiles } = get();
+      if (!projectId) return "没有打开的项目";
+      const total = backgroundTotalBytes(config, backgroundFiles, assetId, bytes);
+      if (total > BG_MAX_TOTAL) return `背景图合计不能超过 2 MB，当前为 ${Math.ceil(total / 1024)} KB`;
+      await db.blobs.put({
+        id: `${projectId}:bg:${assetId}`, projectId, logicalId: `bg:${assetId}`,
+        blob: new Blob([bytes], { type: "image/png" }),
+      });
+      const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+      const previous = get().backgroundUrls[assetId];
+      if (previous) URL.revokeObjectURL(previous);
+      set({
+        backgroundFiles: { ...get().backgroundFiles, [assetId]: bytes },
+        backgroundUrls: { ...get().backgroundUrls, [assetId]: url },
+      });
+      return null;
     },
     setChapterIcon(chapterId, icon) {
       const state = get();
@@ -1242,6 +1282,43 @@ async function readIconUrls(projectId: string, overrides: SkinOverrides, importe
 function replaceIconUrls(previous: Record<string, string>, next: Record<string, string>) {
   for (const url of Object.values(previous)) URL.revokeObjectURL(url);
   return next;
+}
+
+async function readBackgroundState(projectId: string) {
+  const files: Record<string, Uint8Array> = {};
+  const urls: Record<string, string> = {};
+  for (const row of await readBlobs(projectId)) {
+    if (!row.logicalId.startsWith("bg:")) continue;
+    const bytes = new Uint8Array(await row.blob.arrayBuffer());
+    if (!isPng(bytes)) continue;
+    const id = row.logicalId.slice("bg:".length);
+    files[id] = bytes;
+    urls[id] = URL.createObjectURL(row.blob);
+  }
+  return { backgroundFiles: files, backgroundUrls: urls };
+}
+
+function replaceBackgrounds(previous: Record<string, string>, next: { backgroundFiles: Record<string, Uint8Array>; backgroundUrls: Record<string, string> }) {
+  for (const url of Object.values(previous)) URL.revokeObjectURL(url);
+  return next;
+}
+
+async function dropUnusedBackgrounds(config: QuestConfig) {
+  const { projectId, backgroundFiles, backgroundUrls } = useEditor.getState();
+  if (!projectId) return;
+  const used = new Set(usedBackgroundIds(config));
+  const files = { ...backgroundFiles };
+  const urls = { ...backgroundUrls };
+  let changed = false;
+  for (const id of Object.keys(files)) {
+    if (used.has(id)) continue;
+    await db.blobs.delete(`${projectId}:bg:${id}`);
+    if (urls[id]) URL.revokeObjectURL(urls[id]);
+    delete files[id];
+    delete urls[id];
+    changed = true;
+  }
+  if (changed) useEditor.setState({ backgroundFiles: files, backgroundUrls: urls });
 }
 
 async function openEditor() {

@@ -5,6 +5,7 @@ import { normalizeShape, questShape, type Chapter, type Page, type Quest, type Q
 import { DETAIL_SLOTS } from "./detailUi";
 import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 
+import type { PageBackground } from "./background";
 import { createBookModals, type BookModal } from "./bookModals";
 
 export type Action = { kind: string; id?: string };
@@ -35,6 +36,7 @@ export type BuiltPage = {
   edges: { from: string; to: string; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
+  background?: PageBackground;
 };
 
 export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {

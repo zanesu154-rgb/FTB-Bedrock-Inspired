@@ -1,5 +1,16 @@
 import { expect, it } from "vitest";
-import { addSidebarLanguage, sidebarKey, sidebarLabel } from "../../src/export/sidebarText";
+import { addSidebarLanguage, sidebarKey, sidebarLabel, sidebarLines } from "../../src/export/sidebarText";
+
+it("keeps Chinese on every wrapped line of a mixed title, and still wraps a pure English title", () => {
+  const mixed = sidebarLabel("10 关闭通知的章节", "chapter");
+  expect(mixed.join("").replace("…", "")).toContain("关闭");
+  for (const line of mixed) if (line && line !== "\u00a0") expect(line).toMatch(/[\u3400-\u9fff]/);
+  const numbered = sidebarLines("12 abc 中文标题还要再长一些才会换行", 20);
+  for (const line of numbered) if (line) expect(line).toMatch(/[\u3400-\u9fff]/);
+  const english = sidebarLines("12 abc", 16);
+  expect(english.join(" ").replace(/\s+/g, " ").trim()).toContain("12");
+  expect(english.every(line => !line || !/[\u3400-\u9fff]/.test(line))).toBe(true);
+});
 
 it("preserves an ordinary Chinese chapter name across two rows and adds ellipsis to longer names", () => {
   const name = "第肆章：踏破凌霄";
