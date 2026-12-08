@@ -839,7 +839,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{
-      whiteSpace: wraps ? "normal" : "nowrap",
+      whiteSpace: wraps ? "pre-wrap" : "nowrap",
       overflowWrap: wraps ? "anywhere" : undefined,
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,

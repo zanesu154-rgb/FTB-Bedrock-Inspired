@@ -10,12 +10,21 @@ export function samePlaceholders(left: string, right: string): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
+function encodeLangValue(value: string): string {
+  return value.replace(/\r\n|\r|\n/g, "\\n");
+}
+
+function decodeLangValue(value: string): string {
+  return value.replace(/\\n/g, "\n");
+}
+
 export function parseLang(text: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const line of text.split("\n")) {
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.replace(/\r$/, "");
     if (!line || line.startsWith("#") || !line.includes("=")) continue;
     const index = line.indexOf("=");
-    out[line.slice(0, index)] = line.slice(index + 1);
+    out[line.slice(0, index)] = decodeLangValue(line.slice(index + 1));
   }
   return out;
 }
@@ -24,15 +33,16 @@ export function parseLang(text: string): Record<string, string> {
 export function renderLang(templateText: string, overlay: Record<string, string>): string {
   const template = parseLang(templateText);
   const uiKeys: string[] = [];
-  for (const line of templateText.split("\n")) {
+  for (const rawLine of templateText.split(/\r?\n/)) {
+    const line = rawLine.replace(/\r$/, "");
     if (!line.includes("=")) continue;
     const key = line.slice(0, line.indexOf("="));
     if (key.startsWith("tzgq.ui.") && !uiKeys.includes(key)) uiKeys.push(key);
   }
-  const lines = uiKeys.map((key) => `${key}=${overlay[key] ?? template[key] ?? ""}`);
+  const lines = uiKeys.map((key) => `${key}=${encodeLangValue(overlay[key] ?? template[key] ?? "")}`);
   const rest = Object.keys({ ...template, ...overlay })
     .filter((key) => !key.startsWith("tzgq.ui."))
     .sort((a, b) => a.localeCompare(b));
-  for (const key of rest) lines.push(`${key}=${overlay[key] ?? template[key]}`);
+  for (const key of rest) lines.push(`${key}=${encodeLangValue(overlay[key] ?? template[key])}`);
   return `${lines.join("\n")}\n`;
 }

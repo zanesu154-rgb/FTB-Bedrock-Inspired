@@ -415,11 +415,11 @@ function pollDetail(view) {
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest, snapshot);
     else if (execute?.kind === "choice_pick") {
       const result = claimChoice(player, campaign, scope, detail.quest, execute.entry, execute.optionIndex, snapshot);
-      if (result) player.sendMessage(ui(result));
+      if (result && result !== "success") player.sendMessage(ui(result));
     } else if (execute) {
       const result = execute.kind === "claim" ? claim(player, campaign, scope, detail.quest, execute.entry, snapshot) :
         submit(player, campaign, scope, detail.quest, execute.entry, snapshot);
-      if (result) player.sendMessage(ui(result));
+      if (result && result !== "success") player.sendMessage(ui(result));
       if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true, undefined, snapshot);
     }
   } else if (!dirty && !graphChanged && !progressChanged && !cooldownRefresh) return;
@@ -519,7 +519,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
         continue;
       }
       const result = claim(player, campaign, scope, quest, reward, snapshot);
-      if (result) player.sendMessage(ui(result));
+      if (result && result !== "success") player.sendMessage(ui(result));
     }
   }
   if (hasUnclaimedChoice) player.sendMessage(ui("choice_pending"));

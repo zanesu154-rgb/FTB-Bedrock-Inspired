@@ -121,6 +121,7 @@ function createChoiceHarness(questSpec: {
     const spawned: Array<{ item: MockItemStack; pos: { x: number; y: number; z: number } }> = [];
     const commands: string[] = [];
     const messages: unknown[] = [];
+    const tags = new Set<string>();
     return {
       id,
       isValid: true,
@@ -128,14 +129,18 @@ function createChoiceHarness(questSpec: {
       location: { x: 0, y: 64, z: 0 },
       dimension: {
         spawnItem: vi.fn((item: MockItemStack, pos: { x: number; y: number; z: number }) => { spawned.push({ item, pos }); }),
+        runCommand: vi.fn((cmd: string) => { commands.push(cmd); }),
       },
       slots,
       spawned,
       commands,
       messages,
+      tags,
       getComponent: (cid: string) => cid === "minecraft:inventory" ? { container } : undefined,
       addExperience: vi.fn(),
       addLevels: vi.fn(),
+      addTag: vi.fn((tag: string) => { tags.add(tag); return true; }),
+      removeTag: vi.fn((tag: string) => tags.delete(tag)),
       runCommand: vi.fn((cmd: string) => { commands.push(cmd); }),
       sendMessage: vi.fn((msg: unknown) => { messages.push(msg); }),
       getDynamicProperty: vi.fn((k: string) => props.get(k)),
@@ -443,15 +448,21 @@ describe("choice rewards runtime", () => {
     expect(h.rewardsMod.claimChoice(h.p1, h.campaign, h.scope, h.quest, h.quest.rewards[0], 1, h.snapshot)).toBe("pending");
     expect(h.p1.runCommand).not.toHaveBeenCalled();
 
-    // Command option writes claimed BEFORE executing command.
+    // Command option writes claimed BEFORE executing via dimension.runCommand, and cleans up temp tag.
     let stateDuringCmd: string | undefined;
-    h.p1.runCommand.mockImplementationOnce((cmd: string) => {
+    let tagCountDuringCmd = 0;
+    h.p1.dimension.runCommand.mockImplementationOnce((cmd: string) => {
       stateDuringCmd = h.record().rewards.r_cmd?.state;
+      tagCountDuringCmd = h.p1.tags.size;
       h.p1.commands.push(cmd);
     });
     expect(h.rewardsMod.claimChoice(h.p1, h.campaign, h.scope, h.quest, h.quest.rewards[1], 0, h.snapshot)).toBe("success");
     expect(stateDuringCmd).toBe("claimed");
-    expect(h.p1.commands).toEqual(["effect @s speed 30 1"]);
+    expect(tagCountDuringCmd).toBe(1);
+    expect(h.p1.tags.size).toBe(0);
+    expect(h.p1.runCommand).not.toHaveBeenCalled();
+    expect(h.p1.commands).toHaveLength(1);
+    expect(h.p1.commands[0]).toMatch(/^execute as @a\[tag=tzgq_cmd_[a-z0-9]+\] at @s run effect @s speed 30 1$/);
 
     // Repeatable quest with single choice reward can re-choose in next cycle.
     const h2 = createChoiceHarness({
@@ -496,7 +507,7 @@ describe("choice rewards runtime", () => {
     expect(h.record().rewards.r_choice).toBeUndefined();
     expect(h.store.stateFor(h.scope, h.campaign, h.quest, undefined, h.snapshot)).toBe("claimable");
 
-    // 2. claimChapter skips choice rewards and sends choice_pending once.
+    // 2. claimChapter skips choice rewards and sends choice_pending once (without 'success' spam).
     const modalStart = 90;
     const rewardXp = { id: "r_xp", type: "xp", amount: 5, unit: "points" };
     const rewardChoice = { id: "r_choice", type: "choice", options: [{ type: "xp", amount: 1, unit: "points" }, { type: "xp", amount: 2, unit: "points" }] };
@@ -527,7 +538,7 @@ describe("choice rewards runtime", () => {
     runtime.pollModal(view);
     expect(claimSpy).toHaveBeenCalledTimes(1);
     expect(claimSpy).toHaveBeenCalledWith(player, view.campaign, scope, q, rewardXp, expect.any(Object));
-    expect(sendMessage).toHaveBeenCalledWith("success");
+    expect(sendMessage).not.toHaveBeenCalledWith("success");
     expect(sendMessage).toHaveBeenCalledWith("choice_pending");
   });
 });

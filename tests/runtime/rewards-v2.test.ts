@@ -206,17 +206,22 @@ function createRewardRuntimeHarness(questSpec: {
   const spawned: Array<{ item: MockItemStack; pos: { x: number; y: number; z: number } }> = [];
   const commands: string[] = [];
   const messages: unknown[] = [];
+  const tags = new Set<string>();
   const player = {
     id: "p1",
     isValid: true,
     typeId: "minecraft:player",
-    location: { x: 10, y: 64, z: -5 },
+    location: { x: 10.25, y: 64.5, z: -5.75 },
     dimension: {
       spawnItem: vi.fn((item: MockItemStack, pos: { x: number; y: number; z: number }) => { spawned.push({ item, pos }); }),
+      runCommand: vi.fn((cmd: string) => { commands.push(cmd); }),
     },
+    tags,
     getComponent: (id: string) => id === "minecraft:inventory" ? { container } : undefined,
     addExperience: vi.fn(),
     addLevels: vi.fn(),
+    addTag: vi.fn((tag: string) => { tags.add(tag); return true; }),
+    removeTag: vi.fn((tag: string) => tags.delete(tag)),
     runCommand: vi.fn((cmd: string) => { commands.push(cmd); }),
     sendMessage: vi.fn((msg: unknown) => { messages.push(msg); }),
     getDynamicProperty: vi.fn((k: string) => playerProps.get(k)),
@@ -285,7 +290,7 @@ describe("rewards-v2 runtime", () => {
     expect(h.spawned).toHaveLength(2);
     expect(h.spawned[0].item.amount).toBe(64);
     expect(h.spawned[1].item.amount).toBe(64);
-    expect(h.spawned[0].pos).toEqual({ x: 10, y: 64.5, z: -5 });
+    expect(h.spawned[0].pos).toEqual({ x: 10.25, y: 65, z: -5.75 });
     expect(h.messages).toContainEqual({ translate: "tzgq.ui.overflow_dropped", with: ["128"] });
     expect(h.record().rewards.r1.state).toBe("claimed");
   });
@@ -353,8 +358,10 @@ describe("rewards-v2 runtime", () => {
     });
 
     let stateDuringCommand: string | undefined;
-    h.player.runCommand.mockImplementationOnce((cmd: string) => {
+    let tagCountDuringCommand = 0;
+    h.player.dimension.runCommand.mockImplementationOnce((cmd: string) => {
       stateDuringCommand = h.record().rewards.r_cmd?.state;
+      tagCountDuringCommand = h.player.tags.size;
       h.commands.push(cmd);
       throw new Error("simulated command failure");
     });
@@ -364,15 +371,21 @@ describe("rewards-v2 runtime", () => {
     warn.mockRestore();
     expect(res1).toBe("success");
     expect(stateDuringCommand).toBe("claimed");
+    expect(tagCountDuringCommand).toBe(1);
+    // Temporary tag must be removed in finally even when command throws.
+    expect(h.player.tags.size).toBe(0);
+    expect(h.player.runCommand).not.toHaveBeenCalled();
     expect(h.record().rewards.r_cmd.state).toBe("claimed");
     // Re-claiming does not re-run command.
     expect(h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[0], h.snapshot)).toBe("claimed");
-    expect(h.commands).toEqual(["effect @s speed 30 1"]);
+    expect(h.commands).toHaveLength(1);
+    expect(h.commands[0]).toMatch(/^execute as @a\[tag=tzgq_cmd_[a-z0-9]+\] at @s run effect @s speed 30 1$/);
 
-    // loot_table uses loot spawn ~ ~ ~ loot "<table>" (NOT /loot give).
+    // loot_table uses dimension.runCommand with decimal player coordinates (NOT player.runCommand).
     const res2 = h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, h.quest.rewards[1], h.snapshot);
     expect(res2).toBe("success");
-    expect(h.commands[1]).toBe('loot spawn ~ ~ ~ loot "chests/simple_dungeon"');
+    expect(h.player.runCommand).not.toHaveBeenCalled();
+    expect(h.commands[1]).toBe('loot spawn 10.25 64.5 -5.75 loot "chests/simple_dungeon"');
     expect(h.record().rewards.r_loot.state).toBe("claimed");
   });
 
@@ -424,10 +437,11 @@ describe("rewards-v2 runtime", () => {
 
     const count = h.rewardsMod.autoClaim(h.player, h.campaign, h.scope, h.quest, h.snapshot);
     expect(count).toBe(4);
-    expect(h.commands).toEqual([
-      "effect @s speed 30 1",
-      'loot spawn ~ ~ ~ loot "chests/simple_dungeon"',
-    ]);
+    expect(h.player.runCommand).not.toHaveBeenCalled();
+    expect(h.player.tags.size).toBe(0);
+    expect(h.commands).toHaveLength(2);
+    expect(h.commands[0]).toMatch(/^execute as @a\[tag=tzgq_cmd_[a-z0-9]+\] at @s run effect @s speed 30 1$/);
+    expect(h.commands[1]).toBe('loot spawn 10.25 64.5 -5.75 loot "chests/simple_dungeon"');
     expect(h.player.addExperience).toHaveBeenCalledWith(5);
     expect(h.spawned).toHaveLength(2);
   });
