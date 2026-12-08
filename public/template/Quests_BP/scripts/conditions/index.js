@@ -8,7 +8,20 @@ export function inventory(player) {
   return container;
 }
 
+export function countInventory(player) {
+  const counts = new Map();
+  const container = inventory(player);
+  for (let slot = 0; slot < container.size; slot++) {
+    const item = container.getItem(slot);
+    if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+  }
+  return counts;
+}
+
 export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
+  const collectOnly = dimensionsOnly === "collect";
+  const dimsOnly = dimensionsOnly === true || dimensionsOnly === "dimensions";
+  if (collectOnly && campaign.hasCollect === false) return;
   let counts;
   let biome;
   let queriedBiome = false;
@@ -22,8 +35,8 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       for (const condition of quest.conditions) {
         if (conditionState(record, condition.id).done) continue;
         let matches = false;
-        if (condition.type === "reach_dimension") matches = player.dimension.id === condition.dimensionId;
-        if (!dimensionsOnly && condition.type === "reach_biome" &&
+        if (!collectOnly && condition.type === "reach_dimension") matches = player.dimension.id === condition.dimensionId;
+        if (!collectOnly && !dimsOnly && condition.type === "reach_biome" &&
           (!condition.dimensionId || player.dimension.id === condition.dimensionId)) {
           if (!queriedBiome) {
             queriedBiome = true;
@@ -35,15 +48,8 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
           }
           matches = biome === condition.biomeId;
         }
-        if (!dimensionsOnly && condition.type === "collect" && !condition.consume) {
-          if (!counts) {
-            counts = new Map();
-            const container = inventory(player);
-            for (let slot = 0; slot < container.size; slot++) {
-              const item = container.getItem(slot);
-              if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
-            }
-          }
+        if (!dimsOnly && condition.type === "collect" && !condition.consume) {
+          counts ??= countInventory(player);
           matches = (counts.get(condition.itemId) ?? 0) >= condition.count;
         }
         if (matches) {
@@ -60,6 +66,10 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       queue.push(...(campaign.successors.get(quest.id) ?? []));
     }
   }
+}
+
+export function inspectCollect(player, campaign, scope, snapshot) {
+  return inspect(player, campaign, scope, "collect", undefined, snapshot);
 }
 
 export function completeCondition(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {

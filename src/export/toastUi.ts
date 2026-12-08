@@ -5,8 +5,10 @@ export const TOAST_SOUND = "random.toast";
 
 const PREFIX_LEN = TOAST_PREFIX.length;
 const IS_TOAST = `(('%.${PREFIX_LEN}s' * #text) = '${TOAST_PREFIX}')`;
-// Exact WUPO hide expression (MS_RP/ui/hud_screen.json:74 & MS_RP/ui/chat_screen.json:6) adapted to tzgq.t.
-const HIDE_TOAST_EXPR = `(('§␛' + #text + '§r') - ('§␛' + '${TOAST_PREFIX}') = ('§␛' + #text + '§r'))`;
+// Hide both BTB (tzgq.t.) and WUPO (toast.) raw toast messages using WUPO's §␛ prefix check joined with `and` (no `or`).
+export const HIDE_TOAST_EXPR =
+  `((('§␛' + #text + '§r') - ('§␛' + '${TOAST_PREFIX}') = ('§␛' + #text + '§r')) and ` +
+  `(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r')))`;
 
 export function buildHudScreenUi() {
   return {
@@ -147,9 +149,9 @@ export function buildHudScreenUi() {
         },
       ],
     },
-    // Bind #text explicitly on parent chat_grid_item (panel) so HIDE_TOAST_EXPR reads the factory text
-    // without overwriting WUPO's child #visible bindings on chat_text/chat_background (MS_RP/ui/hud_screen.json:55-96).
-    chat_grid_item: {
+    // Child-control modifications (never overwrite bindings/controls).
+    // Vanilla hud_screen.json (Mojang/bedrock-samples:1013-1048): chat_grid_item -> chat_background -> chat_text@chat_label.
+    "chat_grid_item/chat_background": {
       modifications: [
         {
           array_name: "bindings",
@@ -165,21 +167,66 @@ export function buildHudScreenUi() {
         },
       ],
     },
+    "chat_grid_item/chat_background/chat_text": {
+      modifications: [
+        {
+          array_name: "bindings",
+          operation: "insert_back",
+          value: [
+            {
+              binding_type: "view",
+              source_property_name: HIDE_TOAST_EXPR,
+              target_property_name: "#visible",
+            },
+          ],
+        },
+      ],
+    },
+    // WUPO hud_screen.json (MS_RP/ui/hud_screen.json:55-102): chat_grid_item -> chat_text_panel -> chat_text@chat_label -> chat_background.
+    "chat_grid_item/chat_text_panel/chat_text": {
+      modifications: [
+        {
+          array_name: "bindings",
+          operation: "insert_back",
+          value: [
+            {
+              binding_type: "view",
+              source_property_name: HIDE_TOAST_EXPR,
+              target_property_name: "#visible",
+            },
+          ],
+        },
+      ],
+    },
+    "chat_grid_item/chat_text_panel/chat_text/chat_background": {
+      modifications: [
+        {
+          array_name: "bindings",
+          operation: "insert_back",
+          value: [
+            {
+              binding_type: "view",
+              source_property_name: HIDE_TOAST_EXPR,
+              target_property_name: "#visible",
+            },
+          ],
+        },
+      ],
+    },
   };
 }
 
 export function buildChatScreenUi() {
   return {
     namespace: "chat",
-    // Bind #text explicitly on parent messages_text (panel) so HIDE_TOAST_EXPR hides tzgq.t.
-    // without overwriting WUPO's child #visible binding on messages_text/text (MS_RP/ui/chat_screen.json:2-10).
-    messages_text: {
+    // Vanilla chat_screen.json (Mojang/bedrock-samples:276-294) & WUPO (MS_RP/ui/chat_screen.json:2-10):
+    // append #visible view binding on child label messages_text/text via modifications (never overwrite bindings).
+    "messages_text/text": {
       modifications: [
         {
           array_name: "bindings",
           operation: "insert_back",
           value: [
-            { binding_name: "#text" },
             {
               binding_type: "view",
               source_property_name: HIDE_TOAST_EXPR,

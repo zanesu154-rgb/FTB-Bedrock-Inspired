@@ -60,6 +60,7 @@
 - 绑定表达式禁止 ` or `。状态标签用减去字符串并比较的模式检测，例如 `(not ((#hover_text - '|overlay|') = #hover_text))`。需要组合时用经过实机验证的嵌套表达式或分层控件。`page_layer` 和滚动内容的任务集合祖先保留各任务原有格子绑定，避免继承别的 `collection_index`。
 - 弹窗和详情使用 Adrift 式遮罩。全屏 `input_panel` 作为首个子控件，设置 `consume_hover_events: true`，内含 `textures/ui/Black`；BTB 透明度 0.6，其余 0.7。滚动视口四周另有用于拦截的透明 `input_panel`。
 - `input_panel` 只能挡住点击和悬停，挡不住滚轮和拖动；盖在滚动区上的遮罩（详情/确认/自选/书本弹窗遮罩、BTB 抽屉拦截层、滚动视口四周拦截层）必须内置一个铺满全屏的空 `scroll_view`（`layer` 低于各自弹窗/面板内容，含 `touch_mode: "$touch"` 与 `button.scrollbar_touch` 映射）。
+- HUD 聊天栏与聊天历史隐藏特定前缀原始消息时，加在父面板 `chat_grid_item` / `messages_text` 上实测无效，必须通过 `modifications`（`insert_back` 到 `bindings`，不整体覆盖 `bindings`/`controls`）加在子控件上（原版 HUD 为 `chat_grid_item/chat_background` 与 `chat_grid_item/chat_background/chat_text`，WUPO 覆写后为 `chat_grid_item/chat_text_panel/chat_text` 与 `chat_grid_item/chat_text_panel/chat_text/chat_background`，聊天历史为 `messages_text/text`）。同一控件上多条 `#visible` 绑定时为避免互相覆盖，统一在表达式内用 `and` 同时隐藏所有前缀（具体以最后一条生效、首条生效还是逻辑与，待本轮实机复测确认后定稿）。
 - 游戏图页只支持纵向滚动，超高页用 `common.scrolling_panel`。手机画布扣除皮肤边框后，有效宽度在默认皮肤为 358、BTB 为 354 GUI 单位。校验按节点框与手动拐点的内容边界计算，右边界超出手机可视画布时报错。只有页面声明宽度偏大、内容能放下时，导出可收紧有效页宽。编辑器双向滚动属于编辑操作。
 - 任务书按钮依赖 `button.container_auto_place` 把物品放进背包，因此打开任务书时玩家背包必须至少有 1 个空格。「取到光标」的方案已实测排除：电脑端关闭界面会把光标物品退回背包或直接掉落，手机端不存在光标持有状态。
 

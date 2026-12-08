@@ -12,6 +12,7 @@ export function indexCampaignEvents(quests) {
   const killFamilies = new Set();
   const pollConditions = [];
   const scriptEvents = [];
+  let hasCollect = false;
   const add = (key, entry) => {
     if (!events.has(key)) events.set(key, []);
     events.get(key).push(entry);
@@ -39,10 +40,13 @@ export function indexCampaignEvents(quests) {
         scriptEvents.push(entry);
       } else if (POLL_TYPES.has(condition.type)) {
         pollConditions.push(entry);
+      } else if (condition.type === "collect" && !condition.consume) {
+        hasCollect = true;
+        pollConditions.push(entry);
       }
     }
   }
-  return { events, kills, killFamilies, pollConditions, scriptEvents };
+  return { events, kills, killFamilies, pollConditions, scriptEvents, hasCollect };
 }
 
 export const campaigns = new Map();
@@ -56,9 +60,9 @@ for (const campaign of config.campaigns) {
       successors.get(dependency).push(quest);
     }
   }
-  const { events, kills, killFamilies, pollConditions, scriptEvents } = indexCampaignEvents(campaign.quests);
+  const { events, kills, killFamilies, pollConditions, scriptEvents, hasCollect } = indexCampaignEvents(campaign.quests);
   campaigns.set(campaign.id, {
-    ...campaign, questsById, events, kills, killFamilies, pollConditions, scriptEvents, successors,
+    ...campaign, questsById, events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, successors,
     chapters: [...campaign.chapters].sort((left, right) => left.order - right.order)
   });
 }

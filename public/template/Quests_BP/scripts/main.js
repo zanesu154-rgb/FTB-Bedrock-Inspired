@@ -2,7 +2,7 @@ import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, Cu
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
-import { creditEvent, creditKill, inspect } from "./conditions/index.js";
+import { creditEvent, creditKill, inspect, inspectCollect } from "./conditions/index.js";
 import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
@@ -16,6 +16,31 @@ const BOOK_VIEW_ENTITY = "tzgq:quest_book_view";
 const chargingUse = new Map();
 const recentStop = new Map();
 const pendingInstantUse = new Map();
+const pendingCollectPlayers = new Map();
+let collectFlushScheduled = false;
+
+export function flushCollectInspect() {
+  collectFlushScheduled = false;
+  if (!pendingCollectPlayers.size) return 0;
+  const batch = [...pendingCollectPlayers.values()];
+  pendingCollectPlayers.clear();
+  let checked = 0;
+  for (const player of batch) {
+    if (!player?.isValid || player.typeId !== "minecraft:player") continue;
+    checked++;
+    forPlayer(player, (campaign, scope) => inspectCollect(player, campaign, scope));
+  }
+  return checked;
+}
+
+export function scheduleCollectInspect(player) {
+  if (!player?.isValid || player.typeId !== "minecraft:player") return;
+  pendingCollectPlayers.set(player.id, player);
+  if (collectFlushScheduled) return;
+  collectFlushScheduled = true;
+  if (typeof system.run === "function") system.run(flushCollectInspect);
+  else flushCollectInspect();
+}
 
 function forPlayer(player, operation) {
   if (!player?.isValid || player.typeId !== "minecraft:player") return;
@@ -178,10 +203,14 @@ function broadcastPresence() {
   }
 }
 
+world.afterEvents.playerInventoryItemChange?.subscribe(({ player }) => {
+  scheduleCollectInspect(player);
+});
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
   chargingUse.delete(playerId);
   recentStop.delete(playerId);
   pendingInstantUse.delete(playerId);
+  pendingCollectPlayers.delete(playerId);
   if (typeof clearPollState === "function") clearPollState(playerId);
   if (typeof clearToastQueue === "function") clearToastQueue(playerId);
 });
