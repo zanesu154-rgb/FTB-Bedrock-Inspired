@@ -12,8 +12,8 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Toast slots use offset animations instead of a wait anim, and the completion sound is random.orb. No background is set, so no custom_bg controls were added.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"23dd13f9d2269c9c014b84e025c9b5c6eb4beab9dbce7a3e32ed5a74a6430508"`);
+  // zh_CN.lang tzgq.ui.list became 任务列表 on main (4426b6f), after the PR #71 snapshot.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"964b4a22b87d1ca0b792d09912cb4ee3a682752c97c2cdd4875af4e8e5b8a491"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +32,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"6dbe760bece5b1a95a7d3833c371610e82925b860e23e59a6cd6e2cf4debd81d"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e8ab3831f59b700c5fe93ed0ed14bc83f98e0c4202da14aa3b5a62d835eea8fa"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
