@@ -9,6 +9,7 @@ import type { UiControl } from "./jsonUi";
 import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
+import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 
 export const DETAIL_SLOTS = 38;
 export const DETAIL_PREV_SLOT = 3;
@@ -55,26 +56,51 @@ function gate(marker: string, slot: number, control: UiControl): UiControl {
 export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
 const enabled = "|enabled|";
 
-export function tooltipBounds(x: number, y: number, text: readonly string[], panelHeight = 224) {
+export function tooltipBounds(
+  x: number,
+  y: number,
+  text: readonly string[],
+  panelHeight = 224,
+  iconWidth = 20,
+  iconHeight = 20,
+  panelWidth = 350,
+  extraLines = 0,
+) {
   const widths = text.map(line => [...line].reduce((length, char) =>
     length + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 6), 0));
   const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
-  const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth)));
+  const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth))) + extraLines;
   const width = contentWidth + 10;
   const titleHeight = Math.min(panelHeight - 28, rows * 11);
   const height = 9 + titleHeight;
-  const center = Math.max(4 + width / 2, Math.min(346 - width / 2, x + 10)) - x;
-  const above = y + 24 + height > panelHeight - 4 && y >= height + 8;
-  return { center, above, width, height };
+  const flipLeft = x + iconWidth + 2 + width > panelWidth - 4;
+  const flipDown = y - 2 - height < 4;
+  const anchor = `${flipDown ? "top" : "bottom"}_${flipLeft ? "right" : "left"}` as const;
+  const offsetX = flipLeft ? -2 : iconWidth + 2;
+  const offsetY = flipDown ? iconHeight + 2 : -2;
+  const bodyOffsetX = flipLeft ? -4 : 4;
+  const bodyOffsetY = flipDown ? 4 : -4;
+  return { flipLeft, flipDown, anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY, width, height };
 }
 
-function tooltipButton(actionSlot: number, x: number, y: number, title: string, hint: string, language?: LangPack, progressSlot?: number): UiControl {
+function tooltipButton(
+  actionSlot: number,
+  x: number,
+  y: number,
+  title: string,
+  hint: string,
+  language?: LangPack,
+  progressSlot?: number,
+  panelWidth = 350,
+  panelHeight = 224,
+): UiControl {
   const size = 20;
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
   const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
-  const layout = tooltipBounds(x, y, [...text, ...hints]);
-  const { center, above } = layout;
-  const textAnchor = above ? "bottom_middle" : "top_middle";
+  const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0);
+  const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
+    x, y, [...text, ...hints], panelHeight, size, size, panelWidth, extraLines,
+  );
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
@@ -84,9 +110,9 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
   };
   const content = (hint?: string): Record<string, UiControl>[] => [
     { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
-      anchor_to: textAnchor, offset: [0, 0], layer: 0 } },
+      anchor_to: anchor, offset: [0, 0], layer: 0 } },
     { body_text: {
-      ...box(0, above ? -4 : 4, "100%c", "100%c"), anchor_to: textAnchor, type: "stack_panel", orientation: "vertical", layer: 1,
+      ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
       collection_name: collection,
       controls: [
         { name: line },
@@ -96,7 +122,7 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
     } },
   ];
   const highlight = {
-    ...box(center, above ? -4 : 24, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
   } satisfies UiControl;
   active.controls = [{ highlight: { ...highlight, controls: content(hint) } }];
   // A separate hover target omits container button mappings until the action is available.
@@ -122,21 +148,22 @@ function tooltipButton(actionSlot: number, x: number, y: number, title: string, 
 
 function hoverTooltip(slot: number, x: number, y: number, width: number, height: number, title: string, language?: LangPack, progressSlot?: number): UiControl {
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
-  const layout = tooltipBounds(x, y, text.length ? text : [title]);
-  const { center, above } = layout;
-  const textAnchor = above ? "bottom_middle" : "top_middle";
+  const extraLines = progressSlot !== undefined ? 1 : 0;
+  const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
+    x, y, text.length ? text : [title], 224, width, height, 350, extraLines,
+  );
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
   const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
     ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
     bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
   };
   const highlight: UiControl = {
-    ...box(center, above ? -4 : height + 4, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
     controls: [
       { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
-        anchor_to: textAnchor, offset: [0, 0], layer: 0 } },
+        anchor_to: anchor, offset: [0, 0], layer: 0 } },
       { body_text: {
-        ...box(0, above ? -4 : 4, "100%c", "100%c"), anchor_to: textAnchor, type: "stack_panel", orientation: "vertical", layer: 1,
+        ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
         collection_name: collection,
         controls: [
           { name: line },
@@ -254,7 +281,10 @@ function countBadgeBase(x: number, y: number): UiControl {
 
 function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number): UiControl {
   const tag = direction === "left" ? "|nav_prev|" : "|nav_next|";
-  const tipOffsetX = direction === "left" ? 36 : -20;
+  const flipLeft = direction === "right";
+  const anchor = flipLeft ? "bottom_right" : "bottom_left";
+  const offsetX = flipLeft ? -2 : 18;
+  const bodyOffsetX = flipLeft ? -4 : 4;
   return gate(tag, gateSlot, {
     ...box(x, y, 16, 16),
     type: "collection_panel",
@@ -270,12 +300,12 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
         })),
         controls: [{
           highlight: {
-            ...box(tipOffsetX, 20, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+            ...box(offsetX, -2, 1, 1), type: "panel", layer: 18, allow_clipping: false,
             controls: [
               { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
-                anchor_to: "top_middle", offset: [0, 0], layer: 0 } },
+                anchor_to: anchor, offset: [0, 0], layer: 0 } },
               { body_text: {
-                ...box(0, 4, "100%c", "100%c"), anchor_to: "top_middle", type: "collection_panel", collection_name: collection, layer: 1,
+                ...box(bodyOffsetX, -4, "100%c", "100%c"), anchor_to: anchor, type: "collection_panel", collection_name: collection, layer: 1,
                 controls: [{
                   name: {
                     type: "label", text: "#hover_text", localize: false, max_size: [150, 40], allow_clipping: false,
@@ -462,7 +492,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                       return [
                         { [`option_icon_${k}`]: { ...box(ox, oy, 20, 20), type: "image", texture: rewardArt(option, releaseTextures), layer: 3 } },
                         ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language) },
+                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, 210, 108) },
                       ];
                     }),
                     { cancel: button("back", d + 30, 62, 82, 86) },
@@ -521,6 +551,9 @@ const isItemType = (type: string) => type === "item" || type === "collect" || ty
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] : undefined;
   if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
+  if (isEntityType(type) && ENTITY_NAME_OVERRIDES[id]) {
+    return [ENTITY_NAME_OVERRIDES[id].en_US, ENTITY_NAME_OVERRIDES[id].zh_CN];
+  }
   const category = isItemType(type) ? "item" : isEntityType(type) ? "entity" :
     type === "reach_biome" ? "biome" : "dimension";
   const generated = GENERATED_VANILLA_NAMES[`${category}/${id}`];

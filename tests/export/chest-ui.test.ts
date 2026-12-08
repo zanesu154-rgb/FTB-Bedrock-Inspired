@@ -132,13 +132,22 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
 
 it("sizes bilingual tooltips and flips them inside the panel", () => {
   const short = tooltipBounds(85, 65, ["Reward", "奖励"]);
-  const long = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
-  expect(long.width).toBeGreaterThan(short.width);
-  expect(long.height).toBeGreaterThan(short.height);
-  expect(long.center).toBeLessThan(10);
-  expect(long.above).toBe(true);
-  expect(325 + long.center + long.width / 2).toBeLessThanOrEqual(346);
-  expect(174 - long.height - 4).toBeGreaterThanOrEqual(4);
+  const longRight = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
+  const topLeft = tooltipBounds(16, 8, ["可重复 · 冷却 5m", "Repeatable"]);
+  expect(short.flipLeft).toBe(false);
+  expect(short.flipDown).toBe(false);
+  expect(short.anchor).toBe("bottom_left");
+  expect(short.offsetX).toBe(22);
+  expect(short.offsetY).toBe(-2);
+  expect(longRight.width).toBeGreaterThan(short.width);
+  expect(longRight.height).toBeGreaterThan(short.height);
+  expect(longRight.flipLeft).toBe(true);
+  expect(longRight.flipDown).toBe(false);
+  expect(longRight.anchor).toBe("bottom_right");
+  expect(325 + longRight.offsetX).toBeLessThanOrEqual(346);
+  expect(174 + longRight.offsetY - longRight.height).toBeGreaterThanOrEqual(4);
+  expect(topLeft.flipDown).toBe(true);
+  expect(topLeft.anchor).toBe("top_left");
 });
 
 
@@ -296,9 +305,11 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   for (const [name, copy] of hoverCopies as [string, UiControl][]) {
     const edgeIndex = Number(name.replace("hover_edge_", ""));
     const edge = builtPage.edges[edgeIndex];
+    const hoverRect = edge.hoverRect!;
+    expect(hoverRect).toBeDefined();
     expect(copy.texture).toBe(`textures/tzgq/${edge.texture}_hover`);
-    expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
-    expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);
+    expect(copy.offset).toEqual([hoverRect.x - nodeX, hoverRect.y - nodeY]);
+    expect(copy.size).toEqual([hoverRect.width, hoverRect.height]);
     expect(copy.color).toEqual(edgeIndex === incoming ? [0.35, 0.65, 1.0] : [1.0, 0.85, 0.25]);
     expect(copy.collection_index).toBeUndefined();
     expect(copy.bindings).toBeUndefined();

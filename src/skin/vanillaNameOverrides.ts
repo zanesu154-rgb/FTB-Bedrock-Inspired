@@ -58,3 +58,9 @@ export const vanillaChineseOverrides: Readonly<Record<string, string>> = {
   oak_log: "橡木原木",
   oak_planks: "橡木木板",
 };
+
+/** Official Bedrock zh_CN mistranslations overridden across picker, summaries, and in-game details. */
+export const ENTITY_NAME_OVERRIDES: Readonly<Record<string, { en_US: string; zh_CN: string }>> = {
+  "minecraft:zombie_villager_v2": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
+  "minecraft:zombie_villager": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
+};

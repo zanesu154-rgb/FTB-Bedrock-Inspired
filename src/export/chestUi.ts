@@ -468,12 +468,13 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const questVisibilityById = new Map(page.details?.map(({ quest }) => [quest.id, quest.visibility]) ?? []);
     const hoverEdges: Record<string, UiControl>[] = kind === "quest" && action.id && page.visibilityMode !== "lookahead"
       ? page.edges.flatMap((edge, edgeIndex) => {
-        if (!edge.rect || (edge.to !== action.id && edge.from !== action.id)) return [];
+        const rect = edge.hoverRect ?? edge.rect;
+        if (!rect || (edge.to !== action.id && edge.from !== action.id)) return [];
         if (questVisibilityById.get(edge.from) === "hidden" || questVisibilityById.get(edge.to) === "hidden") return [];
         const color: [number, number, number] = edge.to === action.id ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING;
         return [{ [`hover_edge_${edgeIndex}`]: {
-          ...image(`textures/tzgq/${edge.texture}_hover`, [edge.rect.x - Number(offset[0]), edge.rect.y - Number(offset[1])],
-            [edge.rect.width, edge.rect.height], 1),
+          ...image(`textures/tzgq/${edge.texture}_hover`, [rect.x - Number(offset[0]), rect.y - Number(offset[1])],
+            [rect.width, rect.height], 1),
           keep_ratio: false, color,
         } }];
       }) : [];
