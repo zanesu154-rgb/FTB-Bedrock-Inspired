@@ -131,14 +131,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
     page.edges.forEach((edge, index) => {
       const stroke = input.edgeWidth ?? STROKE;
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke, true);
-      const hoverPoints = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke, false);
+      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke);
       for (const state of EDGE_STATES) {
-        const isHover = state === "hover";
-        const texture = edgeTexture(page.width, page.height, isHover ? hoverPoints : points, state, true, stroke);
+        const texture = edgeTexture(page.width, page.height, points, state, true, stroke);
         const { x, y, width, height } = texture;
-        if (isHover) edge.hoverRect = { x, y, width, height };
-        else edge.rect ??= { x, y, width, height };
+        edge.rect ??= { x, y, width, height };
         put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
       }
     });

@@ -32,7 +32,7 @@ export type BuiltPage = {
   width: number;
   height: number;
   actions: Action[];
-  edges: { from: string; to: string; texture: string; rect?: { x: number; y: number; width: number; height: number }; hoverRect?: { x: number; y: number; width: number; height: number } }[];
+  edges: { from: string; to: string; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
 };

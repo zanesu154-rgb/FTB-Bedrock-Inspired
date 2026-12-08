@@ -752,12 +752,18 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
     const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
     const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
-    const above = Number(highlight?.offset?.[1]) < 0;
+    const tipAnchor = highlight?.controls?.find(group => group.background)?.background.anchor_to ?? "top_left";
+    const tipTransform = tipAnchor === "top_right" ? "translateX(-100%)"
+      : tipAnchor === "bottom_left" ? "translateY(-100%)"
+      : tipAnchor === "bottom_right" ? "translate(-100%, -100%)"
+      : tipAnchor === "top_middle" ? "translateX(-50%)"
+      : tipAnchor === "bottom_middle" ? "translate(-50%, -100%)"
+      : undefined;
     const hoverPanel = highlight?.type === "panel" && rows.length ? (
       <div className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
         style={{
-          left: Number(highlight.offset?.[0] ?? 10), top: Number(highlight.offset?.[1] ?? 24),
-          transform: above ? "translate(-50%, -100%)" : "translateX(-50%)",
+          left: Number(highlight.offset?.[0] ?? 22), top: Number(highlight.offset?.[1] ?? -8),
+          transform: tipTransform,
           borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
         }}>
         {rows.map(([key, row]) => {

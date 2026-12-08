@@ -130,24 +130,24 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);
 });
 
-it("sizes bilingual tooltips and flips them inside the panel", () => {
+it("sizes bilingual tooltips and flips them inside the outer viewport", () => {
   const short = tooltipBounds(85, 65, ["Reward", "奖励"]);
-  const longRight = tooltipBounds(325, 174, ["一段更长的奖励说明。".repeat(6), "A reward"]);
-  const topLeft = tooltipBounds(16, 8, ["可重复 · 冷却 5m", "Repeatable"]);
+  const rightReward = tooltipBounds(285, 65, ["自选奖励（2 选 1）", "Choice Reward (2 choose 1)"]);
+  const nearRightEdge = tooltipBounds(390, 65, ["一段更长的奖励说明。".repeat(4), "A long reward"]);
+  const nearTopEdge = tooltipBounds(16, -46, ["可重复 · 冷却 5m", "Repeatable"]);
   expect(short.flipLeft).toBe(false);
-  expect(short.flipDown).toBe(false);
-  expect(short.anchor).toBe("bottom_left");
+  expect(short.anchor).toBe("top_left");
   expect(short.offsetX).toBe(22);
-  expect(short.offsetY).toBe(-2);
-  expect(longRight.width).toBeGreaterThan(short.width);
-  expect(longRight.height).toBeGreaterThan(short.height);
-  expect(longRight.flipLeft).toBe(true);
-  expect(longRight.flipDown).toBe(false);
-  expect(longRight.anchor).toBe("bottom_right");
-  expect(325 + longRight.offsetX).toBeLessThanOrEqual(346);
-  expect(174 + longRight.offsetY - longRight.height).toBeGreaterThanOrEqual(4);
-  expect(topLeft.flipDown).toBe(true);
-  expect(topLeft.anchor).toBe("top_left");
+  expect(short.offsetY).toBe(-8);
+  expect(rightReward.flipLeft).toBe(false);
+  expect(rightReward.anchor).toBe("top_left");
+  expect(rightReward.offsetX).toBe(22);
+  expect(nearRightEdge.width).toBeGreaterThan(short.width);
+  expect(nearRightEdge.height).toBeGreaterThan(short.height);
+  expect(nearRightEdge.flipLeft).toBe(true);
+  expect(nearRightEdge.anchor).toBe("top_right");
+  expect(nearRightEdge.offsetX).toBe(-2);
+  expect(-46 + nearTopEdge.offsetY).toBeGreaterThanOrEqual(-50);
 });
 
 
@@ -210,9 +210,10 @@ it("exports locked node dim overlay and lock icon with _locked tag bindings in t
       offset: [22 * ratio, 23 * ratio], size: [12 * ratio, 11 * ratio],
       collection_index: action.index + 1,
     });
+    expect(children.press.layer).toBeLessThan(children.frame.layer);
     for (const part of [children.locked_shade, children.locked_icon]) {
       expect(part.layer).toBeGreaterThan(children.icon.layer);
-      expect(part.layer).toBeLessThan(children.press.layer);
+      expect(part.layer).toBeGreaterThan(children.press.layer);
       const visible = part.bindings.find((binding: { target_property_name?: string }) => binding.target_property_name === "#visible");
       expect(visible.source_property_name).toBe(expectedExpr);
       expect(visible.source_property_name).not.toContain(" or ");
@@ -302,14 +303,44 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   const outgoing = builtPage.edges.map((edge, idx) => edge.from === second.id ? idx : -1).filter(idx => idx >= 0);
   expect(incoming).toBeGreaterThanOrEqual(0);
   expect(outgoing).toHaveLength(2);
+  const normalEdge = Object.assign({}, ...pageLayer.controls)[`edge_${incoming}`] as UiControl;
+  const pageBaseLayer = (pageControl.layer ?? 0) + (graph.layer ?? 0) + (pageLayer.layer ?? 0);
+  const normalEdgeLayer = pageBaseLayer + (normalEdge.layer ?? 0);
+  const nodeBaseLayer = pageBaseLayer + (node.layer ?? 0);
+  const pressLayer = nodeBaseLayer + (press.layer ?? 0);
+  const frameLayer = nodeBaseLayer + (nodeChildren.frame.layer ?? 0);
+  const iconLayer = nodeBaseLayer + (nodeChildren.icon.layer ?? 0);
+  const glow = Object.assign({}, ...highlight.controls).glow as UiControl;
+  const glowLayer = pressLayer + (highlight.layer ?? 0) + (glow.layer ?? 0);
+
+  expect(press.collection_index).toBe(targetAction.index + 1);
+  expect(press.button_mappings).toHaveLength(2);
+  let maxNodeArtLayer = -Infinity;
+  for (const imageKey of ["frame", "icon", "secret_mark", "locked_shade", "locked_icon", "cooldown_icon", "claimable", "complete"]) {
+    const ctrl = nodeChildren[imageKey] as UiControl;
+    const artLayer = nodeBaseLayer + (ctrl.layer ?? 0);
+    maxNodeArtLayer = Math.max(maxNodeArtLayer, artLayer);
+    expect(ctrl.type).toBe("image");
+    expect(ctrl.consume_hover_events).toBeUndefined();
+    expect(ctrl.button_mappings).toBeUndefined();
+    expect(artLayer).toBeGreaterThan(pressLayer);
+    expect(artLayer).toBeLessThan(300);
+  }
+  expect(glowLayer).toBeGreaterThan(maxNodeArtLayer);
+  expect(glowLayer).toBeLessThan(300);
+
   for (const [name, copy] of hoverCopies as [string, UiControl][]) {
     const edgeIndex = Number(name.replace("hover_edge_", ""));
     const edge = builtPage.edges[edgeIndex];
-    const hoverRect = edge.hoverRect!;
-    expect(hoverRect).toBeDefined();
+    const hoverEdgeLayer = pressLayer + (highlight.layer ?? 0) + (copy.layer ?? 0);
+    expect(hoverEdgeLayer).toBeGreaterThan(normalEdgeLayer);
+    expect(hoverEdgeLayer).toBeLessThan(frameLayer);
+    expect(hoverEdgeLayer).toBeLessThan(iconLayer);
+    expect(glowLayer).toBeGreaterThan(maxNodeArtLayer);
+    expect(maxNodeArtLayer).toBeGreaterThan(hoverEdgeLayer);
     expect(copy.texture).toBe(`textures/tzgq/${edge.texture}_hover`);
-    expect(copy.offset).toEqual([hoverRect.x - nodeX, hoverRect.y - nodeY]);
-    expect(copy.size).toEqual([hoverRect.width, hoverRect.height]);
+    expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
+    expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);
     expect(copy.color).toEqual(edgeIndex === incoming ? [0.35, 0.65, 1.0] : [1.0, 0.85, 0.25]);
     expect(copy.collection_index).toBeUndefined();
     expect(copy.bindings).toBeUndefined();

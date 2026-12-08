@@ -192,8 +192,17 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     const releaseId = nodeReleaseKey(id);
     return releaseTextures.get(id) || (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
   };
+  const frame = skin === "btb" ? btbFrame(book) : bookSize(book, book.chapterCount);
+  const outerWidth = Math.max(623, frame.width);
+  const outerHeight = Math.max(332, frame.height);
+  const detailViewport = {
+    minX: -(outerWidth - 350) / 2 + 4,
+    maxX: 350 + (outerWidth - 350) / 2 - 4,
+    minY: -(outerHeight - 224) / 2 + 4,
+    maxY: 224 + (outerHeight - 224) / 2 - 4,
+  };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
@@ -399,32 +408,32 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   if (kind === "quest") {
     const prefix = `textures/tzgq/${FRAME_PREFIX}${action.shape}`;
     controls.push({ frame: {
-      ...image(`${prefix}_${LOCKED}`, [0, 0], size, 2), collection_index: slot,
+      ...image(`${prefix}_${LOCKED}`, [0, 0], size, 4), collection_index: slot,
       bindings: [hover, bind(normalized, "#texture")],
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
-      ...image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 3),
+      ...image(foreground(icon), [7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5),
       collection_index: slot, bindings: [hover, bind(`(not ${hasTag("_concealed")})`, "#visible")],
     } });
     controls.push({ secret_mark: {
-      ...image("textures/tzgq/secret_mark", [0, 0], [10 * ratio, 14 * ratio], 3),
+      ...image("textures/tzgq/secret_mark", [0, 0], [10 * ratio, 14 * ratio], 5),
       anchor_from: "center", anchor_to: "center",
       collection_index: slot, bindings: [hover, bind(hasTag("_concealed_secret"), "#visible")],
     } });
     controls.push({ locked_shade: {
-      ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 4),
+      ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 6),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } }, { locked_icon: {
-      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 4),
+      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 6),
       collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } });
     controls.push({ cooldown_icon: {
-      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 4),
+      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 6),
       collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
     } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
-      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 4),
+      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 6),
       collection_index: slot, bindings: [hover, bind(Badge === COMPLETE ? hasTag("_complete") : `(${normalized} = '${prefix}_${Badge}')`, "#visible")],
     } });
   } else if (kind === "close") {
@@ -468,25 +477,25 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const questVisibilityById = new Map(page.details?.map(({ quest }) => [quest.id, quest.visibility]) ?? []);
     const hoverEdges: Record<string, UiControl>[] = kind === "quest" && action.id && page.visibilityMode !== "lookahead"
       ? page.edges.flatMap((edge, edgeIndex) => {
-        const rect = edge.hoverRect ?? edge.rect;
+        const rect = edge.rect;
         if (!rect || (edge.to !== action.id && edge.from !== action.id)) return [];
         if (questVisibilityById.get(edge.from) === "hidden" || questVisibilityById.get(edge.to) === "hidden") return [];
         const color: [number, number, number] = edge.to === action.id ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING;
         return [{ [`hover_edge_${edgeIndex}`]: {
           ...image(`textures/tzgq/${edge.texture}_hover`, [rect.x - Number(offset[0]), rect.y - Number(offset[1])],
-            [rect.width, rect.height], 1),
+            [rect.width, rect.height], 0),
           keep_ratio: false, color,
         } }];
       }) : [];
     const highlight: UiControl = hoverEdges.length ? {
       ...box([0, 0], FULL_SCREEN, 0), type: "panel",
       controls: [
-        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 5), alpha: 0.2 } },
+        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 8), alpha: 0.2 } },
         ...hoverEdges,
       ],
-    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, 5), alpha: 0.2 };
+    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, kind === "quest" ? 8 : 5), alpha: 0.2 };
     controls.push({ press: {
-      ...box([0, 0], ["100%", "100%"], 5), type: "button", collection_index: slot, bindings: kind === "chapter"
+      ...box([0, 0], ["100%", "100%"], kind === "quest" ? 2 : 5), type: "button", collection_index: slot, bindings: kind === "chapter"
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
         : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
