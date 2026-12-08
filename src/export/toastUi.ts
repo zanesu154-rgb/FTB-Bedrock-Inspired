@@ -3,13 +3,16 @@ export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_TAG_LEN = 2; // "0:", "1:", "2:"
-export const BTB_SLOT_ICON_LEN = 118; // 2 + 118 = 120
-export const BTB_SLOT_TITLE_LEN = 80; // 120 + 80 = 200
-export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ICON_LEN + BTB_SLOT_TITLE_LEN;
-export const BTB_MAX_SLOTS = 3;
+export const BTB_SLOT_ID_LEN = 4; // "0001".."9999"
+export const BTB_SLOT_ICON_LEN = 64; // max icon texture path length (<= 64)
+export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 70
+export const BTB_MAX_SLOTS = 3; // 24 + 3 * 70 = 234 chars total (well under 300)
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_SOUND = "random.toast";
+export const TOAST_TITLE_KEY_PREFIX = "tzgq.toast.t";
+// Keep debug HUD overlay off in formal exports; flip true only in diagnostic builds.
+export const TOAST_DEBUG_OVERLAY = false;
 
 // Shared CUSTOMHUD: title-hiding convention (applied verbatim on all 6 vanilla title/subtitle controls).
 export const HIDE_CUSTOMHUD_EXPR = "(not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))";
@@ -24,7 +27,7 @@ export const CUSTOMHUD_TITLE_CONTROLS = [
 
 const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
 const SHOW_PREFIX_LEN = BTB_SHOW_PREFIX.length; // 24
-const ICON_SECTION_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ICON_LEN; // 120
+const HEAD_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN; // 6
 
 function buildSlotBindings(index: number) {
   const bindings: Record<string, unknown>[] = [
@@ -63,38 +66,50 @@ function buildSlotBindings(index: number) {
     slotRawProp = "#tzgq_s1_raw";
   }
   if (index >= 2) {
-    bindings.push({
-      binding_type: "view",
-      source_property_name: "(#tzgq_after0 - #tzgq_s1_raw)",
-      target_property_name: "#tzgq_s2_raw",
-    });
+    bindings.push(
+      {
+        binding_type: "view",
+        source_property_name: "(#tzgq_after0 - #tzgq_s1_raw)",
+        target_property_name: "#tzgq_after1",
+      },
+      {
+        binding_type: "view",
+        source_property_name: `('%.${BTB_SLOT_LEN}s' * #tzgq_after1)`,
+        target_property_name: "#tzgq_s2_raw",
+      },
+    );
     slotRawProp = "#tzgq_s2_raw";
   }
   bindings.push(
     {
       binding_type: "view",
-      source_property_name: `('%.${ICON_SECTION_LEN}s' * ${slotRawProp})`,
+      source_property_name: `('%.${HEAD_LEN}s' * ${slotRawProp})`,
+      target_property_name: "#tzgq_head_raw",
+    },
+    {
+      binding_type: "view",
+      source_property_name: `((#tzgq_head_raw - '${index}:') - '$')`,
+      target_property_name: "#tzgq_id",
+    },
+    {
+      binding_type: "view",
+      source_property_name: `(${slotRawProp} - #tzgq_head_raw)`,
       target_property_name: "#tzgq_icon_raw",
     },
     {
       binding_type: "view",
-      source_property_name: `((#tzgq_icon_raw - '${index}:') - '$')`,
+      source_property_name: "(#tzgq_icon_raw - '$')",
       target_property_name: "#tzgq_icon",
     },
     {
       binding_type: "view",
-      source_property_name: `(${slotRawProp} - #tzgq_icon_raw)`,
-      target_property_name: "#tzgq_title_raw",
+      source_property_name: `('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_id)`,
+      target_property_name: "#tzgq_title_key",
     },
     {
       binding_type: "view",
-      source_property_name: "(#tzgq_title_raw - '$')",
-      target_property_name: "#tzgq_title",
-    },
-    {
-      binding_type: "view",
-      // Must start with CUSTOMHUD:tzgq_toast:[s] AND have a non-empty title (undefined/empty stays hidden).
-      source_property_name: `((('%.${SHOW_PREFIX_LEN}s' * #tzgq_latched) = '${BTB_SHOW_PREFIX}') and (not (#tzgq_title = '')))`,
+      // Must start with CUSTOMHUD:tzgq_toast:[s] AND have a non-empty 4-digit quest id.
+      source_property_name: `((('%.${SHOW_PREFIX_LEN}s' * #tzgq_latched) = '${BTB_SHOW_PREFIX}') and (not (#tzgq_id = '')))`,
       target_property_name: "#visible",
     },
   );
@@ -173,7 +188,7 @@ function buildToastSlot(index: number) {
             {
               binding_type: "view",
               source_control_name: slotName,
-              source_property_name: "#tzgq_title",
+              source_property_name: "#tzgq_title_key",
               target_property_name: "#text",
               resolve_sibling_scope: true,
             },
@@ -184,7 +199,81 @@ function buildToastSlot(index: number) {
   };
 }
 
-export function buildHudScreenUi() {
+function debugLabel(name: string, prop: string, y: number) {
+  return {
+    [name]: {
+      type: "label",
+      layer: 2,
+      text: "#text",
+      localize: false,
+      shadow: true,
+      color: [1, 1, 1],
+      font_scale_factor: 0.7,
+      anchor_from: "top_left",
+      anchor_to: "top_left",
+      offset: [4, y],
+      size: [300, 12],
+      bindings: [
+        {
+          binding_type: "view",
+          source_control_name: "tzgq_debug_panel",
+          source_property_name: prop,
+          target_property_name: "#text",
+          resolve_sibling_scope: true,
+        },
+      ],
+    },
+  };
+}
+
+function buildDebugControls() {
+  return {
+    tzgq_debug_slot0_frame: {
+      type: "image",
+      texture: "textures/ui/White",
+      color: [1, 0, 0],
+      alpha: 0.35,
+      anchor_from: "top_right",
+      anchor_to: "top_right",
+      offset: [-4, 4],
+      size: [160, 32],
+      layer: 119,
+    },
+    tzgq_debug_panel: {
+      type: "image",
+      texture: "textures/ui/Black",
+      alpha: 0.72,
+      anchor_from: "top_left",
+      anchor_to: "top_left",
+      offset: [4, 4],
+      size: [310, 92],
+      layer: 200,
+      bindings: [
+        { binding_name: "#hud_title_text_string" },
+        { binding_type: "view", source_property_name: "('RAW: ' + ('%.60s' * #hud_title_text_string))", target_property_name: "#dbg_raw" },
+        { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#dbg_latch_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_property_name: "('LATCH: ' + ('%.60s' * #dbg_latch_src))", target_property_name: "#dbg_latch" },
+        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_body", target_property_name: "#dbg_body_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_property_name: "('BODY: ' + ('%.40s' * #dbg_body_src))", target_property_name: "#dbg_body" },
+        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_icon", target_property_name: "#dbg_icon_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_property_name: "('ICON: ' + #dbg_icon_src)", target_property_name: "#dbg_icon" },
+        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_title_key", target_property_name: "#dbg_title_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_property_name: "('KEY: ' + #dbg_title_src)", target_property_name: "#dbg_title" },
+        { binding_type: "view", source_property_name: "('T400:' + ('%.18s' * (#hud_title_text_string - ('%.400s' * #hud_title_text_string))) + ' | T500:' + ('%.18s' * (#hud_title_text_string - ('%.500s' * #hud_title_text_string))))", target_property_name: "#dbg_tail" },
+      ],
+      controls: [
+        debugLabel("dbg_line_raw", "#dbg_raw", 4),
+        debugLabel("dbg_line_latch", "#dbg_latch", 18),
+        debugLabel("dbg_line_body", "#dbg_body", 32),
+        debugLabel("dbg_line_icon", "#dbg_icon", 46),
+        debugLabel("dbg_line_title", "#dbg_title", 60),
+        debugLabel("dbg_line_tail", "#dbg_tail", 74),
+      ],
+    },
+  };
+}
+
+export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
   const titleHideModification = {
     modifications: [
       {
@@ -205,6 +294,19 @@ export function buildHudScreenUi() {
   const titleHides: Record<string, unknown> = {};
   for (const controlPath of CUSTOMHUD_TITLE_CONTROLS) {
     titleHides[controlPath] = titleHideModification;
+  }
+
+  const rootControls: Record<string, unknown>[] = [
+    { "tzgq_toast_latch@hud.tzgq_toast_latch": {} },
+    { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
+    { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
+    { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
+  ];
+  if (debugOverlay) {
+    rootControls.push(
+      { "tzgq_debug_slot0_frame@hud.tzgq_debug_slot0_frame": {} },
+      { "tzgq_debug_panel@hud.tzgq_debug_panel": {} },
+    );
   }
 
   return {
@@ -233,15 +335,11 @@ export function buildHudScreenUi() {
     tzgq_toast_slot_0: buildToastSlot(0),
     tzgq_toast_slot_1: buildToastSlot(1),
     tzgq_toast_slot_2: buildToastSlot(2),
+    ...(debugOverlay ? buildDebugControls() : {}),
     tzgq_toast_root: {
       type: "panel",
       size: ["100%", "100%"],
-      controls: [
-        { "tzgq_toast_latch@hud.tzgq_toast_latch": {} },
-        { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
-        { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
-        { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
-      ],
+      controls: rootControls,
     },
     root_panel: {
       modifications: [

@@ -1,6 +1,6 @@
 import { EntityTypes, ItemTypes, system } from "@minecraft/server";
 import { completionToastEnabled, toastStyle } from "../generated/settings.js";
-import { toastIcons } from "../generated/toastIcons.js";
+import { toastIcons, toastIds } from "../generated/toastIcons.js";
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_COOLDOWN_MS = 1500;
@@ -13,7 +13,7 @@ export const WUPO_BG_LEN = 50;
 export const WUPO_DEFAULT_BG = "textures/ui/questbook/toast_task";
 export const WUPO_PROBE_ITEMS = ["ms:book_of_knowledge", "ms:gongfa_scroll", "ms:elixir_chenlusui"];
 
-// BedrockAdvancements protocol constants (title-channel CUSTOMHUD:ba_toast:).
+// BedrockAdvancements protocol constants (title-channel CUSTOMHUD:ba_toast:, ~442 chars, unchanged).
 export const BA_PREFIX = "CUSTOMHUD:ba_toast:";
 export const BA_CATEGORY = "tzgq_quest";
 export const BA_CATEGORY_LEN = 20;
@@ -24,13 +24,13 @@ export const BA_STAY_TICKS = 80;
 export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
-// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 stacked slots).
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 slots × 70 = 234 chars total).
 export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
-export const BTB_SLOT_ICON_LEN = 118;
-export const BTB_SLOT_TITLE_LEN = 80;
+export const BTB_SLOT_ID_LEN = 4;
+export const BTB_SLOT_ICON_LEN = 64;
 export const BTB_MAX_SLOTS = 3;
 export const BTB_TOAST_DURATION_TICKS = 90;
 export const BTB_SHOW_TITLE_TICKS = 10;
@@ -80,11 +80,11 @@ export function buildBtbPayload(slots) {
   let out = BTB_SHOW_PREFIX;
   for (let i = 0; i < BTB_MAX_SLOTS; i++) {
     const entry = slots[i];
-    if (entry && entry.titleKey) {
+    if (entry && entry.toastId) {
       const icon = entry.icon || TOAST_DEFAULT_ICON;
-      out += `${i}:${padField(icon, BTB_SLOT_ICON_LEN, "$")}${padField(entry.titleKey, BTB_SLOT_TITLE_LEN, "$")}`;
+      out += `${i}:${padField(entry.toastId, BTB_SLOT_ID_LEN, "$")}${padField(icon, BTB_SLOT_ICON_LEN, "$")}`;
     } else {
-      out += `${i}:${"$".repeat(BTB_SLOT_ICON_LEN + BTB_SLOT_TITLE_LEN)}`;
+      out += `${i}:${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
     }
   }
   return out;
@@ -375,9 +375,13 @@ function sendBtbToast(player, entry) {
   return true;
 }
 
-export function notify(player, { icon, titleKey }) {
+export function notify(player, { icon, titleKey, toastId }) {
   if (!player?.isValid || !titleKey) return false;
-  const entry = { icon: icon || TOAST_DEFAULT_ICON, titleKey };
+  const entry = {
+    icon: icon || TOAST_DEFAULT_ICON,
+    titleKey,
+    toastId: typeof toastId === "string" && toastId.length ? toastId : "0001",
+  };
   const adapter = resolveToastAdapter();
   if (adapter === "wupo") {
     if (sendWupoToast(player, entry)) return true;
@@ -403,7 +407,8 @@ export function enqueueQuestToast(player, campaign, quest) {
   map[key] = now;
 
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
-  return notify(player, { icon, titleKey: quest.titleKey });
+  const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "0001";
+  return notify(player, { icon, titleKey: quest.titleKey, toastId });
 }
 
 export function clearToastQueue(playerId) {

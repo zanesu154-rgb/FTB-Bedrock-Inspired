@@ -20,7 +20,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LO
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
-import { buildHudScreenUi, TOAST_DEFAULT_ICON } from "./toastUi";
+import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -57,6 +57,7 @@ export type PackInput = {
   grantStarterBook?: boolean;
   completionToastEnabled?: boolean;
   toastStyle?: ToastStyle;
+  toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
 };
@@ -247,8 +248,20 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     maxDetail: Math.max(0, ...detailSizes), components,
   };
   const toastIcons: Record<string, string> = {};
+  const toastIds: Record<string, string> = {};
+  let toastSeq = 0;
   for (const campaign of input.config.campaigns) {
     for (const quest of campaign.quests) {
+      toastSeq++;
+      const shortId = String(toastSeq).padStart(4, "0");
+      const questKey = `${campaign.id}/${quest.id}`;
+      toastIds[questKey] = shortId;
+
+      const enTitle = detailLang.en_US[quest.titleKey] ?? input.lang.en_US[quest.titleKey] ?? parseLang(enTemplate)[quest.titleKey] ?? quest.titleKey;
+      const zhTitle = detailLang.zh_CN[quest.titleKey] ?? input.lang.zh_CN[quest.titleKey] ?? parseLang(zhTemplate)[quest.titleKey] ?? quest.titleKey;
+      detailLang.en_US[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = enTitle;
+      detailLang.zh_CN[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = zhTitle;
+
       const iconId = quest.icon;
       let resolved: string | undefined;
       if (uploadedIconIds.has(iconId)) {
@@ -265,13 +278,24 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
           resolved = resolveForeground(iconId, uploads.has(iconId)).texture || TOAST_DEFAULT_ICON;
         }
       }
-      toastIcons[`${campaign.id}/${quest.id}`] = resolved || TOAST_DEFAULT_ICON;
+      let iconPath = resolved || TOAST_DEFAULT_ICON;
+      if (iconPath.length > BTB_SLOT_ICON_LEN) {
+        const existingPng = files.get(`Quests_RP/${iconPath}.png`) ?? input.template.get(`Quests_RP/${iconPath}.png`);
+        if (existingPng) {
+          const shortTex = `textures/tzgq/toast/${shortId}`;
+          put(`Quests_RP/${shortTex}.png`, existingPng);
+          iconPath = shortTex;
+        } else {
+          iconPath = TOAST_DEFAULT_ICON;
+        }
+      }
+      toastIcons[questKey] = iconPath;
     }
   }
-  putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\n`);
+  putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (toastEnabled) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
