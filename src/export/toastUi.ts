@@ -5,7 +5,8 @@ export const TOAST_SOUND = "random.toast";
 
 const PREFIX_LEN = TOAST_PREFIX.length;
 const IS_TOAST = `(('%.${PREFIX_LEN}s' * #text) = '${TOAST_PREFIX}')`;
-const NOT_TOAST = `(not ${IS_TOAST})`;
+// Exact WUPO hide expression (MS_RP/ui/hud_screen.json:74 & MS_RP/ui/chat_screen.json:6) adapted to tzgq.t.
+const HIDE_TOAST_EXPR = `(('§␛' + #text + '§r') - ('§␛' + '${TOAST_PREFIX}') = ('§␛' + #text + '§r'))`;
 
 export function buildHudScreenUi() {
   return {
@@ -29,7 +30,8 @@ export function buildHudScreenUi() {
       from: [-4, 4],
       to: [180, 4],
       duration: 0.6,
-      destroy_at_end: "tzgq_toast_panel",
+      // Matches WUPO MS_RP/ui/hud_screen.json:4426 so chat_item_factory removes the slot and later toasts shift up.
+      destroy_at_end: "chat_grid_item",
     },
     tzgq_toast_box: {
       type: "image",
@@ -122,7 +124,8 @@ export function buildHudScreenUi() {
       type: "panel",
       anchor_from: "top_right",
       anchor_to: "top_right",
-      size: ["100%", "100%cm + 2px"],
+      // Matches WUPO MS_RP/ui/hud_screen.json:4291.
+      size: ["100%", "100%cm + 0.5px"],
       controls: [{ "tzgq_toast_box@hud.tzgq_toast_box": {} }],
     },
     tzgq_toast_factory: {
@@ -144,17 +147,18 @@ export function buildHudScreenUi() {
         },
       ],
     },
+    // Bind #text explicitly on parent chat_grid_item (panel) so HIDE_TOAST_EXPR reads the factory text
+    // without overwriting WUPO's child #visible bindings on chat_text/chat_background (MS_RP/ui/hud_screen.json:55-96).
     chat_grid_item: {
       modifications: [
         {
           array_name: "bindings",
           operation: "insert_back",
           value: [
-            { binding_name: "#on_new_death_screen" },
             { binding_name: "#text" },
             {
               binding_type: "view",
-              source_property_name: `((not #on_new_death_screen) and ${NOT_TOAST})`,
+              source_property_name: HIDE_TOAST_EXPR,
               target_property_name: "#visible",
             },
           ],
@@ -167,6 +171,8 @@ export function buildHudScreenUi() {
 export function buildChatScreenUi() {
   return {
     namespace: "chat",
+    // Bind #text explicitly on parent messages_text (panel) so HIDE_TOAST_EXPR hides tzgq.t.
+    // without overwriting WUPO's child #visible binding on messages_text/text (MS_RP/ui/chat_screen.json:2-10).
     messages_text: {
       modifications: [
         {
@@ -174,10 +180,9 @@ export function buildChatScreenUi() {
           operation: "insert_back",
           value: [
             { binding_name: "#text" },
-            { binding_name: "#chat_visible" },
             {
               binding_type: "view",
-              source_property_name: `(#chat_visible and ${NOT_TOAST})`,
+              source_property_name: HIDE_TOAST_EXPR,
               target_property_name: "#visible",
             },
           ],

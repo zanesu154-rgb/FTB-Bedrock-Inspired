@@ -12,8 +12,8 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Export includes HUD toast prototype (hud_screen.json, chat_screen.json, ui/toast.js, toastIcons.js, tzgq.ui.toast_complete).
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f17241c7d3395b86e4353ddb858711e2f3de217e34070d8c579b14c9806ec16e"`);
+  // Export includes WUPO-aligned HUD toast prototype + manifest metadata.product_type = "addon".
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"26689ee3787b8afe4bda81db3d9f981cd97cfa4a174c2827c5e41661dfca5931"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +32,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"ceffeae9474eceae8b9ae7db43140053f45258a05c17c20e8f53fdfb77cd0c77"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"321ecb2122e6b75c4bb597c515e0e11b0f28e9a246337b2e0c6044d6b902eb9c"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

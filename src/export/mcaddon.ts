@@ -381,6 +381,7 @@ function versioned(identity: ExportIdentity) {
 function bpManifest(identity: ExportIdentity, external: PackReference[]) {
   return {
     format_version: 2,
+    metadata: { product_type: "addon" },
     header: { ...versioned(identity), uuid: identity.bpHeader },
     modules: [
       { type: "data", uuid: identity.bpData, version: identity.version },
@@ -398,6 +399,7 @@ function bpManifest(identity: ExportIdentity, external: PackReference[]) {
 function rpManifest(identity: ExportIdentity) {
   return {
     format_version: 2,
+    metadata: { product_type: "addon" },
     capabilities: ["pbr"],
     header: { ...versioned(identity), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],

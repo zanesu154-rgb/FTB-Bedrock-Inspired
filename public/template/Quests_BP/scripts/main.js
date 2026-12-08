@@ -8,7 +8,7 @@ import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
-import { clearToastQueue, startToastLoop } from "./ui/toast.js";
+import { clearToastQueue } from "./ui/toast.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -212,5 +212,4 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
 
 system.run?.(() => broadcastPresence());
 if (typeof startPolling === "function") startPolling();
-if (typeof startToastLoop === "function") startToastLoop();
 trackQuestBooks();
