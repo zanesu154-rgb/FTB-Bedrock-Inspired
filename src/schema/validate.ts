@@ -438,6 +438,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   }
 
   const keys = referencedKeys(config);
+  const descriptionKeys = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.descriptionKey)));
   for (const key of keys) {
     if (!(key in ctx.lang.en_US) || ctx.lang.en_US[key] === "") {
       push({ severity: "error", code: "lang.missing", message: `en_US 缺少 ${key}` });
@@ -445,6 +446,15 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       push({ severity: "error", code: "lang.placeholder", message: `${key} 的中英文占位符不一致` });
     } else if (!(key in ctx.lang.zh_CN)) {
       push({ severity: "warning", code: "lang.optional", message: `zh_CN 缺少 ${key}` });
+    }
+  }
+  const allLangKeys = new Set([...keys, ...Object.keys(ctx.lang.en_US), ...Object.keys(ctx.lang.zh_CN)]);
+  for (const key of allLangKeys) {
+    if (descriptionKeys.has(key)) continue;
+    for (const [locale, strings] of Object.entries(ctx.lang)) {
+      if (/[\r\n]/.test(strings[key] ?? "")) {
+        push({ severity: "error", code: "lang.newline", message: `${locale} 文案 ${key} 不允许包含换行` });
+      }
     }
   }
   return issues;

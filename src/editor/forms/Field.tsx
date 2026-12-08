@@ -18,30 +18,43 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter, autoFocus }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; autoFocus?: boolean; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter, autoFocus, multiline }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
   commit.current = onCommit;
   useEffect(() => () => clearTimeout(timer.current), [value]);
   const help = Object.keys(fieldHelp).find(key => uiText(key) === label);
+  const commonProps = {
+    autoFocus,
+    ...attributes,
+    "aria-label": label,
+    placeholder,
+    defaultValue: value,
+    key: debounce === undefined ? value : undefined,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (debounce === undefined) return;
+      const next = event.currentTarget.value;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => { if (next !== value) commit.current(next); }, debounce);
+    },
+    onBlur: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      clearTimeout(timer.current);
+      if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
+    },
+  };
   return (
     <label className="field">{label}
-      <input autoFocus={autoFocus} {...attributes} aria-label={label} placeholder={placeholder} defaultValue={value} key={debounce === undefined ? value : undefined}
-        ref={element => { if (element && document.activeElement !== element) element.value = value; }}
-        onChange={event => {
-          if (debounce === undefined) return;
-          const next = event.currentTarget.value;
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => { if (next !== value) commit.current(next); }, debounce);
-        }}
-        onKeyDown={commitOnEnter ? event => {
-          if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-        } : undefined}
-        onBlur={event => {
-          clearTimeout(timer.current);
-          if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
-        }} />
+      {multiline ? (
+        <textarea rows={4} {...commonProps}
+          ref={element => { if (element && document.activeElement !== element) element.value = value; }} />
+      ) : (
+        <input {...commonProps}
+          ref={element => { if (element && document.activeElement !== element) element.value = value; }}
+          onKeyDown={commitOnEnter ? event => {
+            if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+          } : undefined} />
+      )}
       {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>

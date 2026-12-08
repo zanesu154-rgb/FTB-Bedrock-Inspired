@@ -61,9 +61,19 @@ function grantLeaf(player, reward) {
   if (reward.type === "item") giveItemSafely(player, reward.itemId, reward.count);
   else if (reward.type === "xp" && reward.unit === "points") player.addExperience(reward.amount);
   else if (reward.type === "xp" && reward.unit === "levels") player.addLevels(reward.amount);
-  else if (reward.type === "command") player.runCommand(reward.command);
-  else if (reward.type === "loot_table") player.runCommand(`loot spawn ~ ~ ~ loot "${reward.table}"`);
-  else throw Error(`Unknown reward: ${reward.type}`);
+  else if (reward.type === "command") {
+    const tag = `tzgq_cmd_${Math.random().toString(36).slice(2, 10)}`;
+    const cmd = reward.command.replace(/^\//, "");
+    player.addTag(tag);
+    try {
+      player.dimension.runCommand(`execute as @a[tag=${tag}] at @s run ${cmd}`);
+    } finally {
+      try { player.removeTag(tag); } catch {}
+    }
+  } else if (reward.type === "loot_table") {
+    const loc = player.location;
+    player.dimension.runCommand(`loot spawn ${loc.x} ${loc.y} ${loc.z} loot "${reward.table}"`);
+  } else throw Error(`Unknown reward: ${reward.type}`);
 }
 
 function markClaimedAt(quest, record) {

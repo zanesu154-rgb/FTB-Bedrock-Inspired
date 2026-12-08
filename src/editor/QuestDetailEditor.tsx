@@ -50,7 +50,7 @@ export function QuestDetailEditor({ onClose }: { onClose: () => void }) {
         <EntryToolbar quest={quest} onChange={onChange} onOpen={(group, id) => setEntry({ group, id })} />
         {entry?.group === "conditions" && <Conditions onlyId={entry.id} quest={quest} advanced={false} onChange={onChange} />}
         {entry?.group === "rewards" && <Rewards onlyId={entry.id} quest={quest} advanced={false} onChange={onChange} />}
-        <Field label={uiText("说明")} value={localized(lang, editLocale, quest.descriptionKey)}
+        <Field multiline label={uiText("说明")} value={localized(lang, editLocale, quest.descriptionKey)}
           onCommit={value => state.setLang(editLocale, quest.descriptionKey, value)} />
         <p className="quest-detail-editor-deps">{uiText("依赖")} · {dependencyTitles.length ? dependencyTitles.join(" · ") : uiText("无")}</p>
       </div>

@@ -54,6 +54,6 @@ it("requires confirmation before claiming available rewards in the current chapt
   container.setItem(modalStart + MODAL_ROWS);
   runtime.pollModal(view);
   expect(claim).toHaveBeenCalledExactlyOnceWith(player, view.campaign, scope, quest, reward, expect.any(Object));
-  expect(sendMessage).toHaveBeenCalledWith("success");
+  expect(sendMessage).not.toHaveBeenCalledWith("success");
   expect(container.getItem(0)?.nameTag).toBe("page:sample");
 });

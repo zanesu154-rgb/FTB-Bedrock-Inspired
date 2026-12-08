@@ -735,7 +735,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <EntryToolbar quest={quest} onChange={onChange} />
     <details open><SectionSummary label="内容" value={title || uiText("无")} />
       <Field key={locale} debounce={500} hint={uiText("显示在任务详情的标题栏。")} label={uiText("标题")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
-      <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <Field multiline field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
         onChange={event => onChange({ optional: event.target.checked || undefined })} />
         <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
