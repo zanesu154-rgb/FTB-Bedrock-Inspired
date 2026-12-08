@@ -9,7 +9,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -209,8 +209,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome) }));
+  const scrollThumb: UiControl = skin === "btb"
+    ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
+    : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
   return { ...templates, ...scrollContents,
-    ...(Object.keys(scrollContents).length ? { graph_scroll_thumb: image(btbTexture("btn_default"), [0, 0], [8, "100%"]) } : {}),
+    ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
+    ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
