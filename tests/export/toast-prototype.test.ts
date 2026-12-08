@@ -107,9 +107,24 @@ describe("HUD completion toast adapter (§3)", () => {
       expect(slot.bindings).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", resolve_sibling_scope: true }),
-          expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (not (#tzgq_id = '')))" }),
+          expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))" }),
         ]),
       );
+      // Per-slot animation chosen via variables/requires on the fixed-position state letter in $title_text.
+      expect(slot["$slot_anim|default"]).toBe("@hud.tzgq_anim_hold");
+      expect(slot.anims).toEqual(["$slot_anim"]);
+      const pos = 24 + 71 * idx + 1;
+      const letter = `(('%.${pos + 1}s' * $title_text) - ('%.${pos}s' * $title_text))`;
+      for (const [ch, name] of [["i", "in"], ["o", "out"], ["u", "up"]] as const) {
+        expect(slot.variables).toContainEqual({
+          requires: `((('%.24s' * $title_text) = 'CUSTOMHUD:tzgq_toast:[s]') and (${letter} = '${ch}'))`,
+          "$slot_anim": `@hud.tzgq_anim_${name}_${idx}`,
+        });
+      }
+      const y = 4 + 34 * idx;
+      expect(hud[`tzgq_anim_in_${idx}`]).toMatchObject({ anim_type: "offset", duration: 0.5, from: [160, y], to: [-4, y] });
+      expect(hud[`tzgq_anim_out_${idx}`]).toMatchObject({ duration: 0.5, from: [-4, y], to: [160, y], next: `@hud.tzgq_anim_off_${idx}` });
+      expect(hud[`tzgq_anim_up_${idx}`]).toMatchObject({ duration: 0.5, from: [-4, y + 34], to: [-4, y] });
     }
     // Debug lines live inside the stack and are absent from formal exports.
     expect(JSON.stringify(hud.tzgq_toast_stack.controls)).not.toContain("tzgq_debug");
@@ -203,12 +218,12 @@ describe("HUD completion toast adapter (§3)", () => {
       { translate: "t.q1" },
     ]);
 
-    // If WUPO sendMessage throws, notify falls back to BTB built-in title toast ([s] prefix, 234 chars).
+    // If WUPO sendMessage throws, notify falls back to BTB built-in title toast ([s] prefix, 237 chars).
     player.sendMessage.mockImplementationOnce(() => { throw new Error("chat unavailable"); });
     expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
     expect(titles).toHaveLength(1);
-    expect(titles[0].length).toBe(234);
-    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aq0001textures/items/emerald$")).toBe(true);
+    expect(titles[0].length).toBe(237);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aiq0001textures/items/emerald$")).toBe(true);
 
     // Only BA present -> BA wins.
     present.delete("ms:book_of_knowledge");
@@ -266,7 +281,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(titles[3]).toContain("t.q2$");
   });
 
-  it("handles 5 consecutive BTB built-in toasts: max 3 active (234 chars), shifts up on expiry, ends with [h]", () => {
+  it("handles 5 consecutive BTB built-in toasts: max 3 active (237 chars), shifts up on expiry, ends with [h]", () => {
     let tick = 10;
     const titles: string[] = [];
     let pendingExpiry: (() => void) | undefined;
@@ -314,27 +329,61 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(toast.enqueueQuestToast(player, campaign, { id: "q4", titleKey: "t.q4" })).toBe(true);
     expect(toast.enqueueQuestToast(player, campaign, { id: "q5", titleKey: "t.q5" })).toBe(true);
     expect(titles).toHaveLength(3);
-    expect(titles[2].length).toBe(234);
+    expect(titles[2].length).toBe(237);
     expect(titles[2].startsWith("CUSTOMHUD:tzgq_toast:[s]")).toBe(true);
-    expect(titles[2]).toContain("Aq0001textures/items/diamond");
-    expect(titles[2]).toContain("Bq0002textures/items/emerald");
-    expect(titles[2]).toContain("Cq0003textures/items/torch");
+    
+    const slotOf = (title: string, i: number) => title.slice(24 + 71 * i, 24 + 71 * (i + 1));
+    const head = (title: string, i: number) => slotOf(title, i).slice(0, 7);
+    // New toasts: the newcomer is 'i', the rest 'h' (titles[0..2] are the first three adds).
+    expect(head(titles[0], 0)).toBe("Aiq0001");
+    expect(head(titles[1], 0)).toBe("Ahq0001");
+    expect(head(titles[1], 1)).toBe("Biq0002");
+    expect(head(titles[2], 1)).toBe("Bhq0002");
+    expect(head(titles[2], 2)).toBe("Ciq0003");
+    // Unused slots in the first title are placeholders that can never satisfy the 'q' visibility test.
+    expect(slotOf(titles[0], 1).startsWith("Bh$$$$$")).toBe(true);
+    expect(slotOf(titles[0], 2).startsWith("Ch$$$$$")).toBe(true);
+    expect(slotOf(titles[0], 1).slice(2, 3)).toBe("$");
 
-    // Expire q1 (at tick 100): q2 -> slot 0, q3 -> slot 1, queued q4 -> slot 2.
+    const states = (title: string) => [0, 1, 2].map((i) => head(title, i));
+    // q1 expires at tick 100: it slides out, the others hold.
     tick = 100;
     pendingExpiry!();
     expect(titles).toHaveLength(4);
-    expect(titles[3]).toContain("Aq0002textures/items/emerald");
-    expect(titles[3]).toContain("Bq0003textures/items/torch");
-    expect(titles[3]).toContain("Cq0004textures/items/apple");
-
-    // Expire q2 (at tick 110): q3 -> slot 0, q4 -> slot 1, queued q5 -> slot 2.
+    expect(states(titles[3])).toEqual(["Aoq0001", "Bhq0002", "Chq0003"]);
+    // After the slide-out (tick 110): q1 removed, q2/q3 move up, queued q4 slides in at the bottom.
     tick = 110;
     pendingExpiry!();
     expect(titles).toHaveLength(5);
-    expect(titles[4]).toContain("Aq0003textures/items/torch");
-    expect(titles[4]).toContain("Bq0004textures/items/apple");
-    expect(titles[4]).toContain("Cq0005textures/items/bread");
+    expect(states(titles[4])).toEqual(["Auq0002", "Buq0003", "Ciq0004"]);
+    // q2 (expired at 110) starts sliding out one tick later.
+    tick = 111;
+    pendingExpiry!();
+    expect(states(titles[5])).toEqual(["Aoq0002", "Bhq0003", "Chq0004"]);
+    tick = 121;
+    pendingExpiry!();
+    expect(states(titles[6])).toEqual(["Auq0003", "Buq0004", "Ciq0005"]);
+    tick = 122;
+    pendingExpiry!();
+    expect(states(titles[7])).toEqual(["Aoq0003", "Bhq0004", "Chq0005"]);
+    tick = 132;
+    pendingExpiry!();
+    expect(states(titles[8])).toEqual(["Auq0004", "Buq0005", "Ch$$$$$"]);
+    tick = 200;
+    pendingExpiry!();
+    expect(states(titles[9])).toEqual(["Aoq0004", "Bhq0005", "Ch$$$$$"]);
+    tick = 210;
+    pendingExpiry!();
+    expect(states(titles[10])).toEqual(["Auq0005", "Bh$$$$$", "Ch$$$$$"]);
+    tick = 211;
+    pendingExpiry!();
+    expect(states(titles[11])).toEqual(["Aoq0005", "Bh$$$$$", "Ch$$$$$"]);
+    // Everything gone -> [h].
+    tick = 221;
+    pendingExpiry!();
+    expect(titles).toHaveLength(13);
+    expect(titles[12]).toBe("CUSTOMHUD:tzgq_toast:[h]");
+
     // Rule: every intermediate of the step-wise parse chain starts with a non-digit (JSON UI treats digit-leading strings as numbers).
     for (const title of titles.filter((t) => t.startsWith("CUSTOMHUD:tzgq_toast:[s]"))) {
       const stateful = title.replace("CUSTOMHUD:tzgq_toast:", "");
@@ -342,20 +391,15 @@ describe("HUD completion toast adapter (§3)", () => {
       let rest = stateful.replace(state, "");
       const chain = [stateful, rest];
       for (let i = 0; i < 3; i++) {
-        const raw = rest.slice(0, 70);
-        const head = raw.slice(0, 6);
-        chain.push(raw, head, head.replace("ABC"[i], ""), raw.replace(head, ""));
+        const raw = rest.slice(0, 71);
+        const h = raw.slice(0, 7);
+        const tagState = raw.slice(0, 2);
+        chain.push(raw, h, tagState, h.replace(tagState, ""), raw.replace(h, ""));
         rest = rest.replace(raw, "");
         if (rest) chain.push(rest);
       }
       for (const value of chain.filter(Boolean)) expect(value, value).toMatch(/^[^0-9]/);
     }
-
-    // Expire all remaining -> sends CUSTOMHUD:tzgq_toast:[h] so all 3 slots hide.
-    tick = 300;
-    pendingExpiry!();
-    expect(titles).toHaveLength(6);
-    expect(titles[5]).toBe("CUSTOMHUD:tzgq_toast:[h]");
   });
 
   it("emits customhud:busy before BTB title, defers during foreign customhud:busy, and resends after busy ends", () => {
@@ -406,13 +450,13 @@ describe("HUD completion toast adapter (§3)", () => {
     const defer = timeouts.find(t => !t.cleared && t.delay === 30);
     expect(defer).toBeDefined();
     defer!.fn();
-    expect(sentEvents).toEqual([{ id: "customhud:busy", message: "p1 10" }]);
+    expect(sentEvents).toEqual([{ id: "customhud:busy", message: "p1 74" }]);
     expect(titles).toHaveLength(1);
-    expect(titles[0].length).toBe(234);
-    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aq0001textures/items/diamond$")).toBe(true);
+    expect(titles[0].length).toBe(237);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aiq0001textures/items/diamond$")).toBe(true);
 
     // Self-echo of our own customhud:busy is ignored.
-    expect(toast.handleCustomHudBusy("p1 10")).toBe(false);
+    expect(toast.handleCustomHudBusy("p1 74")).toBe(false);
   });
 
   it("coalesces multiple playerInventoryItemChange events in the same tick into one next-tick inspectCollect", () => {

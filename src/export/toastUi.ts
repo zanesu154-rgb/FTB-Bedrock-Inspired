@@ -3,10 +3,11 @@ export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_TAG_LEN = 1; // "A", "B", "C" (letter: remainders must never start with a digit)
+export const BTB_SLOT_STATE_LEN = 1; // i = slide in, h = hold, o = slide out, u = move up
 export const BTB_SLOT_ID_LEN = 5; // "q0001".."q9999" (letter q + 4 digits)
 export const BTB_SLOT_ICON_LEN = 64; // max icon texture path length (<= 64)
-export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 70
-export const BTB_MAX_SLOTS = 3; // 24 + 3 * 70 = 234 chars total (well under 300)
+export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 71
+export const BTB_MAX_SLOTS = 3; // 24 + 3 * 71 = 237 chars total
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_SOUND = "random.toast";
@@ -26,8 +27,12 @@ export const CUSTOMHUD_TITLE_CONTROLS = [
 ] as const;
 
 const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
-const HEAD_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN; // 6
-const SLOT_TAGS = ["A", "B", "C"];
+const TAGSTATE_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN; // 2
+const HEAD_LEN = TAGSTATE_LEN + BTB_SLOT_ID_LEN; // 7
+export const TOAST_SLOT_STEP = 34;
+export const TOAST_SLOT_X = -4;
+export const TOAST_SLOT_OFFSCREEN_X = 160;
+export const TOAST_ANIM_SECONDS = 0.5;
 
 const v = (src: string, tgt: string) => ({ binding_type: "view", source_property_name: src, target_property_name: tgt });
 
@@ -50,7 +55,8 @@ function buildParseBindings(slotCount: number) {
   for (let i = 0; i < slotCount; i++) {
     bindings.push(
       v(`('%.${HEAD_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_head`),
-      v(`(#tzgq_s${i}_head - '${SLOT_TAGS[i]}')`, `#tzgq_s${i}_id`),
+      v(`('%.${TAGSTATE_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_tagstate`),
+      v(`(#tzgq_s${i}_head - #tzgq_s${i}_tagstate)`, `#tzgq_s${i}_id`),
       v(`((#tzgq_s${i}_raw - #tzgq_s${i}_head) - '$')`, `#tzgq_s${i}_icon`),
       v(`('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_s${i}_id)`, `#tzgq_s${i}_key`),
     );
@@ -75,20 +81,56 @@ function buildSlotBindings(index: number) {
     v(`#tzgq_s${index}_id`, "#tzgq_id"),
     v(`#tzgq_s${index}_icon`, "#tzgq_icon"),
     v(`#tzgq_s${index}_key`, "#tzgq_title_key"),
-    v("(#tzgq_show and (not (#tzgq_id = '')))", "#visible"),
+    v("(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))", "#visible"),
   ];
+}
+
+// State letter of slot `index` inside $title_text: a fixed position, read as the difference of two '%.Ns' cuts.
+function slotStateLetterExpr(index: number) {
+  const pos = BTB_SHOW_PREFIX.length + index * BTB_SLOT_LEN + BTB_SLOT_TAG_LEN;
+  return `(('%.${pos + 1}s' * $title_text) - ('%.${pos}s' * $title_text))`;
+}
+
+function buildSlotVariables(index: number) {
+  // Only titles that really are [s] tzgq_toast payloads carry state letters; any other title (foreign pack, /title)
+  // falls back to the default hold animation so slots stay put and nothing replays.
+  const isBtb = `(('%.${BTB_SHOW_PREFIX.length}s' * $title_text) = '${BTB_SHOW_PREFIX}')`;
+  return [
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'i'))`, "$slot_anim": `@hud.tzgq_anim_in_${index}` },
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'o'))`, "$slot_anim": `@hud.tzgq_anim_out_${index}` },
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'u'))`, "$slot_anim": `@hud.tzgq_anim_up_${index}` },
+  ];
+}
+
+function buildSlotAnims() {
+  const anims: Record<string, unknown> = {
+    tzgq_anim_hold: { anim_type: "wait", duration: 0.05 },
+  };
+  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
+    const y = 4 + i * TOAST_SLOT_STEP;
+    const here = [TOAST_SLOT_X, y];
+    const off = [TOAST_SLOT_OFFSCREEN_X, y];
+    anims[`tzgq_anim_in_${i}`] = { anim_type: "offset", easing: "out_cubic", duration: TOAST_ANIM_SECONDS, from: off, to: here };
+    anims[`tzgq_anim_out_${i}`] = { anim_type: "offset", easing: "in_cubic", duration: TOAST_ANIM_SECONDS, from: here, to: off, next: `@hud.tzgq_anim_off_${i}` };
+    anims[`tzgq_anim_off_${i}`] = { anim_type: "offset", duration: 60, from: off, to: off };
+    anims[`tzgq_anim_up_${i}`] = { anim_type: "offset", easing: "in_out_cubic", duration: TOAST_ANIM_SECONDS, from: [TOAST_SLOT_X, y + TOAST_SLOT_STEP], to: here };
+  }
+  return anims;
 }
 
 function buildToastSlot(index: number) {
   const slotName = `tzgq_toast_slot_${index}`;
   return {
+    "$slot_anim|default": "@hud.tzgq_anim_hold",
+    variables: buildSlotVariables(index),
+    anims: ["$slot_anim"],
     type: "image",
     texture: "textures/ui/greyBorder",
     nineslice_size: 4,
     anchor_from: "top_right",
     anchor_to: "top_right",
     size: [160, 32],
-    offset: [-4, 4 + index * 34],
+    offset: [TOAST_SLOT_X, 4 + index * TOAST_SLOT_STEP],
     layer: 120,
     bindings: buildSlotBindings(index),
     controls: [
@@ -169,6 +211,7 @@ const STACK_DEBUG_LINES: [string, string, string, number][] = [
   ["tzgq_debug_state_line", "STATE", "#tzgq_state", 8],
   ["tzgq_debug_body_line", "BODY", "#tzgq_body", 40],
   ["tzgq_debug_id_line", "ID0", "#tzgq_s0_id", 8],
+  ["tzgq_debug_tagstate_line", "TAGST0", "#tzgq_s0_tagstate", 4],
   ["tzgq_debug_icon_line", "ICON0", "#tzgq_s0_icon", 70],
   ["tzgq_debug_key_line", "KEY0", "#tzgq_s0_key", 40],
 ];
@@ -317,6 +360,7 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
         },
       ],
     },
+    ...buildSlotAnims(),
     tzgq_toast_slot_0: buildToastSlot(0),
     tzgq_toast_slot_1: buildToastSlot(1),
     tzgq_toast_slot_2: buildToastSlot(2),

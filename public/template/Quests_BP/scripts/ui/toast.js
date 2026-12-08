@@ -24,13 +24,19 @@ export const BA_STAY_TICKS = 80;
 export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
-// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 slots × 70 = 234 chars total).
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 slots × 71 = 237 chars total).
 export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_ID_LEN = 5; // "q0001"
 export const BTB_SLOT_TAGS = ["A", "B", "C"]; // letters: JSON UI treats digit-leading strings as numbers
+// Per-slot state letter (second char of each slot): i = slide in, h = hold, o = slide out, u = move up one slot.
+export const BTB_STATE_IN = "i";
+export const BTB_STATE_HOLD = "h";
+export const BTB_STATE_OUT = "o";
+export const BTB_STATE_UP = "u";
+export const BTB_ANIM_TICKS = 10; // 0.5 s slide in / out / up
 export const BTB_SLOT_ICON_LEN = 64;
 export const BTB_MAX_SLOTS = 3;
 export const BTB_TOAST_DURATION_TICKS = 90;
@@ -83,9 +89,9 @@ export function buildBtbPayload(slots) {
     const entry = slots[i];
     if (entry && entry.toastId) {
       const icon = entry.icon || TOAST_DEFAULT_ICON;
-      out += `${BTB_SLOT_TAGS[i]}${padField(entry.toastId, BTB_SLOT_ID_LEN, "$")}${padField(icon, BTB_SLOT_ICON_LEN, "$")}`;
+      out += `${BTB_SLOT_TAGS[i]}${entry.letter || BTB_STATE_HOLD}${padField(entry.toastId, BTB_SLOT_ID_LEN, "$")}${padField(icon, BTB_SLOT_ICON_LEN, "$")}`;
     } else {
-      out += `${BTB_SLOT_TAGS[i]}${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
+      out += `${BTB_SLOT_TAGS[i]}${BTB_STATE_HOLD}${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
     }
   }
   return out;
@@ -277,6 +283,15 @@ function scheduleBtbDefer(player, state, delayTicks, playSound) {
   }, Math.max(1, delayTicks));
 }
 
+function btbStayTicks(state) {
+  if (!state.active.length) return BTB_HIDE_TITLE_TICKS;
+  const nowTick = system?.currentTick ?? 0;
+  let last = nowTick;
+  for (const item of state.active) last = Math.max(last, item.expireAt);
+  // Keep the title (and thus the factory-created stack) alive until the last toast has slid out.
+  return Math.max(BTB_SHOW_TITLE_TICKS, last - nowTick + BTB_ANIM_TICKS + 4);
+}
+
 function dispatchBtbTitle(player, state, playSound = false) {
   const nowTick = system?.currentTick ?? 0;
   const until = busyUntilTick.get(player.id) ?? 0;
@@ -284,13 +299,18 @@ function dispatchBtbTitle(player, state, playSound = false) {
     scheduleBtbDefer(player, state, until - nowTick, playSound);
     return true;
   }
-  const stayDuration = state.active.length ? BTB_SHOW_TITLE_TICKS : BTB_HIDE_TITLE_TICKS;
+  const stayDuration = btbStayTicks(state);
   emitCustomHudBusy(player.id, stayDuration);
   player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
     fadeInDuration: 0,
     stayDuration,
     fadeOutDuration: 0,
   });
+  // After a real send, slots from earlier ticks hold; slots added in this exact tick keep "i" so batch completions all slide in.
+  for (const item of state.active) {
+    if (item.leaving) item.letter = BTB_STATE_OUT;
+    else if (item.addedTick !== nowTick) item.letter = BTB_STATE_HOLD;
+  }
   if (playSound) playToastSound(player);
   return true;
 }
@@ -321,11 +341,12 @@ function scheduleBtbExpiry(player, state) {
   state.timer = null;
   if (!state.active.length || typeof system?.runTimeout !== "function") return;
   const nowTick = system.currentTick ?? 0;
-  let earliest = state.active[0].expireAt;
-  for (let i = 1; i < state.active.length; i++) {
-    if (state.active[i].expireAt < earliest) earliest = state.active[i].expireAt;
+  // Next event: a leaving item finishes its slide-out, or the earliest non-leaving item expires.
+  let at = Infinity;
+  for (const item of state.active) {
+    const t = item.leaving ? item.leaveAt + BTB_ANIM_TICKS : item.expireAt;
+    if (t < at) at = t;
   }
-  const delay = Math.max(1, earliest - nowTick);
   state.timer = system.runTimeout(() => {
     state.timer = null;
     if (!player?.isValid) {
@@ -333,21 +354,53 @@ function scheduleBtbExpiry(player, state) {
       return;
     }
     const tick = system.currentTick ?? 0;
-    state.active = state.active.filter(item => item.expireAt > tick);
-    let promoted = false;
-    while (state.active.length < BTB_MAX_SLOTS && state.queue.length > 0) {
-      const next = state.queue.shift();
-      state.active.push({ ...next, expireAt: tick + BTB_TOAST_DURATION_TICKS });
-      promoted = true;
+    let changed = false;
+    // 1) Leaving items that finished sliding out are removed; the rest shift up / queued ones slide in.
+    if (state.active.some(item => item.leaving && tick >= item.leaveAt + BTB_ANIM_TICKS)) {
+      const before = state.active.map(item => item);
+      state.active = state.active.filter(item => !(item.leaving && tick >= item.leaveAt + BTB_ANIM_TICKS));
+      state.active.forEach((item, index) => {
+        if (before.indexOf(item) > index) item.letter = BTB_STATE_UP;
+      });
+      let promoted = false;
+      while (state.active.length < BTB_MAX_SLOTS && state.queue.length > 0) {
+        const next = state.queue.shift();
+        state.active.push({ ...next, addedTick: tick, expireAt: tick + BTB_TOAST_DURATION_TICKS, letter: BTB_STATE_IN });
+        promoted = true;
+      }
+      try {
+        dispatchBtbTitle(player, state, promoted);
+      } catch {
+        // Ignore transient title errors.
+      }
+      changed = true;
     }
-    try {
-      dispatchBtbTitle(player, state, promoted);
-    } catch {
-      // Ignore transient title errors on expiry.
+    // 2) Items whose display time is over start sliding out.
+    // (If slots just shifted this tick, the next expiry is picked up on the next tick so the 'u' title is not overwritten.)
+    const expiring = changed ? [] : state.active.filter(item => !item.leaving && item.expireAt <= tick);
+    if (expiring.length) {
+      for (const item of state.active) if (!item.leaving) item.letter = BTB_STATE_HOLD;
+      for (const item of expiring) {
+        item.leaving = true;
+        item.leaveAt = tick;
+        item.letter = BTB_STATE_OUT;
+      }
+      try {
+        dispatchBtbTitle(player, state, false);
+      } catch {
+        // Ignore transient title errors.
+      }
+      changed = true;
     }
-    if (state.active.length) scheduleBtbExpiry(player, state);
-    else if (!state.deferTimer) btbStates.delete(player.id);
-  }, delay);
+    if (!state.active.length) {
+      if (!changed) {
+        try { dispatchBtbTitle(player, state, false); } catch { /* ignore */ }
+      }
+      if (!state.deferTimer) btbStates.delete(player.id);
+      return;
+    }
+    scheduleBtbExpiry(player, state);
+  }, Math.max(1, at - nowTick));
 }
 
 function sendBtbToast(player, entry) {
@@ -364,7 +417,10 @@ function sendBtbToast(player, entry) {
     return true;
   }
   const nowTick = system?.currentTick ?? 0;
-  state.active.push({ ...entry, expireAt: nowTick + BTB_TOAST_DURATION_TICKS });
+  for (const item of state.active) {
+    if (!item.leaving && item.addedTick !== nowTick) item.letter = BTB_STATE_HOLD;
+  }
+  state.active.push({ ...entry, addedTick: nowTick, expireAt: nowTick + BTB_TOAST_DURATION_TICKS, letter: BTB_STATE_IN });
   try {
     dispatchBtbTitle(player, state, true);
   } catch (error) {
