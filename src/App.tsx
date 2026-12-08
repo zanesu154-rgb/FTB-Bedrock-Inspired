@@ -26,7 +26,7 @@ import JSZip from "jszip";
 import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
-import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, UNLOCK_WARNING, type ToastStyle } from "./export/contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, UNLOCK_WARNING, type ToastStyle } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
@@ -981,6 +981,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, state.progressModeLocked || Object.keys(state.lockedModes).length > 0).join("."));
   const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
+  const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
   const mainPacks = requiredMainPacks(usedImportedResources(state.config, state.importedResources, state.uploadedIconIds).values());
@@ -1002,7 +1003,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
+      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -1020,6 +1021,14 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           <option value="wupo">{uiText("主包")}</option>
           <option value="ba">BedrockAdvancements</option>
         </select>
+      </label>
+      <label className="mb-2 block">{uiText("同时显示的通知数")}
+        <select aria-label={uiText("同时显示的通知数")} value={toastMaxVisible} onChange={event => setToastMaxVisible(Number(event.target.value))}>
+          {Array.from({ length: TOAST_MAX_VISIBLE_MAX - TOAST_MAX_VISIBLE_MIN + 1 }, (_, i) => TOAST_MAX_VISIBLE_MIN + i).map(n => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+        <span className="ml-2 text-xs opacity-75">{uiText("手机上建议不超过 5 个")}</span>
       </label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>
@@ -1200,7 +1209,7 @@ function iconPackSummary(count: number, bytes: number) {
   return uiText("立体图标 {count} 张，共 {bytes} 字节").replace("{count}", String(count)).replace("{bytes}", String(bytes));
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1238,6 +1247,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       confirmOverLimit,
       grantStarterBook,
       toastStyle,
+      toastMaxVisible,
       progressModeLocked: state.progressModeLocked,
       lockedModes: state.lockedModes,
     });

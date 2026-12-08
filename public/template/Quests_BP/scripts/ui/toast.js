@@ -1,5 +1,5 @@
 import { EntityTypes, ItemTypes, system } from "@minecraft/server";
-import { completionToastEnabled, toastStyle } from "../generated/settings.js";
+import { completionToastEnabled, toastMaxVisible, toastStyle } from "../generated/settings.js";
 import { toastIcons, toastIds } from "../generated/toastIcons.js";
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
@@ -24,13 +24,13 @@ export const BA_STAY_TICKS = 80;
 export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
-// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 slots × 71 = 237 chars total).
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 1..8 slots × 71 + 24 <= 592 chars).
 export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_ID_LEN = 5; // "q0001"
-export const BTB_SLOT_TAGS = ["A", "B", "C"]; // letters: JSON UI treats digit-leading strings as numbers
+export const BTB_SLOT_TAGS = ["A", "B", "C", "D", "E", "F", "G", "H"]; // letters: JSON UI treats digit-leading strings as numbers
 // Per-slot state letter (second char of each slot): i = slide in, h = hold, o = slide out, u = move up one slot.
 export const BTB_STATE_IN = "i";
 export const BTB_STATE_HOLD = "h";
@@ -38,10 +38,18 @@ export const BTB_STATE_OUT = "o";
 export const BTB_STATE_UP = "u";
 export const BTB_ANIM_TICKS = 10; // 0.5 s slide in / out / up
 export const BTB_SLOT_ICON_LEN = 64;
-export const BTB_MAX_SLOTS = 3;
+export const BTB_DEFAULT_MAX_SLOTS = 5;
+export const BTB_MAX_SLOTS = BTB_DEFAULT_MAX_SLOTS;
 export const BTB_TOAST_DURATION_TICKS = 90;
 export const BTB_SHOW_TITLE_TICKS = 10;
 export const BTB_HIDE_TITLE_TICKS = 2;
+
+export function resolveBtbMaxSlots() {
+  const n = typeof toastMaxVisible === "number" && Number.isFinite(toastMaxVisible)
+    ? Math.round(toastMaxVisible)
+    : BTB_DEFAULT_MAX_SLOTS;
+  return Math.min(BTB_SLOT_TAGS.length, Math.max(1, n));
+}
 
 const lastToastTime = new Map();
 const btbStates = new Map();
@@ -82,10 +90,10 @@ export function buildBaPayload(state, iconPath, titleKey) {
   );
 }
 
-export function buildBtbPayload(slots) {
+export function buildBtbPayload(slots, maxSlots = resolveBtbMaxSlots()) {
   if (!slots || !slots.length) return BTB_HIDE_PAYLOAD;
   let out = BTB_SHOW_PREFIX;
-  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
+  for (let i = 0; i < maxSlots; i++) {
     const entry = slots[i];
     if (entry && entry.toastId) {
       const icon = entry.icon || TOAST_DEFAULT_ICON;
@@ -363,7 +371,7 @@ function scheduleBtbExpiry(player, state) {
         if (before.indexOf(item) > index) item.letter = BTB_STATE_UP;
       });
       let promoted = false;
-      while (state.active.length < BTB_MAX_SLOTS && state.queue.length > 0) {
+      while (state.active.length < resolveBtbMaxSlots() && state.queue.length > 0) {
         const next = state.queue.shift();
         state.active.push({ ...next, addedTick: tick, expireAt: tick + BTB_TOAST_DURATION_TICKS, letter: BTB_STATE_IN });
         promoted = true;
@@ -412,7 +420,7 @@ function sendBtbToast(player, entry) {
   } else {
     state.player = player;
   }
-  if (state.active.length >= BTB_MAX_SLOTS) {
+  if (state.active.length >= resolveBtbMaxSlots()) {
     state.queue.push(entry);
     return true;
   }

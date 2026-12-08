@@ -16,7 +16,7 @@ import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
-import { ACTIVE, CLAIMABLE, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
+import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_MAX_VISIBLE_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
@@ -57,6 +57,7 @@ export type PackInput = {
   grantStarterBook?: boolean;
   completionToastEnabled?: boolean;
   toastStyle?: ToastStyle;
+  toastMaxVisible?: number;
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
@@ -125,7 +126,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   };
   const toastEnabled = input.completionToastEnabled !== false;
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
-  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\n`);
+  const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
@@ -295,7 +297,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (toastEnabled) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);

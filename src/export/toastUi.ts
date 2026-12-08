@@ -1,13 +1,15 @@
+import { clampToastMaxVisible, TOAST_MAX_VISIBLE_DEFAULT } from "./contract";
+
 export const CUSTOMHUD_PREFIX = "CUSTOMHUD:";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
-export const BTB_SLOT_TAG_LEN = 1; // "A", "B", "C" (letter: remainders must never start with a digit)
+export const BTB_SLOT_TAG_LEN = 1; // "A".."H" (letter: remainders must never start with a digit)
 export const BTB_SLOT_STATE_LEN = 1; // i = slide in, h = hold, o = slide out, u = move up
 export const BTB_SLOT_ID_LEN = 5; // "q0001".."q9999" (letter q + 4 digits)
 export const BTB_SLOT_ICON_LEN = 64; // max icon texture path length (<= 64)
 export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 71
-export const BTB_MAX_SLOTS = 3; // 24 + 3 * 71 = 237 chars total
+export const BTB_MAX_SLOTS = TOAST_MAX_VISIBLE_DEFAULT; // default 5 (range 1..8; 8 slots = 24 + 8 * 71 = 592 <= 800)
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_SOUND = "random.toast";
@@ -64,11 +66,11 @@ function buildParseBindings(slotCount: number) {
   return bindings;
 }
 
-function buildStackBindings() {
+function buildStackBindings(maxSlots: number) {
   // BA-proven: read the latch by name WITHOUT resolve_sibling_scope; stack is re-instantiated per title.
   return [
     { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" },
-    ...buildParseBindings(BTB_MAX_SLOTS),
+    ...buildParseBindings(maxSlots),
   ];
 }
 
@@ -102,11 +104,11 @@ function buildSlotVariables(index: number) {
   ];
 }
 
-function buildSlotAnims() {
+function buildSlotAnims(maxSlots: number) {
   const anims: Record<string, unknown> = {
     tzgq_anim_hold: { anim_type: "wait", duration: 0.05 },
   };
-  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
+  for (let i = 0; i < maxSlots; i++) {
     const y = 4 + i * TOAST_SLOT_STEP;
     const here = [TOAST_SLOT_X, y];
     const off = [TOAST_SLOT_OFFSCREEN_X, y];
@@ -303,7 +305,8 @@ function buildDebugControls() {
   };
 }
 
-export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
+export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = TOAST_MAX_VISIBLE_DEFAULT) {
+  const slotCount = clampToastMaxVisible(maxSlots);
   const titleHideModification = {
     modifications: [
       {
@@ -324,6 +327,18 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
   const titleHides: Record<string, unknown> = {};
   for (const controlPath of CUSTOMHUD_TITLE_CONTROLS) {
     titleHides[controlPath] = titleHideModification;
+  }
+
+  const slotDefs: Record<string, unknown> = {};
+  const stackControls: Record<string, unknown>[] = [];
+  for (let i = 0; i < slotCount; i++) {
+    slotDefs[`tzgq_toast_slot_${i}`] = buildToastSlot(i);
+    stackControls.push({ [`tzgq_toast_slot_${i}@hud.tzgq_toast_slot_${i}`]: {} });
+  }
+  if (debugOverlay) {
+    for (const [name] of STACK_DEBUG_LINES) {
+      stackControls.push({ [`${name}@hud.${name}`]: {} });
+    }
   }
 
   const rootControls: Record<string, unknown>[] = [
@@ -360,20 +375,14 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
         },
       ],
     },
-    ...buildSlotAnims(),
-    tzgq_toast_slot_0: buildToastSlot(0),
-    tzgq_toast_slot_1: buildToastSlot(1),
-    tzgq_toast_slot_2: buildToastSlot(2),
+    ...buildSlotAnims(slotCount),
+    ...slotDefs,
     tzgq_toast_stack: {
       type: "panel",
       size: ["100%", "100%"],
-      bindings: buildStackBindings(),
-      controls: [
-        { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
-        { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
-        { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
-        ...(debugOverlay ? STACK_DEBUG_LINES.map(([n]) => ({ [`${n}@hud.${n}`]: {} })) : []),
-      ],
+      clips_children: true,
+      bindings: buildStackBindings(slotCount),
+      controls: stackControls,
     },
     tzgq_toast_factory: {
       type: "panel",

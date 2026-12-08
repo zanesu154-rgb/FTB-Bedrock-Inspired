@@ -345,6 +345,8 @@ const english: Record<string, string> = {
   "包名": "Pack name",
   "版本": "Version",
   "完成通知样式": "Completion toast style",
+  "同时显示的通知数": "Max visible toasts",
+  "手机上建议不超过 5 个": "Recommended: 5 or fewer on phones",
   "BTB 自带": "BTB built-in",
   "主包": "Main pack (WUPO)",
   "超限页面：": "Pages exceeding the budget",
