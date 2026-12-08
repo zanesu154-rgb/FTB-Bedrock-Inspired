@@ -59,8 +59,13 @@ try {
       lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
       near(lines[2], "x1", x) && near(lines[2], "x2", x + width);
   }));
-  const rightLimit = Number(await svg.locator(".page-warning-line").nth(1).getAttribute("x1"));
-  await resizeRight(rightLimit - 158 + 40, rightLimit, true);
+  const guideSpan = async () => svg.locator(".page-warning-line").evaluateAll(lines => {
+    const xs = lines.slice(0, 2).map(line => Number(line.getAttribute("x1")));
+    return xs[1] - xs[0];
+  });
+  const spanBefore = await guideSpan();
+  await resizeRight(80, 238);
+  assert.equal(await guideSpan(), spanBefore);
   await page.keyboard.press("Control+z");
   const beforeBottomHeight = Number(await boundary.getAttribute("height"));
   const [bottomStart, bottomEnd] = await svg.evaluate((node, distance) => {

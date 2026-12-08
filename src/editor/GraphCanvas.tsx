@@ -8,7 +8,7 @@ import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { backgroundSource, defaultScrollPlacement, effectiveBackground } from "../export/background";
-import { canvasViewport, pageInset, projectBook } from "./canvasFit";
+import { canvasViewport, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -185,10 +185,11 @@ export function GraphCanvas() {
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
   const maxWidth = desktop || bookTarget.kind === "phone" ? book.width : undefined;
-  const phoneLimit = book.width;
+  const guide = visibleCanvasGuide({ width: authored.width, height: authored.height }, book);
+  const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
-  const phoneLabel = uiText("手机可视宽度 {width}").replace("{width}", String(book.width));
+  const phoneLabel = uiText("手机可视宽度 {width}").replace("{width}", String(guide.width));
   const updatePhoneLabel = () => {
     const node = viewport.current;
     const label = widthLabel.current;
@@ -684,9 +685,10 @@ export function GraphCanvas() {
             </pattern></defs>
             <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
             <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
-            {maxWidth !== undefined && <rect x={maxWidth} y={0} width={Math.max(0, left + editingWidth - maxWidth)}
-              height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
-            {(maxWidth === undefined ? [0] : [0, maxWidth]).map(x => <line key={x}
+            {guide.x > left && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
+            <rect x={guide.x + guide.width} y={0} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
+              height={top + editingHeight} fill="url(#page-overflow-hatch)" />
+            {[guide.x, guide.x + guide.width].map(x => <line key={x} data-canvas-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
             <line x1={left} x2={left + editingWidth} y1={0} y2={0} className="page-warning-line" />
           </g>

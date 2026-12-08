@@ -663,17 +663,27 @@ export const useEditor = create<EditorState>((set, get) => {
       const moving = quests.filter(quest => Object.hasOwn(draft.positions, quest.id))
         .map(quest => ({ ...quest, ...draft.positions[quest.id] }));
       if (!moving.length) return;
+      const bounds = pageContentBounds(moving)!;
+      const shift = { x: bounds.left < 0 ? Math.ceil(8 - bounds.left) : 0, y: bounds.top < 0 ? Math.ceil(8 - bounds.top) : 0 };
+      const right = bounds.right + shift.x;
+      const bottom = bounds.bottom + shift.y;
+      const baseWidth = page.width + shift.x;
+      const baseHeight = page.height + shift.y;
+      const width = state.bookTarget.kind === "desktop" && right > baseWidth ? Math.ceil(right + 8) : baseWidth;
+      const height = bottom > baseHeight ? Math.ceil(bottom + 8) : baseHeight;
       const occupied = quests.filter(quest => !Object.hasOwn(draft.positions, quest.id));
-      const overlaps = moving.some((quest, index) => !Number.isInteger(quest.x) || !Number.isInteger(quest.y)
-        || occupied.some(other => boxesOverlap(quest, other))
-        || moving.slice(0, index).some(other => boxesOverlap(quest, other)));
-      if (overlaps) {
+      const translate = (quest: Quest) => ({ ...quest, x: quest.x + shift.x, y: quest.y + shift.y });
+      const shifted = moving.map(translate);
+      // Fixed-width targets still allow an intentional overflow for the width validator to report.
+      if (width > 4096 || height > 4096 || !canPlace(shifted, occupied.map(translate), { width: Math.max(width, right), height })) {
         state.notifyPlacement();
         return;
       }
-      const byId = new Map(moving.map(quest => [quest.id, quest]));
-      commit(mapQuests(config, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
-      return undefined;
+      const resized = width === page.width && height === page.height && !shift.x && !shift.y ? config :
+        resizePageConfig(state, width, height, shift);
+      const byId = new Map(shifted.map(quest => [quest.id, quest]));
+      commit(mapQuests(resized, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
+      return shift;
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();
