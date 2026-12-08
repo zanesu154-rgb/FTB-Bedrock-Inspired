@@ -54,16 +54,24 @@ describe("ui-batch2 §1 detail description vertical scroll", () => {
       expect(descContentKeys).toEqual([DETAIL_DESC_CONTENT]);
 
       const descContent = rawUi[DETAIL_DESC_CONTENT];
-      expect(descContent).toMatchObject({ type: "panel", size: ["100%", "100%c"] });
+      expect(descContent).toMatchObject({
+        type: "stack_panel",
+        orientation: "vertical",
+        anchor_from: "top_left",
+        anchor_to: "top_left",
+        size: ["100%", "100%c"],
+      });
       const descLabel = descContent.controls![0].description;
       expect(descLabel).toMatchObject({
         type: "label",
+        anchor_from: "top_left",
+        anchor_to: "top_left",
         size: ["100%", "default"],
         text: "$desc_text",
         localize: true,
         text_alignment: "center",
-        allow_clipping: false,
       });
+      expect(descLabel.allow_clipping).toBeUndefined();
 
       // Scroll thumb exists for both prototype and btb skins
       expect(rawUi.graph_scroll_thumb).toBeDefined();
@@ -90,14 +98,17 @@ describe("ui-batch2 §1 detail description vertical scroll", () => {
       }
       expect(descScroll).toMatchObject({
         type: "panel",
-        offset: [24, 111],
-        size: [302, 72],
+        offset: [9, 104],
+        size: [332, 88],
         clips_children: true,
       });
       const scrollCtrl = descScroll.controls![0]["scroll@common.scrolling_panel"];
       expect(scrollCtrl).toMatchObject({
         $show_background: false,
         $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
+        $scrolling_content_anchor_from: "top_left",
+        $scrolling_content_anchor_to: "top_left",
+        $allow_scrolling_even_when_content_fits: false,
         $scroll_size: [5, "100%"],
         $scroll_size_touch: [5, "100%"],
         $scroll_box_visible_touch: false,

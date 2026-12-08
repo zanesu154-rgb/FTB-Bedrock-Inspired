@@ -24,7 +24,9 @@ it("reports oversized details and unresolved names", () => {
   const config = loadSampleConfig();
   const ctx = context();
   const quest = config.campaigns[0].quests[0];
-  ctx.lang.zh_CN[quest.descriptionKey] = "字".repeat(241);
+  ctx.lang.zh_CN[quest.descriptionKey] = "字".repeat(999);
+  expect(validate(config, ctx).filter(issue => issue.code === "detail.description")).toEqual([]);
+  ctx.lang.zh_CN[quest.descriptionKey] = "字".repeat(1001);
   quest.conditions = Array.from({ length: 7 }, (_, i) => ({
     id: `collect_${i}`, type: "collect", itemId: "custom:unknown", count: 10,
   }));
