@@ -4,12 +4,12 @@ export const CUSTOMHUD_PREFIX = "CUSTOMHUD:";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
-export const BTB_SLOT_TAG_LEN = 1; // "A".."H" (letter: remainders must never start with a digit)
+export const BTB_SLOT_TAG_LEN = 1; // "A".."E" (letter: remainders must never start with a digit)
 export const BTB_SLOT_STATE_LEN = 1; // i = slide in, h = hold, o = slide out, u = move up
 export const BTB_SLOT_ID_LEN = 5; // "q0001".."q9999" (letter q + 4 digits)
 export const BTB_SLOT_ICON_LEN = 64; // max icon texture path length (<= 64)
 export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 71
-export const BTB_MAX_SLOTS = TOAST_MAX_VISIBLE_DEFAULT; // default 5 (range 1..8; 8 slots = 24 + 8 * 71 = 592 <= 800)
+export const BTB_MAX_SLOTS = TOAST_MAX_VISIBLE_DEFAULT; // default 5 (range 1..5; 5 slots = 24 + 5 * 71 = 379 chars)
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_SOUND = "random.toast";

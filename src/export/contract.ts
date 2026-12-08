@@ -34,7 +34,7 @@ export const TOAST_STYLE_SETTING = "toastStyle";
 export type ToastStyle = "auto" | "btb" | "wupo" | "ba";
 export const TOAST_MAX_VISIBLE_SETTING = "toastMaxVisible";
 export const TOAST_MAX_VISIBLE_MIN = 1;
-export const TOAST_MAX_VISIBLE_MAX = 8;
+export const TOAST_MAX_VISIBLE_MAX = 5;
 export const TOAST_MAX_VISIBLE_DEFAULT = 5;
 export function clampToastMaxVisible(value: number | undefined): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return TOAST_MAX_VISIBLE_DEFAULT;

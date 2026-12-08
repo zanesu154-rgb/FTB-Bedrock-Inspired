@@ -165,18 +165,27 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(zh["tzgq.toast.q0001"]).toBeTruthy();
     expect(en["tzgq.toast.q0001"]).toBeTruthy();
 
-    // Default toastStyle is "auto" and toastMaxVisible is 5; explicit values sync settings.js and hud_screen.json.
+    // Default toastStyle is "auto" and toastMaxVisible is 5; explicit values 1..5 sync settings.js & hud_screen.json, out-of-range clamped to 1..5.
     const defaultSettings = new TextDecoder().decode(files.get("Quests_BP/scripts/generated/settings.js")!);
     expect(defaultSettings).toContain('export const toastStyle = "auto";');
     expect(defaultSettings).toContain("export const toastMaxVisible = 5;");
-    const forcedMax8 = await buildPackFiles({ ...input, toastStyle: "wupo", toastMaxVisible: 8 });
-    const forcedSettings = new TextDecoder().decode(forcedMax8.files.get("Quests_BP/scripts/generated/settings.js")!);
+    const forcedClamped = await buildPackFiles({ ...input, toastStyle: "wupo", toastMaxVisible: 8 });
+    const forcedSettings = new TextDecoder().decode(forcedClamped.files.get("Quests_BP/scripts/generated/settings.js")!);
     expect(forcedSettings).toContain('export const toastStyle = "wupo";');
-    expect(forcedSettings).toContain("export const toastMaxVisible = 8;");
-    const hud8 = JSON.parse(new TextDecoder().decode(forcedMax8.files.get("Quests_RP/ui/hud_screen.json")!));
-    expect(hud8.tzgq_toast_stack.controls.length).toBe(8);
-    expect(hud8.tzgq_toast_slot_7.offset).toEqual([-4, 4 + 7 * 34]);
-    expect(hud8.tzgq_toast_slot_8).toBeUndefined();
+    expect(forcedSettings).toContain("export const toastMaxVisible = 5;");
+    const hudClamped = JSON.parse(new TextDecoder().decode(forcedClamped.files.get("Quests_RP/ui/hud_screen.json")!));
+    expect(hudClamped.tzgq_toast_stack.controls.length).toBe(5);
+    expect(hudClamped.tzgq_toast_slot_4.offset).toEqual([-4, 4 + 4 * 34]);
+    expect(hudClamped.tzgq_toast_slot_5).toBeUndefined();
+    for (const count of [1, 2, 3, 4, 5]) {
+      const ui = buildHudScreenUi(false, count) as Record<string, unknown>;
+      const stack = ui.tzgq_toast_stack as { controls: unknown[] };
+      expect(stack.controls.length).toBe(count);
+      expect(ui[`tzgq_toast_slot_${count - 1}`]).toBeDefined();
+      expect(ui[`tzgq_toast_slot_${count}`]).toBeUndefined();
+    }
+    expect((buildHudScreenUi(false, 0) as { tzgq_toast_stack: { controls: unknown[] } }).tzgq_toast_stack.controls.length).toBe(1);
+    expect((buildHudScreenUi(false, 99) as { tzgq_toast_stack: { controls: unknown[] } }).tzgq_toast_stack.controls.length).toBe(5);
 
     // Settings constant can turn off toast cleanly.
     const disabled = await buildPackFiles({ ...input, completionToastEnabled: false });
@@ -468,7 +477,26 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(toast.handleCustomHudBusy("p1 74")).toBe(false);
   });
 
-  it("supports toastMaxVisible = 8 with 10 consecutive quests and keeps payload length <= 800 (592 chars)", () => {
+  it("supports toastMaxVisible 1..5, clamps out-of-range values to 1..5, and queues 10 consecutive quests at max=5", () => {
+    // 1..5 exact title payload lengths; out-of-range (0, 6, 8) clamped to 1 or 5.
+    for (const [configured, expectedSlots] of [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [0, 1], [6, 5], [8, 5]] as const) {
+      const titles: string[] = [];
+      const player = { id: "p1", isValid: true, playSound: vi.fn(), onScreenDisplay: { setTitle: vi.fn((t: string) => { titles.push(t); }) } };
+      const rt = loadRuntime<{ notify: (p: unknown, payload: { icon: string; titleKey: string; toastId?: string }) => boolean }>("ui/toast.js", ["notify"], {
+        ItemTypes: { get: () => undefined, getAll: () => [] },
+        EntityTypes: { getAll: () => [] },
+        system: { currentTick: 10, runTimeout: vi.fn(() => 1), clearRun: vi.fn() },
+        completionToastEnabled: true,
+        toastStyle: "btb",
+        toastMaxVisible: configured,
+        toastIcons: {},
+        toastIds: {},
+      });
+      expect(rt.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1", toastId: "q0001" })).toBe(true);
+      expect(titles[0].length).toBe(24 + expectedSlots * 71);
+    }
+
+    // 10 consecutive quests with toastMaxVisible = 5 (clamped from 8): max 5 active, 6..10 queued, shift-up on expiry.
     let tick = 10;
     const titles: string[] = [];
     let pendingExpiry: (() => void) | undefined;
@@ -496,7 +524,7 @@ describe("HUD completion toast adapter (§3)", () => {
       },
       completionToastEnabled: true,
       toastStyle: "btb",
-      toastMaxVisible: 8,
+      toastMaxVisible: 8, // clamped to 5
       toastIcons,
       toastIds,
     });
@@ -506,21 +534,20 @@ describe("HUD completion toast adapter (§3)", () => {
       tick = 10 + i * 5;
       expect(toast.enqueueQuestToast(player, campaign, { id: `q${i}`, titleKey: `t.q${i}` })).toBe(true);
     }
-    // Only first 8 immediately active; 9th and 10th queued.
-    expect(titles).toHaveLength(8);
-    const full8 = titles[7];
-    expect(full8.length).toBe(24 + 8 * 71);
-    expect(full8.length).toBe(592);
-    expect(full8.length).toBeLessThanOrEqual(800);
-    const heads = (title: string) => Array.from({ length: 8 }, (_, i) => title.slice(24 + 71 * i, 24 + 71 * i + 7));
-    expect(heads(full8)).toEqual(["Ahq0001", "Bhq0002", "Chq0003", "Dhq0004", "Ehq0005", "Fhq0006", "Ghq0007", "Hiq0008"]);
+    // Only first 5 immediately active; 6..10 queued.
+    expect(titles).toHaveLength(5);
+    const full5 = titles[4];
+    expect(full5.length).toBe(24 + 5 * 71);
+    expect(full5.length).toBe(379);
+    const heads = (title: string) => Array.from({ length: 5 }, (_, i) => title.slice(24 + 71 * i, 24 + 71 * i + 7));
+    expect(heads(full5)).toEqual(["Ahq0001", "Bhq0002", "Chq0003", "Dhq0004", "Eiq0005"]);
 
-    // Verify all 8 slots' step-wise parse intermediates start with a non-digit.
-    const stateful = full8.replace("CUSTOMHUD:tzgq_toast:", "");
+    // Verify all 5 slots' step-wise parse intermediates start with a non-digit.
+    const stateful = full5.replace("CUSTOMHUD:tzgq_toast:", "");
     const state = stateful.slice(0, 3);
     let rest = stateful.replace(state, "");
     const chain = [stateful, rest];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 5; i++) {
       const raw = rest.slice(0, 71);
       const h = raw.slice(0, 7);
       const tagState = raw.slice(0, 2);
@@ -530,13 +557,13 @@ describe("HUD completion toast adapter (§3)", () => {
     }
     for (const value of chain.filter(Boolean)) expect(value, value).toMatch(/^[^0-9]/);
 
-    // Expire q1 (added at tick 15 -> expires at 105): slides out, then q2..q8 shift up and q9 enters slot 7.
+    // Expire q1 (added at tick 15 -> expires at 105): slides out, then q2..q5 shift up and q6 enters slot 4.
     tick = 105;
     pendingExpiry!();
-    expect(heads(titles[8])[0]).toBe("Aoq0001");
+    expect(heads(titles[5])[0]).toBe("Aoq0001");
     tick = 115;
     pendingExpiry!();
-    expect(heads(titles[9])).toEqual(["Auq0002", "Buq0003", "Cuq0004", "Duq0005", "Euq0006", "Fuq0007", "Guq0008", "Hiq0009"]);
+    expect(heads(titles[6])).toEqual(["Auq0002", "Buq0003", "Cuq0004", "Duq0005", "Eiq0006"]);
   });
 
   it("coalesces multiple playerInventoryItemChange events in the same tick into one next-tick inspectCollect", () => {

@@ -1028,7 +1028,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             <option key={n} value={n}>{n}</option>
           ))}
         </select>
-        <span className="ml-2 text-xs opacity-75">{uiText("手机上建议不超过 5 个")}</span>
+        <span className="ml-2 text-xs opacity-75">{uiText("最多 5 个，超出的依次排队")}</span>
       </label>
       <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("开局赠送任务书")}</label>

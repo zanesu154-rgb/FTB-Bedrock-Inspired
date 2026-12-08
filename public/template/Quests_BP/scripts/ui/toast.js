@@ -24,13 +24,13 @@ export const BA_STAY_TICKS = 80;
 export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
-// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 1..8 slots × 71 + 24 <= 592 chars).
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 1..5 slots × 71 + 24 <= 379 chars).
 export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_ID_LEN = 5; // "q0001"
-export const BTB_SLOT_TAGS = ["A", "B", "C", "D", "E", "F", "G", "H"]; // letters: JSON UI treats digit-leading strings as numbers
+export const BTB_SLOT_TAGS = ["A", "B", "C", "D", "E"]; // letters: JSON UI treats digit-leading strings as numbers
 // Per-slot state letter (second char of each slot): i = slide in, h = hold, o = slide out, u = move up one slot.
 export const BTB_STATE_IN = "i";
 export const BTB_STATE_HOLD = "h";
