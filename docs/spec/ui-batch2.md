@@ -262,11 +262,11 @@ export type IconSequence = {
 ### 3.5 JSON UI 结构与层级（BTB 自带）
 严格遵守 `v1-baseline.md` 硬规则：只用 `modifications`（`insert_front` / `insert_back`），不整段重写任何原版控件，不使用 `" or "`。
 
-1. **原版标题隐藏（`hud_title_text` `modifications` `insert_back`）**：
-   - 追加 `{ binding_name: "#hud_title_text_string", binding_type: "global" }` 与 `#visible = ((#hud_title_text_string - 'CUSTOMHUD:') = #hud_title_text_string)`，与 `CUSTOMHUD:` 共享约定逐字一致。
+1. **原版标题隐藏（6 个控件 `modifications` `insert_back`）**：
+   - 在 `hud_title_text/title_frame`、`hud_title_text/title_frame/title`、`hud_title_text/title_frame/title_background`、`hud_title_text/subtitle_frame`、`hud_title_text/subtitle_frame/subtitle`、`hud_title_text/subtitle_frame/subtitle_background` 上追加 `{ binding_name: "#hud_title_text_string", binding_type: "global" }` 与 `#visible = (not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))`，与 `CUSTOMHUD:` 共享约定逐字一致。
 2. **锁存与 3 槽位显示（`root_panel` `modifications` `insert_front` 挂载 `tzgq_toast_root`）**：
-   - `tzgq_toast_latch`（0×0）：`#visible` 绑定 `(('%.21s' * #hud_title_text_string) = 'CUSTOMHUD:tzgq_toast:')`；3 个槽位的图标与标题键切片绑定均设 `binding_condition: "always_when_visible"`，收到非 BTB `/title` 时冻结当前值不被冲掉。
-   - `tzgq_toast_slot_0/1/2`（与 `tzgq_toast_latch` 同级兄弟，`offset: [-4, 4 / 38 / 72]`，`size: [160, 32]`，`layer: 120`）：读取对应槽位 `#tzgq_s{i}_icon` 与 `#tzgq_s{i}_title`（`localize: true`），非空时显示。
+   - `tzgq_toast_latch`（0×0，`property_bag: { "#tzgq_toast_title": "" }`）：`#visible` 仅在标题以 `CUSTOMHUD:tzgq_toast:` 开头且不等于已锁存 `#tzgq_toast_title` 时短暂为真，触发 `binding_condition: "visibility_changed"` 将新标题复制到 `#tzgq_toast_title`；其他包的 `/title` 不会改变已锁存内容。
+   - `tzgq_toast_slot_0/1/2`（与 `tzgq_toast_latch` 同级兄弟，`offset: [-4, 4 / 38 / 72]`，`size: [160, 32]`，`layer: 120`）：仅从 `#tzgq_toast_title` 切片解析，显示条件为 `((('%.24s' * #tzgq_latched) = 'CUSTOMHUD:tzgq_toast:[s]') and (not (#tzgq_title = '')))`；全部弹窗结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]` 让所有槽位隐藏。
 
 ### 3.6 收集类目标即时检测
 - `main.js` 订阅 `world.afterEvents.playerInventoryItemChange`（`@minecraft/server` 2.4.0），同 tick 内多次变化合并到下一 tick 执行一次 `inspectCollect`（只查非消耗 `collect` 条件）。

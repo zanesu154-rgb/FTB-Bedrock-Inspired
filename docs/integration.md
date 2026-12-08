@@ -150,9 +150,9 @@ BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes
 
 | 适配器 | 通道 | 载荷格式 |
 | --- | --- | --- |
-| **WUPO** | 聊天（`player.sendMessage`） | `{ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { translate: titleKey }] }`，默认底图 `textures/ui/questbook/toast_task`。叠放、上移与聊天隐藏由 WUPO 自行处理。 |
-| **BedrockAdvancements** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20, 空格补齐, 固定 "tzgq_quest") + 标题键(200, 空格补齐) + 图标(200, 空格补齐)`。按玩家排队依次发送 `[i]` → `[o]` → `[h]`；BTB 语言包提供 `ba.toast.tzgq_quest=任务完成 / Quest Complete`。 |
-| **BTB 自带** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:tzgq_toast:" + 3 × (槽位号 "0:"/"1:"/"2:" + icon(118, "$") + titleKey(80, "$"))`。通过 `hud_title_text` 的 `CUSTOMHUD:` 共享约定隐藏原版标题，用 `always_when_visible` 锁存面板防止其他包的 `/title` 冲掉弹窗，最多同时叠 3 条、到期自动上移、超出排队。 |
+| **WUPO** | 聊天（`player.sendMessage`） | `{ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { text: "§e" }, { translate: "tzgq.ui.toast_complete" }, { text: "§r\n" }, { translate: titleKey }] }`，默认底图 `textures/ui/questbook/toast_task`。叠放、上移与聊天隐藏由 WUPO 自行处理。 |
+| **BedrockAdvancements** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20, "$" 补齐, 固定 "tzgq_quest") + 标题键(200, "$" 补齐) + 图标(200, "$" 补齐)`。按玩家排队依次发送 `[i]` → `[o]` → `[h]`；BTB 语言包提供 `ba.toast.tzgq_quest=任务完成 / Quest Complete`。 |
+| **BTB 自带** | 标题（`onScreenDisplay.setTitle`） | 展示：`"CUSTOMHUD:tzgq_toast:[s]" + 3 × (槽位号 "0:"/"1:"/"2:" + icon(118, "$") + titleKey(80, "$"))`；全部结束：`"CUSTOMHUD:tzgq_toast:[h]"`。在原版 6 个标题/副标题控件上按 `CUSTOMHUD:` 共享约定隐藏原版标题，用 `visibility_changed` 锁存面板把新标题复制到 `#tzgq_toast_title`，防止其他包的 `/title` 冲掉弹窗；最多同时叠 3 条、到期自动上移、超出排队。 |
 
 ### 其他附加包如何让 BTB 识别你的弹窗
 
@@ -160,7 +160,7 @@ BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes
 
 1. **遵守 `CUSTOMHUD:` 共享标题约定**（零耦合、开箱兼容）：
    - 你的标题通道弹窗消息统一以 `CUSTOMHUD:<你的前缀>:` 开头。
-   - 在 `hud_screen.json` 里仅通过 `modifications`（`insert_back` 到 `hud_title_text` 的 `bindings`）写入完全一致的隐藏表达式：`((#hud_title_text_string - 'CUSTOMHUD:') = #hud_title_text_string)`，不要整段重写原版 `hud_title_text` 或 `chat_grid_item`。
+   - 在 `hud_screen.json` 里仅通过 `modifications`（`insert_back` 到 `bindings`）在以下 6 个控件上写入完全一致的隐藏表达式 `(not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))`：`hud_title_text/title_frame`、`hud_title_text/title_frame/title`、`hud_title_text/title_frame/title_background`、`hud_title_text/subtitle_frame`、`hud_title_text/subtitle_frame/subtitle`、`hud_title_text/subtitle_frame/subtitle_background`，不要整段重写原版控件。
 2. **接入 BTB 适配器列表**：
    - 在你的行为包中公开一个稳定的标识物品或实体 ID（例如 `myaddon:toast_marker` 或你的书本物品 ID），或在世界启动后响应 `tzgq:present` 通过约定的 `scriptevent` 协议声明你的弹窗通道格式（前缀、定长字段长度、状态机时序）。提交 PR 到 BTB 即可在 `ui/toast.js` 中注册对应适配器。
 

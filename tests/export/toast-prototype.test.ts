@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
-import { BTB_TOAST_PREFIX, buildHudScreenUi, HIDE_CUSTOMHUD_EXPR } from "../../src/export/toastUi";
+import { BTB_HIDE_PAYLOAD, BTB_SHOW_PREFIX, BTB_TOAST_PREFIX, buildHudScreenUi, CUSTOMHUD_TITLE_CONTROLS, HIDE_CUSTOMHUD_EXPR } from "../../src/export/toastUi";
 import { parseLang } from "../../src/schema/lang";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
@@ -8,7 +8,7 @@ import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../hel
 import { loadRuntime } from "../runtime/chest-harness";
 
 describe("HUD completion toast adapter (§3)", () => {
-  it("exports CUSTOMHUD title-channel hud_screen.json (no chat_screen.json / chat_grid_item), toastStyle setting, lang keys, and addon metadata", async () => {
+  it("exports 6-control CUSTOMHUD title hiding, visibility_changed latch, 3 slots, toastStyle setting, lang keys, and addon metadata", async () => {
     const config = loadSampleConfig();
     const input = {
       config,
@@ -30,33 +30,65 @@ describe("HUD completion toast adapter (§3)", () => {
 
     const hud = JSON.parse(hudRaw);
     expect(hud.namespace).toBe("hud");
+    expect(hud.hud_title_text).toBeUndefined();
     expect(hud.root_panel).toEqual({
       modifications: [expect.objectContaining({ array_name: "controls", operation: "insert_front" })],
     });
-    expect(hud.hud_title_text).toEqual({
-      modifications: [
-        {
-          array_name: "bindings",
-          operation: "insert_back",
-          value: [
-            { binding_name: "#hud_title_text_string", binding_type: "global" },
-            {
-              binding_type: "view",
-              source_property_name: HIDE_CUSTOMHUD_EXPR,
-              target_property_name: "#visible",
-            },
-          ],
-        },
-      ],
-    });
-    const allowedHudKeys = new Set(["namespace", "root_panel", "hud_title_text"]);
+    expect(HIDE_CUSTOMHUD_EXPR).toBe("(not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))");
+    for (const path of CUSTOMHUD_TITLE_CONTROLS) {
+      expect(hud[path]).toEqual({
+        modifications: [
+          {
+            array_name: "bindings",
+            operation: "insert_back",
+            value: [
+              { binding_name: "#hud_title_text_string", binding_type: "global" },
+              {
+                binding_type: "view",
+                source_property_name: HIDE_CUSTOMHUD_EXPR,
+                target_property_name: "#visible",
+              },
+            ],
+          },
+        ],
+      });
+    }
+    const allowedHudKeys = new Set<string>(["namespace", "root_panel", ...CUSTOMHUD_TITLE_CONTROLS]);
     for (const key of Object.keys(hud)) {
       if (allowedHudKeys.has(key)) continue;
       expect(key.startsWith("tzgq_")).toBe(true);
     }
+
+    // Latch uses visibility_changed and dedicated #tzgq_toast_title property.
     expect(BTB_TOAST_PREFIX).toBe("CUSTOMHUD:tzgq_toast:");
-    expect(hudRaw).toContain("'%.21s'");
-    expect(hud.tzgq_toast_latch.bindings.some((b: { binding_condition?: string }) => b.binding_condition === "always_when_visible")).toBe(true);
+    expect(BTB_SHOW_PREFIX).toBe("CUSTOMHUD:tzgq_toast:[s]");
+    expect(BTB_HIDE_PAYLOAD).toBe("CUSTOMHUD:tzgq_toast:[h]");
+    expect(hud.tzgq_toast_latch.property_bag).toEqual({ "#tzgq_toast_title": "" });
+    expect(hud.tzgq_toast_latch.bindings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ binding_condition: "visibility_changed", source_property_name: "#hud_title_text_string", target_property_name: "#tzgq_toast_title" }),
+        expect.objectContaining({
+          target_property_name: "#visible",
+          source_property_name: "((('%.21s' * #hud_title_text_string) = 'CUSTOMHUD:tzgq_toast:') and (not (#hud_title_text_string = #tzgq_toast_title)))",
+        }),
+      ]),
+    );
+
+    // Slots only read latched #tzgq_toast_title (never #hud_title_text_string) and require [s] prefix + non-empty title.
+    for (const idx of [0, 1, 2]) {
+      const slot = hud[`tzgq_toast_slot_${idx}`];
+      const slotJson = JSON.stringify(slot);
+      expect(slotJson).not.toContain("#hud_title_text_string");
+      expect(slot.bindings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" }),
+          expect.objectContaining({
+            target_property_name: "#visible",
+            source_property_name: "((('%.24s' * #tzgq_latched) = 'CUSTOMHUD:tzgq_toast:[s]') and (not (#tzgq_title = '')))",
+          }),
+        ]),
+      );
+    }
     expect(hud.tzgq_toast_slot_0).toMatchObject({ type: "image", texture: "textures/ui/greyBorder", nineslice_size: 4, size: [160, 32], offset: [-4, 4] });
     expect(hud.tzgq_toast_slot_1.offset).toEqual([-4, 38]);
     expect(hud.tzgq_toast_slot_2.offset).toEqual([-4, 72]);
@@ -88,7 +120,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(buildHudScreenUi().namespace).toBe("hud");
   });
 
-  it("auto-detects adapter priority (WUPO > BA > BTB), caches detection, and falls back to BTB on send error", () => {
+  it("auto-detects adapter priority (WUPO > BA > BTB), formats 2-line WUPO toast, and falls back to BTB on error", () => {
     const present = new Set<string>(["ms:book_of_knowledge", "ba:advancement_book"]);
     const itemGet = vi.fn((id: string) => (present.has(id) ? { id } : undefined));
     const messages: unknown[] = [];
@@ -118,18 +150,23 @@ describe("HUD completion toast adapter (§3)", () => {
     const callsAfterFirst = itemGet.mock.calls.length;
     expect(toast.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1" })).toBe(true);
     expect(itemGet.mock.calls.length).toBe(callsAfterFirst);
-    const wupoMsg = messages[0] as { rawtext: [{ text: string }, { text: string }, { translate: string }] };
-    expect(wupoMsg.rawtext[0].text.startsWith("toast.textures/items/diamond$")).toBe(true);
-    expect(wupoMsg.rawtext[0].text.length).toBe(6 + 150);
-    expect(wupoMsg.rawtext[1].text.startsWith("textures/ui/questbook/toast_task$")).toBe(true);
-    expect(wupoMsg.rawtext[1].text.length).toBe(50);
-    expect(wupoMsg.rawtext[2]).toEqual({ translate: "t.q1" });
+    const wupoMsg = messages[0] as { rawtext: Array<{ text?: string; translate?: string }> };
+    expect(wupoMsg.rawtext[0].text?.startsWith("toast.textures/items/diamond$")).toBe(true);
+    expect(wupoMsg.rawtext[0].text?.length).toBe(6 + 150);
+    expect(wupoMsg.rawtext[1].text?.startsWith("textures/ui/questbook/toast_task$")).toBe(true);
+    expect(wupoMsg.rawtext[1].text?.length).toBe(50);
+    expect(wupoMsg.rawtext.slice(2)).toEqual([
+      { text: "§e" },
+      { translate: "tzgq.ui.toast_complete" },
+      { text: "§r\n" },
+      { translate: "t.q1" },
+    ]);
 
-    // If WUPO sendMessage throws, notify falls back to BTB built-in title toast.
+    // If WUPO sendMessage throws, notify falls back to BTB built-in title toast ([s] prefix).
     player.sendMessage.mockImplementationOnce(() => { throw new Error("chat unavailable"); });
     expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
     expect(titles).toHaveLength(1);
-    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:0:textures/items/emerald$")).toBe(true);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]0:textures/items/emerald$")).toBe(true);
 
     // Only BA present -> BA wins.
     present.delete("ms:book_of_knowledge");
@@ -142,7 +179,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(toast.detectToastAdapter()).toBe("btb");
   });
 
-  it("drives BedrockAdvancements [i]/[o]/[h] title state machine and per-player queue", () => {
+  it("drives BedrockAdvancements [i]/[o]/[h] with $ padding and keeps BTB slots hidden on foreign titles", () => {
     const titles: string[] = [];
     const timeouts: Array<{ fn: () => void; delay: number }> = [];
     const player = {
@@ -168,22 +205,25 @@ describe("HUD completion toast adapter (§3)", () => {
 
     expect(toast.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1" })).toBe(true);
     expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
-    // Only q1 [i] sent so far; q2 is queued.
     expect(titles).toHaveLength(1);
-    expect(titles[0].startsWith("CUSTOMHUD:ba_toast:[i]tzgq_quest")).toBe(true);
-    expect(titles[0].length).toBe("CUSTOMHUD:ba_toast:[i]".length + 20 + 200 + 200);
-    expect(titles[0]).toContain("t.q1");
+    const baFirst = titles[0];
+    expect(baFirst).toBe(
+      `CUSTOMHUD:ba_toast:[i]tzgq_quest${"$".repeat(10)}t.q1${"$".repeat(196)}textures/items/diamond${"$".repeat(178)}`,
+    );
+    // Foreign titles (BA or normal /title) never match BTB's latch prefix CUSTOMHUD:tzgq_toast:
+    expect(baFirst.slice(0, BTB_TOAST_PREFIX.length)).not.toBe(BTB_TOAST_PREFIX);
+    expect("Hello World".slice(0, BTB_TOAST_PREFIX.length)).not.toBe(BTB_TOAST_PREFIX);
 
     // Fire [o] then [h], which immediately pops q2 [i].
     timeouts[0].fn();
-    expect(titles[1].startsWith("CUSTOMHUD:ba_toast:[o]tzgq_quest")).toBe(true);
+    expect(titles[1].startsWith("CUSTOMHUD:ba_toast:[o]tzgq_quest$")).toBe(true);
     timeouts[1].fn();
-    expect(titles[2].startsWith("CUSTOMHUD:ba_toast:[h]tzgq_quest")).toBe(true);
-    expect(titles[3].startsWith("CUSTOMHUD:ba_toast:[i]tzgq_quest")).toBe(true);
-    expect(titles[3]).toContain("t.q2");
+    expect(titles[2].startsWith("CUSTOMHUD:ba_toast:[h]tzgq_quest$")).toBe(true);
+    expect(titles[3].startsWith("CUSTOMHUD:ba_toast:[i]tzgq_quest$")).toBe(true);
+    expect(titles[3]).toContain("t.q2$");
   });
 
-  it("stacks up to 3 BTB built-in toasts, queues 4th, shifts up on expiry, and clears when empty", () => {
+  it("handles 5 consecutive BTB built-in toasts: max 3 active, shifts up on expiry, ends with [h]", () => {
     let tick = 10;
     const titles: string[] = [];
     let pendingExpiry: (() => void) | undefined;
@@ -210,6 +250,7 @@ describe("HUD completion toast adapter (§3)", () => {
         "c1/q2": "textures/items/emerald",
         "c1/q3": "textures/items/torch",
         "c1/q4": "textures/items/apple",
+        "c1/q5": "textures/items/bread",
       },
     });
 
@@ -219,14 +260,16 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(true);
     tick = 30;
     expect(toast.enqueueQuestToast(player, campaign, { id: "q3", titleKey: "t.q3" })).toBe(true);
-    // 4th is queued (does not overwrite the 3 active slots yet).
+    // 4th and 5th are queued.
     expect(toast.enqueueQuestToast(player, campaign, { id: "q4", titleKey: "t.q4" })).toBe(true);
+    expect(toast.enqueueQuestToast(player, campaign, { id: "q5", titleKey: "t.q5" })).toBe(true);
     expect(titles).toHaveLength(3);
+    expect(titles[2].startsWith("CUSTOMHUD:tzgq_toast:[s]")).toBe(true);
     expect(titles[2]).toContain("0:textures/items/diamond");
     expect(titles[2]).toContain("1:textures/items/emerald");
     expect(titles[2]).toContain("2:textures/items/torch");
 
-    // Expire q1 (at tick 100): q2 shifts to slot 0, q3 shifts to slot 1, queued q4 enters slot 2!
+    // Expire q1 (at tick 100): q2 -> slot 0, q3 -> slot 1, queued q4 -> slot 2.
     tick = 100;
     pendingExpiry!();
     expect(titles).toHaveLength(4);
@@ -234,11 +277,19 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(titles[3]).toContain("1:textures/items/torch");
     expect(titles[3]).toContain("2:textures/items/apple");
 
-    // Expire all remaining -> sends empty 3-slot clear payload.
-    tick = 250;
+    // Expire q2 (at tick 110): q3 -> slot 0, q4 -> slot 1, queued q5 -> slot 2.
+    tick = 110;
     pendingExpiry!();
     expect(titles).toHaveLength(5);
-    expect(titles[4]).toBe(`CUSTOMHUD:tzgq_toast:0:${"$".repeat(198)}1:${"$".repeat(198)}2:${"$".repeat(198)}`);
+    expect(titles[4]).toContain("0:textures/items/torch");
+    expect(titles[4]).toContain("1:textures/items/apple");
+    expect(titles[4]).toContain("2:textures/items/bread");
+
+    // Expire all remaining -> sends CUSTOMHUD:tzgq_toast:[h] so all 3 slots hide.
+    tick = 300;
+    pendingExpiry!();
+    expect(titles).toHaveLength(6);
+    expect(titles[5]).toBe("CUSTOMHUD:tzgq_toast:[h]");
   });
 
   it("coalesces multiple playerInventoryItemChange events in the same tick into one next-tick inspectCollect", () => {

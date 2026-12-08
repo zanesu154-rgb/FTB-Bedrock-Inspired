@@ -19,13 +19,15 @@ export const BA_CATEGORY = "tzgq_quest";
 export const BA_CATEGORY_LEN = 20;
 export const BA_TITLE_LEN = 200;
 export const BA_ICON_LEN = 200;
-export const BA_PAD_CHAR = " ";
+export const BA_PAD_CHAR = "$";
 export const BA_STAY_TICKS = 80;
 export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
-// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:, 3 stacked slots).
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 stacked slots).
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
+export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
+export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
 export const BTB_SLOT_ICON_LEN = 118;
 export const BTB_SLOT_TITLE_LEN = 80;
 export const BTB_MAX_SLOTS = 3;
@@ -44,10 +46,15 @@ export function padField(str, len, ch = "$") {
 
 export function buildWupoMessage(iconPath, titleKey) {
   const icon = iconPath || TOAST_DEFAULT_ICON;
+  // WUPO text label (MS_RP/ui/hud_screen.json:4349-4361) has max_size [124, 28], font_scale_factor 0.9, line_padding 1,
+  // comfortably fitting 2 lines (~19px).
   return {
     rawtext: [
       { text: `${WUPO_PREFIX}${padField(icon, WUPO_ICON_LEN, "$")}` },
       { text: padField(WUPO_DEFAULT_BG, WUPO_BG_LEN, "$") },
+      { text: "§e" },
+      { translate: "tzgq.ui.toast_complete" },
+      { text: "§r\n" },
       { translate: titleKey },
     ],
   };
@@ -64,7 +71,8 @@ export function buildBaPayload(state, iconPath, titleKey) {
 }
 
 export function buildBtbPayload(slots) {
-  let out = BTB_TOAST_PREFIX;
+  if (!slots || !slots.length) return BTB_HIDE_PAYLOAD;
+  let out = BTB_SHOW_PREFIX;
   for (let i = 0; i < BTB_MAX_SLOTS; i++) {
     const entry = slots[i];
     if (entry && entry.titleKey) {
