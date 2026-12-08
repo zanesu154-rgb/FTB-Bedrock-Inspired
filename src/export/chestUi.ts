@@ -9,8 +9,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi, type ScrollThroughExperiment } from "./detailUi";
-export type { ScrollThroughExperiment };
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker } from "./detailUi";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -132,6 +131,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
               consume_event: true,
             })),
           } },
+          { drawer_scroll_blocker: scrollBlocker(1) },
           ...pages.map(page => ({ [`drawer_page_${page.layoutId}`]: {
             ...sidebarContent(page, foreground), ...box([8, 0], [width - 9, "100%"], 2),
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
@@ -187,7 +187,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", scrollThroughExperiment: ScrollThroughExperiment = "off") {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype") {
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = nodeReleaseKey(id);
@@ -203,7 +203,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, scrollThroughExperiment),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
@@ -240,7 +240,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...pageControls,
           ...scrollChrome,
           ...details,
-          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, scrollThroughExperiment) })),
+          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
         ],
       } }],
     },
@@ -359,6 +359,7 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   const bindings = [details, hover, bind(hasTag(`page:${id}`), "#visible")];
   const shield = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>): UiControl => ({
     ...box(offset, size), type: "input_panel", consume_hover_events: true,
+    controls: [{ shield_scroll: scrollBlocker(0) }],
   });
   return [
     { [`scroll_shield_${id}`]: {
@@ -515,7 +516,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   };
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId, scrollThroughExperiment: ScrollThroughExperiment = "off"): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;
@@ -524,7 +525,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
     ...fullScreenOverlay(skin), layer: 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
-      { modal_shield: overlayShield(skin, scrollThroughExperiment) },
+      { modal_shield: overlayShield(skin) },
       { modal_body: {
         ...box([0, 0], [width, height], 2), type: "collection_panel", collection_name: COLLECTION,
         anchor_from: "center", anchor_to: "center",

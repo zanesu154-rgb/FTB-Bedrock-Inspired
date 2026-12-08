@@ -16,7 +16,7 @@ import { exportGate, validate, type SkinView, type ValidateContext } from "../sc
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
 import { configSource } from "./configJs";
-import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas, type ScrollThroughExperiment } from "./chestUi";
+import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -51,8 +51,6 @@ export type PackInput = {
   grantStarterBook?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
-  /** Internal experiment switch for scroll-through prototype packs; defaults to "off". */
-  scrollThroughExperiment?: ScrollThroughExperiment;
 };
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
@@ -185,7 +183,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, input.scrollThroughExperiment ?? "off");
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id);
   const uiSource = `${JSON.stringify(chestUi)}\n`;
   const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
   const bytes = (part: string) => new TextEncoder().encode(part).length;

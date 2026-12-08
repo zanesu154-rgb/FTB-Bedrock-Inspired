@@ -59,6 +59,7 @@
 
 - 绑定表达式禁止 ` or `。状态标签用减去字符串并比较的模式检测，例如 `(not ((#hover_text - '|overlay|') = #hover_text))`。需要组合时用经过实机验证的嵌套表达式或分层控件。`page_layer` 和滚动内容的任务集合祖先保留各任务原有格子绑定，避免继承别的 `collection_index`。
 - 弹窗和详情使用 Adrift 式遮罩。全屏 `input_panel` 作为首个子控件，设置 `consume_hover_events: true`，内含 `textures/ui/Black`；BTB 透明度 0.6，其余 0.7。滚动视口四周另有用于拦截的透明 `input_panel`。
+- `input_panel` 只能挡住点击和悬停，挡不住滚轮和拖动；盖在滚动区上的遮罩（详情/确认/自选/书本弹窗遮罩、BTB 抽屉拦截层、滚动视口四周拦截层）必须内置一个铺满全屏的空 `scroll_view`（`layer` 低于各自弹窗/面板内容，含 `touch_mode: "$touch"` 与 `button.scrollbar_touch` 映射）。
 - 游戏图页只支持纵向滚动，超高页用 `common.scrolling_panel`。手机画布扣除皮肤边框后，有效宽度在默认皮肤为 358、BTB 为 354 GUI 单位。校验按节点框与手动拐点的内容边界计算，右边界超出手机可视画布时报错。只有页面声明宽度偏大、内容能放下时，导出可收紧有效页宽。编辑器双向滚动属于编辑操作。
 - 任务书按钮依赖 `button.container_auto_place` 把物品放进背包，因此打开任务书时玩家背包必须至少有 1 个空格。「取到光标」的方案已实测排除：电脑端关闭界面会把光标物品退回背包或直接掉落，手机端不存在光标持有状态。
 
