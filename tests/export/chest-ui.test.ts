@@ -315,14 +315,19 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
 
   expect(press.collection_index).toBe(targetAction.index + 1);
   expect(press.button_mappings).toHaveLength(2);
+  let maxNodeArtLayer = -Infinity;
   for (const imageKey of ["frame", "icon", "secret_mark", "locked_shade", "locked_icon", "cooldown_icon", "claimable", "complete"]) {
     const ctrl = nodeChildren[imageKey] as UiControl;
+    const artLayer = nodeBaseLayer + (ctrl.layer ?? 0);
+    maxNodeArtLayer = Math.max(maxNodeArtLayer, artLayer);
     expect(ctrl.type).toBe("image");
     expect(ctrl.consume_hover_events).toBeUndefined();
     expect(ctrl.button_mappings).toBeUndefined();
-    expect(nodeBaseLayer + (ctrl.layer ?? 0)).toBeGreaterThan(pressLayer);
-    expect(nodeBaseLayer + (ctrl.layer ?? 0)).toBeLessThan(300);
+    expect(artLayer).toBeGreaterThan(pressLayer);
+    expect(artLayer).toBeLessThan(300);
   }
+  expect(glowLayer).toBeGreaterThan(maxNodeArtLayer);
+  expect(glowLayer).toBeLessThan(300);
 
   for (const [name, copy] of hoverCopies as [string, UiControl][]) {
     const edgeIndex = Number(name.replace("hover_edge_", ""));
@@ -331,8 +336,8 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
     expect(hoverEdgeLayer).toBeGreaterThan(normalEdgeLayer);
     expect(hoverEdgeLayer).toBeLessThan(frameLayer);
     expect(hoverEdgeLayer).toBeLessThan(iconLayer);
-    expect(glowLayer).toBeGreaterThan(hoverEdgeLayer);
-    expect(glowLayer).toBeLessThan(frameLayer);
+    expect(glowLayer).toBeGreaterThan(maxNodeArtLayer);
+    expect(maxNodeArtLayer).toBeGreaterThan(hoverEdgeLayer);
     expect(copy.texture).toBe(`textures/tzgq/${edge.texture}_hover`);
     expect(copy.offset).toEqual([edge.rect!.x - nodeX, edge.rect!.y - nodeY]);
     expect(copy.size).toEqual([edge.rect!.width, edge.rect!.height]);

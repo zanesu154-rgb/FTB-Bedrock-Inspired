@@ -490,10 +490,10 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const highlight: UiControl = hoverEdges.length ? {
       ...box([0, 0], FULL_SCREEN, 0), type: "panel",
       controls: [
-        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 1), alpha: 0.2 } },
+        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 8), alpha: 0.2 } },
         ...hoverEdges,
       ],
-    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, kind === "quest" ? 1 : 5), alpha: 0.2 };
+    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, kind === "quest" ? 8 : 5), alpha: 0.2 };
     controls.push({ press: {
       ...box([0, 0], ["100%", "100%"], kind === "quest" ? 2 : 5), type: "button", collection_index: slot, bindings: kind === "chapter"
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
