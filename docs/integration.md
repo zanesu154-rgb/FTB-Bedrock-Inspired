@@ -152,7 +152,7 @@ BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes
 | --- | --- | --- |
 | **WUPO** | 聊天（`player.sendMessage`） | `{ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { text: "§e" }, { translate: "tzgq.ui.toast_complete" }, { text: "§r\n" }, { translate: titleKey }] }`，默认底图 `textures/ui/questbook/toast_task`。叠放、上移与聊天隐藏由 WUPO 自行处理。 |
 | **BedrockAdvancements** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20, "$" 补齐, 固定 "tzgq_quest") + 标题键(200, "$" 补齐) + 图标(200, "$" 补齐)`。按玩家排队依次发送 `[i]` → `[o]` → `[h]`；BTB 语言包提供 `ba.toast.tzgq_quest=任务完成 / Quest Complete`。 |
-| **BTB 自带** | 标题（`onScreenDisplay.setTitle`） | 展示：`"CUSTOMHUD:tzgq_toast:[s]" + 3 × (槽位号 "0:"/"1:"/"2:" + 4 位任务编号 + icon(64, "$"))`（总长 234 字符）；全部结束：`"CUSTOMHUD:tzgq_toast:[h]"`。导出为每个任务生成 `tzgq.toast.t<编号>` 语言键；在原版 6 个标题/副标题控件上按 `CUSTOMHUD:` 共享约定隐藏原版标题，用全局 `binding_name_override` + `visibility_changed` 锁存到 `#tzgq_toast_title`，并遵守 `customhud:busy` 跨包约定；最多同时叠 3 条、到期自动上移、超出排队。 |
+| **BTB 自带** | 标题（`onScreenDisplay.setTitle`） | 展示：`"CUSTOMHUD:tzgq_toast:[s]"` 后接最多 5 个槽位。每槽 71 字符：标记字母 `A`～`E` + 状态字母 `i`/`h`/`o`/`u` + 编号 `q0001`（`q` + 4 位数字）+ 图标路径（64 字符，`$` 补齐）。5 槽总长 `24 + 5 × 71 = 379`。全部结束发送 `"CUSTOMHUD:tzgq_toast:[h]"`。每个任务导出语言键 `tzgq.toast.q0001`。在原版 6 个标题/副标题控件上按 `CUSTOMHUD:` 共享约定隐藏原版标题，用全局 `binding_name_override` + `visibility_changed` 锁存到 `#tzgq_toast_title`，并遵守 `customhud:busy`。同时显示数可配置 1～5（默认 5），超出的依次排队；`i` 滑入、`h` 停留、`o` 滑出、`u` 上移。 |
 
 ### 其他附加包如何让 BTB 识别你的弹窗
 

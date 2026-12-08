@@ -12,7 +12,7 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Export includes compact 234-char BTB toast protocol (tzgq.toast.q<id>, <=64-char icons, customhud:busy, global override latch, addon metadata).
+  // Export includes BTB toast protocol (CUSTOMHUD:tzgq_toast:, 71-char slots, tzgq.toast.q<id>, <=64-char icons, customhud:busy, global override latch, addon metadata).
   expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"5b2e4ccebfa7c849cdfb86a327d38fe4013888d864cd5bdddfa9462353ae81fa"`);
 });
 

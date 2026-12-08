@@ -8,7 +8,7 @@ import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../hel
 import { loadRuntime } from "../runtime/chest-harness";
 
 describe("HUD completion toast adapter (§3)", () => {
-  it("exports 6-control CUSTOMHUD title hiding, visibility_changed latch, 3 slots, toastStyle setting, lang keys, and addon metadata", async () => {
+  it("exports 6-control CUSTOMHUD title hiding, visibility_changed latch, 5 slots, toastStyle setting, lang keys, and addon metadata", async () => {
     const config = loadSampleConfig();
     const input = {
       config,
@@ -79,7 +79,7 @@ describe("HUD completion toast adapter (§3)", () => {
     ]);
 
     // BA-style factory: hud_title_text_factory re-instantiates tzgq_toast_stack per title; stack reads the latch by name
-    // (no resolve_sibling_scope), parses the 3 slots itself; slots are its children and read from the stack.
+    // (no resolve_sibling_scope), parses the 5 slots itself; slots are its children and read from the stack.
     expect(hud.tzgq_toast_factory.factory).toEqual({
       name: "hud_title_text_factory",
       control_ids: { hud_title_text: "tzgq_toast_stack@hud.tzgq_toast_stack" },
