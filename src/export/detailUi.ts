@@ -41,71 +41,47 @@ export function fullScreenOverlay(skin: SkinId): UiControl {
   return { anchor_from: "center", anchor_to: "center", size: [dimension, dimension] };
 }
 
-export type ScrollThroughExperiment = "off" | "d1" | "d2" | "d3";
+export function scrollBlocker(layer = 0): UiControl {
+  return {
+    ...box(0, 0, "100%", "100%"),
+    type: "scroll_view",
+    layer,
+    touch_mode: "$touch",
+    scrollbar_touch_button: "button.scrollbar_touch",
+    always_listen_to_input: false,
+    always_handle_pointer: true,
+    allow_scroll_even_when_content_fits: true,
+    scroll_content: "shield_scroll_content",
+    scroll_view_port: "shield_scroll_viewport",
+    button_mappings: [{
+      from_button_id: "button.menu_select",
+      to_button_id: "button.scrollbar_touch",
+      mapping_type: "pressed",
+      button_up_right_of_first_refusal: true,
+    }],
+    controls: [{
+      shield_scroll_viewport: {
+        type: "panel",
+        size: ["100%", "100%"],
+        clips_children: true,
+        controls: [{
+          shield_scroll_content: {
+            type: "panel",
+            size: ["100%", "100%"],
+          },
+        }],
+      },
+    }],
+  } as UiControl;
+}
 
-export function overlayShield(skin: SkinId, experiment: ScrollThroughExperiment = "off"): UiControl {
-  const dim = { dim: { ...box(0, 0, "100%", "100%"), type: "image", texture: OVERLAY_TEXTURE, alpha: skin === "btb" ? 0.6 : 0.7 } };
-  if (experiment === "d1") {
-    return {
-      ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true, modal: true,
-      controls: [dim],
-    };
-  }
-  if (experiment === "d2") {
-    return {
-      ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true,
-      controls: [
-        dim,
-        {
-          shield_scroll: {
-            ...box(0, 0, "100%", "100%"),
-            type: "scroll_view",
-            layer: 0,
-            touch_mode: "$touch",
-            scrollbar_touch_button: "button.scrollbar_touch",
-            always_listen_to_input: false,
-            always_handle_pointer: true,
-            allow_scroll_even_when_content_fits: true,
-            scroll_content: "shield_scroll_content",
-            scroll_view_port: "shield_scroll_viewport",
-            button_mappings: [{
-              from_button_id: "button.menu_select",
-              to_button_id: "button.scrollbar_touch",
-              mapping_type: "pressed",
-              button_up_right_of_first_refusal: true,
-            }],
-            controls: [{
-              shield_scroll_viewport: {
-                type: "panel",
-                size: ["100%", "100%"],
-                clips_children: true,
-                controls: [{
-                  shield_scroll_content: {
-                    type: "panel",
-                    size: ["100%", "100%"],
-                  },
-                }],
-              },
-            }],
-          } as UiControl,
-        },
-      ],
-    };
-  }
-  if (experiment === "d3") {
-    return {
-      ...box(0, 0, "100%", "100%"),
-      type: "input_panel",
-      consume_hover_events: true,
-      prevent_touch_input: true,
-      always_handle_pointer: true,
-      consume_event: true,
-      controls: [dim],
-    };
-  }
+export function overlayShield(skin: SkinId): UiControl {
   return {
     ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true,
-    controls: [dim],
+    controls: [
+      { dim: { ...box(0, 0, "100%", "100%"), type: "image", texture: OVERLAY_TEXTURE, alpha: skin === "btb" ? 0.6 : 0.7 } },
+      { shield_scroll: scrollBlocker(0) },
+    ],
   };
 }
 
@@ -410,7 +386,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, scrollThroughExperiment: ScrollThroughExperiment = "off"): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
@@ -443,7 +419,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   return gate(detailMarker(id), 0, {
     ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
     controls: [
-      { shield: overlayShield(skin, scrollThroughExperiment) },
+      { shield: overlayShield(skin) },
       { body: {
         type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
         controls: [
@@ -576,7 +552,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           { confirmation: gate("|confirm|", d + 4, {
             type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
             controls: [
-              { confirmation_shield: overlayShield(skin, scrollThroughExperiment) },
+              { confirmation_shield: overlayShield(skin) },
               { dialog: {
                 type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
                 controls: [
@@ -592,7 +568,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
               type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
               controls: [
-                { choice_shield: overlayShield(skin, scrollThroughExperiment) },
+                { choice_shield: overlayShield(skin) },
                 { dialog: {
                   type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
                   controls: [

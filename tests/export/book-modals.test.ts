@@ -87,9 +87,14 @@ it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input s
     expect(overlay.layer, name).toBeGreaterThan(graphLayer);
     expect(shield).toMatchObject({ type: "input_panel", size: ["100%", "100%"], consume_hover_events: true });
     expect(Object.values(body)[0].layer).toBeGreaterThan(shield.layer ?? 0);
-    expect(shield.controls).toEqual([{ dim: expect.objectContaining({
-      texture: "textures/ui/Black", size: ["100%", "100%"], alpha: skinId === "btb" ? 0.6 : 0.7,
-    }) }]);
+    expect(shield.controls).toEqual([
+      { dim: expect.objectContaining({
+        texture: "textures/ui/Black", size: ["100%", "100%"], alpha: skinId === "btb" ? 0.6 : 0.7,
+      }) },
+      { shield_scroll: expect.objectContaining({
+        type: "scroll_view", layer: 0, size: ["100%", "100%"], touch_mode: "$touch",
+      }) },
+    ]);
     const screen = { x: 0, y: 0, width: 427, height: 240 };
     expect(controlRect(controlRect(controlRect(screen, data), overlay), shield)).toEqual(screen);
   }
