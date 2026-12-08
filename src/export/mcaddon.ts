@@ -125,6 +125,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
   const toastEnabled = input.completionToastEnabled !== false;
+  const chapterToastOn = input.config.campaigns.some(campaign => campaign.chapters.some(chapter => chapter.completionToast === "on"));
+  const exportToastUi = toastEnabled || chapterToastOn;
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
@@ -296,7 +298,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
-  if (toastEnabled) {
+  if (exportToastUi) {
     putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);

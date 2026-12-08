@@ -224,7 +224,13 @@ const chapterRequirement = z.union([
 export const MAX_COOLDOWN_SEC = 31_536_000;
 
 const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
-const chapterV2 = chapter.extend({ pages: z.array(pageV2).min(1), requires: chapterRequirement.optional(), hiddenUntilUnlocked: z.boolean().optional() });
+const chapterV2 = chapter.extend({
+  pages: z.array(pageV2).min(1),
+  requires: chapterRequirement.optional(),
+  hiddenUntilUnlocked: z.boolean().optional(),
+  /** Chapter completion toast. Omitted means follow the book export switch. */
+  completionToast: z.enum(["on", "off"]).optional(),
+});
 const questV2 = quest.extend({
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),

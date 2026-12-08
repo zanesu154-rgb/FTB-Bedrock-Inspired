@@ -15,5 +15,9 @@ describe("quests_config.js", () => {
     expect(parsed.campaigns[0].quests[1].shape).toBe("circle");
     expect(parsed.campaigns[0].quests[2].shape).toBe("circle");
     expect(parsed.campaigns[0].chapters[0].pages[0].edges).toHaveLength(2);
+    expect(parsed.campaigns[0].chapters[0].completionToast).toBeUndefined();
+    config.campaigns[0].chapters[0].completionToast = "off";
+    const withSwitch = JSON.parse(configSource(config).slice("export default ".length).trim().replace(/;$/, ""));
+    expect(withSwitch.campaigns[0].chapters[0].completionToast).toBe("off");
   });
 });

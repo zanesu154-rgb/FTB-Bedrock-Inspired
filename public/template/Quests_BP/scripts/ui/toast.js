@@ -1,6 +1,7 @@
-import { EntityTypes, ItemTypes, system } from "@minecraft/server";
+import { EntityTypes, ItemTypes, system, world } from "@minecraft/server";
 import { completionToastEnabled, toastMaxVisible, toastStyle } from "../generated/settings.js";
 import { toastIcons, toastIds } from "../generated/toastIcons.js";
+import { questVisibility, scopeFor } from "../progress/store.js";
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_COOLDOWN_MS = 1500;
@@ -52,6 +53,22 @@ export function resolveBtbMaxSlots() {
 }
 
 const lastToastTime = new Map();
+const teamToastOnce = new Set();
+const TEAM_TOAST_ONCE_LIMIT = 512;
+
+function rememberTeamToast(dedupe) {
+  if (teamToastOnce.has(dedupe)) return false;
+  if (teamToastOnce.size >= TEAM_TOAST_ONCE_LIMIT) {
+    const drop = Math.ceil(teamToastOnce.size / 2);
+    let removed = 0;
+    for (const key of teamToastOnce) {
+      teamToastOnce.delete(key);
+      if (++removed >= drop) break;
+    }
+  }
+  teamToastOnce.add(dedupe);
+  return true;
+}
 const btbStates = new Map();
 const baQueues = new Map();
 const busyUntilTick = new Map();
@@ -459,8 +476,39 @@ export function notify(player, { icon, titleKey, toastId }) {
   return sendBtbToast(player, entry);
 }
 
-export function enqueueQuestToast(player, campaign, quest) {
-  if (!completionToastEnabled || !player?.isValid || !campaign || !quest) return false;
+function chapterAllowsToast(campaign, quest) {
+  const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+  const mode = chapter?.completionToast;
+  if (mode === "off") return false;
+  if (mode === "on") return true;
+  return completionToastEnabled !== false;
+}
+
+function pageForQuest(campaign, quest) {
+  const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+  return chapter?.pages?.find(entry => entry.id === quest.pageId);
+}
+
+// Secret quests reveal on completion and use the real icon and title.
+// Hidden quests stay silent when the book would still hide them after completion
+// (the complete→visible shortcut in questVisibility does not apply to this check).
+function visibleAfterComplete(campaign, quest, snapshot) {
+  if (!snapshot || typeof questVisibility !== "function") return true;
+  const own = quest.visibility ?? "visible";
+  if (own === "secret") return true;
+  const page = pageForQuest(campaign, quest);
+  if (own === "hidden") {
+    const masked = {
+      complete: (id) => id === quest.id ? false : snapshot.complete(id),
+      unlocked: (id) => snapshot.unlocked(id),
+      campaign: snapshot.campaign ?? campaign,
+    };
+    return questVisibility(quest, masked, page) !== "hidden";
+  }
+  return questVisibility(quest, snapshot, page) !== "hidden";
+}
+
+function deliverQuestToast(player, campaign, quest) {
   const key = `${campaign.id}/${quest.id}`;
   const now = Date.now();
   let map = lastToastTime.get(player.id);
@@ -470,10 +518,48 @@ export function enqueueQuestToast(player, campaign, quest) {
   }
   if (now - (map[key] || 0) < TOAST_COOLDOWN_MS) return false;
   map[key] = now;
-
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
   const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "q0001";
   return notify(player, { icon, titleKey: quest.titleKey, toastId });
+}
+
+function teamRecipients(player, campaign, quest, snapshot) {
+  if (campaign.progressMode !== "team" || typeof scopeFor !== "function") return [player];
+  let mine;
+  try {
+    mine = scopeFor(player, campaign);
+  } catch {
+    return [player];
+  }
+  if (!mine?.id) return [];
+  const record = snapshot?.record?.(quest.id);
+  const stamp = record && Number.isFinite(record.revision) ? record.revision : 0;
+  const dedupe = `${campaign.id}/${mine.id}/${quest.id}/${stamp}`;
+  if (!rememberTeamToast(dedupe)) return [];
+  const online = typeof world?.getAllPlayers === "function" ? world.getAllPlayers() : [player];
+  const recipients = [];
+  for (const candidate of online) {
+    if (!candidate?.isValid) continue;
+    try {
+      const scope = candidate.id === player.id ? mine : scopeFor(candidate, campaign);
+      if (scope?.id === mine.id) recipients.push(candidate);
+    } catch {
+      // Missing membership or team metadata: that player is not on this team.
+    }
+  }
+  return recipients;
+}
+
+export function enqueueQuestToast(player, campaign, quest, snapshot) {
+  if (!player?.isValid || !campaign || !quest) return false;
+  if (!chapterAllowsToast(campaign, quest)) return false;
+  if (!visibleAfterComplete(campaign, quest, snapshot)) return false;
+  const recipients = teamRecipients(player, campaign, quest, snapshot);
+  let sent = false;
+  for (const target of recipients) {
+    if (deliverQuestToast(target, campaign, quest)) sent = true;
+  }
+  return sent;
 }
 
 export function clearToastQueue(playerId) {

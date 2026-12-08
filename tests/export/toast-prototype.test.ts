@@ -187,10 +187,58 @@ describe("HUD completion toast adapter (§3)", () => {
     expect((buildHudScreenUi(false, 0) as { tzgq_toast_stack: { controls: unknown[] } }).tzgq_toast_stack.controls.length).toBe(1);
     expect((buildHudScreenUi(false, 99) as { tzgq_toast_stack: { controls: unknown[] } }).tzgq_toast_stack.controls.length).toBe(5);
 
-    // Settings constant can turn off toast cleanly.
+    // Settings constant can turn off toast cleanly when no chapter forces it on.
     const disabled = await buildPackFiles({ ...input, completionToastEnabled: false });
     expect(disabled.files.has("Quests_RP/ui/hud_screen.json")).toBe(false);
     expect(buildHudScreenUi().namespace).toBe("hud");
+  });
+
+  it("exports hud_screen.json when a chapter is on and the book switch is off, and sends nothing when every switch is off", async () => {
+    const base = {
+      lang: context().lang,
+      skin: skinView("btb"),
+      identity: newIdentity(),
+      loadFrame: loadPublicFrame,
+      template: loadTemplate(),
+      completionToastEnabled: false as const,
+    };
+    const forced = loadSampleConfig();
+    forced.campaigns[0].chapters[0].completionToast = "on";
+    const withUi = await buildPackFiles({ ...base, config: forced });
+    expect(withUi.files.has("Quests_RP/ui/hud_screen.json")).toBe(true);
+    const hud = new TextDecoder().decode(withUi.files.get("Quests_RP/ui/hud_screen.json")!);
+    expect(hud).toContain("CUSTOMHUD:");
+    expect(hud).not.toContain(" or ");
+    const settings = new TextDecoder().decode(withUi.files.get("Quests_BP/scripts/generated/settings.js")!);
+    expect(settings).toContain("export const completionToastEnabled = false;");
+
+    const quiet = loadSampleConfig();
+    for (const chapter of quiet.campaigns.flatMap(campaign => campaign.chapters)) chapter.completionToast = "off";
+    const withoutUi = await buildPackFiles({ ...base, config: quiet });
+    expect(withoutUi.files.has("Quests_RP/ui/hud_screen.json")).toBe(false);
+
+    const calls: string[] = [];
+    const player = {
+      id: "p",
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { calls.push(text); }) },
+    };
+    const toast = loadRuntime<{
+      enqueueQuestToast: (p: unknown, c: unknown, q: unknown) => boolean;
+    }>("ui/toast.js", ["enqueueQuestToast"], {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: { currentTick: 1, runTimeout: vi.fn(() => 1), clearRun: vi.fn() },
+      completionToastEnabled: false,
+      toastStyle: "btb",
+      toastMaxVisible: 5,
+      toastIcons: {},
+      toastIds: {},
+    });
+    expect(toast.enqueueQuestToast(player, { id: "c1", chapters: [{ id: "ch", completionToast: "off" }] }, { id: "q", chapterId: "ch", titleKey: "t.q" })).toBe(false);
+    expect(toast.enqueueQuestToast(player, { id: "c1", chapters: [{ id: "ch" }] }, { id: "q2", chapterId: "ch", titleKey: "t.q2" })).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 
   it("auto-detects adapter priority (WUPO > BA > BTB), formats 2-line WUPO toast, and falls back to BTB on error", () => {
@@ -702,5 +750,119 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(completed).toEqual(["q_dirt"]);
     expect(pollMod.pollStep(110)).toEqual({ playersChecked: 0, checks: 0 });
     expect(pollMod.pollStep(120)).toEqual({ playersChecked: 1, checks: 1 });
+  });
+
+  it("follows chapter toast switches, notifies each online teammate once, and skips hidden quests that stay invisible", () => {
+    const store = loadRuntime<{
+      questVisibility: (quest: { id: string; visibility?: string; deps?: string[] }, snapshot: { complete: (id: string) => boolean; unlocked: (id: string) => boolean; campaign?: unknown }, page?: { visibilityMode?: string }) => string;
+    }>("progress/store.js", ["questVisibility"], { world: {} });
+    const titles = new Map<string, string[]>();
+    const player = (id: string) => ({
+      id,
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { titles.set(id, [...(titles.get(id) ?? []), text]); }) },
+    });
+    const memberA = player("a");
+    const memberB = player("b");
+    const outsider = player("out");
+    const scopeFor = (p: { id: string }) => p.id === "out" ? undefined : { id: "team_1" };
+    const baseDeps = {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: { currentTick: 1, runTimeout: vi.fn(() => 1), clearRun: vi.fn() },
+      toastStyle: "btb",
+      toastMaxVisible: 5,
+      toastIcons: {
+        "c1/secret_q": "textures/items/diamond",
+        "c1/hidden_q": "textures/items/emerald",
+        "c1/shown_q": "textures/items/apple",
+        "c1/team_q": "textures/items/bread",
+      },
+      toastIds: { "c1/secret_q": "q0001", "c1/hidden_q": "q0002", "c1/shown_q": "q0003", "c1/team_q": "q0004" },
+      questVisibility: store.questVisibility,
+      scopeFor,
+      world: { getAllPlayers: () => [memberA, memberB, outsider] },
+    };
+    const load = (bookOn: boolean) => loadRuntime<{
+      enqueueQuestToast: (p: unknown, c: unknown, q: unknown, snapshot?: unknown) => boolean;
+    }>("ui/toast.js", ["enqueueQuestToast"], { ...baseDeps, completionToastEnabled: bookOn });
+
+    const chapter = (completionToast?: "on" | "off") => ({
+      id: "ch",
+      ...(completionToast ? { completionToast } : {}),
+      pages: [{ id: "p", visibilityMode: "all" as const }],
+    });
+    const snap = (unlocked: boolean, revision = 2) => ({
+      complete: () => true,
+      unlocked: () => unlocked,
+      record: () => ({ revision, complete: true }),
+      campaign: { questsById: new Map() },
+    });
+
+    const bookOn = load(true);
+    const closed = { id: "c1", chapters: [chapter("off")] };
+    expect(bookOn.enqueueQuestToast(memberA, closed, { id: "shown_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.shown" }, snap(true))).toBe(false);
+    expect(titles.get("a") ?? []).toHaveLength(0);
+
+    const inheritOff = load(false);
+    expect(inheritOff.enqueueQuestToast(memberA, { id: "c1", chapters: [chapter()] }, { id: "shown_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.shown" }, snap(true))).toBe(false);
+
+    const forced = load(false);
+    expect(forced.enqueueQuestToast(memberA, { id: "c1", chapters: [chapter("on")] }, { id: "shown_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.shown" }, snap(true))).toBe(true);
+    expect(titles.get("a")?.[0]).toContain("textures/items/apple");
+
+    const book = load(true);
+    const hiddenQuest = { id: "hidden_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.hidden", visibility: "hidden" as const, deps: ["root"] };
+    expect(book.enqueueQuestToast(memberA, { id: "c1", chapters: [chapter()] }, hiddenQuest, snap(false))).toBe(false);
+    const secretQuest = { id: "secret_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.secret_title", visibility: "secret" as const };
+    expect(book.enqueueQuestToast(memberA, { id: "c1", chapters: [chapter()] }, secretQuest, snap(false, 3))).toBe(true);
+    const secretTitle = titles.get("a")?.at(-1) ?? "";
+    expect(secretTitle).toContain("textures/items/diamond");
+    expect(secretTitle).toContain("q0001");
+    expect(secretTitle).not.toContain("???");
+    expect(secretTitle).not.toContain("secret_quest");
+
+    const teamCampaign = { id: "c1", progressMode: "team" as const, chapters: [chapter()] };
+    const teamQuest = { id: "team_q", chapterId: "ch", pageId: "p", titleKey: "tzgq.quest.team" };
+    const teamSnap = snap(true, 8);
+    expect(book.enqueueQuestToast(memberA, teamCampaign, teamQuest, teamSnap)).toBe(true);
+    expect(book.enqueueQuestToast(memberB, teamCampaign, teamQuest, teamSnap)).toBe(false);
+    expect(titles.get("a")?.filter(text => text.includes("textures/items/bread"))).toHaveLength(1);
+    expect(titles.get("b")?.filter(text => text.includes("textures/items/bread"))).toHaveLength(1);
+    expect(titles.get("out") ?? []).toHaveLength(0);
+  });
+
+  it("drops the oldest half of team toast dedupe keys once the set passes 512", () => {
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1_000_000);
+    const player = {
+      id: "a",
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn() },
+    };
+    const toast = loadRuntime<{
+      enqueueQuestToast: (p: unknown, c: unknown, q: unknown) => boolean;
+    }>("ui/toast.js", ["enqueueQuestToast"], {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: { currentTick: 1, runTimeout: vi.fn(() => 1), clearRun: vi.fn() },
+      completionToastEnabled: true,
+      toastStyle: "btb",
+      toastMaxVisible: 5,
+      toastIcons: {},
+      toastIds: {},
+      scopeFor: () => ({ id: "team_1" }),
+      world: { getAllPlayers: () => [player] },
+    });
+    const campaign = { id: "c1", progressMode: "team" as const };
+    const send = (id: string) => toast.enqueueQuestToast(player, campaign, { id, titleKey: `t.${id}` });
+    for (let i = 0; i < 512; i++) expect(send(`q${i}`)).toBe(true);
+    expect(send("q512")).toBe(true);
+    now.mockReturnValue(1_003_000);
+    expect(send("q0")).toBe(true);
+    expect(send("q400")).toBe(false);
+    now.mockRestore();
   });
 });
