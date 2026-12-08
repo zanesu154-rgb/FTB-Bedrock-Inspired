@@ -12,7 +12,7 @@ export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN + BTB_SLOT_ID_
 export const BTB_MAX_SLOTS = TOAST_MAX_VISIBLE_DEFAULT; // default 5 (range 1..5; 5 slots = 24 + 5 * 71 = 379 chars)
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
-export const TOAST_SOUND = "random.toast";
+export const TOAST_SOUND = "random.orb";
 export const TOAST_TITLE_KEY_PREFIX = "tzgq.toast.";
 // Keep debug HUD overlay off in formal exports; flip true only in diagnostic builds.
 export const TOAST_DEBUG_OVERLAY = false;
@@ -98,16 +98,14 @@ function buildSlotVariables(index: number) {
   // falls back to the default hold animation so slots stay put and nothing replays.
   const isBtb = `(('%.${BTB_SHOW_PREFIX.length}s' * $title_text) = '${BTB_SHOW_PREFIX}')`;
   return [
-    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'i'))`, "$slot_anim": `@hud.tzgq_anim_in_${index}` },
-    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'o'))`, "$slot_anim": `@hud.tzgq_anim_out_${index}` },
-    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'u'))`, "$slot_anim": `@hud.tzgq_anim_up_${index}` },
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'i'))`, "$slot_offset": `@hud.tzgq_anim_in_${index}` },
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'o'))`, "$slot_offset": `@hud.tzgq_anim_out_${index}` },
+    { requires: `(${isBtb} and (${slotStateLetterExpr(index)} = 'u'))`, "$slot_offset": `@hud.tzgq_anim_up_${index}` },
   ];
 }
 
 function buildSlotAnims(maxSlots: number) {
-  const anims: Record<string, unknown> = {
-    tzgq_anim_hold: { anim_type: "wait", duration: 0.05 },
-  };
+  const anims: Record<string, unknown> = {};
   for (let i = 0; i < maxSlots; i++) {
     const y = 4 + i * TOAST_SLOT_STEP;
     const here = [TOAST_SLOT_X, y];
@@ -123,16 +121,15 @@ function buildSlotAnims(maxSlots: number) {
 function buildToastSlot(index: number) {
   const slotName = `tzgq_toast_slot_${index}`;
   return {
-    "$slot_anim|default": "@hud.tzgq_anim_hold",
+    "$slot_offset|default": [TOAST_SLOT_X, 4 + index * TOAST_SLOT_STEP],
     variables: buildSlotVariables(index),
-    anims: ["$slot_anim"],
     type: "image",
     texture: "textures/ui/greyBorder",
     nineslice_size: 4,
     anchor_from: "top_right",
     anchor_to: "top_right",
     size: [160, 32],
-    offset: [TOAST_SLOT_X, 4 + index * TOAST_SLOT_STEP],
+    offset: "$slot_offset",
     layer: 120,
     bindings: buildSlotBindings(index),
     controls: [

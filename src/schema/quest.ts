@@ -224,12 +224,26 @@ const chapterRequirement = z.union([
 export const MAX_COOLDOWN_SEC = 31_536_000;
 
 const pageV2 = page.extend({ visibilityMode: z.enum(["all", "lookahead"]).optional() });
+export const backgroundFits = ["stretch", "cover", "tile"] as const;
+export const backgroundScrolls = ["fixed", "scroll"] as const;
+const backgroundConfig = z.object({
+  assetId: configId,
+  fit: z.enum(backgroundFits).optional(),
+  opacity: z.number().min(0.05).max(1).optional(),
+  scroll: z.enum(backgroundScrolls).optional(),
+}).strict();
+export type BackgroundFit = (typeof backgroundFits)[number];
+export type BackgroundScroll = (typeof backgroundScrolls)[number];
+export type BackgroundConfig = z.infer<typeof backgroundConfig>;
+
 const chapterV2 = chapter.extend({
   pages: z.array(pageV2).min(1),
   requires: chapterRequirement.optional(),
   hiddenUntilUnlocked: z.boolean().optional(),
   /** Chapter completion toast. Omitted means follow the book export switch. */
   completionToast: z.enum(["on", "off"]).optional(),
+  /** undefined follows the book, null clears this chapter, an object overrides the book. */
+  background: backgroundConfig.nullable().optional(),
 });
 const questV2 = quest.extend({
   conditions: z.array(conditionV2),
@@ -249,6 +263,7 @@ const questV2 = quest.extend({
 export const questConfigSchema = questConfigV1Schema.extend({
   schemaVersion: z.literal(2),
   campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2) })).min(1),
+  background: backgroundConfig.optional(),
 });
 
 export function upgradeV1toV2(input: unknown) {

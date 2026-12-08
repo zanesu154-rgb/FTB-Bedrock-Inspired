@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
+import { BOOK_BACKGROUND_ID } from "../../src/export/background";
 import { encodePNG } from "../../src/export/png";
 import { useEditor } from "../../src/store/editorStore";
 import { db } from "../../src/store/db";
@@ -54,6 +55,20 @@ it("round-trips the complete backup and leaves the database intact when import f
   const uuidKeys = ["bpHeader", "bpData", "bpScript", "rpHeader", "rpModule"] as const;
   expect(new Set(uuidKeys.flatMap((key) => [copy.identity?.[key], restored.identity?.[key]])).size).toBe(10);
   expect(await db.projects.get(originalId)).toBeDefined();
+});
+
+it("keeps a book background image in the backup round trip", async () => {
+  await useEditor.getState().createProject();
+  const editor = useEditor.getState();
+  const png = new Uint8Array(encodePNG(new Uint8Array([1, 2, 3, 255]), 1, 1));
+  expect(await editor.saveBackground(BOOK_BACKGROUND_ID, png)).toBeNull();
+  editor.setBookBackground({ assetId: BOOK_BACKGROUND_ID, fit: "cover", opacity: 0.6, scroll: "fixed" });
+  const text = await useEditor.getState().backupProject();
+  await useEditor.getState().restoreProject(text);
+  const restored = useEditor.getState();
+  expect(restored.config.background).toEqual({ assetId: BOOK_BACKGROUND_ID, fit: "cover", opacity: 0.6, scroll: "fixed" });
+  expect(restored.backgroundFiles[BOOK_BACKGROUND_ID]).toEqual(png);
+  expect(restored.backgroundUrls[BOOK_BACKGROUND_ID]).toMatch(/^blob:/);
 });
 
 it("migrates the retired prototype skin when opening projects and importing backups", async () => {

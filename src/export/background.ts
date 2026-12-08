@@ -1,0 +1,98 @@
+import { pngSize } from "../editor/nineSlice";
+import { isConfigId, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
+import { isPng } from "../skin/uploads";
+
+export const BG_MAX_EDGE = 1024;
+export const BG_MAX_BYTES = 512 * 1024;
+export const BG_MAX_TOTAL = 2 * 1024 * 1024;
+export const BG_DEFAULT_OPACITY = 0.6;
+export const BOOK_BACKGROUND_ID = "book";
+
+export type ResolvedBackground = {
+  assetId: string;
+  fit: BackgroundFit;
+  opacity: number;
+  scroll: BackgroundScroll;
+};
+
+export type PageBackground = ResolvedBackground & {
+  texture: string;
+  pixels: readonly [number, number];
+};
+
+export function chapterBackgroundId(chapterId: string) {
+  const raw = `ch_${chapterId}`;
+  if (raw.length <= 32 && isConfigId(raw)) return raw;
+  const trimmed = `ch_${chapterId.replace(/[^a-z0-9_]/g, "").slice(0, 29)}`;
+  return isConfigId(trimmed) ? trimmed : BOOK_BACKGROUND_ID;
+}
+
+export function resolveBackground(config: BackgroundConfig): ResolvedBackground {
+  return {
+    assetId: config.assetId,
+    fit: config.fit ?? "cover",
+    opacity: config.opacity ?? BG_DEFAULT_OPACITY,
+    scroll: config.scroll ?? "fixed",
+  };
+}
+
+/** undefined inherits the book. null is an explicit empty chapter. */
+export function effectiveBackground(book: BackgroundConfig | undefined, chapter: { background?: BackgroundConfig | null }) {
+  if (chapter.background === null) return undefined;
+  const chosen = chapter.background ?? book;
+  return chosen ? resolveBackground(chosen) : undefined;
+}
+
+export function usedBackgroundIds(config: QuestConfig) {
+  const ids = new Set<string>();
+  if (config.background) ids.add(config.background.assetId);
+  for (const campaign of config.campaigns) {
+    for (const chapter of campaign.chapters) {
+      if (chapter.background) ids.add(chapter.background.assetId);
+    }
+  }
+  return [...ids];
+}
+
+export function backgroundTotalBytes(config: QuestConfig, files: Readonly<Record<string, Uint8Array>>, assetId: string, bytes: Uint8Array) {
+  const ids = new Set(usedBackgroundIds(config));
+  ids.add(assetId);
+  let total = 0;
+  for (const id of ids) total += (id === assetId ? bytes : files[id])?.byteLength ?? 0;
+  return total;
+}
+
+export function backgroundFileError(bytes: Uint8Array): string | undefined {
+  if (!isPng(bytes)) return "背景图必须是 PNG";
+  if (bytes.byteLength > BG_MAX_BYTES) return `背景图文件大小不能超过 512 KB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
+  let size: readonly [number, number];
+  try {
+    size = pngSize(bytes);
+  } catch {
+    return "背景图必须是 PNG";
+  }
+  if (size[0] > BG_MAX_EDGE || size[1] > BG_MAX_EDGE) {
+    return `背景图尺寸不能超过 1024×1024，当前为 ${size[0]}×${size[1]}`;
+  }
+  return undefined;
+}
+
+export function toPageBackground(config: BackgroundConfig, pixels: readonly [number, number]): PageBackground {
+  const resolved = resolveBackground(config);
+  return { ...resolved, pixels, texture: `textures/tzgq/bg/${resolved.assetId}` };
+}
+
+/** Centered crop that fills the view. uv is in source pixels. */
+export function coverCrop(pixels: readonly [number, number], view: readonly [number, number]) {
+  const [imageWidth, imageHeight] = pixels;
+  const [viewWidth, viewHeight] = view;
+  const viewAspect = viewWidth / Math.max(1, viewHeight);
+  const imageAspect = imageWidth / Math.max(1, imageHeight);
+  const visibleWidth = imageAspect > viewAspect ? imageHeight * viewAspect : imageWidth;
+  const visibleHeight = imageAspect > viewAspect ? imageHeight : imageWidth / viewAspect;
+  const x = Math.max(0, Math.round((imageWidth - visibleWidth) / 2));
+  const y = Math.max(0, Math.round((imageHeight - visibleHeight) / 2));
+  const width = Math.max(1, Math.min(imageWidth - x, Math.round(visibleWidth)));
+  const height = Math.max(1, Math.min(imageHeight - y, Math.round(visibleHeight)));
+  return { uv: [x, y] as [number, number], uv_size: [width, height] as [number, number] };
+}
