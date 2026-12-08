@@ -12,8 +12,8 @@ it("matches the current quest book export byte for byte", async () => {
     config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
     identity: { name: "Inspector parity", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
   });
-  // Export includes compact 234-char BTB toast protocol (tzgq.toast.t<id>, <=64-char icons, customhud:busy, global override latch, addon metadata).
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"c57f0d825e992a5081ecfb84b2a2c5dfa987a5880da24fbc8f067a1ec93278eb"`);
+  // Export includes compact 234-char BTB toast protocol (tzgq.toast.q<id>, <=64-char icons, customhud:busy, global override latch, addon metadata).
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"44671ab7807411cf0d97bcdf296d5c78103ee2d77a5a73915059ec95dea6dee1"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -32,7 +32,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"17c1012b546d2171413c89cc2e07ebffadb94c34dd1aa4f6ffa6c4dcbd671260"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"7ef6b85a91d49356eaf205ab9c80374814d57ebfabc70d6c4c593b0110eb9291"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

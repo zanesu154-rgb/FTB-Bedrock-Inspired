@@ -29,7 +29,8 @@ export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
-export const BTB_SLOT_ID_LEN = 4;
+export const BTB_SLOT_ID_LEN = 5; // "q0001"
+export const BTB_SLOT_TAGS = ["A", "B", "C"]; // letters: JSON UI treats digit-leading strings as numbers
 export const BTB_SLOT_ICON_LEN = 64;
 export const BTB_MAX_SLOTS = 3;
 export const BTB_TOAST_DURATION_TICKS = 90;
@@ -82,9 +83,9 @@ export function buildBtbPayload(slots) {
     const entry = slots[i];
     if (entry && entry.toastId) {
       const icon = entry.icon || TOAST_DEFAULT_ICON;
-      out += `${i}:${padField(entry.toastId, BTB_SLOT_ID_LEN, "$")}${padField(icon, BTB_SLOT_ICON_LEN, "$")}`;
+      out += `${BTB_SLOT_TAGS[i]}${padField(entry.toastId, BTB_SLOT_ID_LEN, "$")}${padField(icon, BTB_SLOT_ICON_LEN, "$")}`;
     } else {
-      out += `${i}:${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
+      out += `${BTB_SLOT_TAGS[i]}${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
     }
   }
   return out;
@@ -380,7 +381,7 @@ export function notify(player, { icon, titleKey, toastId }) {
   const entry = {
     icon: icon || TOAST_DEFAULT_ICON,
     titleKey,
-    toastId: typeof toastId === "string" && toastId.length ? toastId : "0001",
+    toastId: typeof toastId === "string" && toastId.length ? toastId : "q0001",
   };
   const adapter = resolveToastAdapter();
   if (adapter === "wupo") {
@@ -407,7 +408,7 @@ export function enqueueQuestToast(player, campaign, quest) {
   map[key] = now;
 
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
-  const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "0001";
+  const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "q0001";
   return notify(player, { icon, titleKey: quest.titleKey, toastId });
 }
 

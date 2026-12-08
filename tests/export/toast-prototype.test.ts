@@ -121,7 +121,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(hud.tzgq_debug_panel).toBeUndefined();
     expect(buildHudScreenUi(true).tzgq_debug_panel).toBeDefined();
 
-    // Every exported toast icon path is <= 64 chars, and toastIds assigns 4-digit ids.
+    // Every exported toast icon path is <= 64 chars, and toastIds assigns q+4-digit ids.
     const toastIconsRaw = new TextDecoder().decode(files.get("Quests_BP/scripts/generated/toastIcons.js")!);
     expect(toastIconsRaw).toContain("export const toastIds =");
     const iconsMatch = /export const toastIcons = (\{[\s\S]*?\});/.exec(toastIconsRaw);
@@ -138,15 +138,15 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(bpManifest.metadata).toEqual({ product_type: "addon" });
     expect(rpManifest.metadata).toEqual({ product_type: "addon" });
 
-    // Language keys present in both locales (BTB built-in, BA category, and short tzgq.toast.t0001).
+    // Language keys present in both locales (BTB built-in, BA category, and short tzgq.toast.q0001).
     const zh = parseLang(new TextDecoder().decode(files.get("Quests_RP/texts/zh_CN.lang")!));
     const en = parseLang(new TextDecoder().decode(files.get("Quests_RP/texts/en_US.lang")!));
     expect(zh["tzgq.ui.toast_complete"]).toBe("任务完成");
     expect(en["tzgq.ui.toast_complete"]).toBe("Quest Complete");
     expect(zh["ba.toast.tzgq_quest"]).toBe("任务完成");
     expect(en["ba.toast.tzgq_quest"]).toBe("Quest Complete");
-    expect(zh["tzgq.toast.t0001"]).toBeTruthy();
-    expect(en["tzgq.toast.t0001"]).toBeTruthy();
+    expect(zh["tzgq.toast.q0001"]).toBeTruthy();
+    expect(en["tzgq.toast.q0001"]).toBeTruthy();
 
     // Default toastStyle is "auto"; explicit toastStyle is serialized into settings.js.
     expect(new TextDecoder().decode(files.get("Quests_BP/scripts/generated/settings.js")!))
@@ -208,7 +208,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
     expect(titles).toHaveLength(1);
     expect(titles[0].length).toBe(234);
-    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]0:0001textures/items/emerald$")).toBe(true);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aq0001textures/items/emerald$")).toBe(true);
 
     // Only BA present -> BA wins.
     present.delete("ms:book_of_knowledge");
@@ -296,11 +296,11 @@ describe("HUD completion toast adapter (§3)", () => {
         "c1/q5": "textures/items/bread",
       },
       toastIds: {
-        "c1/q1": "0001",
-        "c1/q2": "0002",
-        "c1/q3": "0003",
-        "c1/q4": "0004",
-        "c1/q5": "0005",
+        "c1/q1": "q0001",
+        "c1/q2": "q0002",
+        "c1/q3": "q0003",
+        "c1/q4": "q0004",
+        "c1/q5": "q0005",
       },
     });
 
@@ -316,25 +316,40 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(titles).toHaveLength(3);
     expect(titles[2].length).toBe(234);
     expect(titles[2].startsWith("CUSTOMHUD:tzgq_toast:[s]")).toBe(true);
-    expect(titles[2]).toContain("0:0001textures/items/diamond");
-    expect(titles[2]).toContain("1:0002textures/items/emerald");
-    expect(titles[2]).toContain("2:0003textures/items/torch");
+    expect(titles[2]).toContain("Aq0001textures/items/diamond");
+    expect(titles[2]).toContain("Bq0002textures/items/emerald");
+    expect(titles[2]).toContain("Cq0003textures/items/torch");
 
     // Expire q1 (at tick 100): q2 -> slot 0, q3 -> slot 1, queued q4 -> slot 2.
     tick = 100;
     pendingExpiry!();
     expect(titles).toHaveLength(4);
-    expect(titles[3]).toContain("0:0002textures/items/emerald");
-    expect(titles[3]).toContain("1:0003textures/items/torch");
-    expect(titles[3]).toContain("2:0004textures/items/apple");
+    expect(titles[3]).toContain("Aq0002textures/items/emerald");
+    expect(titles[3]).toContain("Bq0003textures/items/torch");
+    expect(titles[3]).toContain("Cq0004textures/items/apple");
 
     // Expire q2 (at tick 110): q3 -> slot 0, q4 -> slot 1, queued q5 -> slot 2.
     tick = 110;
     pendingExpiry!();
     expect(titles).toHaveLength(5);
-    expect(titles[4]).toContain("0:0003textures/items/torch");
-    expect(titles[4]).toContain("1:0004textures/items/apple");
-    expect(titles[4]).toContain("2:0005textures/items/bread");
+    expect(titles[4]).toContain("Aq0003textures/items/torch");
+    expect(titles[4]).toContain("Bq0004textures/items/apple");
+    expect(titles[4]).toContain("Cq0005textures/items/bread");
+    // Rule: every intermediate of the step-wise parse chain starts with a non-digit (JSON UI treats digit-leading strings as numbers).
+    for (const title of titles.filter((t) => t.startsWith("CUSTOMHUD:tzgq_toast:[s]"))) {
+      const stateful = title.replace("CUSTOMHUD:tzgq_toast:", "");
+      const state = stateful.slice(0, 3);
+      let rest = stateful.replace(state, "");
+      const chain = [stateful, rest];
+      for (let i = 0; i < 3; i++) {
+        const raw = rest.slice(0, 70);
+        const head = raw.slice(0, 6);
+        chain.push(raw, head, head.replace("ABC"[i], ""), raw.replace(head, ""));
+        rest = rest.replace(raw, "");
+        if (rest) chain.push(rest);
+      }
+      for (const value of chain.filter(Boolean)) expect(value, value).toMatch(/^[^0-9]/);
+    }
 
     // Expire all remaining -> sends CUSTOMHUD:tzgq_toast:[h] so all 3 slots hide.
     tick = 300;
@@ -394,7 +409,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(sentEvents).toEqual([{ id: "customhud:busy", message: "p1 10" }]);
     expect(titles).toHaveLength(1);
     expect(titles[0].length).toBe(234);
-    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]0:0001textures/items/diamond$")).toBe(true);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]Aq0001textures/items/diamond$")).toBe(true);
 
     // Self-echo of our own customhud:busy is ignored.
     expect(toast.handleCustomHudBusy("p1 10")).toBe(false);

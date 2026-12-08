@@ -253,7 +253,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const campaign of input.config.campaigns) {
     for (const quest of campaign.quests) {
       toastSeq++;
-      const shortId = String(toastSeq).padStart(4, "0");
+      const shortId = `q${String(toastSeq).padStart(4, "0")}`;
       const questKey = `${campaign.id}/${quest.id}`;
       toastIds[questKey] = shortId;
 

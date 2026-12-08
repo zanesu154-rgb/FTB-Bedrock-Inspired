@@ -2,15 +2,15 @@ export const CUSTOMHUD_PREFIX = "CUSTOMHUD:";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
-export const BTB_SLOT_TAG_LEN = 2; // "0:", "1:", "2:"
-export const BTB_SLOT_ID_LEN = 4; // "0001".."9999"
+export const BTB_SLOT_TAG_LEN = 1; // "A", "B", "C" (letter: remainders must never start with a digit)
+export const BTB_SLOT_ID_LEN = 5; // "q0001".."q9999" (letter q + 4 digits)
 export const BTB_SLOT_ICON_LEN = 64; // max icon texture path length (<= 64)
 export const BTB_SLOT_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN; // 70
 export const BTB_MAX_SLOTS = 3; // 24 + 3 * 70 = 234 chars total (well under 300)
 
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_SOUND = "random.toast";
-export const TOAST_TITLE_KEY_PREFIX = "tzgq.toast.t";
+export const TOAST_TITLE_KEY_PREFIX = "tzgq.toast.";
 // Keep debug HUD overlay off in formal exports; flip true only in diagnostic builds.
 export const TOAST_DEBUG_OVERLAY = false;
 
@@ -27,6 +27,7 @@ export const CUSTOMHUD_TITLE_CONTROLS = [
 
 const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
 const HEAD_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN; // 6
+const SLOT_TAGS = ["A", "B", "C"];
 
 const v = (src: string, tgt: string) => ({ binding_type: "view", source_property_name: src, target_property_name: tgt });
 
@@ -49,7 +50,7 @@ function buildParseBindings(slotCount: number) {
   for (let i = 0; i < slotCount; i++) {
     bindings.push(
       v(`('%.${HEAD_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_head`),
-      v(`((#tzgq_s${i}_head - '${i}:') - '$')`, `#tzgq_s${i}_id`),
+      v(`(#tzgq_s${i}_head - '${SLOT_TAGS[i]}')`, `#tzgq_s${i}_id`),
       v(`((#tzgq_s${i}_raw - #tzgq_s${i}_head) - '$')`, `#tzgq_s${i}_icon`),
       v(`('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_s${i}_id)`, `#tzgq_s${i}_key`),
     );
