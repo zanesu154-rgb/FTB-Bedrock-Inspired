@@ -16,8 +16,8 @@
   --panel-2: #191e27;
   --input: #0e131a;
   --line: #354157;
-  --default-text: #e6e8ee;
-  --muted: #aeb9ca;
+  --default-text: #ffffff;
+  --muted: #c2ccd9;
   --default-accent: #8eb6ff;
   --accent-2: #243044;
   --error: #ff9da2;
@@ -283,7 +283,7 @@ input { accent-color: var(--accent); }
 .field {
   display: block;
   margin-bottom: 12px;
-  color: var(--muted);
+  color: var(--text);
   font-size: 12px;
 }
 
@@ -294,6 +294,42 @@ input { accent-color: var(--accent); }
   width: 100%;
   margin-top: 4px;
   box-sizing: border-box;
+}
+
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.field-check input[type="checkbox"] {
+  margin: 0;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.field-check img {
+  display: block;
+  width: 16px;
+  height: 14px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.field-check > span {
+  line-height: 16px;
+}
+
+.field-indent {
+  margin-left: 22px;
 }
 
 .tech {
@@ -1487,7 +1523,7 @@ dialog.modal-root[open] {
 .resource-selected > .resource-art { width: 44px; height: 44px; }
 .entry-toolbar { display: grid; gap: 6px; margin-bottom: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
 .entry-toolbar-row { display: grid; grid-template-columns: 42px 1fr; gap: 6px; align-items: start; }
-.entry-toolbar-row > span { align-self: start; padding-top: 6px; color: var(--muted); }
+.entry-toolbar-row > span { align-self: start; padding-top: 6px; color: var(--text); }
 .entry-toolbar-icons { display: flex; flex-wrap: wrap; gap: 5px; }
 .entry-toolbar-icons button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 4px; }
 .entry-toolbar-icons button:is(:hover, :focus-visible) { border-color: var(--accent); }
@@ -1686,3 +1722,21 @@ dialog.modal-root[open] {
 }
 .graph-embedded[data-width-label-in-header] + .phone-width-header { display: block; }
 .canvas-id-label.page-size-limited { fill: var(--error); }
+
+:root[data-theme="dark"] :is(
+  .topbar button,
+  .ghost,
+  .pack-label,
+  .tree-btn,
+  .page-btn,
+  .prop-tabs button,
+  .project-name,
+  .page-frame-bar,
+  .resource-group-heading,
+  .field,
+  .entry-toolbar-row > span,
+  .bottom-panel-header
+) {
+  color: var(--text);
+}
+

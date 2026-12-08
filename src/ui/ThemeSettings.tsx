@@ -28,7 +28,7 @@ function readPreferences(): Preferences {
 
 export function ThemeSettings() {
   const [preferences, setPreferences] = useState(readPreferences);
-  const [palette, setPalette] = useState({ text: "#e6e8ee", accent: "#8eb6ff", surfaces: ["#0b0d11"] });
+  const [palette, setPalette] = useState({ text: "#ffffff", accent: "#8eb6ff", surfaces: ["#0b0d11"] });
 
   useLayoutEffect(() => {
     const root = document.documentElement;

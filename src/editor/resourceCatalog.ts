@@ -7,6 +7,7 @@ import { isResourceId, type Condition, type Reward } from "../schema/quest";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
+import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { pickerNames } from "./resourceNames";
 import { resourceName, type SummaryContext } from "./forms/summaries";
 
@@ -64,10 +65,11 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
     representativeIcon(kind, id, release);
   const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;
   const directory = release?.catalog ?? official;
+  const entityOverride = kind === "entity" ? ENTITY_NAME_OVERRIDES[id] : undefined;
   const officialName = kind === "entity" ? directory.entities[id] : kind === "item" ? directory.items[id] : undefined;
   const imported = context.itemNames?.[importedResourceKey(id, kind === "entity")];
-  const en = imported?.en_US ?? imported?.zh_CN ?? officialName?.en_US ?? resourceName(id, types[kind], { ...context, locale: "en_US" });
-  const zh = imported?.zh_CN ?? imported?.en_US ?? officialName?.zh_CN ?? resourceName(id, types[kind], { ...context, locale: "zh_CN" });
+  const en = imported?.en_US ?? imported?.zh_CN ?? entityOverride?.en_US ?? officialName?.en_US ?? resourceName(id, types[kind], { ...context, locale: "en_US" });
+  const zh = imported?.zh_CN ?? imported?.en_US ?? entityOverride?.zh_CN ?? officialName?.zh_CN ?? resourceName(id, types[kind], { ...context, locale: "zh_CN" });
   return { id, icon, en_US: en === id ? names?.[0] ?? en : en, zh_CN: zh === id ? names?.[1] ?? zh : zh };
 }
 

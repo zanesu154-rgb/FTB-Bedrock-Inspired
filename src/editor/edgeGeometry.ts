@@ -14,6 +14,7 @@ export function edgePolyline(
   siblings: readonly RouteEdge[] = [],
   waypointIndices?: number[],
   stroke = STROKE,
+  extendIntoNodes = true,
 ): Point[] {
   const from = quests.find((quest) => quest.id === edge.from);
   const to = quests.find((quest) => quest.id === edge.to);
@@ -21,8 +22,8 @@ export function edgePolyline(
   const route = edge.route ?? (edge.waypoints?.length ? "manual" : "tree");
   const bends = route === "tree" ? fork(from, to, quests, siblings, stroke) : routeBends(from, to, route, edge.waypoints);
   const path = [from, ...bends, to];
-  const start = exitFrame(from, path, skin, stroke);
-  const end = exitFrame(to, [...path].reverse(), skin, stroke);
+  const start = exitFrame(from, path, skin, stroke, extendIntoNodes);
+  const end = exitFrame(to, [...path].reverse(), skin, stroke, extendIntoNodes);
   if (!start || !end) return [];
 
   const lastSegment = path.length - 2 - end.segment;
@@ -116,7 +117,7 @@ export function routeBends(from: Point, to: Point, route: NonNullable<Edge["rout
     : [{ x: from.x, y: from.y + Math.sign(dy) * excess }];
 }
 
-function exitFrame(node: Node, path: readonly Point[], skin: SkinId, stroke: number) {
+function exitFrame(node: Node, path: readonly Point[], skin: SkinId, stroke: number, extendIntoNodes = true) {
   const shape = visualFrameShape(skin, node.shape ?? "normal");
   const half = frameSize(node) / 2;
   const inside = ({ x, y }: Point) => {
@@ -141,7 +142,7 @@ function exitFrame(node: Node, path: readonly Point[], skin: SkinId, stroke: num
       if (inside(pointAt(mid))) low = mid;
       else high = mid;
     }
-    const extended = Math.max(0, high - stroke / 2 / length);
+    const extended = extendIntoNodes ? Math.max(0, high - stroke / 2 / length) : high;
     return { segment, exit: high, fraction: extended, point: pointAt(extended) };
   }
 }

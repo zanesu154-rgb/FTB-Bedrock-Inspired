@@ -738,8 +738,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field field="description" hint={uiText("说明任务目标与背景。")} label={uiText("说明")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
         onChange={event => onChange({ optional: event.target.checked || undefined })} />
-        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
-        {uiText("可选任务")}</label>
+        <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
+        <span>{uiText("可选任务")}</span></label>
       <label className="field">{uiText("可见性")}
         <select aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
@@ -752,12 +752,13 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </label>
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
         onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
-        <img className="inline-block h-3.5 w-4 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
-        {uiText("可重复")}</label>
-      {quest.repeatable && <CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
-        onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} />}
+        <img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
+        <span>{uiText("可重复")}</span></label>
+      {quest.repeatable && <div className="field-indent"><CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
+        onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} /></div>}
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
-        onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />{uiText("自动领奖")}</label>
+        onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />
+        <span>{uiText("自动领奖")}</span></label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
