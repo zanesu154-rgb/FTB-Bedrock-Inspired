@@ -54,6 +54,21 @@ export function resolveBtbMaxSlots() {
 
 const lastToastTime = new Map();
 const teamToastOnce = new Set();
+const TEAM_TOAST_ONCE_LIMIT = 512;
+
+function rememberTeamToast(dedupe) {
+  if (teamToastOnce.has(dedupe)) return false;
+  if (teamToastOnce.size >= TEAM_TOAST_ONCE_LIMIT) {
+    const drop = Math.ceil(teamToastOnce.size / 2);
+    let removed = 0;
+    for (const key of teamToastOnce) {
+      teamToastOnce.delete(key);
+      if (++removed >= drop) break;
+    }
+  }
+  teamToastOnce.add(dedupe);
+  return true;
+}
 const btbStates = new Map();
 const baQueues = new Map();
 const busyUntilTick = new Map();
@@ -520,8 +535,7 @@ function teamRecipients(player, campaign, quest, snapshot) {
   const record = snapshot?.record?.(quest.id);
   const stamp = record && Number.isFinite(record.revision) ? record.revision : 0;
   const dedupe = `${campaign.id}/${mine.id}/${quest.id}/${stamp}`;
-  if (teamToastOnce.has(dedupe)) return [];
-  teamToastOnce.add(dedupe);
+  if (!rememberTeamToast(dedupe)) return [];
   const online = typeof world?.getAllPlayers === "function" ? world.getAllPlayers() : [player];
   const recipients = [];
   for (const candidate of online) {
