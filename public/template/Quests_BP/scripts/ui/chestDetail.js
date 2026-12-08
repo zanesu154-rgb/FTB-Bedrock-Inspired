@@ -11,21 +11,30 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex) {
-  const slots = Array.from({ length: 37 }, () => undefined);
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav) {
+  const slots = Array.from({ length: 38 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
     slots[index] = { text: "|enabled|", action: { kind, entry, ...extra } };
   };
   const choiceReward = Number.isInteger(choiceIndex) ? quest.rewards[choiceIndex] : undefined;
   const inChoice = choiceReward?.type === "choice" && record.complete && !Object.hasOwn(record.rewards, choiceReward.id);
+  const showPrev = !pending && !inChoice && Boolean(nav?.prev?.targets?.length);
+  const showNext = !pending && !inChoice && Boolean(nav?.next?.targets?.length);
+  const navTags = `${showPrev ? "|nav_prev|" : ""}${showNext ? "|nav_next|" : ""}`;
   if (inChoice) {
     data(4, `|choice:${choiceIndex}|`);
   } else if (cooldownMs > 0 && !pending) {
-    data(4, "|cooldown|");
+    data(4, `|cooldown|${navTags}`);
     data(2, formatCooldown(cooldownMs));
   } else {
-    data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : ""}`);
+    data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : navTags}`);
+  }
+  if (showPrev) {
+    slots[3] = { text: nav.prev.label, action: { kind: "nav_prev", targets: nav.prev.targets } };
+  }
+  if (showNext) {
+    slots[37] = { text: nav.next.label, action: { kind: "nav_next", targets: nav.next.targets } };
   }
   quest.conditions.forEach((entry, i) => {
     const saved = Object.hasOwn(record.conditions, entry.id) ? record.conditions[entry.id] : { count: 0 };

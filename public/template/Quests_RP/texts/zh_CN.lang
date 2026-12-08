@@ -100,3 +100,6 @@ tzgq.ui.detail_click_choose=点击选择
 tzgq.ui.choice_pending=还有奖励需要在任务详情中手动选择
 tzgq.ui.reward_got=获得：%1
 tzgq.ui.overflow_dropped=背包已满，%1 个物品已掉落在脚下
+tzgq.ui.prev_quests=前置任务
+tzgq.ui.next_quests=后续任务
+tzgq.ui.chapter_locked=章节未解锁

@@ -10,7 +10,9 @@ import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 
-export const DETAIL_SLOTS = 37;
+export const DETAIL_SLOTS = 38;
+export const DETAIL_PREV_SLOT = 3;
+export const DETAIL_NEXT_SLOT = 37;
 export const DETAIL_PROGRESS_START = 31;
 export const DETAIL_LIMIT = 6;
 export const DESCRIPTION_LIMIT = 240;
@@ -250,6 +252,51 @@ function countBadgeBase(x: number, y: number): UiControl {
   };
 }
 
+function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number): UiControl {
+  const tag = direction === "left" ? "|nav_prev|" : "|nav_next|";
+  const tipOffsetX = direction === "left" ? 36 : -20;
+  return gate(tag, gateSlot, {
+    ...box(x, y, 16, 16),
+    type: "collection_panel",
+    collection_name: collection,
+    layer: 6,
+    controls: [
+      { arrow_icon: { ...box(direction === "left" ? 3 : 4, 1, 9, 13), type: "image", texture: `textures/tzgq/detail_arrow_${direction}`, layer: 2 } },
+      { press: {
+        ...box(0, 0, 16, 16), type: "button", collection_index: actionSlot, layer: 5,
+        bindings: [details], consume_hover_events: true, sound_name: "random.click", hover_control: "highlight",
+        button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+          from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
+        })),
+        controls: [{
+          highlight: {
+            ...box(tipOffsetX, 20, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+            controls: [
+              { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
+                anchor_to: "top_middle", offset: [0, 0], layer: 0 } },
+              { body_text: {
+                ...box(0, 4, "100%c", "100%c"), anchor_to: "top_middle", type: "collection_panel", collection_name: collection, layer: 1,
+                controls: [{
+                  name: {
+                    type: "label", text: "#hover_text", localize: false, max_size: [150, 40], allow_clipping: false,
+                    collection_index: actionSlot,
+                    bindings: [{
+                      binding_name: "#hover_text",
+                      binding_type: "collection",
+                      binding_collection_name: collection,
+                      binding_condition: "always",
+                    }],
+                  },
+                }],
+              } },
+            ],
+          },
+        }],
+      } },
+    ],
+  });
+}
+
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype"): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
@@ -269,7 +316,13 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   };
   if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
-  const headingWidth = headerTags.length ? Math.max(80, tagRight - 9) : 304;
+  const headingMargin = headerTags.length ? Math.max(28, 350 - tagRight) : 28;
+  const headingWidth = Math.max(80, 350 - headingMargin * 2);
+  const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
+  const dividerAlpha = skin === "btb" ? 0.25 : 0.28;
+  const divider = (x: number, y: number, w: number, h: number): UiControl => ({
+    ...box(x, y, w, h), type: "image", texture: dividerTexture, alpha: dividerAlpha, layer: 1, keep_ratio: false,
+  });
   return gate(detailMarker(id), 0, {
     ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
     controls: [
@@ -278,7 +331,11 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
         controls: [
           { frame: image("start_canvas") },
-          { heading: { ...label(quest.titleKey, 9, 6, headingWidth), color: [0.16, 0.16, 0.16] } },
+          { divider_top: divider(6, 39, 338, 1) },
+          { divider_mid_v: divider(175, 39, 1, 62) },
+          { divider_mid_h: divider(6, 101, 338, 1) },
+          { divider_bottom: divider(6, 195, 338, 1) },
+          { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
           ...headerTags,
           { close: titleClose(d) },
           ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
@@ -297,15 +354,17 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             }) },
             { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2)) },
           ] : []),
-          { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), allow_clipping: false } },
+          { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43) },
+          { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43) },
+          { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), text_alignment: "center", allow_clipping: false } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
           { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
           ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
             const x = iconX(91, i, quest.conditions.length);
             const y = 65;
             const slot = d + 5 + i;
-            const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures) };
-            const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 2 };
+            const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures), layer: 2 };
+            const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 3 };
             const isCheckmark = condition.type === "checkmark";
             const countable = COUNTABLE_CONDITIONS.has(condition.type);
             return [
@@ -313,11 +372,11 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
               ...["ready", "done"].flatMap(status => isCheckmark
                 ? [{ [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, {
-                  ...target, alpha: 1, layer: 1,
+                  ...target, alpha: 1, layer: 2,
                   texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
                 }) }]
                 : [
-                  { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 1 }) },
+                  { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 2 }) },
                   { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
                     ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
                   }) },

@@ -33,11 +33,44 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
       .map(quest => ({ label: quest.titleKey, icon: quest.icon, action: { kind: "modal_quest", id: quest.id } })));
     return paginateModal(listName(campaign.id, chapter.id), chapter.titleKey, rows);
   })) ?? [];
-  return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns), ...lists];
+  const navLists = config?.campaigns.flatMap(campaign => {
+    const byId = new Map(campaign.quests.map(quest => [quest.id, quest]));
+    const successors = new Map<string, typeof campaign.quests>();
+    for (const quest of campaign.quests) {
+      for (const dep of quest.deps) {
+        const list = successors.get(dep) ?? [];
+        list.push(quest);
+        successors.set(dep, list);
+      }
+    }
+    return campaign.quests.flatMap(quest => {
+      const modalsForQuest: BookModal[] = [];
+      if (quest.deps.length >= 2) {
+        const rows = quest.deps.map(id => byId.get(id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
+          .map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
+        if (rows.length >= 2) modalsForQuest.push(...paginateModal(depsListName(campaign.id, quest.id), "tzgq.ui.prev_quests", rows));
+      }
+      const next = successors.get(quest.id) ?? [];
+      if (next.length >= 2) {
+        const rows = next.map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
+        modalsForQuest.push(...paginateModal(nextListName(campaign.id, quest.id), "tzgq.ui.next_quests", rows));
+      }
+      return modalsForQuest;
+    });
+  }) ?? [];
+  return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns), ...lists, ...navLists];
 }
 
 export function listName(campaignId: string, chapterId: string) {
   return `list:${campaignId}:${chapterId}`;
+}
+
+export function depsListName(campaignId: string, questId: string) {
+  return `deps:${campaignId}:${questId}`;
+}
+
+export function nextListName(campaignId: string, questId: string) {
+  return `next:${campaignId}:${questId}`;
 }
 
 export function paginateModal(name: string, title: string, rows: ModalButton[]): BookModal[] {

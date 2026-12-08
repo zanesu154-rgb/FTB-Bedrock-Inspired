@@ -19,8 +19,8 @@ describe("page budget", () => {
       const config = wide(count);
       return validate(config, withLang(config)).find(issue => issue.code === "budget.slots");
     };
-    expect(inspect(457 - MODAL_SLOTS)).toBeUndefined();
-    expect(inspect(458 - MODAL_SLOTS)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
+    expect(inspect(456 - MODAL_SLOTS)).toBeUndefined();
+    expect(inspect(457 - MODAL_SLOTS)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
   });
 
   it("refuses to pack an over-limit page until the user confirms", async () => {

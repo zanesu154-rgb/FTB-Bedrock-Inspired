@@ -7,7 +7,7 @@ import { sidebarLabel } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
-import { listName, modalButtons, modalTag } from "../export/bookModals";
+import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -30,7 +30,7 @@ import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
-import { DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
@@ -363,14 +363,22 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };
     };
+    const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
       const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
       const questVisState = quest ? questVis(quest) : undefined;
-      const data = quest ? (questVisState === "hidden" || questVisState === "secret" ? `|${questVisState}|` : `|${status(quest)}|`) :
-        target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
+      const data = quest
+        ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "|hidden|"
+          : questVisState === "secret" ? "|secret|" : `|${status(quest)}|`)
+        : target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
+    const detailNav = (quest: Quest) => {
+      const prev = quest.deps.map(id => quests.get(id)).filter((q): q is Quest => Boolean(q && questVis(q) === "visible"));
+      const next = campaign.quests.filter(q => q.deps.includes(quest.id) && questVis(q) === "visible");
+      return { prev, next };
+    };
     if (detailEntry) {
       const { quest } = detailEntry;
       const visual = status(quest);
@@ -395,13 +403,23 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         });
         addData(d + 30, "|enabled|", text("tzgq.ui.back"));
       } else {
+        const { prev, next } = detailNav(quest);
+        const navTags = `${prev.length ? "|nav_prev|" : ""}${next.length ? "|nav_next|" : ""}`;
         addData(d, "|enabled|", text("tzgq.ui.back"));
         addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
         if (inCooldown && quest.repeatable) {
-          addData(d + 4, "|cooldown|");
+          addData(d + 4, `|cooldown|${navTags}`);
           addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
         } else {
-          addData(d + 4, `|${visual}|`);
+          addData(d + 4, `|${visual}|${navTags}`);
+        }
+        if (prev.length) {
+          const prevLabel = prev.length === 1 ? text(prev[0].titleKey) : `${text("tzgq.ui.prev_quests")}（${prev.length}）`;
+          addData(d + DETAIL_PREV_SLOT, prevLabel, prevLabel);
+        }
+        if (next.length) {
+          const nextLabel = next.length === 1 ? text(next[0].titleKey) : `${text("tzgq.ui.next_quests")}（${next.length}）`;
+          addData(d + DETAIL_NEXT_SLOT, nextLabel, nextLabel);
         }
         quest.conditions.forEach((entry, i) => {
           const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
@@ -429,6 +447,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       {detailEntry && firstChoiceIndex >= 0 && <button type="button" aria-pressed={choicePreview !== null}
         onClick={() => setChoicePreview(current => current === null ? firstChoiceIndex : null)}>{uiText("选项面板预览")}</button>}
     </>;
+    const navigatePreviewQuest = (targetQuest: Quest) => {
+      const targetChapter = campaign.chapters.find(entry => entry.id === targetQuest.chapterId);
+      if (!targetChapter || !chapterOpen(campaign, targetChapter) || questVis(targetQuest) !== "visible") return;
+      if (targetQuest.chapterId !== state.chapterId || targetQuest.pageId !== state.pageId) {
+        state.openPage(campaign.id, targetQuest.chapterId, targetQuest.pageId);
+      }
+      setDetail(targetQuest.id);
+    };
     const act = (slot: Slot) => {
       if (activeModal) {
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
@@ -436,9 +462,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         if (action?.kind === "modal_quest" && action.id) {
           const targetQuest = quests.get(action.id);
           if (!targetQuest || questVis(targetQuest) !== "visible") return;
-          setDetailReturn(activeModal.tag);
-          setModal(null);
-          setDetail(action.id);
+          if (isNavModalTag(activeModal.tag)) {
+            setModal(null);
+            navigatePreviewQuest(targetQuest);
+          } else {
+            setDetailReturn(activeModal.tag);
+            setModal(null);
+            setDetail(action.id);
+          }
         }
         if (action?.kind === "modal_claim_all") setModal(null);
         if (action?.kind === "modal_page") setModal(action.id ?? null);
@@ -467,6 +498,16 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           setDetail(null);
           setModal(detailReturn);
           setDetailReturn(null);
+        } else if (offset === DETAIL_PREV_SLOT || offset === DETAIL_NEXT_SLOT) {
+          const { prev, next } = detailNav(detailEntry.quest);
+          const targets = offset === DETAIL_PREV_SLOT ? prev : next;
+          if (targets.length === 1) navigatePreviewQuest(targets[0]);
+          else if (targets.length >= 2) {
+            setDetail(null);
+            setModal(modalTag(offset === DETAIL_PREV_SLOT
+              ? depsListName(campaign.id, detailEntry.quest.id)
+              : nextListName(campaign.id, detailEntry.quest.id)));
+          }
         } else if (offset >= 23 && offset < 29 && detailEntry.quest.rewards[offset - 23]?.type === "choice") {
           setChoicePreview(offset - 23);
         }

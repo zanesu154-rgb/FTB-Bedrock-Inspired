@@ -49,7 +49,7 @@
 ## 箱子界面协议
 
 - 使用 `container_items`。槽 0 的 `nameTag` 经 `#hover_text` 传递当前 `page:<layoutId>`。详情追加 `|detail:<id>|panel:01||overlay|`。弹窗追加具体标签（`|modal:campaign|`、`|modal:claim_all|`、`|modal:list:<campaignId>:<chapterId>|`、`|modal:no_team|`）和 `|overlay|`，关闭时恢复下层标记。
-- 图页从槽 1 排动作，同页连线槽随后。全局详情从最大图页占用末尾开始，保留 37 槽，弹窗再保留 11 槽（列表 8 行和底栏 3 槽）。容器总预算 500 槽，图页、详情、弹窗共用。动作下标加 1 是图页 `collection_index`。
+- 图页从槽 1 排动作，同页连线槽随后。全局详情从最大图页占用末尾开始，保留 38 槽（含左右导航箭头槽 3 与 37），弹窗再保留 11 槽（列表 8 行和底栏 3 槽）。容器总预算 500 槽，图页、详情、弹窗共用。动作下标加 1 是图页 `collection_index`。
 - 数据槽用 `tzgq:quest_book_button` 数量 1，动作槽用同物品数量 2。按钮把菜单选择映射到 `button.container_auto_place`。轮询发现动作槽为空、物品 ID 改变或数量不再等于 2 时，清理临时按钮并触发动作。详情和弹窗优先于图页处理。
 - `QUEST_STATES` 为 `locked`、`active`、`claimable`、`complete`。图页任务槽当前传节点框贴图路径；`claimable` 和 `complete` 的贴图后缀同时驱动角标。依赖按记录 `complete` 判定，已完成但仍有奖励待领的任务也满足依赖。连线独立使用 `locked/active/complete` 贴图。
 
