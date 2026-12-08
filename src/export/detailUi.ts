@@ -1,5 +1,6 @@
 import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
-import { entityReleaseKey } from "./releaseIcons";
+import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
+import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { isConditionTextKey } from "../schema/conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
@@ -295,7 +296,8 @@ function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<st
   }
   if (reward.type === "xp") return VANILLA_ICONS["minecraft:experience_bottle"];
   if (reward.icon) {
-    return releaseTextures?.get(reward.icon) ?? resolveForeground(reward.icon, false).texture;
+    const releaseId = nodeReleaseKey(reward.icon);
+    return releaseTextures?.get(reward.icon) ?? (releaseId ? releaseTextures?.get(releaseId) : undefined) ?? resolveForeground(reward.icon, false).texture;
   }
   if (reward.type === "command") {
     return releaseTextures?.get("minecraft:command_block") ?? resolveForeground("minecraft:command_block", false).texture;
@@ -386,7 +388,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
@@ -482,7 +484,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const x = iconX(91, i, quest.conditions.length);
             const y = 65;
             const slot = d + 5 + i;
-            const target = { ...box(x, y, 20, 20), type: "image", texture: conditionArt(condition, releaseTextures), layer: 2 };
+            const target = resolveIconControl(conditionArt(condition, releaseTextures), box(x, y, 20, 20), iconStrips, usedAnims, { layer: 2 });
             const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 3 };
             const isCheckmark = condition.type === "checkmark";
             const countable = COUNTABLE_CONDITIONS.has(condition.type);
@@ -536,7 +538,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             const texture = rewardArt(reward, releaseTextures);
             const countText = rewardCountText(reward);
             return [
-              { [`reward_icon_${i}`]: { ...box(x, y, 20, 20), type: "image", texture, layer: 3 } },
+              { [`reward_icon_${i}`]: resolveIconControl(texture, box(x, y, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
               ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
                 ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
                 type: "image", layer: 4,
@@ -583,7 +585,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                         minY: viewport.minY - 58, maxY: viewport.maxY - 58,
                       };
                       return [
-                        { [`option_icon_${k}`]: { ...box(ox, oy, 20, 20), type: "image", texture: rewardArt(option, releaseTextures), layer: 3 } },
+                        { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
                         ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
                         { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
                       ];

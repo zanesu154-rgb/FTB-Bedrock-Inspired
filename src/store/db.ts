@@ -28,6 +28,7 @@ export type ProjectRow = {
   questNaming?: Record<string, QuestNaming>;
   frozenQuestIds?: string[];
   grantStarterBook?: boolean;
+  animateIconSequences?: boolean;
   edgeWidth?: EdgeWidth;
   bookTarget?: BookTarget;
   appearancePresets?: AppearancePreset[];

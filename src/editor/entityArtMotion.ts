@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { entityArtVariants, getReleaseArt, releaseEntityIcons } from "./releaseArt";
+import { useEditor } from "../store/editorStore";
+
+export const ICON_SEQUENCE_INTERVAL_MS = 1000;
 
 const listeners = new Set<() => void>();
 let frame = 0;
@@ -20,7 +23,7 @@ function updateClock() {
     timer = setInterval(() => {
       frame++;
       publish();
-    }, 1500);
+    }, ICON_SEQUENCE_INTERVAL_MS);
   }
 }
 
@@ -47,11 +50,18 @@ const idle = () => () => {};
 const zero = () => 0;
 const readFrame = () => frame;
 
+export function useAnimatedIconSequence(frames: readonly string[], enabled = true): string | undefined {
+  const animated = enabled && frames.length > 1;
+  const index = useSyncExternalStore(animated ? subscribe : idle, animated ? readFrame : zero, zero);
+  return frames.length ? frames[animated ? index % frames.length : 0] : undefined;
+}
+
 export function useAnimatedEntityIcon(icon?: string | null, id?: string, fromPackage = false) {
+  const animateIconSequences = useEditor(state => state.animateIconSequences);
   const name = id?.slice("minecraft:".length);
   const frames = name && id?.startsWith("minecraft:") && Object.hasOwn(entityArtVariants, name)
     ? releaseEntityIcons(getReleaseArt(), id) : [];
-  const animated = Boolean(icon && frames.length > 1 && (fromPackage || icon === frames[0]));
-  const index = useSyncExternalStore(animated ? subscribe : idle, animated ? readFrame : zero, zero);
-  return animated ? frames[index % frames.length] : icon;
+  const matches = Boolean(icon && frames.length > 1 && (fromPackage || icon === frames[0]));
+  const current = useAnimatedIconSequence(matches ? frames : [], animateIconSequences);
+  return matches ? (current ?? frames[0]) : icon;
 }
