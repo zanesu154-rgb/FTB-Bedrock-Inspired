@@ -1,7 +1,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
-import { bookModals, layouts, modalStart } from "../generated/layout.js";
+import { bookModals, layouts, modalStart, questTitles } from "../generated/layout.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
@@ -166,11 +166,14 @@ function syncSlot(container, index, entry) {
 
 const MODAL_ROWS = 8;
 
-function openModal(view, tag, returnTo, snapshot) {
+const isNavModal = tag => tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:");
+
+function openModal(view, tag, returnTo, snapshot, returnQuest) {
   const definition = bookModals.find(entry => entry.tag === tag);
   if (!definition) return;
   const underlay = view.modal?.underlay ?? view.container.getItem(0)?.nameTag ?? "";
   if (view.modal) closeModal(view);
+  const navOnlyVisible = isNavModal(tag);
   const entries = [
     ...definition.rows.map((entry, offset) => ({ ...entry, offset })),
     ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
@@ -181,8 +184,11 @@ function openModal(view, tag, returnTo, snapshot) {
       if (quest) {
         const snap = snapshot ??= snapshotFor(view);
         const vis = visibilityFor(view, quest, snap);
-        if (vis === "hidden" || vis === "secret") {
-          entry.text = `|${vis}|`;
+        if (vis === "hidden" || (navOnlyVisible && vis !== "visible")) {
+          entry.text = "|hidden|";
+          entry.disabled = true;
+        } else if (vis === "secret") {
+          entry.text = "|secret|";
           entry.disabled = true;
         } else {
           entry.text = `|${stateFor(view.scope, view.campaign, quest, undefined, snap)}|`;
@@ -194,7 +200,7 @@ function openModal(view, tag, returnTo, snapshot) {
     entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
       campaign.id === view.campaign?.id ? "|selected|" : undefined;
   }
-  view.modal = { tag, underlay, entries, returnTo };
+  view.modal = { tag, underlay, entries, returnTo, returnQuest };
   for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry.disabled ? { text: entry.text } : entry);
   syncSlot(view.container, 0, { text: underlay + tag + "|overlay|" });
 }
@@ -232,19 +238,27 @@ function activateModal(view, action) {
       return forget(view.player.id);
     }
     const prior = view.modal.returnTo;
+    const returnQuest = view.modal.returnQuest;
     closeModal(view);
     if (prior) openModal(view, prior);
+    else if (returnQuest) showQuest(view, returnQuest, undefined, snapshotFor(view));
   }
   if (action.kind === "modal_page") {
-    const snapshot = action.id.startsWith("|modal:list:") ? snapshotFor(view) : undefined;
-    if (!snapshot || checkEligibility(view, snapshot)) openModal(view, action.id, undefined, snapshot);
+    const returnQuest = view.modal?.returnQuest;
+    const snapshot = action.id.startsWith("|modal:list:") || isNavModal(action.id) ? snapshotFor(view) : undefined;
+    if (!snapshot || checkEligibility(view, snapshot)) openModal(view, action.id, undefined, snapshot, returnQuest);
   }
   if (action.kind === "modal_quest") {
     const snapshot = snapshotFor(view);
     if (!checkEligibility(view, snapshot)) return;
     const origin = view.modal.tag;
+    const returnQuest = view.modal.returnQuest;
     closeModal(view);
-    showQuest(view, action.id, origin, snapshot);
+    if (isNavModal(origin)) {
+      if (!navigateToQuest(view, action.id, snapshot) && returnQuest) showQuest(view, returnQuest, undefined, snapshot);
+    } else {
+      showQuest(view, action.id, origin, snapshot);
+    }
   }
   if (action.kind === "modal_claim_all") {
     closeModal(view);
@@ -261,6 +275,43 @@ function activateModal(view, action) {
     Object.assign(view, chosen);
     populate(view);
   }
+}
+
+function navTargets(view, quest, snapshot) {
+  const { campaign } = view;
+  const visible = q => q && visibilityFor(view, q, snapshot) === "visible";
+  const prev = (quest.deps ?? []).map(id => campaign.questsById.get(id)).filter(visible);
+  const next = campaign.quests.filter(q => (q.deps ?? []).includes(quest.id) && visible(q));
+  const titleOf = q => (typeof questTitles !== "undefined" && questTitles?.[campaign.id]?.[q.id]) || q.id;
+  return {
+    prev: {
+      targets: prev,
+      label: prev.length === 1 ? titleOf(prev[0]) : prev.length >= 2 ? `前置任务（${prev.length}）` : "",
+    },
+    next: {
+      targets: next,
+      label: next.length === 1 ? titleOf(next[0]) : next.length >= 2 ? `后续任务（${next.length}）` : "",
+    },
+  };
+}
+
+function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
+  const { player, campaign } = view;
+  const target = campaign.questsById.get(questId);
+  if (!target) return false;
+  const targetChapter = campaign.chapters.find(entry => entry.id === target.chapterId);
+  if (!targetChapter || !canUseChapter(view, targetChapter, snapshot)) {
+    player.sendMessage(ui("chapter_locked"));
+    return false;
+  }
+  if (visibilityFor(view, target, snapshot) !== "visible") return false;
+  if (target.chapterId !== view.chapter?.id || target.pageId !== view.page?.id) {
+    view.chapter = targetChapter;
+    view.page = targetChapter.pages.find(entry => entry.id === target.pageId) ?? targetChapter.pages[0];
+    populate(view, snapshot);
+  }
+  showQuest(view, target.id, undefined, snapshot);
+  return true;
 }
 
 function updateDetail(view, snapshot = snapshotFor(view), knownState) {
@@ -292,7 +343,11 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
       scores.set(entry.objective, undefined);
     }
   }
-  detail.slots = detailSlots(detail.quest, record, state, detail.pending, id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id), detail.choice);
+  detail.slots = detailSlots(
+    detail.quest, record, state, detail.pending,
+    id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
+    detail.choice, navTargets(view, detail.quest, snapshot),
+  );
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -337,6 +392,21 @@ function pollDetail(view) {
       const origin = detail.returnModal;
       resetDetail(view, populate);
       if (origin) openModal(view, origin);
+      return;
+    }
+    if (action.kind === "nav_prev" || action.kind === "nav_next") {
+      const nav = navTargets(view, detail.quest, snapshot);
+      const targets = action.kind === "nav_prev" ? nav.prev.targets : nav.next.targets;
+      if (targets.length === 1) {
+        if (navigateToQuest(view, targets[0].id, snapshot)) return;
+      } else if (targets.length >= 2) {
+        const originQuestId = detail.quest.id;
+        const tag = `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:${campaign.id}:${originQuestId}|`;
+        resetDetail(view, populate);
+        openModal(view, tag, undefined, snapshot, originQuestId);
+        return;
+      }
+      updateDetail(view, snapshot, state);
       return;
     }
     const { pending, choice, execute } = detailAction(action, detail.pending, record.revision, cycle);

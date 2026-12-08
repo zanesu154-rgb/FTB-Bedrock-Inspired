@@ -4,7 +4,7 @@ import { buildLayouts } from "../../src/export/layout";
 import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
 
-it("generates one unique detail marker per quest and reserves 37 slots globally", async () => {
+it("generates one unique detail marker per quest and reserves 38 slots globally", async () => {
   const config = loadSampleConfig();
   const { pages } = await buildLayouts(config);
   const start = Math.max(...pages.map(page => page.actions.length + page.edges.length + 1));

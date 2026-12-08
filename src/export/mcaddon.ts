@@ -101,7 +101,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (!replaced(path)) files.set(path, bytes);
     }
   }
-  const built = await buildLayouts(input.config);
+  const built = await buildLayouts(input.config, input.lang);
   const book = projectBook(input.config.campaigns, input.bookTarget);
   const canvas = canvasViewport(book, input.skin.id);
   const required: string[] = [];
@@ -264,7 +264,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!bytes) throw new Error(`缺少素材 ${source}`);
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
-  for (const name of ["detail_check_incomplete", "detail_check_ready", "vanilla_torch", "icon_lock", "secret_mark", "question_icon"]) copyTexture(input, put, `${name}.png`);
+  for (const name of ["detail_check_incomplete", "detail_check_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon"]) copyTexture(input, put, `${name}.png`);
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
   put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));

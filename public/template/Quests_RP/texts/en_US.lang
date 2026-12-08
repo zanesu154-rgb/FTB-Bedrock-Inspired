@@ -100,3 +100,6 @@ tzgq.ui.detail_click_choose=Click to choose
 tzgq.ui.choice_pending=Some rewards still need to be chosen manually in quest details
 tzgq.ui.reward_got=Received: %1
 tzgq.ui.overflow_dropped=Inventory full: %1 item(s) dropped at your feet
+tzgq.ui.prev_quests=Prerequisites
+tzgq.ui.next_quests=Dependent quests
+tzgq.ui.chapter_locked=Chapter is locked
