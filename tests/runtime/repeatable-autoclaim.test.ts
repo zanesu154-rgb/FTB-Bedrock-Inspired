@@ -352,8 +352,9 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     expect(bodyControls.state_cooldown_time.controls[0].text.collection_index).toBe(12);
     expect(bodyControls.state_cooldown_time.controls[0].text.bindings[0].binding_condition).toBe("always");
     expect(bodyControls.state_cooldown_icon).toBeDefined();
-    const tipRows = Object.assign({}, ...bodyControls.state_cooldown_tip.controls[0].highlight.controls[1].body_text.controls);
-    expect(tipRows.count.collection_index).toBe(12);
+    expect(bodyControls.state_cooldown_tip).toBeUndefined();
+    expect(bodyControls.state_cooldown_time.offset[1] + bodyControls.state_cooldown_time.size[1] / 2)
+      .toBe(bodyControls.state_cooldown_icon.offset[1] + bodyControls.state_cooldown_icon.size[1] / 2);
   });
 
   it("writes updated pure cooldown countdown text into container slot detailStart+2 across consecutive updateDetail calls", () => {

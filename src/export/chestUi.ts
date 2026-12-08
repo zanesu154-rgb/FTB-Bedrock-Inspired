@@ -429,15 +429,15 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 6),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } }, { locked_icon: {
-      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 6),
+      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 7),
       collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
     } });
     controls.push({ cooldown_icon: {
-      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 6),
+      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 7),
       collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
     } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
-      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 6),
+      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 7),
       collection_index: slot, bindings: [hover, bind(Badge === COMPLETE ? hasTag("_complete") : `(${normalized} = '${prefix}_${Badge}')`, "#visible")],
     } });
   } else if (kind === "close") {
