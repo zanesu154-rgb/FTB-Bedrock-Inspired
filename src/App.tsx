@@ -52,6 +52,13 @@ export function App() {
   const [searching, setSearching] = useState(false);
   const siteLocale = useEditor((state) => state.siteLocale);
   useEffect(() => { document.documentElement.lang = siteLocale === "zh_CN" ? "zh-CN" : "en"; document.title = uiText("BTB 任务编辑器", siteLocale); }, [siteLocale]);
+  useEffect(() => {
+    let live = true;
+    const mark = () => { if (live) document.documentElement.dataset.fonts = "ready"; };
+    if (document.fonts?.status === "loaded") mark();
+    else void document.fonts?.ready.then(mark);
+    return () => { live = false; };
+  }, []);
   useEffect(() => { void boot(); }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -248,23 +255,35 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       <details className="file-menu project-picker">
         <summary>{uiText("文件")}</summary>
         <div className="file-menu-items">
-          <details>
-            <summary>{uiText("我的项目")}</summary>
+          <div className="menu-group">
+            <p className="menu-label">{uiText("我的项目")}</p>
             <Field label={uiText("重命名项目")} value={state.name} onCommit={state.setName} />
-            {state.projects.map(project => <button key={project.id} className="tree-btn" aria-current={project.id === state.projectId}
-              onClick={event => {
+            {state.projects.map(project => {
+              const duplicated = state.projects.filter(entry => entry.name === project.name).length > 1;
+              const when = new Date(project.updatedAt).toLocaleString(state.siteLocale === "zh_CN" ? "zh-CN" : "en-US", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+              const current = project.id === state.projectId;
+              return <button key={project.id} aria-current={current || undefined} onClick={event => {
                 event.currentTarget.closest(".file-menu")?.removeAttribute("open");
                 void state.selectProject(project.id);
-              }}>{project.name}</button>)}
-          </details>
-          <button className="tree-btn" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setCreating(true); }}>{uiText("新建")}</button>
-          <button className="tree-btn" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制")}</button>
-          <button className="tree-btn" onClick={() => setDeleting(true)}>{uiText("删除")}</button>
-          <button className="tree-btn" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("从示例模板开始")}</button>
-          <MainPackImport />
-          <Backup />
-          <button className="tree-btn" disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
-          <button className="tree-btn" onClick={() => setShortcuts(true)}>{uiText("快捷键说明")}</button>
+              }}>{current ? "✓ " : ""}{project.name}{duplicated ? ` · ${when}` : ""}</button>;
+            })}
+          </div>
+          <div className="menu-group">
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setCreating(true); }}>{uiText("新建")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("从示例模板开始")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制当前项目")}</button>
+          </div>
+          <div className="menu-group"><Backup /></div>
+          <div className="menu-group"><MainPackImport /></div>
+          <div className="menu-group">
+            <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
+          </div>
+          <div className="menu-group">
+            <button onClick={() => setShortcuts(true)}>{uiText("快捷键说明")}</button>
+          </div>
+          <div className="menu-group">
+            <button className="danger" onClick={() => setDeleting(true)}>{uiText("删除当前项目")}</button>
+          </div>
         </div>
       </details>
       <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
@@ -311,7 +330,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       {deleting && <Modal title={uiText("删除项目")} onClose={() => setDeleting(false)} onSubmit={() => {
         setDeleting(false);
         void state.removeProject();
-      }} footer={<button className="modal-action">{uiText("删除")}</button>}>
+      }} footer={<button className="danger">{uiText("删除")}</button>}>
         <p>{uiText("确定删除这个项目？此操作不能撤销。")}</p>
       </Modal>}
     </header>
@@ -659,7 +678,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       </select>
     </label>
     <p>{uiText("双击连线添加拐点并切换为手动路径，拖动白点调整。")}</p>
-    <button className="ghost" onClick={state.deleteSelection}>{uiText("删除连线")}</button>
+    <button className="danger" onClick={state.deleteSelection}>{uiText("删除连线")}</button>
   </div>;
   }
   if (selection?.kind === "chapter") return <>
@@ -809,7 +828,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
           state.copyNodes();
           if (!state.pasteNodes()) state.notifyPlacement();
         }}>{uiText("复制")}</button>
-        <button className="ghost" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
+        <button className="danger" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
       </div>
     </div>
   );

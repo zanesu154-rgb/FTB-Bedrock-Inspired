@@ -56,7 +56,7 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
     <footer>
       <button type="button" className="ghost" disabled={index === 0} onClick={() => onMove(index - 1)}>{uiText("上移")}</button>
       <button type="button" className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("下移")}</button>
-      <button type="button" className="ghost" onClick={onRemove}>{uiText("删除")}</button>
+      <button type="button" className="danger" onClick={onRemove}>{uiText("删除")}</button>
     </footer>
     {picking && <Modal title={uiText("选择类型")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
@@ -343,7 +343,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
                     <option value="loot_table">{uiText("战利品表")}</option>
                   </select>
                   <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("概率")}: {pct}%</span>
-                  {entry.pool.length > 1 && <button type="button" className="ghost" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
+                  {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
                 </div>
                 <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}
                   onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: Number(value) }))} />
@@ -380,7 +380,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
                   </select>
                   <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("上移")}</button>
                   <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("下移")}</button>
-                  {entry.options.length > 2 && <button type="button" className="ghost" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
+                  {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
                 </div>
                 <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
                   editLocale={editLocale} lang={context.lang} setLang={setLang}
