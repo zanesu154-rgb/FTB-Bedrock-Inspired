@@ -96,6 +96,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     lockedModes: input.lockedModes,
     iconSequenceCounts,
     backgrounds: input.backgrounds,
+    timeIcons: {
+      day: Boolean(input.releaseIcons?.has("minecraft:clock")),
+      night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
+    },
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
   const gate = exportGate(issues, input.confirmOverLimit === true);
@@ -311,6 +315,18 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
+  const timeTextures = new Set<"day" | "night">();
+  for (const campaign of input.config.campaigns) {
+    for (const quest of campaign.quests) {
+      for (const condition of quest.conditions) {
+        if ("when" in condition && condition.when?.time) timeTextures.add(condition.when.time);
+      }
+    }
+  }
+  for (const time of timeTextures) {
+    const source = input.releaseIcons?.get(time === "day" ? "minecraft:clock" : "minecraft:clock_32");
+    if (source) put(`Quests_RP/textures/tzgq/${time === "day" ? "time_day" : "time_night"}.png`, source);
+  }
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
     putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);

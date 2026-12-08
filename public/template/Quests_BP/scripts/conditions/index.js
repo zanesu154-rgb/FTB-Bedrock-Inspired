@@ -1,6 +1,59 @@
+import { world } from "@minecraft/server";
 import { createProgressSnapshot, conditionState, markCondition, rollRepeatable, transact, unlocked } from "../progress/store.js";
 import { autoClaim } from "../rewards/index.js";
 import { enqueueQuestToast } from "../ui/toast.js";
+
+export function eventPlace(dimension, location) {
+  const dimensionId = dimension?.id;
+  const x = location?.x;
+  const y = location?.y;
+  const z = location?.z;
+  if (typeof dimensionId !== "string" || ![x, y, z].every(value => typeof value === "number" && Number.isFinite(value))) return undefined;
+  return { dimensionId, x, y, z, dimension };
+}
+
+export function whenIsActive(when) {
+  return Boolean(when && (when.dimension || when.biome?.length || when.height || when.area || when.time));
+}
+
+function timeOfDay(raw) {
+  const ticks = Math.trunc(Number(raw));
+  if (!Number.isFinite(ticks)) return undefined;
+  return ((ticks % 24000) + 24000) % 24000;
+}
+
+export function matchesWhen(when, place, biomeState, readTime) {
+  if (!whenIsActive(when)) return true;
+  if (!place) return false;
+  if (when.dimension && place.dimensionId !== when.dimension) return false;
+  if (when.area) {
+    const { dimensionId, min, max } = when.area;
+    if (place.dimensionId !== dimensionId) return false;
+    if (place.x < min[0] || place.x > max[0] || place.y < min[1] || place.y > max[1] || place.z < min[2] || place.z > max[2]) return false;
+  }
+  if (when.height) {
+    if (when.height.min !== undefined && place.y < when.height.min) return false;
+    if (when.height.max !== undefined && place.y > when.height.max) return false;
+  }
+  if (when.time) {
+    const time = timeOfDay(readTime());
+    if (time === undefined) return false;
+    const day = time <= 12999;
+    if ((when.time === "day") !== day) return false;
+  }
+  if (when.biome?.length) {
+    if (!biomeState.done) {
+      biomeState.done = true;
+      try {
+        biomeState.id = place.dimension?.getBiome?.({ x: place.x, y: place.y, z: place.z })?.id;
+      } catch {
+        biomeState.failed = true;
+      }
+    }
+    if (biomeState.failed || !when.biome.includes(biomeState.id)) return false;
+  }
+  return true;
+}
 
 export function inventory(player) {
   const container = player.getComponent("minecraft:inventory")?.container;
@@ -89,7 +142,21 @@ export function completeCondition(player, campaign, scope, quest, condition, sna
   return changed;
 }
 
-export function creditEvent(player, campaign, scope, type, target, snapshot) {
+function entriesNeedPlace(entries) {
+  return Boolean(entries?.some(entry => whenIsActive(entry.condition?.when)));
+}
+
+function resolvePlace(place, eligible) {
+  if (typeof place !== "function") return place;
+  if (!entriesNeedPlace(eligible)) return undefined;
+  try {
+    return place();
+  } catch {
+    return undefined;
+  }
+}
+
+export function creditEvent(player, campaign, scope, type, target, snapshot, place) {
   const key = `${type}:${target}`;
   const candidates = campaign.events?.get(key) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
   if (!candidates?.length) return 0;
@@ -99,8 +166,24 @@ export function creditEvent(player, campaign, scope, type, target, snapshot) {
     const record = snapshot.record(quest.id);
     return !record.complete && !conditionState(record, condition.id).done && unlocked(scope, campaign, quest, snapshot);
   });
+  place = resolvePlace(place, eligible);
+  const biomeState = { done: false };
+  let cachedTime;
+  let readTimeCount = 0;
+  const readTime = () => {
+    if (!readTimeCount) {
+      readTimeCount = 1;
+      try {
+        cachedTime = world?.getTimeOfDay?.();
+      } catch {
+        cachedTime = undefined;
+      }
+    }
+    return cachedTime;
+  };
   let credited = 0;
   for (const { quest, condition } of eligible) {
+    if (whenIsActive(condition.when) && !matchesWhen(condition.when, place, biomeState, readTime)) continue;
     const completed = transact(scope, campaign, quest, (record, save) => {
       const current = conditionState(record, condition.id);
       if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
@@ -131,15 +214,45 @@ export function creditKill(campaign, scope, entityId, player, deadEntity) {
       // Unreadable or removed entity skips family counting for this event.
     }
   }
-  const hasDirect = Boolean(campaign.events?.get(`kill:${entityId}`)?.length || campaign.kills?.get(entityId)?.length);
-  if (!hasDirect && !matchedFamilies.length) return 0;
+  const direct = campaign.events?.get(`kill:${entityId}`) ?? campaign.kills?.get(entityId);
+  if (!direct?.length && !matchedFamilies.length) return 0;
   const snapshot = createProgressSnapshot(scope, campaign);
+  let needsPlace = entriesNeedPlace(direct);
+  if (!needsPlace) {
+    for (const family of matchedFamilies) {
+      if (entriesNeedPlace(campaign.events?.get(`kill_family:${family}`))) {
+        needsPlace = true;
+        break;
+      }
+    }
+  }
+  // Only read a location when a candidate has when. A dead entity may already be
+  // invalid, and newer @minecraft/server builds throw on location or dimension.
+  // If that body cannot be read, judge when against the killer's position.
+  // Conditions without when never depend on this read.
+  const place = needsPlace ? killPlace(player, deadEntity) : undefined;
   let total = 0;
-  if (hasDirect) total += creditEvent(player, campaign, scope, "kill", entityId, snapshot);
+  if (direct?.length) total += creditEvent(player, campaign, scope, "kill", entityId, snapshot, place);
   for (const family of matchedFamilies) {
-    total += creditEvent(player, campaign, scope, "kill_family", family, snapshot);
+    total += creditEvent(player, campaign, scope, "kill_family", family, snapshot, place);
   }
   return total;
+}
+
+function killPlace(player, deadEntity) {
+  try {
+    if (deadEntity?.isValid) {
+      const place = eventPlace(deadEntity.dimension, deadEntity.location);
+      if (place) return place;
+    }
+  } catch {
+    // Invalid entity: fall through to the killer.
+  }
+  try {
+    return eventPlace(player?.dimension, player?.location);
+  } catch {
+    return undefined;
+  }
 }
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {

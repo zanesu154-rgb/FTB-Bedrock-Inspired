@@ -68,6 +68,12 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
     if (!texture.startsWith("textures/tzgq/")) continue;
     if (!files.has(`Quests_RP/${texture}.png`)) errors.push(`JSON 引用了缺失贴图 ${texture}`);
   }
+  for (const name of ["time_day", "time_night"] as const) {
+    const texture = `textures/tzgq/${name}`;
+    const referenced = [...files.entries()].some(([path, bytes]) =>
+      /\.(json|js|lang)$/i.test(path) && new TextDecoder().decode(bytes).includes(texture));
+    if (referenced && !files.has(`Quests_RP/${texture}.png`)) errors.push(`缺少昼夜图标 ${texture}.png`);
+  }
   errors.push(...missingScriptImports(files));
   return errors;
 }

@@ -2,6 +2,7 @@ import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } f
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { isConditionTextKey } from "../schema/conditionText";
+import { whenClause, whenIsActive } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
@@ -502,6 +503,13 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                     ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
                   }) },
                 ]),
+              ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
+                type: "image",
+                texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
+                layer: 6,
+                offset: [x + 10, y - 4] as [number, number],
+                size: [10, 10] as [number, number],
+              } }] : []),
               ...(countable ? [{ [`condition_count_${i}`]: {
                 ...box(x - 6, y + 13, 26, 8),
                 type: "collection_panel",
@@ -705,6 +713,10 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
           text = format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
           if (key) strings[key] = text;
+        }
+        if ("when" in entry && whenIsActive(entry.when)) {
+          const clause = whenClause(entry.when, locale, (id, kind) => detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[index] ?? id);
+          if (clause) text = `${text} · ${clause}`;
         }
         strings[`${prefix}.condition.${i}`] = text;
       });

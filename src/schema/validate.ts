@@ -47,6 +47,8 @@ export type ValidateContext = {
   lockedModes?: Record<string, "solo" | "team">;
   iconSequenceCounts?: ReadonlyMap<string, number>;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
+  /** Release clock frames used by when.time. Missing entries fail export when a condition needs them. */
+  timeIcons?: { day?: boolean; night?: boolean };
 };
 
 function dupes(ids: string[]): string[] {
@@ -209,6 +211,48 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           }
           if (hasFamily && !isFamilyId(condition.family!)) {
             push({ severity: "error", code: "id.syntax", message: `实体家族名非法：${condition.family}`, loc: at("family") });
+          }
+        }
+        const conditionId = condition.id;
+        if ("when" in condition && condition.when) {
+          const allowed = condition.type === "kill" || condition.type === "break_block" || condition.type === "place_block"
+            || condition.type === "use_item" || condition.type === "interact_entity";
+          if (!allowed) {
+            push({ severity: "error", code: "when.unsupported", message: `条件 ${conditionId} 不能设置发生条件`, loc: at("when") });
+          } else {
+            const when = condition.when;
+            if (when.biome && !when.biome.length) {
+              push({ severity: "error", code: "when.biome", message: `条件 ${condition.id} 的群系至少填写一项`, loc: at("when") });
+            }
+            if (when.biome && when.biome.length > 8) {
+              push({ severity: "error", code: "when.biome", message: `条件 ${condition.id} 的群系最多 8 项`, loc: at("when") });
+            }
+            if (when.biome && new Set(when.biome).size !== when.biome.length) {
+              push({ severity: "error", code: "when.biome", message: `条件 ${condition.id} 的群系不能重复`, loc: at("when") });
+            }
+            if (when.height && when.height.min === undefined && when.height.max === undefined) {
+              push({ severity: "error", code: "when.height", message: `条件 ${condition.id} 的高度至少填写最低或最高`, loc: at("when") });
+            }
+            if (when.height?.min !== undefined && when.height.max !== undefined && when.height.min > when.height.max) {
+              push({ severity: "error", code: "when.height", message: `条件 ${condition.id} 的高度要求 min ≤ max`, loc: at("when") });
+            }
+            if (when.area) {
+              for (let axis = 0; axis < 3; axis++) {
+                if (when.area.min[axis] > when.area.max[axis]) {
+                  push({ severity: "error", code: "area.bounds", message: "区域坐标要求每个轴都满足 min ≤ max", loc: at("when") });
+                  break;
+                }
+              }
+            }
+            if (when.dimension && when.area && when.dimension !== when.area.dimensionId) {
+              push({ severity: "error", code: "when.dimension", message: `条件 ${condition.id} 的维度必须与区域维度一致`, loc: at("when") });
+            }
+            if (when.time === "day" && ctx.timeIcons && !ctx.timeIcons.day) {
+              push({ severity: "error", code: "when.art", message: "缺少白天闹钟图 editor-art/items/clock.png", loc: at("when") });
+            }
+            if (when.time === "night" && ctx.timeIcons && !ctx.timeIcons.night) {
+              push({ severity: "error", code: "when.art", message: "缺少夜晚闹钟图 editor-art/items/clock_32.png", loc: at("when") });
+            }
           }
         }
         if (condition.type === "reach_height") {

@@ -1,6 +1,6 @@
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
-import { useReleaseArt } from "../releaseArt";
+import { timeArt, useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
 import type { Condition, LeafReward, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -8,6 +8,7 @@ import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
 import { ResourceArt, ResourceField } from "../ResourcePicker";
 import { describeResource, entryTarget, withResource } from "../resourceCatalog";
+import { supportsWhen, WhenFields } from "./WhenFields";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -43,7 +44,7 @@ type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
 
 function EntryCard<T extends string>({ entryKey, art, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
-  entryKey: string; art?: ReactNode; index: number; count: number; kind: T; options: Record<T, Choice>; summary: string; onType: (value: T) => void;
+  entryKey: string; art?: ReactNode; index: number; count: number; kind: T; options: Record<T, Choice>; summary: ReactNode; onType: (value: T) => void;
   onMove: (index: number) => void; onRemove: () => void; children: ReactNode;
 }) {
   const [picking, setPicking] = useState(false);
@@ -158,7 +159,10 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
       const isKillFamily = entry.type === "kill" && entry.family !== undefined;
       return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[context.locale]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
-        summary={summary} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
+        summary={<>
+          {summary}
+          {"when" in entry && entry.when?.time ? <img alt="" width={16} height={16} data-time-icon={entry.when.time} src={timeArt(release, entry.when.time)} /> : null}
+        </>} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "kill" && <label className="field">{uiText("匹配方式")}
           <select value={isKillFamily ? "family" : "entityId"} onChange={event => {
@@ -237,6 +241,7 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
           <CopySnippet label="示例命令" code={`/execute as <玩家> run scriptevent tzgq:signal ${entry.eventId}`} />
           <CopySnippet label="示例脚本" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
         </>}
+        {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
         {targetChanged && <Caption text="沿用原条件 ID 会保留原进度。" />}
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}

@@ -151,11 +151,11 @@ Zod：`when` 为 `.strict()` 可选对象。`dimension`、`area.dimensionId` 和
 
 实现时：
 
-- 这些订阅在调用前收集位置。击杀用 `deadEntity.location` 与 `deadEntity.dimension.id`。破坏和放置用事件里方块的 `location` 与 `dimension.id`。使用物品和交互用玩家的 `location` 与 `dimension.id`。
-- `creditKill` 把同一次死亡的位置传给后面的 `entityId` 和 `family` 两次记数，不读第二次位置。
-- `creditEvent` 增加一个可选的位置参数。只有候选条件里存在 `when` 时才使用它。
+- 这些订阅只在候选条件里确实有 `when` 时才计算位置，统一调用 `conditions/index.js` 导出的 `eventPlace`。击杀用 `deadEntity.location` 与 `deadEntity.dimension.id`。破坏和放置用事件里方块的 `location` 与 `dimension.id`。使用物品和交互用玩家的 `location` 与 `dimension.id`。
+- `creditKill` 把同一次死亡的位置传给后面的 `entityId` 和 `family` 两次记数，不读第二次位置。没有候选条件写了 `when` 时，不读死者的位置。
+- `creditEvent` 增加一个可选的位置参数。参数可以是已经算好的位置，也可以是一个函数；函数只在仍可能记数的条件里存在 `when` 时调用。
 
-实体已经失效、方块没有维度或读位置抛错时：带 `when` 的条件这次不记数；没有 `when` 的条件保持今天的行为。
+读取死者位置前先看 `deadEntity.isValid`，并用 try 包住。实体已经失效，或新版 API 在访问已失效实体的 `location` / `dimension` 时抛错：改用击杀者（玩家）的位置判断 `when`，并在脚本注释里说明这个退路。读不到击杀者时，带 `when` 的击杀条件这次不记数。方块没有维度，或破坏、放置、使用、交互读位置抛错时：带 `when` 的条件这次不记数。以上任何失败都不影响没有 `when` 的条件，它们保持今天的行为。
 
 比较规则：
 
