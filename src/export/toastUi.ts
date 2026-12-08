@@ -29,91 +29,38 @@ const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
 const SHOW_PREFIX_LEN = BTB_SHOW_PREFIX.length; // 24
 const HEAD_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_ID_LEN; // 6
 
-function buildSlotBindings(index: number) {
+function buildStackBindings() {
+  const v = (src: string, tgt: string) => ({ binding_type: "view", source_property_name: src, target_property_name: tgt });
+  // BA-proven pattern: read the latch by name WITHOUT resolve_sibling_scope; stack is re-instantiated per title.
   const bindings: Record<string, unknown>[] = [
-    {
-      binding_type: "view",
-      source_control_name: "tzgq_toast_latch",
-      source_property_name: "#tzgq_toast_title",
-      target_property_name: "#tzgq_latched",
-      resolve_sibling_scope: true,
-    },
-    {
-      binding_type: "view",
-      source_property_name: `(#tzgq_latched - '${BTB_SHOW_PREFIX}')`,
-      target_property_name: "#tzgq_body",
-    },
-    {
-      binding_type: "view",
-      source_property_name: `('%.${BTB_SLOT_LEN}s' * #tzgq_body)`,
-      target_property_name: "#tzgq_s0_raw",
-    },
+    { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" },
+    v(`(#tzgq_latched - '${BTB_SHOW_PREFIX}')`, "#tzgq_body"),
+    v(`((('%.${SHOW_PREFIX_LEN}s' * #tzgq_latched) = '${BTB_SHOW_PREFIX}'))`, "#tzgq_show"),
+    v(`('%.${BTB_SLOT_LEN}s' * #tzgq_body)`, "#tzgq_s0_raw"),
+    v("(#tzgq_body - #tzgq_s0_raw)", "#tzgq_after0"),
+    v(`('%.${BTB_SLOT_LEN}s' * #tzgq_after0)`, "#tzgq_s1_raw"),
+    v("(#tzgq_after0 - #tzgq_s1_raw)", "#tzgq_after1"),
+    v(`('%.${BTB_SLOT_LEN}s' * #tzgq_after1)`, "#tzgq_s2_raw"),
   ];
-  let slotRawProp = "#tzgq_s0_raw";
-  if (index >= 1) {
+  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
     bindings.push(
-      {
-        binding_type: "view",
-        source_property_name: "(#tzgq_body - #tzgq_s0_raw)",
-        target_property_name: "#tzgq_after0",
-      },
-      {
-        binding_type: "view",
-        source_property_name: `('%.${BTB_SLOT_LEN}s' * #tzgq_after0)`,
-        target_property_name: "#tzgq_s1_raw",
-      },
+      v(`('%.${HEAD_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_head`),
+      v(`((#tzgq_s${i}_head - '${i}:') - '$')`, `#tzgq_s${i}_id`),
+      v(`((#tzgq_s${i}_raw - #tzgq_s${i}_head) - '$')`, `#tzgq_s${i}_icon`),
+      v(`('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_s${i}_id)`, `#tzgq_s${i}_key`),
     );
-    slotRawProp = "#tzgq_s1_raw";
   }
-  if (index >= 2) {
-    bindings.push(
-      {
-        binding_type: "view",
-        source_property_name: "(#tzgq_after0 - #tzgq_s1_raw)",
-        target_property_name: "#tzgq_after1",
-      },
-      {
-        binding_type: "view",
-        source_property_name: `('%.${BTB_SLOT_LEN}s' * #tzgq_after1)`,
-        target_property_name: "#tzgq_s2_raw",
-      },
-    );
-    slotRawProp = "#tzgq_s2_raw";
-  }
-  bindings.push(
-    {
-      binding_type: "view",
-      source_property_name: `('%.${HEAD_LEN}s' * ${slotRawProp})`,
-      target_property_name: "#tzgq_head_raw",
-    },
-    {
-      binding_type: "view",
-      source_property_name: `((#tzgq_head_raw - '${index}:') - '$')`,
-      target_property_name: "#tzgq_id",
-    },
-    {
-      binding_type: "view",
-      source_property_name: `(${slotRawProp} - #tzgq_head_raw)`,
-      target_property_name: "#tzgq_icon_raw",
-    },
-    {
-      binding_type: "view",
-      source_property_name: "(#tzgq_icon_raw - '$')",
-      target_property_name: "#tzgq_icon",
-    },
-    {
-      binding_type: "view",
-      source_property_name: `('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_id)`,
-      target_property_name: "#tzgq_title_key",
-    },
-    {
-      binding_type: "view",
-      // Must start with CUSTOMHUD:tzgq_toast:[s] AND have a non-empty 4-digit quest id.
-      source_property_name: `((('%.${SHOW_PREFIX_LEN}s' * #tzgq_latched) = '${BTB_SHOW_PREFIX}') and (not (#tzgq_id = '')))`,
-      target_property_name: "#visible",
-    },
-  );
   return bindings;
+}
+
+function buildSlotBindings(index: number) {
+  return [
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_show", target_property_name: "#tzgq_show", resolve_sibling_scope: true },
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_id`, target_property_name: "#tzgq_id", resolve_sibling_scope: true },
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_icon`, target_property_name: "#tzgq_icon", resolve_sibling_scope: true },
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${index}_key`, target_property_name: "#tzgq_title_key", resolve_sibling_scope: true },
+    { binding_type: "view", source_property_name: "(#tzgq_show and (not (#tzgq_id = '')))", target_property_name: "#visible" },
+  ];
 }
 
 function buildToastSlot(index: number) {
@@ -228,6 +175,23 @@ function debugLabel(name: string, prop: string, y: number) {
 
 function buildDebugControls() {
   return {
+    tzgq_debug_stack_line: {
+      type: "label",
+      layer: 201,
+      text: "#text",
+      localize: false,
+      shadow: true,
+      color: [0.4, 1, 0.4],
+      font_scale_factor: 0.7,
+      anchor_from: "top_left",
+      anchor_to: "top_left",
+      offset: [8, 100],
+      size: [300, 12],
+      bindings: [
+        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", target_property_name: "#dbg_stack_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_property_name: "('STACK: ' + ('%.40s' * #dbg_stack_src))", target_property_name: "#text" },
+      ],
+    },
     tzgq_debug_slot0_frame: {
       type: "image",
       texture: "textures/ui/White",
@@ -253,11 +217,11 @@ function buildDebugControls() {
         { binding_type: "view", source_property_name: "('RAW: ' + ('%.60s' * #hud_title_text_string))", target_property_name: "#dbg_raw" },
         { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#dbg_latch_src", resolve_sibling_scope: true },
         { binding_type: "view", source_property_name: "('LATCH: ' + ('%.60s' * #dbg_latch_src))", target_property_name: "#dbg_latch" },
-        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_body", target_property_name: "#dbg_body_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_body", target_property_name: "#dbg_body_src", resolve_sibling_scope: true },
         { binding_type: "view", source_property_name: "('BODY: ' + ('%.40s' * #dbg_body_src))", target_property_name: "#dbg_body" },
-        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_icon", target_property_name: "#dbg_icon_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_s0_icon", target_property_name: "#dbg_icon_src", resolve_sibling_scope: true },
         { binding_type: "view", source_property_name: "('ICON: ' + #dbg_icon_src)", target_property_name: "#dbg_icon" },
-        { binding_type: "view", source_control_name: "tzgq_toast_slot_0", source_property_name: "#tzgq_title_key", target_property_name: "#dbg_title_src", resolve_sibling_scope: true },
+        { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_s0_key", target_property_name: "#dbg_title_src", resolve_sibling_scope: true },
         { binding_type: "view", source_property_name: "('KEY: ' + #dbg_title_src)", target_property_name: "#dbg_title" },
         { binding_type: "view", source_property_name: "('T400:' + ('%.18s' * (#hud_title_text_string - ('%.400s' * #hud_title_text_string))) + ' | T500:' + ('%.18s' * (#hud_title_text_string - ('%.500s' * #hud_title_text_string))))", target_property_name: "#dbg_tail" },
       ],
@@ -298,9 +262,7 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
 
   const rootControls: Record<string, unknown>[] = [
     { "tzgq_toast_latch@hud.tzgq_toast_latch": {} },
-    { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
-    { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
-    { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
+    { "tzgq_toast_factory@hud.tzgq_toast_factory": {} },
   ];
   if (debugOverlay) {
     rootControls.push(
@@ -335,6 +297,25 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY) {
     tzgq_toast_slot_0: buildToastSlot(0),
     tzgq_toast_slot_1: buildToastSlot(1),
     tzgq_toast_slot_2: buildToastSlot(2),
+    tzgq_toast_stack: {
+      type: "panel",
+      size: ["100%", "100%"],
+      bindings: buildStackBindings(),
+      controls: [
+        { "tzgq_toast_slot_0@hud.tzgq_toast_slot_0": {} },
+        { "tzgq_toast_slot_1@hud.tzgq_toast_slot_1": {} },
+        { "tzgq_toast_slot_2@hud.tzgq_toast_slot_2": {} },
+        ...(debugOverlay ? [{ "tzgq_debug_stack_line@hud.tzgq_debug_stack_line": {} }] : []),
+      ],
+    },
+    tzgq_toast_factory: {
+      type: "panel",
+      size: ["100%", "100%"],
+      factory: {
+        name: "hud_title_text_factory",
+        control_ids: { hud_title_text: "tzgq_toast_stack@hud.tzgq_toast_stack" },
+      },
+    },
     ...(debugOverlay ? buildDebugControls() : {}),
     tzgq_toast_root: {
       type: "panel",

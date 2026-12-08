@@ -78,18 +78,24 @@ describe("HUD completion toast adapter (§3)", () => {
       },
     ]);
 
-    // Slots only read latched #tzgq_toast_title (never #hud_title_text_string) and require [s] prefix + non-empty 4-digit id.
+    // BA-style factory: hud_title_text_factory re-instantiates tzgq_toast_stack per title; stack reads the latch by name
+    // (no resolve_sibling_scope), parses the 3 slots itself; slots are its children and read from the stack.
+    expect(hud.tzgq_toast_factory.factory).toEqual({
+      name: "hud_title_text_factory",
+      control_ids: { hud_title_text: "tzgq_toast_stack@hud.tzgq_toast_stack" },
+    });
+    expect(JSON.stringify(hud.tzgq_toast_root.controls)).toContain("tzgq_toast_factory");
+    const stackBindings = hud.tzgq_toast_stack.bindings;
+    expect(stackBindings[0]).toEqual({ binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" });
+    expect(JSON.stringify(hud.tzgq_toast_stack)).not.toContain("#hud_title_text_string");
+    expect(hud.tzgq_toast_stack.controls.length).toBe(3);
     for (const idx of [0, 1, 2]) {
       const slot = hud[`tzgq_toast_slot_${idx}`];
-      const slotJson = JSON.stringify(slot);
-      expect(slotJson).not.toContain("#hud_title_text_string");
+      expect(JSON.stringify(slot)).not.toContain("#hud_title_text_string");
       expect(slot.bindings).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" }),
-          expect.objectContaining({
-            target_property_name: "#visible",
-            source_property_name: "((('%.24s' * #tzgq_latched) = 'CUSTOMHUD:tzgq_toast:[s]') and (not (#tzgq_id = '')))",
-          }),
+          expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: `#tzgq_s${idx}_id`, target_property_name: "#tzgq_id" }),
+          expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (not (#tzgq_id = '')))" }),
         ]),
       );
     }
