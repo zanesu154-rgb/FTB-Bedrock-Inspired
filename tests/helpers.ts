@@ -68,20 +68,22 @@ export function withLang(config: QuestConfig): ValidateContext {
   return { lang, skin: prototypeSkin() };
 }
 
+/** Same files the web export downloads: `public/template/manifest.json`, not a directory walk. */
 export function loadTemplate(): Map<string, Uint8Array> {
   const root = path.resolve("public/template");
+  const list = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8")) as unknown;
+  if (!Array.isArray(list) || list.some(entry => typeof entry !== "string")) {
+    throw new Error("public/template/manifest.json 不是路径列表");
+  }
   const map = new Map<string, Uint8Array>();
-  const walk = (dir: string) => {
-    for (const name of fs.readdirSync(dir)) {
-      const abs = path.join(dir, name);
-      const rel = path.relative(root, abs).split(path.sep).join("/");
-      if (rel === "manifest.json") continue;
-      if (fs.statSync(abs).isDirectory()) walk(abs);
-      else map.set(rel, fs.readFileSync(abs));
+  for (const rel of list) {
+    const abs = path.resolve(root, rel);
+    const inside = abs === root || abs.startsWith(root + path.sep);
+    if (!inside || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+      throw new Error(`模板清单引用了缺失文件 ${rel}`);
     }
-  };
-  walk(path.join(root, "Quests_BP"));
-  walk(path.join(root, "Quests_RP"));
+    map.set(rel, fs.readFileSync(abs));
+  }
   return map;
 }
 
