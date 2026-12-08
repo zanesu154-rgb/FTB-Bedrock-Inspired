@@ -40,6 +40,18 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
       expect(btbBody[name].layer).toBeLessThan(btbBody.confirmation.layer);
       expect(btbBody[name].layer).toBeLessThan(btbBody[`choice_dialog_${quest.rewards.length - 1}`].layer);
     }
+    // Horizontal dividers reach frame inner edges for both skins (BTB panel_bg=3, prototype visible border=3).
+    for (const name of ["divider_top", "divider_mid_h", "divider_bottom"]) {
+      expect(btbBody[name].offset[0]).toBe(3);
+      expect(btbBody[name].size[0]).toBe(344);
+      expect(protoBody[name].offset[0]).toBe(3);
+      expect(protoBody[name].size[0]).toBe(344);
+    }
+    // Vertical divider cleanly joins divider_top bottom (40) to divider_mid_h top (101).
+    for (const body of [btbBody, protoBody]) {
+      expect(body.divider_mid_v.offset[1]).toBe(body.divider_top.offset[1] + body.divider_top.size[1]);
+      expect(body.divider_mid_v.offset[1] + body.divider_mid_v.size[1]).toBe(body.divider_mid_h.offset[1]);
+    }
 
     // Heading and scrollable description centered.
     expect(btbBody.heading.text_alignment).toBe("center");

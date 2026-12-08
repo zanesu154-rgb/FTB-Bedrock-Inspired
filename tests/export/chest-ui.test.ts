@@ -326,6 +326,12 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
     expect(artLayer).toBeGreaterThan(pressLayer);
     expect(artLayer).toBeLessThan(300);
   }
+  const shadeLayer = nodeBaseLayer + (nodeChildren.locked_shade.layer ?? 0);
+  for (const overlayKey of ["locked_icon", "cooldown_icon", "claimable", "complete"]) {
+    const overlayLayer = nodeBaseLayer + (nodeChildren[overlayKey].layer ?? 0);
+    expect(shadeLayer).toBeLessThan(overlayLayer);
+    expect(overlayLayer).toBeLessThan(glowLayer);
+  }
   expect(glowLayer).toBeGreaterThan(maxNodeArtLayer);
   expect(glowLayer).toBeLessThan(300);
 

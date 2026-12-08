@@ -80,7 +80,6 @@ tzgq.ui.no_chapter=当前没有已解锁的章节。
 tzgq.ui.no_required_quests=无必做任务
 tzgq.ui.secret_quest=？？？
 tzgq.ui.auto_claimed=已自动领取：%1
-tzgq.ui.cooldown=冷却中
 tzgq.ui.break_block=破坏 %2 个 %1
 tzgq.ui.place_block=放置 %2 个 %1
 tzgq.ui.interact_entity=与 %1 交互 %2 次

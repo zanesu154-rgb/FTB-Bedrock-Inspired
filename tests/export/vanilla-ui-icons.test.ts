@@ -82,32 +82,22 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   }));
 
   // Detail UI: borderless image-only optional (trade_icon, left) and repeatable (refresh_hover, right + hover tooltip);
-  // cooldown uses hover tooltip button reading progress slot d+2 (no state_cooldown_time label).
+  // cooldown shows timer icon + vertically centered countdown label directly (no hover tooltip).
   const detailId = builtPage.details![0].id;
   const detailControl = rootControls[`tzgq_detail_${detailId}`];
   const detailBody = Object.assign({}, ...detailControl.controls).body;
   const detailChildren = Object.assign({}, ...detailBody.controls);
   expect(detailChildren.state_cooldown).toBeUndefined();
+  expect(detailChildren.state_cooldown_tip).toBeUndefined();
   expect(detailChildren.state_cooldown_time.controls[0].text.text).toBe("#hover_text");
   expect(detailChildren.state_cooldown_time.controls[0].text.bindings[0].binding_condition).toBe("always");
   expect(detailChildren.state_cooldown_icon).toMatchObject({
     type: "image",
     texture: "textures/ui/timer",
   });
-  expect(detailChildren.state_cooldown_tip).toMatchObject({
-    type: "button",
-    hover_control: "highlight",
-    collection_index: builtPage.detailStart! + 4,
-  });
-  const tipRows = Object.assign({}, ...detailChildren.state_cooldown_tip.controls[0].highlight.controls
-    .find((group: Record<string, UiControl>) => group.body_text).body_text.controls);
-  expect(tipRows.name).toMatchObject({ type: "label", text: "tzgq.ui.cooldown" });
-  expect(tipRows.count).toMatchObject({
-    type: "label",
-    text: "#tzgq_progress",
-    localize: false,
-    collection_index: builtPage.detailStart! + 2,
-  });
+  const iconCenterY = Number(detailChildren.state_cooldown_icon.offset[1]) + Number(detailChildren.state_cooldown_icon.size[1]) / 2;
+  const timeCenterY = Number(detailChildren.state_cooldown_time.offset[1]) + Number(detailChildren.state_cooldown_time.size[1]) / 2;
+  expect(timeCenterY).toBe(iconCenterY);
 
   expect(detailChildren.tag_repeatable).toMatchObject({
     type: "image",
@@ -122,8 +112,10 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
     .find((group: Record<string, UiControl>) => group.body_text).body_text.controls);
   expect(repTipRows.name).toMatchObject({ type: "label", text: `tzgq.detail.${detailId}.repeatable` });
   const zhLang = new TextDecoder().decode(files.get("Quests_RP/texts/zh_CN.lang"));
+  const enLang = new TextDecoder().decode(files.get("Quests_RP/texts/en_US.lang"));
   expect(zhLang).toContain(`tzgq.detail.${detailId}.repeatable=可重复 · 冷却 1m 0s`);
-  expect(zhLang).toContain("tzgq.ui.cooldown=冷却中");
+  expect(zhLang).not.toContain("tzgq.ui.cooldown=");
+  expect(enLang).not.toContain("tzgq.ui.cooldown=");
 
   expect(detailChildren.tag_optional).toMatchObject({
     type: "image",

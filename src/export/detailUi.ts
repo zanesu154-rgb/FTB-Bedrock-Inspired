@@ -4,7 +4,8 @@ import { isConditionTextKey } from "../schema/conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
-import type { SkinId } from "../skin/frames";
+import { START_CANVAS_BORDER, type SkinId } from "../skin/frames";
+import { BTB_TEXTURES } from "../skin/btb";
 import type { UiControl } from "./jsonUi";
 import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
@@ -157,19 +158,13 @@ function hoverTooltip(
   height: number,
   title: string,
   language?: LangPack,
-  progressSlot?: number,
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
 ): UiControl {
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
-  const extraLines = progressSlot !== undefined ? 1 : 0;
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
-    x, y, text.length ? text : [title], viewport, width, height, extraLines,
+    x, y, text.length ? text : [title], viewport, width, height,
   );
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
-  const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
-    ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
-    bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
-  };
   const highlight: UiControl = {
     ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
     controls: [
@@ -178,10 +173,7 @@ function hoverTooltip(
       { body_text: {
         ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
         collection_name: collection,
-        controls: [
-          { name: line },
-          ...(progress ? [{ count: progress }] : []),
-        ],
+        controls: [{ name: line }],
       } },
     ],
   };
@@ -370,7 +362,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       type: "image", texture: iconTexture, layer: 3,
     } });
     if (tooltipKey) {
-      headerTags.push({ [`${name}_tip`]: hoverTooltip(d + 4, tagRight, tagY, iconWidth, iconHeight, tooltipKey, language, undefined, viewport) });
+      headerTags.push({ [`${name}_tip`]: hoverTooltip(d + 4, tagRight, tagY, iconWidth, iconHeight, tooltipKey, language, viewport) });
     }
     tagRight -= 3;
   };
@@ -378,6 +370,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const headingMargin = headerTags.length ? Math.max(28, 350 - tagRight) : 28;
   const headingWidth = Math.max(80, 350 - headingMargin * 2);
+  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
+  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
+  const dividerX = frameInsetLeft;
+  const dividerWidth = 350 - frameInsetLeft - frameInsetRight;
   const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
   const dividerAlpha = skin === "btb" ? 0.25 : 0.28;
   const divider = (x: number, y: number, w: number, h: number): UiControl => ({
@@ -391,10 +387,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
         controls: [
           { frame: image("start_canvas") },
-          { divider_top: divider(6, 39, 338, 1) },
-          { divider_mid_v: divider(175, 39, 1, 62) },
-          { divider_mid_h: divider(6, 101, 338, 1) },
-          { divider_bottom: divider(6, 195, 338, 1) },
+          { divider_top: divider(dividerX, 39, dividerWidth, 1) },
+          { divider_mid_v: divider(175, 40, 1, 61) },
+          { divider_mid_h: divider(dividerX, 101, dividerWidth, 1) },
+          { divider_bottom: divider(dividerX, 195, dividerWidth, 1) },
           { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
           ...headerTags,
           { close: titleClose(d) },
@@ -402,17 +398,16 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ...(quest.repeatable ? [
             { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
             { state_cooldown_time: gate("|cooldown|", d + 4, {
-              ...box(29, 29, 90, 10), type: "collection_panel", collection_name: collection, layer: 3,
+              ...box(29, 30, 90, 8), type: "collection_panel", collection_name: collection, layer: 3,
               controls: [{
                 text: {
-                  ...box(0, 0, 90, 10), type: "label", text: "#hover_text", localize: false,
+                  ...box(0, 0, 90, 8), type: "label", text: "#hover_text", localize: false,
                   color: [1, 1, 1], shadow: true, font_scale_factor: 0.8,
                   collection_index: d + 2,
                   bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection, binding_condition: "always" }],
                 },
               }],
             }) },
-            { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2, viewport)) },
           ] : []),
           { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport) },
           { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport) },
