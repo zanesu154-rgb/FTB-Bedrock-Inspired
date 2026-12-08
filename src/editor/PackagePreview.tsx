@@ -804,6 +804,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
+  const descScroll = name === "description_scroll";
   const phoneOverflow = scene.phoneTarget && !scene.editor && (previewGraph || scrollPort) && scene.contentBounds.right - 24 > rect.width;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
@@ -829,9 +830,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       width: phoneOverflow ? scene.contentBounds.right : style.width,
-      pointerEvents: canScroll || control.type === "input_panel" ? "auto" : undefined,
-      scrollbarWidth: scrollPort ? "none" : undefined,
-      overflow: canScroll ? scene.phoneTarget ? "hidden auto" : "auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      height: name === "description" ? "auto" : style.height,
+      pointerEvents: canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
+      scrollbarWidth: scrollPort ? "none" : descScroll ? "thin" : undefined,
+      overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} /> :

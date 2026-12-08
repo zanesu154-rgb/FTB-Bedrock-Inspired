@@ -290,7 +290,7 @@ describe("choice rewards schema, validation & export", () => {
     expect(body1.choice_dialog_0).toBeDefined();
     expect(body2.choice_dialog_0).toBeUndefined();
     expect(body1.reward_icon_0.texture).toBe("textures/ui/icon_blackfriday");
-    expect(body1.choice_dialog_0.layer).toBe(12);
+    expect(body1.choice_dialog_0.layer).toBe(80);
     expect(body1.choice_dialog_0.collection_index).toBe(44);
     expect(JSON.stringify(body1.choice_dialog_0)).toContain("|choice:0|");
     expect(JSON.stringify(body1.choice_dialog_0)).not.toContain(" or ");

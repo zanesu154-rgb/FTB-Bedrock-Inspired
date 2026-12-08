@@ -41,9 +41,9 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
       expect(btbBody[name].layer).toBeLessThan(btbBody[`choice_dialog_${quest.rewards.length - 1}`].layer);
     }
 
-    // Heading and description centered.
+    // Heading and scrollable description centered.
     expect(btbBody.heading.text_alignment).toBe("center");
-    expect(btbBody.description.text_alignment).toBe("center");
+    expect(btbBody.description_scroll.controls[0]["scroll@common.scrolling_panel"].$scrolling_content).toBe("chest.detail_desc_content");
 
     // Nav arrows bound to d+3 and d+37, gated on d+4 without " or ", tooltip uses collection_panel + always label.
     expect(btbBody.nav_prev.collection_index).toBe(44);

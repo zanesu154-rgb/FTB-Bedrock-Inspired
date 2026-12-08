@@ -14,6 +14,7 @@ export function factorChestDetails(groups: Group[]): Group {
     ["button", /^(?:press|hint_target)$/],
     ["condition", /^condition_target_\d+$/],
     ["reward", /^reward_target_\d+$/],
+    ["desc", /^description_scroll$/],
     ["confirmation", /^confirmation$/],
   ] as const) {
     const candidates = new Map<string, { group: Group; name: string; control: UiControl }[]>();
@@ -78,7 +79,7 @@ export function factorChestDetails(groups: Group[]): Group {
 /** Resolve the exported templates for diagnostics, tests and the web renderer. */
 export function expandChestTemplates<T extends Record<string, unknown>>(document: T): T {
   function expand(value: unknown, variables: Record<string, unknown>, stack: string[]): unknown {
-    if (typeof value === "string" && /^\$q\d+_\d+$/.test(value)) {
+    if (typeof value === "string" && (/^\$q\d+_\d+$/.test(value) || value === "$desc_text")) {
       if (!Object.hasOwn(variables, value)) throw Error(`缺少模板变量 ${value}`);
       return variables[value];
     }
@@ -88,6 +89,17 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
     for (const [key, child] of Object.entries(value)) {
       if (key === "scroll@common.scrolling_panel") {
         const target = (child as UiControl).$scrolling_content;
+        if (target === "chest.detail_desc_content") {
+          const content = document["detail_desc_content"] as UiControl | undefined;
+          const desc = content?.controls?.find(group => group.description);
+          if (desc) {
+            const resolvedDescText = expand((child as UiControl).$desc_text, variables, stack);
+            Object.assign(output, expand(desc, { ...variables, $desc_text: resolvedDescText }, stack));
+          } else {
+            output[key] = expand(child, variables, stack);
+          }
+          continue;
+        }
         const name = typeof target === "string" && /^chest\.graph_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
         const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer);
         if (!layer) throw Error(`缺少滚动内容 ${String(target)}`);
@@ -107,6 +119,6 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
     }
     return output;
   }
-  const root = Object.fromEntries(Object.entries(document).filter(([key]) => !key.startsWith(prefix)));
+  const root = Object.fromEntries(Object.entries(document).filter(([key]) => !key.startsWith(prefix) && key !== "detail_desc_content"));
   return expand(root, {}, []) as T;
 }

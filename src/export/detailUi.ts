@@ -125,7 +125,7 @@ function tooltipButton(
     } },
   ];
   const highlight = {
-    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
   } satisfies UiControl;
   active.controls = [{ highlight: { ...highlight, controls: content(hint) } }];
   // A separate hover target omits container button mappings until the action is available.
@@ -171,7 +171,7 @@ function hoverTooltip(
     bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
   };
   const highlight: UiControl = {
-    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+    ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
     controls: [
       { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
         anchor_to: anchor, offset: [0, 0], layer: 0 } },
@@ -292,6 +292,26 @@ function countBadgeBase(x: number, y: number): UiControl {
   };
 }
 
+export const DETAIL_DESC_CONTENT = "detail_desc_content";
+
+export function detailDescContentTemplate(): UiControl {
+  return {
+    ...box(0, 0, "100%", "100%c"),
+    type: "panel",
+    controls: [{
+      description: {
+        ...box(0, 0, "100%", "default"),
+        type: "label",
+        text: "$desc_text",
+        localize: true,
+        text_alignment: "center",
+        allow_clipping: false,
+        layer: 3,
+      },
+    }],
+  };
+}
+
 function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number, viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
   const tag = direction === "left" ? "|nav_prev|" : "|nav_next|";
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(x, y, ["A".repeat(30)], viewport, 16, 16);
@@ -310,7 +330,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
         })),
         controls: [{
           highlight: {
-            ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+            ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
             controls: [
               { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
                 anchor_to: anchor, offset: [0, 0], layer: 0 } },
@@ -396,7 +416,31 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           ] : []),
           { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport) },
           { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport) },
-          { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), text_alignment: "center", allow_clipping: false } },
+          { description_scroll: {
+            ...box(24, 111, 302, 72), type: "panel", layer: 2, clips_children: true,
+            controls: [{
+              "scroll@common.scrolling_panel": {
+                ...box(0, 0, "100%", "100%"),
+                $show_background: false,
+                $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
+                $desc_text: quest.descriptionKey,
+                $scroll_size: [5, "100%"],
+                $scroll_size_touch: [5, "100%"],
+                $scroll_bar_left_padding_size: [2, 0],
+                $scroll_bar_right_padding_size: [0, 0],
+                $scroll_bar_left_padding_size_touch: [2, 0],
+                $scroll_bar_right_padding_size_touch: [0, 0],
+                $scroll_bar_contained_touch: false,
+                $view_port_size_touch: ["fill", "100%"],
+                $scroll_box_visible_touch: false,
+                $scroll_track_image_control: "common.empty_panel",
+                $scroll_box_mouse_image_control: "chest.graph_scroll_thumb",
+                $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+                $scrolling_pane_size: ["100%", "100%"],
+                $scrolling_pane_offset: [0, 0],
+              },
+            }],
+          } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
           { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
           ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
@@ -471,7 +515,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
           { back: button("back", d, 254, footerY, 80, "|enabled|") },
           { confirmation: gate("|confirm|", d + 4, {
-            type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 12,
+            type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
             controls: [
               { confirmation_shield: overlayShield(skin) },
               { dialog: {
@@ -487,7 +531,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           }) },
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
             [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
-              type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 12,
+              type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
               controls: [
                 { choice_shield: overlayShield(skin) },
                 { dialog: {

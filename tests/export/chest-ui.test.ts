@@ -103,7 +103,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   detailPress.collection_index = route.detailStart! + 1;
   expect(body.controls.find((group: Record<string, unknown>) => group.close).close.controls
     .find((group: Record<string, unknown>) => group.close_icon).close_icon.texture).toBe("textures/tzgq/start_close");
-  expect(body.controls.find((group: Record<string, unknown>) => group.description).description.offset[1])
+  expect(body.controls.find((group: Record<string, unknown>) => group.description_scroll).description_scroll.offset[1])
     .toBeGreaterThan(body.controls.find((group: Record<string, unknown>) => group.goals).goals.offset[1]);
   const first = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.action_0).action_0.controls[0].chapter_row;
