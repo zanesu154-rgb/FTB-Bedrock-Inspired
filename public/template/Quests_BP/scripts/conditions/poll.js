@@ -1,6 +1,6 @@
 import { system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
-import { completeCondition } from "./index.js";
+import { completeCondition, countInventory } from "./index.js";
 import { conditionState, createProgressSnapshot, rollRepeatable, scopeFor, unlocked } from "../progress/store.js";
 
 export const POLL_INTERVAL_TICKS = 20;
@@ -82,10 +82,20 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
 
     let location;
     let dimensionId;
+    let inventoryCounts;
     const tagState = { tags: undefined, tagCache: new Map() };
     const scoreCache = new Map();
     const getLocation = () => (location ??= player.location);
     const getDimensionId = () => (dimensionId ??= player.dimension?.id);
+    const getInventoryCounts = () => {
+      if (inventoryCounts) return inventoryCounts;
+      try {
+        inventoryCounts = countInventory(player);
+      } catch {
+        inventoryCounts = new Map();
+      }
+      return inventoryCounts;
+    };
 
     let cursor = 0;
     let hitBudget = false;
@@ -154,6 +164,8 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
           } else if (condition.type === "scoreboard") {
             const score = readPlayerScore(player, condition.objective, scoreCache);
             matched = typeof score === "number" && Number.isFinite(score) && score >= condition.min;
+          } else if (condition.type === "collect" && !condition.consume) {
+            matched = (getInventoryCounts().get(condition.itemId) ?? 0) >= condition.count;
           }
           if (matched) completeCondition(player, campaign, scope, quest, condition, snap);
         }

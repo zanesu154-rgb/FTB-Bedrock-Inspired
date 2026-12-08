@@ -29,6 +29,17 @@ export const CONFIG_KILL_SNIPPET = "condition.entityId";
 export const CONFIG_ORDER_SNIPPET = "left.order - right.order";
 
 export const STARTER_BOOK_SETTING = "grantStarterBook";
+export const COMPLETION_TOAST_SETTING = "completionToastEnabled";
+export const TOAST_STYLE_SETTING = "toastStyle";
+export type ToastStyle = "auto" | "btb" | "wupo" | "ba";
+export const TOAST_MAX_VISIBLE_SETTING = "toastMaxVisible";
+export const TOAST_MAX_VISIBLE_MIN = 1;
+export const TOAST_MAX_VISIBLE_MAX = 5;
+export const TOAST_MAX_VISIBLE_DEFAULT = 5;
+export function clampToastMaxVisible(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return TOAST_MAX_VISIBLE_DEFAULT;
+  return Math.min(TOAST_MAX_VISIBLE_MAX, Math.max(TOAST_MAX_VISIBLE_MIN, Math.round(value)));
+}
 export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
 
 export const OVERLAY_MARKER = "|overlay|";

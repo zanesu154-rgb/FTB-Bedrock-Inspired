@@ -3,21 +3,24 @@ import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
-import { isReleasePng, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
+import { isReleasePng, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
 import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, resolveStateIcon } from "../skin/frames";
+import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
+import { spawnEggTextures } from "../schema/conditionArt";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
 import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
-import { ACTIVE, CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
+import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_MAX_VISIBLE_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
+import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -52,6 +55,10 @@ export type PackInput = {
   uploads?: Map<string, Uint8Array>;
   confirmOverLimit?: boolean;
   grantStarterBook?: boolean;
+  completionToastEnabled?: boolean;
+  toastStyle?: ToastStyle;
+  toastMaxVisible?: number;
+  toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
 };
@@ -117,7 +124,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     files.set(path, bytes);
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
-  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\n`);
+  const toastEnabled = input.completionToastEnabled !== false;
+  const toastStyle: ToastStyle = input.toastStyle ?? "auto";
+  const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
@@ -239,7 +249,56 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
     maxDetail: Math.max(0, ...detailSizes), components,
   };
+  const toastIcons: Record<string, string> = {};
+  const toastIds: Record<string, string> = {};
+  let toastSeq = 0;
+  for (const campaign of input.config.campaigns) {
+    for (const quest of campaign.quests) {
+      toastSeq++;
+      const shortId = `q${String(toastSeq).padStart(4, "0")}`;
+      const questKey = `${campaign.id}/${quest.id}`;
+      toastIds[questKey] = shortId;
+
+      const enTitle = detailLang.en_US[quest.titleKey] ?? input.lang.en_US[quest.titleKey] ?? parseLang(enTemplate)[quest.titleKey] ?? quest.titleKey;
+      const zhTitle = detailLang.zh_CN[quest.titleKey] ?? input.lang.zh_CN[quest.titleKey] ?? parseLang(zhTemplate)[quest.titleKey] ?? quest.titleKey;
+      detailLang.en_US[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = enTitle;
+      detailLang.zh_CN[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = zhTitle;
+
+      const iconId = quest.icon;
+      let resolved: string | undefined;
+      if (uploadedIconIds.has(iconId)) {
+        resolved = resolveForeground(iconId, true).texture;
+      } else {
+        const releaseId = nodeReleaseKey(iconId);
+        const candidate = releaseTextures.get(iconId) || (releaseId && releaseTextures.get(releaseId));
+        if (candidate && !candidate.startsWith("textures/tzgq/strips/")) {
+          resolved = candidate;
+        } else if (candidate?.startsWith("textures/tzgq/strips/")) {
+          const egg = `${iconId}_spawn_egg`;
+          resolved = VANILLA_ICONS[egg] ?? spawnEggTextures[egg] ?? TOAST_DEFAULT_ICON;
+        } else {
+          resolved = resolveForeground(iconId, uploads.has(iconId)).texture || TOAST_DEFAULT_ICON;
+        }
+      }
+      let iconPath = resolved || TOAST_DEFAULT_ICON;
+      if (iconPath.length > BTB_SLOT_ICON_LEN) {
+        const existingPng = files.get(`Quests_RP/${iconPath}.png`) ?? input.template.get(`Quests_RP/${iconPath}.png`);
+        if (existingPng) {
+          const shortTex = `textures/tzgq/toast/${shortId}`;
+          put(`Quests_RP/${shortTex}.png`, existingPng);
+          iconPath = shortTex;
+        } else {
+          iconPath = TOAST_DEFAULT_ICON;
+        }
+      }
+      toastIcons[questKey] = iconPath;
+    }
+  }
+  putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
+  if (toastEnabled) {
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);
+  }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
@@ -349,6 +408,7 @@ function versioned(identity: ExportIdentity) {
 function bpManifest(identity: ExportIdentity, external: PackReference[]) {
   return {
     format_version: 2,
+    metadata: { product_type: "addon" },
     header: { ...versioned(identity), uuid: identity.bpHeader },
     modules: [
       { type: "data", uuid: identity.bpData, version: identity.version },
@@ -366,6 +426,7 @@ function bpManifest(identity: ExportIdentity, external: PackReference[]) {
 function rpManifest(identity: ExportIdentity) {
   return {
     format_version: 2,
+    metadata: { product_type: "addon" },
     capabilities: ["pbr"],
     header: { ...versioned(identity), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],

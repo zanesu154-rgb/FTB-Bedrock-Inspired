@@ -222,152 +222,67 @@ export type IconSequence = {
 
 ---
 
-## §3 任务完成通知（HUD Toast，参照 WUPO 实现）
+## §3 任务完成通知（HUD Toast 适配器）
 
 ### 3.1 目标
-当玩家的一个任务从「未完成」首次变为「已完成」（包含可重复任务冷却后再次完成）时，在屏幕右上角弹出一个类似 Minecraft 原版「解锁配方」提示的 HUD 通知框，显示任务图标、「任务完成」字样与任务标题，并可播放一声音效。多个任务同时完成时按玩家排队依次弹出，避免叠压刷屏。
+当玩家的一个任务从「未完成」首次变为「已完成」（包含可重复任务冷却后再次完成）时，在屏幕右上角弹出任务完成通知，显示任务图标、「任务完成」字样与本地化任务标题，并播放提示音。
 
-### 3.2 WUPO 现有 Toast 机制分析与 BTB 复用/改动说明
+由于基岩版 JSON UI 存在两条实机确认的冲突规律——**同一控件上只有一条 `#visible` 规则生效**，且**整段重写同一原版控件时后加载者赢**——BTB 采用**弹窗适配器**模式：运行时优先检测并复用世界内已安装的外部弹窗系统（WUPO > BedrockAdvancements），仅在没有外部弹窗时使用 BTB 自带的 `CUSTOMHUD:` 标题通道弹窗。
 
-经阅读 `WUPOV1.8.81.mcaddon` 的 `MS_BP/scripts/core/toast.js`、`MS_BP/scripts/systems/quest/questNotifier.js`、`MS_RP/ui/hud_screen.json`（第 55～102 行、第 4287～4464 行）与 `MS_RP/ui/chat_screen.json`（共 11 行），WUPO 的完整实现如下：
+### 3.2 适配器架构与检测优先级
 
-1. **脚本触发（`MS_BP/scripts/core/toast.js`）**：
-   - 通过聊天消息通道 `player.sendMessage({ rawtext: [...] })` 发送，**不占用** `/title`、`subtitle` 或 `actionbar`。
-   - 消息格式为固定前缀 + 两个 `$` 右填充定长字段 + 正文：`toast.`（6 字符）+ `iconField`（150 字符，不足补 `$`）+ `bgField`（50 字符，不足补 `$`）+ `text`。
-   - 按 `player.id` + `key` 做 `1500ms` 冷却防抖。
-2. **HUD 监测与渲染（`MS_RP/ui/hud_screen.json`）**：
-   - 在 `root_panel` 的 `modifications`（`insert_front`）挂载 `test_factory`（`stack_panel`），利用 `factory: { name: "chat_item_factory", control_ids: { chat_item: "test_panel@hud.test_panel" } }` 监听每条聊天消息。
-   - 控件 `test` 绑定 `#text`：通过 `(('%.6s' * #text) = 'toast.')` 控制 `#visible`；用 `(#text - 'toast.')` 得余串；用 `('%.150s' * #text_remainder)` 与 `(#adv_icon_field - '$')` 提取图标路径；同理提取 50 字符背景路径与剩余正文。
-   - **动画**：`offset` 滑入（`[200, 4] → [-4, 4]`，`1s`，`out_sine`）→ 停留（`wait`，`4s`）→ 滑出（`[-4, 4] → [200, 4]`，`1s`，`in_sine`，`destroy_at_end: "chat_grid_item"`），全程 `6s`。
-   - **HUD 聊天栏隐藏**：在 `chat_grid_item` 内部给 `chat_text` 与 `chat_background` 绑定 `#visible`: `(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r'))`，屏蔽 `toast.` 开头的原始编码消息。
-3. **聊天历史界面隐藏（`MS_RP/ui/chat_screen.json`）**：
-   - WUPO 同样处理了按 `T` 打开的聊天历史界面，直接给 `messages_text/text` 写入 `bindings`：
-     ```json
-     {
-       "messages_text/text": {
-         "bindings": [{
-           "binding_type": "view",
-           "source_property_name": "(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r'))",
-           "target_property_name": "#visible"
-         }]
-       }
-     }
-     ```
-   - 原版 `chat_screen.json` 中 `messages_text` 为 `size: ["100%", "100%c"]`，隐藏 `messages_text/text` 后该条历史在聊天界面中不再显示。
-
-#### BTB 照搬与改动对照
-
-| 方面 | WUPO 做法 | BTB 做法 | 改动原因 |
-| --- | --- | --- | --- |
-| 通信通道 | `player.sendMessage` + `chat_item_factory` | **照搬** | 不占用 `/title` / `subtitle` / `actionbar`，天然与原版 `/title` 及 WUPO 的 `MSHUD:` / `MSCOLD:` 零冲突 |
-| 定长字段解析 | `('%.Ns' * ...)` + `$` 填充 | **照搬并精简**：前缀 `tzgq.t.`（7 字符）+ 图标段 `150` 字符（`$` 填充）+ 标题正文；**去掉 50 字符 `bgField`**；正文用 `(#text_remainder - #tzgq_icon_field)` 提取 | BTB 固定用原版配方提示底图，无需动态传背景；正文不全局减 `'$'`，避免任务标题里含 `$` 时被误删 |
-| 前缀与控件名 | `toast.` / `test_factory` / `test_panel` / `test` / `test_anim*` | **`tzgq.t.` / `tzgq_toast_factory` / `tzgq_toast_panel` / `tzgq_toast_box` / `tzgq_toast_in` / `tzgq_toast_wait` / `tzgq_toast_out`** | 与 WUPO 同时安装时完全隔离，互不抢占控件名或误触发 |
-| 底图与布局 | 自定义 160×32 长条 `textures/ui/questbook/toast_*` | **改用原版配方解锁提示底图 `textures/ui/greyBorder`（九宫格 `nineslice_size: 4, base_size: [16, 16]`）**，左图标 + 右两行字 | 贴合原版进度/配方提示观感，无需额外维护多张底图 |
-| 多语言标题 | 服务端直接拼中文字符串 | 脚本用 `rawtext` `{ translate: quest.titleKey }` 发送标题，第一行由 UI 固定本地化 `tzgq.ui.toast_complete` | 联机不同语言客户端各自看到本语言文本 |
-| 触发与排队 | 40 tick 轮询状态差异，无跨任务排队（多条同时弹出） | **事件驱动**（任务 `complete` 从 `false → true` 时入队）+ **按玩家 FIFO 队列（每 60 tick / 约 3 秒发一条）** | BTB 已有准确的完成状态跃迁点，避免轮询开销；排队避免批量完成时右侧刷屏 |
-| HUD 聊天栏 & 聊天历史隐藏 | 直接覆写 `hud_screen.json` 的 `chat_grid_item` 与 `chat_screen.json` 的 `messages_text/text` | **同时覆盖 HUD 聊天栏与按 `T` 聊天历史界面（`Quests_RP/ui/chat_screen.json`）**，并采用 `modifications` / 父子分层避免覆盖 WUPO（详见 §3.7） | 既保证两处均不漏出 `tzgq.t.` 原始消息，又避免覆盖 WUPO 对 `toast.` 的隐藏规则 |
+1. **统一入口（`Quests_BP/scripts/ui/toast.js`）**：
+   - `notify(player, { icon, titleKey })` 对外提供统一发送接口；`enqueueQuestToast(player, campaign, quest)` 保留按 `(player.id, "${campaign.id}/${quest.id}")` 的 `1500ms` 冷却防抖，随后调用 `notify`。
+2. **启动检测与缓存**：
+   - 脚本启动时调用 `initToastAdapter()`，通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes.getAll` 探测各包特有标识并缓存结果，不在每次弹窗时重复检测：
+     - **WUPO（`wupo`）**：检测 `ms:book_of_knowledge` / `ms:gongfa_scroll` / `ms:elixir_chenlusui`。
+     - **BedrockAdvancements（`ba`）**：检测 `ba:advancement_book` / `ba:book_of_advancements` / `ba:advancements_book` / `ba:book` 或 `ba:` 命名空间标识。
+     - **BTB 自带（`btb`）**：兜底。
+   - 选中外部适配器发送失败时，自动退回 BTB 自带弹窗。
+3. **三套适配器协议**：
+   - **WUPO 适配器**：按 WUPO `MS_BP/scripts/core/toast.js` 协议发送 `player.sendMessage({ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { translate: titleKey }] })`（默认底图 `textures/ui/questbook/toast_task`）。叠放、上移、聊天隐藏全部由 WUPO 自身处理。
+   - **BedrockAdvancements 适配器**：按标题协议发送 `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20) + 标题键(200) + 图标(200)`，按玩家排队依次发送 `[i]` → `[o]` → `[h]`；类别固定为 `tzgq_quest`，BTB 语言包提供 `ba.toast.tzgq_quest = 任务完成 / Quest Complete`。只按协议对接，不复制第三方代码或资源。
+   - **BTB 自带适配器**：使用标题通道 + `CUSTOMHUD:` 共享约定（前缀 `CUSTOMHUD:tzgq_toast:`）。一条展示标题为 `"CUSTOMHUD:tzgq_toast:[s]"` 加最多 5 个槽位，每槽 71 字符：标记字母 `A`～`E` + 状态字母 `i`/`h`/`o`/`u` + 编号 `q0001` + 图标路径（64，`$` 补齐）。语言键为 `tzgq.toast.q0001`。同时显示数可配置 1～5（默认 5），超出进入每玩家队列。空槽不显示。`i` 滑入、`h` 停留、`o` 滑出、`u` 上移。锁存使用全局 `binding_name_override` + `visibility_changed`，避免其他包的 `/title` 冲掉当前弹窗。
 
 ### 3.3 数据和编辑器入口
-- **书本级配置（`QuestConfig` / 导出设置）**：
-  - `completionToast?: { enabled?: boolean; sound?: string | false }`
-  - 默认：`enabled: true`，`sound: "random.toast"`（若实机无此音效则降级为 `"random.orb"` 或 `"ui.toast.challenge_complete"`，原型阶段实测确认）。
-- **章节级覆盖（`Chapter`）**：
-  - `completionToast?: boolean`（缺省继承书本设置；设为 `false` 可关闭整章的完成弹窗）。
-- **编辑器界面**：
-  - 书本设置（导出/全局属性）新增开关「任务完成右上角通知（HUD Toast）」（默认开）及「通知音效」开关（默认开）。
-  - 章节属性区新增下拉「完成通知」：`跟随书本（默认）/ 开启 / 关闭`。
+- **导出设置**：
+  - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「完成通知样式」：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements），写入 `Quests_BP/scripts/generated/settings.js`。
+- **后续扩展**：书本级/章节级开关与组队通知仍按需在正式版接入。
 
-### 3.4 导出产物与原版底图参数
-- **底图（经 `Mojang/bedrock-samples` 核实，不猜路径）**：
-  - 文件来源：`resource_pack/ui/toast_screen.json`（`recipe_unlocked_popup`）与 `resource_pack/textures/ui/greyBorder.json`。
-  - 真实贴图路径：`textures/ui/greyBorder`（原版内置，无需复制到 BTB 资源包）。
-  - 九宫格参数：`nineslice_size: 4`，`base_size: [16, 16]`。
-- **语言键**：
-  - `tzgq.ui.toast_complete`：`zh_CN` = `任务完成`，`en_US` = `Quest Complete`。
-- **导出配置**：
-  - `Quests_BP/scripts/generated/quests_config.js` 为每个任务额外携带其静态图标贴图路径（`toastIcon`，多变种实体取首帧或已打包路径）与 `toastEnabled` 解析结果。
-- **资源包新增**：
-  - `Quests_RP/ui/hud_screen.json`（挂载 `tzgq_toast_factory` 并隐藏 HUD 聊天栏里的 `tzgq.t.` 消息）。
-  - `Quests_RP/ui/chat_screen.json`（隐藏按 `T` 打开的聊天历史界面里的 `tzgq.t.` 消息）。
+### 3.4 导出产物与语言键
+- **底图**：原版内置 `textures/ui/greyBorder`（`nineslice_size: 4`），无需复制到 BTB 资源包。
+- **语言键**（`zh_CN.lang` & `en_US.lang`）：
+  - `tzgq.ui.toast_complete`：`任务完成` / `Quest Complete`
+  - `ba.toast.tzgq_quest`：`任务完成` / `Quest Complete`
+- **资源包**：
+  - 仅导出 `Quests_RP/ui/hud_screen.json`（**不导出 `chat_screen.json`**，不触碰 `chat_grid_item`）。
+- **行为包**：
+  - `Quests_BP/scripts/generated/toastIcons.js`、`Quests_BP/scripts/generated/settings.js`、`Quests_BP/scripts/ui/toast.js`。
 
-### 3.5 JSON UI 结构与层级
-严格遵守 `v1-baseline.md` 硬规则：只用 `modifications`，不使用 `" or "`，标签/前缀判定采用定长截取或减法比较。
+### 3.5 JSON UI 结构与层级（BTB 自带）
+严格遵守 `v1-baseline.md` 硬规则：只用 `modifications`（`insert_front` / `insert_back`），不整段重写任何原版控件，不使用 `" or "`。
 
-1. **挂载点（`hud_screen.json` `root_panel` `modifications`）**：
-   - `array_name: "controls"`，`operation: "insert_front"`，插入 `{ "tzgq_toast_factory@hud.tzgq_toast_factory": {} }`。
-2. **工厂与通知框（参照原版 `recipe_unlocked_popup` 布局）**：
-   - `tzgq_toast_factory`：`stack_panel`，`size: ["100%", "100%"]`，`factory: { name: "chat_item_factory", control_ids: { chat_item: "tzgq_toast_panel@hud.tzgq_toast_panel" } }`。
-   - `tzgq_toast_panel`：`panel`，`anchor_from: "top_right"`，`anchor_to: "top_right"`，`size: ["100%", "100%cm + 2px"]`。
-   - `tzgq_toast_box`：`image`，`texture: "textures/ui/greyBorder"`（原版九宫格 `4px`），`size: [160, 32]`（或 `["100%c", 32]`，原型实测二选一），`anchor_from: "top_right"`，`anchor_to: "top_right"`，`offset: "@hud.tzgq_toast_in"`，`layer: 120`（高于原版 HUD 常规层 `31`，低于模态弹窗/聊天全屏层，不与 WUPO 的 `998` 争抢）。
-   - **绑定解析**：
-     - `#text`（来自 `chat_item_factory`）
-     - `#visible`: `(('%.7s' * #text) = 'tzgq.t.')`
-     - `#tzgq_rem`: `(#text - 'tzgq.t.')`
-     - `#tzgq_icon_field`: `('%.150s' * #tzgq_rem)`
-     - `#tzgq_icon`: `(#tzgq_icon_field - '$')`
-     - `#tzgq_title`: `(#tzgq_rem - #tzgq_icon_field)`
-   - **内部布局（参照 `toast_screen.json` 的 `recipe_unlocked_popup`）**：
-     - 横向 `stack_panel`：左留白 `9px` → 左侧 `18×18` 图标（上留白 `7px`，`texture: "#texture"` 绑定 `#tzgq_icon`，`keep_ratio: true`）→ 间隔 `6px` → 右侧纵向 `stack_panel`（上留白 `5px`）：
-       - 第一行 `label`：`text: "tzgq.ui.toast_complete"`，`localize: true`，颜色淡黄 `[1.0, 0.9, 0.3]`，`font_scale_factor: 0.85`。
-       - 第二行 `label`：`text: "#text"`（绑定 `#tzgq_title`），`localize: false`，白色 `[1.0, 1.0, 1.0]`，`max_size: [118, 12]`，`font_scale_factor: 0.9`。
-   - **动画链**：
-     - `tzgq_toast_in`：`offset` `[180, 4] → [-4, 4]`，`0.6s`，`out_sine`，`next: "@hud.tzgq_toast_wait"`。
-     - `tzgq_toast_wait`：`wait`，`3.5s`，`next: "@hud.tzgq_toast_out"`。
-     - `tzgq_toast_out`：`offset` `[-4, 4] → [180, 4]`，`0.6s`，`in_sine`，`destroy_at_end: "tzgq_toast_panel"`（待原型实测确认销毁目标用 `tzgq_toast_panel` 还是 `chat_grid_item`）。
-3. **隐藏 HUD 聊天栏中的原始 `tzgq.t.` 消息（`hud_screen.json`）**：
-   - 通过 `hud_screen.json` 中对 `chat_label` / `chat_grid_item` 的 `modifications` 注入隐藏条件：`(not (('%.7s' * #text) = 'tzgq.t.'))`（或沿用 WUPO 经实机验证的 `(('§␛' + #text + '§r') - ('§␛' + 'tzgq.t.') = ('§␛' + #text + '§r'))`）。
-4. **隐藏聊天历史界面中的原始 `tzgq.t.` 消息（`chat_screen.json`）**：
-   - 核实自 `Mojang/bedrock-samples` 的 `resource_pack/ui/chat_screen.json`：历史消息列表由 `messages_stack_panel`（`factory.name: "messages_factory"`，`max_children_size: 100`）生成 `messages_text`（`size: ["100%", "100%c"]`，含子控件 `text` 绑定 `#text`）。
-   - 为避免与 WUPO 直接改写 `messages_text/text` 的 `bindings` 冲突，BTB 优先在**父级 `messages_text`** 上通过 `modifications` 注入 `#visible` 过滤条件（结合原版 `#chat_visible` 与 `(not (('%.7s' * #text) = 'tzgq.t.'))`）：
-     - 若原版 `messages_text` 作用域可直接读到 `#text`（原型 PR 3a 实机验证），父级隐藏 `tzgq.t.`、子级 `messages_text/text` 留给 WUPO 隐藏 `toast.`，父子两层天然形成**逻辑与**，无论加载顺序谁先谁后，两者的原始消息在聊天历史界面中均被隐藏。
-     - 若 `messages_text` 作用域读不到 `#text`，则退回在 `messages_text/text` 上通过 `modifications`（`insert_back` 到 `bindings`）追加隐藏条件并在原型中实测与 WUPO 的兼容性。
+1. **原版标题隐藏（6 个控件 `modifications` `insert_back`）**：
+   - 在 `hud_title_text/title_frame`、`hud_title_text/title_frame/title`、`hud_title_text/title_frame/title_background`、`hud_title_text/subtitle_frame`、`hud_title_text/subtitle_frame/subtitle`、`hud_title_text/subtitle_frame/subtitle_background` 上追加 `{ binding_name: "#hud_title_text_string", binding_type: "global" }` 与 `#visible = (not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))`，与 `CUSTOMHUD:` 共享约定逐字一致。
+2. **锁存与最多 5 个槽位（`root_panel` `modifications` `insert_front` 挂载 `tzgq_toast_root`）**：
+   - `tzgq_toast_latch`（0×0，`property_bag: { "#tzgq_toast_title": "" }`）：`#visible` 仅在标题以 `CUSTOMHUD:tzgq_toast:` 开头且不等于已锁存 `#tzgq_toast_title` 时短暂为真，触发全局 `binding_name_override` + `binding_condition: "visibility_changed"` 将新标题复制到 `#tzgq_toast_title`；其他包的 `/title` 不会改变已锁存内容。
+   - `tzgq_toast_stack` 按导出的同时显示数（1～5，默认 5）生成 `tzgq_toast_slot_0`…，`size: [160, 32]`，`layer: 120`，纵向间距 34。每个槽位自行解析 71 字符（标记字母 + 状态字母 + `q0001` + 64 字符图标），标题行用 `('tzgq.toast.' + #tzgq_id)` 且 `localize: true`。显示条件为 `(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))`，空槽不出现。状态字母选择 0.5 秒动画：`i` 从右侧滑入、`o` 滑出、`u` 从下一格上移、`h` 原位停留。全部结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]`。
 
-### 3.6 运行时脚本
-- **触发时机**：
-  - 仅在进度写入把任务 `complete` 状态从 `false` 变为 `true` 时触发（在 `conditions/index.js` 完成判定处调用 `enqueueQuestToast(player, quest)`），**领奖时不触发**。
-  - **组队模式（已确认）**：当队伍任务从未完成变为已完成时，默认通知**当前在线的所有同队成员**，每位队员各自进入自己的 3 秒 FIFO 队列。
-  - **隐藏 / 保密任务**：按任务**完成后的可见性**决定是否弹窗——完成后可见（例如保密任务完成后已揭晓、普通隐藏依赖任务解锁并完成）则正常显示真实图标与标题；若该任务即便完成后仍处于不可见状态，则不弹窗。
-- **每玩家队列（`scripts/ui/toast.js`）**：
-  - `Map<playerId, ToastEntry[]>`：入队时按 `(campaignId, questId)` 去重（防止同 tick 重复触发）。
-  - 定时器每 `60 tick`（约 `3 秒`）从每个在线玩家的队列头部弹出一条发送：
-    ```js
-    player.sendMessage({
-      rawtext: [
-        { text: `tzgq.t.${pad(iconPath, 150)}` },
-        { translate: quest.titleKey },
-      ],
-    });
-    ```
-  - 若开启音效，同步调用 `player.playSound(soundId)`。
-  - 玩家离服时清空其队列，防止内存泄漏。
+### 3.6 收集类目标即时检测
+- `main.js` 订阅 `world.afterEvents.playerInventoryItemChange`（`@minecraft/server` 2.4.0），同 tick 内多次变化合并到下一 tick 执行一次 `inspectCollect`（只查非消耗 `collect` 条件）。
+- `conditions/poll.js` 纳入非消耗 `collect` 条件作为 20 tick 轮询兜底，沿用现有每 tick 预算。
 
-### 3.7 兼容与降级（重点：与 WUPO 共存及聊天历史限制）
-- **与 `/title`、`subtitle`、`actionbar` 兼容**：完全不触碰标题/副标题/动作栏通道，普通 `/title` 与 WUPO 的 `MSHUD:` / `MSCOLD:` 状态条不受任何影响。
-- **与 WUPO 同时安装的风险与测试方法**：
-  - **工厂隔离**：WUPO 使用 `test_factory` + `toast.`，BTB 使用 `tzgq_toast_factory` + `tzgq.t.`，两者各自只响应自己的前缀，不会互相误弹。
-  - **HUD 聊天栏隐藏风险（关键待实测项）**：WUPO 在 `MS_RP/ui/hud_screen.json` 中直接重定义了 `chat_grid_item` 的 `controls`（只过滤 `toast.`）。BTB 优先在 `chat_grid_item` / `chat_label` 通过 `modifications` 增量追加 `#visible` 条件（或与 `chat_text_panel` 父子分层），不重写 `chat_grid_item.controls`。
-  - **聊天历史界面隐藏风险（关键待实测项）**：WUPO 在 `MS_RP/ui/chat_screen.json` 中直接改写了 `messages_text/text` 的 `bindings`。BTB 优先在父控件 `messages_text` 上过滤 `tzgq.t.`（父子分层逻辑与），避免覆盖 WUPO。
-  - **双向共存实测**：原型 PR 3a 必须同时测试 **BTB 在 WUPO 之上** 与 **WUPO 在 BTB 之上** 两种加载顺序，分别触发双方 toast，检查：(a) 两者右上角弹窗均正常显示；(b) HUD 聊天栏中既不漏出 `toast.` 也不漏出 `tzgq.t.`；(c) 按 `T` 打开聊天历史界面翻看，既看不到 `toast.` 也看不到 `tzgq.t.`；(d) 普通聊天消息正常显示。
-- **聊天历史界面的已知限制**：
-  1. **100 条历史槽位配额**：原版 `messages_stack_panel` 的 `max_children_size` 为 `100`，隐藏的 `tzgq.t.` 聊天消息仍计入该 100 条缓冲中（正常游玩完成任务影响极小，仅在短时间高频触发数十条通知时会提前顶掉最早的历史聊天）。
-  2. **空行/焦点包裹边距**：`messages_text` 外层被 `message_tts_wrapper` 包裹，虽然 `size: ["100%", "100%c"]` 在子控件隐藏时会折叠为 0 高，但仍需在原型 PR 3a 实机确认是否会留下极细的 1～2px 空白或影响键盘/手柄在历史列表里的上下焦点移动；若完全隐藏存在视觉空隙，将在规格中补充记录。
-  3. **服务端日志 / 外部聊天转发插件**：`player.sendMessage` 仅发往目标玩家客户端，不会进入服务器公共广播，但仍会作为客户端收到的聊天事件存在。
-- **缺图标降级**：`toastIcon` 缺失时回退为 `textures/items/book_enchanted`（或原版书图标），保证定长字段仍有效。
-
-### 3.8 测试与实机验收项
+### 3.7 测试与实机验收项
 - **单元测试**：
-  - 断言 `hud_screen.json` 与 `chat_screen.json` 仅使用 `modifications`（不覆盖原版根节点整体），不含 `" or "`，所有新增控件/动画均带 `tzgq_` 前缀。
-  - 断言 `tzgq_toast_box` 使用 `textures/ui/greyBorder`，前缀长度为 `7`（`tzgq.t.`）且与 `'%.7s'` 一致。
-  - 断言 `chat_screen.json` 包含对 `tzgq.t.` 的 `#visible` 过滤绑定。
-  - 运行时单测：模拟 3 个任务同 tick 完成，验证队列按 `60 tick` 间隔依次调用 `sendMessage`，消息结构符合 `tzgq.t.` + `150` 字符定长图标段 + `{ translate }`；验证组队模式下通知所有在线同队成员并各自入队；验证章节级/书本级关闭时不发送；验证领奖时不重复触发；验证隐藏任务完成后若仍不可见则不发送。
-- **实机验收清单（先由独立原型 PR 验证）**：
-  - [ ] 任务从未完成变为完成时，右上角弹出原版配方提示风格（`greyBorder` 底图）弹窗，左侧显示任务图标，右侧两行显示「任务完成」与翻译后的任务标题，伴随音效；领奖时不再次弹出。
-  - [ ] HUD 聊天栏不显示 `tzgq.t.xxx$$$...` 原始文本，普通玩家聊天与 `/title` 显示完全正常。
-  - [ ] 按 `T` 打开聊天界面翻看历史记录，看不到 `tzgq.t.` 原始消息（也无明显多余空行）。
-  - [ ] 一次同时完成 3 个任务时，每隔约 3 秒依次弹出，不重叠刷屏。
-  - [ ] 组队模式下完成任务，所有在线的同队成员均各自收到通知。
-  - [ ] 与 `WUPOV1.8.81.mcaddon` 同时加载（测试两种资源包先后顺序）：双方 toast 均正常弹出、互不干扰，HUD 聊天栏和按 `T` 聊天历史界面均不漏出 `toast.` 或 `tzgq.t.` 原始消息。
-  - [ ] 关闭书本或章节的完成通知开关后，完成任务不再弹窗。
+  - 断言 `hud_screen.json` 仅使用 `modifications`（`root_panel` + `hud_title_text`），不含 `chat_grid_item`、不导出 `chat_screen.json`、不含 `" or "`，且包含 `CUSTOMHUD:` 逐字隐藏表达式与按配置生成的 1～5 槽锁存绑定。
+  - 断言 `zh_CN.lang` / `en_US.lang` 同时包含 `tzgq.ui.toast_complete`、`ba.toast.tzgq_quest` 与任务键 `tzgq.toast.q0001`。
+  - 运行时单测：验证自动检测优先级（WUPO > BA > BTB）、缓存、强制样式覆盖、失败回退 BTB、WUPO 载荷、BA `[i]/[o]/[h]` 队列与节奏、BTB 每槽 71 字符（标记字母 + `i`/`h`/`o`/`u` + `q0001` + 64 字符图标）、最多 5 槽、超出排队、以及 `playerInventoryItemChange` 同 tick 合并与 20 tick 轮询兜底。
+- **实机验收清单**：
+  - [ ] 只装 BTB：自带弹窗即时出现、最多同时 5 个，滑入/滑出/上移正常，超出的依次排队；聊天栏与聊天历史无多余消息；普通 `/title` 正常且不冲掉弹窗。
+  - [ ] BTB + WUPO：自动选用 WUPO 弹窗，与 WUPO 自身弹窗一起叠放上移。
+  - [ ] BTB + BedrockAdvancements：自动选用 BA 弹窗，第一行显示「任务完成」。
+  - [ ] 三包同装：按优先级选用 WUPO 弹窗，且不影响另外两个包自身功能。
+  - [ ] 收集类目标（捡掉落物/合成/熔炉/`/give`/中键拿取）1～2 tick 内即时检测并弹窗。
 
 ---
 

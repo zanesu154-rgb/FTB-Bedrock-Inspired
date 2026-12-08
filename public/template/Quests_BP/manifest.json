@@ -1,5 +1,8 @@
 {
   "format_version": 2,
+  "metadata": {
+    "product_type": "addon"
+  },
   "header": {
     "name": "Graph Quests BP",
     "description": "Configurable quest campaigns for Minecraft Bedrock",

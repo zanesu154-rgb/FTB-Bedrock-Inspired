@@ -2,12 +2,13 @@ import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, Cu
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
-import { creditEvent, creditKill, inspect } from "./conditions/index.js";
+import { creditEvent, creditKill, inspect, inspectCollect } from "./conditions/index.js";
 import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
+import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -15,6 +16,31 @@ const BOOK_VIEW_ENTITY = "tzgq:quest_book_view";
 const chargingUse = new Map();
 const recentStop = new Map();
 const pendingInstantUse = new Map();
+const pendingCollectPlayers = new Map();
+let collectFlushScheduled = false;
+
+export function flushCollectInspect() {
+  collectFlushScheduled = false;
+  if (!pendingCollectPlayers.size) return 0;
+  const batch = [...pendingCollectPlayers.values()];
+  pendingCollectPlayers.clear();
+  let checked = 0;
+  for (const player of batch) {
+    if (!player?.isValid || player.typeId !== "minecraft:player") continue;
+    checked++;
+    forPlayer(player, (campaign, scope) => inspectCollect(player, campaign, scope));
+  }
+  return checked;
+}
+
+export function scheduleCollectInspect(player) {
+  if (!player?.isValid || player.typeId !== "minecraft:player") return;
+  pendingCollectPlayers.set(player.id, player);
+  if (collectFlushScheduled) return;
+  collectFlushScheduled = true;
+  if (typeof system.run === "function") system.run(flushCollectInspect);
+  else flushCollectInspect();
+}
 
 function forPlayer(player, operation) {
   if (!player?.isValid || player.typeId !== "minecraft:player") return;
@@ -162,6 +188,10 @@ world.afterEvents.itemStopUse?.subscribe(({ source }) => {
 });
 const SIGNAL_ID_PATTERN = /^[a-z0-9_]+:[a-z0-9_./]+$/;
 system.afterEvents?.scriptEventReceive?.subscribe(({ id, message, sourceEntity }) => {
+  if (id === "customhud:busy") {
+    if (typeof handleCustomHudBusy === "function") handleCustomHudBusy(message);
+    return;
+  }
   if (id !== "tzgq:signal") return;
   if (!sourceEntity?.isValid || sourceEntity.typeId !== "minecraft:player") return;
   const eventId = typeof message === "string" ? message.trim() : "";
@@ -177,11 +207,16 @@ function broadcastPresence() {
   }
 }
 
+world.afterEvents.playerInventoryItemChange?.subscribe(({ player }) => {
+  scheduleCollectInspect(player);
+});
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
   chargingUse.delete(playerId);
   recentStop.delete(playerId);
   pendingInstantUse.delete(playerId);
+  pendingCollectPlayers.delete(playerId);
   if (typeof clearPollState === "function") clearPollState(playerId);
+  if (typeof clearToastQueue === "function") clearToastQueue(playerId);
 });
 world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true)));
@@ -208,6 +243,9 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
 });
 
-system.run?.(() => broadcastPresence());
+system.run?.(() => {
+  broadcastPresence();
+  if (typeof initToastAdapter === "function") initToastAdapter();
+});
 if (typeof startPolling === "function") startPolling();
 trackQuestBooks();
