@@ -130,11 +130,11 @@ export type IconSequence = {
    - 来源：`src/editor/entityArtVariants.json`（当前包含 `villager_v2` 7 种群系与 `zombie_villager_v2` 7 种群系，后续扩展该表即可自动生效）。
    - 解析：`releaseEntityIcons(art, entityId)` 返回全部可用变种 PNG；当导出设置 `animateMultiVariantIcons` 开启且可用变种数 `≥ 2` 时构造 `IconSequence`。
    - 触发位置：任务节点图标（选了该实体时）、详情页标题图标、击杀/交互目标格、以及后续可能引用该实体的位置。
-2. **同源方块和物品（预留，本批不实现）**：
+2. **同源方块和物品（预留，本批不实现，已确认采用方案 A 两层分离）**：
    - 场景：各种原木（`minecraft:logs`）、木板（`minecraft:planks`）、羊毛（`minecraft:wool`）等同家族方块/物品。
-   - 家族定义方案（**待用户确认**，详见 PR 描述）：
-     - **方案 A（推荐，混合）**：优先按基岩版官方物品标签（如 `tag:minecraft:logs`、`tag:minecraft:planks`、`tag:minecraft:wool`）在构建期展开为成员列表，同时允许编辑器内置一张精选家族表（`src/skin/itemFamilies.json`）覆盖排序与展示代表帧（避免标签成员过多或包含测试方块）。
-     - **方案 B（纯内置家族表）**：完全由编辑器维护 `itemFamilies.json`，不依赖基岩版运行时标签，编辑器与导出 100% 确定性一致。
+   - **两层分离设计**：
+     - **进度判定层（运行时）**：按基岩版物品标签判定（`item.hasTag(tag)` 或对应方块/实体标签 API），天然兼容其他附加包新增的同标签物品。
+     - **图标显示层（编辑器与导出）**：轮播成员列表与展示顺序优先以编辑器内置家族表 `src/skin/itemFamilies.json` 为准（避免标签成员过多或包含非展示方块）；若使用了表中未收录的标签，再按导出时的标签成员快照展开。
    - 预留字段：图标字段或选择器结果支持 `family:<familyId>`（如 `family:logs`），编辑器在物品选择器新增「同源家族」分组标签页供作者选取。
 3. **同源任务要求（预留，本批不实现）**：
    - 场景：单个条件接受多种物品/方块/实体中的任意一种（如「收集任意木头」「击杀任意亡灵」）。
@@ -142,7 +142,7 @@ export type IconSequence = {
      - `collect` / `use_item`：预留可选 `itemIds?: string[]` 或 `itemTag?: string`（与单数 `itemId` 互斥）。
      - `break_block` / `place_block`：预留可选 `blockIds?: string[]` 或 `blockTag?: string`（与 `blockId` 互斥）。
      - `kill` / `interact_entity`：已有 `kill.family`（实体家族），预留可选 `entityIds?: string[]`；当 `kill.family` 配置了常见家族（如 `undead`）时，可通过映射表展开代表实体列表用于目标格轮播。
-   - 进度判定语义（预留）：匹配序列中**任意一种**即累计同一条件的 `count`。
+   - 进度判定语义（预留）：匹配序列中**任意一种**（或命中 `item.hasTag`）即累计同一条件的 `count`。
 
 ### 2.3 数据和编辑器入口
 - **导出设置新增开关**：
@@ -151,8 +151,8 @@ export type IconSequence = {
 - **移除旧提示**：
   - 删除 `src/App.tsx`（及 `src/ui/siteLanguage.ts`）导出弹窗中的「村民和僵尸村民导出时固定使用沙漠图。」提示语；当开关关闭时可仅在开关旁显示简短说明「关闭时固定使用首帧图标」。
 - **编辑器预览同步**：
-  - 现有 `src/editor/entityArtMotion.ts` 的 `useAnimatedEntityIcon` 已使用 `1500ms` 全局共享时钟（支持 `prefers-reduced-motion: reduce` 与页面隐藏暂停）。
-  - 后续扩展为 `useAnimatedIconSequence(frames)`，保持 `1500ms`（与游戏内单帧时长一致），并在导出设置关闭「多变种实体轮播」时预览同步停在第 0 帧。
+  - 将现有 `src/editor/entityArtMotion.ts` 的 `useAnimatedEntityIcon` 共享时钟间隔由 `1500ms` 统一改为 **`1000ms`**（参照 Java 版 JEI / FTB 的 1 秒轮播节奏，保留 `prefers-reduced-motion: reduce` 与页面隐藏暂停）。
+  - 后续扩展为 `useAnimatedIconSequence(frames)`，保持 `1000ms`（与游戏内 `fps: 1` 一致），并在导出设置关闭「多变种实体轮播」时预览同步停在第 0 帧。
 - **帧数上限与警告**：
   - 单个序列最多 **16 帧**（`MAX_SEQUENCE_FRAMES = 16`）。
   - 超出 16 帧时，导出自动截取前 16 帧，并在编辑器校验器中产生一条 `warning`（不阻断导出）：提示「图标序列超过 16 帧，导出时仅保留前 16 帧」。
@@ -174,7 +174,7 @@ export type IconSequence = {
   "initial_uv": [0, 0],
   "frame_count": 7,
   "frame_step": 64,
-  "fps": 0.67,
+  "fps": 1,
   "reversible": false,
   "easing": "linear"
 }
@@ -192,13 +192,11 @@ export type IconSequence = {
 }
 ```
 
-- **帧率与小数 `fps` 降级方案（待实机验证）**：
-  - 目标单帧时长：`1.5 秒`（与编辑器 `entityArtMotion.ts` 的 `1500ms` 一致），对应 `fps = 1 / 1.5 ≈ 0.6667`。
-  - **待实机验证**：基岩版 JSON UI 的 `flip_book.fps` 是否接受小数（`0.67`）还是会截断为整数（`0` 导致不播放，或 `1` 变为 1 秒/帧）。
-  - **降级方案（若小数 `fps` 不可用）**：
-    - 改用整数 `fps: 2`（每帧 0.5s），每个变种在长图中重复 3 帧（`3 × 0.5s = 1.5s`）；为防止超过 `1024px` 宽度上限，将单帧缩放到 `32×32`（`7 × 3 × 32 = 672px ≤ 1024px`），或改用 `fps: 1`（每帧 1.0s，编辑器时钟同步调整为 `1000ms` 保持预览与游戏内一致，推荐在实机验证后择一锁定）。
+- **帧率决定（已确认）**：
+  - 实现前先顺手实机验证基岩版是否支持小数 `fps`（留作技术记录），但**无论小数是否可用，最终均统一采用整数 `fps: 1`（每帧 1 秒）**，参照 Java 版 JEI / FTB 的轮播节奏，不使用重复帧方案。
+  - 编辑器 `entityArtMotion.ts` 同步改为 `1000ms`，保证预览与游戏内节奏完全一致。
 - **同步说明**：
-  - 所有轮播共用同一帧时长（`1.5s`，或实机确认后的统一值），并按 `(frameCount, frameSize)` 复用同一个顶层 `tzgq_flip_*` 动画定义。
+  - 所有轮播共用同一帧时长（`1 秒`，`fps: 1`），并按 `(frameCount, frameSize)` 复用同一个顶层 `tzgq_flip_*` 动画定义。
   - 在同一屏幕同时创建的控件（如同一图页的所有节点、同一详情页内的图标）会几乎同步启动。若控件因条件绑定（`#visible`）在不同时间点显示，基岩版客户端可能各自从第 0 帧起算，无法保证绝对相位一致；规格接受「同帧时长、同屏同时创建同步，延迟显隐控件允许独立相位」，不引入脚本轮询强行同步（避免额外槽位与带宽开销）。
 - **层级**：轮播图标与静态图标占用完全相同的 `layer`（任务节点 `icon` 为 `layer: 5`；详情页目标/奖励/标题图标维持原层级不变）。
 
@@ -217,7 +215,7 @@ export type IconSequence = {
   - 导出开关关闭时，不生成 `strips/` 且导出快照与单图基线一致。
   - 任务节点、详情标题、目标格、奖励格、自选选项格均接入同一 `resolveIconControl` 入口。
 - **实机验收清单**：
-  - [ ] 验证 `flip_book` 小数 `fps: 0.67` 是否按约 1.5 秒切换；若无效则按降级方案切换并复测。
+  - [ ] 顺手验证基岩版是否支持小数 `fps` 并记录结论；最终包统一按 `fps: 1`（每帧 1 秒）运行，与编辑器预览 `1000ms` 一致。
   - [ ] 含村民/僵尸村民的任务节点、详情页目标格、奖励格、自选选项格均正常循环展示 7 种群系，无裁切错位或花屏。
   - [ ] 同一图页多个村民节点切换节奏基本同步。
   - [ ] 关闭「多变种实体轮播」后导出，村民与僵尸村民恢复固定单图。
@@ -231,17 +229,31 @@ export type IconSequence = {
 
 ### 3.2 WUPO 现有 Toast 机制分析与 BTB 复用/改动说明
 
-经阅读 `WUPOV1.8.81.mcaddon` 的 `MS_BP/scripts/core/toast.js`、`MS_BP/scripts/systems/quest/questNotifier.js` 与 `MS_RP/ui/hud_screen.json`（第 55～102 行、第 4287～4464 行），WUPO 的完整实现如下：
+经阅读 `WUPOV1.8.81.mcaddon` 的 `MS_BP/scripts/core/toast.js`、`MS_BP/scripts/systems/quest/questNotifier.js`、`MS_RP/ui/hud_screen.json`（第 55～102 行、第 4287～4464 行）与 `MS_RP/ui/chat_screen.json`（共 11 行），WUPO 的完整实现如下：
 
 1. **脚本触发（`MS_BP/scripts/core/toast.js`）**：
    - 通过聊天消息通道 `player.sendMessage({ rawtext: [...] })` 发送，**不占用** `/title`、`subtitle` 或 `actionbar`。
    - 消息格式为固定前缀 + 两个 `$` 右填充定长字段 + 正文：`toast.`（6 字符）+ `iconField`（150 字符，不足补 `$`）+ `bgField`（50 字符，不足补 `$`）+ `text`。
    - 按 `player.id` + `key` 做 `1500ms` 冷却防抖。
-2. **资源包监测与渲染（`MS_RP/ui/hud_screen.json`）**：
+2. **HUD 监测与渲染（`MS_RP/ui/hud_screen.json`）**：
    - 在 `root_panel` 的 `modifications`（`insert_front`）挂载 `test_factory`（`stack_panel`），利用 `factory: { name: "chat_item_factory", control_ids: { chat_item: "test_panel@hud.test_panel" } }` 监听每条聊天消息。
    - 控件 `test` 绑定 `#text`：通过 `(('%.6s' * #text) = 'toast.')` 控制 `#visible`；用 `(#text - 'toast.')` 得余串；用 `('%.150s' * #text_remainder)` 与 `(#adv_icon_field - '$')` 提取图标路径；同理提取 50 字符背景路径与剩余正文。
    - **动画**：`offset` 滑入（`[200, 4] → [-4, 4]`，`1s`，`out_sine`）→ 停留（`wait`，`4s`）→ 滑出（`[-4, 4] → [200, 4]`，`1s`，`in_sine`，`destroy_at_end: "chat_grid_item"`），全程 `6s`。
-   - **聊天栏隐藏**：在 `chat_grid_item` 内部给 `chat_text` 与 `chat_background` 绑定 `#visible`: `(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r'))`，屏蔽 `toast.` 开头的原始编码消息。
+   - **HUD 聊天栏隐藏**：在 `chat_grid_item` 内部给 `chat_text` 与 `chat_background` 绑定 `#visible`: `(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r'))`，屏蔽 `toast.` 开头的原始编码消息。
+3. **聊天历史界面隐藏（`MS_RP/ui/chat_screen.json`）**：
+   - WUPO 同样处理了按 `T` 打开的聊天历史界面，直接给 `messages_text/text` 写入 `bindings`：
+     ```json
+     {
+       "messages_text/text": {
+         "bindings": [{
+           "binding_type": "view",
+           "source_property_name": "(('§␛' + #text + '§r') - ('§␛' + 'toast.') = ('§␛' + #text + '§r'))",
+           "target_property_name": "#visible"
+         }]
+       }
+     }
+     ```
+   - 原版 `chat_screen.json` 中 `messages_text` 为 `size: ["100%", "100%c"]`，隐藏 `messages_text/text` 后该条历史在聊天界面中不再显示。
 
 #### BTB 照搬与改动对照
 
@@ -253,7 +265,7 @@ export type IconSequence = {
 | 底图与布局 | 自定义 160×32 长条 `textures/ui/questbook/toast_*` | **改用原版配方解锁提示底图 `textures/ui/greyBorder`（九宫格 `nineslice_size: 4, base_size: [16, 16]`）**，左图标 + 右两行字 | 贴合原版进度/配方提示观感，无需额外维护多张底图 |
 | 多语言标题 | 服务端直接拼中文字符串 | 脚本用 `rawtext` `{ translate: quest.titleKey }` 发送标题，第一行由 UI 固定本地化 `tzgq.ui.toast_complete` | 联机不同语言客户端各自看到本语言文本 |
 | 触发与排队 | 40 tick 轮询状态差异，无跨任务排队（多条同时弹出） | **事件驱动**（任务 `complete` 从 `false → true` 时入队）+ **按玩家 FIFO 队列（每 60 tick / 约 3 秒发一条）** | BTB 已有准确的完成状态跃迁点，避免轮询开销；排队避免批量完成时右侧刷屏 |
-| 聊天栏隐藏 | 直接覆写 `chat_grid_item` | **`chat_grid_item` 通过 `modifications` 增量隐藏 `tzgq.t.`**（详见 §3.7 共存方案） | 避免覆盖 WUPO 或其他包对 `chat_grid_item` 的修改 |
+| HUD 聊天栏 & 聊天历史隐藏 | 直接覆写 `hud_screen.json` 的 `chat_grid_item` 与 `chat_screen.json` 的 `messages_text/text` | **同时覆盖 HUD 聊天栏与按 `T` 聊天历史界面（`Quests_RP/ui/chat_screen.json`）**，并采用 `modifications` / 父子分层避免覆盖 WUPO（详见 §3.7） | 既保证两处均不漏出 `tzgq.t.` 原始消息，又避免覆盖 WUPO 对 `toast.` 的隐藏规则 |
 
 ### 3.3 数据和编辑器入口
 - **书本级配置（`QuestConfig` / 导出设置）**：
@@ -274,12 +286,14 @@ export type IconSequence = {
   - `tzgq.ui.toast_complete`：`zh_CN` = `任务完成`，`en_US` = `Quest Complete`。
 - **导出配置**：
   - `Quests_BP/scripts/generated/quests_config.js` 为每个任务额外携带其静态图标贴图路径（`toastIcon`，多变种实体取首帧或已打包路径）与 `toastEnabled` 解析结果。
-- **资源包新增**：`Quests_RP/ui/hud_screen.json`（仅在书本/任意章节启用通知时启用或始终按 `modifications` 注入轻量模板；未启用时脚本不发消息，聊天栏和 HUD 零额外开销）。
+- **资源包新增**：
+  - `Quests_RP/ui/hud_screen.json`（挂载 `tzgq_toast_factory` 并隐藏 HUD 聊天栏里的 `tzgq.t.` 消息）。
+  - `Quests_RP/ui/chat_screen.json`（隐藏按 `T` 打开的聊天历史界面里的 `tzgq.t.` 消息）。
 
 ### 3.5 JSON UI 结构与层级
 严格遵守 `v1-baseline.md` 硬规则：只用 `modifications`，不使用 `" or "`，标签/前缀判定采用定长截取或减法比较。
 
-1. **挂载点（`root_panel` `modifications`）**：
+1. **挂载点（`hud_screen.json` `root_panel` `modifications`）**：
    - `array_name: "controls"`，`operation: "insert_front"`，插入 `{ "tzgq_toast_factory@hud.tzgq_toast_factory": {} }`。
 2. **工厂与通知框（参照原版 `recipe_unlocked_popup` 布局）**：
    - `tzgq_toast_factory`：`stack_panel`，`size: ["100%", "100%"]`，`factory: { name: "chat_item_factory", control_ids: { chat_item: "tzgq_toast_panel@hud.tzgq_toast_panel" } }`。
@@ -300,13 +314,18 @@ export type IconSequence = {
      - `tzgq_toast_in`：`offset` `[180, 4] → [-4, 4]`，`0.6s`，`out_sine`，`next: "@hud.tzgq_toast_wait"`。
      - `tzgq_toast_wait`：`wait`，`3.5s`，`next: "@hud.tzgq_toast_out"`。
      - `tzgq_toast_out`：`offset` `[-4, 4] → [180, 4]`，`0.6s`，`in_sine`，`destroy_at_end: "tzgq_toast_panel"`（待原型实测确认销毁目标用 `tzgq_toast_panel` 还是 `chat_grid_item`）。
-3. **隐藏聊天栏中的原始 `tzgq.t.` 消息**：
+3. **隐藏 HUD 聊天栏中的原始 `tzgq.t.` 消息（`hud_screen.json`）**：
    - 通过 `hud_screen.json` 中对 `chat_label` / `chat_grid_item` 的 `modifications` 注入隐藏条件：`(not (('%.7s' * #text) = 'tzgq.t.'))`（或沿用 WUPO 经实机验证的 `(('§␛' + #text + '§r') - ('§␛' + 'tzgq.t.') = ('§␛' + #text + '§r'))`）。
+4. **隐藏聊天历史界面中的原始 `tzgq.t.` 消息（`chat_screen.json`）**：
+   - 核实自 `Mojang/bedrock-samples` 的 `resource_pack/ui/chat_screen.json`：历史消息列表由 `messages_stack_panel`（`factory.name: "messages_factory"`，`max_children_size: 100`）生成 `messages_text`（`size: ["100%", "100%c"]`，含子控件 `text` 绑定 `#text`）。
+   - 为避免与 WUPO 直接改写 `messages_text/text` 的 `bindings` 冲突，BTB 优先在**父级 `messages_text`** 上通过 `modifications` 注入 `#visible` 过滤条件（结合原版 `#chat_visible` 与 `(not (('%.7s' * #text) = 'tzgq.t.'))`）：
+     - 若原版 `messages_text` 作用域可直接读到 `#text`（原型 PR 3a 实机验证），父级隐藏 `tzgq.t.`、子级 `messages_text/text` 留给 WUPO 隐藏 `toast.`，父子两层天然形成**逻辑与**，无论加载顺序谁先谁后，两者的原始消息在聊天历史界面中均被隐藏。
+     - 若 `messages_text` 作用域读不到 `#text`，则退回在 `messages_text/text` 上通过 `modifications`（`insert_back` 到 `bindings`）追加隐藏条件并在原型中实测与 WUPO 的兼容性。
 
 ### 3.6 运行时脚本
 - **触发时机**：
   - 仅在进度写入把任务 `complete` 状态从 `false` 变为 `true` 时触发（在 `conditions/index.js` 完成判定处调用 `enqueueQuestToast(player, quest)`），**领奖时不触发**。
-  - **组队模式**：当队伍任务从未完成变为已完成时，向当前在线的同队成员（或触发该完成的玩家，与现有完成提示口径一致，默认通知所有在线队员）各自入队。
+  - **组队模式（已确认）**：当队伍任务从未完成变为已完成时，默认通知**当前在线的所有同队成员**，每位队员各自进入自己的 3 秒 FIFO 队列。
   - **隐藏 / 保密任务**：按任务**完成后的可见性**决定是否弹窗——完成后可见（例如保密任务完成后已揭晓、普通隐藏依赖任务解锁并完成）则正常显示真实图标与标题；若该任务即便完成后仍处于不可见状态，则不弹窗。
 - **每玩家队列（`scripts/ui/toast.js`）**：
   - `Map<playerId, ToastEntry[]>`：入队时按 `(campaignId, questId)` 去重（防止同 tick 重复触发）。
@@ -322,27 +341,32 @@ export type IconSequence = {
   - 若开启音效，同步调用 `player.playSound(soundId)`。
   - 玩家离服时清空其队列，防止内存泄漏。
 
-### 3.7 兼容与降级（重点：与 WUPO 共存）
+### 3.7 兼容与降级（重点：与 WUPO 共存及聊天历史限制）
 - **与 `/title`、`subtitle`、`actionbar` 兼容**：完全不触碰标题/副标题/动作栏通道，普通 `/title` 与 WUPO 的 `MSHUD:` / `MSCOLD:` 状态条不受任何影响。
 - **与 WUPO 同时安装的风险与测试方法**：
   - **工厂隔离**：WUPO 使用 `test_factory` + `toast.`，BTB 使用 `tzgq_toast_factory` + `tzgq.t.`，两者各自只响应自己的前缀，不会互相误弹。
-  - **聊天栏隐藏风险（关键待实测项）**：WUPO 在 `MS_RP/ui/hud_screen.json` 中直接重定义了 `chat_grid_item` 的 `controls`（只过滤 `toast.`）。若 BTB 也直接重定义 `chat_grid_item`，资源包加载顺序靠后者会覆盖靠前者，导致另一方的原始前缀文本漏显在聊天栏。
-  - **应对方案（在独立原型 PR 中实测验证）**：
-    1. BTB 优先使用 `chat_grid_item` / `chat_label` 的 `modifications`（`operation: "insert_back"` 到 `bindings` 数组）追加 `#visible` 条件，**不重写 `chat_grid_item.controls`**。
-    2. 原型实机测试验证两种资源包加载顺序：**BTB 在 WUPO 之上** 与 **WUPO 在 BTB 之上**——同时触发 WUPO toast 与 BTB toast，检查：(a) 两者右上角弹窗均正常显示；(b) 聊天栏中既不漏出 `toast.` 也不漏出 `tzgq.t.`；(c) 普通聊天消息正常显示。
-    3. 若基岩版在两个 `bindings` 同时写 `#visible` 时后项覆盖前项（而非逻辑与），则在规格里记录限制并改为文档说明兼容顺序或提供合并表达式。
+  - **HUD 聊天栏隐藏风险（关键待实测项）**：WUPO 在 `MS_RP/ui/hud_screen.json` 中直接重定义了 `chat_grid_item` 的 `controls`（只过滤 `toast.`）。BTB 优先在 `chat_grid_item` / `chat_label` 通过 `modifications` 增量追加 `#visible` 条件（或与 `chat_text_panel` 父子分层），不重写 `chat_grid_item.controls`。
+  - **聊天历史界面隐藏风险（关键待实测项）**：WUPO 在 `MS_RP/ui/chat_screen.json` 中直接改写了 `messages_text/text` 的 `bindings`。BTB 优先在父控件 `messages_text` 上过滤 `tzgq.t.`（父子分层逻辑与），避免覆盖 WUPO。
+  - **双向共存实测**：原型 PR 3a 必须同时测试 **BTB 在 WUPO 之上** 与 **WUPO 在 BTB 之上** 两种加载顺序，分别触发双方 toast，检查：(a) 两者右上角弹窗均正常显示；(b) HUD 聊天栏中既不漏出 `toast.` 也不漏出 `tzgq.t.`；(c) 按 `T` 打开聊天历史界面翻看，既看不到 `toast.` 也看不到 `tzgq.t.`；(d) 普通聊天消息正常显示。
+- **聊天历史界面的已知限制**：
+  1. **100 条历史槽位配额**：原版 `messages_stack_panel` 的 `max_children_size` 为 `100`，隐藏的 `tzgq.t.` 聊天消息仍计入该 100 条缓冲中（正常游玩完成任务影响极小，仅在短时间高频触发数十条通知时会提前顶掉最早的历史聊天）。
+  2. **空行/焦点包裹边距**：`messages_text` 外层被 `message_tts_wrapper` 包裹，虽然 `size: ["100%", "100%c"]` 在子控件隐藏时会折叠为 0 高，但仍需在原型 PR 3a 实机确认是否会留下极细的 1～2px 空白或影响键盘/手柄在历史列表里的上下焦点移动；若完全隐藏存在视觉空隙，将在规格中补充记录。
+  3. **服务端日志 / 外部聊天转发插件**：`player.sendMessage` 仅发往目标玩家客户端，不会进入服务器公共广播，但仍会作为客户端收到的聊天事件存在。
 - **缺图标降级**：`toastIcon` 缺失时回退为 `textures/items/book_enchanted`（或原版书图标），保证定长字段仍有效。
 
 ### 3.8 测试与实机验收项
 - **单元测试**：
-  - 断言 `hud_screen.json` 仅使用 `modifications`（不覆盖 `root_panel` 整体），不含 `" or "`，所有新增控件/动画均带 `tzgq_` 前缀。
+  - 断言 `hud_screen.json` 与 `chat_screen.json` 仅使用 `modifications`（不覆盖原版根节点整体），不含 `" or "`，所有新增控件/动画均带 `tzgq_` 前缀。
   - 断言 `tzgq_toast_box` 使用 `textures/ui/greyBorder`，前缀长度为 `7`（`tzgq.t.`）且与 `'%.7s'` 一致。
-  - 运行时单测：模拟 3 个任务同 tick 完成，验证队列按 `60 tick` 间隔依次调用 `sendMessage`，消息结构符合 `tzgq.t.` + `150` 字符定长图标段 + `{ translate }`；验证章节级/书本级关闭时不发送；验证领奖时不重复触发；验证隐藏任务完成后若仍不可见则不发送。
+  - 断言 `chat_screen.json` 包含对 `tzgq.t.` 的 `#visible` 过滤绑定。
+  - 运行时单测：模拟 3 个任务同 tick 完成，验证队列按 `60 tick` 间隔依次调用 `sendMessage`，消息结构符合 `tzgq.t.` + `150` 字符定长图标段 + `{ translate }`；验证组队模式下通知所有在线同队成员并各自入队；验证章节级/书本级关闭时不发送；验证领奖时不重复触发；验证隐藏任务完成后若仍不可见则不发送。
 - **实机验收清单（先由独立原型 PR 验证）**：
   - [ ] 任务从未完成变为完成时，右上角弹出原版配方提示风格（`greyBorder` 底图）弹窗，左侧显示任务图标，右侧两行显示「任务完成」与翻译后的任务标题，伴随音效；领奖时不再次弹出。
-  - [ ] 聊天栏不显示 `tzgq.t.xxx$$$...` 原始文本，普通玩家聊天与 `/title` 显示完全正常。
+  - [ ] HUD 聊天栏不显示 `tzgq.t.xxx$$$...` 原始文本，普通玩家聊天与 `/title` 显示完全正常。
+  - [ ] 按 `T` 打开聊天界面翻看历史记录，看不到 `tzgq.t.` 原始消息（也无明显多余空行）。
   - [ ] 一次同时完成 3 个任务时，每隔约 3 秒依次弹出，不重叠刷屏。
-  - [ ] 与 `WUPOV1.8.81.mcaddon` 同时加载（测试两种资源包先后顺序）：双方 toast 均正常弹出、互不干扰、聊天栏不漏前缀。
+  - [ ] 组队模式下完成任务，所有在线的同队成员均各自收到通知。
+  - [ ] 与 `WUPOV1.8.81.mcaddon` 同时加载（测试两种资源包先后顺序）：双方 toast 均正常弹出、互不干扰，HUD 聊天栏和按 `T` 聊天历史界面均不漏出 `toast.` 或 `tzgq.t.` 原始消息。
   - [ ] 关闭书本或章节的完成通知开关后，完成任务不再弹窗。
 
 ---
@@ -363,7 +387,7 @@ export type IconSequence = {
       assetId: string;
       /** 填充方式：stretch 拉伸 | cover 铺满裁切 | tile 平铺，默认 "cover" */
       fit?: BackgroundFit;
-      /** 不透明度 0.05 ~ 1.0，默认 0.35 */
+      /** 不透明度 0.05 ~ 1.0，默认 0.6 */
       opacity?: number;
       /** 滚动方式：fixed 固定在视口 | scroll 跟随画布滚动，默认 "fixed" */
       scroll?: BackgroundScroll;
@@ -444,8 +468,8 @@ export type IconSequence = {
 严格按以下顺序逐个推进，每项独立提 PR，未验证的假设先在实机确认后再合入主干：
 
 1. **实现 PR 1（§1 详情描述竖向滚动）**：改动集中、风险最低，复用已验证的 `common.scrolling_panel`，顺带实机核对滚动区与悬浮提示/确认弹窗的相对层级。
-2. **实现 PR 2（§2 图标轮播：通用图标序列 + 多变种实体）**：先实机验证 `flip_book` 的小数 `fps` 行为（决定采用 `fps: 0.67` 还是整数 `fps` 降级方案），再落地统一 `IconSequence` 导出管线、长图拼接与导出开关。
-3. **实现 PR 3a（§3 HUD Toast 独立原型）**：仅验证最小闭环——`tzgq.t.` 聊天通道、`textures/ui/greyBorder` 原版配方底图布局、聊天栏隐藏，以及**与 `WUPOV1.8.81.mcaddon` 两种加载顺序的共存实测**。
+2. **实现 PR 2（§2 图标轮播：通用图标序列 + 多变种实体）**：顺手实机记录 `flip_book` 小数 `fps` 行为，最终统一按 `fps: 1`（每帧 1 秒）落地统一 `IconSequence` 导出管线、长图拼接、导出开关，并同步将编辑器 `entityArtMotion.ts` 间隔改为 `1000ms`。
+3. **实现 PR 3a（§3 HUD Toast 独立原型）**：仅验证最小闭环——`tzgq.t.` 聊天通道、`textures/ui/greyBorder` 原版配方底图布局、HUD 聊天栏与按 `T` 聊天历史界面（`chat_screen.json`）隐藏，以及**与 `WUPOV1.8.81.mcaddon` 两种加载顺序的共存实测**。
 4. **实现 PR 3b（§3 任务完成通知完整实现）**：基于原型结论落地编辑器开关、脚本每玩家 3 秒队列、组队与隐藏/保密任务规则及全量测试。
 5. **实现 PR 4（§4 自定义背景图）**：落地书本/章节背景上传与校验、两种皮肤导出、`v1-baseline.md` 层级表更新与画布/预览同步。
 
