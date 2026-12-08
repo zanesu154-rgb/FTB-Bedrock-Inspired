@@ -52,7 +52,7 @@ type EditorState = {
   guide: boolean;
   corrupt: string | null;
   corruptReason?: string;
-  projects: { id: string; name: string }[];
+  projects: { id: string; name: string; updatedAt: number }[];
   projectId: string | null;
   name: string;
   config: QuestConfig;
@@ -550,7 +550,7 @@ export const useEditor = create<EditorState>((set, get) => {
         zh_CN: { [titleKey]: "任务书", [chapterKey]: "第一章" },
       };
       await db.projects.add(rowFrom(id, name, config, lang));
-      set({ projects: [...get().projects, { id, name }] });
+      set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
       await get().selectProject(id);
     },
     async duplicate() {
@@ -577,7 +577,7 @@ export const useEditor = create<EditorState>((set, get) => {
           id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
         })));
       });
-      set((state) => ({ projects: [...state.projects, { id, name }] }));
+      set((state) => ({ projects: [...state.projects, { id, name, updatedAt: Date.now() }] }));
       await get().selectProject(id);
     },
     async removeProject() {
@@ -1004,7 +1004,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const projectId = get().projectId;
       set({
         name,
-        projects: get().projects.map((project) => project.id === projectId ? { ...project, name } : project),
+        projects: get().projects.map((project) => project.id === projectId ? { ...project, name, updatedAt: Date.now() } : project),
       });
       scheduleProject();
     },
@@ -1227,7 +1227,7 @@ export const useEditor = create<EditorState>((set, get) => {
           id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
         })));
       });
-      set((state) => ({ projects: [...state.projects, { id, name: project.name }] }));
+      set((state) => ({ projects: [...state.projects, { id, name: project.name, updatedAt: Date.now() }] }));
       await get().selectProject(id);
     },
     async readUploads() {
@@ -1330,7 +1330,7 @@ async function openEditor() {
     await db.projects.add(rowFrom(id, "实机对照样本", config, sampleLang));
     rows = await db.projects.toArray();
   }
-  useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name })), publicAssets: true });
+  useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt })), publicAssets: true });
   await boot.selectProject(rows.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
   useEditor.setState({ ready: true });
 }

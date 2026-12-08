@@ -62,7 +62,7 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
           setQuery("");
         }} />}
     </>}
-    <label className="field"><input type="checkbox" checked={chapter.hiddenUntilUnlocked ?? false}
+    <label className="field-check"><input type="checkbox" checked={chapter.hiddenUntilUnlocked ?? false}
       onChange={event => update({ hiddenUntilUnlocked: event.target.checked })} />{uiText("未解锁时隐藏章节")}</label>
   </section>;
 }

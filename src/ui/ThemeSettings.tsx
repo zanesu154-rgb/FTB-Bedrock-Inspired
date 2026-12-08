@@ -9,8 +9,8 @@ type Preferences = { theme: Theme } & Partial<Record<Color, string>>;
 const storageKey = "btb.editorTheme";
 const themes = { system: "跟随系统", dark: "深色", light: "浅色" } as const;
 const colors = [
-  { key: "text", label: "主文字", presets: ["#e6e8ee", "#ffffff", "#172134"] },
-  { key: "accent", label: "强调色", presets: ["#8eb6ff", "#2358a7", "#287451"] },
+  { key: "text", label: "主文字", presets: ["#ffffff", "#e6e8ee", "#122017"] },
+  { key: "accent", label: "强调色", presets: ["#4ade80", "#15803d", "#166534"] },
 ] as const;
 
 function readPreferences(): Preferences {
@@ -28,7 +28,7 @@ function readPreferences(): Preferences {
 
 export function ThemeSettings() {
   const [preferences, setPreferences] = useState(readPreferences);
-  const [palette, setPalette] = useState({ text: "#ffffff", accent: "#8eb6ff", surfaces: ["#0b0d11"] });
+  const [palette, setPalette] = useState({ text: "#ffffff", accent: "#4ade80", surfaces: ["#0f1115"] });
 
   useLayoutEffect(() => {
     const root = document.documentElement;

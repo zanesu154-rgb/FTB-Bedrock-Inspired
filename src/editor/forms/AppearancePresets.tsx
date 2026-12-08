@@ -33,7 +33,7 @@ export function AppearancePresets({ quest }: { quest?: Quest }) {
       {quest && <button type="button" className="ghost" onClick={() => { setRenaming(-1); setName(""); }}>{uiText("另存为预设")}</button>}
       {index >= 0 && custom[index] && <>
         <button type="button" className="ghost" onClick={() => { setRenaming(index); setName(custom[index].name); }}>{uiText("重命名")}</button>
-        <button type="button" className="ghost" onClick={() => { update(custom.filter((_, i) => i !== index)); setChosen("0"); setRenaming(null); }}>{uiText("删除预设")}</button>
+        <button type="button" className="danger" onClick={() => { update(custom.filter((_, i) => i !== index)); setChosen("0"); setRenaming(null); }}>{uiText("删除预设")}</button>
       </>}
     </div>
     {renaming !== null && <form onSubmit={event => {

@@ -184,6 +184,8 @@ const english: Record<string, string> = {
   "文件": "File",
   "我的项目": "My projects",
   "从示例模板开始": "Start from a template",
+  "复制当前项目": "Duplicate this project",
+  "删除当前项目": "Delete this project",
   "快捷键说明": "Keyboard shortcuts",
   "项目模板": "Project template",
   "空白": "Blank",
