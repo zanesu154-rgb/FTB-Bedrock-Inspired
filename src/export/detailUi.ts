@@ -16,7 +16,7 @@ export const DETAIL_PREV_SLOT = 3;
 export const DETAIL_NEXT_SLOT = 37;
 export const DETAIL_PROGRESS_START = 31;
 export const DETAIL_LIMIT = 6;
-export const DESCRIPTION_LIMIT = 240;
+export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
 export const detailMarker = (id: string) => `|detail:${id}|panel:01|`;
 const collection = "container_items";
@@ -297,7 +297,8 @@ export const DETAIL_DESC_CONTENT = "detail_desc_content";
 export function detailDescContentTemplate(): UiControl {
   return {
     ...box(0, 0, "100%", "100%c"),
-    type: "panel",
+    type: "stack_panel",
+    orientation: "vertical",
     controls: [{
       description: {
         ...box(0, 0, "100%", "default"),
@@ -305,7 +306,6 @@ export function detailDescContentTemplate(): UiControl {
         text: "$desc_text",
         localize: true,
         text_alignment: "center",
-        allow_clipping: false,
         layer: 3,
       },
     }],
@@ -417,12 +417,15 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport) },
           { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport) },
           { description_scroll: {
-            ...box(24, 111, 302, 72), type: "panel", layer: 2, clips_children: true,
+            ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
             controls: [{
               "scroll@common.scrolling_panel": {
                 ...box(0, 0, "100%", "100%"),
                 $show_background: false,
                 $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
+                $scrolling_content_anchor_from: "top_left",
+                $scrolling_content_anchor_to: "top_left",
+                $allow_scrolling_even_when_content_fits: false,
                 $desc_text: quest.descriptionKey,
                 $scroll_size: [5, "100%"],
                 $scroll_size_touch: [5, "100%"],
