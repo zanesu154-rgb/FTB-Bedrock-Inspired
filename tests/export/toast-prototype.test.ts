@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
-import { buildChatScreenUi, buildHudScreenUi, HIDE_TOAST_EXPR, TOAST_ICON_FIELD_LEN, TOAST_PREFIX } from "../../src/export/toastUi";
+import { BTB_TOAST_PREFIX, buildHudScreenUi, HIDE_CUSTOMHUD_EXPR } from "../../src/export/toastUi";
 import { parseLang } from "../../src/schema/lang";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { loadRuntime } from "../runtime/chest-harness";
 
-describe("HUD completion toast prototype (§3)", () => {
-  it("exports hud_screen.json and chat_screen.json using modifications only, with tzgq_ prefixes and no ' or '", async () => {
+describe("HUD completion toast adapter (§3)", () => {
+  it("exports CUSTOMHUD title-channel hud_screen.json (no chat_screen.json / chat_grid_item), toastStyle setting, lang keys, and addon metadata", async () => {
     const config = loadSampleConfig();
     const input = {
       config,
@@ -22,151 +22,223 @@ describe("HUD completion toast prototype (§3)", () => {
     const packed = await buildPack(input);
     expect(packed.bytes.byteLength).toBeGreaterThan(0);
 
+    // Title channel only: no chat_screen.json and no chat_grid_item.
+    expect(files.has("Quests_RP/ui/chat_screen.json")).toBe(false);
     const hudRaw = new TextDecoder().decode(files.get("Quests_RP/ui/hud_screen.json")!);
-    const chatRaw = new TextDecoder().decode(files.get("Quests_RP/ui/chat_screen.json")!);
     expect(hudRaw).not.toContain(" or ");
-    expect(chatRaw).not.toContain(" or ");
+    expect(hudRaw).not.toContain("chat_grid_item");
 
     const hud = JSON.parse(hudRaw);
-    const chat = JSON.parse(chatRaw);
-
     expect(hud.namespace).toBe("hud");
     expect(hud.root_panel).toEqual({
       modifications: [expect.objectContaining({ array_name: "controls", operation: "insert_front" })],
     });
-    expect(HIDE_TOAST_EXPR).toContain("'tzgq.t.'");
-    expect(HIDE_TOAST_EXPR).toContain("'toast.'");
-    expect(HIDE_TOAST_EXPR).toContain(" and ");
-    expect(HIDE_TOAST_EXPR).not.toContain(" or ");
-
-    const viewHide = {
-      binding_type: "view",
-      source_property_name: HIDE_TOAST_EXPR,
-      target_property_name: "#visible",
-    };
-    // Child-control modifications on both vanilla and WUPO HUD chat paths (never overwrite bindings/controls).
-    expect(hud["chat_grid_item/chat_background"]).toEqual({
-      modifications: [{ array_name: "bindings", operation: "insert_back", value: [{ binding_name: "#text" }, viewHide] }],
+    expect(hud.hud_title_text).toEqual({
+      modifications: [
+        {
+          array_name: "bindings",
+          operation: "insert_back",
+          value: [
+            { binding_name: "#hud_title_text_string", binding_type: "global" },
+            {
+              binding_type: "view",
+              source_property_name: HIDE_CUSTOMHUD_EXPR,
+              target_property_name: "#visible",
+            },
+          ],
+        },
+      ],
     });
-    expect(hud["chat_grid_item/chat_background/chat_text"]).toEqual({
-      modifications: [{ array_name: "bindings", operation: "insert_back", value: [viewHide] }],
-    });
-    expect(hud["chat_grid_item/chat_text_panel/chat_text"]).toEqual({
-      modifications: [{ array_name: "bindings", operation: "insert_back", value: [viewHide] }],
-    });
-    expect(hud["chat_grid_item/chat_text_panel/chat_text/chat_background"]).toEqual({
-      modifications: [{ array_name: "bindings", operation: "insert_back", value: [viewHide] }],
-    });
-    const allowedHudKeys = new Set([
-      "namespace",
-      "root_panel",
-      "chat_grid_item/chat_background",
-      "chat_grid_item/chat_background/chat_text",
-      "chat_grid_item/chat_text_panel/chat_text",
-      "chat_grid_item/chat_text_panel/chat_text/chat_background",
-    ]);
+    const allowedHudKeys = new Set(["namespace", "root_panel", "hud_title_text"]);
     for (const key of Object.keys(hud)) {
       if (allowedHudKeys.has(key)) continue;
       expect(key.startsWith("tzgq_")).toBe(true);
     }
-    expect(hud.tzgq_toast_panel.size).toEqual(["100%", "100%cm + 0.5px"]);
-    expect(hud.tzgq_toast_box).toMatchObject({
-      type: "image",
-      texture: "textures/ui/greyBorder",
-      nineslice_size: 4,
-      size: [160, 32],
-    });
-    expect(hud.tzgq_toast_in.duration).toBe(0.6);
-    expect(hud.tzgq_toast_wait.duration).toBe(3.5);
-    expect(hud.tzgq_toast_out.duration).toBe(0.6);
-    expect(hud.tzgq_toast_out.destroy_at_end).toBe("chat_grid_item");
-    expect(TOAST_PREFIX).toBe("tzgq.t.");
-    expect(hudRaw).toContain("'%.7s'");
-    expect(hudRaw).toContain(`'%.${TOAST_ICON_FIELD_LEN}s'`);
+    expect(BTB_TOAST_PREFIX).toBe("CUSTOMHUD:tzgq_toast:");
+    expect(hudRaw).toContain("'%.21s'");
+    expect(hud.tzgq_toast_latch.bindings.some((b: { binding_condition?: string }) => b.binding_condition === "always_when_visible")).toBe(true);
+    expect(hud.tzgq_toast_slot_0).toMatchObject({ type: "image", texture: "textures/ui/greyBorder", nineslice_size: 4, size: [160, 32], offset: [-4, 4] });
+    expect(hud.tzgq_toast_slot_1.offset).toEqual([-4, 38]);
+    expect(hud.tzgq_toast_slot_2.offset).toEqual([-4, 72]);
 
-    // chat_screen.json appends #visible binding on child messages_text/text via modifications.
-    expect(chat.namespace).toBe("chat");
-    expect(Object.keys(chat)).toEqual(["namespace", "messages_text/text"]);
-    expect(chat["messages_text/text"]).toEqual({
-      modifications: [{ array_name: "bindings", operation: "insert_back", value: [viewHide] }],
-    });
-
-    // Both exported BP and RP manifests declare metadata.product_type = "addon" so worlds keep achievements enabled.
+    // Both exported BP and RP manifests declare metadata.product_type = "addon".
     const bpManifest = JSON.parse(new TextDecoder().decode(files.get("Quests_BP/manifest.json")!));
     const rpManifest = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/manifest.json")!));
     expect(bpManifest.metadata).toEqual({ product_type: "addon" });
     expect(rpManifest.metadata).toEqual({ product_type: "addon" });
 
-    // Language keys present in both locales.
+    // Language keys present in both locales (BTB built-in + BedrockAdvancements category).
     const zh = parseLang(new TextDecoder().decode(files.get("Quests_RP/texts/zh_CN.lang")!));
     const en = parseLang(new TextDecoder().decode(files.get("Quests_RP/texts/en_US.lang")!));
     expect(zh["tzgq.ui.toast_complete"]).toBe("任务完成");
     expect(en["tzgq.ui.toast_complete"]).toBe("Quest Complete");
+    expect(zh["ba.toast.tzgq_quest"]).toBe("任务完成");
+    expect(en["ba.toast.tzgq_quest"]).toBe("Quest Complete");
+
+    // Default toastStyle is "auto"; explicit toastStyle is serialized into settings.js.
+    expect(new TextDecoder().decode(files.get("Quests_BP/scripts/generated/settings.js")!))
+      .toContain('export const toastStyle = "auto";');
+    const forcedWupo = await buildPackFiles({ ...input, toastStyle: "wupo" });
+    expect(new TextDecoder().decode(forcedWupo.files.get("Quests_BP/scripts/generated/settings.js")!))
+      .toContain('export const toastStyle = "wupo";');
 
     // Settings constant can turn off toast cleanly.
     const disabled = await buildPackFiles({ ...input, completionToastEnabled: false });
     expect(disabled.files.has("Quests_RP/ui/hud_screen.json")).toBe(false);
-    expect(disabled.files.has("Quests_RP/ui/chat_screen.json")).toBe(false);
-    expect(new TextDecoder().decode(disabled.files.get("Quests_BP/scripts/generated/settings.js")!))
-      .toContain("export const completionToastEnabled = false;");
     expect(buildHudScreenUi().namespace).toBe("hud");
-    expect(buildChatScreenUi().namespace).toBe("chat");
   });
 
-  it("sends distinct quests immediately with no global throttle, debounces same key for 1500ms, and clears on leave", () => {
-    let nowMs = 10_000;
-    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => nowMs);
-    try {
-      const messages: unknown[] = [];
-      const sounds: string[] = [];
-      const player = {
-        id: "p1",
-        isValid: true,
-        sendMessage: vi.fn((msg: unknown) => { messages.push(msg); }),
-        playSound: vi.fn((sound: string) => { sounds.push(sound); }),
-      };
-      const toast = loadRuntime<{
-        enqueueQuestToast: (p: unknown, c: unknown, q: unknown) => boolean;
-        clearToastQueue: (id: string) => void;
-      }>("ui/toast.js", ["enqueueQuestToast", "clearToastQueue"], {
-        completionToastEnabled: true,
-        toastIcons: {
-          "c1/q1": "textures/items/diamond",
-          "c1/q2": "textures/items/emerald",
-          "c1/q3": "textures/items/torch",
-        },
-      });
+  it("auto-detects adapter priority (WUPO > BA > BTB), caches detection, and falls back to BTB on send error", () => {
+    const present = new Set<string>(["ms:book_of_knowledge", "ba:advancement_book"]);
+    const itemGet = vi.fn((id: string) => (present.has(id) ? { id } : undefined));
+    const messages: unknown[] = [];
+    const titles: string[] = [];
+    const player = {
+      id: "p1",
+      isValid: true,
+      sendMessage: vi.fn((msg: unknown) => { messages.push(msg); }),
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { titles.push(text); }) },
+    };
+    const toast = loadRuntime<{
+      detectToastAdapter: () => string;
+      resetToastAdapterCache: () => void;
+      notify: (p: unknown, payload: { icon: string; titleKey: string }) => boolean;
+    }>("ui/toast.js", ["detectToastAdapter", "resetToastAdapterCache", "notify"], {
+      ItemTypes: { get: itemGet, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: { currentTick: 0, runTimeout: vi.fn(), clearRun: vi.fn() },
+      completionToastEnabled: true,
+      toastStyle: "auto",
+      toastIcons: {},
+    });
 
-      const campaign = { id: "c1" };
-      // 3 distinct quests at the same timestamp all fire immediately (no queue / no global cooldown).
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q1", titleKey: "t.q1" })).toBe(true);
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(true);
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(false); // same key < 1500ms
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q3", titleKey: "t.q3" })).toBe(true);
+    // WUPO + BA both present -> WUPO wins, and result is cached.
+    expect(toast.detectToastAdapter()).toBe("wupo");
+    const callsAfterFirst = itemGet.mock.calls.length;
+    expect(toast.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1" })).toBe(true);
+    expect(itemGet.mock.calls.length).toBe(callsAfterFirst);
+    const wupoMsg = messages[0] as { rawtext: [{ text: string }, { text: string }, { translate: string }] };
+    expect(wupoMsg.rawtext[0].text.startsWith("toast.textures/items/diamond$")).toBe(true);
+    expect(wupoMsg.rawtext[0].text.length).toBe(6 + 150);
+    expect(wupoMsg.rawtext[1].text.startsWith("textures/ui/questbook/toast_task$")).toBe(true);
+    expect(wupoMsg.rawtext[1].text.length).toBe(50);
+    expect(wupoMsg.rawtext[2]).toEqual({ translate: "t.q1" });
 
-      expect(messages).toHaveLength(3);
-      expect(sounds).toEqual(["random.toast", "random.toast", "random.toast"]);
-      const first = messages[0] as { rawtext: [{ text: string }, { translate: string }] };
-      expect(first.rawtext[0].text.startsWith("tzgq.t.textures/items/diamond$")).toBe(true);
-      expect(first.rawtext[0].text.length).toBe(7 + 150);
-      expect(first.rawtext[1]).toEqual({ translate: "t.q1" });
-      expect((messages[1] as { rawtext: [{ text: string }, { translate: string }] }).rawtext[1]).toEqual({ translate: "t.q2" });
-      expect((messages[2] as { rawtext: [{ text: string }, { translate: string }] }).rawtext[1]).toEqual({ translate: "t.q3" });
+    // If WUPO sendMessage throws, notify falls back to BTB built-in title toast.
+    player.sendMessage.mockImplementationOnce(() => { throw new Error("chat unavailable"); });
+    expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
+    expect(titles).toHaveLength(1);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:0:textures/items/emerald$")).toBe(true);
 
-      // Same key before 1500ms is still debounced; at +1500ms it sends again.
-      nowMs += 1499;
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(false);
-      nowMs += 1;
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(true);
-      expect(messages).toHaveLength(4);
+    // Only BA present -> BA wins.
+    present.delete("ms:book_of_knowledge");
+    toast.resetToastAdapterCache();
+    expect(toast.detectToastAdapter()).toBe("ba");
 
-      // clearToastQueue resets per-player debounce map on leave.
-      toast.clearToastQueue("p1");
-      expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(true);
-      expect(messages).toHaveLength(5);
-    } finally {
-      nowSpy.mockRestore();
-    }
+    // Neither present -> BTB wins.
+    present.clear();
+    toast.resetToastAdapterCache();
+    expect(toast.detectToastAdapter()).toBe("btb");
+  });
+
+  it("drives BedrockAdvancements [i]/[o]/[h] title state machine and per-player queue", () => {
+    const titles: string[] = [];
+    const timeouts: Array<{ fn: () => void; delay: number }> = [];
+    const player = {
+      id: "p1",
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { titles.push(text); }) },
+    };
+    const toast = loadRuntime<{
+      notify: (p: unknown, payload: { icon: string; titleKey: string }) => boolean;
+    }>("ui/toast.js", ["notify"], {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: {
+        currentTick: 0,
+        runTimeout: vi.fn((fn: () => void, delay: number) => { timeouts.push({ fn, delay }); return timeouts.length; }),
+        clearRun: vi.fn(),
+      },
+      completionToastEnabled: true,
+      toastStyle: "ba",
+      toastIcons: {},
+    });
+
+    expect(toast.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1" })).toBe(true);
+    expect(toast.notify(player, { icon: "textures/items/emerald", titleKey: "t.q2" })).toBe(true);
+    // Only q1 [i] sent so far; q2 is queued.
+    expect(titles).toHaveLength(1);
+    expect(titles[0].startsWith("CUSTOMHUD:ba_toast:[i]tzgq_quest")).toBe(true);
+    expect(titles[0].length).toBe("CUSTOMHUD:ba_toast:[i]".length + 20 + 200 + 200);
+    expect(titles[0]).toContain("t.q1");
+
+    // Fire [o] then [h], which immediately pops q2 [i].
+    timeouts[0].fn();
+    expect(titles[1].startsWith("CUSTOMHUD:ba_toast:[o]tzgq_quest")).toBe(true);
+    timeouts[1].fn();
+    expect(titles[2].startsWith("CUSTOMHUD:ba_toast:[h]tzgq_quest")).toBe(true);
+    expect(titles[3].startsWith("CUSTOMHUD:ba_toast:[i]tzgq_quest")).toBe(true);
+    expect(titles[3]).toContain("t.q2");
+  });
+
+  it("stacks up to 3 BTB built-in toasts, queues 4th, shifts up on expiry, and clears when empty", () => {
+    let tick = 10;
+    const titles: string[] = [];
+    let pendingExpiry: (() => void) | undefined;
+    const player = {
+      id: "p1",
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { titles.push(text); }) },
+    };
+    const toast = loadRuntime<{
+      enqueueQuestToast: (p: unknown, c: unknown, q: unknown) => boolean;
+    }>("ui/toast.js", ["enqueueQuestToast"], {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: {
+        get currentTick() { return tick; },
+        runTimeout: vi.fn((fn: () => void) => { pendingExpiry = fn; return 1; }),
+        clearRun: vi.fn(),
+      },
+      completionToastEnabled: true,
+      toastStyle: "btb",
+      toastIcons: {
+        "c1/q1": "textures/items/diamond",
+        "c1/q2": "textures/items/emerald",
+        "c1/q3": "textures/items/torch",
+        "c1/q4": "textures/items/apple",
+      },
+    });
+
+    const campaign = { id: "c1" };
+    expect(toast.enqueueQuestToast(player, campaign, { id: "q1", titleKey: "t.q1" })).toBe(true);
+    tick = 20;
+    expect(toast.enqueueQuestToast(player, campaign, { id: "q2", titleKey: "t.q2" })).toBe(true);
+    tick = 30;
+    expect(toast.enqueueQuestToast(player, campaign, { id: "q3", titleKey: "t.q3" })).toBe(true);
+    // 4th is queued (does not overwrite the 3 active slots yet).
+    expect(toast.enqueueQuestToast(player, campaign, { id: "q4", titleKey: "t.q4" })).toBe(true);
+    expect(titles).toHaveLength(3);
+    expect(titles[2]).toContain("0:textures/items/diamond");
+    expect(titles[2]).toContain("1:textures/items/emerald");
+    expect(titles[2]).toContain("2:textures/items/torch");
+
+    // Expire q1 (at tick 100): q2 shifts to slot 0, q3 shifts to slot 1, queued q4 enters slot 2!
+    tick = 100;
+    pendingExpiry!();
+    expect(titles).toHaveLength(4);
+    expect(titles[3]).toContain("0:textures/items/emerald");
+    expect(titles[3]).toContain("1:textures/items/torch");
+    expect(titles[3]).toContain("2:textures/items/apple");
+
+    // Expire all remaining -> sends empty 3-slot clear payload.
+    tick = 250;
+    pendingExpiry!();
+    expect(titles).toHaveLength(5);
+    expect(titles[4]).toBe(`CUSTOMHUD:tzgq_toast:0:${"$".repeat(198)}1:${"$".repeat(198)}2:${"$".repeat(198)}`);
   });
 
   it("coalesces multiple playerInventoryItemChange events in the same tick into one next-tick inspectCollect", () => {
@@ -225,19 +297,17 @@ describe("HUD completion toast prototype (§3)", () => {
       trackQuestBooks: vi.fn(),
       ui: vi.fn(),
       clearToastQueue: vi.fn(),
+      initToastAdapter: vi.fn(),
     });
 
     expect(onInvChange).toBeTypeOf("function");
-    // Flush startup broadcastPresence callback first.
     scheduled.splice(0, scheduled.length);
 
     const player = { id: "p1", isValid: true, typeId: "minecraft:player" };
-    // Simulate picking up 5 stacks in the same tick.
     for (let i = 0; i < 5; i++) onInvChange!({ player });
     expect(scheduled).toHaveLength(1);
     expect(inspectCollect).not.toHaveBeenCalled();
 
-    // Next tick runs exactly once for this player.
     scheduled.shift()!();
     expect(inspectCollect).toHaveBeenCalledTimes(1);
     expect(inspectCollect).toHaveBeenCalledWith(player, campaign, scope);
@@ -304,7 +374,6 @@ describe("HUD completion toast prototype (§3)", () => {
 
     expect(pollMod.pollStep(100)).toEqual({ playersChecked: 1, checks: 1 });
     expect(completed).toEqual(["q_dirt"]);
-    // Within 20 ticks, player is not re-polled.
     expect(pollMod.pollStep(110)).toEqual({ playersChecked: 0, checks: 0 });
     expect(pollMod.pollStep(120)).toEqual({ playersChecked: 1, checks: 1 });
   });

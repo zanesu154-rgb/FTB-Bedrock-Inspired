@@ -129,3 +129,38 @@ export function openBuiltInQuestUi(player) {
   // ... 原有任务界面逻辑
 }
 ```
+
+---
+
+## 4. 弹窗适配器（Toast Adapter）
+
+由于基岩版 JSON UI 存在两条硬限制——**同一控件上只有一条 `#visible` 绑定生效**，且**多包整段重写同一控件时后加载者会覆盖前者**——多个附加包各自维护独立聊天/标题弹窗极易冲突。因此 BTB 采用**弹窗适配器**模式：运行时优先复用世界里已安装的弹窗系统，只有没有任何外部弹窗可用时才使用 BTB 自带弹窗。
+
+### 运行时检测与优先级
+
+BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes.getAll` 检测已知弹窗包并缓存结果（不在每次通知时重复检测）。当导出设置「完成通知样式」为 **自动（`auto`，默认）** 时，按以下优先级选择：
+
+1. **主包（WUPO，`wupo`）**：检测 `ms:book_of_knowledge`、`ms:gongfa_scroll`、`ms:elixir_chenlusui`。
+2. **BedrockAdvancements（`ba`）**：检测 `ba:advancement_book` / `ba:book_of_advancements` / `ba:advancements_book` / `ba:book` 或 `ba:` 命名空间物品/实体。
+3. **BTB 自带（`btb`）**：兜底方案；若已选中的外部适配器发送失败，也会自动退回 BTB 自带弹窗。
+
+导出设置同样允许手动指定 `自动 / BTB 自带 / 主包 / BedrockAdvancements`。
+
+### 各适配器协议格式
+
+| 适配器 | 通道 | 载荷格式 |
+| --- | --- | --- |
+| **WUPO** | 聊天（`player.sendMessage`） | `{ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { translate: titleKey }] }`，默认底图 `textures/ui/questbook/toast_task`。叠放、上移与聊天隐藏由 WUPO 自行处理。 |
+| **BedrockAdvancements** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20, 空格补齐, 固定 "tzgq_quest") + 标题键(200, 空格补齐) + 图标(200, 空格补齐)`。按玩家排队依次发送 `[i]` → `[o]` → `[h]`；BTB 语言包提供 `ba.toast.tzgq_quest=任务完成 / Quest Complete`。 |
+| **BTB 自带** | 标题（`onScreenDisplay.setTitle`） | `"CUSTOMHUD:tzgq_toast:" + 3 × (槽位号 "0:"/"1:"/"2:" + icon(118, "$") + titleKey(80, "$"))`。通过 `hud_title_text` 的 `CUSTOMHUD:` 共享约定隐藏原版标题，用 `always_when_visible` 锁存面板防止其他包的 `/title` 冲掉弹窗，最多同时叠 3 条、到期自动上移、超出排队。 |
+
+### 其他附加包如何让 BTB 识别你的弹窗
+
+如果你开发了自带 HUD 弹窗系统的附加包，推荐通过以下两种方式之一与 BTB 协作：
+
+1. **遵守 `CUSTOMHUD:` 共享标题约定**（零耦合、开箱兼容）：
+   - 你的标题通道弹窗消息统一以 `CUSTOMHUD:<你的前缀>:` 开头。
+   - 在 `hud_screen.json` 里仅通过 `modifications`（`insert_back` 到 `hud_title_text` 的 `bindings`）写入完全一致的隐藏表达式：`((#hud_title_text_string - 'CUSTOMHUD:') = #hud_title_text_string)`，不要整段重写原版 `hud_title_text` 或 `chat_grid_item`。
+2. **接入 BTB 适配器列表**：
+   - 在你的行为包中公开一个稳定的标识物品或实体 ID（例如 `myaddon:toast_marker` 或你的书本物品 ID），或在世界启动后响应 `tzgq:present` 通过约定的 `scriptevent` 协议声明你的弹窗通道格式（前缀、定长字段长度、状态机时序）。提交 PR 到 BTB 即可在 `ui/toast.js` 中注册对应适配器。
+

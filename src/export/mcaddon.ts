@@ -16,11 +16,11 @@ import { parseLang, renderLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
-import { ACTIVE, CLAIMABLE, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING } from "./contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
-import { buildChatScreenUi, buildHudScreenUi, TOAST_DEFAULT_ICON } from "./toastUi";
+import { buildHudScreenUi, TOAST_DEFAULT_ICON } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
@@ -56,6 +56,7 @@ export type PackInput = {
   confirmOverLimit?: boolean;
   grantStarterBook?: boolean;
   completionToastEnabled?: boolean;
+  toastStyle?: ToastStyle;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
 };
@@ -122,7 +123,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
   const toastEnabled = input.completionToastEnabled !== false;
-  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\n`);
+  const toastStyle: ToastStyle = input.toastStyle ?? "auto";
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
@@ -270,7 +272,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (toastEnabled) {
     putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(), null, 2)}\n`);
-    putText(files, "Quests_RP/ui/chat_screen.json", `${JSON.stringify(buildChatScreenUi(), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);

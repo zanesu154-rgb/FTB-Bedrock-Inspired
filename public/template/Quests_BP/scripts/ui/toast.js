@@ -1,28 +1,321 @@
-import { completionToastEnabled } from "../generated/settings.js";
+import { EntityTypes, ItemTypes, system } from "@minecraft/server";
+import { completionToastEnabled, toastStyle } from "../generated/settings.js";
 import { toastIcons } from "../generated/toastIcons.js";
 
-export const TOAST_PREFIX = "tzgq.t.";
-export const TOAST_ICON_FIELD_LEN = 150;
 export const TOAST_DEFAULT_ICON = "textures/items/book_enchanted";
 export const TOAST_COOLDOWN_MS = 1500;
 export const TOAST_SOUND = "random.toast";
 
-// Matches WUPO MS_BP/scripts/core/toast.js:25,42-51 — per-(player, key) 1500ms debounce, no global throttle or queue.
-const lastToastTime = new Map();
+// WUPO protocol constants (verified against WUPOV1.8.81 MS_BP/scripts/core/toast.js).
+export const WUPO_PREFIX = "toast.";
+export const WUPO_ICON_LEN = 150;
+export const WUPO_BG_LEN = 50;
+export const WUPO_DEFAULT_BG = "textures/ui/questbook/toast_task";
+export const WUPO_PROBE_ITEMS = ["ms:book_of_knowledge", "ms:gongfa_scroll", "ms:elixir_chenlusui"];
 
-export function padToastIcon(iconPath) {
-  const clean = typeof iconPath === "string" && iconPath.length ? iconPath : TOAST_DEFAULT_ICON;
-  if (clean.length >= TOAST_ICON_FIELD_LEN) return clean.slice(0, TOAST_ICON_FIELD_LEN);
-  return clean + "$".repeat(TOAST_ICON_FIELD_LEN - clean.length);
+// BedrockAdvancements protocol constants (title-channel CUSTOMHUD:ba_toast:).
+export const BA_PREFIX = "CUSTOMHUD:ba_toast:";
+export const BA_CATEGORY = "tzgq_quest";
+export const BA_CATEGORY_LEN = 20;
+export const BA_TITLE_LEN = 200;
+export const BA_ICON_LEN = 200;
+export const BA_PAD_CHAR = " ";
+export const BA_STAY_TICKS = 80;
+export const BA_OUT_TICKS = 15;
+export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
+
+// BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:, 3 stacked slots).
+export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
+export const BTB_SLOT_ICON_LEN = 118;
+export const BTB_SLOT_TITLE_LEN = 80;
+export const BTB_MAX_SLOTS = 3;
+export const BTB_TOAST_DURATION_TICKS = 90;
+
+const lastToastTime = new Map();
+const btbStates = new Map();
+const baQueues = new Map();
+let detectedAdapter = null;
+
+export function padField(str, len, ch = "$") {
+  const clean = typeof str === "string" ? str : "";
+  if (clean.length >= len) return clean.slice(0, len);
+  return clean + ch.repeat(len - clean.length);
 }
 
-export function buildToastMessage(iconPath, titleKey) {
+export function buildWupoMessage(iconPath, titleKey) {
+  const icon = iconPath || TOAST_DEFAULT_ICON;
   return {
     rawtext: [
-      { text: `${TOAST_PREFIX}${padToastIcon(iconPath)}` },
+      { text: `${WUPO_PREFIX}${padField(icon, WUPO_ICON_LEN, "$")}` },
+      { text: padField(WUPO_DEFAULT_BG, WUPO_BG_LEN, "$") },
       { translate: titleKey },
     ],
   };
+}
+
+export function buildBaPayload(state, iconPath, titleKey) {
+  const icon = iconPath || TOAST_DEFAULT_ICON;
+  return (
+    `${BA_PREFIX}${state}` +
+    `${padField(BA_CATEGORY, BA_CATEGORY_LEN, BA_PAD_CHAR)}` +
+    `${padField(titleKey, BA_TITLE_LEN, BA_PAD_CHAR)}` +
+    `${padField(icon, BA_ICON_LEN, BA_PAD_CHAR)}`
+  );
+}
+
+export function buildBtbPayload(slots) {
+  let out = BTB_TOAST_PREFIX;
+  for (let i = 0; i < BTB_MAX_SLOTS; i++) {
+    const entry = slots[i];
+    if (entry && entry.titleKey) {
+      const icon = entry.icon || TOAST_DEFAULT_ICON;
+      out += `${i}:${padField(icon, BTB_SLOT_ICON_LEN, "$")}${padField(entry.titleKey, BTB_SLOT_TITLE_LEN, "$")}`;
+    } else {
+      out += `${i}:${"$".repeat(BTB_SLOT_ICON_LEN + BTB_SLOT_TITLE_LEN)}`;
+    }
+  }
+  return out;
+}
+
+function hasItem(id) {
+  try {
+    return Boolean(ItemTypes?.get?.(id));
+  } catch {
+    return false;
+  }
+}
+
+function hasNamespacePrefix(prefix) {
+  try {
+    if (typeof ItemTypes?.getAll === "function") {
+      for (const item of ItemTypes.getAll()) {
+        if (typeof item?.id === "string" && item.id.startsWith(prefix)) return true;
+      }
+    }
+  } catch {
+    // Ignore if ItemTypes.getAll is unavailable.
+  }
+  try {
+    if (typeof EntityTypes?.getAll === "function") {
+      for (const entity of EntityTypes.getAll()) {
+        if (typeof entity?.id === "string" && entity.id.startsWith(prefix)) return true;
+      }
+    }
+  } catch {
+    // Ignore if EntityTypes.getAll is unavailable.
+  }
+  return false;
+}
+
+export function detectToastAdapter() {
+  if (detectedAdapter !== null) return detectedAdapter;
+  if (WUPO_PROBE_ITEMS.some(hasItem)) {
+    detectedAdapter = "wupo";
+    return detectedAdapter;
+  }
+  if (BA_PROBE_ITEMS.some(hasItem) || hasNamespacePrefix("ba:")) {
+    detectedAdapter = "ba";
+    return detectedAdapter;
+  }
+  detectedAdapter = "btb";
+  return detectedAdapter;
+}
+
+export function initToastAdapter() {
+  return detectToastAdapter();
+}
+
+export function resetToastAdapterCache() {
+  detectedAdapter = null;
+}
+
+export function resolveToastAdapter() {
+  const configured = typeof toastStyle === "string" ? toastStyle : "auto";
+  if (configured === "wupo" || configured === "ba" || configured === "btb") return configured;
+  return detectToastAdapter();
+}
+
+function playToastSound(player) {
+  try {
+    player.playSound?.(TOAST_SOUND);
+  } catch {
+    // Ignore if sound id is unavailable on client/mock.
+  }
+}
+
+function clearTimer(handle) {
+  if (handle === null || handle === undefined) return;
+  try {
+    system?.clearRun?.(handle);
+  } catch {
+    // Ignore in test mocks without clearRun.
+  }
+}
+
+function sendWupoToast(player, entry) {
+  if (typeof player.sendMessage !== "function") return false;
+  try {
+    player.sendMessage(buildWupoMessage(entry.icon, entry.titleKey));
+    playToastSound(player);
+    return true;
+  } catch (error) {
+    console.warn(`[TZGQ] WUPO toast adapter failed: ${error}`);
+    return false;
+  }
+}
+
+function runBaNext(player, state) {
+  if (!state.items.length || !player?.isValid) {
+    state.active = false;
+    state.timers = [];
+    if (!state.items.length) baQueues.delete(player.id);
+    return true;
+  }
+  const entry = state.items.shift();
+  state.active = true;
+  try {
+    player.onScreenDisplay.setTitle(buildBaPayload("[i]", entry.icon, entry.titleKey), {
+      fadeInDuration: 0,
+      stayDuration: BA_STAY_TICKS + BA_OUT_TICKS + 10,
+      fadeOutDuration: 0,
+    });
+    playToastSound(player);
+  } catch (error) {
+    console.warn(`[TZGQ] BedrockAdvancements toast adapter failed: ${error}`);
+    state.active = false;
+    baQueues.delete(player.id);
+    return false;
+  }
+
+  if (typeof system?.runTimeout === "function") {
+    const tOut = system.runTimeout(() => {
+      if (!player?.isValid) return;
+      try {
+        player.onScreenDisplay.setTitle(buildBaPayload("[o]", entry.icon, entry.titleKey), {
+          fadeInDuration: 0,
+          stayDuration: BA_OUT_TICKS + 5,
+          fadeOutDuration: 0,
+        });
+      } catch {
+        // Ignore transient display errors during slide-out.
+      }
+    }, BA_STAY_TICKS);
+    const tHide = system.runTimeout(() => {
+      if (!player?.isValid) {
+        baQueues.delete(player.id);
+        return;
+      }
+      try {
+        player.onScreenDisplay.setTitle(buildBaPayload("[h]", entry.icon, entry.titleKey), {
+          fadeInDuration: 0,
+          stayDuration: 1,
+          fadeOutDuration: 0,
+        });
+      } catch {
+        // Ignore transient display errors during hide.
+      }
+      runBaNext(player, state);
+    }, BA_STAY_TICKS + BA_OUT_TICKS);
+    state.timers = [tOut, tHide];
+  } else {
+    state.active = false;
+  }
+  return true;
+}
+
+function sendBaToast(player, entry) {
+  if (typeof player.onScreenDisplay?.setTitle !== "function") return false;
+  let state = baQueues.get(player.id);
+  if (!state) {
+    state = { active: false, items: [], timers: [] };
+    baQueues.set(player.id, state);
+  }
+  state.items.push(entry);
+  if (state.active) return true;
+  return runBaNext(player, state);
+}
+
+function scheduleBtbExpiry(player, state) {
+  clearTimer(state.timer);
+  state.timer = null;
+  if (!state.active.length || typeof system?.runTimeout !== "function") return;
+  const nowTick = system.currentTick ?? 0;
+  let earliest = state.active[0].expireAt;
+  for (let i = 1; i < state.active.length; i++) {
+    if (state.active[i].expireAt < earliest) earliest = state.active[i].expireAt;
+  }
+  const delay = Math.max(1, earliest - nowTick);
+  state.timer = system.runTimeout(() => {
+    state.timer = null;
+    if (!player?.isValid) {
+      btbStates.delete(player.id);
+      return;
+    }
+    const tick = system.currentTick ?? 0;
+    state.active = state.active.filter(item => item.expireAt > tick);
+    let promoted = false;
+    while (state.active.length < BTB_MAX_SLOTS && state.queue.length > 0) {
+      const next = state.queue.shift();
+      state.active.push({ ...next, expireAt: tick + BTB_TOAST_DURATION_TICKS });
+      promoted = true;
+    }
+    try {
+      player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
+        fadeInDuration: 0,
+        stayDuration: state.active.length ? BTB_TOAST_DURATION_TICKS + 10 : 1,
+        fadeOutDuration: 0,
+      });
+      if (promoted) playToastSound(player);
+    } catch {
+      // Ignore transient title errors on expiry.
+    }
+    if (state.active.length) scheduleBtbExpiry(player, state);
+    else btbStates.delete(player.id);
+  }, delay);
+}
+
+function sendBtbToast(player, entry) {
+  if (typeof player.onScreenDisplay?.setTitle !== "function") return false;
+  let state = btbStates.get(player.id);
+  if (!state) {
+    state = { active: [], queue: [], timer: null };
+    btbStates.set(player.id, state);
+  }
+  if (state.active.length >= BTB_MAX_SLOTS) {
+    state.queue.push(entry);
+    return true;
+  }
+  const nowTick = system?.currentTick ?? 0;
+  state.active.push({ ...entry, expireAt: nowTick + BTB_TOAST_DURATION_TICKS });
+  try {
+    player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
+      fadeInDuration: 0,
+      stayDuration: BTB_TOAST_DURATION_TICKS + 10,
+      fadeOutDuration: 0,
+    });
+    playToastSound(player);
+  } catch (error) {
+    state.active.pop();
+    console.warn(`[TZGQ] BTB toast adapter failed: ${error}`);
+    return false;
+  }
+  scheduleBtbExpiry(player, state);
+  return true;
+}
+
+export function notify(player, { icon, titleKey }) {
+  if (!player?.isValid || !titleKey) return false;
+  const entry = { icon: icon || TOAST_DEFAULT_ICON, titleKey };
+  const adapter = resolveToastAdapter();
+  if (adapter === "wupo") {
+    if (sendWupoToast(player, entry)) return true;
+    return sendBtbToast(player, entry);
+  }
+  if (adapter === "ba") {
+    if (sendBaToast(player, entry)) return true;
+    return sendBtbToast(player, entry);
+  }
+  return sendBtbToast(player, entry);
 }
 
 export function enqueueQuestToast(player, campaign, quest) {
@@ -38,20 +331,19 @@ export function enqueueQuestToast(player, campaign, quest) {
   map[key] = now;
 
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
-  try {
-    player.sendMessage(buildToastMessage(icon, quest.titleKey));
-    try {
-      player.playSound?.(TOAST_SOUND);
-    } catch {
-      // Ignore if sound id is unavailable on client/mock.
-    }
-    return true;
-  } catch (error) {
-    console.warn(`[TZGQ] Toast send failed: ${error}`);
-    return false;
-  }
+  return notify(player, { icon, titleKey: quest.titleKey });
 }
 
 export function clearToastQueue(playerId) {
   lastToastTime.delete(playerId);
+  const btb = btbStates.get(playerId);
+  if (btb) {
+    clearTimer(btb.timer);
+    btbStates.delete(playerId);
+  }
+  const ba = baQueues.get(playerId);
+  if (ba) {
+    for (const handle of ba.timers) clearTimer(handle);
+    baQueues.delete(playerId);
+  }
 }
