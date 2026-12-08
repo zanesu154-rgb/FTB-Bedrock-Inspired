@@ -68,7 +68,50 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
     if (!texture.startsWith("textures/tzgq/")) continue;
     if (!files.has(`Quests_RP/${texture}.png`)) errors.push(`JSON 引用了缺失贴图 ${texture}`);
   }
+  errors.push(...missingScriptImports(files));
   return errors;
+}
+
+/** Relative specifiers in BP scripts. `@minecraft/...` and other bare modules are engine imports. */
+export function missingScriptImports(files: Map<string, Uint8Array>): string[] {
+  const errors: string[] = [];
+  for (const path of [...files.keys()].sort()) {
+    if (!path.startsWith("Quests_BP/scripts/") || !path.endsWith(".js")) continue;
+    const body = new TextDecoder().decode(files.get(path) ?? new Uint8Array());
+    const seen = new Set<string>();
+    for (const spec of importedSpecifiers(body)) {
+      if (!spec.startsWith(".")) continue;
+      const resolved = resolveScriptImport(path, spec);
+      const key = `${spec} -> ${resolved}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!files.has(resolved)) errors.push(`${path} 引用了缺失脚本 ${spec}`);
+    }
+  }
+  return errors;
+}
+
+export function importedSpecifiers(source: string): string[] {
+  const specs: string[] = [];
+  const patterns = [
+    /(?:^|[;\n])\s*import\s*(?:[^;]*?\bfrom\s*)?["']([^"']+)["']/g,
+    /(?:^|[;\n])\s*export\s+[^;]*?\bfrom\s*["']([^"']+)["']/g,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) specs.push(match[1]);
+  }
+  return specs;
+}
+
+export function resolveScriptImport(fromFile: string, spec: string): string {
+  const segments = fromFile.split("/").slice(0, -1);
+  for (const part of spec.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") segments.pop();
+    else segments.push(part);
+  }
+  return segments.join("/");
 }
 
 export function forbidden(body: string): string[] {
