@@ -8,7 +8,7 @@ import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
-import { clearToastQueue, initToastAdapter } from "./ui/toast.js";
+import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -188,6 +188,10 @@ world.afterEvents.itemStopUse?.subscribe(({ source }) => {
 });
 const SIGNAL_ID_PATTERN = /^[a-z0-9_]+:[a-z0-9_./]+$/;
 system.afterEvents?.scriptEventReceive?.subscribe(({ id, message, sourceEntity }) => {
+  if (id === "customhud:busy") {
+    if (typeof handleCustomHudBusy === "function") handleCustomHudBusy(message);
+    return;
+  }
   if (id !== "tzgq:signal") return;
   if (!sourceEntity?.isValid || sourceEntity.typeId !== "minecraft:player") return;
   const eventId = typeof message === "string" ? message.trim() : "";

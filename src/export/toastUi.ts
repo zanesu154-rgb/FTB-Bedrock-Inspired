@@ -216,12 +216,11 @@ export function buildHudScreenUi() {
         "#tzgq_toast_title": "",
       },
       bindings: [
-        { binding_name: "#hud_title_text_string", binding_type: "global" },
+        { binding_name: "#hud_title_text_string" },
         {
-          binding_type: "view",
+          binding_name: "#hud_title_text_string",
+          binding_name_override: "#tzgq_toast_title",
           binding_condition: "visibility_changed",
-          source_property_name: "#hud_title_text_string",
-          target_property_name: "#tzgq_toast_title",
         },
         {
           binding_type: "view",

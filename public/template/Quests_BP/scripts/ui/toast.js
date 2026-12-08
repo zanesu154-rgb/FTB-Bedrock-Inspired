@@ -25,6 +25,7 @@ export const BA_OUT_TICKS = 15;
 export const BA_PROBE_ITEMS = ["ba:advancement_book", "ba:book_of_advancements", "ba:advancements_book", "ba:book"];
 
 // BTB built-in protocol constants (title-channel CUSTOMHUD:tzgq_toast:[s]/[h], 3 stacked slots).
+export const CUSTOMHUD_BUSY_EVENT = "customhud:busy";
 export const BTB_TOAST_PREFIX = "CUSTOMHUD:tzgq_toast:";
 export const BTB_SHOW_PREFIX = "CUSTOMHUD:tzgq_toast:[s]";
 export const BTB_HIDE_PAYLOAD = "CUSTOMHUD:tzgq_toast:[h]";
@@ -32,10 +33,14 @@ export const BTB_SLOT_ICON_LEN = 118;
 export const BTB_SLOT_TITLE_LEN = 80;
 export const BTB_MAX_SLOTS = 3;
 export const BTB_TOAST_DURATION_TICKS = 90;
+export const BTB_SHOW_TITLE_TICKS = 10;
+export const BTB_HIDE_TITLE_TICKS = 2;
 
 const lastToastTime = new Map();
 const btbStates = new Map();
 const baQueues = new Map();
+const busyUntilTick = new Map();
+const selfBusySent = new Map();
 let detectedAdapter = null;
 
 export function padField(str, len, ch = "$") {
@@ -243,6 +248,73 @@ function sendBaToast(player, entry) {
   return runBaNext(player, state);
 }
 
+function emitCustomHudBusy(playerId, ticks) {
+  const payload = `${playerId} ${ticks}`;
+  selfBusySent.set(playerId, { payload, tick: system?.currentTick ?? 0 });
+  try {
+    system?.sendScriptEvent?.(CUSTOMHUD_BUSY_EVENT, payload);
+  } catch {
+    // Ignore if sendScriptEvent is unavailable in mock.
+  }
+}
+
+function scheduleBtbDefer(player, state, delayTicks, playSound) {
+  clearTimer(state.deferTimer);
+  state.deferTimer = null;
+  if (playSound) state.deferSound = true;
+  if (typeof system?.runTimeout !== "function") return;
+  state.deferTimer = system.runTimeout(() => {
+    state.deferTimer = null;
+    if (!player?.isValid) {
+      btbStates.delete(player.id);
+      return;
+    }
+    const shouldPlay = Boolean(state.deferSound);
+    state.deferSound = false;
+    dispatchBtbTitle(player, state, shouldPlay);
+    if (!state.active.length && !state.deferTimer) btbStates.delete(player.id);
+  }, Math.max(1, delayTicks));
+}
+
+function dispatchBtbTitle(player, state, playSound = false) {
+  const nowTick = system?.currentTick ?? 0;
+  const until = busyUntilTick.get(player.id) ?? 0;
+  if (nowTick < until && typeof system?.runTimeout === "function") {
+    scheduleBtbDefer(player, state, until - nowTick, playSound);
+    return true;
+  }
+  const stayDuration = state.active.length ? BTB_SHOW_TITLE_TICKS : BTB_HIDE_TITLE_TICKS;
+  emitCustomHudBusy(player.id, stayDuration);
+  player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
+    fadeInDuration: 0,
+    stayDuration,
+    fadeOutDuration: 0,
+  });
+  if (playSound) playToastSound(player);
+  return true;
+}
+
+export function handleCustomHudBusy(message) {
+  if (typeof message !== "string") return false;
+  const parts = message.trim().split(/\s+/);
+  if (parts.length < 2) return false;
+  const playerId = parts[0];
+  const ticks = Number(parts[1]);
+  if (!playerId || !Number.isFinite(ticks) || ticks <= 0) return false;
+  const nowTick = system?.currentTick ?? 0;
+  const sent = selfBusySent.get(playerId);
+  if (sent && sent.payload === `${playerId} ${parts[1]}` && Math.abs(nowTick - sent.tick) <= 1) {
+    return false;
+  }
+  const until = Math.max(busyUntilTick.get(playerId) ?? 0, nowTick + Math.ceil(ticks));
+  busyUntilTick.set(playerId, until);
+  const state = btbStates.get(playerId);
+  if (state?.player?.isValid && state.active.length) {
+    scheduleBtbDefer(state.player, state, until - nowTick, false);
+  }
+  return true;
+}
+
 function scheduleBtbExpiry(player, state) {
   clearTimer(state.timer);
   state.timer = null;
@@ -268,17 +340,12 @@ function scheduleBtbExpiry(player, state) {
       promoted = true;
     }
     try {
-      player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
-        fadeInDuration: 0,
-        stayDuration: state.active.length ? BTB_TOAST_DURATION_TICKS + 10 : 1,
-        fadeOutDuration: 0,
-      });
-      if (promoted) playToastSound(player);
+      dispatchBtbTitle(player, state, promoted);
     } catch {
       // Ignore transient title errors on expiry.
     }
     if (state.active.length) scheduleBtbExpiry(player, state);
-    else btbStates.delete(player.id);
+    else if (!state.deferTimer) btbStates.delete(player.id);
   }, delay);
 }
 
@@ -286,8 +353,10 @@ function sendBtbToast(player, entry) {
   if (typeof player.onScreenDisplay?.setTitle !== "function") return false;
   let state = btbStates.get(player.id);
   if (!state) {
-    state = { active: [], queue: [], timer: null };
+    state = { player, active: [], queue: [], timer: null, deferTimer: null, deferSound: false };
     btbStates.set(player.id, state);
+  } else {
+    state.player = player;
   }
   if (state.active.length >= BTB_MAX_SLOTS) {
     state.queue.push(entry);
@@ -296,12 +365,7 @@ function sendBtbToast(player, entry) {
   const nowTick = system?.currentTick ?? 0;
   state.active.push({ ...entry, expireAt: nowTick + BTB_TOAST_DURATION_TICKS });
   try {
-    player.onScreenDisplay.setTitle(buildBtbPayload(state.active), {
-      fadeInDuration: 0,
-      stayDuration: BTB_TOAST_DURATION_TICKS + 10,
-      fadeOutDuration: 0,
-    });
-    playToastSound(player);
+    dispatchBtbTitle(player, state, true);
   } catch (error) {
     state.active.pop();
     console.warn(`[TZGQ] BTB toast adapter failed: ${error}`);
@@ -344,9 +408,12 @@ export function enqueueQuestToast(player, campaign, quest) {
 
 export function clearToastQueue(playerId) {
   lastToastTime.delete(playerId);
+  busyUntilTick.delete(playerId);
+  selfBusySent.delete(playerId);
   const btb = btbStates.get(playerId);
   if (btb) {
     clearTimer(btb.timer);
+    clearTimer(btb.deferTimer);
     btbStates.delete(playerId);
   }
   const ba = baQueues.get(playerId);

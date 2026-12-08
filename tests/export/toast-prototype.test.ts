@@ -59,20 +59,24 @@ describe("HUD completion toast adapter (§3)", () => {
       expect(key.startsWith("tzgq_")).toBe(true);
     }
 
-    // Latch uses visibility_changed and dedicated #tzgq_toast_title property.
+    // Latch uses global binding_name_override + visibility_changed into dedicated #tzgq_toast_title property.
     expect(BTB_TOAST_PREFIX).toBe("CUSTOMHUD:tzgq_toast:");
     expect(BTB_SHOW_PREFIX).toBe("CUSTOMHUD:tzgq_toast:[s]");
     expect(BTB_HIDE_PAYLOAD).toBe("CUSTOMHUD:tzgq_toast:[h]");
     expect(hud.tzgq_toast_latch.property_bag).toEqual({ "#tzgq_toast_title": "" });
-    expect(hud.tzgq_toast_latch.bindings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ binding_condition: "visibility_changed", source_property_name: "#hud_title_text_string", target_property_name: "#tzgq_toast_title" }),
-        expect.objectContaining({
-          target_property_name: "#visible",
-          source_property_name: "((('%.21s' * #hud_title_text_string) = 'CUSTOMHUD:tzgq_toast:') and (not (#hud_title_text_string = #tzgq_toast_title)))",
-        }),
-      ]),
-    );
+    expect(hud.tzgq_toast_latch.bindings).toEqual([
+      { binding_name: "#hud_title_text_string" },
+      {
+        binding_name: "#hud_title_text_string",
+        binding_name_override: "#tzgq_toast_title",
+        binding_condition: "visibility_changed",
+      },
+      {
+        binding_type: "view",
+        source_property_name: "((('%.21s' * #hud_title_text_string) = 'CUSTOMHUD:tzgq_toast:') and (not (#hud_title_text_string = #tzgq_toast_title)))",
+        target_property_name: "#visible",
+      },
+    ]);
 
     // Slots only read latched #tzgq_toast_title (never #hud_title_text_string) and require [s] prefix + non-empty title.
     for (const idx of [0, 1, 2]) {
@@ -292,6 +296,61 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(titles[5]).toBe("CUSTOMHUD:tzgq_toast:[h]");
   });
 
+  it("emits customhud:busy before BTB title, defers during foreign customhud:busy, and resends after busy ends", () => {
+    let tick = 50;
+    const titles: string[] = [];
+    const sentEvents: Array<{ id: string; message: string }> = [];
+    const timeouts: Array<{ id: number; fn: () => void; delay: number; cleared: boolean }> = [];
+    const player = {
+      id: "p1",
+      isValid: true,
+      playSound: vi.fn(),
+      onScreenDisplay: { setTitle: vi.fn((text: string) => { titles.push(text); }) },
+    };
+    const toast = loadRuntime<{
+      notify: (p: unknown, payload: { icon: string; titleKey: string }) => boolean;
+      handleCustomHudBusy: (message: string) => boolean;
+    }>("ui/toast.js", ["notify", "handleCustomHudBusy"], {
+      ItemTypes: { get: () => undefined, getAll: () => [] },
+      EntityTypes: { getAll: () => [] },
+      system: {
+        get currentTick() { return tick; },
+        sendScriptEvent: vi.fn((id: string, message: string) => { sentEvents.push({ id, message }); }),
+        runTimeout: vi.fn((fn: () => void, delay: number) => {
+          const entry = { id: timeouts.length + 1, fn, delay, cleared: false };
+          timeouts.push(entry);
+          return entry.id;
+        }),
+        clearRun: vi.fn((id: number) => {
+          const found = timeouts.find(t => t.id === id);
+          if (found) found.cleared = true;
+        }),
+      },
+      completionToastEnabled: true,
+      toastStyle: "btb",
+      toastIcons: {},
+    });
+
+    // Foreign pack claims title channel for 30 ticks.
+    expect(toast.handleCustomHudBusy("p1 30")).toBe(true);
+    expect(toast.notify(player, { icon: "textures/items/diamond", titleKey: "t.q1" })).toBe(true);
+    // Title is deferred until tick 80 (not sent immediately).
+    expect(titles).toHaveLength(0);
+    expect(sentEvents).toHaveLength(0);
+
+    // Advance to tick 80 and run deferred resend timer.
+    tick = 80;
+    const defer = timeouts.find(t => !t.cleared && t.delay === 30);
+    expect(defer).toBeDefined();
+    defer!.fn();
+    expect(sentEvents).toEqual([{ id: "customhud:busy", message: "p1 10" }]);
+    expect(titles).toHaveLength(1);
+    expect(titles[0].startsWith("CUSTOMHUD:tzgq_toast:[s]0:textures/items/diamond$")).toBe(true);
+
+    // Self-echo of our own customhud:busy is ignored.
+    expect(toast.handleCustomHudBusy("p1 10")).toBe(false);
+  });
+
   it("coalesces multiple playerInventoryItemChange events in the same tick into one next-tick inspectCollect", () => {
     const scheduled: Array<() => void> = [];
     let onInvChange: ((ev: { player: unknown }) => void) | undefined;
@@ -348,6 +407,7 @@ describe("HUD completion toast adapter (§3)", () => {
       trackQuestBooks: vi.fn(),
       ui: vi.fn(),
       clearToastQueue: vi.fn(),
+      handleCustomHudBusy: vi.fn(),
       initToastAdapter: vi.fn(),
     });
 
