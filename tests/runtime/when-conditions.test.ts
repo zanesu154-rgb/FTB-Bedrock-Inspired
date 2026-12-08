@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadRuntime } from "./chest-harness";
+import { ItemStack, loadRuntime } from "./chest-harness";
 
 function place(dimensionId: string, x: number, y: number, z: number, getBiome?: (location: object) => { id: string }) {
   return { dimensionId, x, y, z, dimension: { id: dimensionId, getBiome } };
@@ -73,7 +73,7 @@ describe("when runtime", () => {
 
   it("uses the dead entity, the block, and the player as the three location sources", () => {
     const kill = harness([{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:the_end" } }]);
-    const dead = { typeId: "minecraft:zombie", dimension: { id: "minecraft:the_end" }, location: { x: 9, y: 9, z: 9 }, getComponent: () => undefined };
+    const dead = { isValid: true, typeId: "minecraft:zombie", dimension: { id: "minecraft:the_end" }, location: { x: 9, y: 9, z: 9 }, getComponent: () => undefined };
     kill.creditKill(kill.campaign, kill.scope, "minecraft:zombie", { ...kill.player, dimension: { id: "minecraft:overworld" }, location: { x: 0, y: 0, z: 0 } }, dead);
     expect(kill.record().conditions.c).toEqual({ count: 1, done: true });
 
@@ -143,4 +143,105 @@ describe("when runtime", () => {
     expect(done.setDynamicProperty).not.toHaveBeenCalled();
     expect(done.record().conditions.c).toEqual({ count: 1, done: true });
   });
+
+  it("skips a dead entity that throws, still counts kills without when, and judges when by the killer", () => {
+    const plain = harness([{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1 }]);
+    let reads = 0;
+    const unreadable = {
+      isValid: true,
+      get location() { reads += 1; throw new Error("invalid entity"); },
+      get dimension() { reads += 1; throw new Error("invalid entity"); },
+    };
+    plain.creditKill(plain.campaign, plain.scope, "minecraft:zombie", plain.player, unreadable);
+    expect(reads).toBe(0);
+    expect(plain.record().conditions.c).toEqual({ count: 1, done: true });
+
+    const killer = { ...plain.player, dimension: { id: "minecraft:nether" }, location: { x: 4, y: 70, z: 5 } };
+    const mixed = harness([
+      { id: "plain", type: "kill", entityId: "minecraft:zombie", count: 1 },
+      { id: "where", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:nether" } },
+    ]);
+    mixed.creditKill(mixed.campaign, mixed.scope, "minecraft:zombie", killer, unreadable);
+    expect(mixed.record().conditions.plain).toEqual({ count: 1, done: true });
+    expect(mixed.record().conditions.where).toEqual({ count: 1, done: true });
+
+    const elsewhere = harness([
+      { id: "plain", type: "kill", entityId: "minecraft:zombie", count: 1 },
+      { id: "where", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:the_end" } },
+    ]);
+    elsewhere.creditKill(elsewhere.campaign, elsewhere.scope, "minecraft:zombie", killer, unreadable);
+    expect(elsewhere.record().conditions.plain).toEqual({ count: 1, done: true });
+    expect(elsewhere.record().conditions.where).toBeUndefined();
+  });
+
+  it("computes a block, item, or interaction place only when a condition has when", () => {
+    const cases = [
+      { type: "break_block", target: "minecraft:stone", condition: { id: "c", type: "break_block", blockId: "minecraft:stone", count: 1 } },
+      { type: "place_block", target: "minecraft:stone", condition: { id: "c", type: "place_block", blockId: "minecraft:stone", count: 1 } },
+      { type: "use_item", target: "minecraft:bow", condition: { id: "c", type: "use_item", itemId: "minecraft:bow", count: 1 } },
+      { type: "interact_entity", target: "minecraft:villager", condition: { id: "c", type: "interact_entity", entityId: "minecraft:villager", count: 1 } },
+    ] as const;
+    for (const entry of cases) {
+      const idle = harness([entry.condition]);
+      const unread = vi.fn(() => { throw new Error("should not read"); });
+      idle.creditEvent(idle.player, idle.campaign, idle.scope, entry.type, entry.target, undefined, unread);
+      expect(unread, entry.type).not.toHaveBeenCalled();
+      expect(idle.record().conditions.c.count).toBe(1);
+    }
+    const scoped = harness([{ id: "c", type: "break_block", blockId: "minecraft:stone", count: 1, when: { height: { min: 1, max: 3 } } }]);
+    const read = vi.fn(() => place("minecraft:overworld", 0, 2, 0));
+    scoped.creditEvent(scoped.player, scoped.campaign, scoped.scope, "break_block", "minecraft:stone", undefined, read);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(scoped.record().conditions.c).toEqual({ count: 1, done: true });
+  });
+
+  it("uses the shared eventPlace from main.js only when a subscribed condition has when", () => {
+    const idlePlace = vi.fn();
+    const idle = listen([{ id: "c", type: "break_block", blockId: "minecraft:stone", count: 1 }], idlePlace);
+    idle.listeners.playerBreakBlock({
+      player: idle.player,
+      brokenBlockPermutation: { type: { id: "minecraft:stone" } },
+      block: { get location() { throw new Error("block"); }, get dimension() { throw new Error("block"); } },
+    });
+    expect(idlePlace).not.toHaveBeenCalled();
+    expect(idle.record().conditions.c.count).toBe(1);
+
+    const usedPlace = vi.fn(() => place("minecraft:overworld", 0, 8, 0));
+    const used = listen([{ id: "c", type: "place_block", blockId: "minecraft:stone", count: 1, when: { height: { min: 8, max: 8 } } }], usedPlace);
+    used.listeners.playerPlaceBlock({
+      player: used.player,
+      block: { typeId: "minecraft:stone", dimension: { id: "minecraft:overworld" }, location: { x: 0, y: 8, z: 0 } },
+    });
+    expect(usedPlace).toHaveBeenCalledTimes(1);
+    expect(used.record().conditions.c).toEqual({ count: 1, done: true });
+  });
 });
+
+function listen(conditions: Record<string, unknown>[], eventPlace: (...args: unknown[]) => unknown) {
+  const h = harness(conditions);
+  const listeners: Record<string, (event: Record<string, unknown>) => void> = {};
+  const signal = (name: string) => ({ subscribe: (cb: (event: Record<string, unknown>) => void) => { listeners[name] = cb; } });
+  const system = { currentTick: 1, beforeEvents: { startup: signal("startup") }, run: (fn: () => void) => fn() };
+  loadRuntime("main.js", [], {
+    ItemStack,
+    buildId: "test",
+    grantStarterBook: false,
+    campaigns: new Map([[h.campaign.id, h.campaign]]),
+    creditEvent: h.creditEvent,
+    creditKill: h.creditKill,
+    inspect: () => {},
+    eventPlace,
+    scopeFor: () => h.scope,
+    editTeam: () => {},
+    invalidateQuestBook: () => {},
+    trackQuestBooks: () => {},
+    ui: (key: string) => key,
+    system,
+    world: { afterEvents: Object.fromEntries([
+      "entityDie", "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity",
+      "itemStartUse", "itemUse", "itemCompleteUse", "itemStopUse", "itemReleaseUse",
+      "playerInventoryItemChange", "playerLeave", "playerDimensionChange", "playerSpawn",
+    ].map(name => [name, signal(name)])) },
+  });
+  return { ...h, listeners };
+}

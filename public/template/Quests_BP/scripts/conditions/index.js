@@ -142,6 +142,20 @@ export function completeCondition(player, campaign, scope, quest, condition, sna
   return changed;
 }
 
+function entriesNeedPlace(entries) {
+  return Boolean(entries?.some(entry => whenIsActive(entry.condition?.when)));
+}
+
+function resolvePlace(place, eligible) {
+  if (typeof place !== "function") return place;
+  if (!entriesNeedPlace(eligible)) return undefined;
+  try {
+    return place();
+  } catch {
+    return undefined;
+  }
+}
+
 export function creditEvent(player, campaign, scope, type, target, snapshot, place) {
   const key = `${type}:${target}`;
   const candidates = campaign.events?.get(key) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
@@ -152,6 +166,7 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
     const record = snapshot.record(quest.id);
     return !record.complete && !conditionState(record, condition.id).done && unlocked(scope, campaign, quest, snapshot);
   });
+  place = resolvePlace(place, eligible);
   const biomeState = { done: false };
   let cachedTime;
   let readTimeCount = 0;
@@ -199,16 +214,45 @@ export function creditKill(campaign, scope, entityId, player, deadEntity) {
       // Unreadable or removed entity skips family counting for this event.
     }
   }
-  const hasDirect = Boolean(campaign.events?.get(`kill:${entityId}`)?.length || campaign.kills?.get(entityId)?.length);
-  if (!hasDirect && !matchedFamilies.length) return 0;
+  const direct = campaign.events?.get(`kill:${entityId}`) ?? campaign.kills?.get(entityId);
+  if (!direct?.length && !matchedFamilies.length) return 0;
   const snapshot = createProgressSnapshot(scope, campaign);
-  const place = eventPlace(deadEntity?.dimension, deadEntity?.location);
+  let needsPlace = entriesNeedPlace(direct);
+  if (!needsPlace) {
+    for (const family of matchedFamilies) {
+      if (entriesNeedPlace(campaign.events?.get(`kill_family:${family}`))) {
+        needsPlace = true;
+        break;
+      }
+    }
+  }
+  // Only read a location when a candidate has when. A dead entity may already be
+  // invalid, and newer @minecraft/server builds throw on location or dimension.
+  // If that body cannot be read, judge when against the killer's position.
+  // Conditions without when never depend on this read.
+  const place = needsPlace ? killPlace(player, deadEntity) : undefined;
   let total = 0;
-  if (hasDirect) total += creditEvent(player, campaign, scope, "kill", entityId, snapshot, place);
+  if (direct?.length) total += creditEvent(player, campaign, scope, "kill", entityId, snapshot, place);
   for (const family of matchedFamilies) {
     total += creditEvent(player, campaign, scope, "kill_family", family, snapshot, place);
   }
   return total;
+}
+
+function killPlace(player, deadEntity) {
+  try {
+    if (deadEntity?.isValid) {
+      const place = eventPlace(deadEntity.dimension, deadEntity.location);
+      if (place) return place;
+    }
+  } catch {
+    // Invalid entity: fall through to the killer.
+  }
+  try {
+    return eventPlace(player?.dimension, player?.location);
+  } catch {
+    return undefined;
+  }
 }
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {

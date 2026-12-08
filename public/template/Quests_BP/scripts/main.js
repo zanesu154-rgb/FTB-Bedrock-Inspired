@@ -2,7 +2,7 @@ import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, Cu
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
-import { creditEvent, creditKill, inspect, inspectCollect } from "./conditions/index.js";
+import { creditEvent, creditKill, eventPlace, inspect, inspectCollect } from "./conditions/index.js";
 import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
@@ -12,14 +12,6 @@ import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toa
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
-function eventPlace(dimension, location) {
-  const dimensionId = dimension?.id;
-  const x = location?.x;
-  const y = location?.y;
-  const z = location?.z;
-  if (typeof dimensionId !== "string" || ![x, y, z].every(value => typeof value === "number" && Number.isFinite(value))) return undefined;
-  return { dimensionId, x, y, z, dimension };
-}
 const BOOK_VIEW_ENTITY = "tzgq:quest_book_view";
 const chargingUse = new Map();
 const recentStop = new Map();
@@ -120,16 +112,16 @@ world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
 });
 world.afterEvents.playerBreakBlock?.subscribe(({ player, brokenBlockPermutation, block }) => {
   const blockId = brokenBlockPermutation?.type?.id;
-  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "break_block", blockId, undefined, eventPlace(block?.dimension, block?.location)));
+  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "break_block", blockId, undefined, () => eventPlace(block?.dimension, block?.location)));
 });
 world.afterEvents.playerPlaceBlock?.subscribe(({ player, block }) => {
   const blockId = block?.typeId;
-  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "place_block", blockId, undefined, eventPlace(block?.dimension, block?.location)));
+  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "place_block", blockId, undefined, () => eventPlace(block?.dimension, block?.location)));
 });
 world.afterEvents.playerInteractWithEntity?.subscribe(({ player, target }) => {
   const entityId = target?.typeId;
   if (!entityId || entityId === BOOK_VIEW_ENTITY) return;
-  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId, undefined, eventPlace(player?.dimension, player?.location)));
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId, undefined, () => eventPlace(player?.dimension, player?.location)));
 });
 const RELEASE_TO_USE = new Set(["minecraft:bow", "minecraft:trident"]);
 const IGNORE_COMPLETE_USE = new Set(["minecraft:crossbow"]);
@@ -156,7 +148,7 @@ world.afterEvents.itemUse?.subscribe(({ source, itemStack }) => {
     if (pendingInstantUse.get(source.id) !== token) return;
     pendingInstantUse.delete(source.id);
     if (chargingUse.has(source.id)) return;
-    forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, eventPlace(source?.dimension, source?.location)));
+    forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
   };
   if (typeof system.run === "function") system.run(run);
   else run();
@@ -168,7 +160,7 @@ world.afterEvents.itemCompleteUse?.subscribe(({ source, itemStack }) => {
   recentStop.delete(source.id);
   pendingInstantUse.delete(source.id);
   if (IGNORE_COMPLETE_USE.has(itemId)) return;
-  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, eventPlace(source?.dimension, source?.location)));
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
 });
 world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id) return;
@@ -183,7 +175,7 @@ world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
   const fromCharging = active?.itemId === itemId;
   const fromRecentStop = stopped?.itemId === itemId && tick - stopped.tick >= 0 && tick - stopped.tick <= 1;
   if (!fromCharging && !fromRecentStop) return;
-  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, eventPlace(source?.dimension, source?.location)));
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
 });
 world.afterEvents.itemStopUse?.subscribe(({ source }) => {
   if (!source?.id) return;
