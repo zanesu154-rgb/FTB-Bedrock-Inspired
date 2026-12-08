@@ -25,6 +25,7 @@ import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, BG_MAX_TOTAL, usedBackgroundIds } from "../export/background";
+import { pngSize } from "../editor/nineSlice";
 import { decodeBackup, encodeBackup } from "./backup";
 import { isPng, resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
@@ -115,6 +116,8 @@ type EditorState = {
   iconUrls: Record<string, string>;
   backgroundFiles: Record<string, Uint8Array>;
   backgroundUrls: Record<string, string>;
+  backgroundSizes: Record<string, readonly [number, number]>;
+  backgroundUnlocked: boolean;
   itemNames: ItemNames;
   importedResources: ImportedResources;
   importMainPack: (files: File[]) => Promise<number>;
@@ -155,6 +158,8 @@ type EditorState = {
   setName: (name: string) => void;
   updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "background">>) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
+  setPageBackground: (background: Chapter["pages"][number]["background"]) => void;
+  setBackgroundUnlocked: (unlocked: boolean) => void;
   saveBackground: (assetId: string, bytes: Uint8Array) => Promise<string | null>;
   setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
@@ -445,6 +450,8 @@ export const useEditor = create<EditorState>((set, get) => {
     iconUrls: {},
     backgroundFiles: {},
     backgroundUrls: {},
+    backgroundSizes: {},
+    backgroundUnlocked: false,
     itemNames: {},
     importedResources: {},
     async boot() {
@@ -640,7 +647,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     dragPreview: null,
     setDragPreview(dragPreview) { set({ dragPreview }); },
-    finishDrag() {
+    finishDrag(): Point | undefined {
       const state = get();
       const draft = state.dragPreview;
       if (!draft) return;
@@ -1025,6 +1032,19 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(next, lang);
       if (!background) void dropUnusedBackgrounds(next);
     },
+    setPageBackground(background) {
+      const state = get();
+      const next = mapPages(state.config, state.campaignId, state.chapterId, page => {
+        if (page.id !== state.pageId) return page;
+        const copy = { ...page };
+        if (background === undefined) delete copy.background;
+        else copy.background = background;
+        return copy;
+      });
+      commit(next, state.lang);
+      if (!background) void dropUnusedBackgrounds(next);
+    },
+    setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
     async saveBackground(assetId, bytes) {
       const problem = backgroundFileError(bytes);
       if (problem) return problem;
@@ -1039,9 +1059,12 @@ export const useEditor = create<EditorState>((set, get) => {
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
       const previous = get().backgroundUrls[assetId];
       if (previous) URL.revokeObjectURL(previous);
+      let size: readonly [number, number] | undefined;
+      try { size = pngSize(bytes); } catch { size = undefined; }
       set({
         backgroundFiles: { ...get().backgroundFiles, [assetId]: bytes },
         backgroundUrls: { ...get().backgroundUrls, [assetId]: url },
+        backgroundSizes: size ? { ...get().backgroundSizes, [assetId]: size } : get().backgroundSizes,
       });
       return null;
     },
@@ -1287,6 +1310,7 @@ function replaceIconUrls(previous: Record<string, string>, next: Record<string, 
 async function readBackgroundState(projectId: string) {
   const files: Record<string, Uint8Array> = {};
   const urls: Record<string, string> = {};
+  const sizes: Record<string, readonly [number, number]> = {};
   for (const row of await readBlobs(projectId)) {
     if (!row.logicalId.startsWith("bg:")) continue;
     const bytes = new Uint8Array(await row.blob.arrayBuffer());
@@ -1294,8 +1318,9 @@ async function readBackgroundState(projectId: string) {
     const id = row.logicalId.slice("bg:".length);
     files[id] = bytes;
     urls[id] = URL.createObjectURL(row.blob);
+    try { sizes[id] = pngSize(bytes); } catch { /* header-only read; skip a corrupt file */ }
   }
-  return { backgroundFiles: files, backgroundUrls: urls };
+  return { backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes };
 }
 
 function replaceBackgrounds(previous: Record<string, string>, next: { backgroundFiles: Record<string, Uint8Array>; backgroundUrls: Record<string, string> }) {
@@ -1309,6 +1334,7 @@ async function dropUnusedBackgrounds(config: QuestConfig) {
   const used = new Set(usedBackgroundIds(config));
   const files = { ...backgroundFiles };
   const urls = { ...backgroundUrls };
+  const sizes = { ...useEditor.getState().backgroundSizes };
   let changed = false;
   for (const id of Object.keys(files)) {
     if (used.has(id)) continue;
@@ -1316,9 +1342,10 @@ async function dropUnusedBackgrounds(config: QuestConfig) {
     if (urls[id]) URL.revokeObjectURL(urls[id]);
     delete files[id];
     delete urls[id];
+    delete sizes[id];
     changed = true;
   }
-  if (changed) useEditor.setState({ backgroundFiles: files, backgroundUrls: urls });
+  if (changed) useEditor.setState({ backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes });
 }
 
 async function openEditor() {

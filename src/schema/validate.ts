@@ -585,8 +585,13 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
   if (config.background) check(config.background, { field: "background" }, "书本");
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) {
-      if (!chapter.background) continue;
-      check(chapter.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, `章节 ${chapter.id}`);
+      if (chapter.background) {
+        check(chapter.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, `章节 ${chapter.id}`);
+      }
+      for (const page of chapter.pages) {
+        if (!page.background) continue;
+        check(page.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, `页面 ${page.id}`);
+      }
     }
   }
   const total = [...counted.values()].reduce((sum, size) => sum + size, 0);

@@ -14,7 +14,7 @@ import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
-import { BookBackgroundCard, ChapterBackgroundCard } from "./editor/forms/BackgroundCard";
+import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
 import { Caption, Field } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText } from "./ui/siteLanguage";
@@ -149,8 +149,13 @@ function Shell() {
   }, [display, selection]);
   useEffect(() => {
     const inspect = () => { setTab("quest"); setPanel("details"); };
+    const showBookBackground = () => { setTab("skin"); setPanel("details"); };
+    window.addEventListener("tzgq:show-book-background", showBookBackground);
     window.addEventListener("tzgq:inspect-quest", inspect);
-    return () => window.removeEventListener("tzgq:inspect-quest", inspect);
+    return () => {
+      window.removeEventListener("tzgq:inspect-quest", inspect);
+      window.removeEventListener("tzgq:show-book-background", showBookBackground);
+    };
   }, []);
   if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
@@ -722,6 +727,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   return <>
     <p className="pack-label">{uiText("页面")}</p>
+    <PageBackgroundCard pageId={page.id} value={page.background} />
     <label className="field">{uiText("页面可见模式")}
       <select aria-label={uiText("页面可见模式")} value={page.visibilityMode ?? "all"} onChange={event => {
         state.setPageVisibilityMode(event.target.value as "all" | "lookahead");

@@ -72,3 +72,12 @@ export function pageInset(canvas: { width: number; height: number; target?: Book
   const y = center(canvas.height, page.height);
   return { x: canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, x) : x, y: Math.max(0, y) };
 }
+
+/** The exported graph viewport, in this page's coordinates. Width is the book canvas, not the page. */
+export function visibleCanvasGuide(
+  page: { width: number; height: number },
+  canvas: { width: number; height: number; target?: BookTarget },
+) {
+  const inset = pageInset(canvas, page);
+  return { x: -inset.x, y: -inset.y, width: canvas.width, height: canvas.height };
+}

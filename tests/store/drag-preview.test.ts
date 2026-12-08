@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { canvasViewport, projectBook, visibleCanvasGuide } from "../../src/editor/canvasFit";
 import { useEditor } from "../../src/store/editorStore";
 import { loadSampleConfig, sampleLang } from "../../src/schema/sample";
 
@@ -44,6 +45,35 @@ it.each(["desktop", "phone"] as const)("grows the %s page and undoes the move an
   expect(next.history).toHaveLength(2);
   store.undo();
   expect(useEditor.getState().config).toEqual(config);
+});
+
+function canvasOf(config: ReturnType<typeof loadSampleConfig>) {
+  return canvasViewport(projectBook(config.campaigns, { kind: "desktop" }), "prototype");
+}
+
+it.each([["left", -40, 40], ["right", 400, 40], ["top", 40, -30]] as const)("dragging past the %s edge grows the page and keeps the canvas guide on the game viewport", (side, x, y) => {
+  const config = loadSampleConfig();
+  const chapter = config.campaigns[0].chapters[0];
+  const page = chapter.pages[0];
+  const quest = config.campaigns[0].quests.find(entry => entry.id === "ready")!;
+  const beforeCanvas = canvasOf(config);
+  const before = visibleCanvasGuide(page, beforeCanvas);
+  useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: { kind: "desktop" }, campaignId: "trail",
+    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const store = useEditor.getState();
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x, y } },
+    delta: { x: x - quest.x, y: y - quest.y }, pointer: { x, y } });
+  store.finishDrag();
+  const next = useEditor.getState();
+  const resized = next.config.campaigns[0].chapters[0].pages[0];
+  if (side === "top") expect(resized.height).toBeGreaterThan(page.height);
+  else expect(resized.width).toBeGreaterThan(page.width);
+  const afterCanvas = canvasOf(next.config);
+  const after = visibleCanvasGuide(resized, afterCanvas);
+  expect(afterCanvas.width).toBe(beforeCanvas.width);
+  expect(after.width).toBe(before.width);
+  expect(after.width).toBe(afterCanvas.width);
+  expect(after.width).not.toBe(resized.width);
 });
 
 it.each(["handle", "drag"] as const)("grows northwest through %s, shifts existing waypoints, then restores the page in one undo", action => {

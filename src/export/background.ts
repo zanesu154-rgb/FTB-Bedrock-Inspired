@@ -8,11 +8,15 @@ export const BG_MAX_TOTAL = 2 * 1024 * 1024;
 export const BG_DEFAULT_OPACITY = 0.6;
 export const BOOK_BACKGROUND_ID = "book";
 
+export type BackgroundPlacement = { x: number; y: number; width: number; height: number };
+export type BackgroundLevel = "book" | "chapter" | "page";
+
 export type ResolvedBackground = {
   assetId: string;
   fit: BackgroundFit;
   opacity: number;
   scroll: BackgroundScroll;
+  placement?: BackgroundPlacement;
 };
 
 export type PageBackground = ResolvedBackground & {
@@ -21,9 +25,17 @@ export type PageBackground = ResolvedBackground & {
 };
 
 export function chapterBackgroundId(chapterId: string) {
-  const raw = `ch_${chapterId}`;
+  return scopedBackgroundId("ch", chapterId);
+}
+
+export function pageBackgroundId(pageId: string) {
+  return scopedBackgroundId("pg", pageId);
+}
+
+function scopedBackgroundId(prefix: string, id: string) {
+  const raw = `${prefix}_${id}`;
   if (raw.length <= 32 && isConfigId(raw)) return raw;
-  const trimmed = `ch_${chapterId.replace(/[^a-z0-9_]/g, "").slice(0, 29)}`;
+  const trimmed = `${prefix}_${id.replace(/[^a-z0-9_]/g, "").slice(0, 29)}`;
   return isConfigId(trimmed) ? trimmed : BOOK_BACKGROUND_ID;
 }
 
@@ -33,14 +45,33 @@ export function resolveBackground(config: BackgroundConfig): ResolvedBackground 
     fit: config.fit ?? "cover",
     opacity: config.opacity ?? BG_DEFAULT_OPACITY,
     scroll: config.scroll ?? "fixed",
+    ...(config.placement ? { placement: config.placement } : {}),
   };
 }
 
-/** undefined inherits the book. null is an explicit empty chapter. */
-export function effectiveBackground(book: BackgroundConfig | undefined, chapter: { background?: BackgroundConfig | null }) {
-  if (chapter.background === null) return undefined;
-  const chosen = chapter.background ?? book;
+export type BackgroundOwner = { background?: BackgroundConfig | null };
+
+/** Page beats chapter beats book. null at the winning level means no image. */
+export function backgroundSource(book: BackgroundConfig | undefined, chapter: BackgroundOwner, page?: BackgroundOwner): {
+  level: BackgroundLevel;
+  config?: BackgroundConfig;
+} {
+  if (page && page.background !== undefined) return { level: "page", config: page.background ?? undefined };
+  if (chapter.background !== undefined) return { level: "chapter", config: chapter.background ?? undefined };
+  return { level: "book", config: book };
+}
+
+/** undefined inherits. null is an explicit empty level. */
+export function effectiveBackground(book: BackgroundConfig | undefined, chapter: BackgroundOwner, page?: BackgroundOwner) {
+  const chosen = backgroundSource(book, chapter, page).config;
   return chosen ? resolveBackground(chosen) : undefined;
+}
+
+/** Fixed with no placement stays a 100% viewport image. Scroll defaults to the viewport width and the image aspect, at the top of the page. */
+export function defaultScrollPlacement(pixels: readonly [number, number], viewportWidth: number): BackgroundPlacement {
+  const width = viewportWidth;
+  const height = Math.max(1, Math.round(width * pixels[1] / Math.max(1, pixels[0])));
+  return { x: 0, y: 0, width, height };
 }
 
 export function usedBackgroundIds(config: QuestConfig) {
@@ -49,6 +80,7 @@ export function usedBackgroundIds(config: QuestConfig) {
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) {
       if (chapter.background) ids.add(chapter.background.assetId);
+      for (const page of chapter.pages) if (page.background) ids.add(page.background.assetId);
     }
   }
   return [...ids];

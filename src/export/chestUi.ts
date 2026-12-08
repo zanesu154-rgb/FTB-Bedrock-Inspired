@@ -1,4 +1,4 @@
-import { coverCrop, type PageBackground } from "./background";
+import { coverCrop, defaultScrollPlacement, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
@@ -270,13 +270,15 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 function backgroundControl(background: PageBackground, view: { width: number; height: number }): UiControl {
+  const placed = background.placement ?? (background.scroll === "scroll" ? defaultScrollPlacement(background.pixels, view.width) : undefined);
+  const size = placed ? [placed.width, placed.height] as [number, number] : ["100%", "100%"] as ["100%", "100%"];
   const control: UiControl = {
-    type: "image", texture: background.texture, layer: 0, size: ["100%", "100%"],
-    offset: [0, 0], anchor_from: "top_left", anchor_to: "top_left", alpha: background.opacity,
+    type: "image", texture: background.texture, layer: 0, size,
+    offset: placed ? [placed.x, placed.y] : [0, 0], anchor_from: "top_left", anchor_to: "top_left", alpha: background.opacity,
   };
   if (background.fit === "tile") return { ...control, tiled: true };
   if (background.fit === "stretch") return { ...control, keep_ratio: false };
-  const crop = coverCrop(background.pixels, [view.width, view.height]);
+  const crop = coverCrop(background.pixels, placed ? [placed.width, placed.height] : [view.width, view.height]);
   return { ...control, keep_ratio: false, uv: crop.uv, uv_size: crop.uv_size };
 }
 
@@ -322,7 +324,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     ...box([inset.x, inset.y], [page.width, page.height], 1),
     type: "collection_panel", collection_name: COLLECTION, clips_children: true,
     controls: [
-      ...(background?.scroll === "scroll" ? [{ custom_bg: backgroundControl(background, { width: page.width, height: page.height }) }] : []),
+      ...(background?.scroll === "scroll" ? [{ custom_bg: backgroundControl(background, canvas) }] : []),
       ...page.edges.map((edge, index) => {
         if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
         const { x, y, width, height } = edge.rect;

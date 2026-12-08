@@ -204,7 +204,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     setDetailReturn(null);
     setChoicePreview(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
-  const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId, backgroundFiles, backgroundUrls } = state;
+  const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId, backgroundFiles, backgroundUrls, backgroundSizes } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
 
   const comparison = useComparison(projectId);
@@ -279,17 +279,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       liveTextures.set(key, { url, pixels: [64, 64] });
       return key;
     };
-    const chosen = effectiveBackground(config.background, chapter);
-    const chosenBytes = chosen ? backgroundFiles[chosen.assetId] : undefined;
+    const authoredPage = chapter.pages.find(entry => entry.id === state.pageId);
+    const chosen = effectiveBackground(config.background, chapter, authoredPage);
+    const pixels = chosen ? backgroundSizes[chosen.assetId] : undefined;
     let liveBackground: ReturnType<typeof toPageBackground> | undefined;
-    if (chosen && chosenBytes) {
-      try {
-        liveBackground = toPageBackground(chosen, pngSize(chosenBytes));
-        const url = backgroundUrls[chosen.assetId];
-        if (url) liveTextures.set(liveBackground.texture, { url, pixels: liveBackground.pixels });
-      } catch {
-        liveBackground = undefined;
-      }
+    if (chosen && pixels) {
+      liveBackground = toPageBackground(chosen, pixels);
+      const url = backgroundUrls[chosen.assetId];
+      if (url) liveTextures.set(liveBackground.texture, { url, pixels: liveBackground.pixels });
     }
     const control = liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
@@ -829,6 +826,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
+  if (name === "custom_bg" && scene.editor) return null;
   return <div key={name} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
     ref={canScroll ? node => {
