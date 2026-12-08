@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
 import type { ScrollThroughExperiment } from "../../src/export/chestUi";
 import { parseConfig } from "../../src/schema/quest";
@@ -8,7 +9,7 @@ import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
 
 function tallScrollingConfig() {
   const config = parseConfig({
-    schemaVersion: 1,
+    schemaVersion: 2,
     campaigns: [{
       id: "trail",
       titleKey: "tzgq.campaign.trail.title",
@@ -21,7 +22,18 @@ function tallScrollingConfig() {
         pages: [{ id: "route", width: 300, height: 600, edges: [] }],
       }],
       quests: [
-        node("top", { x: 80, y: 40 }),
+        node("top", {
+          x: 80,
+          y: 40,
+          rewards: [{
+            id: "r_choice",
+            type: "choice",
+            options: [
+              { type: "item", itemId: "minecraft:diamond", count: 1 },
+              { type: "xp", amount: 5, unit: "points" },
+            ],
+          }],
+        }),
         node("bottom", { x: 80, y: 520, deps: ["top"] }),
       ],
     }],
@@ -29,7 +41,7 @@ function tallScrollingConfig() {
   return { config, lang: withLang(config).lang };
 }
 
-async function exportChestUi(mode?: ScrollThroughExperiment) {
+async function exportShields(mode?: ScrollThroughExperiment) {
   const { config, lang } = tallScrollingConfig();
   const input = {
     config,
@@ -41,62 +53,81 @@ async function exportChestUi(mode?: ScrollThroughExperiment) {
     ...(mode ? { scrollThroughExperiment: mode } : {}),
   };
   const { files } = await buildPackFiles(input);
-  // Also run full buildPack (zip + selfCheck) to ensure every prototype pack is valid.
   const packed = await buildPack(input);
   expect(packed.bytes.byteLength).toBeGreaterThan(0);
   const raw = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!);
-  return { raw, ui: JSON.parse(raw) };
+  const ui = expandChestTemplates(JSON.parse(raw));
+  const data = Object.assign({}, ...ui.tzgq_quest_book.controls[0].tzgq_data.controls);
+  const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
+  const detailChildren = Object.assign({}, ...data[detailKey].controls);
+  const bodyChildren = Object.assign({}, ...detailChildren.body.controls);
+  const confirmChildren = Object.assign({}, ...bodyChildren.confirmation.controls);
+  const choiceChildren = Object.assign({}, ...bodyChildren.choice_dialog_0.controls);
+  const modalChildren = Object.assign({}, ...data.tzgq_modal_0.controls);
+  return {
+    raw,
+    ui,
+    shields: [
+      detailChildren.shield,
+      confirmChildren.confirmation_shield,
+      choiceChildren.choice_shield,
+      modalChildren.modal_shield,
+    ],
+  };
 }
 
-describe("scroll-through minimal prototype experiment switch", () => {
-  it("defaults to off without emitting experimental scroll templates", async () => {
-    const { raw, ui } = await exportChestUi();
+describe("scroll-through round-2 prototype (overlayShield d1/d2/d3 + off baseline)", () => {
+  it("defaults to off without modifying overlayShield or emitting removed a1/a2/b templates", async () => {
+    const { raw, ui, shields } = await exportShields();
     expect(ui["tzgq_scroll_view@common.scroll_view_control"]).toBeUndefined();
-    expect(ui["tzgq_scrolling_panel_base@common.scrolling_panel_base"]).toBeUndefined();
-    expect(ui["tzgq_scrolling_panel@common.scrolling_panel"]).toBeUndefined();
-    expect(raw).not.toContain("chest.tzgq_scrolling_panel");
-    expect(raw).toContain("scroll@common.scrolling_panel");
+    expect(raw).not.toContain("tzgq_scrolling_panel");
+    for (const shield of shields) {
+      expect(shield.type).toBe("input_panel");
+      expect(shield.consume_hover_events).toBe(true);
+      expect(shield.modal).toBeUndefined();
+      expect(shield.prevent_touch_input).toBeUndefined();
+      expect(shield.controls).toHaveLength(1);
+    }
   });
 
-  it("scheme A1: derives tzgq_scroll_view with always_listen_to_input=false only", async () => {
-    const { raw, ui } = await exportChestUi("a1");
-    expect(ui["tzgq_scroll_view@common.scroll_view_control"]).toEqual({
-      always_listen_to_input: false,
-    });
-    expect(ui["tzgq_scrolling_panel_base@common.scrolling_panel_base"]).toBeDefined();
-    expect(ui["tzgq_scrolling_panel@common.scrolling_panel"]).toBeDefined();
-    // Graph page uses derived scroll panel; detail description stays on common.scrolling_panel.
-    expect(raw).toContain("scroll@chest.tzgq_scrolling_panel");
-    expect(raw).toContain("scroll@common.scrolling_panel");
+  it("scheme D1: adds modal=true to all overlayShield instances", async () => {
+    const { shields } = await exportShields("d1");
+    for (const shield of shields) {
+      expect(shield.type).toBe("input_panel");
+      expect(shield.consume_hover_events).toBe(true);
+      expect(shield.modal).toBe(true);
+    }
   });
 
-  it("scheme A2: derives tzgq_scroll_view with always_listen_to_input=false and always_handle_pointer=false", async () => {
-    const { ui } = await exportChestUi("a2");
-    expect(ui["tzgq_scroll_view@common.scroll_view_control"]).toEqual({
-      always_listen_to_input: false,
-      always_handle_pointer: false,
-    });
+  it("scheme D2: embeds a full-screen empty scroll_view (layer 0) inside all overlayShield instances", async () => {
+    const { shields } = await exportShields("d2");
+    for (const shield of shields) {
+      const children = Object.assign({}, ...shield.controls);
+      expect(children.dim).toBeDefined();
+      expect(children.shield_scroll).toMatchObject({
+        type: "scroll_view",
+        layer: 0,
+        size: ["100%", "100%"],
+        touch_mode: "$touch",
+        always_listen_to_input: false,
+        always_handle_pointer: true,
+        allow_scroll_even_when_content_fits: true,
+        scroll_content: "shield_scroll_content",
+        scroll_view_port: "shield_scroll_viewport",
+      });
+    }
   });
 
-  it("scheme B: binds #enabled = (not hasTag('|overlay|')) onto tzgq_scroll_view without ' or '", async () => {
-    const { raw, ui } = await exportChestUi("b");
-    const scrollView = ui["tzgq_scroll_view@common.scroll_view_control"];
-    expect(scrollView.collection_index).toBe(0);
-    expect(scrollView.modifications).toHaveLength(1);
-    expect(scrollView.modifications[0]).toMatchObject({
-      array_name: "bindings",
-      operation: "insert_back",
-    });
-    const inserted = scrollView.modifications[0].value;
-    expect(inserted).toEqual(expect.arrayContaining([
-      expect.objectContaining({ binding_type: "collection_details", binding_collection_name: "container_items" }),
-      expect.objectContaining({ binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" }),
-      expect.objectContaining({
-        binding_type: "view",
-        target_property_name: "#enabled",
-        source_property_name: "(not (not ((#hover_text - '|overlay|') = #hover_text)))",
-      }),
-    ]));
-    expect(raw).not.toContain(" or ");
+  it("scheme D3: adds prevent_touch_input, always_handle_pointer, and consume_event to all overlayShield instances", async () => {
+    const { shields } = await exportShields("d3");
+    for (const shield of shields) {
+      expect(shield).toMatchObject({
+        type: "input_panel",
+        consume_hover_events: true,
+        prevent_touch_input: true,
+        always_handle_pointer: true,
+        consume_event: true,
+      });
+    }
   });
 });

@@ -87,7 +87,7 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
     if (!value || typeof value !== "object") return value;
     const output: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      if (key === "scroll@common.scrolling_panel" || key === "scroll@chest.tzgq_scrolling_panel") {
+      if (key === "scroll@common.scrolling_panel") {
         const target = (child as UiControl).$scrolling_content;
         if (target === "chest.detail_desc_content") {
           const content = document["detail_desc_content"] as UiControl | undefined;

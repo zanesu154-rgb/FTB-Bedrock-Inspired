@@ -9,7 +9,8 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi } from "./detailUi";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi, type ScrollThroughExperiment } from "./detailUi";
+export type { ScrollThroughExperiment };
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -186,69 +187,6 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export type ScrollThroughExperiment = "off" | "a1" | "a2" | "b";
-
-function scrollThroughTemplates(mode: Exclude<ScrollThroughExperiment, "off">): Record<string, Record<string, unknown>> {
-  const scrollView: Record<string, unknown> = mode === "a1"
-    ? { always_listen_to_input: false }
-    : mode === "a2"
-      ? { always_listen_to_input: false, always_handle_pointer: false }
-      : {
-        collection_index: 0,
-        modifications: [{
-          array_name: "bindings",
-          operation: "insert_back",
-          value: [details, hover, bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
-        }],
-      };
-  return {
-    "tzgq_scroll_view@common.scroll_view_control": scrollView,
-    "tzgq_scrolling_panel_base@common.scrolling_panel_base": {
-      controls: [{
-        "$scroll_view_name@chest.tzgq_scroll_view": {
-          allow_scroll_even_when_content_fits: "$allow_scroll_even_when_content_fits",
-        },
-      }],
-    },
-    "tzgq_scrolling_panel@common.scrolling_panel": {
-      controls: [
-        {
-          "scroll_touch@chest.tzgq_scrolling_panel_base": {
-            ignored: "(not $touch)",
-            variables: [
-              { requires: "$wider_scroll_area", $pane_size_touch: "$scrolling_pane_size_touch" },
-              { requires: "(not $wider_scroll_area)", $pane_size_touch: "$scrolling_pane_size" },
-            ],
-            size: "$pane_size_touch",
-            offset: "$scrolling_pane_offset",
-            $scroll_bar_contained: "$scroll_bar_contained_touch",
-            $use_touch_mode: true,
-            $scroll_box_visible: "$scroll_box_visible_touch",
-            $background_size: "$background_size_touch",
-            $background_offset: "$background_offset_touch",
-            $scroll_view_port_size: "$scroll_view_port_size_touch",
-            $scroll_view_port_max_size: "$scroll_view_port_max_size_touch",
-            $scroll_view_port_offset: "$scroll_view_port_offset_touch",
-            $scroll_track_image_control: "common.empty_panel",
-            $scroll_bar_left_padding_size: "$scroll_bar_left_padding_size_touch",
-            $scroll_bar_right_padding_size: "$scroll_bar_right_padding_size_touch",
-            $view_port_size: "$view_port_size_touch",
-            $scroll_size: "$scroll_size_touch",
-            $allow_scroll_even_when_content_fits: "$allow_scrolling_even_when_content_fits",
-          },
-        },
-        {
-          "scroll_mouse@chest.tzgq_scrolling_panel_base": {
-            ignored: "$touch",
-            size: "$scrolling_pane_size",
-            offset: "$scrolling_pane_offset",
-          },
-        },
-      ],
-    },
-  };
-}
-
 export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", scrollThroughExperiment: ScrollThroughExperiment = "off") {
   const foreground = (id: string) => {
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
@@ -265,18 +203,17 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, scrollThroughExperiment),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
-  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, scrollThroughExperiment) }));
+  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome) }));
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
   return { ...templates, ...scrollContents,
-    ...(scrollThroughExperiment !== "off" && Object.keys(scrollContents).length ? scrollThroughTemplates(scrollThroughExperiment) : {}),
     ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
     ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
@@ -303,7 +240,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...pageControls,
           ...scrollChrome,
           ...details,
-          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin) })),
+          ...modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, scrollThroughExperiment) })),
         ],
       } }],
     },
@@ -323,7 +260,7 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], scrollThroughExperiment: ScrollThroughExperiment = "off"): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[]): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -404,7 +341,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents, scrollThroughExperiment) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
         ],
       } },
       ...(scrolling && scrollChrome ? [] : chromeControls),
@@ -442,7 +379,7 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
 }
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
-  content?: Record<string, UiControl>, scrollThroughExperiment: ScrollThroughExperiment = "off"): UiControl {
+  content?: Record<string, UiControl>): UiControl {
   const viewport = {
     ...box([0, 0], [book.width, book.height], 1), type: "panel", clips_children: true,
   };
@@ -453,9 +390,8 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
     ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
     controls: [{ page_layer: pageLayer }],
   };
-  const scrollTemplate = scrollThroughExperiment === "off" ? "common.scrolling_panel" : "chest.tzgq_scrolling_panel";
   return { ...viewport, controls: [{
-    [`scroll@${scrollTemplate}`]: {
+    "scroll@common.scrolling_panel": {
       ...box([0, 0], FULL_SCREEN),
       $show_background: false, $scrolling_content: `chest.${name}`,
       $scroll_size: [8, "100%"], $scroll_size_touch: [8, "100%"],
@@ -579,7 +515,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   };
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId, scrollThroughExperiment: ScrollThroughExperiment = "off"): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;
@@ -588,7 +524,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string) => st
     ...fullScreenOverlay(skin), layer: 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
-      { modal_shield: overlayShield(skin) },
+      { modal_shield: overlayShield(skin, scrollThroughExperiment) },
       { modal_body: {
         ...box([0, 0], [width, height], 2), type: "collection_panel", collection_name: COLLECTION,
         anchor_from: "center", anchor_to: "center",

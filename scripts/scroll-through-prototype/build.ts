@@ -8,7 +8,7 @@ import { skinView } from "../../src/skin/vanilla-icons";
 import type { ExportIdentity } from "../../src/store/progressMode";
 
 type Variant = {
-  mode: Exclude<ScrollThroughExperiment, "off">;
+  mode: ScrollThroughExperiment;
   fileName: string;
   packName: string;
   label: string;
@@ -17,25 +17,32 @@ type Variant = {
 
 const VARIANTS: Variant[] = [
   {
-    mode: "a1",
-    fileName: "scroll-proto-a1-listen-false.mcaddon",
-    packName: "BTB Scroll Proto A1 (always_listen_to_input=false)",
-    label: "方案 A1：always_listen_to_input = false",
-    uuidPrefix: "63a10000-0000-4000-8000-0000000000",
+    mode: "off",
+    fileName: "scroll-proto-off-baseline.mcaddon",
+    packName: "BTB Scroll Proto OFF (baseline)",
+    label: "对照包（off）：与当前 main 正式导出完全一致",
+    uuidPrefix: "64000000-0000-4000-8000-0000000000",
   },
   {
-    mode: "a2",
-    fileName: "scroll-proto-a2-listen-pointer-false.mcaddon",
-    packName: "BTB Scroll Proto A2 (listen=false, pointer=false)",
-    label: "方案 A2：always_listen_to_input = false + always_handle_pointer = false",
-    uuidPrefix: "63a20000-0000-4000-8000-0000000000",
+    mode: "d1",
+    fileName: "scroll-proto-d1-shield-modal.mcaddon",
+    packName: "BTB Scroll Proto D1 (shield modal=true)",
+    label: "方案 D1：overlayShield 增加 modal: true",
+    uuidPrefix: "64d10000-0000-4000-8000-0000000000",
   },
   {
-    mode: "b",
-    fileName: "scroll-proto-b-bind-enabled.mcaddon",
-    packName: "BTB Scroll Proto B (#enabled=not |overlay|)",
-    label: "方案 B：scroll_view 绑定 #enabled = (not hasTag('|overlay|'))",
-    uuidPrefix: "63b00000-0000-4000-8000-0000000000",
+    mode: "d2",
+    fileName: "scroll-proto-d2-shield-scroll-view.mcaddon",
+    packName: "BTB Scroll Proto D2 (shield empty scroll_view)",
+    label: "方案 D2：overlayShield 内置全屏空 scroll_view（layer 0）",
+    uuidPrefix: "64d20000-0000-4000-8000-0000000000",
+  },
+  {
+    mode: "d3",
+    fileName: "scroll-proto-d3-shield-prevent-input.mcaddon",
+    packName: "BTB Scroll Proto D3 (shield prevent_touch_input+consume_event)",
+    label: "方案 D3：overlayShield 增加 prevent_touch_input + always_handle_pointer + consume_event",
+    uuidPrefix: "64d30000-0000-4000-8000-0000000000",
   },
 ];
 
