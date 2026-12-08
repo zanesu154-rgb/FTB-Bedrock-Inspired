@@ -56,31 +56,35 @@ function gate(marker: string, slot: number, control: UiControl): UiControl {
 export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
 const enabled = "|enabled|";
 
+export type TooltipViewport = { minX: number; maxX: number; minY: number; maxY: number };
+export const DEFAULT_TOOLTIP_VIEWPORT: TooltipViewport = { minX: -132, maxX: 482, minY: -50, maxY: 274 };
+
 export function tooltipBounds(
   x: number,
   y: number,
   text: readonly string[],
-  panelHeight = 224,
+  viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
   iconWidth = 20,
-  iconHeight = 20,
-  panelWidth = 350,
+  _iconHeight = 20,
   extraLines = 0,
 ) {
   const widths = text.map(line => [...line].reduce((length, char) =>
-    length + (/[^\u0000-\u00ff]/u.test(char) ? 9 : char === " " ? 3 : 6), 0));
+    length + (/[^\u0000-\u00ff]/u.test(char) ? 8 : char === " " ? 3 : 5), 0));
   const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
   const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth))) + extraLines;
   const width = contentWidth + 10;
-  const titleHeight = Math.min(panelHeight - 28, rows * 11);
+  const maxHeight = Math.max(20, viewport.maxY - viewport.minY);
+  const titleHeight = Math.min(maxHeight - 10, rows * 11);
   const height = 9 + titleHeight;
-  const flipLeft = x + iconWidth + 2 + width > panelWidth - 4;
-  const flipDown = y - 2 - height < 4;
-  const anchor = `${flipDown ? "top" : "bottom"}_${flipLeft ? "right" : "left"}` as const;
+  const flipLeft = x + iconWidth + 2 + width > viewport.maxX;
+  const anchor = flipLeft ? "top_right" : "top_left";
   const offsetX = flipLeft ? -2 : iconWidth + 2;
-  const offsetY = flipDown ? iconHeight + 2 : -2;
+  let offsetY = -8;
+  if (y + offsetY < viewport.minY) offsetY = viewport.minY - y;
+  if (y + offsetY + height > viewport.maxY) offsetY = Math.max(viewport.minY - y, viewport.maxY - height - y);
   const bodyOffsetX = flipLeft ? -4 : 4;
-  const bodyOffsetY = flipDown ? 4 : -4;
-  return { flipLeft, flipDown, anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY, width, height };
+  const bodyOffsetY = 4;
+  return { flipLeft, anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY, width, height };
 }
 
 function tooltipButton(
@@ -91,15 +95,14 @@ function tooltipButton(
   hint: string,
   language?: LangPack,
   progressSlot?: number,
-  panelWidth = 350,
-  panelHeight = 224,
+  viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
 ): UiControl {
   const size = 20;
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
   const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
   const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0);
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
-    x, y, [...text, ...hints], panelHeight, size, size, panelWidth, extraLines,
+    x, y, [...text, ...hints], viewport, size, size, extraLines,
   );
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
@@ -146,11 +149,21 @@ function tooltipButton(
   };
 }
 
-function hoverTooltip(slot: number, x: number, y: number, width: number, height: number, title: string, language?: LangPack, progressSlot?: number): UiControl {
+function hoverTooltip(
+  slot: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  title: string,
+  language?: LangPack,
+  progressSlot?: number,
+  viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
+): UiControl {
   const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
   const extraLines = progressSlot !== undefined ? 1 : 0;
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
-    x, y, text.length ? text : [title], 224, width, height, 350, extraLines,
+    x, y, text.length ? text : [title], viewport, width, height, extraLines,
   );
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
   const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
@@ -279,12 +292,9 @@ function countBadgeBase(x: number, y: number): UiControl {
   };
 }
 
-function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number): UiControl {
+function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number, viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
   const tag = direction === "left" ? "|nav_prev|" : "|nav_next|";
-  const flipLeft = direction === "right";
-  const anchor = flipLeft ? "bottom_right" : "bottom_left";
-  const offsetX = flipLeft ? -2 : 18;
-  const bodyOffsetX = flipLeft ? -4 : 4;
+  const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(x, y, ["A".repeat(30)], viewport, 16, 16);
   return gate(tag, gateSlot, {
     ...box(x, y, 16, 16),
     type: "collection_panel",
@@ -300,12 +310,12 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
         })),
         controls: [{
           highlight: {
-            ...box(offsetX, -2, 1, 1), type: "panel", layer: 18, allow_clipping: false,
+            ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 18, allow_clipping: false,
             controls: [
               { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
                 anchor_to: anchor, offset: [0, 0], layer: 0 } },
               { body_text: {
-                ...box(bodyOffsetX, -4, "100%c", "100%c"), anchor_to: anchor, type: "collection_panel", collection_name: collection, layer: 1,
+                ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "collection_panel", collection_name: collection, layer: 1,
                 controls: [{
                   name: {
                     type: "label", text: "#hover_text", localize: false, max_size: [150, 40], allow_clipping: false,
@@ -327,7 +337,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype"): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
@@ -340,7 +350,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       type: "image", texture: iconTexture, layer: 3,
     } });
     if (tooltipKey) {
-      headerTags.push({ [`${name}_tip`]: hoverTooltip(d + 4, tagRight, tagY, iconWidth, iconHeight, tooltipKey, language) });
+      headerTags.push({ [`${name}_tip`]: hoverTooltip(d + 4, tagRight, tagY, iconWidth, iconHeight, tooltipKey, language, undefined, viewport) });
     }
     tagRight -= 3;
   };
@@ -382,10 +392,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                 },
               }],
             }) },
-            { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2)) },
+            { state_cooldown_tip: gate("|cooldown|", d + 4, hoverTooltip(d + 4, 16, 29, 10, 10, "tzgq.ui.cooldown", language, d + 2, viewport)) },
           ] : []),
-          { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43) },
-          { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43) },
+          { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport) },
+          { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport) },
           { description: { ...label(quest.descriptionKey, 24, 111, 302, 72), text_alignment: "center", allow_clipping: false } },
           { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
           { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
@@ -437,7 +447,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                   },
                 }],
               } }] : []),
-              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i) },
+              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i, viewport) },
             ];
           }),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
@@ -455,7 +465,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               }) })),
               ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
               { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
-                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.detail_click_claim", language) },
+                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.detail_click_claim", language, undefined, viewport) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
@@ -489,10 +499,14 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                       const ox = iconX(105, k, reward.options.length);
                       const oy = 40;
                       const optCount = rewardCountText(option);
+                      const choiceViewport: TooltipViewport = {
+                        minX: viewport.minX - 70, maxX: viewport.maxX - 70,
+                        minY: viewport.minY - 58, maxY: viewport.maxY - 58,
+                      };
                       return [
                         { [`option_icon_${k}`]: { ...box(ox, oy, 20, 20), type: "image", texture: rewardArt(option, releaseTextures), layer: 3 } },
                         ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, 210, 108) },
+                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
                       ];
                     }),
                     { cancel: button("back", d + 30, 62, 82, 86) },
