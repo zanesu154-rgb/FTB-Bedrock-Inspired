@@ -61,7 +61,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
       return record.complete;
     }, snapshot);
     if (completed) {
-      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
       autoClaim(player, campaign, scope, quest, snapshot);
       queue.push(...(campaign.successors.get(quest.id) ?? []));
     }
@@ -83,7 +83,7 @@ export function completeCondition(player, campaign, scope, quest, condition, sna
     return record.complete;
   }, snapshot);
   if (completed && player) {
-    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
     autoClaim(player, campaign, scope, quest, snapshot);
   }
   return changed;
@@ -110,7 +110,7 @@ export function creditEvent(player, campaign, scope, type, target, snapshot) {
       return record.complete;
     }, snapshot);
     if (completed && player) {
-      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
       autoClaim(player, campaign, scope, quest, snapshot);
     }
   }
@@ -199,7 +199,7 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
     return "success";
   }, snapshot);
   if (result === "success" && becameComplete) {
-    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest);
+    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
     autoClaim(player, campaign, scope, quest, snapshot);
   }
   return result;

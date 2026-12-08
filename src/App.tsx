@@ -671,6 +671,17 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <FieldIssues.Provider value={issues.filter(issue => issue.loc?.campaignId === campaign.id && issue.loc.chapterId === chapter.id && !issue.loc.questId)}>
       <ChapterRequirements key={chapter.id} campaign={campaign} chapter={chapter} />
     </FieldIssues.Provider>
+    <label className="field">{uiText("完成通知")}
+      <select aria-label={uiText("完成通知")} value={chapter.completionToast ?? "inherit"} onChange={event => {
+        const value = event.target.value;
+        state.updateChapter(chapter.id, { completionToast: value === "on" || value === "off" ? value : undefined });
+      }}>
+        <option value="inherit">{uiText("跟随书本")}</option>
+        <option value="on">{uiText("本章开启")}</option>
+        <option value="off">{uiText("本章关闭")}</option>
+      </select>
+      <Caption text="跟随书本时使用导出设置中的完成通知开关。" />
+    </label>
     <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>

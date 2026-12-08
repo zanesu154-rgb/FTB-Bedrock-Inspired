@@ -232,7 +232,8 @@ export type IconSequence = {
 ### 3.2 适配器架构与检测优先级
 
 1. **统一入口（`Quests_BP/scripts/ui/toast.js`）**：
-   - `notify(player, { icon, titleKey })` 对外提供统一发送接口；`enqueueQuestToast(player, campaign, quest)` 保留按 `(player.id, "${campaign.id}/${quest.id}")` 的 `1500ms` 冷却防抖，随后调用 `notify`。
+   - `notify(player, { icon, titleKey, toastId })` 按当前适配器把一条通知送进该玩家自己的队列。
+   - `enqueueQuestToast(player, campaign, quest, snapshot)` 先看章节开关，再看完成后的可见性，然后发给应收的玩家。同一玩家同一任务仍有 `1500ms` 冷却。
 2. **启动检测与缓存**：
    - 脚本启动时调用 `initToastAdapter()`，通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes.getAll` 探测各包特有标识并缓存结果，不在每次弹窗时重复检测：
      - **WUPO（`wupo`）**：检测 `ms:book_of_knowledge` / `ms:gongfa_scroll` / `ms:elixir_chenlusui`。
@@ -242,12 +243,14 @@ export type IconSequence = {
 3. **三套适配器协议**：
    - **WUPO 适配器**：按 WUPO `MS_BP/scripts/core/toast.js` 协议发送 `player.sendMessage({ rawtext: [{ text: "toast." + icon(150, "$") }, { text: bg(50, "$") }, { translate: titleKey }] })`（默认底图 `textures/ui/questbook/toast_task`）。叠放、上移、聊天隐藏全部由 WUPO 自身处理。
    - **BedrockAdvancements 适配器**：按标题协议发送 `"CUSTOMHUD:ba_toast:" + 状态("[i]"/"[o]"/"[h]") + 类别(20) + 标题键(200) + 图标(200)`，按玩家排队依次发送 `[i]` → `[o]` → `[h]`；类别固定为 `tzgq_quest`，BTB 语言包提供 `ba.toast.tzgq_quest = 任务完成 / Quest Complete`。只按协议对接，不复制第三方代码或资源。
-   - **BTB 自带适配器**：使用标题通道 + `CUSTOMHUD:` 共享约定（前缀 `CUSTOMHUD:tzgq_toast:`）。一条展示标题为 `"CUSTOMHUD:tzgq_toast:[s]"` 加最多 5 个槽位，每槽 71 字符：标记字母 `A`～`E` + 状态字母 `i`/`h`/`o`/`u` + 编号 `q0001` + 图标路径（64，`$` 补齐）。语言键为 `tzgq.toast.q0001`。同时显示数可配置 1～5（默认 5），超出进入每玩家队列。空槽不显示。`i` 滑入、`h` 停留、`o` 滑出、`u` 上移。锁存使用全局 `binding_name_override` + `visibility_changed`，避免其他包的 `/title` 冲掉当前弹窗。
+   - **BTB 自带适配器**：使用标题通道 + `CUSTOMHUD:` 共享约定（前缀 `CUSTOMHUD:tzgq_toast:`）。一条展示标题为 `"CUSTOMHUD:tzgq_toast:[s]"` 加最多 5 个槽位，每槽 71 字符：标记字母 `A`～`E` + 状态字母 `i`/`h`/`o`/`u` + 编号 `q0001` + 图标路径（64，`$` 补齐）。语言键为 `tzgq.toast.q0001`。同时显示数可配置 1～5（默认 5），超出进入每玩家队列。空槽不显示。`i` 滑入、`h` 停留、`o` 滑出、`u` 上移（各 0.5 秒）。锁存使用全局 `binding_name_override` + `visibility_changed`。发送标题前后遵守 `customhud:busy`，避免其他包的 `/title` 冲掉当前弹窗，也不冲掉别人的标题。
 
 ### 3.3 数据和编辑器入口
-- **导出设置**：
-  - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「完成通知样式」：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements），写入 `Quests_BP/scripts/generated/settings.js`。
-- **后续扩展**：书本级/章节级开关与组队通知仍按需在正式版接入。
+- **导出设置（书本开关）**：
+  - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「完成通知样式」：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements）、`toastMaxVisible`（1～5，默认 5），写入 `Quests_BP/scripts/generated/settings.js`。
+- **章节属性**：
+  - `completionToast?: "on" | "off"`。缺省为跟随书本。编辑器选项为「跟随书本 / 开启 / 关闭」。导出到 `quests_config.js` 的章节对象；跟随书本时省略该字段。
+  - 运行时先看章节：`off` 不通知，`on` 通知，缺省再看书本开关 `completionToastEnabled`。
 
 ### 3.4 导出产物与语言键
 - **底图**：原版内置 `textures/ui/greyBorder`（`nineslice_size: 4`），无需复制到 BTB 资源包。
@@ -268,21 +271,27 @@ export type IconSequence = {
    - `tzgq_toast_latch`（0×0，`property_bag: { "#tzgq_toast_title": "" }`）：`#visible` 仅在标题以 `CUSTOMHUD:tzgq_toast:` 开头且不等于已锁存 `#tzgq_toast_title` 时短暂为真，触发全局 `binding_name_override` + `binding_condition: "visibility_changed"` 将新标题复制到 `#tzgq_toast_title`；其他包的 `/title` 不会改变已锁存内容。
    - `tzgq_toast_stack` 按导出的同时显示数（1～5，默认 5）生成 `tzgq_toast_slot_0`…，`size: [160, 32]`，`layer: 120`，纵向间距 34。每个槽位自行解析 71 字符（标记字母 + 状态字母 + `q0001` + 64 字符图标），标题行用 `('tzgq.toast.' + #tzgq_id)` 且 `localize: true`。显示条件为 `(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))`，空槽不出现。状态字母选择 0.5 秒动画：`i` 从右侧滑入、`o` 滑出、`u` 从下一格上移、`h` 原位停留。全部结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]`。
 
-### 3.6 收集类目标即时检测
-- `main.js` 订阅 `world.afterEvents.playerInventoryItemChange`（`@minecraft/server` 2.4.0），同 tick 内多次变化合并到下一 tick 执行一次 `inspectCollect`（只查非消耗 `collect` 条件）。
-- `conditions/poll.js` 纳入非消耗 `collect` 条件作为 20 tick 轮询兜底，沿用现有每 tick 预算。
+### 3.6 谁会收到通知
+- **章节开关**：见 §3.3。关闭的章节不弹窗，其他章节照常。
+- **组队**：队伍任务从未完成变为已完成时，通知所有在线的同队成员。每人走自己的队列（适配器按世界检测结果，队列按玩家）。同一战役、同一队伍、同一任务、同一次完成（进度 `revision`）只发一轮；可重复任务下一次完成会再次通知。不在该队的在线玩家不收到。
+- **隐藏与保密**：按完成后该玩家在任务书里能否看到这个任务。保密任务完成后揭晓，弹窗使用真实图标和真实标题（`tzgq.toast.q0001`），不用问号占位。隐藏任务若完成后书本仍不显示（依赖未满足或前瞻路径仍被挡住），不通知；解锁后能看见的隐藏任务照常通知。判断隐藏任务时不使用「已完成即可见」这条书本捷径，避免完成后仍藏着的任务被弹出来。
+- **收集类即时检测**：`main.js` 订阅 `world.afterEvents.playerInventoryItemChange`（`@minecraft/server` 2.4.0），同 tick 内多次变化合并到下一 tick 执行一次 `inspectCollect`（只查非消耗 `collect` 条件）。`conditions/poll.js` 纳入非消耗 `collect` 条件作为 20 tick 轮询兜底，沿用现有每 tick 预算。
 
 ### 3.7 测试与实机验收项
 - **单元测试**：
   - 断言 `hud_screen.json` 仅使用 `modifications`（`root_panel` + `hud_title_text`），不含 `chat_grid_item`、不导出 `chat_screen.json`、不含 `" or "`，且包含 `CUSTOMHUD:` 逐字隐藏表达式与按配置生成的 1～5 槽锁存绑定。
   - 断言 `zh_CN.lang` / `en_US.lang` 同时包含 `tzgq.ui.toast_complete`、`ba.toast.tzgq_quest` 与任务键 `tzgq.toast.q0001`。
-  - 运行时单测：验证自动检测优先级（WUPO > BA > BTB）、缓存、强制样式覆盖、失败回退 BTB、WUPO 载荷、BA `[i]/[o]/[h]` 队列与节奏、BTB 每槽 71 字符（标记字母 + `i`/`h`/`o`/`u` + `q0001` + 64 字符图标）、最多 5 槽、超出排队、以及 `playerInventoryItemChange` 同 tick 合并与 20 tick 轮询兜底。
+  - 运行时单测：验证自动检测优先级（WUPO > BA > BTB）、缓存、强制样式覆盖、失败回退 BTB、WUPO 载荷、BA `[i]/[o]/[h]` 队列与节奏、BTB 每槽 71 字符（标记字母 + `i`/`h`/`o`/`u` + `q0001` + 64 字符图标）、最多 5 槽、超出排队、`playerInventoryItemChange` 同 tick 合并与 20 tick 轮询兜底。
+  - 章节 `off` 不通知；跟随书本时随书本开关；章节 `on` 在书本关闭时仍通知。组队时在线队员各收到一次，队外玩家收不到，同一完成不重复。隐藏任务完成后仍不可见时不通知；保密任务完成后用真实图标和 `q0001` 编号通知。
 - **实机验收清单**：
   - [ ] 只装 BTB：自带弹窗即时出现、最多同时 5 个，滑入/滑出/上移正常，超出的依次排队；聊天栏与聊天历史无多余消息；普通 `/title` 正常且不冲掉弹窗。
   - [ ] BTB + WUPO：自动选用 WUPO 弹窗，与 WUPO 自身弹窗一起叠放上移。
   - [ ] BTB + BedrockAdvancements：自动选用 BA 弹窗，第一行显示「任务完成」。
   - [ ] 三包同装：按优先级选用 WUPO 弹窗，且不影响另外两个包自身功能。
   - [ ] 收集类目标（捡掉落物/合成/熔炉/`/give`/中键拿取）1～2 tick 内即时检测并弹窗。
+  - [ ] 关闭某一章的完成通知后，该章任务完成不弹窗，其他章节照常。
+  - [ ] 两人同队，一人完成队伍任务，两人都收到通知。
+  - [ ] 保密任务完成后弹窗显示真实图标和标题；隐藏任务在完成后仍不可见时不弹窗。
 
 ---
 
