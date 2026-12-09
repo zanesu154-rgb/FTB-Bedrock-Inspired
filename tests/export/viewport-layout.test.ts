@@ -85,7 +85,7 @@ it("reports only overflowing presets and parses pixel, percentage and intrinsic 
     .toEqual({ x: 0, y: 30, width: 80, height: 9 });
 });
 
-it("warns only when a preset cannot fit even at its minimum scale", () => {
+it("never warns for tall pages, wide pages or long chapter lists, which all scroll", () => {
   const config = loadSampleConfig();
   const fitWarnings = () => validate(config, context()).filter(issue => issue.code === "layout.canvasfit");
   expect(fitWarnings()).toHaveLength(0);
@@ -98,10 +98,9 @@ it("warns only when a preset cannot fit even at its minimum scale", () => {
   for (let i = 0; i < 40; i++) {
     campaign.chapters.push({ ...template, id: `extra${i}`, order: 100 + i, pages: [{ id: `p${i}`, width: 120, height: 80 }] });
   }
-  expect(fitWarnings()).toEqual([expect.objectContaining({
-    severity: "warning",
-    message: expect.stringContaining("1280×720 / GUI 1"),
-  })]);
+  // Chapter lists longer than SIDEBAR_MAX_ROWS scroll instead of growing the book,
+  // so even 40 extra chapters fit every preset.
+  expect(fitWarnings()).toHaveLength(0);
 });
 
 

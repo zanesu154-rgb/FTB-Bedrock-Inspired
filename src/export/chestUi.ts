@@ -96,19 +96,54 @@ export function btbFrame(book: ReturnType<typeof projectBook>) {
     height: book.height + chrome.top + chrome.footer + chrome.bottom };
 }
 
-function sidebarContent(page: BuiltPage, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+const CHAPTER_ROW = 23;
+
+/**
+ * Chapter list beside the graph. When the rows do not fit `scroll.height`, they move into
+ * a scrolling panel below the fixed campaign caption, so long chapter lists stay reachable.
+ */
+function sidebarContent(page: BuiltPage, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
+  scroll?: { height: number; contents: Record<string, UiControl> }): UiControl {
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
+  const overflow = scroll && CHAPTER_ROW + sidebar.length * CHAPTER_ROW > scroll.height;
+  const top = overflow ? 0 : CHAPTER_ROW;
+  const rows = sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
+    [2, top + index * CHAPTER_ROW], ["100% - 4px", 21], true, iconStrips, usedAnims) }));
   return {
     ...box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"]), type: "panel", clips_children: true,
     controls: [
       ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
-      ...sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-        [2, 23 + index * 23], ["100% - 4px", 21], true, iconStrips, usedAnims) })),
+      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents) }] : rows),
     ],
   };
 }
 
-export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): Record<string, UiControl> {
+function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], contents: Record<string, UiControl>): UiControl {
+  const name = `sidebar_scroll_content_${page.layoutId}`;
+  const height = rows.length * CHAPTER_ROW;
+  contents[name] = {
+    ...box([0, 0], ["100%", height]), type: "collection_panel", collection_name: COLLECTION,
+    controls: [{ chapter_rows: { ...box([0, 0], ["100%", height]), type: "panel", controls: rows } }],
+  };
+  return {
+    ...box([0, CHAPTER_ROW], ["100%", `100% - ${CHAPTER_ROW}px`], 1), type: "panel", clips_children: true,
+    controls: [{
+      "scroll@common.scrolling_panel": {
+        ...box([0, 0], FULL_SCREEN),
+        $show_background: false, $scrolling_content: `chest.${name}`,
+        $scroll_size: [4, "100%"], $scroll_size_touch: [4, "100%"],
+        $scroll_bar_left_padding_size: [0, 0], $scroll_bar_right_padding_size: [0, 0],
+        $scroll_bar_left_padding_size_touch: [0, 0], $scroll_bar_right_padding_size_touch: [0, 0],
+        $scroll_bar_contained_touch: false, $view_port_size_touch: ["fill", "100%"],
+        $scroll_box_visible_touch: true, $scroll_track_image_control: "common.empty_panel",
+        $scroll_box_mouse_image_control: "chest.graph_scroll_thumb", $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+        $scrolling_pane_size: FULL_SCREEN, $scrolling_pane_offset: [0, 0],
+      },
+    }],
+  };
+}
+
+export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>): Record<string, UiControl> {
   const frame = btbFrame(book);
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
@@ -136,7 +171,8 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           } },
           { drawer_scroll_blocker: scrollBlocker(1) },
           ...pages.map(page => ({ [`drawer_page_${page.layoutId}`]: {
-            ...sidebarContent(page, foreground, iconStrips, usedAnims), ...box([8, 0], [width - 9, "100%"], 2),
+            ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: book.height, contents: scrollContents }),
+            ...box([8, 0], [width - 9, "100%"], 2),
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
             bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible")],
           } })),
@@ -228,7 +264,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims) }));
-  const drawerControl = skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground, iconStrips, usedAnims)] : [];
+  const drawerControl = skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents)] : [];
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
@@ -330,7 +366,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
   const scrolling = page.height > canvas.height;
-  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims) }, ...chromeControls];
+  const sidebarScroll = scrollContents && { height: frame.height - 31, contents: scrollContents };
+  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll) }, ...chromeControls];
   if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
       { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
@@ -371,7 +408,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims) }]),
+      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
