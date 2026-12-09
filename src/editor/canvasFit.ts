@@ -18,19 +18,21 @@ export const PHONE_GUI = { width: 427, height: 240 };
 export const DESKTOP_CANVAS = { width: 480, height: 270 };
 export const PHONE_CANVAS = { width: 360, height: 170 };
 /**
- * Largest desktop quest canvas that still fits every SCREEN_PRESETS entry at GUI scale 1.
- * The tight screen is 1280×720. The default-skin frame is bookFitSize:
- * canvas + BOOK_EXTRA_WIDTH (111) + SCREEN_PADDING (16) wide, and
- * canvas + BOOK_EXTRA_HEIGHT (52) + SCREEN_PADDING tall.
- * 1280 − 16 − 111 = 1153, 720 − 16 − 52 = 652.
- * BTB's frame is only book + 26 wide (7px inset each side plus a 12px rail), so the
- * default skin is the tighter limit. The chest root is `100% - 16px` and the book is
- * anchored to the screen center, so a larger frame is clipped. outerWidth/outerHeight
- * in chestUi (max(623, frame), max(332, frame)) are the minimum detail-viewport box,
- * not this display cap. Phone stays PHONE_CANVAS; its visible guide is that size
- * minus the skin border (358×168 default, 354×164 BTB).
+ * Largest desktop quest canvas that fits on screen at the default GUI scale.
+ * Measured in game on 2026-12-09 with a ruler page (nodes every 50 GUI units):
+ * a 2487×1451 px window showed 50 units as about 194.5 px (3.89 px per unit), so
+ * the whole screen was about 639×373 GUI units. Bedrock picks the GUI scale so a
+ * 16:9 desktop screen is about 640×360 units (1280/2, 1920/3, 2560/4).
+ * The default-skin frame is canvas + BOOK_EXTRA_WIDTH (111) + SCREEN_PADDING (16)
+ * wide and canvas + BOOK_EXTRA_HEIGHT (52) + SCREEN_PADDING tall:
+ * 640 − 16 − 111 = 513 → 512 (same as the 512×200 wide-page preset),
+ * 360 − 16 − 52 = 292.
+ * BTB's frame is narrower (book + 26), so the default skin is the tighter limit.
+ * A larger GUI scale setting shrinks the screen further; this is the default case.
+ * Phone stays PHONE_CANVAS; its visible guide is that size minus the skin border
+ * (358×168 default, 354×164 BTB).
  */
-export const DESKTOP_MAX_CANVAS = { width: 1153, height: 652 };
+export const DESKTOP_MAX_CANVAS = { width: 512, height: 292 };
 
 export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
   return target.kind === "phone" ? PHONE_CANVAS : target.kind === "custom" ? { width: target.width, height: target.height } : DESKTOP_CANVAS;

@@ -966,6 +966,7 @@ function SkinPanel() {
           <option value="custom">{uiText("自定义")}</option>
         </select>
       </label>
+      {bookTarget.kind === "desktop" && <p className="text-xs text-[var(--muted)]">{uiText("电脑端最大画布 512×292，以默认界面缩放为准；调大界面缩放后可见范围会变小。")}</p>}
       {bookTarget.kind === "custom" && (["width", "height"] as const).map(axis =>
         <Field key={axis} label={uiText(axis === "width" ? "画布宽度" : "画布高度")} value={String(bookTarget[axis])} onCommit={value => {
           const number = Number(value);

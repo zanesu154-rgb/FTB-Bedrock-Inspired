@@ -41,6 +41,7 @@ const english: Record<string, string> = {
   "超出画布，导出仅保留图像的任务": "Tasks outside the canvas exported without buttons",
   "目标设备": "Target device",
   "电脑": "Desktop",
+  "电脑端最大画布 512×292，以默认界面缩放为准；调大界面缩放后可见范围会变小。": "Desktop canvas is at most 512×292 at the default GUI scale; a larger GUI scale shows less.",
   "手机": "Phone",
   "画布宽度": "Canvas width",
   "画布高度": "Canvas height",
