@@ -62,24 +62,55 @@ export function sidebarLines(text: string, width: number): [string, string] {
   return [firstLine.join("").trimEnd() || first, second.join("").trimStart()];
 }
 
-export function sidebarKey(key: string, kind: "chapter" | "campaign", line: number) {
+/** Sidebar row geometry (GUI units). Chapter and group rows are one line tall. */
+export const SIDEBAR_ROW = 12;
+/**
+ * Room for a name, in font units of `sidebarLines` (one unit is one GUI unit at scale 0.8; names use 0.75).
+ * A row is 83 wide: the icon takes 13 (18 inside a group) and the progress 17. The current chapter also
+ * shows its marker, so its name gets a second, shorter line ([normal, current]).
+ */
+export const SIDEBAR_NAME_SCALE = 0.75;
+export const SIDEBAR_MARKER_WIDTH = 7;
+export const SIDEBAR_NAME_WIDTH = { chapter: 56, member: 51, group: 76 } as const;
+
+export type SidebarKind = "chapter" | "member" | "group" | "campaign";
+
+/** One line that fits `width`, ending in “…” when the text is cut. */
+export function sidebarLine(text: string, width: number): string {
+  const glyphWidth = (char: string) => /[^\x00-\x7f]/u.test(char) ? 8 : char === " " ? 3 : 5;
+  const chars = [...text.trim()];
+  const widthOf = (list: readonly string[]) => list.reduce((sum, char) => sum + glyphWidth(char), 0);
+  if (widthOf(chars) <= width) return chars.join("");
+  while (chars.length > 1 && widthOf(chars) + glyphWidth("…") > width) chars.pop();
+  return chars.join("").trimEnd() + "…";
+}
+
+export function sidebarKey(key: string, kind: SidebarKind, line: number) {
   return `${key}.sidebar_${kind}_${line}`;
 }
 
-export function sidebarLabel(text: string, kind: "chapter" | "campaign") {
-  return sidebarLines(text, BOOK_SIDEBAR_WIDTH - (kind === "chapter" ? 48 : 15));
+export function sidebarLabel(text: string, kind: SidebarKind): [string, string] {
+  if (kind === "campaign") return sidebarLines(text, BOOK_SIDEBAR_WIDTH - 15);
+  if (kind === "group") return [sidebarLine(text, SIDEBAR_NAME_WIDTH.group), ""];
+  const width = SIDEBAR_NAME_WIDTH[kind];
+  return [sidebarLine(text, width), sidebarLine(text, width - Math.ceil(SIDEBAR_MARKER_WIDTH / SIDEBAR_NAME_SCALE * 0.8))];
 }
 
-export function addSidebarLanguage(language: LangPack, pages: readonly { campaignTitleKey: string; chapterTitles: Record<string, string> }[]) {
+export function addSidebarLanguage(language: LangPack, pages: readonly {
+  campaignTitleKey: string; chapterTitles: Record<string, string>; groupTitles?: Record<string, string>;
+  actions?: readonly { kind: string; id?: string; group?: string }[];
+}[]) {
   for (const strings of Object.values(language)) {
-    const write = (key: string, kind: "chapter" | "campaign") => {
+    const write = (key: string, kind: SidebarKind) => {
       sidebarLabel(strings[key] ?? language.en_US[key] ?? key, kind).forEach((line, index) => {
         strings[sidebarKey(key, kind, index)] = line || EMPTY_SIDEBAR_LINE;
       });
     };
     for (const page of pages) {
       write(page.campaignTitleKey, "campaign");
-      for (const key of Object.values(page.chapterTitles)) write(key, "chapter");
+      const grouped = new Set(page.actions?.flatMap(action => action.kind === "chapter" && action.group && action.id ? [action.id] : []));
+      for (const [id, key] of Object.entries(page.chapterTitles)) write(key, grouped.has(id) ? "member" : "chapter");
+      for (const key of Object.values(page.groupTitles ?? {})) write(key, "group");
     }
   }
 }

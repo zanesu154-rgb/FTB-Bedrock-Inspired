@@ -41,7 +41,7 @@ it("conceals secret/hidden quest slots, hides connected edges, excludes optional
     (q: unknown) => store.questVisibility(q, snap, campaign.chapters[0].pages[0]),
   );
   // Chapter 0 slot should NOT have |chapter_claimable| because only optional quest d_opt is claimable.
-  expect(slots[1].text).toBe("0/3");
+  expect(slots[1].text).toBe("|y:00|0/3");
   const secretSlot = slots.find(s => s.text?.includes("start_concealed_secret_"));
   const hiddenSlot = slots.find(s => s.text === "textures/tzgq/start_concealed_hidden");
   expect(secretSlot).toBeDefined();

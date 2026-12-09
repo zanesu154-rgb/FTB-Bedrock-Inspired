@@ -98,27 +98,35 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
     const clicks = new Set<number>();
     const edges = new Set<number>();
-    function visit(key: string, control: UiControl, expectedSlot?: number) {
+    // Sidebar entries repeat once per row they can land on (entry_<index>_<row>); all copies press the same slot.
+    const sidebarSlots = new Set<number>();
+    function visit(key: string, control: UiControl, expectedSlot?: number, repeat = false) {
       if (/^action_\d+$/.test(key)) expectedSlot = Number(key.slice(7)) + 1;
+      const entry = /^entry_(\d+)_\d+$/.exec(key);
+      if (entry) {
+        expectedSlot = Number(entry[1]) + 1;
+        repeat = true;
+      }
       if (control.factory) fail(`${name}/${key} 不应创建控件工厂`);
       if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
         fail(`${name}/${key} 缺少贴图 ${control.texture}`);
       }
       const slot = Number(control.collection_index);
       if (control.type === "button") {
-        if (slot !== expectedSlot || disabled.has(slot) || clicks.has(slot) || slot < 1 || slot > page.actions.length || !Number.isInteger(slot) ||
+        if (slot !== expectedSlot || disabled.has(slot) || (clicks.has(slot) && !(repeat && sidebarSlots.has(slot))) || slot < 1 || slot > page.actions.length || !Number.isInteger(slot) ||
             !control.bindings?.some(binding => binding.binding_collection_name === "container_items") ||
             !Array.isArray(control.button_mappings) ||
             !control.button_mappings.some(mapping => mapping.to_button_id === "button.container_auto_place")) {
           fail(`${name}/${key} 的按钮槽 ${slot} 无效`);
         }
         clicks.add(slot);
+        if (repeat) sidebarSlots.add(slot);
       }
       if (/^edge_\d+$/.test(key)) {
         if (slot !== page.actions.length + Number(key.slice(5)) + 1) fail(`${name}/${key} 的连线槽 ${slot} 无效`);
         edges.add(slot);
       }
-      for (const [child, value] of children(control)) visit(child, value, expectedSlot);
+      for (const [child, value] of children(control)) visit(child, value, expectedSlot, repeat);
     }
     if (root) visit(name, root);
     const scrollChrome = controls.get(`scroll_chrome_${id}`);

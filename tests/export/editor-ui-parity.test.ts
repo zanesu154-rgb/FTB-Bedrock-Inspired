@@ -30,7 +30,10 @@ it("matches the current quest book export byte for byte", async () => {
   // Ready-to-submit nodes: chest_screen.json gains a ready_badge per quest node, the pack
   // gains start_badge_ready.png and start_frame_<shape>_active_ready.png, and chestSlots.js /
   // chest.js write the _ready suffix.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"1f8194831d7473c6b15e5419ad1ee26528a3f52f6c9ae54db72e0f05c19cc1b3"`);
+  // Chapter sidebar (docs/spec/chapter-sidebar.md): chest_screen.json, both .lang files (single-line
+  // names), ui/chest.js and ui/chestSlots.js changed, and four sidebar_*.png textures were added;
+  // layout.js and every other file hash the same as before.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"b903635965949b1408663927159fc4800bd8a22e4009ebf51e090596a4385911"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -49,7 +52,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8ed275141f5d29ab21a88f3c18a9371a6dd9ef060da4bb9ed8773193c77cc534"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"7a16eeec3a9ce91a15b456748605260475c0460e7e7260d594432429543c40da"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

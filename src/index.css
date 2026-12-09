@@ -2048,3 +2048,8 @@ dialog.modal-root[open] {
 @media (min-width: 901px) {
   .workspace:is([data-properties="drawer"], [data-tree="drawer"]) { overflow: clip; }
 }
+
+/* Chapter sidebar groups in the editor tree (docs/spec/chapter-sidebar.md §4). */
+.tree-group { color: var(--muted); font-weight: 600; }
+.tree-group-caret { width: 1em; flex: none; text-align: center; }
+.tree-entry.tree-group[data-insertion="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; }

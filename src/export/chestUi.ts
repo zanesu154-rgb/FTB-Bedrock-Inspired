@@ -3,7 +3,7 @@ import { coverCrop, defaultScrollPlacement, type PageBackground } from "./backgr
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
-import { sidebarKey } from "./sidebarText";
+import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
 import { modalButtons, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
 import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
@@ -97,31 +97,71 @@ export function btbFrame(book: ReturnType<typeof projectBook>) {
     height: book.height + chrome.top + chrome.footer + chrome.bottom };
 }
 
-const CHAPTER_ROW = 23;
+const CHAPTER_ROW = SIDEBAR_ROW;
+/** Rows start below the two-line campaign caption. */
+const SIDEBAR_TOP = 21;
+export const sidebarRowTag = (row: number) => `|y:${String(row).padStart(2, "0")}|`;
+/** Tags the script adds to sidebar slots; the progress label strips them. */
+const SIDEBAR_MARKERS = ["|chapter_claimable|", "|chapter_empty|", "|cur|", "|new|"];
 
 /**
- * Chapter list beside the graph. When the rows do not fit `scroll.height`, they move into
- * a scrolling panel below the fixed campaign caption, so long chapter lists stay reachable.
+ * Chapter list beside the graph (docs/spec/chapter-sidebar.md). The script tells every visible entry which
+ * row it lands on (`|y:NN|`); each entry has a copy at every row it could land on and only the matching copy
+ * shows, so hidden chapters and folded groups leave no gap. JSON UI keeps positions static: a stack panel
+ * cannot read the chest collection, so this is the layout that works in game.
+ * Entries occupy the same slots on every page of a campaign, so their rows are shared templates.
  */
 function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
   scroll?: { height: number; contents: Record<string, UiControl> }): UiControl {
-  const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
-  const overflow = scroll && CHAPTER_ROW + sidebar.length * CHAPTER_ROW > scroll.height;
-  const top = overflow ? 0 : CHAPTER_ROW;
-  const rows = sidebar.map((action, index) => ({ [`action_${action.index}`]: actionUi(action, page, foreground,
-    [2, top + index * CHAPTER_ROW], ["100% - 4px", 21], true, iconStrips, usedAnims) }));
+  const entries = page.placed.filter(({ kind }) => kind === "chapter" || kind === "group");
+  const overflow = scroll && SIDEBAR_TOP + entries.length * CHAPTER_ROW > scroll.height;
+  const top = overflow ? 0 : SIDEBAR_TOP;
+  const rows = entries.flatMap((action, index) => {
+    const row = action.kind === "group" ? groupRow(action, page)
+      : actionUi(action, page, foreground, [2, 0], ["100% - 4px", CHAPTER_ROW], true, iconStrips, usedAnims, entries.length);
+    const slot = row.collection_index;
+    const template = `tzgq_tpl_sidebar_${page.campaignId}_${index}`;
+    if (scroll) scroll.contents[template] ??= { ...row, collection_index: undefined, bindings: undefined };
+    return Array.from({ length: index + 1 }, (_, at) => ({ [scroll ? `entry_${index}_${at}@chest.${template}` : `entry_${index}_${at}`]: {
+      ...(scroll ? {} : row), offset: [2, top + at * CHAPTER_ROW], collection_index: slot,
+      // hover_text starts with formatting codes (§f…), so look for the tag anywhere.
+      bindings: [details, hover, bind(hasTag(sidebarRowTag(at)), "#visible")],
+    } as UiControl }));
+  });
+  const list: UiControl = { ...box([0, 0], FULL_SCREEN, 1), type: "collection_panel", collection_name: COLLECTION, controls: rows };
   return {
     ...box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"]), type: "panel", clips_children: true,
     controls: [
       ...sidebarCaption(page.campaignTitleKey, "campaign", 3, "100% - 6px"),
-      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents) }] : rows),
+      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents, entries.length) }] : [{ chapter_list: list }]),
     ],
   };
 }
 
-function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], contents: Record<string, UiControl>): UiControl {
+/** Group header: ▼ / ▶ and the name; pressing it folds or unfolds the group. */
+function groupRow(action: BuiltPage["placed"][number], page: BuiltPage): UiControl {
+  const slot = action.index + 1;
+  const titleKey = page.groupTitles?.[action.id!] ?? action.id!;
+  return {
+    ...box([2, 0], ["100% - 4px", CHAPTER_ROW], 3), type: "panel", collection_index: slot, bindings: [details, hover],
+    controls: [{ group_row: { ...box([0, 0], FULL_SCREEN), type: "collection_panel", collection_name: COLLECTION, controls: [
+      { arrow_open: { ...image("textures/tzgq/sidebar_group_open", [1, 3], [6, 6], 4), collection_index: slot,
+        bindings: [hover, bind(hasTag("|group_open|"), "#visible")] } },
+      { arrow_closed: { ...image("textures/tzgq/sidebar_group_closed", [1, 3], [6, 6], 4), collection_index: slot,
+        bindings: [hover, bind(hasTag("|group_closed|"), "#visible")] } },
+      { caption: { ...label(sidebarKey(titleKey, "group", 0), [9, 2], ["100% - 10px", 9]), font_scale_factor: SIDEBAR_NAME_SCALE } },
+      { press: {
+        ...box([0, 0], FULL_SCREEN, 5), type: "button", collection_index: slot, bindings: [details, hover],
+        button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
+        controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], FULL_SCREEN, 5), alpha: 0.2 } }],
+      } },
+    ] } }],
+  };
+}
+
+function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], contents: Record<string, UiControl>, count = rows.length): UiControl {
   const name = `sidebar_scroll_content_${page.layoutId}`;
-  const height = rows.length * CHAPTER_ROW;
+  const height = count * CHAPTER_ROW;
   contents[name] = {
     ...box([0, 0], ["100%", height]), type: "collection_panel", collection_name: COLLECTION,
     // Rows bind their visibility (hidden chapters) through the collection, so their parent
@@ -349,7 +389,7 @@ function backgroundControl(background: PageBackground, view: { width: number; he
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
   foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, background = page.background): UiControl {
-  const footer = page.placed.filter(({ kind }) => !["chapter", "quest", "close"].includes(kind));
+  const footer = page.placed.filter(({ kind }) => !["chapter", "group", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
   const minimal = skin === "btb";
@@ -497,7 +537,7 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   }] };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, sidebarEntries = 0): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -540,34 +580,42 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   } else if (kind === "close") {
     controls.push({ close_icon: image("textures/tzgq/start_close", [6, 6], [5, 5], 3) });
   } else if (kind === "chapter") {
-    if (action.id === page.chapterId) {
-      controls.push({ selected: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
+    // One line: icon, name, then progress and the current-chapter marker at the right (chapter-sidebar.md §5).
+    const indent = action.group ? 5 : 0;
+    controls.push({ icon: resolveIconControl(foreground(icon), box([1 + indent, 1], [10, 10], 3), iconStrips, usedAnims) });
+    // The current chapter's row also holds the marker, so its name and progress move left.
+    const nameKey = page.chapterTitles[action.id!] ?? "";
+    const nameKind = action.group ? "member" : "chapter";
+    const strip = [...SIDEBAR_MARKERS, ...Array.from({ length: sidebarEntries }, (_, row) => sidebarRowTag(row))]
+      .map(tag => ` - '${tag}'`).join("");
+    for (const current of [false, true]) {
+      const when = current ? hasTag("|cur|") : `(not ${hasTag("|cur|")})`;
+      const right = current ? SIDEBAR_MARKER_WIDTH + 1 : 1;
+      controls.push({ [current ? "caption_current" : "caption"]: {
+        ...label(sidebarKey(nameKey, nameKind, current ? 1 : 0), [13 + indent, 2], [`100% - ${13 + indent + 17 + right}px`, 9]),
+        font_scale_factor: SIDEBAR_NAME_SCALE, collection_index: slot, bindings: [hover, bind(when, "#visible")],
+      } }, { [current ? "progress_current" : "chapter_progress"]: {
+        ...label("#text", [-right, 3], [17, 9]), anchor_from: "top_right", anchor_to: "top_right",
+        text_alignment: "right", localize: false, font_scale_factor: 0.55, collection_index: slot,
+        bindings: [hover, bind(`((not ${hasTag("|chapter_locked|")}) and ${when})`, "#visible"),
+          bind(`(#hover_text - '§f' - '§o' - '§r'${strip})`, "#text")],
+      } });
     }
-    controls.push({ icon: resolveIconControl(foreground(icon), box([4, 4], [12, 12], 3), iconStrips, usedAnims) });
-    const chapterLabels = sidebarCaption(page.chapterTitles[action.id!] ?? "", "chapter", 19, "100% - 35px");
-    if (chapterLabels[1].caption_second) Object.assign(chapterLabels[1].caption_second, {
-      collection_index: slot, bindings: [hover, bind("(not " + hasTag("|chapter_empty|") + ")", "#visible")],
-    });
-    controls.push(...chapterLabels);
-    controls.push({ chapter_progress: {
-      ...label("#text", [-2, 11], [19, 9]), anchor_from: "top_right", anchor_to: "top_right",
-      text_alignment: "right", localize: false, font_scale_factor: 0.6, collection_index: slot,
-      bindings: [hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible"),
-        bind("(#hover_text - '§f' - '§o' - '§r' - '|chapter_claimable|' - '|chapter_empty|')", "#text")],
-    } }, { chapter_empty: {
-      ...label("tzgq.ui.no_required_quests", [19, 11], ["100% - 20px", 9]), font_scale_factor: 0.7,
-      collection_index: slot, bindings: [hover, bind(hasTag("|chapter_empty|"), "#visible")],
+    controls.push({ current: {
+      ...image("textures/tzgq/sidebar_current", [-1, 3], [6, 6], 4), anchor_from: "top_right", anchor_to: "top_right",
+      collection_index: slot, bindings: [hover, bind(hasTag("|cur|"), "#visible")],
     } }, { chapter_locked_shade: {
       ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 5), alpha: 0.5, collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } }, { chapter_lock: {
-      ...image("textures/tzgq/icon_lock", [-4, 5], [10, 9], 6), anchor_from: "top_right",
+      ...image("textures/tzgq/icon_lock", [-2, 2], [9, 8], 6), anchor_from: "top_right",
       anchor_to: "top_right", collection_index: slot, bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
-    } });
-    controls.push({ claim_badge: {
-      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [-3, 1], [10, 10], 4),
-      anchor_from: "top_right", anchor_to: "top_right", collection_index: slot,
+    } }, { claim_badge: {
+      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [7 + indent, -1], [6, 6], 4), collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
+    } }, { new_sparkle: {
+      ...image("textures/tzgq/sidebar_new", [6 + indent, -1], [7, 7], 4), collection_index: slot,
+      bindings: [hover, bind(`((not ${hasTag("|chapter_claimable|")}) and ${hasTag("|new|")})`, "#visible")],
     } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });

@@ -167,6 +167,12 @@ type EditorState = {
   unlockModes: () => void;
   addChapter: (branch?: "main" | "side") => void;
   setChapterBranch: (chapterId: string, branch: "main" | "side") => void;
+  /** Sidebar groups of the current campaign (docs/spec/chapter-sidebar.md). Returns the new group id. */
+  addChapterGroup: (title: string, chapterId?: string) => string | undefined;
+  setChapterGroup: (chapterId: string, group: string | undefined) => void;
+  updateChapterGroup: (groupId: string, patch: { collapsed?: boolean }) => void;
+  moveChapterGroup: (groupId: string, direction: -1 | 1) => void;
+  deleteChapterGroup: (groupId: string) => void;
   addPage: () => void;
   moveChapter: (id: string, direction: -1 | 1) => void;
   rename: (kind: "chapter" | "page" | "quest" | "condition", id: string, next: string, questId?: string, automatic?: boolean) => void;
@@ -1124,6 +1130,73 @@ export const useEditor = create<EditorState>((set, get) => {
         ...campaign,
         chapters: campaign.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, branch } : chapter),
       }));
+      commit(config, state.lang);
+    },
+    addChapterGroup(title, chapterId) {
+      const state = get();
+      const campaign = state.config.campaigns.find((entry) => entry.id === state.campaignId);
+      if (!campaign) return undefined;
+      const id = uniqueId("group", new Set((campaign.chapterGroups ?? []).map((group) => group.id)));
+      const titleKey = `tzgq.campaign.${state.campaignId}.group.${id}`;
+      const config = mapCampaign(state.config, state.campaignId, (entry) => ({
+        ...entry,
+        chapterGroups: [...(entry.chapterGroups ?? []), { id, titleKey }],
+        chapters: entry.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, group: id } : chapter),
+      }));
+      commit(config, addKeys(state.lang, titleKey, title));
+      return id;
+    },
+    setChapterGroup(chapterId, group) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+        ...campaign,
+        chapters: campaign.chapters.map((chapter) => {
+          if (chapter.id !== chapterId) return chapter;
+          const { group: _, ...rest } = chapter;
+          return group ? { ...rest, group } : rest;
+        }),
+      }));
+      commit(config, state.lang);
+    },
+    updateChapterGroup(groupId, patch) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+        ...campaign,
+        chapterGroups: (campaign.chapterGroups ?? []).map((group) => {
+          if (group.id !== groupId) return group;
+          const { collapsed: _, ...rest } = group;
+          return patch.collapsed ? { ...rest, collapsed: true } : rest;
+        }),
+      }));
+      commit(config, state.lang);
+    },
+    moveChapterGroup(groupId, direction) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => {
+        const groups = [...(campaign.chapterGroups ?? [])];
+        const index = groups.findIndex((group) => group.id === groupId);
+        const swap = index + direction;
+        if (index < 0 || swap < 0 || swap >= groups.length) return campaign;
+        [groups[index], groups[swap]] = [groups[swap], groups[index]];
+        return { ...campaign, chapterGroups: groups };
+      });
+      commit(config, state.lang);
+    },
+    deleteChapterGroup(groupId) {
+      const state = get();
+      const config = mapCampaign(state.config, state.campaignId, (campaign) => {
+        const groups = (campaign.chapterGroups ?? []).filter((group) => group.id !== groupId);
+        const { chapterGroups: _, ...rest } = campaign;
+        return {
+          ...rest,
+          ...(groups.length ? { chapterGroups: groups } : {}),
+          chapters: campaign.chapters.map((chapter) => {
+            if (chapter.group !== groupId) return chapter;
+            const { group: __, ...ungrouped } = chapter;
+            return ungrouped;
+          }),
+        };
+      });
       commit(config, state.lang);
     },
     addPage() {

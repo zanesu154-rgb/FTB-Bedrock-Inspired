@@ -1,9 +1,16 @@
 // Slot 0 switches the active page; the remaining slots match layout.js.
-export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false) {
+// sidebar: { current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
+export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}) {
   const states = new Map();
   const visibilities = new Map();
   const slots = [{ text: "page:" + layout.token.split("/").at(-1) }];
   const claimableChapters = new Set();
+  const statuses = new Map();
+  const statusOf = id => {
+    if (!statuses.has(id)) statuses.set(id, chapterStatus(id));
+    return statuses.get(id);
+  };
+  const rows = sidebarRows(layout.actions, statusOf, sidebar);
   for (const quest of quests.values()) {
     const state = stateForQuest(quest);
     const visibility = visibilityForQuest(quest);
@@ -29,13 +36,24 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
       const suffix = state === "complete" && isCooldown(quest) ? "_cooldown" : state === "active" && isReady(quest) ? "_ready" : "";
       text = `textures/tzgq/start_frame_${quest.shape ?? "normal"}_${state}${suffix}`;
     }
+    if (action.kind === "group") {
+      const entry = rows.get(action);
+      slots.push(entry ? { action, text: entry.row + (entry.collapsed ? "|group_closed|" : "|group_open|") } : { text: "|group_hidden|" });
+      continue;
+    }
     if (action.kind === "chapter") {
-      const status = chapterStatus(action.id);
-      if (status.locked) {
-        slots.push({ text: status.hidden ? "|chapter_hidden|" : "|chapter_locked|" });
+      const status = statusOf(action.id);
+      const entry = rows.get(action);
+      if (!entry) {
+        slots.push({ text: status.locked && status.hidden ? "|chapter_hidden|" : "|chapter_collapsed|" });
         continue;
       }
-      text = (claimableChapters.has(action.id) ? "|chapter_claimable|" : "") + (status.progress ?? "") || undefined;
+      const marks = (action.id === sidebar.current ? "|cur|" : "") + (!status.locked && sidebar.seen && !sidebar.seen(action.id) ? "|new|" : "");
+      if (status.locked) {
+        slots.push({ text: entry.row + marks + "|chapter_locked|" });
+        continue;
+      }
+      text = entry.row + marks + (claimableChapters.has(action.id) ? "|chapter_claimable|" : "") + (status.progress ?? "");
     }
     slots.push({ action, text });
   }
@@ -50,3 +68,34 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
   }
   return slots;
 }
+
+/**
+ * Row each visible sidebar entry lands on (`|y:NN|`). Hidden chapters take no row; a folded group keeps its
+ * header and hides its chapters; a group whose chapters are all hidden disappears with them.
+ */
+function sidebarRows(actions, chapterStatus, sidebar) {
+  const rows = new Map();
+  let row = 0;
+  const shown = action => { const status = chapterStatus(action.id); return !(status.locked && status.hidden); };
+  for (let index = 0; index < actions.length; index++) {
+    const action = actions[index];
+    if (action.kind === "group") {
+      const members = [];
+      for (let next = index + 1; next < actions.length && actions[next].kind === "chapter" && actions[next].group === action.id; next++) members.push(actions[next]);
+      const visible = members.filter(shown);
+      if (!visible.length) {
+        index += members.length;
+        continue;
+      }
+      const collapsed = sidebar.collapsed ? sidebar.collapsed(action.id, action.collapsed === true) : action.collapsed === true;
+      rows.set(action, { row: rowTag(row++), collapsed });
+      if (!collapsed) for (const member of visible) rows.set(member, { row: rowTag(row++) });
+      index += members.length;
+      continue;
+    }
+    if (action.kind === "chapter" && shown(action)) rows.set(action, { row: rowTag(row++) });
+  }
+  return rows;
+}
+
+const rowTag = row => `|y:${String(row).padStart(2, "0")}|`;

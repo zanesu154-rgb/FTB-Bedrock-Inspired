@@ -97,9 +97,9 @@ it("marks a chapter with unclaimed rewards on another page without allocating a 
   const quests = new Map([["other-page", { id: "other-page", chapterId: "start" }]]);
   const layout = { token: "TZGQ/v1/fixture", actions: [{ kind: "chapter", id: "start" }], edges: [] };
   expect(chestSlots(layout, quests, () => "claimable", () => "active")).toEqual([
-    { text: "page:fixture" }, { text: "|chapter_claimable|", action: layout.actions[0] },
+    { text: "page:fixture" }, { text: "|y:00||chapter_claimable|", action: layout.actions[0] },
   ]);
-  expect(chestSlots(layout, quests, () => "complete", () => "active")[1].text).toBeUndefined();
+  expect(chestSlots(layout, quests, () => "complete", () => "active")[1].text).toBe("|y:00|");
 });
 
 it("restores the chest title after a queued realm assignment without rewriting it every tick", async () => {

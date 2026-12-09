@@ -108,10 +108,53 @@ function populate(view, snapshot = snapshotFor(view)) {
   const { player, campaign, scope, chapter, page, container } = view;
   rollAllRepeatables(scope, campaign, campaign.quests, snapshot);
   inspect(player, campaign, scope, false, undefined, snapshot);
+  markSeen(view, snapshot);
   refreshGraph(view, snapshot);
   syncSlot(container, 0, view.slots[0]);
   const preference = campaignPreference(readPreference(player), campaign.id);
   savePreference(player, { ...preference, chapter: chapter.id, pages: { ...preference.pages, [chapter.id]: page.id } });
+}
+
+// Sidebar memory per player and campaign: folded groups and chapters already opened (chapter-sidebar.md §2).
+const SIDEBAR_VERSION = 1;
+
+function sidebarState(view, snapshot) {
+  if (view.sidebar?.campaign === view.campaign.id) return view.sidebar;
+  const { player, campaign, scope } = view;
+  let saved;
+  try {
+    saved = read(player, key("sidebar", campaign.id), undefined,
+      value => value.collapsed && typeof value.collapsed === "object" && Array.isArray(value.seen));
+  } catch {
+    saved = undefined;
+  }
+  if (!Array.isArray(saved?.seen) || !saved.collapsed || typeof saved.collapsed !== "object") saved = undefined;
+  // First visit with this feature: count every chapter already open as seen, so updates do not light them all up.
+  const seen = new Set(saved ? saved.seen.filter(id => typeof id === "string")
+    : (campaign.chapters ?? []).filter(chapter => chapterForScope(scope, campaign, chapter, snapshot)).map(chapter => chapter.id));
+  view.sidebar = { campaign: campaign.id, collapsed: { ...(saved?.collapsed ?? {}) }, seen };
+  if (!saved) saveSidebar(view);
+  return view.sidebar;
+}
+
+function saveSidebar(view) {
+  const { collapsed, seen } = view.sidebar;
+  try {
+    write(view.player, key("sidebar", view.campaign.id), { version: SIDEBAR_VERSION, collapsed, seen: [...seen] });
+  } catch {
+    // The sidebar still works this session if the memory cannot be saved.
+  }
+}
+
+function markSeen(view, snapshot) {
+  const sidebar = sidebarState(view, snapshot);
+  if (sidebar.seen.has(view.chapter.id)) return;
+  sidebar.seen.add(view.chapter.id);
+  saveSidebar(view);
+}
+
+function groupCollapsed(sidebar, group, byDefault) {
+  return Object.hasOwn(sidebar.collapsed, group) ? sidebar.collapsed[group] === true : byDefault;
 }
 
 function snapshotFor(view) {
@@ -136,7 +179,11 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
     }, requiredQuest, quest => visibilityFor(view, quest, snapshot), id => snapshot.complete(id),
     quest => cooldownRemainingMs(quest, snapshot.record(quest.id)) > 0,
-    quest => snapshot.record(quest.id)?.readyToast === true);
+    quest => snapshot.record(quest.id)?.readyToast === true, (sidebar => ({
+      current: chapter.id,
+      collapsed: (group, byDefault) => groupCollapsed(sidebar, group, byDefault),
+      seen: id => sidebar.seen.has(id),
+    }))(sidebarState(view, snapshot)));
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);
@@ -469,6 +516,13 @@ function activate(view, action) {
   const snapshot = snapshotFor(view);
   if (!canUseChapter(view, view.chapter, snapshot)) return;
   if (action.kind === "quest") return showQuest(view, action.id, undefined, snapshot);
+  if (action.kind === "group") {
+    const sidebar = sidebarState(view, snapshot);
+    sidebar.collapsed[action.id] = !groupCollapsed(sidebar, action.id, action.collapsed === true);
+    saveSidebar(view);
+    refreshGraph(view, snapshot);
+    return;
+  }
   if (action.kind === "list") return openModal(view, `|modal:list:${campaign.id}:${view.chapter.id}|`, undefined, snapshot);
   if (action.kind === "back") return openModal(view, "|modal:campaign|");
   if (action.kind === "chapter") {

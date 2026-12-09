@@ -133,7 +133,8 @@ it("resolves every sidebar caption in both languages of the Trail backup export"
   const chapter = "tzgq.campaign.trail.start";
   const campaign = "tzgq.campaign.trail.title";
   expect(zh[sidebarKey(chapter, "chapter", 0)]).toBe("主世界的准备");
-  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("\u00a0");
+  // Line 1 is the same name for the current chapter's narrower row.
+  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("主世界的准备");
   expect(en[sidebarKey(chapter, "chapter", 1)].trim()).not.toBe("");
   expect(zh[sidebarKey(campaign, "campaign", 0)]).toBe("远征");
   expect(en[sidebarKey(campaign, "campaign", 0)]).toBe("The Expedition");

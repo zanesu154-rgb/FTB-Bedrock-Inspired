@@ -1,14 +1,31 @@
 import type { LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
-import { normalizeShape, questShape, type Chapter, type Page, type Quest, type QuestConfig } from "../schema/quest";
+import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
 import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 
 import type { PageBackground } from "./background";
 import { createBookModals, type BookModal } from "./bookModals";
 
-export type Action = { kind: string; id?: string };
+export type Action = { kind: string; id?: string; group?: string; collapsed?: boolean };
+
+/**
+ * Sidebar order: ungrouped chapters first, then each group (in its array order) as a header followed by its
+ * chapters. Groups without chapters are left out. Chapters keep their `order` inside each part.
+ */
+export function sidebarEntries(chapters: readonly { id: string; order: number; group?: string }[], groups: readonly ChapterGroup[] = []): Action[] {
+  const sorted = [...chapters].sort((a, b) => a.order - b.order);
+  const known = new Set(groups.map(group => group.id));
+  const entries: Action[] = sorted.filter(chapter => !chapter.group || !known.has(chapter.group)).map(chapter => ({ kind: "chapter", id: chapter.id }));
+  for (const group of groups) {
+    const members = sorted.filter(chapter => chapter.group === group.id);
+    if (!members.length) continue;
+    entries.push({ kind: "group", id: group.id, ...(group.collapsed ? { collapsed: true } : {}) });
+    for (const chapter of members) entries.push({ kind: "chapter", id: chapter.id, group: group.id });
+  }
+  return entries;
+}
 
 export type PlacedAction = Action & {
   index: number;
@@ -26,6 +43,7 @@ export type BuiltPage = {
   chapterId: string;
   chapterTitleKey: string;
   chapterTitles: Record<string, string>;
+  groupTitles?: Record<string, string>;
   pageId: string;
   visibilityMode?: Page["visibilityMode"];
   layoutId: string;
@@ -46,7 +64,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
     for (const chapter of chapters) {
       for (const page of chapter.pages) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
-        const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage);
+        const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
         drafts.push({
           page: {
@@ -55,6 +73,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
             chapterId: chapter.id,
             chapterTitleKey: chapter.titleKey,
             chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
+            groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map((group) => [group.id, group.titleKey])),
             pageId: page.id,
             visibilityMode: page.visibilityMode,
             width: page.width,
@@ -115,7 +134,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
       token: page.token,
       detailStart,
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
-      actions: page.actions.map((action) => (action.id ? { kind: action.kind, id: action.id } : { kind: action.kind })),
+      actions: page.actions.map(({ kind, id, group, collapsed }) => ({ kind, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(collapsed ? { collapsed } : {}) })),
       edges: page.edges.map(({ from, to, texture }) => ({ from, to, texture })),
     };
   }
@@ -124,19 +143,19 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
   return { pages, tree, source: source + `export const modalStart = ${modalStart};\nexport const bookModals = ${JSON.stringify(modals)};\n`, modals, modalStart };
 }
 
-export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[]) {
-  const actions = actionsFor([...chapters].sort((a, b) => a.order - b.order), chapter, page, quests);
+export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[], groups?: readonly ChapterGroup[]) {
+  const actions = actionsFor(sidebarEntries(chapters, groups), chapter, page, quests);
   const screen = screenSize(page.width, page.height, chapters.length);
   return { actions, screen, placed: place(actions, quests, chapters, screen) };
 }
 
 function actionsFor(
-  chapters: { id: string; order: number }[],
+  sidebar: Action[],
   chapter: { id: string; pages: { id: string }[] },
   page: { id: string },
   quests: { id: string }[],
 ): Action[] {
-  const actions: Action[] = chapters.map((entry) => ({ kind: "chapter", id: entry.id }));
+  const actions: Action[] = [...sidebar];
   for (const quest of quests) actions.push({ kind: "quest", id: quest.id });
   const index = chapter.pages.findIndex((entry) => entry.id === page.id);
   if (index > 0) actions.push({ kind: "prev" });
@@ -157,7 +176,7 @@ function place(
     const quest = action.kind === "quest" ? quests.find((entry) => entry.id === action.id) : undefined;
     let offset: [number, number] = [6, 173];
     let size: [number, number] = [46, 21];
-    if (action.kind === "chapter") {
+    if (action.kind === "chapter" || action.kind === "group") {
       offset = [6, CANVAS_Y + 23 + chapterIndex * 23];
       size = [76, 21];
       chapterIndex++;
