@@ -65,7 +65,7 @@
     "minecraft:bamboo_slab": {"key":"tile.bamboo_slab.name","en_US":"Bamboo Slab","zh_CN":"竹制台阶","block":true},
     "minecraft:bamboo_stairs": {"key":"tile.bamboo_stairs.name","en_US":"Bamboo Stairs","zh_CN":"竹制楼梯","block":true},
     "minecraft:bamboo_trapdoor": {"key":"tile.bamboo_trapdoor.name","en_US":"Bamboo Trapdoor","zh_CN":"竹制活板门","block":true},
-    "minecraft:banner": {"block":false},
+    "minecraft:banner": {"key":"item.banner.white.name","en_US":"White Banner","zh_CN":"白色旗帜","block":false},
     "minecraft:barrel": {"key":"tile.barrel.name","en_US":"Barrel","zh_CN":"木桶","block":true},
     "minecraft:barrier": {"key":"tile.barrier.name","en_US":"Barrier","zh_CN":"屏障","block":true},
     "minecraft:basalt": {"key":"tile.basalt.name","en_US":"Basalt","zh_CN":"玄武岩","block":true},

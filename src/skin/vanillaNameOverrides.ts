@@ -14,6 +14,7 @@ export const vanillaNameOverrides: Readonly<Record<string, string>> = {
   tropical_fish_bucket: "item.bucketTropical.name", pufferfish_bucket: "item.bucketPuffer.name",
   firework_star_overlay: "item.fireworksCharge.name",
   filled_map: "item.map.name", filled_map_markings: "item.map.name",
+  banner: "item.banner.white.name", lodestone_compass: "item.lodestonecompass.name", normal_stone_slab: "tile.stone_slab4.stone.name",
 };
 
 const potionEffects: Readonly<Record<string, string>> = {

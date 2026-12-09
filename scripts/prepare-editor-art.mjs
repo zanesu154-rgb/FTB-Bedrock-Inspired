@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import JSZip from "jszip";
 import { fillOfficialArt, withOfficialPack } from "./official-editor-art.mjs";
 import entityAliases from "../src/editor/entityArtAliases.json" with { type: "json" };
+import itemAliases from "../src/editor/itemArtAliases.json" with { type: "json" };
 
 const release = "https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/releases/download/Sample";
 // Keep structures.zip for a future “find structure” condition.
@@ -97,6 +98,8 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
     }
   }
   log("Duplicate Release item/block IDs removed:", duplicates.length);
+  await applyItemAliases(output, index, log);
+  await normalizeStairs(output, index, log);
   if (official !== false) {
     try {
       const report = await withOfficialPack(typeof official === "string" ? official : undefined,
@@ -110,6 +113,41 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
 
   log("Release artwork coverage:", JSON.stringify(coverage, null, 2));
   return { index, coverage };
+}
+
+/**
+ * Bedrock IDs whose Release render is filed under the Java name (end_brick_stairs → end_stone_brick_stairs),
+ * or whose name means another block there (Bedrock stone_stairs are cobblestone stairs).
+ * Targets are read before anything is written, so swaps such as stone_stairs work.
+ */
+async function applyItemAliases(output, index, log) {
+  const folderOf = id => index.blocks.includes(id) ? "blocks" : index.items.includes(id) ? "items" : undefined;
+  const copies = [];
+  for (const [id, target] of Object.entries(itemAliases)) {
+    const folder = folderOf(target);
+    if (folder) copies.push({ id, folder, from: folderOf(id), image: await readFile(join(output, folder, target + ".png")) });
+  }
+  for (const { id, folder, from, image } of copies) {
+    if (from && from !== folder) {
+      await rm(join(output, from, id + ".png"), { force: true });
+      index[from] = index[from].filter(entry => entry !== id);
+      delete index.sources[`${from}/${id}`];
+    }
+    await writeFile(join(output, folder, id + ".png"), image);
+    if (!index[folder].includes(id)) index[folder] = [...index[folder], id].sort();
+    index.sources[`${folder}/${id}`] = "release";
+  }
+  log("Bedrock IDs drawn with renamed Release art:", copies.length);
+}
+
+/** Release stair renders face both ways; the game's icons all climb to the left, so mirror the others. */
+async function normalizeStairs(output, index, log) {
+  const files = ["blocks", "items"].flatMap(folder => index[folder].filter(id => id.endsWith("_stairs")).map(id => join(output, folder, id + ".png")));
+  if (!files.length) return;
+  const script = fileURLToPath(new URL("./normalize-stairs.py", import.meta.url));
+  const result = spawnSync("python3", [script, ...files], { timeout: 60000, encoding: "utf8" });
+  if (result.error || result.status !== 0) throw new Error(`Cannot normalize stairs: ${result.error ?? result.stderr}`);
+  log("Stair icons mirrored to face the game's way:", result.stdout.trim() || "0");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
