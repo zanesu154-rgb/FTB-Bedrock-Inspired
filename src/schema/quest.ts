@@ -73,14 +73,19 @@ const eventWhen = z.object({
   time: z.enum(["day", "night"]).optional(),
 }).strict();
 const withWhen = { when: eventWhen.optional(), textKey: langKey.optional() };
+/** Any-of alternatives: the primary id plus these ids (and, for items, an item tag) all count. */
+const altIds = z.array(resourceId).min(1).max(32).optional();
+const groupId = z.string().regex(/^[a-z0-9_]{1,32}$/).optional();
+const itemAlts = { itemIds: altIds, itemTag: resourceId.optional(), group: groupId };
+const blockAlts = { blockIds: altIds, group: groupId };
 
 const conditionV2 = z.discriminatedUnion("type", [
-  z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
-  z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, count: positiveInt, ...withWhen }).strict(),
-  z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, count: positiveInt, ...withWhen }).strict(),
-  z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, count: positiveInt, ...withWhen }).strict(),
-  z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, ...itemAlts, count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), entityIds: altIds, family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, entityIds: altIds, count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("use_item"), itemId: resourceId, ...itemAlts, count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_height"), y: finiteNumber, direction: z.enum(["above", "below"]), textKey: langKey.optional() }).strict(),
@@ -99,6 +104,9 @@ const conditionV2 = z.discriminatedUnion("type", [
         path: [hasEntity ? "family" : "entityId"],
         message: hasEntity ? "击杀条件不能同时填写实体 ID 和家族" : "击杀条件必须填写实体 ID 或家族之一",
       });
+    }
+    if (hasFamily && value.entityIds?.length) {
+      ctx.addIssue({ code: "custom", path: ["entityIds"], message: "按家族击杀时不能再填写备选实体" });
     }
   } else if (value.type === "reach_area") {
     for (let axis = 0; axis < 3; axis++) {

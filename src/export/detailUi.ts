@@ -1,6 +1,7 @@
 import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
+import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
 import { isConditionTextKey } from "../schema/conditionText";
 import { whenClause, whenIsActive } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
@@ -258,6 +259,9 @@ const states = ["locked", "active", "claimable", "complete"];
 const defaultConditionArt = "textures/tzgq/detail_check_incomplete";
 
 function conditionArt(condition: Condition, release?: ReadonlyMap<string, string>) {
+  const members = carouselMembers(condition);
+  const carousel = members ? release?.get(carouselKey(members.kind, members.ids)) : undefined;
+  if (carousel) return carousel;
   if ((condition.type === "kill" && condition.entityId) || condition.type === "interact_entity") {
     const id = condition.entityId!;
     const egg = id + "_spawn_egg";
@@ -684,6 +688,19 @@ export function detailName(id: string, type: string, itemNames?: ItemNames) {
   return dimensionNames[id];
 }
 
+/** Name of an any-of target: the built-in group name, or the member names (shortened when long). */
+export function anyOfName(condition: Condition, locale: "en_US" | "zh_CN", itemNames?: ItemNames, name?: (id: string) => string) {
+  const group = groupName(condition);
+  if (group) return group[locale];
+  const index = locale === "zh_CN" ? 1 : 0;
+  const names = conditionTargets(condition).map(id => name?.(id) ?? detailName(id, condition.type, itemNames)?.[index] ?? id);
+  const separator = locale === "zh_CN" ? "/" : " / ";
+  if (names.length <= 3) return names.join(separator);
+  return locale === "zh_CN"
+    ? `${names.slice(0, 2).join(separator)} 等 ${names.length} 种`
+    : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
+}
+
 export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
@@ -706,7 +723,10 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
           text = format(key, [count]);
         } else if (entry.type === "kill" && entry.family) {
-          text = format("tzgq.ui.kill_family", [entry.family, count]);
+          text = format("tzgq.ui.kill_family", [groupName(entry)?.[locale] ?? entry.family, count]);
+          if (key) strings[key] = text;
+        } else if (conditionTargets(entry).length > 1 || groupName(entry)) {
+          text = format(`tzgq.ui.${entry.type}`, [anyOfName(entry, locale, itemNames), count]);
           if (key) strings[key] = text;
         } else if (entry.type === "reach_height") {
           text = format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);

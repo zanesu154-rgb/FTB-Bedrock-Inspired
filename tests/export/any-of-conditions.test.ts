@@ -1,0 +1,218 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { decode } from "fast-png";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { canonicalize } from "../../src/export/configJs";
+import { detailLanguage } from "../../src/export/detailUi";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { encodePNG } from "../../src/export/png";
+import { carouselReleaseIds } from "../../src/export/releaseIcons";
+import { conditionSummary } from "../../src/editor/forms/summaries";
+import { withTargets } from "../../src/editor/forms/AnyOfFields";
+import { carouselKey, carouselMembers, conditionTargets } from "../../src/schema/anyOf";
+import { parseConfig, questConfigSchema, type Condition } from "../../src/schema/quest";
+import { validate } from "../../src/schema/validate";
+import { ITEM_FAMILIES, itemFamily } from "../../src/skin/itemFamilies";
+import { skinView } from "../../src/skin/vanilla-icons";
+import { ItemStack, loadRuntime } from "../runtime/chest-harness";
+import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
+
+const logs = itemFamily("logs")!;
+
+function project(conditions: unknown[]) {
+  const config = parseConfig({
+    schemaVersion: 2,
+    campaigns: [{
+      id: "trail",
+      titleKey: "tzgq.campaign.trail.title",
+      progressMode: "solo",
+      chapters: [{ id: "ch1", titleKey: "tzgq.campaign.trail.ch1", icon: "minecraft:oak_log", order: 1, pages: [{ id: "p1", width: 260, height: 220, edges: [] }] }],
+      quests: [node("q1", { chapterId: "ch1", pageId: "p1", x: 60, y: 80, icon: "minecraft:oak_log", conditions: conditions as Condition[] })],
+    }],
+  });
+  return { config, lang: withLang(config).lang };
+}
+
+function solidPng(r: number, g: number, b: number) {
+  const rgba = new Uint8Array(64 * 64 * 4);
+  for (let i = 0; i < 64 * 64; i++) rgba.set([r, g, b, 255], i * 4);
+  return encodePNG(rgba, 64, 64);
+}
+
+const anyLog = { id: "c1", type: "collect", itemId: "minecraft:oak_log", itemIds: logs.members.slice(1), itemTag: "minecraft:logs", group: "logs", count: 8 };
+
+describe("any-of conditions: schema, config and names", () => {
+  it("accepts alternatives on every targeted condition and keeps the primary id first", () => {
+    const { config } = project([
+      anyLog,
+      { id: "c2", type: "break_block", blockId: "minecraft:coal_ore", blockIds: ["minecraft:deepslate_coal_ore"], count: 3 },
+      { id: "c3", type: "kill", entityId: "minecraft:zombie", entityIds: ["minecraft:husk", "minecraft:drowned"], count: 2 },
+      { id: "c4", type: "use_item", itemId: "minecraft:oak_planks", itemTag: "minecraft:planks", count: 1 },
+    ]);
+    const [collect, broken, kill] = config.campaigns[0].quests[0].conditions;
+    expect(conditionTargets(collect)[0]).toBe("minecraft:oak_log");
+    expect(conditionTargets(collect)).toHaveLength(logs.members.length);
+    expect(conditionTargets(broken)).toEqual(["minecraft:coal_ore", "minecraft:deepslate_coal_ore"]);
+    expect(conditionTargets(kill)).toEqual(["minecraft:zombie", "minecraft:husk", "minecraft:drowned"]);
+    expect(validate(config, withLang(config)).filter(issue => issue.severity === "error")).toEqual([]);
+  });
+
+  it("rejects alternatives on a kill-by-family condition and malformed ids", () => {
+    const base = project([]).config as unknown as { campaigns: { quests: { conditions: unknown[] }[] }[] };
+    base.campaigns[0].quests[0].conditions = [{ id: "c1", type: "kill", family: "undead", entityIds: ["minecraft:zombie"], count: 1 }];
+    expect(questConfigSchema.safeParse(base).success).toBe(false);
+    base.campaigns[0].quests[0].conditions = [{ id: "c1", type: "collect", itemId: "minecraft:oak_log", itemIds: ["Oak Log"], count: 1 }];
+    expect(questConfigSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("exports ids and itemTag only when the condition really has alternatives", () => {
+    const { config } = project([anyLog, { id: "c2", type: "collect", itemId: "minecraft:dirt", count: 1 }]);
+    const canon = canonicalize(config) as { campaigns: { quests: { conditions: Record<string, unknown>[] }[] }[] };
+    const [first, second] = canon.campaigns[0].quests[0].conditions;
+    expect(first).toMatchObject({ itemId: "minecraft:oak_log", ids: [...logs.members], itemTag: "minecraft:logs" });
+    expect(first).not.toHaveProperty("group");
+    expect(second).not.toHaveProperty("ids");
+    expect(second).not.toHaveProperty("itemTag");
+  });
+
+  it("names a family by its group and a custom list by its members", () => {
+    const { config, lang } = project([
+      anyLog,
+      { id: "c2", type: "kill", entityId: "minecraft:zombie", entityIds: ["minecraft:husk"], count: 2 },
+      { id: "c3", type: "break_block", blockId: "minecraft:stone", blockIds: ["minecraft:granite", "minecraft:diorite", "minecraft:andesite"], count: 4 },
+    ]);
+    const ui = (file: string) => Object.fromEntries(readFileSync(`public/template/Quests_RP/texts/${file}.lang`, "utf8").split(/\r?\n/)
+      .filter(line => line.includes("=") && !line.startsWith("#")).map(line => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
+    const strings = detailLanguage([{ id: "q1", quest: config.campaigns[0].quests[0] }],
+      { en_US: { ...ui("en_US"), ...lang.en_US }, zh_CN: { ...ui("zh_CN"), ...lang.zh_CN } });
+    expect(strings.zh_CN["tzgq.detail.q1.condition.0"]).toContain("任意原木");
+    expect(strings.en_US["tzgq.detail.q1.condition.0"]).toContain("Any Log");
+    expect(strings.zh_CN["tzgq.detail.q1.condition.1"]).toMatch(/僵尸\/尸壳/);
+    expect(strings.zh_CN["tzgq.detail.q1.condition.2"]).toContain("等 4 种");
+    const summary = conditionSummary(config.campaigns[0].quests[0].conditions[0], { locale: "zh_CN", lang });
+    expect(summary).toContain("任意原木");
+  });
+
+  it("editor helper clears the group when alternatives are edited by hand", () => {
+    const { config } = project([anyLog]);
+    const entry = config.campaigns[0].quests[0].conditions[0] as Extract<Condition, { type: "collect" }>;
+    const edited = withTargets(entry, entry.itemId, ["minecraft:spruce_log"]) as Extract<Condition, { type: "collect" }>;
+    expect(edited.itemIds).toEqual(["minecraft:spruce_log"]);
+    expect(edited.group).toBeUndefined();
+    expect(edited.itemTag).toBeUndefined();
+    const cleared = withTargets(entry, entry.itemId, []) as Extract<Condition, { type: "collect" }>;
+    expect(cleared).not.toHaveProperty("itemIds");
+  });
+
+  it("every built-in family lists unique namespaced members", () => {
+    for (const family of ITEM_FAMILIES) {
+      expect(new Set(family.members).size).toBe(family.members.length);
+      for (const id of family.members) expect(id).toMatch(/^minecraft:[a-z0-9_]+$/);
+    }
+  });
+});
+
+describe("any-of conditions: carousel art", () => {
+  it("stitches member release art into one strip used by the detail target slot", async () => {
+    const { config, lang } = project([
+      { id: "c1", type: "break_block", blockId: "minecraft:oak_log", blockIds: ["minecraft:spruce_log", "minecraft:birch_log"], count: 3 },
+      { id: "c2", type: "kill", family: "undead", count: 2 },
+    ]);
+    const [blocks, family] = config.campaigns[0].quests[0].conditions;
+    const ids = carouselReleaseIds(config);
+    expect(ids).toContain("minecraft:spruce_log");
+    expect(ids).toContain("entity:minecraft:zombie");
+    const releaseIcons = new Map<string, Uint8Array>([
+      ["minecraft:oak_log", solidPng(160, 120, 60)],
+      ["minecraft:spruce_log", solidPng(90, 60, 30)],
+      ["minecraft:birch_log", solidPng(220, 220, 200)],
+      ["entity:minecraft:zombie", solidPng(40, 140, 60)],
+      ["minecraft:skeleton_spawn_egg", solidPng(200, 200, 200)],
+    ]);
+    const { files } = await buildPackFiles({
+      config, lang, skin: skinView("btb"), loadFrame: loadPublicFrame, template: loadTemplate(), releaseIcons,
+      identity: {
+        name: "Any-of", version: [1, 0, 0],
+        bpHeader: "68000000-0000-4000-8000-000000000001", bpData: "68000000-0000-4000-8000-000000000002",
+        bpScript: "68000000-0000-4000-8000-000000000003", rpHeader: "68000000-0000-4000-8000-000000000004",
+        rpModule: "68000000-0000-4000-8000-000000000005",
+      },
+    });
+    const blockMembers = carouselMembers(blocks)!;
+    const blockStrip = `textures/tzgq/strips/${carouselKey(blockMembers.kind, blockMembers.ids)}`;
+    expect(decode(files.get(`Quests_RP/${blockStrip}.png`)!).width).toBe(3 * 64);
+    const familyMembers = carouselMembers(family)!;
+    const familyStrip = `textures/tzgq/strips/${carouselKey(familyMembers.kind, familyMembers.ids)}`;
+    expect(decode(files.get(`Quests_RP/${familyStrip}.png`)!).width).toBe(2 * 64);
+
+    const ui = expandChestTemplates(JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!)));
+    const data = Object.assign({}, ...ui.tzgq_quest_book.controls[0].tzgq_data.controls);
+    const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
+    const body = Object.assign({}, ...Object.assign({}, ...data[detailKey].controls).body.controls);
+    expect(body.condition_icon_0).toMatchObject({ texture: blockStrip, uv: "@chest.tzgq_flip_3_64" });
+    expect(body.condition_icon_1).toMatchObject({ texture: familyStrip, uv: "@chest.tzgq_flip_2_64" });
+
+    const configJs = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js")!);
+    expect(configJs).toContain('"ids"');
+  });
+
+  it("keeps the static primary art when sequences are turned off", async () => {
+    const { config, lang } = project([
+      { id: "c1", type: "collect", itemId: "minecraft:oak_log", itemIds: ["minecraft:spruce_log"], count: 1 },
+    ]);
+    const { files } = await buildPackFiles({
+      config, lang, skin: skinView("btb"), loadFrame: loadPublicFrame, template: loadTemplate(), animateIconSequences: false,
+      releaseIcons: new Map([["minecraft:oak_log", solidPng(1, 2, 3)], ["minecraft:spruce_log", solidPng(4, 5, 6)]]),
+      identity: {
+        name: "Any-of", version: [1, 0, 0],
+        bpHeader: "68000000-0000-4000-8000-000000000001", bpData: "68000000-0000-4000-8000-000000000002",
+        bpScript: "68000000-0000-4000-8000-000000000003", rpHeader: "68000000-0000-4000-8000-000000000004",
+        rpModule: "68000000-0000-4000-8000-000000000005",
+      },
+    });
+    expect([...files.keys()].some(path => path.includes("/strips/anyof_"))).toBe(false);
+  });
+});
+
+describe("any-of conditions: runtime", () => {
+  const helpers = loadRuntime<{
+    collectCount: (counts: Map<string, number>, condition: unknown) => number;
+    itemEventKeys: (id: string, stack: unknown) => string[];
+    itemMatches: (condition: unknown, stack: unknown) => boolean;
+  }>("conditions/index.js", ["collectCount", "itemEventKeys", "itemMatches"], {});
+  const config = loadRuntime<{ indexCampaignEvents: (quests: unknown[]) => { events: Map<string, unknown[]>; kills: Map<string, unknown[]> } }>(
+    "config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+
+  const tagged = (typeId: string, tags: string[]) => Object.assign(new ItemStack(typeId, 1), {
+    hasTag: (tag: string) => tags.includes(tag),
+    getTags: () => tags,
+  });
+
+  it("sums every member and every tagged stack toward one collect count", () => {
+    const counts = new Map([["minecraft:oak_log", 3], ["minecraft:birch_log", 2], ["mod:ebony_log", 4], ["minecraft:dirt", 9]]) as Map<string, number> & { samples?: Map<string, unknown> };
+    counts.samples = new Map([["mod:ebony_log", tagged("mod:ebony_log", ["minecraft:logs"])], ["minecraft:dirt", tagged("minecraft:dirt", [])]]);
+    const condition = { type: "collect", itemId: "minecraft:oak_log", ids: ["minecraft:oak_log", "minecraft:birch_log"], itemTag: "minecraft:logs", count: 8 };
+    expect(helpers.collectCount(counts, condition)).toBe(9);
+    expect(helpers.collectCount(counts, { type: "collect", itemId: "minecraft:oak_log", count: 1 })).toBe(3);
+    expect(helpers.itemMatches(condition, tagged("mod:ebony_log", ["minecraft:logs"]))).toBe(true);
+    expect(helpers.itemMatches(condition, tagged("minecraft:dirt", []))).toBe(false);
+  });
+
+  it("indexes every id and the item tag, and credits a condition once per event", () => {
+    const use = { id: "u", type: "use_item", itemId: "minecraft:oak_planks", ids: ["minecraft:oak_planks", "minecraft:spruce_planks"], itemTag: "minecraft:planks", count: 2 };
+    const kill = { id: "k", type: "kill", entityId: "minecraft:zombie", ids: ["minecraft:zombie", "minecraft:husk"], count: 1 };
+    const brk = { id: "b", type: "break_block", blockId: "minecraft:coal_ore", ids: ["minecraft:coal_ore", "minecraft:deepslate_coal_ore"], count: 1 };
+    const quest = { id: "q1", conditions: [use, kill, brk] };
+    const { events, kills } = config.indexCampaignEvents([quest]);
+    expect([...events.keys()].sort()).toEqual([
+      "break_block:minecraft:coal_ore", "break_block:minecraft:deepslate_coal_ore",
+      "kill:minecraft:husk", "kill:minecraft:zombie",
+      "use_item:#minecraft:planks", "use_item:minecraft:oak_planks", "use_item:minecraft:spruce_planks",
+    ]);
+    expect([...kills.keys()].sort()).toEqual(["minecraft:husk", "minecraft:zombie"]);
+    const keys = helpers.itemEventKeys("minecraft:spruce_planks", tagged("minecraft:spruce_planks", ["minecraft:planks", "minecraft:wooden"]));
+    expect(keys).toEqual(["minecraft:spruce_planks", "#minecraft:planks", "#minecraft:wooden"]);
+    const matched = new Set(keys.flatMap(key => events.get(`use_item:${key}`) ?? []));
+    expect(matched.size).toBe(1);
+  });
+});

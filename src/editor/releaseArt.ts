@@ -5,7 +5,7 @@ import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import type { QuestConfig } from "../schema/quest";
-import { isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
+import { carouselReleaseIds, isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 
@@ -73,7 +73,7 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
   const icons = new Map<string, Uint8Array>();
   const iconSequences = new Map<string, Uint8Array[]>();
   let unavailable = !index;
-  const ids = [...usedVanillaIcons(config, uploadedIds)];
+  const ids = [...new Set([...usedVanillaIcons(config, uploadedIds), ...carouselReleaseIds(config)])];
   for (const campaign of config.campaigns) {
     for (const quest of campaign.quests) {
       for (const condition of quest.conditions) {

@@ -3,7 +3,7 @@ import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
-import { inspect, submit } from "../conditions/index.js";
+import { collectCount, inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
@@ -323,11 +323,14 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.inCooldown = cooldownMs > 0;
   detail.cooldownTick = system.currentTick;
   const counts = new Map();
+  counts.samples = new Map();
   const carried = detail.quest.conditions.some(entry => entry.type === "collect" && entry.consume)
     ? inventory(view.player) : undefined;
   if (carried) for (let i = 0; i < carried.size; i++) {
     const item = carried.getItem(i);
-    if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+    if (!item) continue;
+    counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+    if (!counts.samples.has(item.typeId)) counts.samples.set(item.typeId, item);
   }
   const scores = new Map();
   for (const entry of detail.quest.conditions) {
@@ -341,7 +344,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   }
   detail.slots = detailSlots(
     detail.quest, record, state, detail.pending,
-    id => counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
+    (id, entry) => entry ? collectCount(counts, entry) : counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
     detail.choice, navTargets(view, detail.quest, snapshot),
   );
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));

@@ -1,3 +1,4 @@
+import { conditionItemTag, conditionTargets } from "../schema/anyOf";
 import { pageEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
@@ -82,7 +83,12 @@ function canonCondition(condition: Condition): unknown {
   } else if (condition.type === "use_item") {
     base.itemId = condition.itemId;
     base.count = condition.count;
-  } else if (condition.type === "reach_dimension") {
+  }
+  const targets = conditionTargets(condition);
+  if (targets.length > 1) base.ids = targets;
+  const tag = conditionItemTag(condition);
+  if (tag) base.itemTag = tag;
+  if (condition.type === "reach_dimension") {
     base.dimensionId = condition.dimensionId;
   } else if (condition.type === "reach_biome") {
     base.biomeId = condition.biomeId;

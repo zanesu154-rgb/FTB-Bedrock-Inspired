@@ -1,4 +1,5 @@
 import type { Campaign, Quest } from "../schema/quest";
+import { conditionTargets, groupName } from "../schema/anyOf";
 import { useEditor } from "../store/editorStore";
 import { resourceName, type SummaryContext } from "./forms/summaries";
 
@@ -15,6 +16,11 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
       if (condition.type === "has_tag") { terms.push(condition.tag); continue; }
       if (condition.type === "scoreboard") { terms.push(condition.objective); continue; }
       if (condition.type === "script_event") { terms.push(condition.eventId); continue; }
+      for (const alt of conditionTargets(condition).slice(1)) {
+        terms.push(alt, ...locales.map(locale => resourceName(alt, condition.type, { ...context, locale })));
+      }
+      const group = groupName(condition);
+      if (group) terms.push(group.en_US, group.zh_CN);
       const id = "itemId" in condition ? condition.itemId
         : "blockId" in condition ? condition.blockId
         : "entityId" in condition && condition.entityId ? condition.entityId

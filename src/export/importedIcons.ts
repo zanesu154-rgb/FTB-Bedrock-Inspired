@@ -2,6 +2,7 @@ import type { ImportedResource, ImportedResources, PackReference } from "../edit
 import type { QuestConfig } from "../schema/quest";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { entityReleaseKey } from "./releaseIcons";
+import { anyOfKind, conditionTargets } from "../schema/anyOf";
 
 export function usedImportedResources(config: QuestConfig, resources?: ImportedResources, uploads?: ReadonlySet<string>) {
   const used = new Map<string, ImportedResource>();
@@ -18,6 +19,9 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
         if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
         if (condition.type === "break_block" || condition.type === "place_block") add(condition.blockId);
         if ((condition.type === "kill" || condition.type === "interact_entity") && condition.entityId) add(entityReleaseKey(condition.entityId));
+        // Alternatives from a main pack also make that pack a dependency.
+        const kind = anyOfKind(condition);
+        for (const id of conditionTargets(condition).slice(1)) add(kind === "entity" ? entityReleaseKey(id) : id);
       }
       for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
     }

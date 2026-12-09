@@ -3,6 +3,7 @@ import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItems } from "../schema/conditionArt";
 import type { QuestConfig } from "../schema/quest";
 import { isPng } from "../skin/uploads";
+import { carouselMembers, type AnyOfKind } from "../schema/anyOf";
 
 export const entityReleaseKey = (id: string) => "entity:" + id;
 
@@ -54,6 +55,31 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         } else {
           addLeafRewardIcons(reward);
         }
+      }
+    }
+  }
+  return ids;
+}
+
+/** Release ids that can provide one carousel frame for an any-of member, best first. */
+export function memberReleaseIds(kind: AnyOfKind, id: string): string[] {
+  if (kind === "entity") {
+    if (!/^minecraft:[a-z0-9_]+$/.test(id)) return [];
+    return [entityReleaseKey(id), id + "_spawn_egg"];
+  }
+  const release = releaseIdFor(id);
+  return release ? [release] : [];
+}
+
+/** Release ids needed only for any-of carousels (loaded for the strips, not exported one by one). */
+export function carouselReleaseIds(config: QuestConfig) {
+  const ids = new Set<string>();
+  for (const campaign of config.campaigns) {
+    for (const quest of campaign.quests) {
+      for (const condition of quest.conditions) {
+        const members = carouselMembers(condition);
+        if (!members) continue;
+        for (const id of members.ids) for (const release of memberReleaseIds(members.kind, id)) ids.add(release);
       }
     }
   }
