@@ -35,7 +35,7 @@ it("matches the current quest book export byte for byte", async () => {
   // layout.js and every other file hash the same as before. The detail time badge now has top-left anchors.
   // Sidebar sits 5 units further left in the BTB drawer, the claimable "!" shares the done-tick spot,
   // and default-skin detail dividers inset 8 (start_canvas side border): chest_screen.json only.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"3fa0f94314eec8f721c31bfd08dd86017af3b734a68f972eb1df811fc45e9796"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"d493200d4e08374b9f919a36bf396783d24e11ad189f72b9542ae1f8cbba1236"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -54,7 +54,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"415be585d36188412449212b41f10505f7b4cfd8b4a0af7b9b9bf08bf86a0379"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"ee4a3a81b9280a5545a1de33e87939dba92257a3fc22921fad3214b0e7535536"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
