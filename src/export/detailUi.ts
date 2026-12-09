@@ -370,7 +370,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
                 ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "collection_panel", collection_name: collection, layer: 1,
                 controls: [{
                   name: {
-                    type: "label", text: "#hover_text", localize: false, max_size: [150, 40], allow_clipping: false,
+                    type: "label", text: "#hover_text", localize: true, max_size: [150, 40], allow_clipping: false,
                     collection_index: actionSlot,
                     bindings: [{
                       binding_name: "#hover_text",

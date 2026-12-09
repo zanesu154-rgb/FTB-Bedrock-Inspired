@@ -1,7 +1,7 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
-import { bookModals, layouts, modalStart, questTitles } from "../generated/layout.js";
+import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
@@ -282,16 +282,13 @@ function navTargets(view, quest, snapshot) {
   const visible = q => q && visibilityFor(view, q, snapshot) === "visible";
   const prev = (quest.deps ?? []).map(id => campaign.questsById.get(id)).filter(visible);
   const next = campaign.quests.filter(q => (q.deps ?? []).includes(quest.id) && visible(q));
-  const titleOf = q => (typeof questTitles !== "undefined" && questTitles?.[campaign.id]?.[q.id]) || q.id;
+  // Labels are language keys: the arrow tooltip localizes them in each player's language.
+  // Counted keys (tzgq.nav.prev_<n>) are generated at export for every count that can occur.
+  const label = (list, kind) => list.length === 1 ? (list[0].titleKey || list[0].id)
+    : list.length >= 2 ? `tzgq.nav.${kind}_${list.length}` : "";
   return {
-    prev: {
-      targets: prev,
-      label: prev.length === 1 ? titleOf(prev[0]) : prev.length >= 2 ? `前置任务（${prev.length}）` : "",
-    },
-    next: {
-      targets: next,
-      label: next.length === 1 ? titleOf(next[0]) : next.length >= 2 ? `后续任务（${next.length}）` : "",
-    },
+    prev: { targets: prev, label: label(prev, "prev") },
+    next: { targets: next, label: label(next, "next") },
   };
 }
 
