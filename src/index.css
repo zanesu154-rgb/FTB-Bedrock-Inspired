@@ -144,6 +144,14 @@ textarea {
   box-sizing: border-box;
 }
 
+/* Unifont's tall line box gets clipped by Chrome's select on Windows when the height comes from
+   vertical padding; a fixed height with no vertical padding lets the browser centre the text. */
+select {
+  height: calc(1em + 17px);
+  padding-block: 0;
+  line-height: normal;
+}
+
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]):hover,
 select:hover,
 textarea:hover {
@@ -1049,7 +1057,8 @@ dialog.modal-root[open] {
 .preview-boundaries select {
   width: auto;
   min-width: max-content;
-  padding: 2px 6px;
+  height: calc(1em + 9px);
+  padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--input);

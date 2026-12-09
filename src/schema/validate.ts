@@ -71,7 +71,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     push({ severity: "error", code: "id.duplicate", message: `系列 ID 重复：${id}` });
   }
 
-  const book = projectBook(config.campaigns, ctx.bookTarget);
+  const book = projectBook(config.campaigns, ctx.bookTarget, ctx.skin.id);
   const canvas = canvasViewport(book, ctx.skin.id);
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
@@ -178,7 +178,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         push({
           severity: "error",
           code: "id.keylength",
-          message: `战役 ID + 任务 ID 共 ${idLength} 字符，最多 ${idBudget} 字符`,
+          message: `系列 ID + 任务 ID 共 ${idLength} 字符，最多 ${idBudget} 字符`,
           loc: { ...qloc, field: "id" },
         });
       }

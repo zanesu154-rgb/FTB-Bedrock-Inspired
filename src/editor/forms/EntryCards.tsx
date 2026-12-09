@@ -2,7 +2,7 @@ import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
-import type { Condition, LeafReward, Quest, Reward } from "../../schema/quest";
+import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -13,6 +13,8 @@ import { AnyOfFields, supportsAnyOf } from "./AnyOfFields";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
+import { ENTITY_FAMILY_ART } from "../../skin/itemFamilies";
+import { LOOT_TABLE_GROUPS, OFFICIAL_LOOT_TABLES, lootTableGroup, lootTableName } from "../lootTables";
 
 export const conditionChoices = {
   collect: ["minecraft:oak_planks", "收集", "检查玩家背包中的指定物品。"],
@@ -31,8 +33,38 @@ export const conditionChoices = {
   checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
 const COMMON_FAMILIES = [
-  "monster", "undead", "arthropod", "animal", "player", "illager", "villager", "zombie", "skeleton", "mob",
+  "monster", "undead", "arthropod", "zombie", "skeleton", "illager", "villager", "aquatic", "mob", "player",
 ] as const;
+
+/** Vanilla entity families, common ones first (official names from the behavior pack). */
+function FamilyPicker({ value, locale, onChange }: { value: string; locale: "en_US" | "zh_CN"; onChange: (family: string) => void }) {
+  const label = (id: string) => `${ENTITY_FAMILY_ART[id].name[locale]} · ${id}`;
+  const common = COMMON_FAMILIES.filter(id => ENTITY_FAMILY_ART[id]);
+  const rest = Object.keys(ENTITY_FAMILY_ART).filter(id => !common.includes(id as typeof common[number]))
+    .sort((a, b) => ENTITY_FAMILY_ART[a].name[locale].localeCompare(ENTITY_FAMILY_ART[b].name[locale], locale === "zh_CN" ? "zh" : "en"));
+  return <label className="field">{uiText("实体家族")}
+    <select value={ENTITY_FAMILY_ART[value] ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
+      <option value="">{uiText("自定义")}</option>
+      <optgroup label={uiText("常用")}>{common.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
+      <optgroup label={uiText("全部")}>{rest.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
+    </select>
+  </label>;
+}
+
+/** Vanilla loot tables grouped by where they come from; custom paths stay in the text field below. */
+function LootTablePicker({ value, locale, onChange }: { value: string; locale: "en_US" | "zh_CN"; onChange: (table: string) => void }) {
+  const index = locale === "zh_CN" ? 1 : 0;
+  return <label className="field">{uiText("原版战利品表")}
+    <select value={OFFICIAL_LOOT_TABLES.includes(value) ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
+      <option value="">{uiText("自定义")}</option>
+      {LOOT_TABLE_GROUPS.map(group => <optgroup key={group.id} label={group.name[index]}>
+        {OFFICIAL_LOOT_TABLES.filter(path => lootTableGroup(path) === group.id).map(path => <option key={path} value={path}>
+          {lootTableName(path, locale) ?? path}
+        </option>)}
+      </optgroup>)}
+    </select>
+  </label>;
+}
 export const rewardChoices = {
   item: ["minecraft:oak_planks", "物品", "发放指定物品。"],
   xp: ["minecraft:experience_bottle", "经验", "发放经验点数或等级。"],
@@ -183,14 +215,8 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
           </select>
         </label>}
         {isKillFamily && <>
-          <label className="field">{uiText("常用家族")}
-            <select value={COMMON_FAMILIES.includes(entry.family as typeof COMMON_FAMILIES[number]) ? entry.family : ""}
-              onChange={event => { if (event.target.value) replace({ ...entry, family: event.target.value }); }}>
-              <option value="">{uiText("自定义")}</option>
-              {COMMON_FAMILIES.map(fam => <option key={fam} value={fam}>{fam}</option>)}
-            </select>
-          </label>
-          <Field field={`conditions.${index}.family`} label={uiText("实体家族")} value={entry.family ?? ""}
+          <FamilyPicker value={entry.family ?? ""} locale={context.locale} onChange={family => replace({ ...entry, family })} />
+          <Field field={`conditions.${index}.family`} label={uiText("家族 ID")} value={entry.family ?? ""}
             onCommit={value => replace({ ...entry, family: value.trim() })} />
         </>}
         {target && <ResourceField advanced={advanced} target={target}
@@ -273,6 +299,7 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
   setLang: (locale: "en_US" | "zh_CN", key: string, value: string | undefined) => void;
   onChange: (next: LeafReward) => void;
 }) {
+  const siteLocale = useEditor(state => state.siteLocale);
   if (entry.type === "item") {
     return <>
       <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count }}
@@ -302,6 +329,7 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
     </>;
   }
   return <>
+    <LootTablePicker value={normalizeLootTable(entry.table)} locale={siteLocale} onChange={table => onChange({ ...entry, table })} />
     <Field field={`${fieldPrefix}.table`} label={uiText("战利品表路径")} value={entry.table} placeholder="chests/simple_dungeon"
       onCommit={value => onChange({ ...entry, table: value.trim() })} />
     <Caption text="支持 chests/x、loot_tables/chests/x 或 chests/x.json，导出时自动规范化。" />

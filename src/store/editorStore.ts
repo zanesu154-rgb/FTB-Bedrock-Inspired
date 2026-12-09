@@ -1552,7 +1552,7 @@ function currentPage(config: QuestConfig, campaignId: string, chapterId: string,
 function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
-  const book = canvasViewport(projectBook(config.campaigns, state.bookTarget), state.skinId);
+  const book = canvasViewport(projectBook(config.campaigns, state.bookTarget, state.skinId), state.skinId);
   if (page.height > book.height || (book.target.kind !== "desktop" && page.width > book.width)) return;
   const offset = pageInset(book, page);
   const x = node.x + offset.x, y = node.y + offset.y;

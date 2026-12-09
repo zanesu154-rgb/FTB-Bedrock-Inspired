@@ -57,7 +57,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const back = Object.assign({}, ...footerActions[`action_${backIndex}`].controls);
   expect(back.caption).toMatchObject({ text: "tzgq.ui.switch_campaign", localize: true });
   expect(back.press.collection_index).toBe(backIndex + 1);
-  for (const [locale, campaigns, cancel] of [["en_US", "Campaigns", "Back"], ["zh_CN", "切换战役", "返回"]]) {
+  for (const [locale, campaigns, cancel] of [["en_US", "Campaigns", "Back"], ["zh_CN", "切换系列", "返回"]]) {
     const strings = parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
     expect(strings["tzgq.ui.switch_campaign"]).toBe(campaigns);
     expect(strings["tzgq.ui.back"]).toBe(cancel);

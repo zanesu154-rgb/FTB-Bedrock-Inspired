@@ -128,7 +128,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   const built = await buildLayouts(input.config, input.lang);
-  const book = projectBook(input.config.campaigns, input.bookTarget);
+  const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {

@@ -157,7 +157,7 @@ describe("rewards-v2 schema, validation, normalization, and detail UI", () => {
       },
     });
     expect(lang.zh_CN["tzgq.detail.q1.reward.0"]).toBe("速度加成");
-    expect(lang.zh_CN["tzgq.detail.q1.reward.1"]).toBe("战利品表：chests/simple_dungeon");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.1"]).toBe("战利品表：地牢箱子");
     expect(lang.zh_CN["tzgq.detail.q1.reward.2"]).toBe("随机奖励（2 选 1）");
     expect(lang.zh_CN["tzgq.detail.q1.reward.2.pool.0"]).toContain("3");
     expect(lang.zh_CN["tzgq.detail.q1.reward.2.pool.1"]).toBe("奖励 5 级经验");

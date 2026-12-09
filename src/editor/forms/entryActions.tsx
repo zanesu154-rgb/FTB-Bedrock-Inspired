@@ -28,11 +28,15 @@ function needsPickerOrModal(entry: Condition | Reward): boolean {
  * and the in-detail editing overlay: the "+" type menu (with resource picker / XP form), the entry
  * context menu, the count and item-family dialogs, and entry tooltips.
  */
-export function useEntryActions({ quest, onChange, openEntry, onAdded }: {
+export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, quiet }: {
   quest: Quest;
   onChange: (patch: Partial<Quest>) => void;
   openEntry: (group: Group, id: string) => void;
   onAdded?: (group: Group, id: string) => void;
+  /** Called before a menu opens, so the caller can close its other floating panels. */
+  onMenu?: () => void;
+  /** No hover tooltips (another floating panel is open). */
+  quiet?: boolean;
 }) {
   const { itemNames, lang, siteLocale: locale } = useEditor();
   const [pending, setPending] = useState<Pending>();
@@ -60,6 +64,8 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded }: {
   };
   const openAddMenu = (group: Group, x: number, y: number) => {
     setStatus("");
+    hideTip();
+    onMenu?.();
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
     openContextMenu(x, y, Object.entries(choices).map(([type, [source, title]]) => ({
       label: uiText(title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
@@ -86,7 +92,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded }: {
       copy.splice(next, 0, moved);
       onChange(group === "conditions" ? { conditions: copy as Condition[] } : { rewards: copy as Reward[] });
     };
-    const menu = (x: number, y: number) => openContextMenu(x, y, [
+    const menu = (x: number, y: number) => { onMenu?.(); openContextMenu(x, y, [
       { label: uiText("编辑"), run: () => openEntry(group, item.id) },
       ...(count !== undefined ? [{ label: uiText("数量…"), run: () => setCounting({ group, id: item.id }) }] : []),
       ...(canFamily ? [{ label: uiText(isAnyOf ? "编辑备选…" : "转为同源家族…"), run: () => setFamily(item.id) }] : []),
@@ -108,13 +114,14 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded }: {
           setStatus(uiText("已复制条目 ID"));
         } catch { setStatus(uiText("无法访问系统剪贴板")); }
       } },
-    ]);
+    ]); };
     const firstError = issues.find(issue => issue.severity === "error" &&
       (issue.loc?.field === `${group}.${index}` || issue.loc?.field?.startsWith(`${group}.${index}.`)));
     const when = condition && "when" in condition && whenIsActive(condition.when)
       ? whenClause(condition.when, locale, (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context)) : undefined;
     const showTip = (element: Element) => {
       clearTimeout(tipTimer.current);
+      if (quiet) return;
       tipTimer.current = setTimeout(() => {
         const rect = element.getBoundingClientRect();
         setTip({ x: rect.left, y: rect.bottom + 4, lines: [summary, ...(when ? [when] : [])], error: firstError?.message });

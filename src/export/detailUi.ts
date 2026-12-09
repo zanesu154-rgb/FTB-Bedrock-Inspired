@@ -1,4 +1,5 @@
 import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
+import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
@@ -777,7 +778,7 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             : format(`tzgq.ui.${entry.unit}`, ["", String(entry.amount)]);
         }
         if (entry.type === "command") return format(entry.textKey, []);
-        return entry.textKey ? format(entry.textKey, []) : format("tzgq.ui.loot_table", [normalizeLootTable(entry.table)]);
+        return entry.textKey ? format(entry.textKey, []) : format("tzgq.ui.loot_table", [lootTableName(normalizeLootTable(entry.table), locale) ?? normalizeLootTable(entry.table)]);
       };
       quest.rewards.forEach((entry, i) => {
         if (entry.type === "random") {
