@@ -234,7 +234,7 @@ function titleClose(slot: number): UiControl {
   return control;
 }
 
-const iconX = (center: number, index: number, count: number) => center - (count * 24 - 4) / 2 + index * 24;
+export const iconX = (center: number, index: number, count: number) => center - (count * 24 - 4) / 2 + index * 24;
 
 function button(text: string, slot: number, x: number, y: number, width: number, marker?: string): UiControl {
   const control: UiControl = {
@@ -410,6 +410,15 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
+/** Where the detail heading sits: centred between the close button and the header tags. */
+export function detailHeading(quest: Pick<Quest, "repeatable" | "optional">) {
+  let tagRight = 321;
+  if (quest.repeatable) tagRight -= 12 + 3;
+  if (quest.optional) tagRight -= 12 + 3;
+  const headingMargin = tagRight < 321 ? Math.max(28, 350 - tagRight) : 28;
+  return { headingMargin, headingWidth: Math.max(80, 350 - headingMargin * 2) };
+}
+
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, nav: { prev: NavLabel[]; next: NavLabel[] } = { prev: [], next: [] }): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
@@ -429,8 +438,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   };
   if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
-  const headingMargin = headerTags.length ? Math.max(28, 350 - tagRight) : 28;
-  const headingWidth = Math.max(80, 350 - headingMargin * 2);
+  const { headingMargin, headingWidth } = detailHeading(quest);
   const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
   const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
   const dividerX = frameInsetLeft;

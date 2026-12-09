@@ -3,8 +3,8 @@ import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
-import { QuestPanel } from "./editor/QuestPanel";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
+import { PropertiesModeToggle, setDrawerPinned, useDrawerPinned, usePropertiesMode } from "./editor/propertiesMode";
 import { CooldownField } from "./editor/forms/CooldownField";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
@@ -23,7 +23,7 @@ import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { PackagePreview } from "./editor/PackagePreview";
@@ -114,7 +114,7 @@ export function App() {
         window.dispatchEvent(new Event("tzgq:edit-detail"));
         return;
       }
-      if (event.target instanceof Element && event.target.closest(".quest-panel")) return;
+      if (event.target instanceof Element && event.target.closest(".detail-editor, .detail-popover")) return;
       if (event.key === "Delete" || event.key === "Backspace") store.deleteSelection();
       if (event.key === "ArrowLeft") store.nudge(-1, 0);
       if (event.key === "ArrowRight") store.nudge(1, 0);
@@ -138,18 +138,34 @@ function Shell() {
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
-  const [editingDetail, setEditingDetail] = useState(false);
-  const closeDetail = useCallback(() => setEditingDetail(false), []);
-  useEffect(() => {
-    const edit = () => setEditingDetail(true);
-    window.addEventListener("tzgq:edit-detail", edit);
-    return () => window.removeEventListener("tzgq:edit-detail", edit);
-  }, []);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [tab, setTab] = useState<DetailsTab>("quest");
   const navigatingIssue = useRef(false);
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tzgq.advanced") !== "false");
   const issues = useIssues();
+  const propertiesMode = usePropertiesMode();
+  const drawerPinned = useDrawerPinned();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const openDrawer = () => setDrawerOpen(true);
+  // Drawer mode: Esc or a click on the canvas folds an unpinned drawer away again.
+  useEffect(() => {
+    if (propertiesMode !== "drawer" || !drawerOpen || drawerPinned) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("dialog.modal-root[open], .editor-context-menu, .detail-editor")) return;
+      setDrawerOpen(false);
+    };
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest(".package-viewport, .quest-map-stage, .canvas-col") && !target.closest("#details-panel")) setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [propertiesMode, drawerOpen, drawerPinned]);
   useEffect(() => {
     if (navigatingIssue.current) { navigatingIssue.current = false; return; }
     if (display === "graph" && selection?.kind === "quest" && window.matchMedia("(max-width: 900px)").matches) {
@@ -158,7 +174,7 @@ function Shell() {
     }
   }, [display, selection]);
   useEffect(() => {
-    const inspect = () => { setTab("quest"); setPanel("details"); };
+    const inspect = () => { setTab("quest"); setPanel("details"); setDrawerOpen(true); };
     const showBookBackground = () => { setTab("skin"); setPanel("details"); };
     window.addEventListener("tzgq:show-book-background", showBookBackground);
     window.addEventListener("tzgq:inspect-quest", inspect);
@@ -170,6 +186,7 @@ function Shell() {
   if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
     const field = issue.loc?.field;
+    openDrawer();
     navigatingIssue.current = !!issue.loc;
     locateIssue(issue);
     if (field === "id" || field === "x" || field === "y") setAdvanced(true);
@@ -193,27 +210,37 @@ function Shell() {
   return (
     <div className="shell">
       <ContextMenu />
-      {editingDetail && <QuestPanel onClose={closeDetail} />}
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
         const first = issues.find(issue => issue.severity === "error") ?? issues[0];
         if (first) jumpToIssue(first);
-        else { setTab("issues"); setPanel("details"); }
+        else { setTab("issues"); setPanel("details"); openDrawer(); }
       }} />
       <nav className="mobile-panel-tabs" aria-label={uiText("编辑面板")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("项目 / 章节")}</button>
         <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}>{uiText("属性 / 校验")}</button>
       </nav>
-      <div className="workspace">
+      <div className="workspace" data-properties={propertiesMode} data-drawer-open={propertiesMode === "drawer" && drawerOpen}>
         <BottomPanel id="tree-panel" title={uiText("项目 / 章节")} open={panel === "tree"} onClose={() => setPanel(null)}>
           <Tree issues={issues} onNavigate={(inspect) => { setTab("quest"); setPanel(inspect ? "details" : null); }} />
         </BottomPanel>
         <Center />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
+          {propertiesMode === "drawer" && <div className="drawer-tools">
+            <button type="button" className="ghost" aria-pressed={drawerPinned} title={uiText(drawerPinned ? "取消固定" : "固定面板")}
+              aria-label={uiText(drawerPinned ? "取消固定" : "固定面板")} onClick={() => setDrawerPinned(!drawerPinned)}>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 1l5 5-2 1-3 3 1 4-1 1-4-4-4 4H1v-1l4-4-4-4 1-1 4 1 3-3z" fill="currentColor" /></svg>
+            </button>
+            <button type="button" className="ghost" aria-label={uiText("收起")} title={uiText("收起")} onClick={() => setDrawerOpen(false)}>»</button>
+          </div>}
           <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
+        {propertiesMode === "drawer" && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
+          aria-expanded={drawerOpen} aria-label={uiText("属性面板")} title={uiText("属性面板")} onClick={() => setDrawerOpen(open => !open)}>
+          {drawerOpen ? "»" : "«"}
+        </button>}
       </div>
     </div>
   );
@@ -311,7 +338,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       <div className="topbar-actions">
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
           <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button>
-            <StatusBarToggle /><ThemeSettings /></div>
+            <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></div>
         </details>
         <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}

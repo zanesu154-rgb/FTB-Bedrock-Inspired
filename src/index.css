@@ -1724,32 +1724,20 @@ dialog.modal-root[open] {
 }
 
 /* FTB-style quest panel on the canvas (docs/spec/editor-ftb.md §4.1). */
-.quest-panel { position: fixed; left: 0; top: 0; z-index: 90; box-sizing: border-box; border-style: solid; border-image-repeat: stretch; image-rendering: pixelated; font-size: 13px; }
-.quest-panel-light { border-width: 23px 8px 8px 7px; border-image-slice: 23 8 8 7 fill; color: #373737; background: #c6c6c6; background-clip: padding-box; }
-.quest-panel-dark { border-width: 6px; border-image-slice: 6 fill; color: #e6e9ef; }
-.quest-panel-header { display: flex; align-items: center; gap: 6px; }
-.quest-panel-light .quest-panel-header { margin: -21px -2px 6px 0; height: 19px; }
-.quest-panel-dark .quest-panel-header { padding: 2px 2px 6px; margin-bottom: 6px; border-bottom: 1px solid rgb(255 255 255 / 0.12); }
-.quest-panel-header > .resource-art { width: 18px; height: 18px; background: transparent; }
-.quest-panel-header .field { flex: 1; margin: 0; }
-.quest-panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-weight: bold; color: inherit; }
-.quest-panel-pin, .quest-panel-close { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; color: inherit; opacity: 0.7; }
-.quest-panel-pin[aria-pressed="true"] { opacity: 1; color: #f0b93a; }
-.quest-panel-close { color: #e5534b; opacity: 1; font-size: 16px; line-height: 1; }
-.quest-panel-body { display: grid; gap: 6px; max-height: calc(var(--quest-panel-max, 80vh) - 60px); overflow: auto; overscroll-behavior: contain; }
-.quest-panel .entry-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 4px; border-color: rgb(127 127 127 / 0.35); }
-.quest-panel .entry-toolbar-row { display: flex; flex-direction: column; }
-.quest-panel .entry-toolbar-row > span { padding: 0; text-align: center; font-weight: bold; }
-.quest-panel .entry-toolbar-row:first-child > span { color: #5b6bff; }
-.quest-panel .entry-toolbar-row:nth-child(2) > span { color: #f5a300; }
-.quest-panel .entry-toolbar-icons { justify-content: center; }
-.quest-panel-dark .entry-toolbar-icons button { background: #24282f; border-color: #3a404c; }
-.quest-panel-entry { padding: 6px; border-radius: 4px; background: var(--panel); color: var(--text); max-height: 46vh; overflow: auto; }
-.quest-panel-description { text-align: left; font-style: italic; opacity: 0.8; color: inherit; overflow-wrap: anywhere; }
-.quest-panel-props > summary { cursor: pointer; text-align: center; list-style: none; }
-.quest-panel-props > summary::-webkit-details-marker { display: none; }
-.quest-panel-props[open] { padding: 6px; border-radius: 4px; background: var(--panel); color: var(--text); }
-.quest-panel-props[open] > summary { margin-bottom: 6px; }
+.detail-editor { position: fixed; left: 0; top: 0; z-index: 80; transform-origin: 0 0; pointer-events: none; image-rendering: pixelated; }
+.detail-editor > * { position: absolute; pointer-events: auto; box-sizing: border-box; margin: 0; padding: 0; }
+.detail-hotspot { border: 1px solid transparent; border-radius: 1px; background: transparent; cursor: pointer; }
+.detail-hotspot:is(:hover, :focus-visible) { border-color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.12); outline: none; }
+.detail-entry[aria-expanded="true"] { border-color: #f0b93a; }
+.detail-entry .entry-error-dot { position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; }
+.detail-add { display: block; border: 0; background: transparent; cursor: pointer; }
+.detail-add img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.detail-add:is(:hover, :focus-visible) { filter: brightness(1.2); outline: 1px solid rgb(255 255 255 / 0.85); }
+.detail-edit-menu { display: grid; place-items: center; border: 1px solid rgb(0 0 0 / 0.35); background: rgb(255 255 255 / 0.25); color: #303030; cursor: pointer; }
+.detail-edit-menu:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / 0.55); outline: none; }
+.detail-inline { border: 1px solid #f0b93a; background: rgb(0 0 0 / 0.8); color: #fff; font-size: 8px; line-height: 10px; padding: 1px 2px; outline: none; resize: none; }
+.detail-inline-title { text-align: center; }
+.detail-popover { position: fixed; z-index: 95; overflow: auto; overscroll-behavior: contain; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); font-size: 13px; }
 .entry-tooltip { position: fixed; z-index: 120; max-width: 260px; padding: 4px 6px; pointer-events: none; color: #fff; background: rgb(16 0 16 / 0.94); border: 1px solid #2b0f63; border-radius: 2px; font-size: 12px; line-height: 1.35; }
 .entry-tooltip-sub { color: #aaa; }
 .entry-tooltip-error { color: #ff6b6b; }
@@ -1953,6 +1941,26 @@ dialog.modal-root[open] {
 }
 
 .modal-body small.hint { display: block; margin-top: 4px; color: var(--muted); }
-.quest-panel-dark .entry-toolbar-icons small { background: #111318; color: #fff; }
 .exported-page-layer { overflow: visible; image-rendering: pixelated; }
 .exported-page-layer .json-ui-scene { pointer-events: none; }
+.package-shell:has([data-ui-control="body"]) .canvas-status-bar { visibility: hidden; }
+.properties-mode { display: grid; gap: 4px; }
+.properties-drawer-handle, .drawer-tools { display: none; }
+@media (min-width: 901px) {
+  .workspace[data-properties="drawer"] { position: relative; grid-template-columns: 280px minmax(0, 1fr); }
+  .workspace[data-properties="drawer"] > #details-panel {
+    position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 340px; display: flex; flex-direction: column;
+    border-left: 1px solid var(--line); background: var(--panel);
+    box-shadow: -8px 0 24px color-mix(in srgb, var(--shade) 35%, transparent);
+    transform: translateX(100%); visibility: hidden; transition: transform 0.15s ease, visibility 0.15s;
+  }
+  .workspace[data-drawer-open="true"] > #details-panel { transform: none; visibility: visible; }
+  .workspace[data-properties="drawer"] > #details-panel > .prop-col { flex: 1; min-height: 0; }
+  .workspace[data-properties="drawer"] .drawer-tools { display: flex; justify-content: flex-end; gap: 4px; padding: 4px 8px 0; }
+  .drawer-tools button[aria-pressed="true"] { color: #f0b93a; }
+  .workspace[data-properties="drawer"] > .properties-drawer-handle {
+    display: grid; place-items: center; position: absolute; z-index: 31; right: 0; top: 50%; width: 18px; height: 64px; padding: 0;
+    transform: translateY(-50%); border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; background: var(--panel); color: var(--text);
+  }
+  .workspace[data-drawer-open="true"] > .properties-drawer-handle { right: 340px; }
+}
