@@ -40,7 +40,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     const saved = Object.hasOwn(record.conditions, entry.id) ? record.conditions[entry.id] : { count: 0 };
     const consumes = entry.type === "collect" && entry.consume;
     const target = entry.count ?? 1;
-    const count = consumes && !saved.done && !saved.intent ? Math.min(target, itemCount(entry.itemId, entry)) : saved.count;
+    // Collect conditions show what the player carries now, consumed or not.
+    const count = entry.type === "collect" && !saved.done && !saved.intent ? Math.min(target, itemCount(entry.itemId, entry)) : saved.count;
     const ready = state === "active" && !saved.done && !saved.intent &&
       (entry.type === "checkmark" || consumes && count >= target);
     data(5 + i, saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : "|incomplete|");

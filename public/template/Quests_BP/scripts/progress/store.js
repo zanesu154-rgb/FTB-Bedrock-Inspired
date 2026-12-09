@@ -291,6 +291,7 @@ export function rollRepeatable(scope, campaign, quest, snapshot = createProgress
     record.conditions = {};
     record.rewards = {};
     delete record.claimedAt;
+    delete record.readyToast;
     record.cycle = (record.cycle ?? 0) + 1;
     save();
     return true;

@@ -1,3 +1,4 @@
+import { carouselKey, carouselMembers } from "../schema/anyOf";
 import { coverCrop, defaultScrollPlacement, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
@@ -9,7 +10,7 @@ import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageIn
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
-import { resolveForeground } from "../skin/vanilla-icons";
+import { releaseIdFor, resolveForeground } from "../skin/vanilla-icons";
 import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
 import type { Quest } from "../schema/quest";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
@@ -102,7 +103,7 @@ const CHAPTER_ROW = 23;
  * Chapter list beside the graph. When the rows do not fit `scroll.height`, they move into
  * a scrolling panel below the fixed campaign caption, so long chapter lists stay reachable.
  */
-function sidebarContent(page: BuiltPage, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
+function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
   scroll?: { height: number; contents: Record<string, UiControl> }): UiControl {
   const sidebar = page.placed.filter(({ kind }) => kind === "chapter");
   const overflow = scroll && CHAPTER_ROW + sidebar.length * CHAPTER_ROW > scroll.height;
@@ -123,7 +124,9 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
   const height = rows.length * CHAPTER_ROW;
   contents[name] = {
     ...box([0, 0], ["100%", height]), type: "collection_panel", collection_name: COLLECTION,
-    controls: [{ chapter_rows: { ...box([0, 0], ["100%", height]), type: "panel", controls: rows } }],
+    // Rows bind their visibility (hidden chapters) through the collection, so their parent
+    // must be a collection panel too.
+    controls: [{ chapter_rows: { ...box([0, 0], ["100%", height]), type: "collection_panel", collection_name: COLLECTION, controls: rows } }],
   };
   return {
     ...box([0, CHAPTER_ROW], ["100%", `100% - ${CHAPTER_ROW}px`], 1), type: "panel", clips_children: true,
@@ -143,7 +146,7 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
   };
 }
 
-export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>): Record<string, UiControl> {
+export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>): Record<string, UiControl> {
   const frame = btbFrame(book);
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
@@ -227,7 +230,22 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
 }
 
 export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry) {
-  const foreground = (id: string) => {
+  // A quest whose icon is one member of an any-of condition rotates through the same
+  // carousel as that condition's detail target.
+  const nodeCarousels = new Map<string, string>();
+  for (const page of pages) for (const { quest } of page.details ?? []) {
+    const icon = releaseIdFor(quest.icon) ?? quest.icon;
+    for (const condition of quest.conditions) {
+      const members = carouselMembers(condition);
+      if (!members || !members.ids.includes(icon)) continue;
+      const strip = releaseTextures.get(carouselKey(members.kind, members.ids));
+      if (strip) nodeCarousels.set(`${page.campaignId}/${quest.id}`, strip);
+      break;
+    }
+  }
+  const foreground = (id: string, questKey?: string) => {
+    const carousel = questKey && !directUploads.has(id) ? nodeCarousels.get(questKey) : undefined;
+    if (carousel) return carousel;
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = nodeReleaseKey(id);
     return releaseTextures.get(id) || (releaseId && releaseTextures.get(releaseId)) || resolveForeground(id, uploadedIcons.has(id)).texture;
@@ -483,7 +501,7 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   }] };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -496,7 +514,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
-      ...resolveIconControl(foreground(icon), box([7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5), iconStrips, usedAnims),
+      ...resolveIconControl(foreground(icon, `${page.campaignId}/${action.id}`), box([7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5), iconStrips, usedAnims),
       collection_index: slot, bindings: [hover, bind(`(not ${hasTag("_concealed")})`, "#visible")],
     } });
     controls.push({ secret_mark: {
@@ -593,7 +611,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   };
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string, questKey?: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   const width = 250;
   const footerY = Math.max(59, 25 + modal.rows.length * 20);
   const height = footerY + 23;

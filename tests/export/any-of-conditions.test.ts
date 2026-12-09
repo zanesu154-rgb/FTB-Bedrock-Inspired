@@ -19,6 +19,15 @@ import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
 
 const logs = itemFamily("logs")!;
 
+function find(control: unknown, name: string, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  if (!control || typeof control !== "object") return out;
+  for (const [key, child] of Object.entries(control)) {
+    if (key === name && child && typeof child === "object") out.push(child as Record<string, unknown>);
+    find(child, name, out);
+  }
+  return out;
+}
+
 function project(conditions: unknown[]) {
   const config = parseConfig({
     schemaVersion: 2,
@@ -151,6 +160,11 @@ describe("any-of conditions: carousel art", () => {
     const body = Object.assign({}, ...Object.assign({}, ...data[detailKey].controls).body.controls);
     expect(body.condition_icon_0).toMatchObject({ texture: blockStrip, uv: "@chest.tzgq_flip_3_64" });
     expect(body.condition_icon_1).toMatchObject({ texture: familyStrip, uv: "@chest.tzgq_flip_2_64" });
+
+    // The quest icon (oak log) is one of the block members, so the node rotates too.
+    const pageKey = Object.keys(data).find(key => key.startsWith("tzgq_page_"))!;
+    const node = find(data[pageKey], "icon").find(control => control.texture === blockStrip);
+    expect(node).toMatchObject({ uv: "@chest.tzgq_flip_3_64" });
 
     const configJs = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js")!);
     expect(configJs).toContain('"ids"');

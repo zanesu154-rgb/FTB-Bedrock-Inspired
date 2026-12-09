@@ -62,6 +62,8 @@ describe("scrolling chapter list", () => {
       const actions = (rows.controls ?? []).flatMap(group => Object.keys(group)).filter(key => key.startsWith("action_"));
       expect(actions).toHaveLength(long.total);
       expect(rows.size).toEqual(["100%", long.total * 23]);
+      // Hidden chapters bind #visible through the collection, so the rows need a collection parent.
+      expect(rows).toMatchObject({ type: "collection_panel", collection_name: "container_items" });
       expect(long.raw.graph_scroll_thumb).toBeDefined();
     });
   }
