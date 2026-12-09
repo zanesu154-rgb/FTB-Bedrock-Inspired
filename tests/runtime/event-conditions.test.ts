@@ -128,8 +128,8 @@ describe("event conditions schema & validation", () => {
     expect(lang.zh_CN["tzgq.detail.q1.condition.1"]).toContain("放置 2 个");
     expect(lang.zh_CN["tzgq.detail.q1.condition.2"]).toContain("交互 1 次");
     expect(lang.zh_CN["tzgq.detail.q1.condition.3"]).toContain("使用");
-    expect(lang.zh_CN["tzgq.detail.q1.condition.4"]).toBe("击杀 5 只 undead 家族实体");
-    expect(lang.en_US["tzgq.detail.q1.condition.4"]).toBe("Defeat 5 undead");
+    expect(lang.zh_CN["tzgq.detail.q1.condition.4"]).toBe("击杀 5 只 亡灵 家族实体");
+    expect(lang.en_US["tzgq.detail.q1.condition.4"]).toBe("Defeat 5 Undead");
 
     const ui = JSON.stringify(questDetailUi(quest, quest.id, 10, lang));
     expect(ui).toContain("textures/items/iron_sword");

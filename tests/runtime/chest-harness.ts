@@ -12,6 +12,11 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
     }
     dependencies = { system: { currentTick: 0 }, ...helpers, ...dependencies };
   }
+  if (["ui/chest.js", "main.js", "conditions/poll.js"].includes(path)) {
+    // Pure any-of helpers from the conditions module; tests can still override them.
+    const anyOf = loadRuntime<Record<string, unknown>>("conditions/index.js", ["collectCount", "itemEventKeys"], {});
+    dependencies = { ...anyOf, ...dependencies };
+  }
   const source = readFileSync(new URL(`../../public/template/Quests_BP/scripts/${path}`, import.meta.url), "utf8")
     .replace(/^import .*;$/gm, "").replace(/^export /gm, "");
   return new Function(...Object.keys(dependencies), `${source}\nreturn { ${exports.join(", ")} };`)(

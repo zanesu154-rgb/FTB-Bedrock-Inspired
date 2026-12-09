@@ -1,6 +1,6 @@
 import { system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
-import { completeCondition, countInventory } from "./index.js";
+import { collectCount, completeCondition, countInventory } from "./index.js";
 import { conditionState, createProgressSnapshot, rollRepeatable, scopeFor, unlocked } from "../progress/store.js";
 
 export const POLL_INTERVAL_TICKS = 20;
@@ -165,7 +165,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
             const score = readPlayerScore(player, condition.objective, scoreCache);
             matched = typeof score === "number" && Number.isFinite(score) && score >= condition.min;
           } else if (condition.type === "collect" && !condition.consume) {
-            matched = (getInventoryCounts().get(condition.itemId) ?? 0) >= condition.count;
+            matched = collectCount(getInventoryCounts(), condition) >= condition.count;
           }
           if (matched) completeCondition(player, campaign, scope, quest, condition, snap);
         }

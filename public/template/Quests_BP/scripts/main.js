@@ -2,7 +2,7 @@ import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, Cu
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
 import { campaigns } from "./config/index.js";
-import { creditEvent, creditKill, eventPlace, inspect, inspectCollect } from "./conditions/index.js";
+import { creditEvent, creditKill, eventPlace, inspect, inspectCollect, itemEventKeys } from "./conditions/index.js";
 import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
@@ -143,12 +143,13 @@ world.afterEvents.itemUse?.subscribe(({ source, itemStack }) => {
   }
   if (chargingUse.get(source.id)?.tick === tick) return;
   const token = { itemId, tick };
+  const keys = itemEventKeys(itemId, itemStack);
   pendingInstantUse.set(source.id, token);
   const run = () => {
     if (pendingInstantUse.get(source.id) !== token) return;
     pendingInstantUse.delete(source.id);
     if (chargingUse.has(source.id)) return;
-    forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
+    forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", keys, undefined, () => eventPlace(source?.dimension, source?.location)));
   };
   if (typeof system.run === "function") system.run(run);
   else run();
@@ -160,7 +161,8 @@ world.afterEvents.itemCompleteUse?.subscribe(({ source, itemStack }) => {
   recentStop.delete(source.id);
   pendingInstantUse.delete(source.id);
   if (IGNORE_COMPLETE_USE.has(itemId)) return;
-  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
+  const keys = itemEventKeys(itemId, itemStack);
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", keys, undefined, () => eventPlace(source?.dimension, source?.location)));
 });
 world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
   if (!source?.id) return;
@@ -175,7 +177,8 @@ world.afterEvents.itemReleaseUse?.subscribe(({ source, itemStack }) => {
   const fromCharging = active?.itemId === itemId;
   const fromRecentStop = stopped?.itemId === itemId && tick - stopped.tick >= 0 && tick - stopped.tick <= 1;
   if (!fromCharging && !fromRecentStop) return;
-  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", itemId, undefined, () => eventPlace(source?.dimension, source?.location)));
+  const keys = itemEventKeys(itemId, itemStack);
+  forPlayer(source, (campaign, scope) => creditEvent(source, campaign, scope, "use_item", keys, undefined, () => eventPlace(source?.dimension, source?.location)));
 });
 world.afterEvents.itemStopUse?.subscribe(({ source }) => {
   if (!source?.id) return;

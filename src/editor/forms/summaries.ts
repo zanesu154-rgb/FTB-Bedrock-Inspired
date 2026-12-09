@@ -1,4 +1,5 @@
-import { detailName } from "../../export/detailUi";
+import { anyOfName, detailName } from "../../export/detailUi";
+import { conditionTargets, groupName } from "../../schema/anyOf";
 import { whenClause, whenIsActive } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
 import { normalizeLootTable, type Condition, type LeafReward, type Reward } from "../../schema/quest";
@@ -30,7 +31,9 @@ export function resourceName(id: string, type: string, { lang, locale, itemNames
 }
 
 export function conditionSummary(condition: Condition, context: SummaryContext): string {
-  const name = (id: string) => resourceName(id, condition.type, context);
+  const single = (id: string) => resourceName(id, condition.type, context);
+  const anyOf = conditionTargets(condition).length > 1 || Boolean(groupName(condition));
+  const name = (id: string) => anyOf ? anyOfName(condition, context.locale, context.itemNames, single) : single(id);
   let label: string;
   let target = "";
   let count = 0;
@@ -43,7 +46,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
     case "kill":
       if (condition.family) {
         label = "击杀 {count} 只 {name} 家族实体";
-        target = condition.family;
+        target = groupName(condition)?.[context.locale] ?? condition.family;
       } else {
         label = "击杀 {count} 只 {name}";
         target = name(condition.entityId ?? "");

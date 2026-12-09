@@ -3,7 +3,7 @@ import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
-import { isReleasePng, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
+import { isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
@@ -20,6 +20,7 @@ import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SET
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
+import { carouselKey, carouselMembers } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
@@ -217,6 +218,33 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     releaseTextures.set(id, texture);
     iconStats.count++;
     iconStats.bytes += bytes.byteLength;
+  }
+  // Any-of conditions rotate through their members' art in the detail target slot.
+  if (animateSequences) {
+    for (const campaign of input.config.campaigns) {
+      for (const quest of campaign.quests) {
+        for (const condition of quest.conditions) {
+          const members = carouselMembers(condition);
+          if (!members) continue;
+          const key = carouselKey(members.kind, members.ids);
+          if (releaseTextures.has(key)) continue;
+          const frames: Uint8Array[] = [];
+          for (const id of members.ids) {
+            const bytes = memberReleaseIds(members.kind, id)
+              .map(release => input.releaseIcons?.get(release) ?? input.releaseIconSequences?.get(release)?.[0])
+              .find(candidate => candidate && isReleasePng(candidate));
+            if (bytes) frames.push(bytes);
+          }
+          const strip = buildIconStrip({ key, source: "multi_target", frames: frames.map(bytes => ({ kind: "png", bytes })) });
+          if (!strip) continue;
+          put(`Quests_RP/${strip.texture}.png`, strip.png);
+          iconStats.count++;
+          iconStats.bytes += strip.png.byteLength;
+          releaseTextures.set(key, strip.texture);
+          iconStrips.set(strip.texture, { texture: strip.texture, frameCount: strip.frameCount, frameSize: strip.frameSize });
+        }
+      }
+    }
   }
   const omittedQuestButtons: OmittedQuestButton[] = built.pages.flatMap(page =>
     page.placed.filter(action => questButtonOutsideCanvas(action, page, canvas)).map(action => ({

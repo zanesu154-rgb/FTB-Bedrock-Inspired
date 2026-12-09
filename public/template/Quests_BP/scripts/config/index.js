@@ -20,21 +20,25 @@ export function indexCampaignEvents(quests) {
   for (const quest of quests) {
     for (const condition of quest.conditions) {
       const entry = { quest, condition };
+      const ids = Array.isArray(condition.ids) && condition.ids.length ? condition.ids : undefined;
       if (condition.type === "kill") {
         if (condition.entityId) {
-          add(`kill:${condition.entityId}`, entry);
-          if (!kills.has(condition.entityId)) kills.set(condition.entityId, []);
-          kills.get(condition.entityId).push(entry);
+          for (const entityId of ids ?? [condition.entityId]) {
+            add(`kill:${entityId}`, entry);
+            if (!kills.has(entityId)) kills.set(entityId, []);
+            kills.get(entityId).push(entry);
+          }
         } else if (condition.family) {
           add(`kill_family:${condition.family}`, entry);
           killFamilies.add(condition.family);
         }
       } else if (condition.type === "break_block" || condition.type === "place_block") {
-        add(`${condition.type}:${condition.blockId}`, entry);
+        for (const blockId of ids ?? [condition.blockId]) add(`${condition.type}:${blockId}`, entry);
       } else if (condition.type === "interact_entity") {
-        add(`interact_entity:${condition.entityId}`, entry);
+        for (const entityId of ids ?? [condition.entityId]) add(`interact_entity:${entityId}`, entry);
       } else if (condition.type === "use_item") {
-        add(`use_item:${condition.itemId}`, entry);
+        for (const itemId of ids ?? [condition.itemId]) add(`use_item:${itemId}`, entry);
+        if (condition.itemTag) add(`use_item:#${condition.itemTag}`, entry);
       } else if (condition.type === "script_event") {
         add(`script_event:${condition.eventId}`, entry);
         scriptEvents.push(entry);

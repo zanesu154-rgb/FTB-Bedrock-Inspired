@@ -1,3 +1,4 @@
+import { itemFamily } from "../skin/itemFamilies";
 import { deadlockPath } from "./dependencies";
 import { questKeyBudget } from "./propertyKeys";
 export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
@@ -302,6 +303,28 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
               push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${value}`, loc: at(field) });
             }
           }
+        }
+        for (const field of ["itemIds", "blockIds", "entityIds"] as const) {
+          const list = (condition as Record<string, unknown>)[field];
+          if (list === undefined) continue;
+          if (!Array.isArray(list) || list.length === 0 || list.length > 32) {
+            push({ severity: "error", code: "anyof.size", message: `条件 ${condition.id} 的备选目标需为 1～32 项`, loc: at(field) });
+            continue;
+          }
+          for (const value of list) {
+            if (typeof value !== "string" || !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(value)) {
+              push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${String(value)}`, loc: at(field) });
+            }
+          }
+        }
+        if ("itemTag" in condition && condition.itemTag !== undefined && !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(condition.itemTag)) {
+          push({ severity: "error", code: "id.syntax", message: `物品标签非法：${condition.itemTag}`, loc: at("itemTag") });
+        }
+        if ("group" in condition && condition.group !== undefined && !itemFamily(condition.group)) {
+          push({ severity: "warning", code: "anyof.group", message: `条件 ${condition.id} 引用了未知的同源家族：${condition.group}`, loc: at("group") });
+        }
+        if (condition.type === "kill" && condition.family !== undefined && condition.entityIds?.length) {
+          push({ severity: "error", code: "kill.target", message: "按家族击杀时不能再填写备选实体", loc: at("entityIds") });
         }
         if (condition.textKey && (!isLangKey(condition.textKey) ||
             (isConditionTextKey(condition.textKey) && !condition.textKey.startsWith(`tzgq.campaign.${campaign.id}.`)))) {

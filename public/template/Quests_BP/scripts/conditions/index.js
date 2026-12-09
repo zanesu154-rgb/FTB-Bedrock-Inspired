@@ -63,12 +63,60 @@ export function inventory(player) {
 
 export function countInventory(player) {
   const counts = new Map();
+  // One stack per item type, so an item-tag condition can ask that type for its tags later.
+  const samples = new Map();
   const container = inventory(player);
   for (let slot = 0; slot < container.size; slot++) {
     const item = container.getItem(slot);
-    if (item) counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+    if (!item) continue;
+    counts.set(item.typeId, (counts.get(item.typeId) ?? 0) + item.amount);
+    if (!samples.has(item.typeId)) samples.set(item.typeId, item);
   }
+  counts.samples = samples;
   return counts;
+}
+
+/** Ids a condition accepts: the exported any-of list, or just its primary id. */
+export function conditionIds(condition) {
+  if (Array.isArray(condition.ids) && condition.ids.length) return condition.ids;
+  const primary = condition.itemId ?? condition.blockId ?? condition.entityId;
+  return primary ? [primary] : [];
+}
+
+function stackHasTag(stack, tag) {
+  try {
+    return Boolean(stack?.hasTag?.(tag));
+  } catch {
+    return false;
+  }
+}
+
+export function itemMatches(condition, stack) {
+  if (!stack) return false;
+  if (conditionIds(condition).includes(stack.typeId)) return true;
+  return Boolean(condition.itemTag) && stackHasTag(stack, condition.itemTag);
+}
+
+/** How many items in an inventory count map satisfy a collect condition (any-of members are summed). */
+export function collectCount(counts, condition) {
+  const ids = conditionIds(condition);
+  if (!condition.itemTag && ids.length === 1) return counts.get(ids[0]) ?? 0;
+  let total = 0;
+  for (const [typeId, amount] of counts) {
+    if (ids.includes(typeId) || (condition.itemTag && stackHasTag(counts.samples?.get(typeId), condition.itemTag))) total += amount;
+  }
+  return total;
+}
+
+/** Event keys for a used item: its id, then "#<tag>" for each of its item tags. */
+export function itemEventKeys(itemId, itemStack) {
+  let tags = [];
+  try {
+    tags = itemStack?.getTags?.() ?? [];
+  } catch {
+    tags = [];
+  }
+  return [itemId, ...tags.map(tag => `#${tag}`)];
 }
 
 export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
@@ -103,7 +151,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
         }
         if (!dimsOnly && condition.type === "collect" && !condition.consume) {
           counts ??= countInventory(player);
-          matches = (counts.get(condition.itemId) ?? 0) >= condition.count;
+          matches = collectCount(counts, condition) >= condition.count;
         }
         if (matches) {
           markCondition(record, quest, condition, condition.count ?? 1);
@@ -156,9 +204,25 @@ function resolvePlace(place, eligible) {
   }
 }
 
+function eventCandidates(campaign, type, target) {
+  if (!Array.isArray(target)) {
+    return campaign.events?.get(`${type}:${target}`) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
+  }
+  // Several keys (an item id and its tags) can point at the same condition; credit it once.
+  const seen = new Set();
+  const out = [];
+  for (const key of target) {
+    for (const entry of campaign.events?.get(`${type}:${key}`) ?? []) {
+      if (seen.has(entry)) continue;
+      seen.add(entry);
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
 export function creditEvent(player, campaign, scope, type, target, snapshot, place) {
-  const key = `${type}:${target}`;
-  const candidates = campaign.events?.get(key) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
+  const candidates = eventCandidates(campaign, type, target);
   if (!candidates?.length) return 0;
   snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
@@ -273,7 +337,7 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
     let remaining = condition.count;
     for (let slot = 0; slot < container.size && remaining > 0; slot++) {
       const before = container.getItem(slot);
-      if (before?.typeId !== condition.itemId) continue;
+      if (!itemMatches(condition, before)) continue;
       const taken = Math.min(before.amount, remaining);
       const after = taken < before.amount ? before.clone() : undefined;
       if (after) after.amount -= taken;
