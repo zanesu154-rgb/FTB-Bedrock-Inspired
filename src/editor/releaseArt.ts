@@ -1,4 +1,5 @@
 import variants from "./entityArtVariants.json";
+import itemVariants from "./itemArtVariants.json";
 import entityItemIconsJson from "./entityItemIcons.json";
 import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
@@ -48,6 +49,10 @@ export function releaseIcon(art: ReleaseArt | undefined, id: string, itemOnly = 
   if (!art || !canonical) return;
   const name = canonical.slice("minecraft:".length);
   if (!itemOnly && Object.hasOwn(entityArtVariants, name)) return releaseEntityIcon(art, canonical);
+  if (Object.hasOwn(itemArtVariants, name) && !itemArtVariants[name].includes(name)) {
+    const first = releaseItemIcons(art, canonical)[0];
+    if (first) return first;
+  }
   if (!/^[a-z0-9_]+$/.test(name)) return;
   const block = !itemOnly && art.blocks.has(name);
   const item = art.items.has(name);
@@ -128,6 +133,20 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
         }
         return;
       }
+      const variants = releaseItemIcons(index, id);
+      if (variants.length >= 2) {
+        const frames: Uint8Array[] = [];
+        for (const url of variants) {
+          try {
+            frames.push(await fetchPng(url));
+          } catch {
+            unavailable = true;
+          }
+        }
+        if (frames.length) icons.set(id, frames[0]);
+        if (frames.length >= 2) iconSequences.set(id, frames);
+        return;
+      }
       const url = releaseIcon(index, id);
       if (id.endsWith("_spawn_egg") && ids.includes("entity:" + id.slice(0, -10)) &&
           releaseEntityIcon(index, id.slice(0, -10)) && !independentIcons.has(id)) return;
@@ -145,6 +164,13 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
 const entityItemIcons: Record<string, string> = entityItemIconsJson;
 
 export const entityArtVariants: Record<string, string[]> = variants;
+/** Items with one ID and several looks (the 16 banner colors); their icon cycles through them. */
+export const itemArtVariants: Record<string, string[]> = itemVariants;
+
+export function releaseItemIcons(art: ReleaseArt | undefined, id: string): string[] {
+  const name = id.slice(id.lastIndexOf(":") + 1);
+  return (itemArtVariants[name] ?? []).flatMap(variant => releaseIcon(art, "minecraft:" + variant) ?? []);
+}
 
 export function releaseEntityIcon(art: ReleaseArt | undefined, id: string) {
   return releaseEntityIcons(art, id)[0];

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { entityArtVariants, getReleaseArt, releaseEntityIcons } from "./releaseArt";
+import { entityArtVariants, getReleaseArt, itemArtVariants, releaseEntityIcons, releaseItemIcons } from "./releaseArt";
 import { useEditor } from "../store/editorStore";
 
 export const ICON_SEQUENCE_INTERVAL_MS = 1000;
@@ -59,8 +59,9 @@ export function useAnimatedIconSequence(frames: readonly string[], enabled = tru
 export function useAnimatedEntityIcon(icon?: string | null, id?: string, fromPackage = false) {
   const animateIconSequences = useEditor(state => state.animateIconSequences);
   const name = id?.slice("minecraft:".length);
-  const frames = name && id?.startsWith("minecraft:") && Object.hasOwn(entityArtVariants, name)
-    ? releaseEntityIcons(getReleaseArt(), id) : [];
+  const frames = !name || !id?.startsWith("minecraft:") ? []
+    : Object.hasOwn(entityArtVariants, name) ? releaseEntityIcons(getReleaseArt(), id)
+    : Object.hasOwn(itemArtVariants, name) ? releaseItemIcons(getReleaseArt(), id) : [];
   const matches = Boolean(icon && frames.length > 1 && (fromPackage || icon === frames[0]));
   const current = useAnimatedIconSequence(matches ? frames : [], animateIconSequences);
   return matches ? (current ?? frames[0]) : icon;
