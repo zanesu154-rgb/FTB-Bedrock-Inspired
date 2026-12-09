@@ -7,7 +7,7 @@ import { whenClause, whenIsActive } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
-import { START_CANVAS_BORDER, type SkinId } from "../skin/frames";
+import { type SkinId } from "../skin/frames";
 import { BTB_TEXTURES } from "../skin/btb";
 import type { UiControl } from "./jsonUi";
 import { formatCooldown } from "../editor/preview";
@@ -19,6 +19,8 @@ export const DETAIL_SLOTS = 38;
 export const DETAIL_PREV_SLOT = 3;
 export const DETAIL_NEXT_SLOT = 37;
 export const DETAIL_PROGRESS_START = 31;
+/** Side border of start_canvas.png (nine-slice left/right). */
+const START_CANVAS_SIDE = 8;
 export const DETAIL_LIMIT = 6;
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
@@ -439,8 +441,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const { headingMargin, headingWidth } = detailHeading(quest);
-  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
-  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_BORDER;
+  // Dividers stop at the frame's inner edge. The default frame (start_canvas, nine-slice 8/23/8/8) has an
+  // 8-unit side border; its 3-unit outline alone let the lines run over the grey border.
+  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
+  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
   const dividerX = frameInsetLeft;
   const dividerWidth = 350 - frameInsetLeft - frameInsetRight;
   const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;

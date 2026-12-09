@@ -223,7 +223,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           // Every page of a campaign has the same sidebar slots, so one sidebar per campaign serves them all.
           ...[...new Map(pages.map(page => [page.campaignId, page])).values()].map(page => ({ [`drawer_campaign_${page.campaignId}`]: {
             ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: book.height, contents: scrollContents }),
-            ...box([8, 0], [width - 9, "100%"], 2),
+            ...box([3, 0], [width - 4, "100%"], 2), // drawer_bg has a 2-unit border; keep one unit clear
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
             bindings: [details, hover, bind(hasTag(campaignTag(page.campaignId)), "#visible")],
           } })),
@@ -603,7 +603,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       ...image("textures/tzgq/icon_lock", [-2, 2], [9, 8], 6), anchor_from: "top_right",
       anchor_to: "top_right", collection_index: slot, bindings: [hover, bind(hasTag("|chapter_locked|"), "#visible")],
     } }, { claim_badge: {
-      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [7 + indent, -1], [6, 6], 4), collection_index: slot,
+      ...image(`textures/tzgq/${PANEL_TEXTURES.claimable}`, [7 + indent, 5], [6, 6], 4), collection_index: slot,
       bindings: [hover, bind(hasTag("|chapter_claimable|"), "#visible")],
     } }, { done_badge: {
       ...image(`textures/tzgq/${PANEL_TEXTURES.complete}`, [7 + indent, 5], [6, 6], 4), collection_index: slot,
