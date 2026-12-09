@@ -25,7 +25,9 @@ it("matches the current quest book export byte for byte", async () => {
   // Any-of conditions changed only the copied scripts (conditions/index.js, poll.js,
   // config/index.js, main.js, ui/chest.js, ui/chestDetail.js); every other pack file
   // hashes the same as before.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"9b4ea2c78ac0e841f90c5ada9bb0bb34515d4b120353c98c4923c9dcf4e4b685"`);
+  // Live collect counts and the ready-to-submit toast changed only conditions/index.js,
+  // config/index.js, progress/store.js, ui/chest.js and ui/chestDetail.js.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"2ef2a64bf529d9012ac81ceb50c4589be33bb1dfeaca50e860647b1caf6ebf0f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -44,7 +46,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"00eaf2d72ba03a16bd6bf31fffebf87bd2c7ed223d674cba2c3a0b2f30cda2e5"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"c22690122fc4d86a372dc1e48c3215361fde3306b21b1f6fe4eb6dde2ffdb07f"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

@@ -122,7 +122,7 @@ export function itemEventKeys(itemId, itemStack) {
 export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
   const collectOnly = dimensionsOnly === "collect";
   const dimsOnly = dimensionsOnly === true || dimensionsOnly === "dimensions";
-  if (collectOnly && campaign.hasCollect === false) return;
+  if (collectOnly && campaign.hasCollect === false && !campaign.hasSubmit) return;
   let counts;
   let biome;
   let queriedBiome = false;
@@ -130,6 +130,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
   for (let index = 0; index < queue.length; index++) {
     const quest = queue[index];
     rollRepeatable(scope, campaign, quest, snapshot);
+    let becameReady = false;
     const completed = transact(scope, campaign, quest, (record, save) => {
       if (record.complete || !unlocked(scope, campaign, quest, snapshot)) return false;
       let changed = false;
@@ -158,15 +159,45 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
           changed = true;
         }
       }
+      if (!dimsOnly && !record.complete && quest.conditions.some(isSubmitCondition)) {
+        const ready = readyToSubmit(record, quest, () => (counts ??= countInventory(player)));
+        if (ready && !record.readyToast) {
+          record.readyToast = true;
+          becameReady = true;
+          changed = true;
+        } else if (!ready && record.readyToast) {
+          delete record.readyToast;
+          changed = true;
+        }
+      }
       if (changed) save();
       return record.complete;
     }, snapshot);
+    // Quests finished by submitting items notify once their items are ready, not after the submit.
+    if (becameReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
     if (completed) {
       if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
       autoClaim(player, campaign, scope, quest, snapshot);
       queue.push(...(campaign.successors.get(quest.id) ?? []));
     }
   }
+}
+
+function isSubmitCondition(condition) {
+  return condition.type === "collect" && condition.consume === true;
+}
+
+/** Every unfinished condition is a submit whose items the player already carries. */
+export function readyToSubmit(record, quest, getCounts) {
+  let submits = 0;
+  for (const condition of quest.conditions) {
+    const state = conditionState(record, condition.id);
+    if (state.done) continue;
+    if (!isSubmitCondition(condition) || state.intent) return false;
+    if (collectCount(getCounts(), condition) < (condition.count ?? 1)) return false;
+    submits++;
+  }
+  return submits > 0;
 }
 
 export function inspectCollect(player, campaign, scope, snapshot) {
@@ -321,6 +352,7 @@ function killPlace(player, deadEntity) {
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
   let becameComplete = false;
+  let notifiedReady = false;
   const result = transact(scope, campaign, quest, (record, save) => {
     const current = conditionState(record, condition.id);
     if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return "unavailable";
@@ -332,6 +364,7 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
       return "success";
     }
     if (condition.type !== "collect" || !condition.consume) return "unavailable";
+    notifiedReady = record.readyToast === true;
     const container = inventory(player);
     const changes = [];
     let remaining = condition.count;
@@ -376,7 +409,8 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
     return "success";
   }, snapshot);
   if (result === "success" && becameComplete) {
-    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
+    // The ready toast already announced this quest; submitting it is the player's own action.
+    if (!notifiedReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
     autoClaim(player, campaign, scope, quest, snapshot);
   }
   return result;

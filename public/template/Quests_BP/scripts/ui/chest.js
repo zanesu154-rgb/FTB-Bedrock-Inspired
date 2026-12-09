@@ -324,7 +324,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.cooldownTick = system.currentTick;
   const counts = new Map();
   counts.samples = new Map();
-  const carried = detail.quest.conditions.some(entry => entry.type === "collect" && entry.consume)
+  const carried = detail.quest.conditions.some(entry => entry.type === "collect")
     ? inventory(view.player) : undefined;
   if (carried) for (let i = 0; i < carried.size; i++) {
     const item = carried.getItem(i);

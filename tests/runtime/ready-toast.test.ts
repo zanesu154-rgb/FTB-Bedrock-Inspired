@@ -1,0 +1,107 @@
+import { describe, expect, it, vi } from "vitest";
+import { loadRuntime, mockContainer } from "./chest-harness";
+
+class Stack {
+  maxAmount = 64;
+  constructor(public typeId: string, public amount = 1) {}
+  clone() { return new Stack(this.typeId, this.amount); }
+  hasTag() { return false; }
+}
+
+function setup(questConditions: unknown[]) {
+  const properties = new Map<string, string>();
+  const world = {
+    getDynamicProperty: (name: string) => properties.get(name),
+    setDynamicProperty: (name: string, value: string) => properties.set(name, value),
+  };
+  const store = loadRuntime<Record<string, any>>("progress/store.js", [
+    "createProgressSnapshot", "transact", "unlocked", "rollRepeatable", "markCondition", "conditionState",
+  ], { world });
+  const quest = { id: "q1", chapterId: "ch1", pageId: "p1", titleKey: "t.q1", deps: [], depMode: "all", conditions: questConditions, rewards: [] };
+  const config = loadRuntime<{ indexCampaignEvents: (quests: unknown[]) => Record<string, unknown> }>(
+    "config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+  const campaign: Record<string, any> = {
+    id: "c1", progressMode: "solo", chapters: [{ id: "ch1", order: 1, pages: [{ id: "p1" }] }], quests: [quest],
+    successors: new Map(), questsById: new Map([[quest.id, quest]]), ...config.indexCampaignEvents([quest]),
+  };
+  const toasts: string[] = [];
+  const conditions = loadRuntime<Record<string, any>>("conditions/index.js", ["inspect", "inspectCollect", "submit", "readyToSubmit"], {
+    world,
+    createProgressSnapshot: store.createProgressSnapshot,
+    conditionState: store.conditionState,
+    markCondition: store.markCondition,
+    rollRepeatable: store.rollRepeatable,
+    transact: store.transact,
+    unlocked: store.unlocked,
+    autoClaim: vi.fn(),
+    enqueueQuestToast: (_player: unknown, _campaign: unknown, entry: { id: string }) => toasts.push(entry.id),
+  });
+  const container = mockContainer(4);
+  const player = { id: "p1", isValid: true, typeId: "minecraft:player", getComponent: () => ({ container }) };
+  const scope = { owner: player, id: "p1", parts: ["solo", campaign.id] };
+  (player as any).getDynamicProperty = (name: string) => properties.get(name);
+  (player as any).setDynamicProperty = (name: string, value: string) => properties.set(name, value);
+  const snapshot = () => store.createProgressSnapshot(scope, campaign);
+  return { conditions, campaign, scope, player, container, quest, toasts, snapshot };
+}
+
+const planks = { id: "c", type: "collect", itemId: "minecraft:oak_planks", ids: ["minecraft:oak_planks", "minecraft:spruce_planks"], count: 6, consume: true };
+
+describe("ready-to-submit toast", () => {
+  it("toasts once when the items are ready, again only after they were lost, and not on submit", () => {
+    const h = setup([planks]);
+    expect(h.campaign.hasSubmit).toBe(true);
+    h.container.setItem(0, new Stack("minecraft:oak_planks", 3) as any);
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    expect(h.toasts).toEqual([]);
+
+    h.container.setItem(1, new Stack("minecraft:spruce_planks", 3) as any);
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    expect(h.toasts).toEqual(["q1"]);
+
+    h.container.setItem(1, undefined);
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    h.container.setItem(1, new Stack("minecraft:spruce_planks", 3) as any);
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    expect(h.toasts).toEqual(["q1", "q1"]);
+
+    const snap = h.snapshot();
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, h.quest, h.quest.conditions[0], snap)).toBe("success");
+    expect(snap.record("q1").complete).toBe(true);
+    expect(h.container.getItem(0)).toBeUndefined();
+    expect(h.container.getItem(1)).toBeUndefined();
+    expect(h.toasts).toEqual(["q1", "q1"]);
+  });
+
+  it("waits for a manual checkmark, which still toasts on completion", () => {
+    const h = setup([planks, { id: "tick", type: "checkmark" }]);
+    h.container.setItem(0, new Stack("minecraft:oak_planks", 6) as any);
+    h.conditions.inspectCollect(h.player, h.campaign, h.scope, h.snapshot());
+    expect(h.toasts).toEqual([]);
+    const snap = h.snapshot();
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, h.quest, h.quest.conditions[0], snap)).toBe("success");
+    expect(h.toasts).toEqual([]);
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, h.quest, h.quest.conditions[1], snap)).toBe("success");
+    expect(h.toasts).toEqual(["q1"]);
+  });
+
+  it("still toasts on submit when no ready toast was shown first", () => {
+    const h = setup([planks]);
+    h.container.setItem(0, new Stack("minecraft:oak_planks", 6) as any);
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, h.quest, h.quest.conditions[0], h.snapshot())).toBe("success");
+    expect(h.toasts).toEqual(["q1"]);
+  });
+});
+
+describe("live collect progress in the detail", () => {
+  const detail = loadRuntime<{ detailSlots: (...args: unknown[]) => ({ text: string } | undefined)[] }>("ui/chestDetail.js", ["detailSlots"], {});
+  it("shows carried items for collect conditions that are not consumed", () => {
+    const quest = { id: "q1", conditions: [{ id: "c", type: "collect", itemId: "minecraft:oak_log", count: 8 }], rewards: [] };
+    const record = { complete: false, conditions: {}, rewards: {} };
+    const slots = detail.detailSlots(quest, record, "active", undefined, () => 5);
+    expect(slots[31]?.text).toBe("5/8");
+    const done = detail.detailSlots(quest, { ...record, conditions: { c: { count: 8, done: true } } }, "active", undefined, () => 2);
+    expect(done[31]?.text).toBe("8/8");
+  });
+});
