@@ -19,5 +19,9 @@ it("generates localized counted arrow labels for every neighbour count that can 
   expect(en["tzgq.nav.prev_2"]).toBe(`${en["tzgq.ui.prev_quests"]} (2)`);
   expect(zh["tzgq.nav.prev_3"]).toBeUndefined();
   const ui = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!);
-  expect(ui).not.toContain('"text":"#hover_text","localize":false,"max_size":[150,40]');
+  // Each possible label is static and localized; the runtime picks one by tag.
+  expect(ui).toContain("|nav:n:2|");
+  expect(ui).toContain("tzgq.nav.prev_2");
+  expect(ui).toContain("|nav:t:ready|");
+  expect(ui).not.toContain('"text":"#hover_text","localize":true,"max_size":[150,40]');
 });
