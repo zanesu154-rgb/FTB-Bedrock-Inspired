@@ -18,5 +18,15 @@
   "cow": "cow_adult",
   "pig": "pig_adult",
   "chicken": "chicken_adult",
-  "sheep": "sheep_adult"
+  "sheep": "sheep_adult",
+  "evocation_illager": "evoker",
+  "frog": "frog_temperate",
+  "llama": "llama_adult_creamy",
+  "parrot": "parrot_red",
+  "pufferfish": "pufferfish_large",
+  "strider": "strider_idle",
+  "trader_llama": "trader_llama_adult_creamy",
+  "tropicalfish": "tropical_fish_anemone",
+  "vex": "vex_normal",
+  "zombie_pigman": "zombified_piglin_adult"
 }
