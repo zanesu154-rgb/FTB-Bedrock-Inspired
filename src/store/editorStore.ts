@@ -9,7 +9,7 @@ import { deadlockPath } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
 import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readMainPackCatalog, readStoredResources, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
-import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, type BookTarget } from "../editor/canvasFit";
+import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
@@ -71,6 +71,7 @@ type EditorState = {
   selection: Selection;
   placementMessage: string;
   notifyPlacement: () => void;
+  notifyTooWide: (width: number) => void;
   locale: keyof LangPack;
   editLocale: keyof LangPack;
   automaticQuestIds: string[];
@@ -274,6 +275,7 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: null,
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
+    notifyTooWide(width) { set({ placementMessage: `超出目标设备的可见宽度（${width} GUI 单位），节点已退回原处。` }); },
     locale: "zh_CN",
     saveStates: {},
     editLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.editLocale") === "en_US" ? "en_US" : "zh_CN",
@@ -677,6 +679,18 @@ export const useEditor = create<EditorState>((set, get) => {
       // Fixed-width targets still allow an intentional overflow for the width validator to report.
       if (width > 4096 || height > 4096 || !canPlace(shifted, occupied.map(translate), { width: Math.max(width, right), height })) {
         state.notifyPlacement();
+        return;
+      }
+      // Pages scroll vertically, so only width is capped: a drag may not widen the content
+      // past the fixed device guide. Pages that were already wider keep their width.
+      const guide = visibleCanvasGuide(state.bookTarget, state.skinId);
+      const spanOf = (nodes: readonly Quest[]) => {
+        const box = pageContentBounds(nodes);
+        return box ? box.right - box.left : 0;
+      };
+      const span = spanOf([...shifted, ...occupied.map(translate)]);
+      if (span > guide.width && span > spanOf(quests)) {
+        state.notifyTooWide(guide.width);
         return;
       }
       const resized = width === page.width && height === page.height && !shift.x && !shift.y ? config :
