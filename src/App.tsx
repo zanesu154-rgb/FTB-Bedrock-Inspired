@@ -4,6 +4,7 @@ import { requiredMainPacks, usedImportedResources } from "./export/importedIcons
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
+import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, setDrawerPinned, useDrawerPinned, usePropertiesMode } from "./editor/propertiesMode";
 import { CooldownField } from "./editor/forms/CooldownField";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
@@ -23,7 +24,7 @@ import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { PackagePreview } from "./editor/PackagePreview";
@@ -143,21 +144,33 @@ function Shell() {
   const navigatingIssue = useRef(false);
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tzgq.advanced") !== "false");
   const issues = useIssues();
+  const layout = useLayout();
+  const touch = useTouch();
   const propertiesMode = usePropertiesMode();
+  // Drawers only exist in the wide layout; portrait and compact have their own panels (spec mobile §4.1).
+  const drawerMode = layout === "wide" && propertiesMode === "drawer";
+  const treeDrawer = layout === "wide" && touch;
   const drawerPinned = useDrawerPinned();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(false);
   const openDrawer = () => setDrawerOpen(true);
   // Drawer mode: Esc or a click on the canvas folds an unpinned drawer away again.
   useEffect(() => {
-    if (propertiesMode !== "drawer" || !drawerOpen || drawerPinned) return;
+    const properties = drawerMode && drawerOpen && !drawerPinned;
+    const tree = treeDrawer && treeOpen;
+    if (!properties && !tree) return;
+    const fold = () => {
+      if (properties) setDrawerOpen(false);
+      if (tree) setTreeOpen(false);
+    };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (document.querySelector("dialog.modal-root[open], .editor-context-menu, .detail-editor")) return;
-      setDrawerOpen(false);
+      fold();
     };
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest(".package-viewport, .quest-map-stage, .canvas-col") && !target.closest("#details-panel")) setDrawerOpen(false);
+      if (target?.closest(".package-viewport, .quest-map-stage, .canvas-col") && !target.closest("#details-panel, #tree-panel")) fold();
     };
     window.addEventListener("keydown", key);
     document.addEventListener("pointerdown", outside);
@@ -165,10 +178,10 @@ function Shell() {
       window.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [propertiesMode, drawerOpen, drawerPinned]);
+  }, [drawerMode, drawerOpen, drawerPinned, treeDrawer, treeOpen]);
   useEffect(() => {
     if (navigatingIssue.current) { navigatingIssue.current = false; return; }
-    if (display === "graph" && selection?.kind === "quest" && window.matchMedia("(max-width: 900px)").matches) {
+    if (display === "graph" && selection?.kind === "quest" && currentLayout() !== "wide") {
       setTab("quest");
       setPanel("details");
     }
@@ -208,7 +221,7 @@ function Shell() {
   };
   const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
   return (
-    <div className="shell">
+    <div className="shell" data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
@@ -222,13 +235,14 @@ function Shell() {
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("项目 / 章节")}</button>
         <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}>{uiText("属性 / 校验")}</button>
       </nav>
-      <div className="workspace" data-properties={propertiesMode} data-drawer-open={propertiesMode === "drawer" && drawerOpen}>
+      <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
+        data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
         <BottomPanel id="tree-panel" title={uiText("项目 / 章节")} open={panel === "tree"} onClose={() => setPanel(null)}>
           <Tree issues={issues} onNavigate={(inspect) => { setTab("quest"); setPanel(inspect ? "details" : null); }} />
         </BottomPanel>
         <Center />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          {propertiesMode === "drawer" && <div className="drawer-tools">
+          {drawerMode && <div className="drawer-tools">
             <button type="button" className="ghost" aria-pressed={drawerPinned} title={uiText(drawerPinned ? "取消固定" : "固定面板")}
               aria-label={uiText(drawerPinned ? "取消固定" : "固定面板")} onClick={() => setDrawerPinned(!drawerPinned)}>
               <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 1l5 5-2 1-3 3 1 4-1 1-4-4-4 4H1v-1l4-4-4-4 1-1 4 1 3-3z" fill="currentColor" /></svg>
@@ -237,13 +251,74 @@ function Shell() {
           </div>}
           <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
-        {propertiesMode === "drawer" && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
+        {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("属性面板")} title={uiText("属性面板")} onClick={() => setDrawerOpen(open => !open)}>
           {drawerOpen ? "»" : "«"}
         </button>}
+        {treeDrawer && <button type="button" className="tree-drawer-handle" aria-controls="tree-panel"
+          aria-expanded={treeOpen} aria-label={uiText("项目 / 章节")} title={uiText("项目 / 章节")} onClick={() => setTreeOpen(open => !open)}>
+          {treeOpen ? "«" : "»"}
+        </button>}
+        {layout === "portrait" && <PortraitSplit />}
       </div>
     </div>
   );
+}
+
+const SPLIT_KEYS = { row: "tzgq.portraitSplit", column: "tzgq.portraitColumns" } as const;
+const SPLIT_DEFAULTS = { row: 0.42, column: 0.45 };
+const readSplit = (axis: keyof typeof SPLIT_KEYS) => {
+  const value = Number(localStorage.getItem(SPLIT_KEYS[axis]));
+  return value >= 0.2 && value <= 0.8 ? value : SPLIT_DEFAULTS[axis];
+};
+
+/** Draggable dividers of the portrait layout: preview above, tree and properties side by side below (spec mobile §4.2). */
+function PortraitSplit() {
+  const [split, setSplit] = useState(() => ({ row: readSplit("row"), column: readSplit("column") }));
+  useLayoutEffect(() => {
+    const workspace = document.querySelector<HTMLElement>(".workspace");
+    workspace?.style.setProperty("--portrait-row", `${split.row * 100}%`);
+    workspace?.style.setProperty("--portrait-column", `${split.column * 100}%`);
+    return () => {
+      workspace?.style.removeProperty("--portrait-row");
+      workspace?.style.removeProperty("--portrait-column");
+    };
+  }, [split]);
+  const divider = (axis: "row" | "column") => <div className={`portrait-divider portrait-divider-${axis}`} role="separator"
+    aria-orientation={axis === "row" ? "horizontal" : "vertical"} aria-label={uiText(axis === "row" ? "调整预览高度" : "调整栏宽")}
+    aria-valuenow={Math.round(split[axis] * 100)} aria-valuemin={20} aria-valuemax={80} tabIndex={0}
+    onDoubleClick={() => { localStorage.removeItem(SPLIT_KEYS[axis]); setSplit(current => ({ ...current, [axis]: SPLIT_DEFAULTS[axis] })); }}
+    onKeyDown={event => {
+      const step = event.key === (axis === "row" ? "ArrowUp" : "ArrowLeft") ? -0.05 : event.key === (axis === "row" ? "ArrowDown" : "ArrowRight") ? 0.05 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const value = Math.min(0.8, Math.max(0.2, split[axis] + step));
+      localStorage.setItem(SPLIT_KEYS[axis], String(value));
+      setSplit(current => ({ ...current, [axis]: value }));
+    }}
+    onPointerDown={event => {
+      const workspace = event.currentTarget.closest<HTMLElement>(".workspace");
+      if (!workspace) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const rect = workspace.getBoundingClientRect();
+      const move = (next: PointerEvent) => {
+        const ratio = axis === "row" ? (next.clientY - rect.top) / rect.height : (next.clientX - rect.left) / rect.width;
+        const value = Math.min(0.8, Math.max(0.2, ratio));
+        setSplit(current => ({ ...current, [axis]: value }));
+        localStorage.setItem(SPLIT_KEYS[axis], String(value));
+      };
+      const element = event.currentTarget;
+      const end = () => {
+        element.removeEventListener("pointermove", move);
+        element.removeEventListener("pointerup", end);
+        element.removeEventListener("pointercancel", end);
+      };
+      element.addEventListener("pointermove", move);
+      element.addEventListener("pointerup", end);
+      element.addEventListener("pointercancel", end);
+    }} />;
+  return <>{divider("row")}{divider("column")}</>;
 }
 
 function BottomPanel({ id, title, open, onClose, children }: {
@@ -281,6 +356,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
   const state = useEditor();
+  const layout = useLayout();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -291,11 +367,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const warningCount = issues.length - blocking.length;
   const save = state.saveStates[state.projectId ?? ""];
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
-  return (
-    <header className="topbar">
-      <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
-      <details className="file-menu project-picker">
-        <summary>{uiText("文件")}</summary>
+  const fileItems = (
         <div className="file-menu-items">
           <div className="menu-group">
             <p className="menu-label">{uiText("我的项目")}</p>
@@ -327,18 +399,86 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
             <button className="danger" onClick={() => setDeleting(true)}>{uiText("删除当前项目")}</button>
           </div>
         </div>
+  );
+  const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
+  const editorLevel = <div className="segments editor-level" role="group" aria-label={uiText("编辑模式")}>
+    <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>{uiText("简易")}</button>
+    <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("高级")}</button>
+  </div>;
+  const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("列表")}</button>
+    <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
+  const siteLanguage = <button type="button" className="ghost site-language" aria-label={uiText("网站语言")}
+    onClick={() => state.setSiteLocale(state.siteLocale === "zh_CN" ? "en_US" : "zh_CN")}>
+    {state.siteLocale === "zh_CN" ? "English" : "中文"}
+  </button>;
+  const saveText = uiText(save === "saving" ? "保存中" : save === "failed" ? "保存失败" : "已保存到本浏览器");
+  const dialogs = <>
+    {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    {creating && <Modal title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
+      setCreating(false);
+      void state.createProject(newName.trim() || (template === "sample" ? "实机对照样本" : undefined), template);
+    }} footer={<button className="modal-action">{uiText("新建")}</button>}>
+      <label className="field">{uiText("项目名")}<input value={newName} onChange={event => setNewName(event.target.value)} /></label>
+      <label className="field">{uiText("项目模板")}<select value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
+        <option value="blank">{uiText("空白")}</option><option value="sample">{uiText("示例模板")}</option>
+      </select></label>
+      {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("下载实机原包")}</a>}
+    </Modal>}
+    {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
+      <dl className="shortcut-list">
+        {([["撤销", shortcut("Z")], ["重做", shortcut("Shift Z")], ["导出备份 JSON", shortcut("S")], ["导入备份", shortcut("O")], ["复制节点", shortcut("C")],
+          ["粘贴节点（保留内部依赖）", shortcut("V")], ["粘贴节点（不带依赖）", shortcut("Shift V")], ["删除", "Delete"], ["添加后继", "Tab"], ["查找任务", shortcut("F")], ["暂时显示任务和连线 ID", "Ctrl + Shift"]] as const)
+          .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
+      </dl>
+    </Modal>}
+    {deleting && <Modal title={uiText("删除项目")} onClose={() => setDeleting(false)} onSubmit={() => {
+      setDeleting(false);
+      void state.removeProject();
+    }} footer={<button className="danger">{uiText("删除")}</button>}>
+      <p>{uiText("确定删除这个项目？此操作不能撤销。")}</p>
+    </Modal>}
+  </>;
+  // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
+  if (layout !== "wide") return (
+    <header className="topbar topbar-compact">
+      <strong className="wordmark">BTB</strong>
+      <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
+      <ToolIcon label={uiText("重做")} icon="redo" onClick={state.redo} />
+      <span className="save-dot" role="status" data-save={save ?? "saved"} aria-label={saveText} title={saveText} />
+      <span className="topbar-spacer" />
+      <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}
+        aria-label={issues.length ? `${blocking.length ? uiText("{n} 个待修复").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("{n} 条警告").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("无问题")}>
+        {issues.length ? (blocking.length || warningCount) : "✓"}
+      </button>
+      <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("导出附加包")} title={exportLabel} onClick={() => setExporting(true)}>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
+      </button>
+      <details className="compact-menu project-picker">
+        <summary aria-label={uiText("菜单")}>☰</summary>
+        <div className="compact-menu-items">
+          {fileItems}
+          <div className="menu-group"><p className="menu-label">{uiText("编辑模式")}</p>{editorLevel}</div>
+          <div className="menu-group"><p className="menu-label">{uiText("视图")}</p>{viewItems}</div>
+          <div className="menu-group">{siteLanguage}</div>
+        </div>
+      </details>
+      {dialogs}
+    </header>
+  );
+  return (
+    <header className="topbar">
+      <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
+      <details className="file-menu project-picker">
+        <summary>{uiText("文件")}</summary>
+        {fileItems}
       </details>
       <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("重做")} icon="redo" onClick={state.redo} />
-      <span className="save-status" role="status">{uiText(save === "saving" ? "保存中" : save === "failed" ? "保存失败" : "已保存到本浏览器")}</span>
-      <div className="segments editor-level" role="group" aria-label={uiText("编辑模式")}>
-        <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>{uiText("简易")}</button>
-        <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("高级")}</button>
-      </div>
+      <span className="save-status" role="status">{saveText}</span>
+      {editorLevel}
       <div className="topbar-actions">
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
-          <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button>
-            <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></div>
+          <div>{viewItems}</div>
         </details>
         <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}
@@ -347,35 +487,9 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
           {!issues.length && uiText("无问题")}
         </button>
         <span title={exportLabel}><button className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button></span>
-        <button type="button" className="ghost site-language" aria-label={uiText("网站语言")}
-          onClick={() => state.setSiteLocale(state.siteLocale === "zh_CN" ? "en_US" : "zh_CN")}>
-          {state.siteLocale === "zh_CN" ? "English" : "中文"}
-        </button>
+        {siteLanguage}
       </div>
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
-      {creating && <Modal title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
-        setCreating(false);
-        void state.createProject(newName.trim() || (template === "sample" ? "实机对照样本" : undefined), template);
-      }} footer={<button className="modal-action">{uiText("新建")}</button>}>
-        <label className="field">{uiText("项目名")}<input value={newName} onChange={event => setNewName(event.target.value)} /></label>
-        <label className="field">{uiText("项目模板")}<select value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
-          <option value="blank">{uiText("空白")}</option><option value="sample">{uiText("示例模板")}</option>
-        </select></label>
-        {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("下载实机原包")}</a>}
-      </Modal>}
-      {shortcuts && <Modal title={uiText("快捷键说明")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("关闭")}</button>}>
-        <dl className="shortcut-list">
-          {([["撤销", shortcut("Z")], ["重做", shortcut("Shift Z")], ["导出备份 JSON", shortcut("S")], ["导入备份", shortcut("O")], ["复制节点", shortcut("C")],
-            ["粘贴节点（保留内部依赖）", shortcut("V")], ["粘贴节点（不带依赖）", shortcut("Shift V")], ["删除", "Delete"], ["添加后继", "Tab"], ["查找任务", shortcut("F")], ["暂时显示任务和连线 ID", "Ctrl + Shift"]] as const)
-            .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
-        </dl>
-      </Modal>}
-      {deleting && <Modal title={uiText("删除项目")} onClose={() => setDeleting(false)} onSubmit={() => {
-        setDeleting(false);
-        void state.removeProject();
-      }} footer={<button className="danger">{uiText("删除")}</button>}>
-        <p>{uiText("确定删除这个项目？此操作不能撤销。")}</p>
-      </Modal>}
+      {dialogs}
     </header>
   );
 }
@@ -644,7 +758,7 @@ function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Is
   const prop = useRef<HTMLDivElement>(null);
   const selectedQuest = useEditor((state) => state.selection?.kind === "quest" ? state.selection.id : null);
   useEffect(() => {
-    if (tab === "quest" && selectedQuest && window.matchMedia("(max-width: 900px)").matches) {
+    if (tab === "quest" && selectedQuest && currentLayout() !== "wide") {
       prop.current?.scrollTo({ top: 0 });
     }
   }, [tab, selectedQuest]);

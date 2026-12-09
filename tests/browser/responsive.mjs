@@ -34,17 +34,13 @@ try {
     });
     const worldPosition = await node.getAttribute("transform");
 
-    await mobile.getByRole("button", { name: "项目 / 章节" }).tap();
-    await mobile.locator("#tree-panel").waitFor();
-    await mobile.getByRole("button", { name: "属性 / 校验" }).tap();
-    await mobile.locator("#details-panel").waitFor();
-    assert.equal(await mobile.locator("#tree-panel").isVisible(), false);
-    await mobile.getByRole("button", { name: "收起" }).tap();
+    // Portrait: tree and properties sit side by side under the preview (docs/spec/mobile.md §4.2).
+    assert(await mobile.locator("#tree-panel .pack-col").isVisible());
+    assert(await mobile.locator("#details-panel .prop-col").isVisible());
     await node.locator("svg").tap();
     await mobile.locator("#details-panel .inspector-quest").waitFor();
-    await mobile.getByRole("button", { name: "收起" }).tap();
 
-    await mobile.getByText("文件", { exact: true }).tap();
+    await mobile.locator(".compact-menu summary").tap();
     await mobile.getByRole("button", { name: "导入备份" }).tap();
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor();
     await mobile.touchscreen.tap(5, 5);
@@ -125,17 +121,6 @@ try {
     await dialog.getByText(/chest_screen.json 共 .*详情/).waitFor();
     await mobile.touchscreen.tap(5, 5);
     await dialog.waitFor({ state: "hidden" });
-
-    await node.locator("svg").tap();
-    await mobile.locator("#details-panel .inspector-quest").waitFor();
-    const handle = await mobile.locator("#details-panel .bottom-panel-header").boundingBox();
-    const session = await mobile.context().newCDPSession(mobile);
-    const start = { x: handle.x + 20, y: handle.y + 10 };
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...start, y: start.y + 70 }] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await session.detach();
-    await mobile.locator("#details-panel").waitFor({ state: "hidden" });
 
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await desktop.goto(url);
