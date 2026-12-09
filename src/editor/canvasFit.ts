@@ -57,8 +57,11 @@ export function projectBook(campaigns: readonly {
   };
 }
 
+/** The book grows for at most this many chapter rows; longer chapter lists scroll. */
+export const SIDEBAR_MAX_ROWS = 10;
+
 export function bookSize(page: { width: number; height: number }, chapterCount = 0) {
-  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 54 + chapterCount * 23) };
+  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 54 + Math.min(chapterCount, SIDEBAR_MAX_ROWS) * 23) };
 }
 
 export function bookFitSize(page: { width: number; height: number }, chapterCount = 0) {

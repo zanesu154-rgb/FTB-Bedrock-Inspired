@@ -100,8 +100,8 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
           }
           continue;
         }
-        const name = typeof target === "string" && /^chest\.graph_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
-        const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer);
+        const name = typeof target === "string" && /^chest\.(graph|sidebar)_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
+        const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer || group.chapter_rows);
         if (!layer) throw Error(`缺少滚动内容 ${String(target)}`);
         Object.assign(output, expand(layer, variables, stack));
         continue;

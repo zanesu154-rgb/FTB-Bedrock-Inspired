@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import type { UiControl } from "../../src/export/jsonUi";
+import { bookSize, SIDEBAR_MAX_ROWS } from "../../src/editor/canvasFit";
+import { skinView } from "../../src/skin/vanilla-icons";
+import { loadPublicFrame, loadSampleConfig, loadTemplate, withLang } from "../helpers";
+
+const identity = {
+  name: "Chapter scroll", version: [1, 0, 0] as [number, number, number],
+  bpHeader: "69000000-0000-4000-8000-000000000001", bpData: "69000000-0000-4000-8000-000000000002",
+  bpScript: "69000000-0000-4000-8000-000000000003", rpHeader: "69000000-0000-4000-8000-000000000004",
+  rpModule: "69000000-0000-4000-8000-000000000005",
+};
+
+function withChapters(extra: number) {
+  const config = loadSampleConfig();
+  const campaign = config.campaigns[0];
+  const template = campaign.chapters[0];
+  for (let i = 0; i < extra; i++) {
+    campaign.chapters.push({ ...template, id: `extra${i}`, order: 100 + i, titleKey: template.titleKey, pages: [{ id: `p${i}`, width: 120, height: 80 }] });
+  }
+  return { config, lang: withLang(config).lang, total: campaign.chapters.length };
+}
+
+function find(control: unknown, name: string, out: UiControl[] = []): UiControl[] {
+  if (!control || typeof control !== "object") return out;
+  for (const [key, child] of Object.entries(control)) {
+    if (key === name) out.push(child as UiControl);
+    find(child, name, out);
+  }
+  return out;
+}
+
+async function chestUi(skin: "btb" | "adrift", extra: number) {
+  const { config, lang, total } = withChapters(extra);
+  const { files } = await buildPackFiles({ config, lang, skin: skinView(skin), identity, loadFrame: loadPublicFrame, template: loadTemplate() }, true);
+  const raw = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!));
+  return { raw, ui: expandChestTemplates(raw), total };
+}
+
+describe("scrolling chapter list", () => {
+  it("stops growing the book after SIDEBAR_MAX_ROWS chapters", () => {
+    const page = { width: 120, height: 80 };
+    expect(bookSize(page, SIDEBAR_MAX_ROWS + 5).height).toBe(bookSize(page, SIDEBAR_MAX_ROWS).height);
+  });
+
+  for (const skin of ["btb", "adrift"] as const) {
+    it(`${skin}: keeps short lists static and scrolls long ones with every chapter reachable`, async () => {
+      const short = await chestUi(skin, 0);
+      expect(find(short.ui, "chapter_port")).toHaveLength(0);
+      expect(Object.keys(short.raw).some(key => key.startsWith("sidebar_scroll_content_"))).toBe(false);
+
+      const long = await chestUi(skin, 14);
+      const ports = find(long.ui, "chapter_port");
+      expect(ports.length).toBeGreaterThan(0);
+      const contents = Object.keys(long.raw).filter(key => key.startsWith("sidebar_scroll_content_"));
+      expect(contents.length).toBeGreaterThan(0);
+      const port = ports[0];
+      expect(port.clips_children).toBe(true);
+      const rows = find(port, "chapter_rows")[0];
+      const actions = (rows.controls ?? []).flatMap(group => Object.keys(group)).filter(key => key.startsWith("action_"));
+      expect(actions).toHaveLength(long.total);
+      expect(rows.size).toEqual(["100%", long.total * 23]);
+      expect(long.raw.graph_scroll_thumb).toBeDefined();
+    });
+  }
+});

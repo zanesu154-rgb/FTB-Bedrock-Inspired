@@ -815,7 +815,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
-  const descScroll = name === "description_scroll";
+  const descScroll = name === "description_scroll" || name === "chapter_port";
   const phoneOverflow = scene.phoneTarget && !scene.editor && (previewGraph || scrollPort) && scene.contentBounds.right - 24 > rect.width;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
