@@ -25,18 +25,18 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator('[data-quest="ready"] svg').click();
   const toolbar = page.locator(".entry-toolbar");
-  const dialog = page.getByRole("dialog", { name: "选择类型" });
+  const dialog = page.getByRole("menu");
   await toolbar.getByRole("button", { name: "添加条件" }).click();
   for (const colorScheme of ["dark", "light"]) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, colorScheme);
-    await verifyIcons(dialog, 5);
+    await verifyIcons(dialog, 9);
     await dialog.screenshot({ path: join(output, `entry-types-${colorScheme}.png`), animations: "disabled" });
   }
   await page.keyboard.press("Escape");
   await toolbar.getByRole("button", { name: "添加奖励" }).click();
-  await verifyIcons(dialog, 2);
-  await dialog.getByRole("button", { name: /^经验/ }).click();
+  await verifyIcons(dialog, 4);
+  await dialog.getByRole("menuitem", { name: /^经验/ }).click();
   await page.getByRole("dialog", { name: "经验" }).getByRole("button", { name: "确认" }).click();
   const experience = toolbar.locator(".entry-toolbar-row").nth(1).getByRole("button", { name: /经验/ }).first();
   await experience.locator('img[src$="experience_bottle.png"]').waitFor();
@@ -46,7 +46,7 @@ try {
   await page.mouse.click(stage.x + stage.width * 0.78, stage.y + stage.height * 0.3, { button: "right" });
   const menu = page.getByRole("menu");
   await menu.getByRole("menuitem", { name: "新建任务" }).click();
-  await verifyIcons(menu, 5);
+  await verifyIcons(menu, 9);
   const menuImage = await menu.locator(".entry-type-icon img").first().boundingBox();
   assert.ok(Math.abs(menuImage.width - 16) < 1);
   await page.keyboard.press("Escape");
@@ -54,7 +54,7 @@ try {
   await page.reload();
   await page.locator('[data-quest="ready"] svg').click();
   await toolbar.getByRole("button", { name: "添加条件" }).click();
-  const check = dialog.getByRole("button", { name: /^手动勾选/ }).locator(".entry-type-icon");
+  const check = dialog.getByRole("menuitem", { name: /^手动勾选/ }).locator(".entry-type-icon");
   await check.getByText("✓", { exact: true }).waitFor();
 } finally {
   await browser?.close();

@@ -66,7 +66,7 @@ try {
 
   await page.locator(`[data-quest="${tasks[0].id}"] svg`).click();
   await page.locator(".entry-toolbar").getByRole("button", { name: "添加条件" }).click();
-  await page.getByRole("dialog", { name: "选择类型" }).getByRole("button", { name: /击杀/ }).click();
+  await page.getByRole("menuitem", { name: /击杀/ }).click();
   const picker = page.getByRole("dialog", { name: "选择资源 · 实体" });
   await picker.getByRole("textbox").fill("villager_v2");
   const pickerFrame = picker.getByRole("button", { name: / · minecraft:villager_v2$/ }).locator("img");

@@ -17,7 +17,7 @@ try {
   async function openPicker(type) {
     await page.locator('[data-quest="ready"] svg').click();
     await page.locator(".entry-toolbar").getByRole("button", { name: "添加条件" }).click();
-    await page.getByRole("dialog", { name: "选择类型" }).getByRole("button", { name: type }).click();
+    await page.getByRole("menuitem", { name: type }).click();
     return page.getByRole("dialog", { name: /选择资源/ });
   }
 
