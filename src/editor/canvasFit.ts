@@ -92,11 +92,15 @@ export function pageInset(canvas: { width: number; height: number; target?: Book
   return { x: canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, x) : x, y: Math.max(0, y) };
 }
 
-/** Fixed device viewport in page coordinates. It does not move when the page grows. */
-export function visibleCanvasGuide(target: BookTarget, skin: SkinId) {
+/**
+ * Device viewport in page coordinates. The width is fixed: it does not move when the page
+ * grows. Pages scroll vertically in game, so with a page the bottom line follows the page
+ * height instead of capping it.
+ */
+export function visibleCanvasGuide(target: BookTarget, skin: SkinId, page?: { height: number }) {
   const size = target.kind === "phone" ? PHONE_CANVAS
     : target.kind === "custom" ? { width: target.width, height: target.height }
     : DESKTOP_MAX_CANVAS;
   const viewport = canvasViewport({ ...size, target }, skin);
-  return { x: 0, y: 0, width: viewport.width, height: viewport.height };
+  return { x: 0, y: 0, width: viewport.width, height: Math.max(viewport.height, page?.height ?? 0) };
 }
