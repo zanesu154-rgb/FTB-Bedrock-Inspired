@@ -936,7 +936,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
           const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
             ? data
             : row.text ? scene.text(row.text) : undefined;
-          return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>{value}</div> : null;
+          return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}><McText text={value} /></div> : null;
         })}
       </div>
     ) : null;
