@@ -31,7 +31,11 @@ export function shownIcon(icon: string, imported?: string | null): string | null
   return editorIconUrl(icon);
 }
 
-/** Icon ids the picker can offer without pointing at a missing file. */
+/**
+ * Icon ids the picker can offer without pointing at a missing file. The prototype's short ids
+ * (book, wood, sword, fire, portal) still render for old projects but are not offered: each
+ * duplicates a vanilla item.
+ */
 export function editorIconChoices(): string[] {
-  return [...Object.keys(LOGICAL_VANILLA), ...Object.keys(VANILLA_ICONS)].sort();
+  return Object.keys(VANILLA_ICONS).sort();
 }

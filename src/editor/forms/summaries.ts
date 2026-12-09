@@ -2,6 +2,7 @@ import { anyOfName, detailName } from "../../export/detailUi";
 import { conditionTargets, groupName } from "../../schema/anyOf";
 import { whenClause, whenIsActive } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
+import { lootTableName } from "../lootTables";
 import { normalizeLootTable, type Condition, type LeafReward, type Reward } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
 import type { ItemNames } from "../mainPack";
@@ -128,7 +129,10 @@ export function leafRewardSummary(reward: LeafReward, context: SummaryContext): 
     const label = context.lang?.[context.locale]?.[reward.textKey]?.trim();
     return label || reward.command || uiText("命令奖励", context.locale);
   }
-  return uiText("战利品表 {name}", context.locale).replace("{name}", () => normalizeLootTable(reward.table));
+  return uiText("战利品表 {name}", context.locale).replace("{name}", () => {
+    const path = normalizeLootTable(reward.table);
+    return lootTableName(path, context.locale) ?? path;
+  });
 }
 
 export function rewardSummary(reward: Reward, context: SummaryContext): string {

@@ -38,8 +38,9 @@ import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
 import { parseLang, type LangPack } from "../schema/lang";
+import { McText, stripFormatting } from "./mcText";
 import { useEditor } from "../store/editorStore";
-import { DetailEditor } from "./DetailEditor";
+import { DetailEditor, editorRowShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
@@ -122,7 +123,9 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
       entry.artifact = artifact;
     }, error => {
       urls.length = 0;
-      if (lastPreview === entry) lastPreview = undefined;
+      // A failed refresh (a new site build deployed meanwhile, a missing asset) leaves the previous
+      // preview on screen, so it stays the live one and keeps its texture URLs.
+      if (lastPreview === entry) lastPreview = previous?.artifact ? previous : undefined;
       throw error;
     }),
   };
@@ -313,7 +316,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     if (campaign && fallbackChapter) state.openPage(campaign.id, fallbackChapter.id, fallbackChapter.pages[0].id);
   }, [campaign, fallbackChapter, state.openPage]);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
-  const book = projectBook(config.campaigns, bookTarget);
+  const book = projectBook(config.campaigns, bookTarget, skinId);
   const canvas = canvasViewport(book, skinId);
   const artifactPage = artifact?.built.pages.find((entry) =>
     entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
@@ -719,6 +722,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             }}>
             {drawChildren(control, rect, {
               ...sceneBase,
+              entryShift: detailEditor && detailEntry ? {
+                condition: editorRowShift(detailEntry.quest.conditions.length),
+                reward: editorRowShift(detailEntry.quest.rewards.length),
+              } : undefined,
               editor: editing ? <>
                 <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas /></ExportedLayerContext.Provider>
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
@@ -837,6 +844,8 @@ type Scene = {
   text: (key: string) => string;
   /** Drawing the exported page layer under the editing canvas. */
   editingLayer?: boolean;
+  /** While a detail is edited, its icon rows move over so they and the "+" after them are centred together. */
+  entryShift?: { condition: number; reward: number };
 };
 
 function findControl(control: UiControl, name: string): UiControl | undefined {
@@ -866,11 +875,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const actionIndex = /^(?:action_(\d+)|entry_(\d+)_\d+)$/.exec(name)?.slice(1).find(Boolean);
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
-  const rect = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
+  const placed = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
     const texture = control.texture ? scene.textures.get(control.texture) : undefined;
     const size = texture?.metadata?.base_size ?? texture?.pixels;
     return size ? { width: size[0], height: size[1] } : undefined;
   })());
+  const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?\d+(?:_[a-z]+)?$/.exec(name)?.[1] as "condition" | "reward" | undefined;
+  const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
@@ -938,7 +949,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
       } : undefined}
-      aria-label={action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      aria-label={stripFormatting((action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label) ?? "")} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel ?? hoverChildren}
       </span>}
@@ -997,12 +1008,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
       flip={flipBook(control)} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
-    {isLabel && <div className="json-ui-label-text" title={label} style={{
+    {isLabel && <div className="json-ui-label-text" title={label && stripFormatting(label)} style={{
       whiteSpace: wraps ? "pre-wrap" : "nowrap",
       overflowWrap: wraps ? "anywhere" : undefined,
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
-    }}>{label}</div>}
+    }}>{label && <McText text={label} />}</div>}
     {canScroll && phoneOverflow && <div className="phone-width-sticky">
       <span style={{ left: rect.width }}>{uiText("手机可视宽度 {width}").replace("{width}", String(scene.visibleWidth))}</span>
     </div>}

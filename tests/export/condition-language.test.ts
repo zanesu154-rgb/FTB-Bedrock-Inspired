@@ -24,7 +24,7 @@ it.each([undefined, "   "])("exports the condition summary when English text is 
   });
   const zip = await JSZip.loadAsync(bytes);
   const read = async (locale: string) => parseLang(await zip.file(`Quests_RP/texts/${locale}.lang`)!.async("string"));
-  expect((await read("en_US"))[key]).toBe("Collect 3 × Torch");
+  expect((await read("en_US"))[key]).toBe("Collect 3 × §eTorch§r");
   expect((await read("zh_CN"))[key]).toBe("为营地准备火把");
   expect(localized.en_US[key]).toBe(english);
 });

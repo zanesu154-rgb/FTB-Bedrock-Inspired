@@ -1,0 +1,1446 @@
+{
+ "adult_piglin": {
+  "name": {
+   "en_US": "Adult piglin",
+   "zh_CN": "成年猪灵"
+  },
+  "members": [
+   "minecraft:piglin_brute"
+  ]
+ },
+ "allay": {
+  "name": {
+   "en_US": "Allay",
+   "zh_CN": "悦灵"
+  },
+  "members": [
+   "minecraft:allay"
+  ]
+ },
+ "animal": {
+  "name": {
+   "en_US": "Animal",
+   "zh_CN": "动物"
+  },
+  "members": [
+   "minecraft:goat",
+   "minecraft:sulfur_cube"
+  ]
+ },
+ "aquatic": {
+  "name": {
+   "en_US": "Aquatic",
+   "zh_CN": "水生生物"
+  },
+  "members": [
+   "minecraft:axolotl",
+   "minecraft:cod",
+   "minecraft:dolphin",
+   "minecraft:elder_guardian",
+   "minecraft:glow_squid",
+   "minecraft:guardian",
+   "minecraft:nautilus",
+   "minecraft:pufferfish",
+   "minecraft:salmon",
+   "minecraft:squid",
+   "minecraft:tadpole",
+   "minecraft:tropicalfish",
+   "minecraft:turtle",
+   "minecraft:zombie_nautilus"
+  ]
+ },
+ "armadillo": {
+  "name": {
+   "en_US": "Armadillo",
+   "zh_CN": "犰狳"
+  },
+  "members": [
+   "minecraft:armadillo"
+  ]
+ },
+ "armorer": {
+  "name": {
+   "en_US": "Armorer",
+   "zh_CN": "盔甲匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "arthropod": {
+  "name": {
+   "en_US": "Arthropod",
+   "zh_CN": "节肢生物"
+  },
+  "members": [
+   "minecraft:bee",
+   "minecraft:cave_spider",
+   "minecraft:endermite",
+   "minecraft:silverfish",
+   "minecraft:spider"
+  ]
+ },
+ "artisan": {
+  "name": {
+   "en_US": "Artisan",
+   "zh_CN": "工匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2"
+  ]
+ },
+ "axolotl": {
+  "name": {
+   "en_US": "Axolotl",
+   "zh_CN": "美西螈"
+  },
+  "members": [
+   "minecraft:axolotl"
+  ]
+ },
+ "baby_piglin": {
+  "name": {
+   "en_US": "Baby piglin",
+   "zh_CN": "幼年猪灵"
+  },
+  "members": [
+   "minecraft:piglin"
+  ]
+ },
+ "baby_turtle": {
+  "name": {
+   "en_US": "Baby turtle",
+   "zh_CN": "幼年海龟"
+  },
+  "members": [
+   "minecraft:turtle"
+  ]
+ },
+ "baby_undead": {
+  "name": {
+   "en_US": "Baby undead",
+   "zh_CN": "幼年亡灵"
+  },
+  "members": [
+   "minecraft:drowned",
+   "minecraft:frostbite",
+   "minecraft:husk",
+   "minecraft:zombie",
+   "minecraft:zombie_pigman",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "baby_zombie_pigman": {
+  "name": {
+   "en_US": "Baby zombified piglin",
+   "zh_CN": "幼年僵尸猪灵"
+  },
+  "members": [
+   "minecraft:zombie_pigman"
+  ]
+ },
+ "bat": {
+  "name": {
+   "en_US": "Bat",
+   "zh_CN": "蝙蝠"
+  },
+  "members": [
+   "minecraft:bat"
+  ]
+ },
+ "bee": {
+  "name": {
+   "en_US": "Bee",
+   "zh_CN": "蜜蜂"
+  },
+  "members": [
+   "minecraft:bee"
+  ]
+ },
+ "blacksmith": {
+  "name": {
+   "en_US": "Blacksmith",
+   "zh_CN": "铁匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2"
+  ]
+ },
+ "blaze": {
+  "name": {
+   "en_US": "Blaze",
+   "zh_CN": "烈焰人"
+  },
+  "members": [
+   "minecraft:blaze"
+  ]
+ },
+ "bogged": {
+  "name": {
+   "en_US": "Bogged",
+   "zh_CN": "沼骸"
+  },
+  "members": [
+   "minecraft:bogged"
+  ]
+ },
+ "breeze": {
+  "name": {
+   "en_US": "Breeze",
+   "zh_CN": "旋风人"
+  },
+  "members": [
+   "minecraft:breeze"
+  ]
+ },
+ "butcher": {
+  "name": {
+   "en_US": "Butcher",
+   "zh_CN": "屠夫"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "camel": {
+  "name": {
+   "en_US": "Camel",
+   "zh_CN": "骆驼"
+  },
+  "members": [
+   "minecraft:camel"
+  ]
+ },
+ "camel_husk": {
+  "name": {
+   "en_US": "Camel Husk",
+   "zh_CN": "骆驼尸傀"
+  },
+  "members": [
+   "minecraft:camel_husk"
+  ]
+ },
+ "cartographer": {
+  "name": {
+   "en_US": "Cartographer",
+   "zh_CN": "制图师"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "cat": {
+  "name": {
+   "en_US": "Cat",
+   "zh_CN": "猫"
+  },
+  "members": [
+   "minecraft:cat"
+  ]
+ },
+ "cavespider": {
+  "name": {
+   "en_US": "Cave Spider",
+   "zh_CN": "洞穴蜘蛛"
+  },
+  "members": [
+   "minecraft:cave_spider"
+  ]
+ },
+ "chicken": {
+  "name": {
+   "en_US": "Chicken",
+   "zh_CN": "鸡"
+  },
+  "members": [
+   "minecraft:chicken"
+  ]
+ },
+ "cleric": {
+  "name": {
+   "en_US": "Cleric",
+   "zh_CN": "牧师"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "cod": {
+  "name": {
+   "en_US": "Cod",
+   "zh_CN": "鳕鱼"
+  },
+  "members": [
+   "minecraft:cod"
+  ]
+ },
+ "copper_golem": {
+  "name": {
+   "en_US": "Copper Golem",
+   "zh_CN": "铜傀儡"
+  },
+  "members": [
+   "minecraft:copper_golem"
+  ]
+ },
+ "cow": {
+  "name": {
+   "en_US": "Cow",
+   "zh_CN": "牛"
+  },
+  "members": [
+   "minecraft:cow"
+  ]
+ },
+ "creaking": {
+  "name": {
+   "en_US": "Creaking",
+   "zh_CN": "嘎枝"
+  },
+  "members": [
+   "minecraft:creaking"
+  ]
+ },
+ "creeper": {
+  "name": {
+   "en_US": "Creeper",
+   "zh_CN": "苦力怕"
+  },
+  "members": [
+   "minecraft:creeper"
+  ]
+ },
+ "dolphin": {
+  "name": {
+   "en_US": "Dolphin",
+   "zh_CN": "海豚"
+  },
+  "members": [
+   "minecraft:dolphin"
+  ]
+ },
+ "donkey": {
+  "name": {
+   "en_US": "Donkey",
+   "zh_CN": "驴"
+  },
+  "members": [
+   "minecraft:donkey"
+  ]
+ },
+ "dragon": {
+  "name": {
+   "en_US": "Ender Dragon",
+   "zh_CN": "末影龙"
+  },
+  "members": [
+   "minecraft:ender_dragon"
+  ]
+ },
+ "drowned": {
+  "name": {
+   "en_US": "Drowned",
+   "zh_CN": "溺尸"
+  },
+  "members": [
+   "minecraft:drowned"
+  ]
+ },
+ "enderman": {
+  "name": {
+   "en_US": "Enderman",
+   "zh_CN": "末影人"
+  },
+  "members": [
+   "minecraft:enderman"
+  ]
+ },
+ "endermite": {
+  "name": {
+   "en_US": "Endermite",
+   "zh_CN": "末影螨"
+  },
+  "members": [
+   "minecraft:endermite"
+  ]
+ },
+ "evocation_illager": {
+  "name": {
+   "en_US": "Evoker",
+   "zh_CN": "唤魔者"
+  },
+  "members": [
+   "minecraft:evocation_illager"
+  ]
+ },
+ "farmer": {
+  "name": {
+   "en_US": "Farmer",
+   "zh_CN": "农民"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "fish": {
+  "name": {
+   "en_US": "Fish",
+   "zh_CN": "鱼"
+  },
+  "members": [
+   "minecraft:cod",
+   "minecraft:pufferfish",
+   "minecraft:salmon",
+   "minecraft:tropicalfish"
+  ]
+ },
+ "fisherman": {
+  "name": {
+   "en_US": "Fisherman",
+   "zh_CN": "渔夫"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "fletcher": {
+  "name": {
+   "en_US": "Fletcher",
+   "zh_CN": "制箭师"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "fox": {
+  "name": {
+   "en_US": "Fox",
+   "zh_CN": "狐狸"
+  },
+  "members": [
+   "minecraft:fox"
+  ]
+ },
+ "frog": {
+  "name": {
+   "en_US": "Frog",
+   "zh_CN": "青蛙"
+  },
+  "members": [
+   "minecraft:frog"
+  ]
+ },
+ "frostbite": {
+  "name": {
+   "en_US": "Frostbite",
+   "zh_CN": "极寒之噬"
+  },
+  "members": [
+   "minecraft:frostbite"
+  ]
+ },
+ "ghast": {
+  "name": {
+   "en_US": "Ghast",
+   "zh_CN": "恶魂"
+  },
+  "members": [
+   "minecraft:ghast"
+  ]
+ },
+ "goat": {
+  "name": {
+   "en_US": "Goat",
+   "zh_CN": "山羊"
+  },
+  "members": [
+   "minecraft:goat"
+  ]
+ },
+ "guardian": {
+  "name": {
+   "en_US": "Guardian",
+   "zh_CN": "守卫者"
+  },
+  "members": [
+   "minecraft:guardian"
+  ]
+ },
+ "guardian_elder": {
+  "name": {
+   "en_US": "Elder Guardian",
+   "zh_CN": "远古守卫者"
+  },
+  "members": [
+   "minecraft:elder_guardian"
+  ]
+ },
+ "happy_ghast": {
+  "name": {
+   "en_US": "Happy Ghast",
+   "zh_CN": "善念恶魂"
+  },
+  "members": [
+   "minecraft:happy_ghast"
+  ]
+ },
+ "hoglin": {
+  "name": {
+   "en_US": "Hoglin",
+   "zh_CN": "疣猪兽"
+  },
+  "members": [
+   "minecraft:hoglin"
+  ]
+ },
+ "hoglin_adult": {
+  "name": {
+   "en_US": "Adult hoglin",
+   "zh_CN": "成年疣猪兽"
+  },
+  "members": [
+   "minecraft:hoglin"
+  ]
+ },
+ "hoglin_baby": {
+  "name": {
+   "en_US": "Baby hoglin",
+   "zh_CN": "幼年疣猪兽"
+  },
+  "members": [
+   "minecraft:hoglin"
+  ]
+ },
+ "hoglin_huntable": {
+  "name": {
+   "en_US": "Huntable hoglin",
+   "zh_CN": "可狩猎疣猪兽"
+  },
+  "members": [
+   "minecraft:hoglin"
+  ]
+ },
+ "horse": {
+  "name": {
+   "en_US": "Horse",
+   "zh_CN": "马"
+  },
+  "members": [
+   "minecraft:horse"
+  ]
+ },
+ "husk": {
+  "name": {
+   "en_US": "Husk",
+   "zh_CN": "尸壳"
+  },
+  "members": [
+   "minecraft:husk"
+  ]
+ },
+ "husk_rider": {
+  "name": {
+   "en_US": "Husk jockey",
+   "zh_CN": "尸壳骑手"
+  },
+  "members": [
+   "minecraft:husk"
+  ]
+ },
+ "illager": {
+  "name": {
+   "en_US": "Illager",
+   "zh_CN": "灾厄村民"
+  },
+  "members": [
+   "minecraft:evocation_illager",
+   "minecraft:pillager",
+   "minecraft:vindicator"
+  ]
+ },
+ "irongolem": {
+  "name": {
+   "en_US": "Iron Golem",
+   "zh_CN": "铁傀儡"
+  },
+  "members": [
+   "minecraft:iron_golem"
+  ]
+ },
+ "leatherworker": {
+  "name": {
+   "en_US": "Leatherworker",
+   "zh_CN": "皮匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "librarian": {
+  "name": {
+   "en_US": "Librarian",
+   "zh_CN": "图书管理员"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "llama": {
+  "name": {
+   "en_US": "Llama",
+   "zh_CN": "羊驼"
+  },
+  "members": [
+   "minecraft:llama",
+   "minecraft:trader_llama"
+  ]
+ },
+ "magmacube": {
+  "name": {
+   "en_US": "Magma Cube",
+   "zh_CN": "岩浆怪"
+  },
+  "members": [
+   "minecraft:magma_cube"
+  ]
+ },
+ "mob": {
+  "name": {
+   "en_US": "Mob",
+   "zh_CN": "生物"
+  },
+  "members": [
+   "minecraft:allay",
+   "minecraft:armadillo",
+   "minecraft:axolotl",
+   "minecraft:bat",
+   "minecraft:bee",
+   "minecraft:blaze",
+   "minecraft:bogged",
+   "minecraft:breeze",
+   "minecraft:camel",
+   "minecraft:camel_husk",
+   "minecraft:cat",
+   "minecraft:cave_spider",
+   "minecraft:chicken",
+   "minecraft:copper_golem",
+   "minecraft:cow",
+   "minecraft:creaking",
+   "minecraft:creeper",
+   "minecraft:dolphin",
+   "minecraft:donkey",
+   "minecraft:drowned",
+   "minecraft:elder_guardian",
+   "minecraft:ender_dragon",
+   "minecraft:enderman",
+   "minecraft:endermite",
+   "minecraft:evocation_illager",
+   "minecraft:fox",
+   "minecraft:frog",
+   "minecraft:frostbite",
+   "minecraft:ghast",
+   "minecraft:glow_squid",
+   "minecraft:guardian",
+   "minecraft:happy_ghast",
+   "minecraft:hoglin",
+   "minecraft:horse",
+   "minecraft:husk",
+   "minecraft:iron_golem",
+   "minecraft:llama",
+   "minecraft:magma_cube",
+   "minecraft:mooshroom",
+   "minecraft:mule",
+   "minecraft:nautilus",
+   "minecraft:npc",
+   "minecraft:ocelot",
+   "minecraft:panda",
+   "minecraft:parched",
+   "minecraft:parrot",
+   "minecraft:phantom",
+   "minecraft:pig",
+   "minecraft:piglin",
+   "minecraft:pillager",
+   "minecraft:polar_bear",
+   "minecraft:rabbit",
+   "minecraft:ravager",
+   "minecraft:sheep",
+   "minecraft:shulker",
+   "minecraft:silverfish",
+   "minecraft:skeleton",
+   "minecraft:skeleton_horse",
+   "minecraft:slime",
+   "minecraft:sniffer",
+   "minecraft:snow_golem",
+   "minecraft:spider",
+   "minecraft:squid",
+   "minecraft:stray",
+   "minecraft:strider",
+   "minecraft:sulfur_cube",
+   "minecraft:tadpole",
+   "minecraft:trader_llama",
+   "minecraft:turtle",
+   "minecraft:vex",
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:vindicator",
+   "minecraft:wandering_trader",
+   "minecraft:warden",
+   "minecraft:witch",
+   "minecraft:wither",
+   "minecraft:wither_skeleton",
+   "minecraft:wolf",
+   "minecraft:zoglin",
+   "minecraft:zombie",
+   "minecraft:zombie_horse",
+   "minecraft:zombie_nautilus",
+   "minecraft:zombie_pigman",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "monster": {
+  "name": {
+   "en_US": "Monster",
+   "zh_CN": "怪物"
+  },
+  "members": [
+   "minecraft:blaze",
+   "minecraft:bogged",
+   "minecraft:breeze",
+   "minecraft:cave_spider",
+   "minecraft:creaking",
+   "minecraft:creeper",
+   "minecraft:drowned",
+   "minecraft:elder_guardian",
+   "minecraft:enderman",
+   "minecraft:endermite",
+   "minecraft:evocation_illager",
+   "minecraft:frostbite",
+   "minecraft:ghast",
+   "minecraft:guardian",
+   "minecraft:husk",
+   "minecraft:magma_cube",
+   "minecraft:parched",
+   "minecraft:phantom",
+   "minecraft:piglin",
+   "minecraft:piglin_brute",
+   "minecraft:pillager",
+   "minecraft:ravager",
+   "minecraft:shulker",
+   "minecraft:silverfish",
+   "minecraft:skeleton",
+   "minecraft:slime",
+   "minecraft:spider",
+   "minecraft:stray",
+   "minecraft:vex",
+   "minecraft:vindicator",
+   "minecraft:warden",
+   "minecraft:witch",
+   "minecraft:wither",
+   "minecraft:wither_skeleton",
+   "minecraft:zoglin",
+   "minecraft:zombie",
+   "minecraft:zombie_nautilus",
+   "minecraft:zombie_pigman",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "mule": {
+  "name": {
+   "en_US": "Mule",
+   "zh_CN": "骡"
+  },
+  "members": [
+   "minecraft:mule"
+  ]
+ },
+ "mushroomcow": {
+  "name": {
+   "en_US": "Mooshroom",
+   "zh_CN": "哞菇"
+  },
+  "members": [
+   "minecraft:mooshroom"
+  ]
+ },
+ "nautilus": {
+  "name": {
+   "en_US": "Nautilus",
+   "zh_CN": "鹦鹉螺"
+  },
+  "members": [
+   "minecraft:nautilus"
+  ]
+ },
+ "nitwit": {
+  "name": {
+   "en_US": "Nitwit",
+   "zh_CN": "傻子"
+  },
+  "members": [
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "npc": {
+  "name": {
+   "en_US": "NPC",
+   "zh_CN": "NPC"
+  },
+  "members": [
+   "minecraft:npc"
+  ]
+ },
+ "ocelot": {
+  "name": {
+   "en_US": "Ocelot",
+   "zh_CN": "豹猫"
+  },
+  "members": [
+   "minecraft:ocelot"
+  ]
+ },
+ "pacified": {
+  "name": {
+   "en_US": "Pacified bee",
+   "zh_CN": "平静的蜜蜂"
+  },
+  "members": [
+   "minecraft:bee"
+  ]
+ },
+ "panda": {
+  "name": {
+   "en_US": "Panda",
+   "zh_CN": "熊猫"
+  },
+  "members": [
+   "minecraft:panda"
+  ]
+ },
+ "panda_aggressive": {
+  "name": {
+   "en_US": "Aggressive panda",
+   "zh_CN": "好斗的熊猫"
+  },
+  "members": [
+   "minecraft:panda"
+  ]
+ },
+ "parched": {
+  "name": {
+   "en_US": "Parched",
+   "zh_CN": "焦骷髅"
+  },
+  "members": [
+   "minecraft:parched"
+  ]
+ },
+ "parrot_tame": {
+  "name": {
+   "en_US": "Tamed parrot",
+   "zh_CN": "驯服的鹦鹉"
+  },
+  "members": [
+   "minecraft:parrot"
+  ]
+ },
+ "parrot_wild": {
+  "name": {
+   "en_US": "Wild parrot",
+   "zh_CN": "野生鹦鹉"
+  },
+  "members": [
+   "minecraft:parrot"
+  ]
+ },
+ "peasant": {
+  "name": {
+   "en_US": "Peasant",
+   "zh_CN": "农户"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2"
+  ]
+ },
+ "phantom": {
+  "name": {
+   "en_US": "Phantom",
+   "zh_CN": "幻翼"
+  },
+  "members": [
+   "minecraft:phantom"
+  ]
+ },
+ "pig": {
+  "name": {
+   "en_US": "Pig",
+   "zh_CN": "猪"
+  },
+  "members": [
+   "minecraft:pig"
+  ]
+ },
+ "piglin": {
+  "name": {
+   "en_US": "Piglin",
+   "zh_CN": "猪灵"
+  },
+  "members": [
+   "minecraft:piglin",
+   "minecraft:piglin_brute"
+  ]
+ },
+ "piglin_brute": {
+  "name": {
+   "en_US": "Piglin Brute",
+   "zh_CN": "猪灵蛮兵"
+  },
+  "members": [
+   "minecraft:piglin_brute"
+  ]
+ },
+ "piglin_hunter": {
+  "name": {
+   "en_US": "Piglin hunter",
+   "zh_CN": "狩猎猪灵"
+  },
+  "members": [
+   "minecraft:piglin"
+  ]
+ },
+ "pillager": {
+  "name": {
+   "en_US": "Pillager",
+   "zh_CN": "掠夺者"
+  },
+  "members": [
+   "minecraft:pillager"
+  ]
+ },
+ "player": {
+  "name": {
+   "en_US": "Player",
+   "zh_CN": "玩家"
+  },
+  "members": [
+   "minecraft:player"
+  ]
+ },
+ "polarbear": {
+  "name": {
+   "en_US": "Polar Bear",
+   "zh_CN": "北极熊"
+  },
+  "members": [
+   "minecraft:polar_bear"
+  ]
+ },
+ "priest": {
+  "name": {
+   "en_US": "Priest",
+   "zh_CN": "神职者"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2"
+  ]
+ },
+ "pufferfish": {
+  "name": {
+   "en_US": "Pufferfish",
+   "zh_CN": "河豚"
+  },
+  "members": [
+   "minecraft:pufferfish"
+  ]
+ },
+ "rabbit": {
+  "name": {
+   "en_US": "Rabbit",
+   "zh_CN": "兔子"
+  },
+  "members": [
+   "minecraft:rabbit"
+  ]
+ },
+ "ravager": {
+  "name": {
+   "en_US": "Ravager",
+   "zh_CN": "劫掠兽"
+  },
+  "members": [
+   "minecraft:ravager"
+  ]
+ },
+ "salmon": {
+  "name": {
+   "en_US": "Salmon",
+   "zh_CN": "鲑鱼"
+  },
+  "members": [
+   "minecraft:salmon"
+  ]
+ },
+ "sheep": {
+  "name": {
+   "en_US": "Sheep",
+   "zh_CN": "羊"
+  },
+  "members": [
+   "minecraft:sheep"
+  ]
+ },
+ "shepherd": {
+  "name": {
+   "en_US": "Shepherd",
+   "zh_CN": "牧羊人"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "shulker": {
+  "name": {
+   "en_US": "Shulker",
+   "zh_CN": "潜影贝"
+  },
+  "members": [
+   "minecraft:shulker"
+  ]
+ },
+ "silverfish": {
+  "name": {
+   "en_US": "Silverfish",
+   "zh_CN": "蠹虫"
+  },
+  "members": [
+   "minecraft:silverfish"
+  ]
+ },
+ "skeleton": {
+  "name": {
+   "en_US": "Skeleton",
+   "zh_CN": "骷髅"
+  },
+  "members": [
+   "minecraft:bogged",
+   "minecraft:parched",
+   "minecraft:skeleton",
+   "minecraft:stray",
+   "minecraft:wither",
+   "minecraft:wither_skeleton"
+  ]
+ },
+ "skeletonhorse": {
+  "name": {
+   "en_US": "Skeleton Horse",
+   "zh_CN": "骷髅马"
+  },
+  "members": [
+   "minecraft:skeleton_horse"
+  ]
+ },
+ "slime": {
+  "name": {
+   "en_US": "Slime",
+   "zh_CN": "史莱姆"
+  },
+  "members": [
+   "minecraft:slime"
+  ]
+ },
+ "sniffer": {
+  "name": {
+   "en_US": "Sniffer",
+   "zh_CN": "嗅探兽"
+  },
+  "members": [
+   "minecraft:sniffer"
+  ]
+ },
+ "snowgolem": {
+  "name": {
+   "en_US": "Snow Golem",
+   "zh_CN": "雪傀儡"
+  },
+  "members": [
+   "minecraft:snow_golem"
+  ]
+ },
+ "spider": {
+  "name": {
+   "en_US": "Spider",
+   "zh_CN": "蜘蛛"
+  },
+  "members": [
+   "minecraft:spider"
+  ]
+ },
+ "squid": {
+  "name": {
+   "en_US": "Squid",
+   "zh_CN": "鱿鱼"
+  },
+  "members": [
+   "minecraft:glow_squid",
+   "minecraft:squid"
+  ]
+ },
+ "stone_mason": {
+  "name": {
+   "en_US": "Mason",
+   "zh_CN": "石匠"
+  },
+  "members": [
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "stray": {
+  "name": {
+   "en_US": "Stray",
+   "zh_CN": "流浪者"
+  },
+  "members": [
+   "minecraft:stray"
+  ]
+ },
+ "strider": {
+  "name": {
+   "en_US": "Strider",
+   "zh_CN": "炽足兽"
+  },
+  "members": [
+   "minecraft:strider"
+  ]
+ },
+ "strider_adult": {
+  "name": {
+   "en_US": "Adult strider",
+   "zh_CN": "成年炽足兽"
+  },
+  "members": [
+   "minecraft:strider"
+  ]
+ },
+ "strider_baby": {
+  "name": {
+   "en_US": "Baby strider",
+   "zh_CN": "幼年炽足兽"
+  },
+  "members": [
+   "minecraft:strider"
+  ]
+ },
+ "sulfur_cube": {
+  "name": {
+   "en_US": "Sulfur Cube",
+   "zh_CN": "硫方怪"
+  },
+  "members": [
+   "minecraft:sulfur_cube"
+  ]
+ },
+ "tadpole": {
+  "name": {
+   "en_US": "Tadpole",
+   "zh_CN": "蝌蚪"
+  },
+  "members": [
+   "minecraft:tadpole"
+  ]
+ },
+ "toolsmith": {
+  "name": {
+   "en_US": "Toolsmith",
+   "zh_CN": "工具匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "trader_llama": {
+  "name": {
+   "en_US": "Trader Llama",
+   "zh_CN": "行商羊驼"
+  },
+  "members": [
+   "minecraft:trader_llama"
+  ]
+ },
+ "tropicalfish": {
+  "name": {
+   "en_US": "Tropical Fish",
+   "zh_CN": "热带鱼"
+  },
+  "members": [
+   "minecraft:tropicalfish"
+  ]
+ },
+ "turtle": {
+  "name": {
+   "en_US": "Turtle",
+   "zh_CN": "海龟"
+  },
+  "members": [
+   "minecraft:turtle"
+  ]
+ },
+ "undead": {
+  "name": {
+   "en_US": "Undead",
+   "zh_CN": "亡灵"
+  },
+  "members": [
+   "minecraft:bogged",
+   "minecraft:camel_husk",
+   "minecraft:drowned",
+   "minecraft:frostbite",
+   "minecraft:husk",
+   "minecraft:parched",
+   "minecraft:phantom",
+   "minecraft:skeleton",
+   "minecraft:skeleton_horse",
+   "minecraft:stray",
+   "minecraft:wither",
+   "minecraft:wither_skeleton",
+   "minecraft:zoglin",
+   "minecraft:zombie",
+   "minecraft:zombie_horse",
+   "minecraft:zombie_nautilus",
+   "minecraft:zombie_pigman",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "unskilled": {
+  "name": {
+   "en_US": "Unemployed",
+   "zh_CN": "无业村民"
+  },
+  "members": [
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "vex": {
+  "name": {
+   "en_US": "Vex",
+   "zh_CN": "恼鬼"
+  },
+  "members": [
+   "minecraft:vex"
+  ]
+ },
+ "villager": {
+  "name": {
+   "en_US": "Villager",
+   "zh_CN": "村民"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2"
+  ]
+ },
+ "vindicator": {
+  "name": {
+   "en_US": "Vindicator",
+   "zh_CN": "卫道士"
+  },
+  "members": [
+   "minecraft:vindicator"
+  ]
+ },
+ "wandering_trader": {
+  "name": {
+   "en_US": "Wandering Trader",
+   "zh_CN": "流浪商人"
+  },
+  "members": [
+   "minecraft:wandering_trader"
+  ]
+ },
+ "wandering_trader_despawning": {
+  "name": {
+   "en_US": "Departing wandering trader",
+   "zh_CN": "即将消失的流浪商人"
+  },
+  "members": [
+   "minecraft:wandering_trader"
+  ]
+ },
+ "warden": {
+  "name": {
+   "en_US": "Warden",
+   "zh_CN": "监守者"
+  },
+  "members": [
+   "minecraft:warden"
+  ]
+ },
+ "weaponsmith": {
+  "name": {
+   "en_US": "Weaponsmith",
+   "zh_CN": "武器匠"
+  },
+  "members": [
+   "minecraft:villager",
+   "minecraft:villager_v2",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "witch": {
+  "name": {
+   "en_US": "Witch",
+   "zh_CN": "女巫"
+  },
+  "members": [
+   "minecraft:witch"
+  ]
+ },
+ "wither": {
+  "name": {
+   "en_US": "Wither",
+   "zh_CN": "凋灵"
+  },
+  "members": [
+   "minecraft:wither",
+   "minecraft:wither_skeleton"
+  ]
+ },
+ "wolf": {
+  "name": {
+   "en_US": "Wolf",
+   "zh_CN": "狼"
+  },
+  "members": [
+   "minecraft:wolf"
+  ]
+ },
+ "zoglin": {
+  "name": {
+   "en_US": "Zoglin",
+   "zh_CN": "僵尸疣猪兽"
+  },
+  "members": [
+   "minecraft:zoglin"
+  ]
+ },
+ "zoglin_adult": {
+  "name": {
+   "en_US": "Adult zoglin",
+   "zh_CN": "成年僵尸疣猪兽"
+  },
+  "members": [
+   "minecraft:zoglin"
+  ]
+ },
+ "zoglin_baby": {
+  "name": {
+   "en_US": "Baby zoglin",
+   "zh_CN": "幼年僵尸疣猪兽"
+  },
+  "members": [
+   "minecraft:zoglin"
+  ]
+ },
+ "zombie": {
+  "name": {
+   "en_US": "Zombie",
+   "zh_CN": "僵尸"
+  },
+  "members": [
+   "minecraft:drowned",
+   "minecraft:frostbite",
+   "minecraft:husk",
+   "minecraft:zombie",
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "zombie_nautilus": {
+  "name": {
+   "en_US": "Zombie Nautilus",
+   "zh_CN": "僵尸鹦鹉螺"
+  },
+  "members": [
+   "minecraft:zombie_nautilus"
+  ]
+ },
+ "zombie_pigman": {
+  "name": {
+   "en_US": "Zombified Piglin",
+   "zh_CN": "僵尸猪灵"
+  },
+  "members": [
+   "minecraft:zombie_pigman"
+  ]
+ },
+ "zombie_rider": {
+  "name": {
+   "en_US": "Zombie jockey",
+   "zh_CN": "僵尸骑手"
+  },
+  "members": [
+   "minecraft:zombie"
+  ]
+ },
+ "zombie_villager": {
+  "name": {
+   "en_US": "Zombie villager",
+   "zh_CN": "僵尸村民"
+  },
+  "members": [
+   "minecraft:zombie_villager",
+   "minecraft:zombie_villager_v2"
+  ]
+ },
+ "zombiehorse": {
+  "name": {
+   "en_US": "Zombie Horse",
+   "zh_CN": "僵尸马"
+  },
+  "members": [
+   "minecraft:zombie_horse"
+  ]
+ }
+}

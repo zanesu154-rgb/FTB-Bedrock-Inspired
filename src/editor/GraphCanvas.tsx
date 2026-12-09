@@ -178,7 +178,7 @@ export function GraphCanvas() {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page]);
 
-  const book = canvasViewport(projectBook(config.campaigns, bookTarget), skinId);
+  const book = canvasViewport(projectBook(config.campaigns, bookTarget, skinId), skinId);
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   if (bookTarget.kind === "phone") inset.x = 0;
@@ -188,8 +188,9 @@ export function GraphCanvas() {
   const left = startX - book.width / zoom;
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
-  const maxWidth = desktop || bookTarget.kind === "phone" ? book.width : undefined;
   const guide = visibleCanvasGuide(bookTarget, skinId, page ?? undefined);
+  // The book grows with its widest page up to the largest canvas, so a page may reach the guide line.
+  const maxWidth = desktop || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;

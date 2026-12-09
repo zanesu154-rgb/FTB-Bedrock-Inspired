@@ -1,3 +1,4 @@
+import officialFamilies from "./officialFamilies.generated.json";
 /**
  * Built-in "same-source" families for any-of conditions.
  *
@@ -85,19 +86,29 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
   },
 ];
 
-/** Representative entities shown as a carousel for "kill entity family" conditions. */
-export const ENTITY_FAMILY_ART: Record<string, { name: { en_US: string; zh_CN: string }; members: readonly string[] }> = {
-  monster: { name: { en_US: "Monster", zh_CN: "怪物" }, members: ["zombie", "skeleton", "creeper", "spider", "enderman", "witch"].map(mc) },
-  undead: { name: { en_US: "Undead", zh_CN: "亡灵" }, members: ["zombie", "skeleton", "husk", "stray", "drowned", "wither_skeleton", "zombie_villager_v2", "phantom"].map(mc) },
-  arthropod: { name: { en_US: "Arthropod", zh_CN: "节肢" }, members: ["spider", "cave_spider", "silverfish", "endermite", "bee"].map(mc) },
-  animal: { name: { en_US: "Animal", zh_CN: "动物" }, members: ["cow", "pig", "sheep", "chicken", "rabbit"].map(mc) },
-  illager: { name: { en_US: "Illager", zh_CN: "灾厄村民" }, members: ["pillager", "vindicator", "evocation_illager"].map(mc) },
-  zombie: { name: { en_US: "Zombie", zh_CN: "僵尸" }, members: ["zombie", "husk", "drowned", "zombie_villager_v2"].map(mc) },
-  skeleton: { name: { en_US: "Skeleton", zh_CN: "骷髅" }, members: ["skeleton", "stray", "wither_skeleton", "bogged"].map(mc) },
-  villager: { name: { en_US: "Villager", zh_CN: "村民" }, members: ["villager_v2", "wandering_trader"].map(mc) },
-  player: { name: { en_US: "Player", zh_CN: "玩家" }, members: [] },
-  mob: { name: { en_US: "Mob", zh_CN: "生物" }, members: ["zombie", "cow", "skeleton", "pig", "creeper", "sheep"].map(mc) },
+/** Entity families of the vanilla behavior pack with their living members (scripts/official-families-loot.mjs). */
+export const OFFICIAL_ENTITY_FAMILIES: Record<string, { name: { en_US: string; zh_CN: string }; members: readonly string[] }> = officialFamilies;
+
+/** Members shown first in a family's carousel, where the alphabetical order would pick obscure ones. */
+const CAROUSEL_LEAD: Record<string, readonly string[]> = {
+  monster: ["zombie", "skeleton", "creeper", "spider", "enderman", "witch"].map(mc),
+  undead: ["zombie", "skeleton", "husk", "stray", "drowned", "wither_skeleton", "zombie_villager_v2", "phantom"].map(mc),
+  arthropod: ["spider", "cave_spider", "silverfish", "endermite", "bee"].map(mc),
+  mob: ["zombie", "cow", "skeleton", "pig", "creeper", "sheep"].map(mc),
+  zombie: ["zombie", "husk", "drowned", "zombie_villager_v2"].map(mc),
+  skeleton: ["skeleton", "stray", "wither_skeleton", "bogged"].map(mc),
 };
+/** Old entity ids the game no longer spawns; their _v2 successors stand in for them. */
+const LEGACY = new Set(["villager", "zombie_villager"].map(mc));
+const CAROUSEL_MAX = 8;
+
+/** Entity families with their display name and the entities shown as a carousel for "kill family" conditions. */
+export const ENTITY_FAMILY_ART: Record<string, { name: { en_US: string; zh_CN: string }; members: readonly string[] }> =
+  Object.fromEntries(Object.entries(OFFICIAL_ENTITY_FAMILIES).map(([id, { name, members }]) => {
+    const current = members.filter(member => !LEGACY.has(member) || !members.includes(`${member}_v2`));
+    const lead = (CAROUSEL_LEAD[id] ?? []).filter(member => current.includes(member));
+    return [id, { name, members: [...new Set([...lead, ...current])].slice(0, CAROUSEL_MAX) }];
+  }));
 
 export function itemFamily(id: string | undefined): ItemFamily | undefined {
   return id ? ITEM_FAMILIES.find(family => family.id === id) : undefined;

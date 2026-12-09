@@ -18,6 +18,12 @@ const BODY = { width: 350, height: 224 };
 const DESCRIPTION = { x: 9, y: 104, width: 332, height: 88 };
 const POPOVER_WIDTH = 300;
 
+/** The "+" after a row takes an icon's place, so the row and the "+" are centred together while editing. */
+const rowCount = (count: number) => count < DETAIL_LIMIT ? count + 1 : count;
+const editorIconX = (center: number, index: number, count: number) => iconX(center, index, rowCount(count));
+/** How far the preview moves a row's exported icons to match the editor's centring. */
+export const editorRowShift = (count: number) => count ? editorIconX(0, 0, count) - iconX(0, 0, count) : 0;
+
 type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { kind: "props"; anchor: DOMRect };
 
 /**
@@ -53,6 +59,9 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
       const plus = layer.current?.querySelector(`[data-detail-add="${group}"]`)?.getBoundingClientRect();
       setPopover({ kind: "entry", group, id, anchor: plus ?? fallbackAnchor() });
     },
+    // One floating panel at a time: a menu replaces the open editor, and tooltips wait until it closes.
+    onMenu: () => setPopover(undefined),
+    quiet: Boolean(popover),
   });
 
   useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id]);
@@ -68,7 +77,8 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
         // Hide with the detail when something else covers it (the phone's bottom sheet, a drawer).
         const covered = rect && rect.width > 0 && [[175, 30], [12, 198], [338, 198]].some(([x, y]) => {
           const hit = document.elementFromPoint(rect.left + x * rect.width / BODY.width, rect.top + y * rect.width / BODY.width);
-          return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover");
+          // Our own menus and tooltips float above the detail; they do not cover it.
+          return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover, .editor-context-menu, .entry-tooltip");
         });
         element.hidden = !rect || rect.width === 0 || Boolean(covered);
         if (rect && rect.width) {
@@ -96,12 +106,12 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
       const target = event.target as Element | null;
       if (!target || popoverRef.current?.contains(target)) return;
       if (target.closest("dialog.modal-root, .editor-context-menu, .detail-editor")) {
-        if (popover && !target.closest("[data-detail-entry], [data-detail-add], .detail-edit-menu, dialog.modal-root, .editor-context-menu")) setPopover(undefined);
+        if (popover && !target.closest("[data-detail-entry], .detail-edit-menu, dialog.modal-root, .editor-context-menu")) setPopover(undefined);
         return;
       }
-      if (popover) { setPopover(undefined); return; }
-      // A click on the dimmed page around the detail closes it, like the close button.
-      if (event.button === 0 && target.closest(".package-shell") && !target.closest('[data-ui-control="body"]')) onClose();
+      // Clicking elsewhere only closes the floating editor; the detail itself closes with its
+      // close button or Escape, so a stray click does not throw away the editing context.
+      if (popover) setPopover(undefined);
     };
     window.addEventListener("keydown", key, true);
     document.addEventListener("pointerdown", outside);
@@ -124,13 +134,13 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
         return <button key={entry.id} type="button" className="detail-hotspot detail-entry" aria-label={summary}
           data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
           aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
-          style={at(iconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
+          style={at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
           {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
         </button>;
       })}
       {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-detail-add={group}
         aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
-        style={at(list.length ? iconX(center, list.length - 1, list.length) + 26 : center - 8, 67, 16, 16)}
+        style={at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);

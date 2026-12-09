@@ -41,10 +41,13 @@ export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
 export function projectBook(campaigns: readonly {
   chapters: readonly { pages: readonly { width: number; height: number }[] }[];
   chapterGroups?: readonly unknown[];
-}[], target: BookTarget = DESKTOP_TARGET) {
+}[], target: BookTarget = DESKTOP_TARGET, skin?: SkinId) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
-  const grown = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width));
+  // The canvas frame takes its border off both sides, so a page is fully visible only when the
+  // canvas is its width plus two borders (up to DESKTOP_MAX_CANVAS).
+  const border = skin ? canvasViewport({ width: 0, height: 0 }, skin).border : 0;
+  const grown = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width + 2 * border));
   const width = Math.min(DESKTOP_MAX_CANVAS.width, grown);
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
   const size = target.kind === "custom" ? { width: target.width, height: target.height } :
