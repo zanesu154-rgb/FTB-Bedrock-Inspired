@@ -69,6 +69,8 @@ try {
     assert.equal(await page.locator(".workspace").getAttribute("data-properties"), "drawer");
     await page.waitForTimeout(300);
     assert.equal(await page.locator("#tree-panel").isVisible(), false);
+    // Folded drawers must not widen the page (phones zoom out to fit it, leaving a dark strip).
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= visualViewport.width + 1));
     await page.locator(".tree-drawer-handle").click();
     await page.locator("#tree-panel .pack-col").waitFor();
     await page.locator(".properties-drawer-handle").click();

@@ -2043,3 +2043,8 @@ dialog.modal-root[open] {
   .detail-entry::before, .detail-add::before, .detail-edit-menu::before { content: ""; position: absolute; inset: -6px -1px; }
   .detail-add::before { inset: -6px; }
 }
+/* A folded drawer sits just outside the workspace; clip it so it does not widen the page.
+   Phones in "desktop site" mode zoom out to fit that extra width, leaving a dark strip. */
+@media (min-width: 901px) {
+  .workspace:is([data-properties="drawer"], [data-tree="drawer"]) { overflow: clip; }
+}
