@@ -27,7 +27,7 @@ try {
     await rows.first().locator("button").first().click();
     await page.locator('[data-entry-key^="conditions/"]').first().filter({ visible: true }).waitFor();
     await toolbar.getByRole("button", { name: "添加条件" }).click();
-    await page.getByRole("dialog", { name: "选择类型" }).getByRole("button", { name: /收集/ }).click();
+    await page.getByRole("menuitem", { name: /收集/ }).click();
     const picker = page.getByRole("dialog", { name: /选择资源/ });
     await picker.getByRole("textbox").fill("oak");
     const log = picker.getByRole("button", { name: "橡木原木 · minecraft:oak_log", exact: true });

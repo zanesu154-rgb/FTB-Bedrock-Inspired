@@ -14,6 +14,7 @@ import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
+import { CanvasStatusBar } from "./CanvasStatusBar";
 import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
@@ -60,6 +61,7 @@ export function GraphCanvas() {
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
   const [hoveredQuest, setHoveredQuest] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<Point>();
   const [showIds, setShowIds] = useState(false);
   const [wheelHint, setWheelHint] = useState(() => localStorage.getItem("tzgq.hideWheelHint") !== "true");
   const [wheelHintFaded, setWheelHintFaded] = useState(false);
@@ -401,7 +403,9 @@ export function GraphCanvas() {
           event.currentTarget.setPointerCapture(event.pointerId);
         }
       }}
+      onPointerLeave={() => setCursor(undefined)}
       onPointerMove={(event) => {
+        if (event.pointerType !== "touch" && viewport.current?.querySelector(".quest-map-svg")) setCursor(pointOf(event));
         press.move(event);
         if (event.pointerType === "touch" && touches.current.has(event.pointerId)) {
           const [a, b] = touches.current.values();
@@ -730,6 +734,7 @@ export function GraphCanvas() {
           const rect = node.getBoundingClientRect();
           zoomGraphAt(node, 1, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
         }}>{Math.round(zoom * 100)}%</button>
+      <CanvasStatusBar cursor={cursor} page={page} />
       {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
         <span>{uiText("滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布")}</span>
         <button type="button" onClick={() => {

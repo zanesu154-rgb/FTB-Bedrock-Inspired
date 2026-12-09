@@ -9,7 +9,7 @@ import { ResourceArt, ResourcePicker } from "../ResourcePicker";
 import { describeResource } from "../resourceCatalog";
 import { useFieldIssues } from "./FieldIssues";
 
-type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
+export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
 
 const MAX_ALTERNATIVES = 32;
 

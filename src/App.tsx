@@ -3,7 +3,9 @@ import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
-import { QuestDetailEditor } from "./editor/QuestDetailEditor";
+import { QuestPanel } from "./editor/QuestPanel";
+import { StatusBarToggle } from "./editor/CanvasStatusBar";
+import { CooldownField } from "./editor/forms/CooldownField";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
@@ -21,7 +23,7 @@ import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { PackagePreview } from "./editor/PackagePreview";
@@ -31,7 +33,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_M
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { MAX_COOLDOWN_SEC, questDepMode, questShape, type Quest } from "./schema/quest";
+import { questDepMode, questShape, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
@@ -106,6 +108,13 @@ export function App() {
         }
       }
       if (store.display !== "graph") return;
+      if (event.key === "Enter" && store.selection?.kind === "quest"
+        && !(event.target instanceof Element && event.target.closest("button, a, summary, select"))) {
+        event.preventDefault();
+        window.dispatchEvent(new Event("tzgq:edit-detail"));
+        return;
+      }
+      if (event.target instanceof Element && event.target.closest(".quest-panel")) return;
       if (event.key === "Delete" || event.key === "Backspace") store.deleteSelection();
       if (event.key === "ArrowLeft") store.nudge(-1, 0);
       if (event.key === "ArrowRight") store.nudge(1, 0);
@@ -130,6 +139,7 @@ function Shell() {
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
   const [editingDetail, setEditingDetail] = useState(false);
+  const closeDetail = useCallback(() => setEditingDetail(false), []);
   useEffect(() => {
     const edit = () => setEditingDetail(true);
     window.addEventListener("tzgq:edit-detail", edit);
@@ -183,7 +193,7 @@ function Shell() {
   return (
     <div className="shell">
       <ContextMenu />
-      {editingDetail && <QuestDetailEditor onClose={() => setEditingDetail(false)} />}
+      {editingDetail && <QuestPanel onClose={closeDetail} />}
       <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
@@ -300,7 +310,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
       </div>
       <div className="topbar-actions">
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
-          <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button><ThemeSettings /></div>
+          <div><button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); state.setDisplay("list"); }}>{uiText("列表")}</button>
+            <StatusBarToggle /><ThemeSettings /></div>
         </details>
         <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}
@@ -837,57 +848,6 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <button className="danger" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("删除")}</button>
       </div>
     </div>
-  );
-}
-
-const COOLDOWN_UNITS = [
-  { id: "s", label: "秒", factor: 1 },
-  { id: "m", label: "分", factor: 60 },
-  { id: "h", label: "时", factor: 3600 },
-  { id: "d", label: "天", factor: 86400 },
-] as const;
-
-function pickCooldownUnit(seconds: number) {
-  if (seconds % 86400 === 0) return COOLDOWN_UNITS[3];
-  if (seconds % 3600 === 0) return COOLDOWN_UNITS[2];
-  if (seconds % 60 === 0) return COOLDOWN_UNITS[1];
-  return COOLDOWN_UNITS[0];
-}
-
-function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; onChange: (seconds: number) => void }) {
-  const [unitId, setUnitId] = useState<(typeof COOLDOWN_UNITS)[number]["id"]>(() => pickCooldownUnit(cooldownSec).id);
-  const unit = COOLDOWN_UNITS.find(entry => entry.id === unitId) ?? COOLDOWN_UNITS[0];
-  const [draft, setDraft] = useState(() => String(Math.max(1, Math.round(cooldownSec / unit.factor))));
-  useEffect(() => {
-    setDraft(String(Math.max(1, Math.round(cooldownSec / unit.factor))));
-  }, [cooldownSec, unit.factor]);
-  const commit = (raw: string, nextFactor: number) => {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setDraft(String(Math.max(1, Math.round(cooldownSec / nextFactor))));
-      return;
-    }
-    const seconds = Math.min(MAX_COOLDOWN_SEC, Math.max(1, Math.round(parsed * nextFactor)));
-    onChange(seconds);
-    setDraft(String(Math.max(1, Math.round(seconds / nextFactor))));
-  };
-  return (
-    <label className="field"><span><img className="inline-block h-3.5 w-3.5 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/time.png")} alt="" />{uiText("冷却时间")}</span>
-      <div className="flex gap-1">
-        <input type="number" min={1} max={Math.floor(MAX_COOLDOWN_SEC / unit.factor)} step={1}
-          aria-label={uiText("冷却时间")} value={draft}
-          onChange={event => setDraft(event.target.value)}
-          onBlur={event => commit(event.target.value, unit.factor)}
-          onKeyDown={event => { if (event.key === "Enter") commit(event.currentTarget.value, unit.factor); }} />
-        <select aria-label={uiText("冷却时间")} value={unitId} onChange={event => {
-          const next = COOLDOWN_UNITS.find(entry => entry.id === event.target.value) ?? COOLDOWN_UNITS[0];
-          setUnitId(next.id);
-          commit(draft, next.factor);
-        }}>
-          {COOLDOWN_UNITS.map(entry => <option key={entry.id} value={entry.id}>{uiText(entry.label)}</option>)}
-        </select>
-      </div>
-    </label>
   );
 }
 

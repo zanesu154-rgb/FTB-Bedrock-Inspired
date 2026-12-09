@@ -106,3 +106,8 @@ export function itemFamily(id: string | undefined): ItemFamily | undefined {
 export function familiesFor(kind: ItemFamilyKind): ItemFamily[] {
   return ITEM_FAMILIES.filter(family => family.kinds.includes(kind));
 }
+
+/** Built-in families of this kind that contain the id (e.g. oak log → any log). */
+export function familiesContaining(id: string, kind: ItemFamilyKind): ItemFamily[] {
+  return familiesFor(kind).filter(family => family.members.includes(id));
+}

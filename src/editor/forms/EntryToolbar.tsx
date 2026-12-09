@@ -1,6 +1,7 @@
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
@@ -9,7 +10,11 @@ import { openContextMenu, useMenuLongPress } from "../ContextMenu";
 import { ResourceArt, ResourcePicker } from "../ResourcePicker";
 import { describeResource, entryTarget, withResource } from "../resourceCatalog";
 import { blankCondition, blankReward, conditionChoices, nextEntryId, rewardChoices } from "./EntryCards";
-import { conditionSummary, rewardSummary } from "./summaries";
+import { conditionSummary, resourceName, rewardSummary } from "./summaries";
+import { anyOfKind, conditionTargets } from "../../schema/anyOf";
+import { whenClause, whenIsActive } from "../../export/whenText";
+import { FamilyDialog } from "./FamilyDialog";
+import { type AnyOfCondition } from "./AnyOfFields";
 
 import { FieldIssues } from "./FieldIssues";
 
@@ -24,8 +29,12 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
   quest: Quest; onChange: (patch: Partial<Quest>) => void; onOpen?: (group: Group, id: string) => void;
 }) {
   const { itemNames, iconUrls, uploadedIconIds, lang, siteLocale: locale } = useEditor();
-  const [choosing, setChoosing] = useState<Group>();
   const [pending, setPending] = useState<Pending>();
+  const [counting, setCounting] = useState<{ group: Group; id: string }>();
+  const [family, setFamily] = useState<string>();
+  const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; error?: string }>();
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
   const [focusEntry, setFocusEntry] = useState<{ group: Group; id: string }>();
   const [clipboardStatus, setClipboardStatus] = useState("");
   const release = useReleaseArt();
@@ -77,11 +86,24 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       const summary = condition ? conditionSummary(condition, context) : rewardSummary(reward!, context);
       const source = condition ? conditionChoices[condition.type][0] : rewardChoices[reward!.type][0];
       const count = "count" in entry ? entry.count : "amount" in entry ? entry.amount : undefined;
+      const familyKind = condition && anyOfKind(condition);
+      const canFamily = Boolean(condition && (familyKind === "item" || familyKind === "block"));
+      const isAnyOf = Boolean(condition && conditionTargets(condition).length > 1);
+      const iconTarget = target && (target.kind === "item" || target.kind === "entity") ? target.id : undefined;
+      const list = quest[group] as (Condition | Reward)[];
+      const moveTo = (next: number) => {
+        const copy = [...list];
+        const [item] = copy.splice(index, 1);
+        copy.splice(next, 0, item);
+        onChange(group === "conditions" ? { conditions: copy as Condition[] } : { rewards: copy as Reward[] });
+      };
       const contextMenu = (x: number, y: number) => openContextMenu(x, y, [
         { label: uiText("编辑"), run: () => openCard(group, entry.id) },
-        { label: uiText("用作任务图标"), disabled: condition?.type !== "collect", run: () => {
-          if (condition?.type === "collect") onChange({ icon: condition.itemId });
-        } },
+        ...(count !== undefined ? [{ label: uiText("数量…"), run: () => setCounting({ group, id: entry.id }) }] : []),
+        ...(canFamily ? [{ label: uiText(isAnyOf ? "编辑备选…" : "转为同源家族…"), run: () => setFamily(entry.id) }] : []),
+        { label: uiText("用作任务图标"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
+        { label: uiText("上移"), disabled: index === 0, run: () => moveTo(index - 1) },
+        { label: uiText("下移"), disabled: index === list.length - 1, run: () => moveTo(index + 1) },
         { label: uiText("复制"), run: () => {
           const id = nextId(group);
           if (condition) append({ group: "conditions", entry: { ...condition, id } });
@@ -98,12 +120,25 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
           } catch { setClipboardStatus(uiText("无法访问系统剪贴板")); }
         } },
       ]);
-      const hasError = issues.some(issue => issue.severity === "error" &&
+      const firstError = issues.find(issue => issue.severity === "error" &&
         (issue.loc?.field === `${group}.${index}` || issue.loc?.field?.startsWith(`${group}.${index}.`)));
-      return <button data-entry-error={hasError || undefined} key={entry.id} type="button" title={summary} aria-label={summary}
-        onClick={() => { if (!press.suppressClick()) openCard(group, entry.id); }}
+      const hasError = Boolean(firstError);
+      const when = condition && "when" in condition && whenIsActive(condition.when)
+        ? whenClause(condition.when, locale, (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context)) : undefined;
+      const showTip = (element: HTMLElement) => {
+        clearTimeout(tipTimer.current);
+        tipTimer.current = setTimeout(() => {
+          const rect = element.getBoundingClientRect();
+          setTip({ x: rect.left, y: rect.bottom + 4, lines: [summary, ...(when ? [when] : [])], error: firstError?.message });
+        }, 300);
+      };
+      const hideTip = () => { clearTimeout(tipTimer.current); setTip(undefined); };
+      return <button data-entry-error={hasError || undefined} key={entry.id} type="button" aria-label={summary}
+        onPointerEnter={event => { if (event.pointerType !== "touch") showTip(event.currentTarget); }} onPointerLeave={hideTip}
+        onFocus={event => showTip(event.currentTarget)} onBlur={hideTip}
+        onClick={() => { hideTip(); if (!press.suppressClick()) openCard(group, entry.id); }}
         onPointerDown={event => press.begin(event, contextMenu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
-        onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY); }}>
+        onContextMenu={event => { event.preventDefault(); hideTip(); contextMenu(event.clientX, event.clientY); }}>
         {art?.icon ? <ResourceArt icon={art.icon} entityId={art.id} label={art[locale]} fallback={<EntryTypeIcon source={source} />} />
           : <EntryTypeIcon source={source} />}
         {count !== undefined && <small>{count}</small>}
@@ -111,14 +146,19 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       </button>;
     })}
     <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
-      onClick={() => { setClipboardStatus(""); setChoosing(group); }}>+</button></div>
+      onClick={event => {
+        setClipboardStatus("");
+        const rect = event.currentTarget.getBoundingClientRect();
+        const choices = group === "conditions" ? conditionChoices : rewardChoices;
+        openContextMenu(rect.left, rect.bottom + 2, Object.entries(choices).map(([type, [source, title]]) => ({
+          label: uiText(title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
+        })));
+      }}>+</button></div>
   </div>;
-  const pickType = (type: string) => {
-    if (!choosing) return;
-    const value: Pending = choosing === "conditions"
-      ? { group: "conditions", entry: blankCondition(nextId(choosing), type as Condition["type"]) }
-      : { group: "rewards", entry: blankReward(nextId(choosing), type as Reward["type"]) };
-    setChoosing(undefined);
+  const pickType = (group: Group, type: string) => {
+    const value: Pending = group === "conditions"
+      ? { group: "conditions", entry: blankCondition(nextId(group), type as Condition["type"]) }
+      : { group: "rewards", entry: blankReward(nextId(group), type as Reward["type"]) };
     if (!needsPickerOrModal(value.entry)) append(value, true);
     else setPending(value);
   };
@@ -126,10 +166,6 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
   return <div className="entry-toolbar">
     {row("conditions", "条件")}{row("rewards", "奖励")}
     {clipboardStatus && <small role="status">{clipboardStatus}</small>}
-    {choosing && <Modal title={uiText("选择类型")} onClose={() => setChoosing(undefined)} onSubmit={() => {}} footer={null}>
-      <div className="entry-type-options">{Object.entries(choosing === "conditions" ? conditionChoices : rewardChoices).map(([type, [source, title, help]]) =>
-        <button key={type} type="button" onClick={() => pickType(type)}><EntryTypeIcon source={source} /><strong>{uiText(title)}</strong><small>{uiText(help)}</small></button>)}</div>
-    </Modal>}
     {pending && target && <ResourcePicker target={target} onClose={() => setPending(undefined)} onCommit={(id, count) => {
       if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count) });
       else append({ ...pending, entry: withResource(pending.entry, id, count) });
@@ -143,5 +179,33 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       <label className="field">{uiText("数量")}<input name="amount" type="number" min={1} defaultValue={1} required /></label>
       <label className="field">{uiText("经验单位")}<select name="unit"><option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option></select></label>
     </Modal>}
+    {counting && (() => {
+      const entry = (quest[counting.group] as (Condition | Reward)[]).find(row => row.id === counting.id);
+      if (!entry) return null;
+      const key = "count" in entry ? "count" : "amount" in entry ? "amount" : undefined;
+      if (!key) return null;
+      const value = (entry as Record<string, unknown>)[key] as number;
+      return <Modal title={uiText("数量")} onClose={() => setCounting(undefined)} onSubmit={event => {
+        const next = Number(new FormData(event.currentTarget).get("count"));
+        if (!Number.isSafeInteger(next) || next < 1) return;
+        const patched = { ...entry, [key]: next };
+        onChange(counting.group === "conditions"
+          ? { conditions: quest.conditions.map(row => row.id === entry.id ? patched as Condition : row) }
+          : { rewards: quest.rewards.map(row => row.id === entry.id ? patched as Reward : row) });
+        setCounting(undefined);
+      }} footer={<button className="primary">{uiText("确认")}</button>}>
+        <label className="field">{uiText("数量")}<input name="count" type="number" min={1} step={1} defaultValue={value} required autoFocus /></label>
+      </Modal>;
+    })()}
+    {family && (() => {
+      const entry = quest.conditions.find(row => row.id === family);
+      if (!entry) return null;
+      return <FamilyDialog entry={entry as AnyOfCondition} onClose={() => setFamily(undefined)}
+        onCommit={next => onChange({ conditions: quest.conditions.map(row => row.id === entry.id ? next : row) })} />;
+    })()}
+    {tip && createPortal(<div className="entry-tooltip" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+      {tip.lines.map((line, i) => <div key={i} className={i ? "entry-tooltip-sub" : undefined}>{line}</div>)}
+      {tip.error && <div className="entry-tooltip-error">{tip.error}</div>}
+    </div>, document.body)}
   </div>;
 }

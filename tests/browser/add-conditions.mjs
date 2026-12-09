@@ -53,9 +53,7 @@ try {
 
     for (const label of ALL_TYPES) {
       await toolbar.getByRole("button", { name: "添加条件" }).click();
-      const typeDialog = page.getByRole("dialog", { name: "选择类型" });
-      await typeDialog.waitFor();
-      await typeDialog.locator("button").filter({ has: page.locator("strong", { hasText: new RegExp(`^${label}$`) }) }).click();
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
       if (TARGET_TYPES.includes(label)) {
         const picker = page.getByRole("dialog", { name: /选择资源/ });
         await picker.waitFor();
