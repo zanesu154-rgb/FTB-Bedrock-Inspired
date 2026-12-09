@@ -1954,3 +1954,5 @@ dialog.modal-root[open] {
 
 .modal-body small.hint { display: block; margin-top: 4px; color: var(--muted); }
 .quest-panel-dark .entry-toolbar-icons small { background: #111318; color: #fff; }
+.exported-page-layer { overflow: visible; image-rendering: pixelated; }
+.exported-page-layer .json-ui-scene { pointer-events: none; }

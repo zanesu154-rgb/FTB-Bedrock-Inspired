@@ -34,8 +34,8 @@ function find(control: unknown, name: string, out: UiControl[] = []): UiControl[
 
 async function chestUi(skin: "btb" | "adrift", extra: number) {
   const { config, lang, total } = withChapters(extra);
-  const { files } = await buildPackFiles({ config, lang, skin: skinView(skin), identity, loadFrame: loadPublicFrame, template: loadTemplate() }, true);
-  const raw = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!));
+  const { chestUi } = await buildPackFiles({ config, lang, skin: skinView(skin), identity, loadFrame: loadPublicFrame, template: loadTemplate() }, true);
+  const raw = JSON.parse(JSON.stringify(chestUi));
   return { raw, ui: expandChestTemplates(raw), total };
 }
 

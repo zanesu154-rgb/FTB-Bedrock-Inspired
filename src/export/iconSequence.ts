@@ -139,7 +139,32 @@ function blitSquareFrame(
  * Stitches a multi-frame PNG IconSequence into a horizontal strip PNG.
  * Returns undefined for single-frame sequences (no strip generated).
  */
+// Strips are rebuilt on every preview refresh from the same frame buffers; reuse them.
+const stripCache = new WeakMap<Uint8Array, Map<string, ResolvedStrip | undefined>>();
+
 export function buildIconStrip(sequence: IconSequence): ResolvedStrip | undefined {
+  const first = sequence.frames.find((frame): frame is { kind: "png"; bytes: Uint8Array } => frame.kind === "png")?.bytes;
+  if (!first) return renderIconStrip(sequence);
+  const signature = `${sequence.key}|${sequence.frames.length}`;
+  let byKey = stripCache.get(first);
+  if (!byKey) stripCache.set(first, byKey = new Map());
+  if (byKey.has(signature)) {
+    const cached = byKey.get(signature);
+    const sameFrames = cached === undefined || cachedFrames.get(cached)?.every((bytes, index) => {
+      const frame = sequence.frames[index];
+      return frame?.kind === "png" && frame.bytes === bytes;
+    });
+    if (sameFrames) return cached;
+  }
+  const strip = renderIconStrip(sequence);
+  byKey.set(signature, strip);
+  if (strip) cachedFrames.set(strip, sequence.frames.map(frame => frame.kind === "png" ? frame.bytes : new Uint8Array()));
+  return strip;
+}
+
+const cachedFrames = new WeakMap<ResolvedStrip, Uint8Array[]>();
+
+function renderIconStrip(sequence: IconSequence): ResolvedStrip | undefined {
   const pngFrames = sequence.frames.filter((frame): frame is { kind: "png"; bytes: Uint8Array } => frame.kind === "png");
   if (pngFrames.length < 2) return undefined;
   const originalCount = pngFrames.length;

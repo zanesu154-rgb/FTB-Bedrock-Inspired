@@ -29,7 +29,26 @@ export function edgePixelSize(width: number, height: number) {
   return { scale, width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
 }
 
+// Edge textures depend only on their arguments. Rasterizing and encoding them is most of the
+// work of a preview rebuild, so keep recent results; an edit then re-renders only changed edges.
+const EDGE_CACHE_LIMIT = 4096;
+const edgeCache = new Map<string, ReturnType<typeof renderEdgeTexture>>();
+
 export function edgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop = false, stroke: EdgeWidth = STROKE) {
+  const key = `${width},${height},${state},${crop ? 1 : 0},${stroke}|${points.map(point => `${point.x},${point.y}`).join(";")}`;
+  const hit = edgeCache.get(key);
+  if (hit) {
+    edgeCache.delete(key);
+    edgeCache.set(key, hit);
+    return hit;
+  }
+  const result = renderEdgeTexture(width, height, points, state, crop, stroke);
+  edgeCache.set(key, result);
+  if (edgeCache.size > EDGE_CACHE_LIMIT) edgeCache.delete(edgeCache.keys().next().value!);
+  return result;
+}
+
+function renderEdgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop: boolean, stroke: EdgeWidth) {
   const pixels = edgePixelSize(width, height);
   const scaleX = pixels.width / width;
   const scaleY = pixels.height / height;
@@ -54,10 +73,21 @@ function bounds(points: readonly Point[], sx: number, sy: number, clip: Area, ha
 
 function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number, sy: number, area: Area, stroke: EdgeWidth) {
   const half = stroke / 2;
+  // Half a pixel diagonal in page units: a sub-sample can sit at most this far from the centre.
+  const margin = Math.SQRT1_2 / Math.min(sx, sy);
   const pixels = new Uint8Array(area.width * area.height * 4);
   let distance = 0;
-  function paint(box: Area, sample: (x: number, y: number) => number[] | undefined) {
-    for (let y = box.y; y < box.y + box.height; y++) for (let x = box.x; x < box.x + box.width; x++) {
+  function paint(box: Area, sample: (x: number, y: number) => number[] | undefined, span?: (y: number) => readonly [number, number] | undefined) {
+    for (let y = box.y; y < box.y + box.height; y++) {
+      let from = box.x, to = box.x + box.width;
+      if (span) {
+        // Only the pixels whose centre lies within reach of the stroke on this row can be hit.
+        const range = span((y + .5) / sy);
+        if (!range) continue;
+        from = Math.max(from, Math.floor(range[0] * sx - .5));
+        to = Math.min(to, Math.ceil(range[1] * sx + .5));
+      }
+      for (let x = from; x < to; x++) {
       const i = ((y - area.y) * area.width + x - area.x) * 4;
       if (pixels[i + 3] === 255) continue;
       let count = 0, red = 0, green = 0, blue = 0;
@@ -75,6 +105,7 @@ function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number
       pixels[i + 1] = Math.round(green / count);
       pixels[i + 2] = Math.round(blue / count);
       pixels[i + 3] = alpha;
+      }
     }
   }
 
@@ -92,6 +123,22 @@ function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number
       const period = dx && dy ? PERIOD + (6 * Math.SQRT2 - PERIOD) * 2 * Math.abs(ux * uy) : PERIOD;
       const column = Math.min(PERIOD - 1, Math.floor((distance + along) % period / period * PERIOD));
       return tile[Math.min(STROKE - 1, Math.floor(across * STROKE / stroke))][column];
+    }, y => {
+      // along(x) = (x - a.x)·ux + (y - a.y)·uy and across(x) = -(x - a.x)·uy + (y - a.y)·ux + half are
+      // linear in x; intersect the x ranges where both stay within the stroke (plus a margin).
+      let lo = -Infinity, hi = Infinity;
+      const clamp = (base: number, slope: number, min: number, max: number) => {
+        if (Math.abs(slope) < 1e-12) {
+          if (base < min || base > max) { lo = Infinity; hi = -Infinity; }
+          return;
+        }
+        const p = (min - base) / slope, q = (max - base) / slope;
+        lo = Math.max(lo, Math.min(p, q));
+        hi = Math.min(hi, Math.max(p, q));
+      };
+      clamp(-a.x * ux + (y - a.y) * uy, ux, -margin, length + margin);
+      clamp(a.x * uy + (y - a.y) * ux + half, -uy, -margin, stroke + margin);
+      return lo <= hi ? [lo, hi] as const : undefined;
     });
     distance += length;
   }
