@@ -49,12 +49,14 @@ it.each(["desktop", "phone"] as const)("grows the %s page and undoes the move an
   expect(useEditor.getState().config).toEqual(config);
 });
 
-it.each([
+const guideCases = [
   ["desktop", { kind: "desktop" } as const, "prototype" as const],
   ["phone", { kind: "phone" } as const, "prototype" as const],
   ["phone-btb", { kind: "phone" } as const, "btb" as const],
   ["custom", { kind: "custom", width: 400, height: 220 } as const, "prototype" as const],
-])("dragging past the %s canvas grows the page and leaves the guide fixed", (_name, target, skin) => {
+] as const;
+
+function smallPages(target: (typeof guideCases)[number][1], skin: (typeof guideCases)[number][2]) {
   const config = loadSampleConfig();
   for (const campaign of config.campaigns) for (const chapter of campaign.chapters) {
     for (const entry of chapter.pages) Object.assign(entry, { width: 120, height: 80 });
@@ -62,27 +64,59 @@ it.each([
   const chapter = config.campaigns[0].chapters[0];
   const page = chapter.pages[0];
   const quest = config.campaigns[0].quests.find(entry => entry.id === "ready")!;
-  const before = visibleCanvasGuide(target, skin);
   useEditor.setState({ config, lang: sampleLang, projectId: null, bookTarget: target, campaignId: "trail",
-    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0, skinId: skin });
-  const store = useEditor.getState();
-  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x: 2000, y: 1500 } },
-    delta: { x: 2000 - quest.x, y: 1500 - quest.y }, pointer: { x: 2000, y: 1500 } });
-  store.finishDrag();
-  const next = useEditor.getState();
-  const resized = next.config.campaigns[0].chapters[0].pages[0];
-  expect(resized.width).toBeGreaterThan(before.width);
-  expect(resized.height).toBeGreaterThan(before.height);
-  expect(visibleCanvasGuide(target, skin)).toEqual(before);
+    chapterId: chapter.id, pageId: page.id, history: [{ config, lang: sampleLang }], historyIndex: 0, skinId: skin,
+    placementMessage: "" });
+  return { config, quest };
+}
+
+it.each(guideCases)("dragging past the %s guide width snaps the node back", (_name, target, skin) => {
+  const { config, quest } = smallPages(target, skin);
+  const before = visibleCanvasGuide(target, skin);
   if (target.kind === "phone" && skin === "prototype") expect(before.width).toBe(358);
   if (target.kind === "phone" && skin === "btb") expect(before.width).toBe(354);
   if (target.kind === "desktop") expect(before).toMatchObject({ x: 0, y: 0, width: DESKTOP_MAX_CANVAS.width - 2, height: DESKTOP_MAX_CANVAS.height - 2 });
+  const store = useEditor.getState();
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x: 2000, y: quest.y } },
+    delta: { x: 2000 - quest.x, y: 0 }, pointer: { x: 2000, y: quest.y } });
+  store.finishDrag();
+  const next = useEditor.getState();
+  expect(next.config).toBe(config);
+  expect(next.history).toHaveLength(1);
+  expect(next.dragPreview).toBeNull();
+  expect(next.placementMessage).toContain(String(before.width));
+  expect(visibleCanvasGuide(target, skin)).toEqual(before);
+});
+
+it.each(guideCases)("dragging below the %s canvas grows the page and leaves the guide fixed", (_name, target, skin) => {
+  const { quest } = smallPages(target, skin);
+  const before = visibleCanvasGuide(target, skin);
+  const store = useEditor.getState();
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x: quest.x, y: 1500 } },
+    delta: { x: 0, y: 1500 - quest.y }, pointer: { x: quest.x, y: 1500 } });
+  store.finishDrag();
+  const next = useEditor.getState();
+  const resized = next.config.campaigns[0].chapters[0].pages[0];
+  expect(resized.height).toBeGreaterThan(before.height);
+  expect(next.config.campaigns[0].quests.find(entry => entry.id === quest.id)).toMatchObject({ x: quest.x, y: 1500 });
+  expect(visibleCanvasGuide(target, skin)).toEqual(before);
   const book = projectBook(next.config.campaigns, target);
-  if (target.kind === "desktop") expect(book.width).toBe(DESKTOP_MAX_CANVAS.width);
   if (target.kind === "phone") expect(book).toMatchObject(PHONE_CANVAS);
   if (target.kind === "custom") expect(book).toMatchObject({ width: 400, height: 220 });
   const issues = validate(next.config, { ...context(), bookTarget: target, skin: { ...context().skin, id: skin } });
-  expect(issues.some(issue => issue.code === "layout.canvas" || issue.code === "layout.phoneWidth")).toBe(true);
+  if (target.kind !== "phone") expect(issues.some(issue => issue.code === "layout.canvas")).toBe(true);
+});
+
+it("still lets a page that was already wider than the guide be edited", () => {
+  const { config, quest } = smallPages({ kind: "phone" }, "prototype");
+  const wide = config.campaigns[0].quests.find(entry => entry.id === "supplies")!;
+  wide.x = 600;
+  useEditor.setState({ config, history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const store = useEditor.getState();
+  store.setDragPreview({ kind: "nodes", positions: { [quest.id]: { x: quest.x + 10, y: quest.y } },
+    delta: { x: 10, y: 0 }, pointer: { x: quest.x + 10, y: quest.y } });
+  store.finishDrag();
+  expect(useEditor.getState().history).toHaveLength(2);
 });
 
 it.each(["handle", "drag"] as const)("grows northwest through %s, shifts existing waypoints, then restores the page in one undo", action => {
