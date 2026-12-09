@@ -22,7 +22,7 @@ export const vanillaEntityOverrides: Record<string, OfficialEntry> = {
   "minecraft:zombie_villager": { technical: true },
   "minecraft:villager_v2": { technical: false, en_US: "Villager", zh_CN: "村民" },
   "minecraft:zombie_villager_v2": { technical: false, en_US: "Zombie Villager", zh_CN: "僵尸村民" },
-  "minecraft:frostbite": { zh_CN: "霜冻" },
+  "minecraft:frostbite": { en_US: "Frostbite", zh_CN: "极寒之噬" },
   "minecraft:agent": { technical: true },
   "minecraft:npc": { technical: true },
 };
