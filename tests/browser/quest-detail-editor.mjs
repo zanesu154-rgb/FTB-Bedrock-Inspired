@@ -39,42 +39,54 @@ try {
     assert.equal(await x.inputValue(), old);
 
     await hotspot.dblclick();
-    const detail = page.getByRole("dialog", { name: "任务面板" });
+    // Edit mode opens the game detail itself, with editing hotspots on top (spec §4.7).
+    const detail = page.locator(".detail-editor");
     await detail.waitFor();
     await detail.getByRole("button", { name: "添加条件" }).click();
     await page.getByRole("menuitem", { name: /收集/ }).click();
     const resource = page.getByRole("dialog", { name: /选择资源/ });
     await resource.getByRole("textbox").fill("minecraft:oak_log");
     await resource.getByRole("textbox").press("Enter");
-    const quantity = detail.getByRole("textbox", { name: "数量", exact: true });
+    const card = page.getByRole("dialog", { name: "编辑条件" });
+    const quantity = card.getByRole("textbox", { name: "数量", exact: true });
     await quantity.fill("4");
     await quantity.press("Tab");
-    const condition = detail.locator(".entry-toolbar-row").first().getByRole("button", { name: /4 个 橡木原木/ });
+    const condition = detail.getByRole("button", { name: /4 个 橡木原木/ });
     await condition.waitFor();
 
     await detail.getByRole("button", { name: "添加奖励" }).click();
     await page.getByRole("menuitem", { name: /物品/ }).click();
     await resource.getByRole("textbox").fill("minecraft:diamond");
     await resource.getByRole("textbox").press("Enter");
-    await detail.locator(".entry-toolbar-row").last().getByRole("button", { name: /钻石/ }).waitFor();
+    await detail.getByRole("button", { name: /钻石/ }).waitFor();
     await condition.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除", exact: true }).click();
     await condition.waitFor({ state: "hidden" });
-    await detail.locator(".quest-panel-props summary").click();
-    await detail.getByRole("button", { name: "在属性面板中打开" }).click();
+
+    await detail.getByRole("button", { name: "编辑标题" }).click();
+    const title = detail.getByRole("textbox", { name: "标题" });
+    await title.fill("新标题");
+    await title.press("Enter");
+    await inspector.getByRole("textbox", { name: "标题", exact: true }).and(page.locator('[value="新标题"]')).waitFor().catch(async () => {
+      assert.equal(await inspector.getByRole("textbox", { name: "标题", exact: true }).inputValue(), "新标题");
+    });
+
+    await page.locator('.package-shell [data-ui-control="heading"]').filter({ hasText: "新标题" }).waitFor();
+    await detail.getByRole("button", { name: "编辑", exact: true }).click();
+    await page.getByRole("button", { name: "在属性面板中打开" }).click();
     await detail.waitFor({ state: "hidden" });
     await inspector.locator(".entry-toolbar-row").last().getByRole("button", { name: /钻石/ }).waitFor();
     assert.equal(await inspector.locator(".entry-toolbar-row").first().getByRole("button", { name: /橡木原木/ }).count(), 0);
+
+    // The player view shows the same detail without any editing controls.
     await hotspot.click({ button: "right" });
     await page.getByRole("menuitem", { name: "打开详情" }).click();
     await detail.waitFor();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(100);
-    const mobile = await detail.boundingBox();
-    assert.ok(mobile && mobile.x >= 0 && mobile.x + mobile.width <= 390);
-    await detail.getByRole("button", { name: "添加奖励" }).waitFor();
     await page.keyboard.press("Escape");
     await detail.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "玩家视角" }).click();
+    await page.locator('.package-shell [data-ui-control="body"]').waitFor({ state: "hidden" }).catch(() => {});
+    assert.equal(await page.locator(".detail-editor, .detail-add").count(), 0);
   } finally {
     await browser.close();
   }

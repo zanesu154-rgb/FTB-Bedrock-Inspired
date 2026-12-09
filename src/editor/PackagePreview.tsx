@@ -39,6 +39,7 @@ import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
 import { parseLang, type LangPack } from "../schema/lang";
 import { useEditor } from "../store/editorStore";
+import { DetailEditor } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
@@ -247,6 +248,17 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
   useEffect(() => { setChoicePreview(null); }, [detail]);
+  useEffect(() => { setDetail(null); }, [editing]);
+  // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
+  useEffect(() => {
+    if (!editing) return;
+    const open = () => {
+      const selection = useEditor.getState().selection;
+      if (selection?.kind === "quest") setDetail(selection.id);
+    };
+    window.addEventListener("tzgq:edit-detail", open);
+    return () => window.removeEventListener("tzgq:edit-detail", open);
+  }, [editing]);
   useEffect(() => {
     setModal(null);
     setModalReturn(null);
@@ -313,9 +325,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     details: undefined, detailStart: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
-  const activeDetail = !editing && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
+  const activeDetail = !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
+  let detailEditor: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
   if (page && campaign && chapter && (liveShell || artifact)) {
@@ -503,6 +516,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         });
       }
     }
+    if (editing && detailEntry && activeDetail) detailEditor = <DetailEditor quest={activeDetail} onClose={() => setDetail(null)} />;
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
     detailToggle = !editing && <>
       <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
@@ -516,6 +530,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (targetQuest.chapterId !== state.chapterId || targetQuest.pageId !== state.pageId) {
         state.openPage(campaign.id, targetQuest.chapterId, targetQuest.pageId);
       }
+      if (editing) state.select({ kind: "quest", id: targetQuest.id });
       setDetail(targetQuest.id);
     };
     const act = (slot: Slot) => {
@@ -557,7 +572,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           if (offset === 30 || (offset >= 23 && offset < 27)) setChoicePreview(null);
           return;
         }
-        if (offset === 0) {
+        if (editing && offset === 1) {
+          window.dispatchEvent(new Event("tzgq:inspect-quest"));
+        } else if (offset === 0) {
           setDetail(null);
           setModal(detailReturn);
           setDetailReturn(null);
@@ -752,6 +769,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       {screenStatus}
       </div>
     </details>
+    {detailEditor}
     <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("重新打开任务书")}</button>
     </div> : content}</div>

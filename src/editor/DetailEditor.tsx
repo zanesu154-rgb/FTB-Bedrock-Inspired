@@ -1,0 +1,243 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { DETAIL_LIMIT, detailHeading, iconX } from "../export/detailUi";
+import type { Quest } from "../schema/quest";
+import { validate } from "../schema/validate";
+import { skinView } from "../skin/vanilla-icons";
+import { useEditor } from "../store/editorStore";
+import { uiText } from "../ui/siteLanguage";
+import { Conditions, Rewards } from "./forms/EntryCards";
+import { useEntryActions, type Group } from "./forms/entryActions";
+import { FieldIssues } from "./forms/FieldIssues";
+import { QuestQuickProps } from "./forms/QuestQuickProps";
+import { localized } from "./preview";
+import { publicUrl } from "../publicUrl";
+
+/** Width and height of the detail body in GUI units (detailUi.questDetailUi). */
+const BODY = { width: 350, height: 224 };
+const DESCRIPTION = { x: 9, y: 104, width: 332, height: 88 };
+const POPOVER_WIDTH = 300;
+
+type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { kind: "props"; anchor: DOMRect };
+
+/**
+ * Editing controls laid over the exported quest detail (spec §4.7): hotspots on the title,
+ * description and entry icons, a green "+" after the last condition and reward, and an "编辑 ▾"
+ * menu for quest switches. Positioned over the detail body drawn by the preview, so the player
+ * view and the edit view show the same detail.
+ */
+export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => void }) {
+  const state = useEditor();
+  const { config, lang, itemNames, skinId, iconUrls, campaignId, editLocale } = state;
+  const layer = useRef<HTMLDivElement>(null);
+  const scale = useRef(1);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [popover, setPopover] = useState<Popover>();
+  const [editing, setEditing] = useState<"title" | "description">();
+  const issues = useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)) })
+    .filter(issue => issue.loc?.campaignId === campaignId && issue.loc?.questId === quest.id),
+  [config, lang, itemNames, skinId, iconUrls, campaignId, quest.id]);
+  const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
+  const anchorOf = (group: Group, id: string) => layer.current?.querySelector(`[data-detail-entry="${CSS.escape(`${group}/${id}`)}"]`)?.getBoundingClientRect();
+  const fallbackAnchor = () => layer.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);
+  const openEntry = (group: Group, id: string) => {
+    // Measure now: the updater may run during a later render, when the layer can be detached.
+    const anchor = anchorOf(group, id) ?? fallbackAnchor();
+    setPopover(current => current?.kind === "entry" && current.group === group && current.id === id ? undefined
+      : { kind: "entry", group, id, anchor });
+  };
+  const actions = useEntryActions({
+    quest, onChange, openEntry,
+    // The new icon appears once the preview refreshes; anchor at the "+" until then.
+    onAdded: (group, id) => {
+      const plus = layer.current?.querySelector(`[data-detail-add="${group}"]`)?.getBoundingClientRect();
+      setPopover({ kind: "entry", group, id, anchor: plus ?? fallbackAnchor() });
+    },
+  });
+
+  useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id]);
+
+  // Follow the detail body drawn by the preview (it moves with zoom, resize and page changes).
+  useLayoutEffect(() => {
+    let frame = 0;
+    const place = () => {
+      const element = layer.current;
+      const body = document.querySelector<HTMLElement>('.package-shell [data-ui-control="body"]');
+      if (element) {
+        const rect = body?.getBoundingClientRect();
+        // Hide with the detail when something else covers it (the phone's bottom sheet, a drawer).
+        const covered = rect && rect.width > 0 && [[175, 30], [12, 198], [338, 198]].some(([x, y]) => {
+          const hit = document.elementFromPoint(rect.left + x * rect.width / BODY.width, rect.top + y * rect.width / BODY.width);
+          return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover");
+        });
+        element.hidden = !rect || rect.width === 0 || Boolean(covered);
+        if (rect && rect.width) {
+          element.style.left = `${rect.left}px`;
+          element.style.top = `${rect.top}px`;
+          scale.current = rect.width / BODY.width;
+          element.style.transform = `scale(${scale.current})`;
+        }
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog.modal-root[open], .editor-context-menu")) return;
+      if (event.target instanceof Element && event.target.closest(".detail-inline")) return;
+      event.stopPropagation();
+      if (popover) setPopover(undefined);
+      else onClose();
+    };
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target || popoverRef.current?.contains(target)) return;
+      if (target.closest("dialog.modal-root, .editor-context-menu, .detail-editor")) {
+        if (popover && !target.closest("[data-detail-entry], [data-detail-add], .detail-edit-menu, dialog.modal-root, .editor-context-menu")) setPopover(undefined);
+        return;
+      }
+      if (popover) { setPopover(undefined); return; }
+      // A click on the dimmed page around the detail closes it, like the close button.
+      if (event.button === 0 && target.closest(".package-shell") && !target.closest('[data-ui-control="body"]')) onClose();
+    };
+    window.addEventListener("keydown", key, true);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [popover, onClose]);
+
+  const title = localized(lang, editLocale, quest.titleKey);
+  const description = localized(lang, editLocale, quest.descriptionKey);
+  const { headingMargin, headingWidth } = detailHeading(quest);
+  const at = (x: number, y: number, width: number, height: number) => ({ left: x, top: y, width, height });
+  const row = (group: Group, center: number) => {
+    const list = quest[group];
+    const shown = list.slice(0, DETAIL_LIMIT);
+    return <>
+      {shown.map((entry, i) => {
+        const { summary, hasError, handlers } = actions.entry(group, i);
+        return <button key={entry.id} type="button" className="detail-hotspot detail-entry" aria-label={summary}
+          data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
+          aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
+          style={at(iconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
+          {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
+        </button>;
+      })}
+      {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-detail-add={group}
+        aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
+        style={at(list.length ? iconX(center, list.length - 1, list.length) + 26 : center - 8, 67, 16, 16)}
+        onClick={event => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          actions.openAddMenu(group, rect.left, rect.bottom + 2);
+        }}><img src={publicUrl("skin/ui/detail_plus.png")} width={16} height={16} alt="" draggable={false} /></button>}
+    </>;
+  };
+
+  const popoverBody = (): ReactNode => {
+    if (!popover) return null;
+    if (popover.kind === "props") return <>
+      <QuestQuickProps quest={quest} onChange={onChange} />
+      <button type="button" className="ghost" onClick={() => {
+        setPopover(undefined);
+        onClose();
+        window.dispatchEvent(new Event("tzgq:inspect-quest"));
+      }}>{uiText("在属性面板中打开")}</button>
+    </>;
+    const exists = quest[popover.group].some(entry => entry.id === popover.id);
+    if (!exists) return null;
+    return popover.group === "conditions"
+      ? <Conditions onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} />
+      : <Rewards onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} />;
+  };
+  const content = popoverBody();
+
+  return <FieldIssues.Provider value={issues}>
+    {createPortal(<div ref={layer} className="detail-editor" data-detail-editor={quest.id}
+      style={{ width: BODY.width, height: BODY.height }}>
+      <button type="button" className="detail-edit-menu" aria-label={uiText("编辑")} aria-haspopup="dialog"
+        aria-expanded={popover?.kind === "props"} style={at(6, 4, 20, 14)}
+        onClick={event => {
+          const anchor = event.currentTarget.getBoundingClientRect();
+          setPopover(current => current?.kind === "props" ? undefined : { kind: "props", anchor });
+        }}>
+        <svg viewBox="0 0 10 8" width="12" height="10" aria-hidden="true">
+          <path d="M0 6l4-4 1 1-4 4H0zM5 1l1-1 1 1-1 1z" fill="currentColor" /><path d="M7 5h3L8.5 7z" fill="currentColor" />
+        </svg>
+      </button>
+      {editing === "title"
+        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("标题")} defaultValue={title}
+          style={at(headingMargin, 4, headingWidth, 13)}
+          onBlur={event => {
+            const value = event.currentTarget.value;
+            setEditing(undefined);
+            if (value !== title) void state.setQuestTitle(quest.id, editLocale, value);
+          }}
+          onKeyDown={event => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") { event.currentTarget.value = title; event.currentTarget.blur(); }
+          }} />
+        : <button type="button" className="detail-hotspot" aria-label={uiText("编辑标题")} title={uiText("编辑标题")}
+          style={at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />}
+      {editing === "description"
+        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("说明")} defaultValue={description}
+          style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
+          onBlur={event => {
+            const value = event.currentTarget.value;
+            setEditing(undefined);
+            if (value !== description) state.setLang(editLocale, quest.descriptionKey, value);
+          }}
+          onKeyDown={event => {
+            if (event.key === "Escape") { event.currentTarget.value = description; event.currentTarget.blur(); }
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
+          }} />
+        : <button type="button" className="detail-hotspot" aria-label={uiText("编辑说明")} title={uiText("编辑说明")}
+          style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
+          onClick={() => setEditing("description")}
+          onWheel={event => {
+            // Let the wheel still scroll the description underneath.
+            const scroller = [...document.querySelectorAll<HTMLElement>('.package-shell [data-ui-control="description_scroll"], .package-shell [data-ui-control="description_scroll"] *')]
+              .find(element => element.scrollHeight > element.clientHeight + 1);
+            scroller?.scrollBy({ top: event.deltaY });
+          }} />}
+      {row("conditions", 91)}
+      {row("rewards", 259)}
+    </div>, document.body)}
+    {popover && content && createPortal(<Popover anchor={popover.anchor} refObject={popoverRef}
+      label={uiText(popover.kind === "props" ? "任务属性" : popover.group === "conditions" ? "编辑条件" : "编辑奖励")}>
+      {content}
+    </Popover>, document.body)}
+    {actions.dialogs}
+  </FieldIssues.Provider>;
+}
+
+function Popover({ anchor, refObject, label, children }: {
+  anchor: DOMRect; refObject: React.RefObject<HTMLDivElement | null>; label: string; children: ReactNode;
+}) {
+  useLayoutEffect(() => {
+    const element = refObject.current;
+    if (!element) return;
+    // Below the anchor (above when there is no room), so the icon row and its "+" stay reachable.
+    const place = () => {
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
+      const x = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), innerWidth - width - 8);
+      const below = anchor.bottom + 6;
+      const y = below + height <= innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
+      element.style.left = `${Math.max(8, x)}px`;
+      element.style.top = `${y}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [anchor, refObject]);
+  return <div ref={refObject} className="detail-popover" role="dialog" aria-label={label}
+    style={{ width: `min(${POPOVER_WIDTH}px, calc(100vw - 16px))`, maxHeight: "calc(100vh - 16px)" }}>
+    {children}
+  </div>;
+}
