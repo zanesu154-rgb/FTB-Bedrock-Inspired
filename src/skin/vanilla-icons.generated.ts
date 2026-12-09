@@ -246,7 +246,7 @@ export const GENERATED_VANILLA_NAMES: Record<string, { key: string; en_US: strin
   "item/minecraft:bamboo_trapdoor": {"key":"tile.bamboo_trapdoor.name","en_US":"Bamboo Trapdoor","zh_CN":"竹制活板门"},
   "item/minecraft:bamboo_wall_hanging_sign": {"key":"item.bamboo_hanging_sign.name","en_US":"Bamboo Hanging Sign","zh_CN":"竹制悬挂告示牌"},
   "item/minecraft:bamboo_wall_sign": {"key":"tile.bamboo_wall_sign.name","en_US":"Bamboo Wall Sign","zh_CN":"竹制壁挂告示牌"},
-  "item/minecraft:banner": {"key":"item.banner.white.name","en_US":"White Banner","zh_CN":"白色旗帜"},
+  "item/minecraft:banner": {"key":"item.banner.white.name","en_US":"Banner","zh_CN":"旗帜"},
   "item/minecraft:banner_black": {"key":"item.banner.black.name","en_US":"Black Banner","zh_CN":"黑色旗帜"},
   "item/minecraft:banner_blue": {"key":"item.banner.blue.name","en_US":"Blue Banner","zh_CN":"蓝色旗帜"},
   "item/minecraft:banner_border_black": {"key":"item.banner.border.black","en_US":"Black Bordure","zh_CN":"黑色方框边"},
