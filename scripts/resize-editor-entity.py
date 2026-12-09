@@ -1,4 +1,4 @@
-"""Convert a Release entity WebP to a 64×64 PNG."""
+"""Convert a Release entity render (WebP or full-size PNG) to a 64×64 PNG."""
 import sys
 from PIL import Image
 

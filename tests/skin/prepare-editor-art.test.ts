@@ -39,3 +39,29 @@ it("recognizes extensionless PNGs, reports skipped files, and indexes entity ali
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("reads full-size entity PNGs from entities/png/ and scales them to 64×64", async () => {
+  const root = await mkdtemp(join(tmpdir(), "btb-art-"));
+  const png = encodePNG(new Uint8Array(64 ** 2 * 4), 64, 64);
+  const large = encodePNG(new Uint8Array(200 * 120 * 4).fill(255), 200, 120);
+  try {
+    const archives = await Promise.all([
+      ["blocks", { "blocks/stone": png }],
+      ["items", { "items/apple": png }],
+      ["entities", { "entities/png/frostbite.png": large, "entities/Frostbite.webp": "duplicate", "blocks/png/stone.png": png }],
+    ].map(async ([folder, files]) => {
+      const zip = new JSZip();
+      for (const [name, data] of Object.entries(files)) zip.file(name, data);
+      const path = join(root, folder + ".zip");
+      await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
+      return path;
+    }));
+    const output = join(root, "out");
+    await prepareEditorArt(output, archives, () => {}, join(root, "unavailable-resource-pack"));
+    const image = await readFile(join(output, "entities", "frostbite.png"));
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([64, 64]);
+    expect(JSON.parse(await readFile(join(output, "index.json"), "utf8")).entities).toEqual(["frostbite"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

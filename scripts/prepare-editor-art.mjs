@@ -24,8 +24,13 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
     const skipped = [];
     const images = Object.values(zip.files).flatMap(entry => {
       if (entry.dir) return [];
-      const match = /^([^/]+)\/([^/]+)$/.exec(entry.name);
-      const filename = match?.[2] ?? "";
+      // entities.zip also carries full-size PNG renders in entities/png/ (preferred over the WebP copies).
+      const match = /^([^/]+)\/(?:(png)\/)?([^/]+)$/.exec(entry.name);
+      if (match?.[2] && !isEntity) {
+        skipped.push({ file: entry.name, reason: "unsupported name or format" });
+        return [];
+      }
+      const filename = match?.[3] ?? "";
       const format = /\.([a-z]+)$/i.exec(filename)?.[1].toLowerCase() ?? "";
       const accepted = isEntity ? ["png", "webp"].includes(format) : !format || format === "png";
       const rawId = format ? filename.slice(0, -format.length - 1) : filename;
@@ -44,11 +49,12 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
         continue;
       }
       let image = await entry.async("nodebuffer");
-      if (format === "webp") {
+      const sized = format === "png" && image.length >= 24 && image.readUInt32BE(16) === 64 && image.readUInt32BE(20) === 64;
+      if (isEntity && !sized) {
         const converter = fileURLToPath(new URL("./resize-editor-entity.py", import.meta.url));
         const scratch = await mkdtemp(join(tmpdir(), "tzgq-entity-"));
         try {
-          const source = join(scratch, "entity.webp");
+          const source = join(scratch, "entity." + format);
           const target = join(scratch, "entity.png");
           await writeFile(source, image);
           const result = spawnSync("python3", [converter, source, target], { timeout: 15000, stdio: "inherit" });
