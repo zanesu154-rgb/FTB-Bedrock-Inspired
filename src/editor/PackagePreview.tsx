@@ -1,6 +1,6 @@
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { questVisibility } from "./visibility";
-import { useAnimatedEntityIcon } from "./entityArtMotion";
+import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
 import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel } from "../export/sidebarText";
@@ -848,7 +848,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
-    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined} /> :
+    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
+      flip={flipBook(control)} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label} style={{
       whiteSpace: wraps ? "pre-wrap" : "nowrap",
@@ -873,11 +874,24 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   </div>;
 }
 
-function PreviewTexture({ textureKey, texture, ...props }: ComponentProps<typeof UiTexture> & { textureKey?: string }) {
+/** A strip image driven by a flip_book uv animation ("@chest.tzgq_flip_<frames>_<size>"). */
+function flipBook(control: UiControl): { count: number; size: number } | undefined {
+  const match = typeof control.uv === "string" ? /^@chest\.tzgq_flip_(\d+)_(\d+)$/.exec(control.uv) : null;
+  return match ? { count: Number(match[1]), size: Number(match[2]) } : undefined;
+}
+
+const FRAME_INDICES = Array.from({ length: 64 }, (_, index) => String(index));
+
+function PreviewTexture({ textureKey, texture, flip, ...props }: ComponentProps<typeof UiTexture> & { textureKey?: string; flip?: { count: number; size: number } }) {
+  const animate = useEditor(state => state.animateIconSequences);
   const entity = textureKey?.match(/^(?:textures\/tzgq\/(?:icons|strips)\/(?:entity_)?|editor:icon\/minecraft:)((?:zombie_)?villager_v2)$/)?.[1];
   const url = useAnimatedEntityIcon(texture.url, entity ? `minecraft:${entity}` : undefined,
     Boolean(textureKey?.startsWith("textures/tzgq/icons/") || textureKey?.startsWith("textures/tzgq/strips/")));
-  return <UiTexture texture={url && url !== texture.url ? { ...texture, url } : texture} {...props} />;
+  // Villager strips are swapped for editor art above; other strips show one frame at a time.
+  const frames = flip && !entity ? FRAME_INDICES.slice(0, flip.count) : [];
+  const frame = Number(useAnimatedIconSequence(frames, animate) ?? 0);
+  const crop = flip && !entity ? { x: frame * flip.size, y: 0, width: flip.size, height: flip.size } : props.crop;
+  return <UiTexture texture={url && url !== texture.url ? { ...texture, url } : texture} {...props} crop={crop} />;
 }
 
 function readJson<T>(files: Map<string, Uint8Array>, path: string): T | undefined {
