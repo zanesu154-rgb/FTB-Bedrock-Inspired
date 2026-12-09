@@ -16,8 +16,9 @@ try {
     await titleField.press("Tab");
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
     const chapter = page.locator(".package-chapter").filter({ has: page.getByRole("button", { name: "第肆章：踏破凌霄" }) });
-    const lines = chapter.locator('[data-ui-control="caption"], [data-ui-control="caption_second"]');
-    assert.equal((await lines.allTextContents()).join(""), "第肆章：踏破凌霄");
+    // One line per chapter (chapter-sidebar.md): a name that does not fit ends in "…".
+    const lines = chapter.locator('[data-ui-control="caption"], [data-ui-control="caption_current"]');
+    assert.match((await lines.allTextContents()).join(""), /^第肆章.*…$/);
     assert.ok(await lines.evaluateAll(nodes => nodes.every(node => {
       const parent = node.closest(".package-chapter").getBoundingClientRect();
       const rect = node.getBoundingClientRect();

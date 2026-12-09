@@ -34,7 +34,7 @@ import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_M
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
-import { questDepMode, questShape, type Quest } from "./schema/quest";
+import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
@@ -636,7 +636,8 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         ...(kind === "chapter" ? [{ label: uiText("设置图标"), run: () => {
           activate();
           setIconPicker({ value: chapter.icon, choose: selected => state.setChapterIcon(id, selected) });
-        } }] : []),
+        } }, chapter.group ? { label: uiText("移出分组"), run: () => { activate(); state.setChapterGroup(id, undefined); } }
+          : { label: uiText("新建分组并移入"), run: () => { activate(); newGroup(id); } }] : []),
         { label: uiText("删除"), disabled: siblings.length < 2, run: () => {
           const message = uiText("删除此条目及其中的任务？") + (state.progressModeLocked || state.frozenQuestIds.length
             ? "\n\n" + uiText("已发布的存档中这些任务的进度将失效。") : "");
@@ -670,6 +671,12 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         const source = dragged.current;
         if (!source || source.kind !== kind || source.parent !== parent) return;
         activate();
+        if (kind === "chapter") {
+          // Dropping beside a chapter of another group moves the chapter into that group.
+          const chapters = state.config.campaigns.find(entry => entry.id === parent)?.chapters ?? [];
+          const target = chapters.find(entry => entry.id === id)?.group;
+          if (chapters.find(entry => entry.id === source.id)?.group !== target) state.setChapterGroup(source.id, target);
+        }
         state.reorder(kind, source.id, id, dropPosition(event.currentTarget, event.clientY));
         dragged.current = null;
         setInsertion(undefined);
@@ -677,6 +684,59 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
     >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
+  };
+  const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
+  const newGroup = (chapterId?: string) => {
+    const id = state.addChapterGroup(uiText("新分组"), chapterId);
+    if (!id) return;
+    setName(uiText("新分组"));
+    setRenaming(`group/${state.campaignId}/${id}`);
+  };
+  /** Sidebar group header in the tree: folds only here; its menu edits the group (chapter-sidebar.md §4). */
+  const groupEntry = (campaign: Campaign, group: ChapterGroup) => {
+    const key = `group/${campaign.id}/${group.id}`;
+    const caption = localized(state.lang, state.locale, group.titleKey);
+    if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={event => setName(event.target.value)}
+      onBlur={() => { if (name.trim()) state.setLang(state.editLocale, group.titleKey, name.trim()); setRenaming(null); }}
+      onKeyDown={event => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") setRenaming(null);
+      }} />;
+    const groups = campaign.chapterGroups ?? [];
+    const index = groups.findIndex(entry => entry.id === group.id);
+    const enter = () => { if (state.campaignId !== campaign.id) { const first = [...campaign.chapters].sort((a, b) => a.order - b.order)[0]; state.openPage(campaign.id, first.id, first.pages[0].id); } };
+    const menu = (x: number, y: number) => openContextMenu(x, y, [
+      { label: uiText("重命名"), run: () => { enter(); setName(localized(state.lang, state.editLocale, group.titleKey)); setRenaming(key); } },
+      { label: uiText(group.collapsed ? "默认展开" : "默认折叠"), run: () => { enter(); state.updateChapterGroup(group.id, { collapsed: !group.collapsed }); } },
+      { label: uiText("上移"), disabled: index === 0, run: () => { enter(); state.moveChapterGroup(group.id, -1); } },
+      { label: uiText("下移"), disabled: index === groups.length - 1, run: () => { enter(); state.moveChapterGroup(group.id, 1); } },
+      { label: uiText("删除分组"), run: () => { enter(); state.deleteChapterGroup(group.id); } },
+    ]);
+    const folded = foldedGroups[key] === true;
+    return <button className="tree-entry tree-group" aria-expanded={!folded} aria-label={caption} title={caption}
+      data-insertion={insertion?.key === key ? "inside" : undefined}
+      onClick={() => { if (!press.suppressClick()) setFoldedGroups(current => ({ ...current, [key]: !folded })); }}
+      onContextMenu={event => { event.preventDefault(); menu(event.clientX, event.clientY); }}
+      onPointerDown={event => press.begin(event, menu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
+      onDragOver={event => {
+        if (dragged.current?.kind !== "chapter" || dragged.current.parent !== campaign.id) return;
+        event.preventDefault();
+        if (insertion?.key !== key) setInsertion({ key, position: "after" });
+      }}
+      onDragLeave={() => setInsertion(current => current?.key === key ? undefined : current)}
+      onDrop={event => {
+        event.preventDefault();
+        const source = dragged.current;
+        if (source?.kind !== "chapter" || source.parent !== campaign.id) return;
+        enter();
+        state.setChapterGroup(source.id, group.id);
+        dragged.current = null;
+        setInsertion(undefined);
+      }}>
+      <span className="tree-group-caret" aria-hidden="true">{folded ? "▸" : "▾"}</span>
+      <span>{caption}</span>
+      {group.collapsed && <small title={uiText("游戏内默认折叠")}>{uiText("折叠")}</small>}
+    </button>;
   };
   const go = (campaign: string, chapter: string, page: string, kind: "campaign" | "chapter" | "page") => {
     state.openPage(campaign, chapter, page);
@@ -698,6 +758,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
     <div className="tree-tools">
       <button className="ghost" onClick={() => { state.addChapter(); state.select({ kind: "chapter" }); }}>+ {uiText("新章节")}</button>
       <button className="ghost" onClick={() => { state.addPage(); state.select({ kind: "page" }); }}>+ {uiText("新页面")}</button>
+      <button className="ghost" onClick={() => newGroup(state.chapterId)} title={uiText("新建分组，并把当前章节放进去")}>+ {uiText("新分组")}</button>
       {state.display === "graph" && <RowGenerator />}
     </div>
     {state.config.campaigns.map((campaign) => {
@@ -709,7 +770,16 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
           state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, [],
           localized(state.lang, state.editLocale, campaign.titleKey))}
         <div className="tree-children">
-          {chapters.map((chapter) => <div key={chapter.id}>
+          {sidebarTree(chapters, campaign.chapterGroups).map(part => part.group
+            ? <div key={`group/${part.group.id}`} className="tree-group-block">
+              {groupEntry(campaign, part.group)}
+              {!foldedGroups[`group/${campaign.id}/${part.group.id}`] && <div className="tree-children">{part.chapters.map(chapterNode)}</div>}
+            </div>
+            : part.chapters.map(chapterNode))}
+        </div>
+      </div>;
+      function chapterNode(chapter: Chapter) {
+        return <div key={chapter.id}>
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
@@ -723,9 +793,8 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
-          </div>)}
-        </div>
-      </div>;
+          </div>;
+      }
     })}
     <section className="current-tasks">
       <h3>{uiText("当前页任务")}</h3>
@@ -740,6 +809,15 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
         <p>{uiText("添加任务后会出现在这里")}</p>}
     </section>
   </aside>;
+}
+
+/** Chapters in sidebar order: ungrouped first, then each group with its chapters (chapter-sidebar.md §2). */
+function sidebarTree(chapters: Chapter[], groups: readonly ChapterGroup[] = []): { group?: ChapterGroup; chapters: Chapter[] }[] {
+  const known = new Set(groups.map(group => group.id));
+  return [
+    { chapters: chapters.filter(chapter => !chapter.group || !known.has(chapter.group)) },
+    ...groups.map(group => ({ group, chapters: chapters.filter(chapter => chapter.group === group.id) })),
+  ];
 }
 
 function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolean }) {
@@ -844,6 +922,22 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <label className="field">{uiText("章节图标")}
       <input aria-label={uiText("章节图标")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
       <Caption text="显示在游戏的章节列表。" />
+    </label>
+    <label className="field">{uiText("分组")}
+      <select aria-label={uiText("分组")} value={chapter.group ?? ""} onChange={event => {
+        const value = event.target.value;
+        if (value === "+") {
+          const title = window.prompt(uiText("分组名称"), uiText("新分组"));
+          if (title?.trim()) state.addChapterGroup(title.trim(), chapter.id);
+          return;
+        }
+        state.setChapterGroup(chapter.id, value || undefined);
+      }}>
+        <option value="">{uiText("未分组")}</option>
+        {(campaign.chapterGroups ?? []).map(group => <option key={group.id} value={group.id}>{text(group.titleKey)}</option>)}
+        <option value="+">{uiText("新建分组…")}</option>
+      </select>
+      <Caption text="游戏侧栏里可折叠的章节组；未分组的章节排在最上面。" />
     </label>
     <FieldIssues.Provider value={issues.filter(issue => issue.loc?.campaignId === campaign.id && issue.loc.chapterId === chapter.id && !issue.loc.questId)}>
       <ChapterRequirements key={chapter.id} campaign={campaign} chapter={chapter} />

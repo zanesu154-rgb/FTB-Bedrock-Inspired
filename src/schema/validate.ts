@@ -7,6 +7,7 @@ import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
+import { sidebarLabel } from "../export/sidebarText";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
@@ -110,6 +111,33 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
     const tied = dupes(ordered.map(chapter => String(chapter.order))).length > 0;
 
+    // Chapter sidebar groups (docs/spec/chapter-sidebar.md §3).
+    const groups = campaign.chapterGroups ?? [];
+    const groupIds = new Set(groups.map(group => group.id));
+    for (const id of dupes(groups.map(group => group.id))) {
+      push({ severity: "error", code: "campaign.group.duplicate", message: `章节分组 ID 重复：${id}`, loc });
+    }
+    for (const group of groups) {
+      if (!campaign.chapters.some(chapter => chapter.group === group.id)) {
+        push({ severity: "warning", code: "campaign.group.empty", message: `章节分组「${ctx.lang?.zh_CN?.[group.titleKey] || group.id}」没有章节，游戏内不显示`, loc });
+      }
+    }
+    if (campaign.chapters.length + groups.length > 99) {
+      push({ severity: "error", code: "campaign.sidebar.too_many", message: "章节和分组合计不能超过 99 个", loc });
+    }
+    for (const chapter of campaign.chapters) {
+      if (chapter.group && !groupIds.has(chapter.group)) {
+        push({ severity: "error", code: "chapter.group.unknown", message: `章节所属分组不存在：${chapter.group}`, loc: { ...loc, chapterId: chapter.id, field: "group" } });
+      }
+      for (const [locale, strings] of Object.entries(ctx.lang ?? {})) {
+        const name = strings[chapter.titleKey];
+        if (name && sidebarLabel(name, chapter.group ? "member" : "chapter")[0] !== name.trim()) {
+          push({ severity: "warning", code: "chapter.title.too_long", message: `章节名在游戏侧栏里放不下，会显示为「${sidebarLabel(name, chapter.group ? "member" : "chapter")[0]}」（${locale}）`,
+            loc: { ...loc, chapterId: chapter.id, field: "titleKey" } });
+          break;
+        }
+      }
+    }
     for (const chapter of campaign.chapters) {
       const target = { ...loc, chapterId: chapter.id, field: "requires" };
       const requires = chapter.requires;
@@ -585,6 +613,7 @@ function referencedKeys(config: QuestConfig): string[] {
   for (const campaign of config.campaigns) {
     keys.push(campaign.titleKey);
     for (const chapter of campaign.chapters) keys.push(chapter.titleKey);
+    for (const group of campaign.chapterGroups ?? []) keys.push(group.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
       for (const condition of quest.conditions) if (condition.textKey && !isConditionTextKey(condition.textKey)) keys.push(condition.textKey);

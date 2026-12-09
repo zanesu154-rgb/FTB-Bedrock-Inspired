@@ -9,8 +9,8 @@ it("allows content below the phone viewport and reports only a conflicting width
   Object.assign(page, { width: 360, height: 400 });
   Object.assign(quests[0], { x: 300, y: 360 });
   const context = { ...withLang(config), bookTarget: { kind: "phone" } as const };
-  expect(validate(config, context)).toEqual([]);
+  expect(validate(config, context).filter(issue => issue.code !== "chapter.title.too_long")).toEqual([]);
   Object.assign(page, { width: 380 });
   quests[0].x = 363;
-  expect(validate(config, context)).toMatchObject([{ code: "layout.phoneWidth", severity: "error" }]);
+  expect(validate(config, context).filter(issue => issue.code !== "chapter.title.too_long")).toMatchObject([{ code: "layout.phoneWidth", severity: "error" }]);
 });

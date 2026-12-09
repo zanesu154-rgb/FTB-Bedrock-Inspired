@@ -297,7 +297,16 @@ const chapterV2 = chapter.extend({
   completionToast: z.enum(["on", "off"]).optional(),
   /** undefined follows the book, null clears this chapter, an object overrides the book. */
   background: backgroundConfig.nullable().optional(),
+  /** Sidebar group (campaign.chapterGroups[].id); omitted means ungrouped, listed before the groups. */
+  group: configId.optional(),
 });
+const chapterGroup = z.object({
+  id: configId,
+  titleKey: langKey,
+  /** Folded the first time a player sees it. */
+  collapsed: z.boolean().optional(),
+}).strict();
+export type ChapterGroup = z.infer<typeof chapterGroup>;
 const questV2 = quest.extend({
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),
@@ -315,7 +324,8 @@ const questV2 = quest.extend({
   });
 export const questConfigSchema = questConfigV1Schema.extend({
   schemaVersion: z.literal(2),
-  campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2) })).min(1),
+  campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2),
+    chapterGroups: z.array(chapterGroup).optional() })).min(1),
   background: backgroundConfig.optional(),
 });
 

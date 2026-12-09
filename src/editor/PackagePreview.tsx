@@ -3,7 +3,7 @@ import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
 import { canvasContentBounds, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
-import { sidebarLabel } from "../export/sidebarText";
+import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
@@ -11,7 +11,7 @@ import { depsListName, listName, modalButtons, modalTag, nextListName } from "..
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveBackground, toPageBackground } from "../export/background";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi, sidebarRowTag } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
@@ -243,6 +243,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [choicePreview, setChoicePreview] = useState<number | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
@@ -318,10 +320,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   // Before the first pack exists (or for a page it does not have yet) draw the shell live.
   const liveShell = !artifactPage;
   const editPage = liveShell && campaign && chapter && authored ? {
-    ...pagePlacement(campaign.chapters, chapter, authored, []),
+    ...pagePlacement(campaign.chapters, chapter, authored, [], campaign.chapterGroups),
     layoutId: "editor", token: "", pageId: authored.id, width: authored.width, height: authored.height,
     campaignId: campaign.id, campaignTitleKey: campaign.titleKey, chapterId: chapter.id, chapterTitleKey: chapter.titleKey,
     chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
+    groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map(group => [group.id, group.titleKey])),
     details: undefined, detailStart: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
@@ -362,8 +365,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
       artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
-      const match = liveShell && /^(.*)\.sidebar_(chapter|campaign)_([01])$/.exec(key);
-      return match ? sidebarLabel(localized(match[1]), match[2] === "chapter" ? "chapter" : "campaign")[Number(match[3])] : localized(key);
+      const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
+      return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);
     };
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const status = (quest: Quest) => {
@@ -391,8 +394,34 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const questPage = campaign.chapters.find(entry => entry.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
       return questVisibility(quest, visibilitySnapshot, questPage);
     };
+    // Sidebar rows, as chestSlots.js assigns them: hidden chapters and folded groups take no row.
+    const shownChapter = (id?: string) => {
+      const entry = campaign.chapters.find(chapter => chapter.id === id);
+      return Boolean(entry && (chapterOpen(campaign, entry) || !entry.hiddenUntilUnlocked));
+    };
+    const groupFolded = (action: { id?: string; collapsed?: boolean }) => folded[`${campaign.id}/${action.id}`] ?? action.collapsed === true;
+    const sidebarRow = new Map<number, string>();
+    let nextRow = 0;
+    for (let index = 0; index < page.actions.length; index++) {
+      const action = page.actions[index];
+      if (action.kind === "group") {
+        const members: number[] = [];
+        for (let next = index + 1; page.actions[next]?.kind === "chapter" && page.actions[next].group === action.id; next++) members.push(next);
+        const visible = members.filter(member => shownChapter(page.actions[member].id));
+        if (visible.length) {
+          sidebarRow.set(index, sidebarRowTag(nextRow++));
+          if (!groupFolded(action)) for (const member of visible) sidebarRow.set(member, sidebarRowTag(nextRow++));
+        }
+        index += members.length;
+      } else if (action.kind === "chapter" && shownChapter(action.id)) sidebarRow.set(index, sidebarRowTag(nextRow++));
+    }
     const slots: Slot[] = page.actions.map((action, index) => {
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
+      if (action.kind === "group") {
+        const row = sidebarRow.get(index);
+        return { index, label: text(campaign.chapterGroups?.find(group => group.id === action.id)?.titleKey ?? ""),
+          data: row ? row + (groupFolded(action) ? "|group_closed|" : "|group_open|") : "|group_hidden|" };
+      }
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
         const vis = questVis(quest);
@@ -410,9 +439,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           !quest.optional && questVis(quest) === "visible" && status(quest) === "claimable");
         const required = campaign.quests.filter(quest => quest.chapterId === chapter.id && !quest.optional);
         const progress = required.length ? `${required.filter(quest => completed(campaign, quest.id)).length}/${required.length}` : "|chapter_empty|";
+        const row = sidebarRow.get(index);
+        const current = chapter.id === state.chapterId ? "|cur|" : "";
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
-          data: chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") + progress :
-            chapter.hiddenUntilUnlocked ? "|chapter_hidden|" : "|chapter_locked|" };
+          data: !row ? (shownChapter(chapter.id) ? "|chapter_collapsed|" : "|chapter_hidden|")
+            : row + current + (chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") + progress : "|chapter_locked|") };
 
       }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
@@ -595,7 +626,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       }
       const action = page.actions[slot.index];
       if (!action || chapterLocked) return;
-      if (action.kind === "chapter") {
+      if (action.kind === "group" && action.id) {
+        const key = `${campaign.id}/${action.id}`;
+        setFolded(current => ({ ...current, [key]: !(current[key] ?? action.collapsed === true) }));
+      } else if (action.kind === "chapter") {
         const target = campaign.chapters.find(({ id }) => id === action.id);
         if (target && chapterOpen(campaign, target)) state.openPage(campaign.id, target.id, target.pages[0].id);
       } else if (action.kind === "quest" && action.id) {
@@ -828,7 +862,7 @@ const cssNames: Record<string, string> = {
 };
 
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
-  const actionIndex = /^action_(\d+)$/.exec(name)?.[1];
+  const actionIndex = /^(?:action_(\d+)|entry_(\d+)_\d+)$/.exec(name)?.slice(1).find(Boolean);
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
   const rect = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
@@ -860,10 +894,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   if (visible) {
     const expression = visible.source_property_name ?? "";
     const data = control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "";
-    const token = /#hover_text - '([^']+)'/.exec(expression)?.[1];
-    const exact = / = '([^']+)'\)$/.exec(expression)?.[1];
-    if (expression.startsWith("(not (not") ? token && data.includes(token) :
-        expression.startsWith("(not") ? token && !data.includes(token) : exact && exact !== data) return null;
+    if (!previewVisible(expression, data)) return null;
   }
   const action = slot && scene.page.actions[slot.index];
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
@@ -992,6 +1023,47 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
 function flipBook(control: UiControl): { count: number; size: number } | undefined {
   const match = typeof control.uv === "string" ? /^@chest\.tzgq_flip_(\d+)_(\d+)$/.exec(control.uv) : null;
   return match ? { count: Number(match[1]), size: Number(match[2]) } : undefined;
+}
+
+/**
+ * Evaluates the #visible expressions the exporter writes (tag tests joined by not / and) against slot data.
+ * Anything else (toggle states, view properties) is unknown and counts as visible.
+ */
+function previewVisible(expression: string, data: string): boolean {
+  return evaluateVisible(expression, data) !== false;
+}
+
+function evaluateVisible(expression: string, data: string): boolean | undefined {
+  let value = expression.trim();
+  while (value.startsWith("(") && value.endsWith(")")) {
+    let depth = 0;
+    let wraps = true;
+    for (let i = 0; i < value.length - 1; i++) {
+      if (value[i] === "(") depth++;
+      if (value[i] === ")") depth--;
+      if (depth === 0) { wraps = false; break; }
+    }
+    if (!wraps) break;
+    value = value.slice(1, -1).trim();
+  }
+  if (value.startsWith("not ")) {
+    const inner = evaluateVisible(value.slice(4), data);
+    return inner === undefined ? undefined : !inner;
+  }
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === "(") depth++;
+    else if (value[i] === ")") depth--;
+    else if (depth === 0 && value.startsWith(" and ", i)) {
+      const left = evaluateVisible(value.slice(0, i), data);
+      const right = evaluateVisible(value.slice(i + 5), data);
+      return left === false || right === false ? false : left === undefined || right === undefined ? undefined : true;
+    }
+  }
+  const tag = /^\(#hover_text - '([^']+)'\) = #hover_text$/.exec(value)?.[1];
+  if (tag !== undefined) return !data.includes(tag);
+  const exact = / = '([^']+)'$/.exec(value)?.[1];
+  return exact === undefined ? undefined : exact === data;
 }
 
 const FRAME_INDICES = Array.from({ length: 64 }, (_, index) => String(index));

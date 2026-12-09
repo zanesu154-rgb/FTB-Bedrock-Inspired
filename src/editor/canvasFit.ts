@@ -40,6 +40,7 @@ export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
 
 export function projectBook(campaigns: readonly {
   chapters: readonly { pages: readonly { width: number; height: number }[] }[];
+  chapterGroups?: readonly unknown[];
 }[], target: BookTarget = DESKTOP_TARGET) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
@@ -53,15 +54,16 @@ export function projectBook(campaigns: readonly {
   return {
     ...size,
     target,
-    chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length)),
+    // Sidebar rows: chapters plus group headers.
+    chapterCount: Math.max(0, ...campaigns.map(campaign => campaign.chapters.length + (campaign.chapterGroups?.length ?? 0))),
   };
 }
 
-/** The book grows for at most this many chapter rows; longer chapter lists scroll. */
-export const SIDEBAR_MAX_ROWS = 10;
+/** The book grows for at most this many sidebar rows (12 units each); longer lists scroll. */
+export const SIDEBAR_MAX_ROWS = 20;
 
 export function bookSize(page: { width: number; height: number }, chapterCount = 0) {
-  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 54 + Math.min(chapterCount, SIDEBAR_MAX_ROWS) * 23) };
+  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 52 + Math.min(chapterCount, SIDEBAR_MAX_ROWS) * 12) };
 }
 
 export function bookFitSize(page: { width: number; height: number }, chapterCount = 0) {

@@ -125,7 +125,10 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
       if (stack.includes(template)) throw Error(`循环模板引用 ${template}`);
       if (!Object.hasOwn(document, template)) throw Error(`缺少模板 ${template}`);
       const args = Object.fromEntries(Object.entries(child as object).map(([arg, item]) => [arg, expand(item, variables, stack)]));
-      output[name] = expand(document[template], { ...variables, ...args }, [...stack, template]);
+      // `$name` arguments are template variables; other keys override the template's own properties.
+      const vars = Object.fromEntries(Object.entries(args).filter(([arg]) => arg.startsWith("$")));
+      const overrides = Object.fromEntries(Object.entries(args).filter(([arg]) => !arg.startsWith("$")));
+      output[name] = { ...expand(document[template], { ...variables, ...vars }, [...stack, template]) as object, ...overrides };
     }
     return output;
   }

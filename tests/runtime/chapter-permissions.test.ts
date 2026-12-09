@@ -64,7 +64,8 @@ it("exports chapter lock, progress and hide bindings without changing chapter sl
   const { files } = await buildPackFiles({ ...input, identity });
   const text = (path: string) => new TextDecoder().decode(files.get(path));
   const ui = text("Quests_RP/ui/chest_screen.json");
-  expect(ui).toContain("|chapter_hidden|");
+  // Hidden chapters take no sidebar row; every shown entry is placed by its row tag.
+  expect(ui).toContain("|y:00|");
   expect(ui).toContain("|chapter_locked|");
   expect(ui).toContain("chapter_progress");
   expect(ui).not.toContain(" or ");

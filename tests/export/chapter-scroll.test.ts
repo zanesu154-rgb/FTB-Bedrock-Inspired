@@ -51,7 +51,7 @@ describe("scrolling chapter list", () => {
       expect(find(short.ui, "chapter_port")).toHaveLength(0);
       expect(Object.keys(short.raw).some(key => key.startsWith("sidebar_scroll_content_"))).toBe(false);
 
-      const long = await chestUi(skin, 14);
+      const long = await chestUi(skin, 30);
       const ports = find(long.ui, "chapter_port");
       expect(ports.length).toBeGreaterThan(0);
       const contents = Object.keys(long.raw).filter(key => key.startsWith("sidebar_scroll_content_"));
@@ -59,9 +59,11 @@ describe("scrolling chapter list", () => {
       const port = ports[0];
       expect(port.clips_children).toBe(true);
       const rows = find(port, "chapter_rows")[0];
-      const actions = (rows.controls ?? []).flatMap(group => Object.keys(group)).filter(key => key.startsWith("action_"));
-      expect(actions).toHaveLength(long.total);
-      expect(rows.size).toEqual(["100%", long.total * 23]);
+      // Each chapter has a copy at every row it can land on (entry_<chapter>_<row>).
+      const entries = new Set((rows.controls ?? []).flatMap(group => Object.keys(group))
+        .flatMap(key => /^entry_(\d+)_\d+/.exec(key)?.[1] ?? []));
+      expect(entries.size).toBe(long.total);
+      expect(rows.size).toEqual(["100%", long.total * 12]);
       // Hidden chapters bind #visible through the collection, so the rows need a collection parent.
       expect(rows).toMatchObject({ type: "collection_panel", collection_name: "container_items" });
       expect(long.raw.graph_scroll_thumb).toBeDefined();
