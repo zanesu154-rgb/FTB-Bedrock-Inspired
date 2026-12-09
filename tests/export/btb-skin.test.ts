@@ -39,10 +39,11 @@ it("exports the full-screen BTB skin with a client-side drawer and nine-slice de
     source_control_name: "btb_drawer_toggle", source_property_name: "#toggle_state", target_property_name: "#visible",
   }));
   expect(packed).not.toHaveProperty("btb_drawer_slide");
-  const drawerPages = drawerControl("btb_drawer").controls!.filter(group => Object.keys(group)[0].startsWith("drawer_page_"));
-  expect(drawerPages).toHaveLength(built.pages.length);
-  expect(drawerPages.find(group => group[`drawer_page_${trail.layoutId}`])?.[`drawer_page_${trail.layoutId}`].bindings)
-    .toContainEqual(expect.objectContaining({ target_property_name: "#visible", source_property_name: expect.stringContaining(`'page:${trail.layoutId}'`) }));
+  // One sidebar per campaign (chapter-sidebar.md), shown by the campaign tag in slot 0.
+  const drawerPages = drawerControl("btb_drawer").controls!.filter(group => Object.keys(group)[0].startsWith("drawer_campaign_"));
+  expect(drawerPages).toHaveLength(new Set(built.pages.map(page => page.campaignId)).size);
+  expect(drawerPages.find(group => group[`drawer_campaign_${trail.campaignId}`])?.[`drawer_campaign_${trail.campaignId}`].bindings)
+    .toContainEqual(expect.objectContaining({ target_property_name: "#visible", source_property_name: expect.stringContaining(`'|camp:${trail.campaignId}|'`) }));
   for (const group of root.controls!.filter(entry => Object.keys(entry)[0].startsWith("tzgq_page_"))) {
     expect(Object.values(group)[0].controls?.some(entry => Object.keys(entry)[0].startsWith("btb_drawer"))).toBe(false);
   }
@@ -133,9 +134,7 @@ it("resolves every sidebar caption in both languages of the Trail backup export"
   const chapter = "tzgq.campaign.trail.start";
   const campaign = "tzgq.campaign.trail.title";
   expect(zh[sidebarKey(chapter, "chapter", 0)]).toBe("主世界的准备");
-  // Line 1 is the same name for the current chapter's narrower row.
-  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("主世界的准备");
-  expect(en[sidebarKey(chapter, "chapter", 1)].trim()).not.toBe("");
+  expect(zh[sidebarKey(chapter, "chapter", 1)]).toBe("\u00a0");
   expect(zh[sidebarKey(campaign, "campaign", 0)]).toBe("远征");
   expect(en[sidebarKey(campaign, "campaign", 0)]).toBe("The Expedition");
   expect(zh[sidebarKey(campaign, "campaign", 1)]).toBe("\u00a0");

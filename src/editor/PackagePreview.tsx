@@ -11,7 +11,7 @@ import { depsListName, listName, modalButtons, modalTag, nextListName } from "..
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveBackground, toPageBackground } from "../export/background";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi, sidebarRowTag } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
@@ -443,7 +443,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         const current = chapter.id === state.chapterId ? "|cur|" : "";
         return { index, label: text(chapter.titleKey), icon: chapter.icon,
           data: !row ? (shownChapter(chapter.id) ? "|chapter_collapsed|" : "|chapter_hidden|")
-            : row + current + (chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") + progress : "|chapter_locked|") };
+            : row + current + (chapterOpen(campaign, chapter) ? (claimable ? "|chapter_claimable|" : "") +
+              (required.length && required.every(quest => completed(campaign, quest.id)) ? "|chapter_done|" : "") + progress : "|chapter_locked|") };
 
       }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
@@ -465,7 +466,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
-    const rootData = (chapterLocked ? "" : "page:" + page.layoutId) + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
+    const rootData = (chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };

@@ -111,11 +111,11 @@ describe("scroll-through blocker (D2 empty scroll_view on all shields)", () => {
     expectEmptyScrollBlocker(modalShieldChildren.shield_scroll, 0);
     expect((modalChildren.modal_shield.layer ?? 0) + modalShieldChildren.shield_scroll.layer).toBeLessThan(modalChildren.modal_body.layer);
 
-    // 5. BTB drawer scroll blocker < drawer_page_*
+    // 5. BTB drawer scroll blocker < drawer_campaign_*
     const drawerChrome = Object.assign({}, ...data.btb_drawer_chrome.controls);
     const drawerChildren = Object.assign({}, ...drawerChrome.btb_drawer.controls);
     expectEmptyScrollBlocker(drawerChildren.drawer_scroll_blocker, 1);
-    const drawerPageKey = Object.keys(drawerChildren).find(key => key.startsWith("drawer_page_"))!;
+    const drawerPageKey = Object.keys(drawerChildren).find(key => key.startsWith("drawer_campaign_"))!;
     expect(drawerChildren.drawer_scroll_blocker.layer).toBeLessThan(drawerChildren[drawerPageKey].layer);
 
     // 6. Scroll viewport surround shields (layer 300) < scroll_chrome (layer 320)

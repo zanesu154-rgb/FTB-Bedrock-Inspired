@@ -8,21 +8,26 @@ import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 import type { PageBackground } from "./background";
 import { createBookModals, type BookModal } from "./bookModals";
 
-export type Action = { kind: string; id?: string; group?: string; collapsed?: boolean };
+export type Action = { kind: string; id?: string; group?: string; collapsed?: boolean;
+  /** Sidebar only: the chapter is hidden until unlocked, so it may take no row. Not written to layout.js. */
+  mayHide?: boolean };
 
 /**
  * Sidebar order: ungrouped chapters first, then each group (in its array order) as a header followed by its
  * chapters. Groups without chapters are left out. Chapters keep their `order` inside each part.
  */
-export function sidebarEntries(chapters: readonly { id: string; order: number; group?: string }[], groups: readonly ChapterGroup[] = []): Action[] {
+export function sidebarEntries(chapters: readonly { id: string; order: number; group?: string; hiddenUntilUnlocked?: boolean; requires?: unknown }[],
+  groups: readonly ChapterGroup[] = []): Action[] {
   const sorted = [...chapters].sort((a, b) => a.order - b.order);
   const known = new Set(groups.map(group => group.id));
-  const entries: Action[] = sorted.filter(chapter => !chapter.group || !known.has(chapter.group)).map(chapter => ({ kind: "chapter", id: chapter.id }));
+  const hide = (chapter: typeof sorted[number]) => chapter.hiddenUntilUnlocked && chapter.requires ? { mayHide: true } : {};
+  const entries: Action[] = sorted.filter(chapter => !chapter.group || !known.has(chapter.group))
+    .map(chapter => ({ kind: "chapter", id: chapter.id, ...hide(chapter) }));
   for (const group of groups) {
     const members = sorted.filter(chapter => chapter.group === group.id);
     if (!members.length) continue;
     entries.push({ kind: "group", id: group.id, ...(group.collapsed ? { collapsed: true } : {}) });
-    for (const chapter of members) entries.push({ kind: "chapter", id: chapter.id, group: group.id });
+    for (const chapter of members) entries.push({ kind: "chapter", id: chapter.id, group: group.id, ...hide(chapter) });
   }
   return entries;
 }

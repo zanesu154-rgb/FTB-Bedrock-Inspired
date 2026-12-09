@@ -43,7 +43,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_page_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -65,7 +65,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       matches[0].requires !== `($new_container_title = '${CHEST_TITLE}')` ||
       script.trim() !== `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};` ||
       shell?.collection_name !== "container_items") fail("任务书标题路由缺失或行为包标题不一致");
-  const allPages = Object.values(layouts ?? {}).flatMap(chapters => Object.values(chapters).flatMap(pages => Object.values(pages)));
+  const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
+    Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
   const detailStart = Math.max(1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
   for (const page of allPages) {
@@ -132,12 +133,13 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const scrollChrome = controls.get(`scroll_chrome_${id}`);
     if (scrollChrome) visit(`scroll_chrome_${id}`, scrollChrome);
     if (drawer.size) {
-      const drawerPage = drawer.get(`drawer_page_${id}`);
+      // One sidebar per campaign, shown by the campaign tag the script adds to slot 0.
+      const drawerPage = drawer.get(`drawer_campaign_${page.campaignId}`);
       if (drawerPage?.collection_index !== 0 ||
           !drawerPage.bindings?.some(binding => binding.target_property_name === "#visible" &&
-            binding.source_property_name?.includes(`'page:${id}'`))) {
+            binding.source_property_name?.includes(`'|camp:${page.campaignId}|'`))) {
         fail(`${name} 缺少章节抽屉绑定`);
-      } else visit(`drawer_page_${id}`, drawerPage);
+      } else visit(`drawer_campaign_${page.campaignId}`, drawerPage);
     }
     if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(`${name} 的容器槽与 layout.js 不一致`);
     if (page.actions.length + page.edges.length + 1 > 500) fail(`${name} 超过 500 个容器槽`);

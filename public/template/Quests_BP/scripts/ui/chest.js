@@ -176,10 +176,12 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       const chapter = campaign.chapters.find(entry => entry.id === id);
       const locked = !chapterForScope(scope, campaign, chapter, snapshot);
       const progress = snapshot.progress(id);
-      return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
+      return { locked, hidden: chapter?.hiddenUntilUnlocked, complete: progress.total > 0 && progress.done >= progress.total,
+        progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
     }, requiredQuest, quest => visibilityFor(view, quest, snapshot), id => snapshot.complete(id),
     quest => cooldownRemainingMs(quest, snapshot.record(quest.id)) > 0,
     quest => snapshot.record(quest.id)?.readyToast === true, (sidebar => ({
+      campaign: campaign.id,
       current: chapter.id,
       collapsed: (group, byDefault) => groupCollapsed(sidebar, group, byDefault),
       seen: id => sidebar.seen.has(id),

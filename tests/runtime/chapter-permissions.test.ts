@@ -67,7 +67,7 @@ it("exports chapter lock, progress and hide bindings without changing chapter sl
   // Hidden chapters take no sidebar row; every shown entry is placed by its row tag.
   expect(ui).toContain("|y:00|");
   expect(ui).toContain("|chapter_locked|");
-  expect(ui).toContain("chapter_progress");
+  expect(ui).toContain("done_badge");
   expect(ui).not.toContain(" or ");
   expect(files.has("Quests_RP/textures/tzgq/icon_lock.png")).toBe(true);
   expect(files.has("Quests_RP/textures/tzgq/chapter_lock.png")).toBe(false);
