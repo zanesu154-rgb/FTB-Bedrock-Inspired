@@ -88,7 +88,7 @@ it.each(guideCases)("dragging past the %s guide width snaps the node back", (_na
   expect(visibleCanvasGuide(target, skin)).toEqual(before);
 });
 
-it.each(guideCases)("dragging below the %s canvas grows the page and leaves the guide fixed", (_name, target, skin) => {
+it.each(guideCases)("dragging below the %s canvas grows the page and moves only the bottom guide", (_name, target, skin) => {
   const { quest } = smallPages(target, skin);
   const before = visibleCanvasGuide(target, skin);
   const store = useEditor.getState();
@@ -99,12 +99,15 @@ it.each(guideCases)("dragging below the %s canvas grows the page and leaves the 
   const resized = next.config.campaigns[0].chapters[0].pages[0];
   expect(resized.height).toBeGreaterThan(before.height);
   expect(next.config.campaigns[0].quests.find(entry => entry.id === quest.id)).toMatchObject({ x: quest.x, y: 1500 });
+  // Pages scroll vertically: the side lines stay, the bottom line follows the page.
   expect(visibleCanvasGuide(target, skin)).toEqual(before);
+  expect(visibleCanvasGuide(target, skin, resized)).toEqual({ ...before, height: resized.height });
   const book = projectBook(next.config.campaigns, target);
   if (target.kind === "phone") expect(book).toMatchObject(PHONE_CANVAS);
   if (target.kind === "custom") expect(book).toMatchObject({ width: 400, height: 220 });
   const issues = validate(next.config, { ...context(), bookTarget: target, skin: { ...context().skin, id: skin } });
-  if (target.kind !== "phone") expect(issues.some(issue => issue.code === "layout.canvas")).toBe(true);
+  const canvasIssues = issues.filter(issue => issue.code === "layout.canvas" && issue.loc?.pageId === resized.id);
+  expect(canvasIssues.map(issue => issue.message)).toEqual([]);
 });
 
 it("still lets a page that was already wider than the guide be edited", () => {

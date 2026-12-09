@@ -417,7 +417,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
         {
           const bounds = pageContentBounds(onPage, edges, ctx.edgeWidth ?? STROKE);
-          const guide = visibleCanvasGuide(book.target, ctx.skin.id);
+          const guide = visibleCanvasGuide(book.target, ctx.skin.id, page);
           if (bounds) {
             const inset = pageInset(canvas, page);
             const excess = bounds.right + inset.x - canvas.width;

@@ -185,7 +185,7 @@ export function GraphCanvas() {
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
   const maxWidth = desktop || bookTarget.kind === "phone" ? book.width : undefined;
-  const guide = visibleCanvasGuide(bookTarget, skinId);
+  const guide = visibleCanvasGuide(bookTarget, skinId, page ?? undefined);
   const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
