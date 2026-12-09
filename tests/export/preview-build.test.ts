@@ -42,3 +42,19 @@ describe("preview build", () => {
     expect(edgeTexture(120, 80, points, "locked", true, 6)).not.toBe(first);
   });
 });
+
+describe("preview focus page", () => {
+  it("draws edge images only for the page on screen but keeps every edge position", async () => {
+    const full = await buildPackFiles(input(), true);
+    const first = full.built.pages[0];
+    const focused = await buildPackFiles({ ...input(), focusPage: { campaignId: first.campaignId, chapterId: first.chapterId, pageId: first.pageId } }, true);
+    const edgeFiles = (files: Map<string, Uint8Array>) => [...files.keys()].filter(path => /\/edge_.*_(locked|active|complete|hover)\.png$/.test(path) || path.includes("textures/tzgq/edges/"));
+    expect(edgeFiles(focused.files).length).toBeLessThanOrEqual(edgeFiles(full.files).length);
+    for (const [index, page] of focused.built.pages.entries()) {
+      expect(page.edges.map(edge => edge.rect)).toEqual(full.built.pages[index].edges.map(edge => edge.rect));
+    }
+    for (const edge of first.edges) {
+      expect(focused.files.has(`Quests_RP/textures/tzgq/${edge.texture}_active.png`)).toBe(true);
+    }
+  });
+});
