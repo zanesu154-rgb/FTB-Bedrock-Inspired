@@ -270,6 +270,18 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
     maxDetail: Math.max(0, ...detailSizes), components,
   };
+  // Arrow tooltips show "前置任务（n）" / "Prerequisites (n)" when a quest has several
+  // visible neighbours. The runtime sends tzgq.nav.prev_<n>; generate every count that can occur.
+  const enUi = parseLang(enTemplate), zhUi = parseLang(zhTemplate);
+  for (const kind of ["prev", "next"] as const) {
+    const most = Math.max(0, ...input.config.campaigns.flatMap(campaign => campaign.quests.map(quest =>
+      kind === "prev" ? (quest.deps ?? []).length : campaign.quests.filter(other => (other.deps ?? []).includes(quest.id)).length)));
+    const base = `tzgq.ui.${kind}_quests`;
+    for (let n = 2; n <= most; n++) {
+      detailLang.en_US[`tzgq.nav.${kind}_${n}`] = `${enUi[base] ?? base} (${n})`;
+      detailLang.zh_CN[`tzgq.nav.${kind}_${n}`] = `${zhUi[base] ?? base}（${n}）`;
+    }
+  }
   const toastIcons: Record<string, string> = {};
   const toastIds: Record<string, string> = {};
   let toastSeq = 0;

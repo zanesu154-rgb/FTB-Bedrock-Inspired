@@ -132,9 +132,6 @@ describe("detail nav arrows runtime", () => {
         },
       },
     };
-    const questTitles = {
-      c1: { q_root: "根任务", q_prev2: "第二前置", q_mid: "中间任务", q_next1: "跨页下级", q_next_ch2: "二章下级" },
-    };
 
     const records = new Map<string, any>([
       ["q_root", { revision: 1, complete: true, conditions: { c1: { count: 1, done: true } }, rewards: {} }],
@@ -163,7 +160,6 @@ describe("detail nav arrows runtime", () => {
       modalStart,
       bookModals,
       layouts,
-      questTitles,
       detailSlots: detailMod.detailSlots,
       detailAction: detailMod.detailAction,
       detailPageTag: detailMod.detailPageTag,
@@ -213,14 +209,14 @@ describe("detail nav arrows runtime", () => {
     // q_root has 0 deps and 1 visible successor (q_mid).
     h.chest.showQuest(h.view, "q_root");
     expect(h.view.detail.slots[3]).toBeUndefined();
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "中间任务" });
+    expect(h.view.detail.slots[37]).toMatchObject({ text: "t.mid" });
     expect(h.view.detail.slots[4].text).not.toContain("|nav_prev|");
     expect(h.view.detail.slots[4].text).toContain("|nav_next|");
 
     // q_mid has 3 deps (q_root, q_prev2, q_hidden) -> only 2 visible; 3 successors (q_next1, q_next_ch2, q_secret) -> only 2 visible.
     h.chest.showQuest(h.view, "q_mid");
-    expect(h.view.detail.slots[3]).toMatchObject({ text: "前置任务（2）" });
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "后续任务（2）" });
+    expect(h.view.detail.slots[3]).toMatchObject({ text: "tzgq.nav.prev_2" });
+    expect(h.view.detail.slots[37]).toMatchObject({ text: "tzgq.nav.next_2" });
 
     // During inChoice or pending confirmation, arrows are removed from slots 3/37 and slot 4.
     const inChoiceSlots = h.detailMod.detailSlots(

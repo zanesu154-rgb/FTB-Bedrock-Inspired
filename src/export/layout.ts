@@ -39,7 +39,7 @@ export type BuiltPage = {
   background?: PageBackground;
 };
 
-export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
+export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
@@ -119,15 +119,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promis
       edges: page.edges.map(({ from, to, texture }) => ({ from, to, texture })),
     };
   }
-  const questTitles = Object.fromEntries(config.campaigns.map(campaign => [
-    campaign.id,
-    Object.fromEntries(campaign.quests.map(quest => [
-      quest.id,
-      lang?.zh_CN[quest.titleKey] || lang?.en_US[quest.titleKey] || quest.id,
-    ])),
-  ]));
   const json = JSON.stringify(tree);
-  const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\nexport const questTitles = ${JSON.stringify(questTitles)};\n`;
+  const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\n`;
   return { pages, tree, source: source + `export const modalStart = ${modalStart};\nexport const bookModals = ${JSON.stringify(modals)};\n`, modals, modalStart };
 }
 
