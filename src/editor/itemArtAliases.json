@@ -1,0 +1,22 @@
+{
+  "normal_stone_stairs": "stone_stairs",
+  "stone_stairs": "cobblestone_stairs",
+  "end_brick_stairs": "end_stone_brick_stairs",
+  "prismarine_bricks_stairs": "prismarine_brick_stairs",
+  "normal_stone_slab": "stone_slab",
+  "grass_path": "dirt_path",
+  "fence_gate": "oak_fence_gate",
+  "trapdoor": "oak_trapdoor",
+  "wooden_button": "oak_button",
+  "wooden_door": "oak_door",
+  "wooden_pressure_plate": "oak_pressure_plate",
+  "azalea_leaves_flowered": "flowering_azalea_leaves",
+  "netherbrick": "nether_brick",
+  "frame": "item_frame",
+  "glow_frame": "glow_item_frame",
+  "golden_rail": "powered_rail",
+  "reeds": "sugar_cane",
+  "empty_map": "map",
+  "bed": "red_bed",
+  "banner": "white_banner"
+}

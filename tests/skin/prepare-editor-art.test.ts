@@ -65,3 +65,38 @@ it("reads full-size entity PNGs from entities/png/ and scales them to 64×64", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("files renamed Release art under Bedrock IDs and turns every stair the same way", async () => {
+  const root = await mkdtemp(join(tmpdir(), "btb-art-"));
+  const png = encodePNG(new Uint8Array(64 ** 2 * 4), 64, 64);
+  // A stair silhouette whose tall half is on the right: top-right quarter and full bottom half.
+  const stair = new Uint8Array(64 ** 2 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    if (y >= 32 || x >= 32) stair[(y * 64 + x) * 4 + 3] = 255;
+  }
+  const rightStair = encodePNG(stair, 64, 64);
+  const red = encodePNG(new Uint8Array(64 ** 2 * 4).map((_, i) => i % 4 === 0 || i % 4 === 3 ? 255 : 0), 64, 64);
+  try {
+    const archives = await Promise.all([
+      ["blocks", { "blocks/stone_stairs": png, "blocks/cobblestone_stairs": red, "blocks/white_wool_stairs": rightStair }],
+      ["items", { "items/apple": png }],
+      ["entities", { "entities/Zombie.png": png }],
+    ].map(async ([folder, files]) => {
+      const zip = new JSZip();
+      for (const [name, data] of Object.entries(files)) zip.file(name, data);
+      const path = join(root, folder + ".zip");
+      await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
+      return path;
+    }));
+    const output = join(root, "out");
+    await prepareEditorArt(output, archives, () => {}, join(root, "unavailable-resource-pack"));
+    const index = JSON.parse(await readFile(join(output, "index.json"), "utf8"));
+    expect(index.blocks).toEqual(expect.arrayContaining(["normal_stone_stairs", "stone_stairs"]));
+    // Bedrock stone_stairs are cobblestone stairs; the Java stone stairs render moves to normal_stone_stairs.
+    expect(await readFile(join(output, "blocks", "stone_stairs.png"))).toEqual(Buffer.from(red));
+    expect(await readFile(join(output, "blocks", "normal_stone_stairs.png"))).toEqual(Buffer.from(png));
+    expect(await readFile(join(output, "blocks", "white_wool_stairs.png"))).not.toEqual(Buffer.from(rightStair));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
