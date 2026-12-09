@@ -64,7 +64,7 @@ editTextures.set("textures/tzgq/secret_mark", { url: publicUrl("template/Quests_
 editTextures.set("textures/tzgq/question_icon", { url: publicUrl("template/Quests_RP/textures/tzgq/question_icon.png"), pixels: [64, 64] });
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles">;
+  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles" | "campaignId" | "chapterId" | "pageId">;
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -80,7 +80,8 @@ function findPreview(inputs: PreviewInputs) {
   const cached = lastPreview?.inputs;
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
       cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth &&       cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
-      cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles) return lastPreview;
+      cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles &&
+      cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId) return lastPreview;
 }
 
 // Object URLs for texture bytes, shared between consecutive previews: most bytes (cached edge
@@ -134,14 +135,14 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   return entry;
 }
 
-async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs, urls: string[]): Promise<Artifact> {
   await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   const result = await buildPackFiles({
     config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
-    backgrounds: new Map(Object.entries(backgroundFiles)),
+    backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: { campaignId, chapterId, pageId },
   }, true);
   const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
@@ -198,7 +199,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   // While a refresh is generating, keep showing the last preview of the same project and look.
   const fresh = ready === findPreview(state) ? ready?.artifact : undefined;
   const stale = ready?.artifact && ready.inputs.projectId === state.projectId && ready.inputs.skinId === state.skinId &&
-    ready.inputs.bookTarget === state.bookTarget ? ready.artifact : undefined;
+    ready.inputs.bookTarget === state.bookTarget && ready.inputs.campaignId === state.campaignId &&
+    ready.inputs.chapterId === state.chapterId && ready.inputs.pageId === state.pageId ? ready.artifact : undefined;
   const artifact = fresh ?? stale;
   const previewConfig = artifact ? ready?.inputs.config : undefined;
   const [error, setError] = useState("");
@@ -269,7 +271,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 
   useEffect(() => {
     if (!loadPack) return;
-    const entry = cachedPreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles });
+    const entry = cachedPreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles,
+      campaignId: state.campaignId, chapterId: state.chapterId, pageId: state.pageId });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -278,7 +281,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles, loadPack]);
+  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles, loadPack, state.campaignId, state.chapterId, state.pageId]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
@@ -595,7 +598,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
     if (isControl(control)) {
-      const editingDesktop = editing && bookTarget.kind === "desktop" && !overlay?.enabled;
+      // Edit and player views share one surface so every control sits where the game puts it.
+      const editingDesktop = false;
       const frame = skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
       const fitFrame = skinId === "btb" && bookTarget.kind === "phone" ? frame : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, editingDesktop ? DESKTOP_CANVAS : fitFrame);

@@ -48,6 +48,17 @@ export function edgeTexture(width: number, height: number, points: Point[], stat
   return result;
 }
 
+/** Where edgeTexture's cropped image would sit, without rasterizing it (preview of hidden pages). */
+export function edgeTextureRect(width: number, height: number, points: Point[], stroke: EdgeWidth = STROKE) {
+  const pixels = edgePixelSize(width, height);
+  const scaleX = pixels.width / width;
+  const scaleY = pixels.height / height;
+  const page = { x: 0, y: 0, width: pixels.width, height: pixels.height };
+  const clipped = points.length > 1 ? bounds(points, scaleX, scaleY, page, stroke / 2) : { x: 0, y: 0, width: 1, height: 1 };
+  const area = clipped.width && clipped.height ? clipped : { ...clipped, width: 1, height: 1 };
+  return { x: area.x / scaleX, y: area.y / scaleY, width: area.width / scaleX, height: area.height / scaleY };
+}
+
 function renderEdgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop: boolean, stroke: EdgeWidth) {
   const pixels = edgePixelSize(width, height);
   const scaleX = pixels.width / width;

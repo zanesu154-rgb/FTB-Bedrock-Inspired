@@ -25,7 +25,7 @@ import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
-import { edgeTexture, STROKE, type EdgeWidth } from "./raster";
+import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
 import { effectiveBackground, toPageBackground } from "./background";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
@@ -65,6 +65,8 @@ export type PackInput = {
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
+  /** Preview only: the page on screen; other pages skip their edge images. */
+  focusPage?: { campaignId: string; chapterId: string; pageId: string };
 };
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
@@ -158,9 +160,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
       if (!bounds || (bounds.left >= 0 && bounds.right <= canvas.width)) page.width = canvas.width;
     }
+    // A preview only shows one page: other pages get their edge positions but no images.
+    const hidden = forPreview && input.focusPage !== undefined && !(input.focusPage.campaignId === page.campaignId &&
+      input.focusPage.chapterId === page.chapterId && input.focusPage.pageId === page.pageId);
     page.edges.forEach((edge, index) => {
       const stroke = input.edgeWidth ?? STROKE;
       const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke);
+      if (hidden) {
+        edge.rect ??= edgeTextureRect(page.width, page.height, points, stroke);
+        return;
+      }
       for (const state of EDGE_STATES) {
         const texture = edgeTexture(page.width, page.height, points, state, true, stroke);
         const { x, y, width, height } = texture;
