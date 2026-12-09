@@ -1,5 +1,4 @@
 import type { LangPack } from "../schema/lang";
-import { BOOK_SIDEBAR_WIDTH } from "../editor/canvasFit";
 
 // Bedrock can treat an empty translation as missing. NBSP keeps the row blank
 // while ensuring it resolves in the active locale.
@@ -66,12 +65,11 @@ export function sidebarLines(text: string, width: number): [string, string] {
 export const SIDEBAR_ROW = 12;
 /**
  * Room for a name, in font units of `sidebarLines` (one unit is one GUI unit at scale 0.8; names use 0.75).
- * A row is 83 wide: the icon takes 13 (18 inside a group) and the progress 17. The current chapter also
- * shows its marker, so its name gets a second, shorter line ([normal, current]).
+ * A row is the full 87 of the list: the icon takes 12 (17 inside a group) and the current-chapter marker 8.
  */
 export const SIDEBAR_NAME_SCALE = 0.75;
-export const SIDEBAR_MARKER_WIDTH = 7;
-export const SIDEBAR_NAME_WIDTH = { chapter: 56, member: 51, group: 76 } as const;
+export const SIDEBAR_MARKER_WIDTH = 8;
+export const SIDEBAR_NAME_WIDTH = { chapter: 71, member: 66, group: 82, campaign: 81 } as const;
 
 export type SidebarKind = "chapter" | "member" | "group" | "campaign";
 
@@ -90,10 +88,7 @@ export function sidebarKey(key: string, kind: SidebarKind, line: number) {
 }
 
 export function sidebarLabel(text: string, kind: SidebarKind): [string, string] {
-  if (kind === "campaign") return sidebarLines(text, BOOK_SIDEBAR_WIDTH - 15);
-  if (kind === "group") return [sidebarLine(text, SIDEBAR_NAME_WIDTH.group), ""];
-  const width = SIDEBAR_NAME_WIDTH[kind];
-  return [sidebarLine(text, width), sidebarLine(text, width - Math.ceil(SIDEBAR_MARKER_WIDTH / SIDEBAR_NAME_SCALE * 0.8))];
+  return [sidebarLine(text, SIDEBAR_NAME_WIDTH[kind]), ""];
 }
 
 export function addSidebarLanguage(language: LangPack, pages: readonly {

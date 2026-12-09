@@ -532,12 +532,10 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                     ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
                   }) },
                 ]),
+              // box() sets top-left anchors; without them the badge was placed from the panel centre.
               ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
-                type: "image",
+                ...box(x + 10, y - 4, 10, 10), type: "image", layer: 6,
                 texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
-                layer: 6,
-                offset: [x + 10, y - 4] as [number, number],
-                size: [10, 10] as [number, number],
               } }] : []),
               ...(countable ? [{ [`condition_count_${i}`]: {
                 ...box(x - 6, y + 13, 26, 8),

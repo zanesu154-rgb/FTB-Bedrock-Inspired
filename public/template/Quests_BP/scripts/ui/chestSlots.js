@@ -1,9 +1,10 @@
 // Slot 0 switches the active page; the remaining slots match layout.js.
-// sidebar: { current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
+// sidebar: { campaign, current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
 export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}) {
   const states = new Map();
   const visibilities = new Map();
-  const slots = [{ text: "page:" + layout.token.split("/").at(-1) }];
+  // The campaign tag shows the campaign's shared sidebar (one per campaign, not one per page).
+  const slots = [{ text: "page:" + layout.token.split("/").at(-1) + (sidebar.campaign ? `|camp:${sidebar.campaign}|` : "") }];
   const claimableChapters = new Set();
   const statuses = new Map();
   const statusOf = id => {
@@ -53,7 +54,7 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         slots.push({ text: entry.row + marks + "|chapter_locked|" });
         continue;
       }
-      text = entry.row + marks + (claimableChapters.has(action.id) ? "|chapter_claimable|" : "") + (status.progress ?? "");
+      text = entry.row + marks + (claimableChapters.has(action.id) ? "|chapter_claimable|" : "") + (status.complete ? "|chapter_done|" : "") + (status.progress ?? "");
     }
     slots.push({ action, text });
   }

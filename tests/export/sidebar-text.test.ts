@@ -13,18 +13,18 @@ it("keeps Chinese on every wrapped line of a mixed title, and still wraps a pure
 });
 
 it("keeps an ordinary Chinese chapter name on one row and cuts longer names with an ellipsis", () => {
-  expect(sidebarLabel("主世界的准备", "chapter")).toEqual(["主世界的准备", "主世界的准备"]);
-  // The second line is for the current chapter, whose row also holds the marker.
-  expect(sidebarLabel("12 多选一条件", "chapter")).toEqual(["12 多选一条件", "12 多选一…"]);
-  expect(sidebarLabel("第肆章：踏破凌霄", "chapter")[0]).toMatch(/^第肆章.*…$/);
-  expect(sidebarLabel("主世界的准备", "member")[0]).toBe("主世界的准备");
+  expect(sidebarLabel("主世界的准备", "chapter")).toEqual(["主世界的准备", ""]);
+  expect(sidebarLabel("12 多选一条件", "chapter")).toEqual(["12 多选一条件", ""]);
+  expect(sidebarLabel("10 关闭通知的章节", "chapter")[0]).toBe("10 关闭通知的章节");
+  expect(sidebarLabel("10 关闭通知的章节", "member")[0]).toMatch(/…$/);
+  expect(sidebarLabel("第肆章：踏破凌霄之巅九重天", "chapter")[0]).toMatch(/^第肆章.*…$/);
   expect(sidebarLabel("Rebuild Town", "group")).toEqual(["Rebuild Town", ""]);
 });
 
 it("generates single-line translations for every chapter, group and campaign caption", () => {
-  const lang = { en_US: { chapter: "Chapter Seven", campaign: "Adventure", group: "Rebuild" }, zh_CN: { chapter: "第柒章：征服基岩世界", campaign: "征服基岩世界", group: "重建文明" } };
+  const lang = { en_US: { chapter: "Chapter Seven Long Name", campaign: "Adventure", group: "Rebuild" }, zh_CN: { chapter: "第柒章：征服基岩世界", campaign: "征服基岩世界", group: "重建文明" } };
   addSidebarLanguage(lang, [{ campaignTitleKey: "campaign", chapterTitles: { seven: "chapter" }, groupTitles: { rebuild: "group" } }]);
   expect(Object.entries(lang.zh_CN)).toContainEqual([sidebarKey("campaign", "campaign", 0), "征服基岩世界"]);
-  expect(Object.entries(lang.en_US)).toContainEqual([sidebarKey("chapter", "chapter", 0), "Chapter Se…"]);
+  expect(Object.entries(lang.en_US)).toContainEqual([sidebarKey("chapter", "chapter", 0), expect.stringMatching(/^Chapter Seven.*…$/)]);
   expect(Object.entries(lang.zh_CN)).toContainEqual([sidebarKey("group", "group", 0), "重建文明"]);
 });
