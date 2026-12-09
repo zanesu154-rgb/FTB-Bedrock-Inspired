@@ -78,6 +78,16 @@ export function factorChestDetails(groups: Group[]): Group {
 
 /** Resolve the exported templates for diagnostics, tests and the web renderer. */
 export function expandChestTemplates<T extends Record<string, unknown>>(document: T): T {
+  const root = Object.fromEntries(Object.entries(document).filter(([key]) => !key.startsWith(prefix) && key !== "detail_desc_content"));
+  return expandWith(document, root) as T;
+}
+
+/** Expands one value against the templates of `document` (the preview expands only the page it shows). */
+export function expandChestControl<T>(document: Record<string, unknown>, value: T): T {
+  return expandWith(document, value) as T;
+}
+
+function expandWith(document: Record<string, unknown>, value: unknown): unknown {
   function expand(value: unknown, variables: Record<string, unknown>, stack: string[]): unknown {
     if (typeof value === "string" && (/^\$q\d+_\d+$/.test(value) || value === "$desc_text")) {
       if (!Object.hasOwn(variables, value)) throw Error(`缺少模板变量 ${value}`);
@@ -119,6 +129,5 @@ export function expandChestTemplates<T extends Record<string, unknown>>(document
     }
     return output;
   }
-  const root = Object.fromEntries(Object.entries(document).filter(([key]) => !key.startsWith(prefix) && key !== "detail_desc_content"));
-  return expand(root, {}, []) as T;
+  return expand(value, {}, []);
 }

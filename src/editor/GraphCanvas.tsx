@@ -14,6 +14,7 @@ import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
+import { useExportedLayer } from "./exportedLayer";
 import { CanvasStatusBar } from "./CanvasStatusBar";
 import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_HALF, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
@@ -52,6 +53,7 @@ export function GraphCanvas() {
   const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
+  const exported = useExportedLayer();
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const iconUrls = useEditor((state) => state.iconUrls);
   const backgroundUrls = useEditor(state => state.backgroundUrls);
@@ -530,6 +532,10 @@ export function GraphCanvas() {
           {scrollBackground && <ScrollBackground background={scrollBackground} url={scrollBackground.url}
             x={draftPage.x + scrollBackground.box.x} y={draftPage.y + scrollBackground.box.y}
             width={scrollBackground.box.width} height={scrollBackground.box.height} />}
+          {exported && <foreignObject className="exported-page-layer" x={draftPage.x} y={draftPage.y}
+            width={exported.width} height={exported.height} pointerEvents="none">
+            <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.node}</div>
+          </foreignObject>}
           {scrollBackground && backgroundUnlocked && <BackgroundHandles box={{
             x: draftPage.x + scrollBackground.box.x, y: draftPage.y + scrollBackground.box.y,
             width: scrollBackground.box.width, height: scrollBackground.box.height,
@@ -559,9 +565,13 @@ export function GraphCanvas() {
             const selected = selection?.kind === "edge" && selection.index === index;
             const allowHover = page.visibilityMode !== "lookahead" && from?.visibility !== "hidden" && to?.visibility !== "hidden";
             const hoverKind = allowHover && hoveredQuest ? edge.to === hoveredQuest ? "incoming" : edge.from === hoveredQuest ? "outgoing" : undefined : undefined;
+            // The exported layer draws unchanged edges; draw the edge here only while it differs.
+            const edgeFresh = Boolean(exported && exported.page === page && from && to &&
+              exported.quests.get(from.id) === from && exported.quests.get(to.id) === to &&
+              dragPreview?.kind !== "nodes" && !(dragPreview?.kind === "waypoint" && dragPreview.edge === index));
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />
+                {!edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />}
                 {hoverKind && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state="hover" stroke={edgeWidth}
                   color={hoverKind === "incoming" ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING} hoverKind={hoverKind} />}
                 <polyline
@@ -657,7 +667,7 @@ export function GraphCanvas() {
                 }}
               >
                 {overflow > 0 && <title>{uiText("超出可见画布 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
-                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />
+                <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}

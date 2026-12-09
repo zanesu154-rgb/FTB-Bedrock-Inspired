@@ -69,6 +69,8 @@ export function editorArtwork(icon: string, urls: Record<string, string | null>,
     (imported?.startsWith("data:image/png;base64,") ? imported : undefined) ?? releaseIcon(art, icon) ?? custom ?? shownIcon(icon);
 }
 
+const releasePngCache = new Map<string, Promise<Uint8Array>>();
+
 export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const index = await loadReleaseArt();
   const icons = new Map<string, Uint8Array>();
@@ -90,12 +92,21 @@ export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: Re
       ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
-  const fetchPng = async (url: string) => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error(String(response.status));
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!isReleasePng(bytes)) throw new Error("Invalid icon");
-    return bytes;
+  const fetchPng = (url: string) => {
+    // Preview refreshes ask for the same icons again; keep each download (and its buffer identity).
+    let pending = releasePngCache.get(url);
+    if (!pending) {
+      pending = (async () => {
+        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw new Error(String(response.status));
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (!isReleasePng(bytes)) throw new Error("Invalid icon");
+        return bytes;
+      })();
+      releasePngCache.set(url, pending);
+      pending.catch(() => releasePngCache.delete(url));
+    }
+    return pending;
   };
   // Keep large projects from opening a request per icon at the same time.
   for (let offset = 0; index && offset < ids.length; offset += 16) {

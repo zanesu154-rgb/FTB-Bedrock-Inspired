@@ -25,11 +25,11 @@ describe("when export", () => {
 
   it("keeps a project without when free of when fields and time icons", async () => {
     const { lang, skin } = context();
-    const { files } = await buildPackFiles({
+    const { files, chestUi } = await buildPackFiles({
       config: loadSampleConfig(), lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame, identity: newIdentity(),
     }, true);
     const config = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js"));
-    const chest = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+    const chest = JSON.stringify(chestUi);
     expect(config).not.toContain('"when"');
     expect(chest).not.toContain("time_day");
     expect(chest).not.toContain("time_night");
@@ -50,13 +50,15 @@ describe("when export", () => {
     const packed = await buildPackFiles(input, true);
     expect(packed.files.get("Quests_RP/textures/tzgq/time_day.png")).toEqual(png);
     expect(packed.files.get("Quests_RP/textures/tzgq/time_night.png")).toEqual(png);
-    const chest = new TextDecoder().decode(packed.files.get("Quests_RP/ui/chest_screen.json"));
+    const chest = JSON.stringify(packed.chestUi);
     expect(chest).toContain("textures/tzgq/time_day");
     expect(chest).toContain("textures/tzgq/time_night");
 
     await expect(buildPackFiles({ ...input, releaseIcons: new Map() }, true)).rejects.toThrow("缺少白天闹钟图 editor-art/items/clock.png");
 
-    packed.files.delete("Quests_RP/textures/tzgq/time_night.png");
-    expect(selfCheck(packed.files, [])).toContain("缺少昼夜图标 textures/tzgq/time_night.png");
+    // The self-check reads chest_screen.json, which only a real export writes.
+    const exported = await buildPackFiles(input);
+    exported.files.delete("Quests_RP/textures/tzgq/time_night.png");
+    expect(selfCheck(exported.files, [])).toContain("缺少昼夜图标 textures/tzgq/time_night.png");
   });
 });

@@ -9,6 +9,7 @@ import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
+import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveBackground, toPageBackground } from "../export/background";
 import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
@@ -20,7 +21,7 @@ import english from "../../public/template/Quests_RP/texts/en_US.lang?raw";
 import chinese from "../../public/template/Quests_RP/texts/zh_CN.lang?raw";
 import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
-import { expandChestTemplates } from "../export/chestTemplates";
+import { expandChestControl } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
@@ -44,7 +45,8 @@ import { UiTexture, type Texture } from "./UiTexture";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
-  controls: Record<string, UiControl | string | undefined>;
+  /** The expanded root control that shows one page (with every detail), built on first use. */
+  pageControl: (name: string) => UiControl | undefined;
   textures: Map<string, Texture>;
   language: LangPack;
 };
@@ -60,7 +62,6 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
 editTextures.set("textures/tzgq/icon_lock", { url: publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png"), pixels: [24, 22] });
 editTextures.set("textures/tzgq/secret_mark", { url: publicUrl("template/Quests_RP/textures/tzgq/secret_mark.png"), pixels: [10, 14] });
 editTextures.set("textures/tzgq/question_icon", { url: publicUrl("template/Quests_RP/textures/tzgq/question_icon.png"), pixels: [64, 64] });
-const UI_FILE = "Quests_RP/ui/chest_screen.json";
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
   "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles">;
@@ -82,26 +83,53 @@ function findPreview(inputs: PreviewInputs) {
       cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles) return lastPreview;
 }
 
+// Object URLs for texture bytes, shared between consecutive previews: most bytes (cached edge
+// textures, release icons, strips) are the same buffers after an edit, so their URLs are reused.
+const textureUrls = new Map<Uint8Array, string>();
+
+function textureUrl(bytes: Uint8Array) {
+  let url = textureUrls.get(bytes);
+  if (!url) {
+    url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    textureUrls.set(bytes, url);
+  }
+  return url;
+}
+
+/** Revokes URLs that no live preview uses any more. */
+function releaseTextureUrls() {
+  const live = new Set<string>();
+  for (const entry of [lastPreview, ...settling]) for (const url of entry?.urls ?? []) live.add(url);
+  for (const [bytes, url] of textureUrls) {
+    if (live.has(url)) continue;
+    URL.revokeObjectURL(url);
+    textureUrls.delete(bytes);
+  }
+}
+
+const settling = new Set<PreviewEntry>();
+
 function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   const match = findPreview(inputs);
   if (match) return match;
   const previous = lastPreview;
-  if (previous) {
-    const release = () => previous.urls.forEach(URL.revokeObjectURL);
-    void previous.pending.then(release, release);
-  }
   const urls: string[] = [];
   const entry: PreviewEntry = {
     inputs, urls,
     pending: generatePreview(inputs, urls).then(artifact => {
       entry.artifact = artifact;
     }, error => {
-      urls.forEach(URL.revokeObjectURL);
       urls.length = 0;
       if (lastPreview === entry) lastPreview = undefined;
       throw error;
     }),
   };
+  // Keep the previous preview's URLs until this one is ready (it is still on screen meanwhile).
+  if (previous) {
+    settling.add(previous);
+    const release = () => { settling.delete(previous); releaseTextureUrls(); };
+    void entry.pending.then(release, release);
+  }
   lastPreview = entry;
   return entry;
 }
@@ -115,22 +143,35 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
     backgrounds: new Map(Object.entries(backgroundFiles)),
   }, true);
-  const chest = expandChestTemplates(readJson<Record<string, UiControl>>(result.files, UI_FILE)!);
+  const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
   const entries = root.controls ?? [];
   const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
-  const controls = Object.fromEntries(entries.flatMap(group => Object.entries(group))
-    .filter(([name]) => name.startsWith("tzgq_page_"))
-    .map(([name, page]) => [name, { ...root, controls: [...shared, { [name]: page },
-      ...entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_")),
-    ] }]));
+  const details = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"));
+  const pages = new Map(entries.flatMap(group => Object.entries(group)).filter(([name]) => name.startsWith("tzgq_page_")));
+  const expanded = new Map<string, UiControl>();
+  // Expanding templates for every page on each refresh is wasted work; expand the page on demand.
+  const pageControl = (name: string) => {
+    const page = pages.get(name);
+    if (!page) return undefined;
+    let control = expanded.get(name);
+    if (!control) {
+      // A page only opens details of its own quests (arrows to another page switch pages first).
+      const built = result.built.pages.find(entry => `tzgq_page_${entry.layoutId}` === name);
+      const own = new Set((built?.details ?? []).map(({ id }) => `tzgq_detail_${id}`));
+      control = expandChestControl(chest, { ...root, controls: [...shared, { [name]: page },
+        ...details.filter(group => own.has(Object.keys(group)[0]))] });
+      expanded.set(name, control);
+    }
+    return control;
+  };
   const textures = new Map<string, Texture>([[VANILLA_TOOLTIP, {
     url: publicUrl("skin/ui/purpleBorder.png"), pixels: [16, 16],
     metadata: { nineslice_size: 4, base_size: [16, 16] },
   }]]);
   for (const [path, bytes] of result.files) {
     if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
-    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    const url = textureUrl(bytes);
     urls.push(url);
     textures.set(path.slice("Quests_RP/".length, -4), {
       url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
@@ -139,7 +180,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const languageFor = (locale: keyof LangPack) => parseLang(
     new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
   );
-  return { built: result.built, controls, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  return { built: result.built, pageControl, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
 export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom }: {
@@ -154,7 +195,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const cached = findPreview(state);
     return cached?.artifact ? cached : undefined;
   });
-  const artifact = ready === findPreview(state) ? ready?.artifact : undefined;
+  // While a refresh is generating, keep showing the last preview of the same project and look.
+  const fresh = ready === findPreview(state) ? ready?.artifact : undefined;
+  const stale = ready?.artifact && ready.inputs.projectId === state.projectId && ready.inputs.skinId === state.skinId &&
+    ready.inputs.bookTarget === state.bookTarget ? ready.artifact : undefined;
+  const artifact = fresh ?? stale;
+  const previewConfig = artifact ? ready?.inputs.config : undefined;
   const [error, setError] = useState("");
   const { resolution, guiScale } = simulation;
   const defaultPreset = resolution.width === PHONE_GUI.width && resolution.height === PHONE_GUI.height ? "phone" : SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
@@ -189,7 +235,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     ]);
   };
   useEffect(() => { if (editing) setClosed(false); }, [editing]);
-  const loadPack = !editing || inspect;
+  // Both views draw from the generated pack; editing adds an interaction layer on top (spec §4.1).
+  const loadPack = true;
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
@@ -251,7 +298,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
   const book = projectBook(config.campaigns, bookTarget);
   const canvas = canvasViewport(book, skinId);
-  const liveShell = editing || !artifact;
+  const artifactPage = artifact?.built.pages.find((entry) =>
+    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
+  // Before the first pack exists (or for a page it does not have yet) draw the shell live.
+  const liveShell = !artifactPage;
   const editPage = liveShell && campaign && chapter && authored ? {
     ...pagePlacement(campaign.chapters, chapter, authored, []),
     layoutId: "editor", token: "", pageId: authored.id, width: authored.width, height: authored.height,
@@ -259,8 +309,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
     details: undefined, detailStart: undefined,
   } : undefined;
-  const page = editPage ?? artifact?.built.pages.find((entry) =>
-    entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
+  const page = editPage ?? artifactPage;
   const activeDetail = !editing && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
@@ -293,7 +342,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined, liveBackground) },
       ],
-    } : artifact?.controls[`tzgq_page_${page.layoutId}`];
+    } : artifact?.pageControl(`tzgq_page_${page.layoutId}`);
     const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
       artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
@@ -569,6 +618,36 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
+      const sceneBase: Scene = {
+        textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData,
+        phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
+        phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
+          quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
+        )])),
+        contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+      };
+      // The exported nodes and edges, drawn under the editing canvas (pointer events go to the canvas).
+      const pageLayer = editing && !liveShell ? findControl(control, "page_layer") : undefined;
+      const previewCampaign = previewConfig?.campaigns.find(entry => entry.id === campaign.id);
+      // Quests and edges changed since this preview was generated are left out of the layer; the
+      // canvas draws them live until the refreshed preview arrives, so nothing shows twice.
+      const previewQuests = new Map(previewCampaign?.quests.map(quest => [quest.id, quest]) ?? []);
+      const previewPage = previewCampaign?.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId);
+      const staleQuest = (id?: string) => !id || previewQuests.get(id) !== quests.get(id);
+      const layerSlots = slots.map(slot => {
+        const action = page.actions[slot.index];
+        if (action?.kind === "quest" && staleQuest(action.id)) return { ...slot, texture: "textures/tzgq/start_concealed_hidden" };
+        const edge = slot.index >= page.actions.length ? page.edges[slot.index - page.actions.length] : undefined;
+        if (edge && (previewPage !== authored || staleQuest(edge.from) || staleQuest(edge.to))) return { ...slot, texture: "textures/tzgq/edge_hidden" };
+        return slot;
+      });
+      const exportedLayer: ExportedLayer | undefined = pageLayer && previewCampaign ? {
+        node: drawChildren(pageLayer, { x: 0, y: 0, width: page.width, height: page.height }, { ...sceneBase, slots: layerSlots, editor: true, editingLayer: true }),
+        width: page.width, height: page.height,
+        quests: new Map(previewCampaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId)
+          .map(quest => [quest.id, quest])),
+        page: previewCampaign.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId),
+      } : undefined;
       if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
         width: (surface.width + diagnosticOverflow * gui.scale) * displayScale, height: surface.height * displayScale,
         overflow: diagnosticOverflow ? "visible" : undefined,
@@ -583,14 +662,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               transform: `scale(${gui.scale})`,
             }}>
             {drawChildren(control, rect, {
-              textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData,
-              phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
-              phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
-                quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
-              )])),
-              contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+              ...sceneBase,
               editor: editing ? <>
-                <GraphCanvas />
+                <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas /></ExportedLayerContext.Provider>
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
                   <div className="canvas-empty">{uiText("还没有任务，双击画布添加")}</div>}
               </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</div> : undefined,
@@ -704,7 +778,20 @@ type Scene = {
   act: (slot: Slot) => void;
   contextQuest?: (id: string, x: number, y: number) => void;
   text: (key: string) => string;
+  /** Drawing the exported page layer under the editing canvas. */
+  editingLayer?: boolean;
 };
+
+function findControl(control: UiControl, name: string): UiControl | undefined {
+  for (const group of control.controls ?? []) {
+    for (const [key, child] of Object.entries(group)) {
+      if (key === name) return child;
+      const found = findControl(child, name);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
   const children = control.controls?.flatMap((group) => Object.entries(group)) ?? [];
@@ -730,6 +817,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
+  // While editing, locks would hide the art being edited; the frame colour still shows the state.
+  if (scene.editingLayer && (name === "locked_shade" || name === "locked_icon")) return null;
   if (name === "drawer_input_blocker") {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={style} tabIndex={-1} aria-label={uiText("章节抽屉背景")} onContextMenu={event => event.preventDefault()} />;
@@ -827,7 +916,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
   if (name === "custom_bg" && scene.editor) return null;
-  return <div key={name} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
+  // The live shell's page and the generated page share one key, so the editing canvas inside
+  // keeps its state (scroll, messages) when the first generated preview replaces the live shell.
+  const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
+  return <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
     ref={canScroll ? node => {
       if (!node || node.dataset.initialScroll) return;

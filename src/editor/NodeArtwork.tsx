@@ -6,7 +6,7 @@ import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, 
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
-export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, selected, overflow, showLock = false, optional = false, visibility, showVisibilityBadge = false }: {
+export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, selected, overflow, showLock = false, optional = false, visibility, showVisibilityBadge = false, exported = false }: {
   skin: SkinId;
   shape: Shape;
   state: QuestState;
@@ -20,6 +20,8 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, sele
   optional?: boolean;
   visibility?: QuestVisibility;
   showVisibilityBadge?: boolean;
+  /** The exported page layer already draws this node: keep only the hit area and editor overlays. */
+  exported?: boolean;
 }) {
   const animate = useEditor(state => state.animateIconSequences);
   const entityImage = useAnimatedEntityIcon(icon, entityId);
@@ -34,13 +36,14 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, sele
     : <polygon points="17,0.5 33.5,17 17,33.5 0.5,17" />;
   return <svg className="node-artwork" width={NODE_SIZE} height={NODE_SIZE}
     viewBox={`0 0 ${NODE_SIZE} ${NODE_SIZE}`} aria-hidden="true">
+    {exported && <rect className="node-hit" width={NODE_SIZE} height={NODE_SIZE} fill="transparent" />}
     {frame && <>
-      <image className="node-frame" href={frame} width={NODE_SIZE} height={NODE_SIZE} />
+      <image className="node-frame" href={frame} width={NODE_SIZE} height={NODE_SIZE} opacity={exported ? 0 : undefined} />
       <image className="node-hover" href={publicUrl(resolveNodeHover(skin, shape))}
         width={NODE_SIZE} height={NODE_SIZE} preserveAspectRatio="none" />
     </>}
-    {image && <image className="node-icon" href={image} x={7} y={7} width={20} height={20} />}
-    {showLock && state === "locked" && <>
+    {image && <image className="node-icon" href={image} x={7} y={7} width={20} height={20} opacity={exported ? 0 : undefined} />}
+    {!exported && showLock && state === "locked" && <>
       <g className="node-locked-shade" fill="#000000" fillOpacity={0.4}>
         {visualShape === "circle" ? <circle cx={NODE_HALF} cy={NODE_HALF} r={NODE_HALF} />
           : visualShape === "square" ? <rect width={NODE_SIZE} height={NODE_SIZE} />
@@ -48,7 +51,7 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, sele
       </g>
       <image className="node-locked-icon" href={publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png")} x={22} y={23} width={12} height={11} />
     </>}
-    {badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
+    {!exported && badge && <image className="node-badge" href={badge} x={24} width={10} height={10} />}
     {optional && <g className="node-optional-ring" fill="none" stroke="var(--game-text)" strokeOpacity={0.75} strokeWidth={1.2} strokeDasharray="3 2" strokeLinejoin="round">
       {ringShape}
     </g>}

@@ -272,32 +272,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     page.background = toPageBackground(chosen, pngSize(bytes));
     put(`Quests_RP/textures/tzgq/bg/${chosen.assetId}.png`, bytes);
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined);
-  const uiSource = `${JSON.stringify(chestUi)}\n`;
-  const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
-  const bytes = (part: string) => new TextEncoder().encode(part).length;
-  const total = bytes(uiSource);
-  const sectionSize = (prefix: string) => groups.filter(group => Object.keys(group)[0].startsWith(prefix))
-    .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
-  const graph = sectionSize("tzgq_page_");
-  const detail = sectionSize("tzgq_detail_");
-  const modal = sectionSize("tzgq_modal_");
-  const detailSizes = groups.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"))
-    .map(group => bytes(JSON.stringify(group)));
-  const components: Record<string, number> = {};
-  for (const [key, value] of Object.entries(chestUi)) {
-    const match = key.match(/^tzgq_tpl_(.+)_\d+$/);
-    if (match) components[match[1]] = (components[match[1]] ?? 0) + bytes(JSON.stringify({ [key]: value }));
-  }
-  components.graph = graph;
-  components.detailInstances = detail;
-  components.modals = modal;
-  components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
-  const uiStats = {
-    total, graph, detail, modal, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
-    averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
-    maxDetail: Math.max(0, ...detailSizes), components,
-  };
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview);
+  // The preview reads the UI object directly; sizes only matter for a real export.
+  const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
+  const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
   // Arrow tooltips show "前置任务（n）" / "Prerequisites (n)" when a quest has several
   // visible neighbours. The detail UI has a static label tzgq.nav.prev_<n> for each count that
   // can occur; generate the text for each.
@@ -369,7 +347,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const source = input.releaseIcons?.get(time === "day" ? "minecraft:clock" : "minecraft:clock_32");
     if (source) put(`Quests_RP/textures/tzgq/${time === "day" ? "time_day" : "time_night"}.png`, source);
   }
-  putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
+  if (!forPreview) putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
     putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);
   }
@@ -436,9 +414,44 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", `${JSON.stringify(LEGACY_CANVAS_SLICE)}\n`);
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
-  const problems = selfCheck(files, required, externalTextures);
+  // The preview skips the structural self-check; every real export still runs it.
+  const problems = forPreview ? [] : selfCheck(files, required, externalTextures);
   if (problems.length) throw new Error(problems.join("\n"));
-  return { files, built, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+  return { files, built, chestUi, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
+}
+
+type ChestUi = ReturnType<typeof buildChestUi>;
+
+function emptyUiStats() {
+  return { total: 0, graph: 0, detail: 0, modal: 0, shared: 0, warning: false, averageDetail: 0, maxDetail: 0, components: {} as Record<string, number> };
+}
+
+function chestUiStats(chestUi: ChestUi, uiSource: string) {
+  const groups = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const bytes = (part: string) => new TextEncoder().encode(part).length;
+  const total = bytes(uiSource);
+  const sectionSize = (prefix: string) => groups.filter(group => Object.keys(group)[0].startsWith(prefix))
+    .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
+  const graph = sectionSize("tzgq_page_");
+  const detail = sectionSize("tzgq_detail_");
+  const modal = sectionSize("tzgq_modal_");
+  const detailSizes = groups.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"))
+    .map(group => bytes(JSON.stringify(group)));
+  const components: Record<string, number> = {};
+  for (const [key, value] of Object.entries(chestUi)) {
+    const match = key.match(/^tzgq_tpl_(.+)_\d+$/);
+    if (match) components[match[1]] = (components[match[1]] ?? 0) + bytes(JSON.stringify({ [key]: value }));
+  }
+  components.graph = graph;
+  components.detailInstances = detail;
+  components.modals = modal;
+  components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
+  const uiStats = {
+    total, graph, detail, modal, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
+    averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
+    maxDetail: Math.max(0, ...detailSizes), components,
+  };
+  return uiStats;
 }
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {

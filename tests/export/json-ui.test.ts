@@ -42,8 +42,8 @@ describe("json ui", () => {
     const input = { config, lang: settings.lang, skin: settings.skin, identity: newIdentity(),
       template: loadTemplate(), loadFrame: loadPublicFrame };
     await expect(buildPackFiles(input)).rejects.toThrow(/ready.*页面.*边界/);
-    const { built, files } = await buildPackFiles(input, true);
-    const layouts = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
+    const { built, chestUi } = await buildPackFiles(input, true);
+    const layouts = JSON.parse(JSON.stringify(chestUi));
     const key = `tzgq_page_${built.pages[0].layoutId}`;
     const page = layouts.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group[key])[key];
     const layer = page.controls.find((group: Record<string, UiControl>) => group.graph).graph.controls.find((group: Record<string, UiControl>) => group.page_layer).page_layer;

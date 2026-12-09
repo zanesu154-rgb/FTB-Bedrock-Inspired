@@ -51,14 +51,14 @@ it("matches the export with Release art and packs only referenced icons", async 
   const result = await buildPack(input);
   expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8ed275141f5d29ab21a88f3c18a9371a6dd9ef060da4bb9ed8773193c77cc534"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
-  const { files } = await buildPackFiles(input, true);
+  const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
   expect(files.get(root + "oak_log.png")).toEqual(icon);
   expect(files.get(root + "torch.png")).toEqual(icon);
   expect(files.get(root + "oak_planks.png")).toEqual(icon);
   expect(files.get(root + "entity_zombie.png")).toEqual(icon);
   expect(files.has(root + "unused_test_icon.png")).toBe(false);
-  const controls = expandChestTemplates(JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"))));
+  const controls = expandChestTemplates(JSON.parse(JSON.stringify(chestUi)));
   for (const [group, texture] of [["page", "oak_log"], ["detail", "torch"], ["detail", "oak_planks"], ["detail", "entity_zombie"], ["modal", "oak_log"]]) {
     const instances = controls.tzgq_quest_book.controls[0].tzgq_data.controls
       .filter((entry: object) => Object.keys(entry)[0].startsWith(`tzgq_${group}_`));
