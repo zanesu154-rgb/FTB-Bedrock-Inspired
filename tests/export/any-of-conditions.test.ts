@@ -7,6 +7,7 @@ import { detailLanguage } from "../../src/export/detailUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { encodePNG } from "../../src/export/png";
 import { carouselReleaseIds } from "../../src/export/releaseIcons";
+import { carouselFrames } from "../../src/editor/releaseArt";
 import { conditionSummary } from "../../src/editor/forms/summaries";
 import { withTargets } from "../../src/editor/forms/AnyOfFields";
 import { carouselKey, carouselMembers, conditionTargets } from "../../src/schema/anyOf";
@@ -166,6 +167,11 @@ describe("any-of conditions: carousel art", () => {
     const node = find(data[pageKey], "icon").find(control => control.texture === blockStrip);
     expect(node).toMatchObject({ uv: "@chest.tzgq_flip_3_64" });
 
+    // Ready-to-submit nodes: badge control plus the copied active frame.
+    expect(find(data[pageKey], "ready_badge")[0]).toMatchObject({ texture: "textures/tzgq/start_badge_ready" });
+    expect(files.has("Quests_RP/textures/tzgq/start_badge_ready.png")).toBe(true);
+    expect(files.has("Quests_RP/textures/tzgq/start_frame_circle_active_ready.png")).toBe(true);
+
     const configJs = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js")!);
     expect(configJs).toContain('"ids"');
   });
@@ -185,6 +191,16 @@ describe("any-of conditions: carousel art", () => {
       },
     });
     expect([...files.keys()].some(path => path.includes("/strips/anyof_"))).toBe(false);
+  });
+});
+
+describe("any-of conditions: editor node carousel", () => {
+  it("lists one editor image per member when the quest icon belongs to an any-of condition", () => {
+    const quest = { icon: "minecraft:oak_log", conditions: [{ id: "c", type: "collect", itemId: "minecraft:oak_log", itemIds: ["minecraft:spruce_log"], count: 1 }] as Condition[] };
+    const urls = { "minecraft:oak_log": "data:image/png;base64,oak", "minecraft:spruce_log": "data:image/png;base64,spruce" };
+    expect(carouselFrames(quest, urls)).toEqual(["data:image/png;base64,oak", "data:image/png;base64,spruce"]);
+    expect(carouselFrames({ ...quest, icon: "minecraft:diamond" }, urls)).toBeUndefined();
+    expect(carouselFrames(quest, urls, undefined, new Set(["minecraft:oak_log"]))).toBeUndefined();
   });
 });
 

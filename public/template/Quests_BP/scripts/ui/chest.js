@@ -135,7 +135,8 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       const progress = snapshot.progress(id);
       return { locked, hidden: chapter?.hiddenUntilUnlocked, progress: progress.total ? `${progress.done}/${progress.total}` : "|chapter_empty|" };
     }, requiredQuest, quest => visibilityFor(view, quest, snapshot), id => snapshot.complete(id),
-    quest => cooldownRemainingMs(quest, snapshot.record(quest.id)) > 0);
+    quest => cooldownRemainingMs(quest, snapshot.record(quest.id)) > 0,
+    quest => snapshot.record(quest.id)?.readyToast === true);
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);

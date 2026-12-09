@@ -1,16 +1,19 @@
-import { useAnimatedEntityIcon } from "./entityArtMotion";
+import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
+import { useEditor } from "../store/editorStore";
 import type { QuestState } from "../export/contract";
 import type { QuestVisibility, Shape } from "../schema/quest";
 import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, type SkinId } from "../skin/frames";
 import { publicUrl } from "../publicUrl";
 import { NODE_HALF, NODE_SIZE } from "./geometry";
 
-export function NodeArtwork({ skin, shape, state, icon, entityId, selected, overflow, showLock = false, optional = false, visibility, showVisibilityBadge = false }: {
+export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, selected, overflow, showLock = false, optional = false, visibility, showVisibilityBadge = false }: {
   skin: SkinId;
   shape: Shape;
   state: QuestState;
   icon?: string | null;
   entityId?: string;
+  /** Any-of carousel frames; when given they replace the static or entity icon. */
+  sequence?: readonly string[];
   selected: boolean;
   overflow?: boolean;
   showLock?: boolean;
@@ -18,7 +21,10 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, selected, over
   visibility?: QuestVisibility;
   showVisibilityBadge?: boolean;
 }) {
-  const image = useAnimatedEntityIcon(icon, entityId);
+  const animate = useEditor(state => state.animateIconSequences);
+  const entityImage = useAnimatedEntityIcon(icon, entityId);
+  const carousel = useAnimatedIconSequence(sequence ?? [], animate);
+  const image = sequence && sequence.length > 1 ? carousel : entityImage;
   const visualShape = visualFrameShape(skin, shape);
   const source = resolveFrame(skin, shape, state);
   const frame = source && publicUrl(source);

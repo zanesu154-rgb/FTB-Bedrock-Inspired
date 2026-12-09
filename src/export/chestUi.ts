@@ -1,4 +1,4 @@
-import { carouselKey, carouselMembers } from "../schema/anyOf";
+import { carouselKey, questCarousel } from "../schema/anyOf";
 import { coverCrop, defaultScrollPlacement, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
@@ -10,7 +10,7 @@ import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageIn
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
-import { releaseIdFor, resolveForeground } from "../skin/vanilla-icons";
+import { resolveForeground } from "../skin/vanilla-icons";
 import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
 import type { Quest } from "../schema/quest";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
@@ -234,14 +234,9 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
   for (const page of pages) for (const { quest } of page.details ?? []) {
-    const icon = releaseIdFor(quest.icon) ?? quest.icon;
-    for (const condition of quest.conditions) {
-      const members = carouselMembers(condition);
-      if (!members || !members.ids.includes(icon)) continue;
-      const strip = releaseTextures.get(carouselKey(members.kind, members.ids));
-      if (strip) nodeCarousels.set(`${page.campaignId}/${quest.id}`, strip);
-      break;
-    }
+    const members = questCarousel(quest);
+    const strip = members && releaseTextures.get(carouselKey(members.kind, members.ids));
+    if (strip) nodeCarousels.set(`${page.campaignId}/${quest.id}`, strip);
   }
   const foreground = (id: string, questKey?: string) => {
     const carousel = questKey && !directUploads.has(id) ? nodeCarousels.get(questKey) : undefined;
@@ -532,6 +527,10 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ cooldown_icon: {
       ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 7),
       collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
+    } });
+    controls.push({ ready_badge: {
+      ...image("textures/tzgq/start_badge_ready", [24 * ratio, 0], [10 * ratio, 10 * ratio], 7),
+      collection_index: slot, bindings: [hover, bind(hasTag("_ready"), "#visible")],
     } });
     for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
       ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 7),

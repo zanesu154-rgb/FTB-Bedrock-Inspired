@@ -1,5 +1,5 @@
 // Slot 0 switches the active page; the remaining slots match layout.js.
-export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false) {
+export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false) {
   const states = new Map();
   const visibilities = new Map();
   const slots = [{ text: "page:" + layout.token.split("/").at(-1) }];
@@ -25,7 +25,8 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         continue;
       }
       const state = states.get(action.id);
-      const suffix = state === "complete" && isCooldown(quest) ? "_cooldown" : "";
+      // _ready: the items to submit are in the inventory; the frame stays active, a badge shows.
+      const suffix = state === "complete" && isCooldown(quest) ? "_cooldown" : state === "active" && isReady(quest) ? "_ready" : "";
       text = `textures/tzgq/start_frame_${quest.shape ?? "normal"}_${state}${suffix}`;
     }
     if (action.kind === "chapter") {

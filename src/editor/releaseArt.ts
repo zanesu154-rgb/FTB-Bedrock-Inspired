@@ -4,7 +4,8 @@ import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
-import type { QuestConfig } from "../schema/quest";
+import type { Quest, QuestConfig } from "../schema/quest";
+import { questCarousel } from "../schema/anyOf";
 import { carouselReleaseIds, isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
@@ -157,4 +158,18 @@ export function releaseEntityIcons(art: ReleaseArt | undefined, id: string): str
     .sort((a, b) => Number(art.sources?.[`entities/${a}`] === "spawn-egg") -
       Number(art.sources?.[`entities/${b}`] === "spawn-egg"))[0];
   return variant ? [publicUrl(`editor-art/entities/${variant}.png`)] : [];
+}
+
+/** Editor art for each member of the any-of carousel a quest node shares, in order. */
+export function carouselFrames(quest: Pick<Quest, "icon" | "conditions">, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
+  if (uploadedIds?.has(quest.icon)) return undefined;
+  const members = questCarousel(quest);
+  if (!members) return undefined;
+  const frames = members.ids.flatMap(id => {
+    const url = members.kind === "entity"
+      ? releaseEntityIcon(art, id) ?? editorArtwork(id + "_spawn_egg", urls, art, uploadedIds)
+      : editorArtwork(id, urls, art, uploadedIds);
+    return url ? [url] : [];
+  });
+  return frames.length > 1 ? frames : undefined;
 }

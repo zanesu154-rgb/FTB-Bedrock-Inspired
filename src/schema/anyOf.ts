@@ -1,5 +1,6 @@
 import { ENTITY_FAMILY_ART, itemFamily } from "../skin/itemFamilies";
-import type { Condition } from "./quest";
+import type { Condition, Quest } from "./quest";
+import { releaseIdFor } from "../skin/vanilla-icons";
 
 export type AnyOfKind = "item" | "block" | "entity";
 
@@ -60,4 +61,14 @@ export function carouselKey(kind: AnyOfKind, ids: readonly string[]): string {
     hash = Math.imul(hash, 16777619);
   }
   return `anyof_${(hash >>> 0).toString(36)}`;
+}
+
+/** The carousel a quest node shares: the first any-of condition whose members include the quest icon. */
+export function questCarousel(quest: Pick<Quest, "icon" | "conditions">): { kind: AnyOfKind; ids: string[] } | undefined {
+  const icon = releaseIdFor(quest.icon) ?? quest.icon;
+  for (const condition of quest.conditions) {
+    const members = carouselMembers(condition);
+    if (members?.ids.includes(icon)) return members;
+  }
+  return undefined;
 }
