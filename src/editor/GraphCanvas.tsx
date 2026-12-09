@@ -1,7 +1,7 @@
 import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
-import { editorArtwork, useReleaseArt } from "./releaseArt";
+import { carouselFrames, editorArtwork, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
@@ -605,6 +605,7 @@ export function GraphCanvas() {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
             const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
+            const sequence = carouselFrames(quest, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             // Only width is limited: pages scroll vertically.
             const overflow = Math.ceil(placed.x + frameSize(quest) / 2 - (guide.x + guide.width));
@@ -652,7 +653,7 @@ export function GraphCanvas() {
                 }}
               >
                 {overflow > 0 && <title>{uiText("超出可见画布 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
-                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />
+                <NodeArtwork overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}

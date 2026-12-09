@@ -105,3 +105,19 @@ describe("live collect progress in the detail", () => {
     expect(done[31]?.text).toBe("8/8");
   });
 });
+
+describe("ready-to-submit node badge", () => {
+  const slotsMod = loadRuntime<{ chestSlots: (...args: unknown[]) => { text?: string }[] }>("ui/chestSlots.js", ["chestSlots"], {});
+  it("adds _ready to an active quest frame only", () => {
+    const layout = { token: "c/ch/p1", actions: [{ kind: "quest", id: "a" }, { kind: "quest", id: "b" }, { kind: "quest", id: "c" }], edges: [] };
+    const quests = new Map([["a", { id: "a", shape: "circle" }], ["b", { id: "b", shape: "square" }], ["c", { id: "c", shape: "circle" }]]);
+    const states: Record<string, string> = { a: "active", b: "active", c: "claimable" };
+    const slots = slotsMod.chestSlots(layout, quests, (quest: { id: string }) => states[quest.id], () => "locked",
+      undefined, undefined, undefined, undefined, undefined, (quest: { id: string }) => quest.id !== "b");
+    expect(slots.slice(1).map(slot => slot.text)).toEqual([
+      "textures/tzgq/start_frame_circle_active_ready",
+      "textures/tzgq/start_frame_square_active",
+      "textures/tzgq/start_frame_circle_claimable",
+    ]);
+  });
+});
