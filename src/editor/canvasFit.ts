@@ -17,6 +17,22 @@ export const DESKTOP_TARGET: BookTarget = { kind: "desktop" };
 export const PHONE_GUI = { width: 427, height: 240 };
 export const DESKTOP_CANVAS = { width: 480, height: 270 };
 export const PHONE_CANVAS = { width: 360, height: 170 };
+/**
+ * Largest desktop quest canvas that fits on screen at the default GUI scale.
+ * Measured in game on 2026-12-09 with a ruler page (nodes every 50 GUI units):
+ * a 2487×1451 px window showed 50 units as about 194.5 px (3.89 px per unit), so
+ * the whole screen was about 639×373 GUI units. Bedrock picks the GUI scale so a
+ * 16:9 desktop screen is about 640×360 units (1280/2, 1920/3, 2560/4).
+ * The default-skin frame is canvas + BOOK_EXTRA_WIDTH (111) + SCREEN_PADDING (16)
+ * wide and canvas + BOOK_EXTRA_HEIGHT (52) + SCREEN_PADDING tall:
+ * 640 − 16 − 111 = 513 → 512 (same as the 512×200 wide-page preset),
+ * 360 − 16 − 52 = 292.
+ * BTB's frame is narrower (book + 26), so the default skin is the tighter limit.
+ * A larger GUI scale setting shrinks the screen further; this is the default case.
+ * Phone stays PHONE_CANVAS; its visible guide is that size minus the skin border
+ * (358×168 default, 354×164 BTB).
+ */
+export const DESKTOP_MAX_CANVAS = { width: 512, height: 292 };
 
 export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
   return target.kind === "phone" ? PHONE_CANVAS : target.kind === "custom" ? { width: target.width, height: target.height } : DESKTOP_CANVAS;
@@ -27,10 +43,13 @@ export function projectBook(campaigns: readonly {
 }[], target: BookTarget = DESKTOP_TARGET) {
   const chapters = campaigns.flatMap(campaign => campaign.chapters);
   const pages = chapters.flatMap(chapter => chapter.pages);
-  const width = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width));
+  const grown = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width));
+  const width = Math.min(DESKTOP_MAX_CANVAS.width, grown);
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
   const size = target.kind === "custom" ? { width: target.width, height: target.height } :
-    target.kind === "phone" ? PHONE_CANVAS : { width, height: Math.max(DESKTOP_CANVAS.height, minimumHeight) };
+    target.kind === "phone" ? PHONE_CANVAS : {
+      width, height: Math.min(DESKTOP_MAX_CANVAS.height, Math.max(DESKTOP_CANVAS.height, minimumHeight)),
+    };
   return {
     ...size,
     target,
@@ -73,11 +92,11 @@ export function pageInset(canvas: { width: number; height: number; target?: Book
   return { x: canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, x) : x, y: Math.max(0, y) };
 }
 
-/** The exported graph viewport, in this page's coordinates. Width is the book canvas, not the page. */
-export function visibleCanvasGuide(
-  page: { width: number; height: number },
-  canvas: { width: number; height: number; target?: BookTarget },
-) {
-  const inset = pageInset(canvas, page);
-  return { x: -inset.x, y: -inset.y, width: canvas.width, height: canvas.height };
+/** Fixed device viewport in page coordinates. It does not move when the page grows. */
+export function visibleCanvasGuide(target: BookTarget, skin: SkinId) {
+  const size = target.kind === "phone" ? PHONE_CANVAS
+    : target.kind === "custom" ? { width: target.width, height: target.height }
+    : DESKTOP_MAX_CANVAS;
+  const viewport = canvasViewport({ ...size, target }, skin);
+  return { x: 0, y: 0, width: viewport.width, height: viewport.height };
 }

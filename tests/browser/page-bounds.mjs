@@ -55,9 +55,9 @@ try {
     const { x, y, width, height } = node.viewBox.baseVal;
     const lines = [...node.querySelectorAll(".page-warning-line")];
     const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
-    return lines.length === 3 &&
+    return lines.length === 4 &&
       lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
-      near(lines[2], "x1", x) && near(lines[2], "x2", x + width);
+      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
   }));
   const guideSpan = async () => svg.locator(".page-warning-line").evaluateAll(lines => {
     const xs = lines.slice(0, 2).map(line => Number(line.getAttribute("x1")));
@@ -140,9 +140,9 @@ try {
     const { x, y, width, height } = node.viewBox.baseVal;
     const lines = [...node.querySelectorAll(".page-warning-line")];
     const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
-    return x < 0 && y < 0 && lines.length === 3 &&
+    return x < 0 && y < 0 && lines.length === 4 &&
       lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
-      near(lines[2], "x1", x) && near(lines[2], "x2", x + width);
+      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
   }));
   const headingLabel = page.locator(".phone-width-header");
   await stage.evaluate(node => { node.scrollLeft = 0; });

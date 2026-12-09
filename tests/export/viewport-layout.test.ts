@@ -92,6 +92,12 @@ it("warns only when a preset cannot fit even at its minimum scale", () => {
   config.campaigns[0].chapters[0].pages[0].height = 800;
   expect(fitWarnings()).toHaveLength(0);
   config.campaigns[0].chapters[0].pages[0].width = 1200;
+  expect(fitWarnings()).toHaveLength(0);
+  const campaign = config.campaigns[0];
+  const template = campaign.chapters[0];
+  for (let i = 0; i < 40; i++) {
+    campaign.chapters.push({ ...template, id: `extra${i}`, order: 100 + i, pages: [{ id: `p${i}`, width: 120, height: 80 }] });
+  }
   expect(fitWarnings()).toEqual([expect.objectContaining({
     severity: "warning",
     message: expect.stringContaining("1280×720 / GUI 1"),
