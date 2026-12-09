@@ -282,13 +282,12 @@ function navTargets(view, quest, snapshot) {
   const visible = q => q && visibilityFor(view, q, snapshot) === "visible";
   const prev = (quest.deps ?? []).map(id => campaign.questsById.get(id)).filter(visible);
   const next = campaign.quests.filter(q => (q.deps ?? []).includes(quest.id) && visible(q));
-  // Labels are language keys: the arrow tooltip localizes them in each player's language.
-  // Counted keys (tzgq.nav.prev_<n>) are generated at export for every count that can occur.
-  const label = (list, kind) => list.length === 1 ? (list[0].titleKey || list[0].id)
-    : list.length >= 2 ? `tzgq.nav.${kind}_${list.length}` : "";
+  // Item names are never localized, so the slot only carries a tag: the detail UI has a
+  // static, localized label for each target (|nav:t:<id>|) and each count (|nav:n:<n>|).
+  const label = list => list.length === 1 ? `|nav:t:${list[0].id}|` : list.length >= 2 ? `|nav:n:${list.length}|` : "";
   return {
-    prev: { targets: prev, label: label(prev, "prev") },
-    next: { targets: next, label: label(next, "next") },
+    prev: { targets: prev, label: label(prev) },
+    next: { targets: next, label: label(next) },
   };
 }
 

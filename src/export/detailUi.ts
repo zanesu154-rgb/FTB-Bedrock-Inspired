@@ -344,9 +344,44 @@ export function detailDescContentTemplate(): UiControl {
   };
 }
 
-function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number, viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT): UiControl {
+export type NavLabel = { tag: string; text: string };
+
+/**
+ * The runtime cannot know the player's language, and item names (#hover_text) are never
+ * localized. So every label the arrow can show is a static localize: true label here, and
+ * the runtime only picks one by writing its tag on the arrow slot.
+ */
+export function navLabels(kind: "prev" | "next", targets: readonly { id: string; titleKey: string }[]): NavLabel[] {
+  return [
+    ...targets.map(target => ({ tag: `|nav:t:${target.id}|`, text: target.titleKey })),
+    ...Array.from({ length: Math.max(0, targets.length - 1) }, (_, i) => ({
+      tag: `|nav:n:${i + 2}|`, text: `tzgq.nav.${kind}_${i + 2}`,
+    })),
+  ];
+}
+
+function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: number, x: number, y: number, viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, labels: readonly NavLabel[] = []): UiControl {
   const tag = direction === "left" ? "|nav_prev|" : "|nav_next|";
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(x, y, ["A".repeat(30)], viewport, 16, 16);
+  const variants = labels.map((entry, i) => ({
+    // Same 1×1 anchor point as the highlight, so each tooltip lays out exactly like the old single one.
+    [`label_${i}`]: {
+      ...box(0, 0, 1, 1), type: "collection_panel", collection_name: collection, allow_clipping: false,
+      controls: [{
+        variant: gate(entry.tag, actionSlot, {
+          ...box(0, 0, 1, 1), type: "panel", allow_clipping: false,
+          controls: [
+            { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
+              anchor_to: anchor, offset: [0, 0], layer: 0 } },
+            { name: {
+              ...box(bodyOffsetX, bodyOffsetY, "default", "default"), anchor_to: anchor,
+              type: "label", text: entry.text, localize: true, max_size: [150, 40], allow_clipping: false, layer: 1,
+            } },
+          ],
+        }),
+      }],
+    },
+  }));
   return gate(tag, gateSlot, {
     ...box(x, y, 16, 16),
     type: "collection_panel",
@@ -363,25 +398,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
         controls: [{
           highlight: {
             ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
-            controls: [
-              { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
-                anchor_to: anchor, offset: [0, 0], layer: 0 } },
-              { body_text: {
-                ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "collection_panel", collection_name: collection, layer: 1,
-                controls: [{
-                  name: {
-                    type: "label", text: "#hover_text", localize: true, max_size: [150, 40], allow_clipping: false,
-                    collection_index: actionSlot,
-                    bindings: [{
-                      binding_name: "#hover_text",
-                      binding_type: "collection",
-                      binding_collection_name: collection,
-                      binding_condition: "always",
-                    }],
-                  },
-                }],
-              } },
-            ],
+            controls: variants,
           },
         }],
       } },
@@ -389,7 +406,7 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, nav: { prev: NavLabel[]; next: NavLabel[] } = { prev: [], next: [] }): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const footerY = 201;
   const headerTags: Record<string, UiControl>[] = [];
@@ -449,8 +466,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               }],
             }) },
           ] : []),
-          { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport) },
-          { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport) },
+          { nav_prev: navArrow("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport, nav.prev) },
+          { nav_next: navArrow("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport, nav.next) },
           { description_scroll: {
             ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
             controls: [{

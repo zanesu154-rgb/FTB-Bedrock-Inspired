@@ -606,10 +606,8 @@ export function GraphCanvas() {
             const state = nodeVisual(preview, quest.deps);
             const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
-            const overflow = Math.max(
-              Math.ceil(placed.x + frameSize(quest) / 2 - (guide.x + guide.width)),
-              Math.ceil(placed.y + frameSize(quest) / 2 - (guide.y + guide.height)),
-            );
+            // Only width is limited: pages scroll vertically.
+            const overflow = Math.ceil(placed.x + frameSize(quest) / 2 - (guide.x + guide.width));
             return (
               <g
                 key={quest.id}
@@ -691,13 +689,10 @@ export function GraphCanvas() {
             {guide.x > left && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
             <rect x={guide.x + guide.width} y={0} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
               height={top + editingHeight} fill="url(#page-overflow-hatch)" />
-            <rect x={left} y={guide.y + guide.height} width={left + editingWidth}
-              height={Math.max(0, top + editingHeight - guide.y - guide.height)} fill="url(#page-overflow-hatch)" />
             {[guide.x, guide.x + guide.width].map(x => <line key={x} data-canvas-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
+            {/* Pages scroll vertically in game, so there is no bottom line. */}
             <line data-canvas-y={guide.y} x1={left} x2={left + editingWidth} y1={guide.y} y2={guide.y} className="page-warning-line" />
-            <line data-canvas-y={guide.y + guide.height} x1={left} x2={left + editingWidth}
-              y1={guide.y + guide.height} y2={guide.y + guide.height} className="page-warning-line" />
           </g>
         </g>
         {resizeHandles.map(({ edge, cursor }, index) => {

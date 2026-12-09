@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_SLOTS, OVERLAY_TEXTURE, questDetailUi,
+  DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_SLOTS, OVERLAY_TEXTURE, navLabels, questDetailUi,
 } from "../../src/export/detailUi";
 import { createBookModals } from "../../src/export/bookModals";
 import { buildPackFiles } from "../../src/export/mcaddon";
@@ -26,7 +26,11 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
       ],
     });
 
-    const btbUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "btb");
+    const nav = {
+      prev: navLabels("prev", [{ id: "a", titleKey: "t.a" }, { id: "b", titleKey: "t.b" }]),
+      next: navLabels("next", [{ id: "c", titleKey: "t.c" }]),
+    };
+    const btbUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "btb", undefined, undefined, undefined, nav);
     const protoUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "prototype");
     const btbBody = Object.assign({}, ...btbUi.controls![1].body.controls!);
     const protoBody = Object.assign({}, ...protoUi.controls![1].body.controls!);
@@ -64,15 +68,19 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
     const nextChildren = Object.assign({}, ...btbBody.nav_next.controls);
     expect(prevChildren.press.collection_index).toBe(43);
     expect(nextChildren.press.collection_index).toBe(77);
-    const prevTipBody = Object.assign({}, ...prevChildren.press.controls[0].highlight.controls).body_text;
-    expect(prevTipBody.type).toBe("collection_panel");
-    expect(prevTipBody.collection_index).toBeUndefined();
-    expect(prevTipBody.controls[0].name).toMatchObject({
-      type: "label",
-      text: "#hover_text",
-      collection_index: 43,
-    });
-    expect(prevTipBody.controls[0].name.bindings[0].binding_condition).toBe("always");
+    // One static, localized tooltip per possible label; the runtime picks one by tag on d+3 / d+37.
+    const prevTips = Object.assign({}, ...prevChildren.press.controls[0].highlight.controls);
+    expect(Object.keys(prevTips)).toEqual(["label_0", "label_1", "label_2"]);
+    const variantOf = (tip: any) => tip.controls[0].variant;
+    const texts = Object.values(prevTips).map((tip: any) => Object.assign({}, ...variantOf(tip).controls).name);
+    expect(texts.map((name: any) => name.text)).toEqual(["t.a", "t.b", "tzgq.nav.prev_2"]);
+    for (const name of texts) expect(name).toMatchObject({ type: "label", localize: true });
+    expect(Object.values(prevTips).map((tip: any) => variantOf(tip).collection_index)).toEqual([43, 43, 43]);
+    expect(JSON.stringify(prevTips)).toContain("|nav:t:a|");
+    expect(JSON.stringify(prevTips)).toContain("|nav:n:2|");
+    const nextTips = Object.assign({}, ...nextChildren.press.controls[0].highlight.controls);
+    expect(Object.keys(nextTips)).toEqual(["label_0"]);
+    expect(variantOf(nextTips.label_0).collection_index).toBe(77);
     expect(JSON.stringify(btbUi)).not.toContain(" or ");
 
     // Full export passes checkChestUi with DETAIL_SLOTS=38 and packs arrow & divider textures.
@@ -209,14 +217,14 @@ describe("detail nav arrows runtime", () => {
     // q_root has 0 deps and 1 visible successor (q_mid).
     h.chest.showQuest(h.view, "q_root");
     expect(h.view.detail.slots[3]).toBeUndefined();
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "t.mid" });
+    expect(h.view.detail.slots[37]).toMatchObject({ text: "|nav:t:q_mid|" });
     expect(h.view.detail.slots[4].text).not.toContain("|nav_prev|");
     expect(h.view.detail.slots[4].text).toContain("|nav_next|");
 
     // q_mid has 3 deps (q_root, q_prev2, q_hidden) -> only 2 visible; 3 successors (q_next1, q_next_ch2, q_secret) -> only 2 visible.
     h.chest.showQuest(h.view, "q_mid");
-    expect(h.view.detail.slots[3]).toMatchObject({ text: "tzgq.nav.prev_2" });
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "tzgq.nav.next_2" });
+    expect(h.view.detail.slots[3]).toMatchObject({ text: "|nav:n:2|" });
+    expect(h.view.detail.slots[37]).toMatchObject({ text: "|nav:n:2|" });
 
     // During inChoice or pending confirmation, arrows are removed from slots 3/37 and slot 4.
     const inChoiceSlots = h.detailMod.detailSlots(

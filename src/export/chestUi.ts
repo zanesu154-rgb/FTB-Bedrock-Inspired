@@ -10,7 +10,8 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker } from "./detailUi";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
+import type { Quest } from "../schema/quest";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
@@ -205,8 +206,22 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     minY: -(outerHeight - 224) / 2 + 4,
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
+  // Every quest has a detail on its own page, so the details list every quest of each campaign.
+  const questsByCampaign = new Map<string, Quest[]>();
+  for (const page of pages) for (const { quest } of page.details ?? []) {
+    const list = questsByCampaign.get(page.campaignId) ?? [];
+    if (!list.some(entry => entry.id === quest.id)) list.push(quest);
+    questsByCampaign.set(page.campaignId, list);
+  }
+  const navFor = (campaignId: string, quest: Quest) => {
+    const quests = questsByCampaign.get(campaignId) ?? [];
+    const byId = new Map(quests.map(entry => [entry.id, entry]));
+    const prev = (quest.deps ?? []).flatMap(dep => byId.get(dep) ?? []);
+    const next = quests.filter(entry => (entry.deps ?? []).includes(quest.id));
+    return { prev: navLabels("prev", prev), next: navLabels("next", next) };
+  };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, navFor(page.campaignId, quest)),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   const templates = factorChestDetails(details);

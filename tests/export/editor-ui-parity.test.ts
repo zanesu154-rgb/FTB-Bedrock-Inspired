@@ -19,9 +19,10 @@ it("matches the current quest book export byte for byte", async () => {
   // PR #74's follow-up (read a kill place only when a candidate has when) changed
   // those scripts again after its snapshot was taken; main has exported
   // cdf3258e… / 4dc09932… since that merge. Pack files are otherwise identical.
-  // The arrow tooltip now localizes its label (chest.js sends language keys,
-  // generated/layout.js drops questTitles, the label has localize: true).
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"4536c0da1843b8428d9546b899d798d1e296afec50534bf40cf781dfb1e4b15f"`);
+  // The arrow tooltip now localizes its label: one static localize: true label per
+  // possible target or count, picked by a tag that chest.js writes on the arrow slot;
+  // generated/layout.js no longer carries questTitles.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"45f8a5b553000c5c91895e514a165e3ce87b0ba755ff5bb2da249deb446efb45"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -40,7 +41,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"d55e45686760bcee29ccb9e3a949c1bffd355758ccd9582a98167de5e4a37063"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"b3faeeadb8353c9f352c5e93ac6d1dd43bb96122afce9477dcd158368c6d5359"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

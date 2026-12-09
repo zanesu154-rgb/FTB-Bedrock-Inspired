@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeResource } from "../../src/editor/resourceCatalog";
-import { DEFAULT_TOOLTIP_VIEWPORT, detailLanguage, detailName, questDetailUi, tooltipBounds } from "../../src/export/detailUi";
+import { DEFAULT_TOOLTIP_VIEWPORT, detailLanguage, detailName, navLabels, questDetailUi, tooltipBounds } from "../../src/export/detailUi";
 import type { UiControl } from "../../src/export/jsonUi";
 import type { Quest } from "../../src/schema/quest";
 import { context } from "../helpers";
@@ -78,7 +78,11 @@ describe("UI polish batch 1 & 2", () => {
       en_US: { ...ctx.lang.en_US, "tzgq.ui.choice_reward": "Choice Reward (%1 options)" },
       zh_CN: { ...ctx.lang.zh_CN, "tzgq.ui.choice_reward": "自选奖励（%1 选 1）" },
     });
-    const ui = questDetailUi(quest, "c1_p1_tips", 10, lang);
+    const nav = {
+      prev: navLabels("prev", [{ id: "a", titleKey: "t.a" }]),
+      next: navLabels("next", [{ id: "b", titleKey: "t.b" }]),
+    };
+    const ui = questDetailUi(quest, "c1_p1_tips", 10, lang, undefined, "prototype", undefined, undefined, undefined, nav);
 
     // Condition tooltip: top higher than icon (-8), top-left flush with icon top-right (+22)
     const condTarget = findControl(ui, "condition_target_0")!;

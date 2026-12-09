@@ -271,7 +271,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     maxDetail: Math.max(0, ...detailSizes), components,
   };
   // Arrow tooltips show "前置任务（n）" / "Prerequisites (n)" when a quest has several
-  // visible neighbours. The runtime sends tzgq.nav.prev_<n>; generate every count that can occur.
+  // visible neighbours. The detail UI has a static label tzgq.nav.prev_<n> for each count that
+  // can occur; generate the text for each.
   const enUi = parseLang(enTemplate), zhUi = parseLang(zhTemplate);
   for (const kind of ["prev", "next"] as const) {
     const most = Math.max(0, ...input.config.campaigns.flatMap(campaign => campaign.quests.map(quest =>
