@@ -78,8 +78,8 @@ it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input s
   const doc = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const data = doc.tzgq_quest_book.controls[0].tzgq_data;
   const entries: [string, UiControl][] = data.controls.flatMap(Object.entries);
-  const graphLayer = Math.max(...entries.filter(([name]) => !/^tzgq_(modal|detail)_/.test(name)).map(([, control]) => control.layer ?? 0));
-  const overlays = entries.filter(([name]) => /^tzgq_(modal|detail)_/.test(name));
+  const graphLayer = Math.max(...entries.filter(([name]) => !/^tzgq_(modal|detail|shared_detail)_/.test(name)).map(([, control]) => control.layer ?? 0));
+  const overlays = entries.filter(([name]) => name.startsWith("tzgq_modal_") || name === "tzgq_shared_detail_underlay");
   expect(overlays.length).toBeGreaterThan(4);
   for (const [name, overlay] of overlays) {
     const groups = Object.assign({}, ...overlay.controls!);

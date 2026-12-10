@@ -26,7 +26,10 @@ const START_CANVAS_SIDE = 8;
 export const DETAIL_LIMIT = 6;
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
-export const detailMarker = (id: string) => `|detail:${id}|panel:01|`;
+export const DETAIL_PANEL_MARKER = "|panel:01|";
+export const DETAIL_SHARED_UNDERLAY = "tzgq_shared_detail_underlay";
+export const DETAIL_SHARED_OVERLAY = "tzgq_shared_detail_overlay";
+export const detailMarker = (id: string) => `|detail:${id}${DETAIL_PANEL_MARKER}`;
 const collection = "container_items";
 const hover = { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" };
 const details = { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" };
@@ -558,9 +561,84 @@ export function detailHeading(quest: Pick<Quest, "repeatable" | "optional">) {
   return { headingMargin, headingWidth: Math.max(80, 350 - headingMargin * 2) };
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+const DETAIL_FOOTER_Y = 201;
+
+function detailLayer(marker: string, skin: SkinId, controls: NonNullable<UiControl["controls"]>, shield?: UiControl): UiControl {
+  return gate(marker, 0, {
+    ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
+    controls: [
+      ...(shield ? [{ shield }] : []),
+      { body: {
+        type: "collection_panel", collection_name: collection, size: [350, 224], layer: 2, controls,
+      } },
+    ],
+  });
+}
+
+function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport): {
+  shield: UiControl;
+  underlay: NonNullable<UiControl["controls"]>;
+  overlay: NonNullable<UiControl["controls"]>;
+} {
+  // Dividers stop at the frame's inner edge. The default frame (start_canvas, nine-slice 8/23/8/8) has an
+  // 8-unit side border; its 3-unit outline alone let the lines run over the grey border.
+  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
+  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
+  const dividerX = frameInsetLeft;
+  const dividerWidth = 350 - frameInsetLeft - frameInsetRight;
+  const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
+  const dividerAlpha = skin === "btb" ? 0.25 : 0.28;
+  const divider = (x: number, y: number, w: number, h: number): UiControl => ({
+    ...box(x, y, w, h), type: "image", texture: dividerTexture, alpha: dividerAlpha, layer: 1, keep_ratio: false,
+  });
+  return {
+    shield: overlayShield(skin),
+    underlay: [
+      { frame: image("start_canvas") },
+      { divider_top: divider(dividerX, 39, dividerWidth, 1) },
+      { divider_mid_v: divider(175, 40, 1, 61) },
+      { divider_mid_h: divider(dividerX, 101, dividerWidth, 1) },
+      { divider_bottom: divider(dividerX, 195, dividerWidth, 1) },
+      ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
+      { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
+      { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
+    ],
+    overlay: [
+      { close: titleClose(d) },
+      ...navArrows("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport),
+      ...navArrows("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport),
+      { inspect: button("inspect", d + 1, 16, DETAIL_FOOTER_Y, 80, "|enabled|") },
+      { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
+      { confirmation: gate("|confirm|", d + 4, {
+        type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
+        controls: [
+          { confirmation_shield: overlayShield(skin) },
+          { dialog: {
+            type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
+            controls: [
+              { frame: image("start_canvas") },
+              ...["claim", "consume"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
+              { accept: button("confirm", d + 29, 12, 61, 85) },
+              { cancel: button("back", d + 30, 110, 61, 85) },
+            ],
+          } },
+        ],
+      }) },
+    ],
+  };
+}
+
+export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport) {
+  const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport);
+  return {
+    underlay: detailLayer(DETAIL_PANEL_MARKER, skin, underlay, shield),
+    overlay: detailLayer(DETAIL_PANEL_MARKER, skin, overlay),
+  };
+}
+
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true): UiControl {
   const prefix = `tzgq.detail.${id}`;
-  const footerY = 201;
+  const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
   const headerTags: Record<string, UiControl>[] = [];
   let tagRight = 321;
   const pushTag = (name: string, iconTexture: string, iconWidth: number, iconHeight: number, tooltipKey?: string) => {
@@ -578,208 +656,162 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const { headingMargin, headingWidth } = detailHeading(quest);
-  // Dividers stop at the frame's inner edge. The default frame (start_canvas, nine-slice 8/23/8/8) has an
-  // 8-unit side border; its 3-unit outline alone let the lines run over the grey border.
-  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
-  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
-  const dividerX = frameInsetLeft;
-  const dividerWidth = 350 - frameInsetLeft - frameInsetRight;
-  const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
-  const dividerAlpha = skin === "btb" ? 0.25 : 0.28;
-  const divider = (x: number, y: number, w: number, h: number): UiControl => ({
-    ...box(x, y, w, h), type: "image", texture: dividerTexture, alpha: dividerAlpha, layer: 1, keep_ratio: false,
-  });
-  return gate(detailMarker(id), 0, {
-    ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
-    controls: [
-      { shield: overlayShield(skin) },
-      { body: {
-        type: "collection_panel", collection_name: collection, size: [350, footerY + 23], layer: 2,
-        controls: [
-          { frame: image("start_canvas") },
-          { divider_top: divider(dividerX, 39, dividerWidth, 1) },
-          { divider_mid_v: divider(175, 40, 1, 61) },
-          { divider_mid_h: divider(dividerX, 101, dividerWidth, 1) },
-          { divider_bottom: divider(dividerX, 195, dividerWidth, 1) },
-          { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
-          ...headerTags,
-          { close: titleClose(d) },
-          ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
-          ...(quest.repeatable ? [
-            { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
-            { state_cooldown_time: gate("|cooldown|", d + 4, {
-              ...box(29, 30, 90, 8), type: "collection_panel", collection_name: collection, layer: 3,
-              controls: [{
-                text: {
-                  ...box(0, 0, 90, 8), type: "label", text: "#hover_text", localize: false,
-                  color: [1, 1, 1], shadow: true, font_scale_factor: 0.8,
-                  collection_index: d + 2,
-                  bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection, binding_condition: "always" }],
-                },
-              }],
+  return detailLayer(detailMarker(id), skin, [
+    ...(shared?.underlay ?? []),
+    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+    ...headerTags,
+    ...(quest.repeatable ? [
+      { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
+      { state_cooldown_time: gate("|cooldown|", d + 4, {
+        ...box(29, 30, 90, 8), type: "collection_panel", collection_name: collection, layer: 3,
+        controls: [{
+          text: {
+            ...box(0, 0, 90, 8), type: "label", text: "#hover_text", localize: false,
+            color: [1, 1, 1], shadow: true, font_scale_factor: 0.8,
+            collection_index: d + 2,
+            bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection, binding_condition: "always" }],
+          },
+        }],
+      }) },
+    ] : []),
+    { description_scroll: {
+      ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
+      controls: [{
+        "scroll@common.scrolling_panel": {
+          ...box(0, 0, "100%", "100%"),
+          $show_background: false,
+          $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
+          $scrolling_content_anchor_from: "top_left",
+          $scrolling_content_anchor_to: "top_left",
+          $allow_scrolling_even_when_content_fits: false,
+          $desc_text: quest.descriptionKey,
+          $scroll_size: [5, "100%"],
+          $scroll_size_touch: [5, "100%"],
+          $scroll_bar_left_padding_size: [2, 0],
+          $scroll_bar_right_padding_size: [0, 0],
+          $scroll_bar_left_padding_size_touch: [2, 0],
+          $scroll_bar_right_padding_size_touch: [0, 0],
+          $scroll_bar_contained_touch: false,
+          $view_port_size_touch: ["fill", "100%"],
+          $scroll_box_visible_touch: false,
+          $scroll_track_image_control: "common.empty_panel",
+          $scroll_box_mouse_image_control: "chest.graph_scroll_thumb",
+          $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+          $scrolling_pane_size: ["100%", "100%"],
+          $scrolling_pane_offset: [0, 0],
+        },
+      }],
+    } },
+    ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
+      const x = iconX(91, i, quest.conditions.length);
+      const y = 65;
+      const slot = d + 5 + i;
+      const target = resolveIconControl(conditionArt(condition, releaseTextures), box(x, y, 20, 20), iconStrips, usedAnims, { layer: 2 });
+      const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 3 };
+      const isCheckmark = condition.type === "checkmark";
+      const countable = COUNTABLE_CONDITIONS.has(condition.type);
+      return [
+        { [`condition_icon_${i}`]: gate("|incomplete|", slot, { ...target, alpha: 0.6 }) },
+        { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
+        ...["ready", "done"].flatMap(status => isCheckmark
+          ? [{ [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, {
+            ...target, alpha: 1, layer: 2,
+            texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
+          }) }]
+          : [
+            { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 2 }) },
+            { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
+              ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
             }) },
-          ] : []),
-          ...navArrows("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport),
-          ...navArrows("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport),
-          { description_scroll: {
-            ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
-            controls: [{
-              "scroll@common.scrolling_panel": {
-                ...box(0, 0, "100%", "100%"),
-                $show_background: false,
-                $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
-                $scrolling_content_anchor_from: "top_left",
-                $scrolling_content_anchor_to: "top_left",
-                $allow_scrolling_even_when_content_fits: false,
-                $desc_text: quest.descriptionKey,
-                $scroll_size: [5, "100%"],
-                $scroll_size_touch: [5, "100%"],
-                $scroll_bar_left_padding_size: [2, 0],
-                $scroll_bar_right_padding_size: [0, 0],
-                $scroll_bar_left_padding_size_touch: [2, 0],
-                $scroll_bar_right_padding_size_touch: [0, 0],
-                $scroll_bar_contained_touch: false,
-                $view_port_size_touch: ["fill", "100%"],
-                $scroll_box_visible_touch: false,
-                $scroll_track_image_control: "common.empty_panel",
-                $scroll_box_mouse_image_control: "chest.graph_scroll_thumb",
-                $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
-                $scrolling_pane_size: ["100%", "100%"],
-                $scrolling_pane_offset: [0, 0],
-              },
-            }],
-          } },
-          { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
-          { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
-          ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
-            const x = iconX(91, i, quest.conditions.length);
-            const y = 65;
-            const slot = d + 5 + i;
-            const target = resolveIconControl(conditionArt(condition, releaseTextures), box(x, y, 20, 20), iconStrips, usedAnims, { layer: 2 });
-            const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 3 };
-            const isCheckmark = condition.type === "checkmark";
-            const countable = COUNTABLE_CONDITIONS.has(condition.type);
-            return [
-              { [`condition_icon_${i}`]: gate("|incomplete|", slot, { ...target, alpha: 0.6 }) },
-              { [`condition_pending_${i}`]: gate("|pending|", slot, { ...target, alpha: 0.6 }) },
-              ...["ready", "done"].flatMap(status => isCheckmark
-                ? [{ [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, {
-                  ...target, alpha: 1, layer: 2,
-                  texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
-                }) }]
-                : [
-                  { [`condition_active_${i}_${status}`]: gate(`|${status}|`, slot, { ...target, alpha: 1, layer: 2 }) },
-                  { [`condition_${status}_${i}`]: gate(`|${status}|`, slot, {
-                    ...badge, texture: `textures/tzgq/${status === "ready" ? "detail_check_ready" : "start_badge_complete"}`,
-                  }) },
-                ]),
-              // box() sets top-left anchors; without them the badge was placed from the panel centre.
-              ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
-                ...box(x + 10, y - 4, 10, 10), type: "image", layer: 6,
-                texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
-              } }] : []),
-              ...(countable ? [{ [`condition_count_${i}`]: {
-                ...box(x - 6, y + 13, 26, 8),
-                type: "collection_panel",
-                collection_name: collection,
-                layer: 5,
-                controls: [{
-                  text: {
-                    ...box(0, 0, "100%", "100%"),
-                    type: "label",
-                    text: "#hover_text",
-                    localize: false,
-                    color: [1, 1, 1] as [number, number, number],
-                    shadow: true,
-                    text_alignment: "right",
-                    font_scale_factor: 0.5,
-                    allow_clipping: false,
-                    collection_index: d + DETAIL_PROGRESS_START + i,
-                    bindings: [{
-                      binding_name: "#hover_text",
-                      binding_type: "collection",
-                      binding_collection_name: collection,
-                      binding_condition: "always",
-                    }],
-                  },
-                }],
-              } }] : []),
-              { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i, viewport) },
-            ];
-          }),
-          ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
-            const x = iconX(259, i, quest.rewards.length);
-            const y = 65;
-            const slot = d + 11 + i;
-            const texture = rewardArt(reward, releaseTextures);
-            const countText = rewardCountText(reward);
-            return [
-              { [`reward_icon_${i}`]: resolveIconControl(texture, box(x, y, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
-              ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
-                ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
-                type: "image", layer: 4,
-                texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
-              }) })),
-              ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
-              { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
-                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : lotteryAnimated(reward) ? "tzgq.ui.detail_click_lottery" : "tzgq.ui.detail_click_claim",
-                language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },
-            ];
-          }),
-          { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
-          { back: button("back", d, 254, footerY, 80, "|enabled|") },
-          { confirmation: gate("|confirm|", d + 4, {
-            type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
+          ]),
+        // box() sets top-left anchors; without them the badge was placed from the panel centre.
+        ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
+          ...box(x + 10, y - 4, 10, 10), type: "image", layer: 6,
+          texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
+        } }] : []),
+        ...(countable ? [{ [`condition_count_${i}`]: {
+          ...box(x - 6, y + 13, 26, 8),
+          type: "collection_panel",
+          collection_name: collection,
+          layer: 5,
+          controls: [{
+            text: {
+              ...box(0, 0, "100%", "100%"),
+              type: "label",
+              text: "#hover_text",
+              localize: false,
+              color: [1, 1, 1] as [number, number, number],
+              shadow: true,
+              text_alignment: "right",
+              font_scale_factor: 0.5,
+              allow_clipping: false,
+              collection_index: d + DETAIL_PROGRESS_START + i,
+              bindings: [{
+                binding_name: "#hover_text",
+                binding_type: "collection",
+                binding_collection_name: collection,
+                binding_condition: "always",
+              }],
+            },
+          }],
+        } }] : []),
+        { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i, viewport) },
+      ];
+    }),
+    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
+      const x = iconX(259, i, quest.rewards.length);
+      const y = 65;
+      const slot = d + 11 + i;
+      const texture = rewardArt(reward, releaseTextures);
+      const countText = rewardCountText(reward);
+      return [
+        { [`reward_icon_${i}`]: resolveIconControl(texture, box(x, y, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
+        ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
+          ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
+          type: "image", layer: 4,
+          texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
+        }) })),
+        ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
+        { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
+          reward.type === "choice" ? "tzgq.ui.detail_click_choose" : lotteryAnimated(reward) ? "tzgq.ui.detail_click_lottery" : "tzgq.ui.detail_click_claim",
+          language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },
+      ];
+    }),
+    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
+      [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
+        type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
+        controls: [
+          { choice_shield: overlayShield(skin) },
+          { dialog: {
+            type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
             controls: [
-              { confirmation_shield: overlayShield(skin) },
-              { dialog: {
-                type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
-                controls: [
-                  { frame: image("start_canvas") },
-                  ...["claim", "consume"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
-                  { accept: button("confirm", d + 29, 12, 61, 85) },
-                  { cancel: button("back", d + 30, 110, 61, 85) },
-                ],
-              } },
+              { frame: image("start_canvas") },
+              { prompt: { ...label("tzgq.ui.choice_prompt", 12, 12, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+              ...reward.options.flatMap((option, k) => {
+                const ox = iconX(105, k, reward.options.length);
+                const oy = 40;
+                const optCount = rewardCountText(option);
+                const choiceViewport: TooltipViewport = {
+                  minX: viewport.minX - 70, maxX: viewport.maxX - 70,
+                  minY: viewport.minY - 58, maxY: viewport.maxY - 58,
+                };
+                return [
+                  { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
+                  ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
+                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
+                ];
+              }),
+              { cancel: button("back", d + 30, 62, 82, 86) },
             ],
-          }) },
-          ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
-            [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
-              type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
-              controls: [
-                { choice_shield: overlayShield(skin) },
-                { dialog: {
-                  type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
-                  controls: [
-                    { frame: image("start_canvas") },
-                    { prompt: { ...label("tzgq.ui.choice_prompt", 12, 12, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
-                    ...reward.options.flatMap((option, k) => {
-                      const ox = iconX(105, k, reward.options.length);
-                      const oy = 40;
-                      const optCount = rewardCountText(option);
-                      const choiceViewport: TooltipViewport = {
-                        minX: viewport.minX - 70, maxX: viewport.maxX - 70,
-                        minY: viewport.minY - 58, maxY: viewport.maxY - 58,
-                      };
-                      return [
-                        { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
-                        ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
-                      ];
-                    }),
-                    { cancel: button("back", d + 30, 62, 82, 86) },
-                  ],
-                } },
-              ],
-            }),
-          }]),
-          ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
-            [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, releaseTextures, iconStrips, usedAnims),
-          }]),
+          } },
         ],
-      } },
-    ],
-  });
+      }),
+    }]),
+    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
+      [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, releaseTextures, iconStrips, usedAnims),
+    }]),
+    ...(shared?.overlay ?? []),
+  ], shared?.shield);
 }
 
 const entityNames: Record<string, [string, string]> = {

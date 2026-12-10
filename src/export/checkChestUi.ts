@@ -2,7 +2,7 @@ import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
-import { DETAIL_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker } from "./detailUi";
+import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
 import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
@@ -69,6 +69,19 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
   const detailStart = Math.max(1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
+  function visitDetail(name: string, parent: UiControl) {
+    for (const [key, control] of children(parent)) {
+      const slot = control.collection_index;
+      if ((slot !== undefined || control.type === "button") &&
+          (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
+        fail(`${name}/${key} 详情槽 ${slot} 无效`);
+      }
+      if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+        fail(`${name}/${key} 缺少贴图 ${control.texture}`);
+      }
+      visitDetail(name, control);
+    }
+  }
   for (const page of allPages) {
     const id = page.token.split("/").at(-1);
     const name = `tzgq_page_${id}`;
@@ -162,18 +175,20 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         continue;
       }
       expectedDetails.add(detailName);
-      const visitDetail = (key: string, control: UiControl) => {
-        const slot = control.collection_index;
-        if ((slot !== undefined || control.type === "button") &&
-            (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
-          fail(`${detailName}/${key} 详情槽 ${slot} 无效`);
-        }
-        if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
-          fail(`${detailName}/${key} 缺少贴图 ${control.texture}`);
-        }
-        for (const [child, value] of children(control)) visitDetail(child, value);
-      };
-      for (const [child, value] of children(detail)) visitDetail(child, value);
+      visitDetail(detailName, detail);
+    }
+  }
+  const hasDetails = [...controls.keys()].some(name => name.startsWith("tzgq_detail_"));
+  for (const name of [DETAIL_SHARED_UNDERLAY, DETAIL_SHARED_OVERLAY]) {
+    const layers = children(shell).filter(([key]) => key === name);
+    if (layers.length !== Number(hasDetails)) fail(`${name} 共用详情层数量无效`);
+    for (const [, layer] of layers) {
+      const visibility = layer.bindings?.filter(binding => binding.target_property_name === "#visible");
+      if (layer.type !== "collection_panel" || layer.collection_name !== "container_items" || layer.collection_index !== 0 ||
+          visibility?.length !== 1 || visibility[0].source_property_name !== hasTag(DETAIL_PANEL_MARKER)) {
+        fail(`${name} 缺少共用详情标记`);
+      }
+      visitDetail(name, layer);
     }
   }
   for (const [name, modal] of controls) {

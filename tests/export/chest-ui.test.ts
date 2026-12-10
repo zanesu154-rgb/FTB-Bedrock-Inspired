@@ -2,7 +2,7 @@ import { skinView } from "../../src/skin/vanilla-icons";
 import { contrastRatio } from "../../src/ui/contrast";
 import type { UiControl } from "../../src/export/jsonUi";
 import { factorChestDetails } from "../../src/export/chestTemplates";
-import { questDetailUi, tooltipBounds } from "../../src/export/detailUi";
+import { DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, questDetailUi, tooltipBounds } from "../../src/export/detailUi";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { parseLang } from "../../src/schema/lang";
 import { expect, it } from "vitest";
@@ -95,16 +95,43 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const detailKey = `tzgq_detail_${route.details![0].id}`;
   expect(controls[detailKey].collection_index).toBe(0);
   const body = controls[detailKey].controls.find((group: Record<string, unknown>) => group.body).body;
-  const inspect = body.controls.find((group: Record<string, unknown>) => group.inspect).inspect;
-  const detailPress = inspect.controls.find((group: Record<string, unknown>) => group.press).press;
+  const childMap = (control: UiControl) => Object.assign({}, ...(control.controls ?? [])) as Record<string, UiControl>;
+  const controlCount = (control: UiControl): number => 1 + (control.controls ?? [])
+    .flatMap(group => Object.values(group)).reduce((sum, child) => sum + controlCount(child), 0);
+  const underlay = controls[DETAIL_SHARED_UNDERLAY];
+  const overlay = controls[DETAIL_SHARED_OVERLAY];
+  const detailInstances = Object.entries(controls).filter(([key]) => key.startsWith("tzgq_detail_"));
+  expect(detailInstances.length).toBeGreaterThan(1);
+  const backBody = childMap(childMap(underlay).body);
+  const frontBody = childMap(childMap(overlay).body);
+  for (const layer of [underlay, overlay]) {
+    expect(container.controls.filter((group: Record<string, unknown>) => Object.values(group).includes(layer))).toHaveLength(1);
+    expect(layer).toMatchObject({ type: "collection_panel", collection_name: "container_items", collection_index: 0 });
+    expect(layer.bindings.filter(({ target_property_name }: { target_property_name: string }) => target_property_name === "#visible"))
+      .toEqual([expect.objectContaining({ source_property_name: "(not ((#hover_text - '|panel:01|') = #hover_text))" })]);
+  }
+  for (const [, instance] of detailInstances) {
+    const detail = childMap(instance as UiControl);
+    const questBody = childMap(detail.body);
+    expect(detail.shield).toBeUndefined();
+    expect(questBody.heading).toBeDefined();
+    for (const name of [...Object.keys(backBody), ...Object.keys(frontBody)]) {
+      expect(questBody[name]).toBeUndefined();
+    }
+  }
+  const uniqueCount = detailInstances.reduce((sum, [, instance]) => sum + controlCount(instance as UiControl), 0);
+  const sharedCount = controlCount(underlay) + controlCount(overlay);
+  // Each shared layer adds its own root and body around the controls formerly in each quest.
+  const replicatedCount = uniqueCount + detailInstances.length * (sharedCount - 4);
+  expect(replicatedCount - (uniqueCount + sharedCount)).toBeGreaterThan(70);
+  const detailPress = childMap(frontBody.inspect).press;
   detailPress.collection_index = 500;
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   expect(selfCheck(files, []).join("\n")).toMatch(/详情槽 500 无效/);
   detailPress.collection_index = route.detailStart! + 1;
-  expect(body.controls.find((group: Record<string, unknown>) => group.close).close.controls
-    .find((group: Record<string, unknown>) => group.close_icon).close_icon.texture).toBe("textures/tzgq/start_close");
-  expect(body.controls.find((group: Record<string, unknown>) => group.description_scroll).description_scroll.offset[1])
-    .toBeGreaterThan(body.controls.find((group: Record<string, unknown>) => group.goals).goals.offset[1]);
+  expect(childMap(frontBody.close).close_icon.texture).toBe("textures/tzgq/start_close");
+  expect(Number(childMap(body).description_scroll.offset![1]))
+    .toBeGreaterThan(Number(backBody.goals.offset![1]));
   const list = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
     .sidebar_content.controls.find((group: Record<string, unknown>) => group.chapter_list).chapter_list;
   const first = list.controls.find((group: Record<string, unknown>) => group.entry_0_0).entry_0_0.controls[0].chapter_row;
@@ -129,6 +156,17 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   entity["minecraft:entity"].description.is_summonable = false;
   files.set(entityPath, new TextEncoder().encode(JSON.stringify(entity)));
   expect(selfCheck(files, required).join("\n")).toMatch(/quest_book_view.json.*必须允许脚本召唤/);
+});
+
+it("omits both shared detail layers when the book has no quests", async () => {
+  const config = loadSampleConfig();
+  config.campaigns.forEach(campaign => { campaign.quests = []; });
+  const { lang, skin } = context();
+  const { chestUi } = await buildPackFiles({
+    config, lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
+  });
+  const entries = chestUi.tzgq_quest_book.controls[0].tzgq_data.controls;
+  expect(entries.some(group => DETAIL_SHARED_UNDERLAY in group || DETAIL_SHARED_OVERLAY in group)).toBe(false);
 });
 
 it("sizes bilingual tooltips and flips them inside the outer viewport", () => {
