@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ItemStack as HarnessItemStack, loadRuntime } from "./chest-harness";
 import * as mirror from "../../src/export/lottery";
 
-type Lottery = { rewardIndex: number; position: number; sub?: number; phase: string; pick?: number; started?: number; distance?: number };
+type Lottery = { rewardIndex: number; position: number; sub?: number; phase: string; pick?: number; started?: number; distance?: number; art?: string[] };
 
 const runtimeLottery = loadRuntime<typeof mirror>("ui/lottery.js",
   ["LOTTERY_SUB", "LOTTERY_SPIN_TICKS", "LOTTERY_RARITIES", "lotteryBigWin", "lotteryDistance", "lotteryFrame", "lotteryTag"], {});
@@ -38,7 +38,7 @@ describe("lottery helpers", () => {
     const quarters = (tick: number) => { const f = mirror.lotteryFrame(tick, 32, 3); return f.cells * 4 + f.sub; };
     expect(quarters(1) - quarters(0)).toBeGreaterThanOrEqual(2);
     expect(quarters(119) - quarters(118)).toBeLessThanOrEqual(1);
-    expect(mirror.lotteryTag(0, 2, 3, "spin")).toBe("|lottery:0||lot:02_3||lot_spin||lot_roll|");
+    expect(mirror.lotteryTag(0, 2, 3, "spin")).toBe("|lottery:0||lot:02||lot_q3||lot_spin||lot_roll|");
   });
 });
 
@@ -53,12 +53,12 @@ describe("lottery panel slots", () => {
     for (const state of ["locked", "active"]) {
       expect(slots({ complete: false, conditions: {}, rewards: {} }, state)[23]?.action).toMatchObject({ kind: "lottery_open", rewardIndex: 0 });
       const view = slots({ complete: false, conditions: {}, rewards: {} }, state, {});
-      expect(view[4]?.text).toBe("|lottery:0||lot:00_0||lot_idle||lot_view|");
+      expect(view[4]?.text).toBe("|lottery:0||lot:00||lot_q0||lot_idle||lot_view|");
       expect(view[29]).toBeUndefined();
       expect(view[30]?.action?.kind).toBe("lottery_back");
     }
     const open = slots({ complete: true, conditions: {}, rewards: {} }, "claimable", { position: 1 });
-    expect(open[4]?.text).toBe("|lottery:0||lot:01_0||lot_idle||lot_can|");
+    expect(open[4]?.text).toBe("|lottery:0||lot:01||lot_q0||lot_idle||lot_can|");
     expect(open[29]?.action).toMatchObject({ kind: "lottery_spin", rewardIndex: 0 });
     expect(open[0]).toBeUndefined(); // the detail's own buttons wait behind the panel
   });
@@ -66,10 +66,13 @@ describe("lottery panel slots", () => {
   it("offers skip while spinning and OK when stopped", () => {
     const record = { complete: true, conditions: {}, rewards: { r_lot: { state: "claimed", pick: 2 } } };
     const spinning = slots(record, "complete", { phase: "spin", position: 1, sub: 2 });
-    expect(spinning[4]?.text).toBe("|lottery:0||lot:01_2||lot_spin||lot_roll|");
+    expect(spinning[4]?.text).toBe("|lottery:0||lot:01||lot_q2||lot_spin||lot_roll|");
     expect(spinning[23]?.action?.kind).toBe("lottery_skip");
+    // Six rolling cells around the pointer, from the exported art (frame + icon paths).
+    const withArt = slots(record, "complete", { phase: "spin", position: 1, sub: 0, art: ["A", "B", "C"] } as Partial<Lottery>);
+    expect([17, 18, 19, 20, 21, 22].map(index => withArt[index]?.text)).toEqual(["C", "A", "B", "C", "A", "B"]);
     const done = slots(record, "complete", { phase: "done", position: 2 });
-    expect(done[4]?.text).toBe("|lottery:0||lot:02_0||lot_done||lot_roll|");
+    expect(done[4]?.text).toBe("|lottery:0||lot:02||lot_q0||lot_done||lot_roll|");
     expect(done[24]?.action?.kind).toBe("lottery_ok");
   });
 
@@ -90,7 +93,7 @@ describe("lottery runtime", () => {
     const runtime = loadRuntime<{
       lotteryAction: (view: unknown, action: Record<string, unknown>, snapshot?: unknown) => void;
       lotteryTick: (view: unknown) => boolean;
-    }>("ui/chest.js", ["lotteryAction", "lotteryTick"], {
+    }>("ui/chest.js", ["lotteryAction", "lotteryTick"], { lotteryArt: {},
       system, key: () => "", read: () => ({}), write: vi.fn(), ItemStack: HarnessItemStack, modalStart: 0, bookModals: {},
       dependencyState: vi.fn(), scopeFor: () => ({ id: "solo" }), recordFor: () => record, claim, ui: (id: string) => id,
       inspect: vi.fn(), layouts: {}, chestSlots: () => [],

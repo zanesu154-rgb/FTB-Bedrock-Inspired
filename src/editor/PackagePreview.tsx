@@ -53,6 +53,8 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   pageControl: (name: string) => UiControl | undefined;
   textures: Map<string, Texture>;
   language: LangPack;
+  /** Rolling-cell texts per lottery reward (generated/lottery.js). */
+  lotteryArt: Record<string, string[]>;
 };
 type Slot = { index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
@@ -187,7 +189,9 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const languageFor = (locale: keyof LangPack) => parseLang(
     new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
   );
-  return { built: result.built, pageControl, textures, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  const lotterySource = new TextDecoder().decode(result.files.get("Quests_BP/scripts/generated/lottery.js") ?? new Uint8Array());
+  const lotteryArt = JSON.parse(/^export const lotteryArt = (.*);\s*$/s.exec(lotterySource)?.[1] ?? "{}") as Record<string, string[]>;
+  return { built: result.built, pageControl, textures, lotteryArt, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
 export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom }: {
@@ -520,6 +524,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       if (lotteryPreview && activeLottery?.type === "random") {
         const canSpin = visual === "claimable" && !lotteryPreview.claimed;
         addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase, { canSpin }));
+        const art = artifact?.lotteryArt[`${campaign.id}/${quest.id}/${activeLottery.id}`] ?? [];
+        if (lotteryPreview.phase !== "idle" && art.length) for (let k = -2; k <= 3; k++) {
+          addData(d + 19 + k, art[((lotteryPreview.position + k) % art.length + art.length) % art.length]);
+        }
         if (lotteryPreview.phase === "idle") {
           if (canSpin) addData(d + 29, "|enabled|", text("tzgq.ui.lottery_spin"));
           addData(d + 30, "|enabled|", text("tzgq.ui.back"));
@@ -1003,8 +1011,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   }
   const extra = actionIndex !== undefined && action?.kind === "quest" ? " package-node" :
     actionIndex !== undefined && action?.kind === "chapter" ? " package-chapter" : "";
-  const textureBinding = control.bindings?.some(({ target_property_name }) => target_property_name === "#texture");
-  const textureKey = (textureBinding ? slot?.texture : undefined) ?? control.texture;
+  const textureBinding = control.bindings?.find(({ target_property_name }) => target_property_name === "#texture");
+  const textureKey = (textureBinding ? boundTexture(textureBinding.source_property_name, slot) : undefined) ?? control.texture;
   const texture = textureKey && scene.textures.get(textureKey);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text"
@@ -1074,6 +1082,17 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+}
+
+/**
+ * Texture a #texture binding picks from slot data: edges use the whole text; lottery cells split it into a
+ * fixed-length frame path ('%.Ns' * text) and the icon path after it.
+ */
+function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
+  const prefix = source && /'%\.(\d+)s' \*/.exec(source);
+  if (!prefix || !slot?.data) return slot?.texture;
+  const length = Number(prefix[1]);
+  return source!.startsWith("('%.") ? slot.data.slice(0, length) : slot.data.slice(length);
 }
 
 /** The lottery's idle strip: a looping offset animation ("@chest.tzgq_lot_slide_<cells>", one cell of 34 a second). */

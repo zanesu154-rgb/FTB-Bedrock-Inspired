@@ -1,5 +1,6 @@
 import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
 import { LOTTERY_RARITIES, lotteryAnimated } from "./lottery";
+import { lotteryArtSource } from "./detailUi";
 import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
@@ -282,6 +283,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     page.background = toPageBackground(chosen, pngSize(bytes));
     put(`Quests_RP/textures/tzgq/bg/${chosen.assetId}.png`, bytes);
   }
+  putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(input.config.campaigns, releaseTextures));
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
@@ -420,7 +422,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
   // Rarity frames for the lottery panel, only when some random reward plays it.
   if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
-    for (const rarity of LOTTERY_RARITIES) copyTexture(input, put, `lottery_${rarity}.png`);
+    for (let index = 0; index < LOTTERY_RARITIES.length; index++) copyTexture(input, put, `lot_frame_${index}.png`);
+    for (const side of ["left", "right"]) copyTexture(input, put, `lot_fade_${side}.png`);
   }
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
@@ -479,6 +482,7 @@ function replaced(path: string): boolean {
     || path === "Quests_BP/scripts/config/quests_config.js"
     || path === "Quests_BP/scripts/generated/build.js"
     || path === "Quests_BP/scripts/generated/layout.js"
+    || path === "Quests_BP/scripts/generated/lottery.js"
     || path === "Quests_BP/manifest.json"
     || path === "Quests_RP/manifest.json"
     || path === "Quests_RP/ui/tzgq/layouts.json"

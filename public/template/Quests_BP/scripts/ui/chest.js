@@ -2,6 +2,7 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
+import { lotteryArt } from "../generated/lottery.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { collectCount, inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
@@ -443,7 +444,8 @@ function lotteryAction(view, action, snapshot) {
   const { detail, player, campaign, scope } = view;
   if (action.kind === "lottery_open") {
     const pick = lotteryPick(view, detail.quest, action.entry, snapshot);
-    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, sub: 0, phase: "idle" };
+    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, sub: 0, phase: "idle",
+      art: lotteryArt[`${campaign.id}/${detail.quest.id}/${action.entry.id}`] ?? [] };
   } else if (action.kind === "lottery_back" || action.kind === "lottery_ok") {
     detail.lottery = undefined;
   } else if (action.kind === "lottery_skip") {

@@ -29,5 +29,5 @@ const pad = value => String(value).padStart(2, "0");
 /** Tags for the detail state slot while the lottery panel is open. */
 export function lotteryTag(rewardIndex, position, sub, phase, { canSpin = false } = {}) {
   const state = phase === "idle" ? `|lot_idle|${canSpin ? "|lot_can|" : "|lot_view|"}` : `|lot_${phase}||lot_roll|`;
-  return `|lottery:${rewardIndex}||lot:${pad(position)}_${sub}|${state}`;
+  return `|lottery:${rewardIndex}||lot:${pad(position)}||lot_q${sub}|${state}`;
 }
