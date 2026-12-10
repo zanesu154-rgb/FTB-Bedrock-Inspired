@@ -9,6 +9,7 @@ import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
 import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
+import { activeBountyCampaign, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -52,6 +53,14 @@ function forPlayer(player, operation) {
       report(error);
     }
   }
+  if (typeof activeBountyCampaign === "function") {
+    try {
+      const bounty = activeBountyCampaign(player);
+      if (bounty) operation(bounty.campaign, bounty.scope);
+    } catch (error) {
+      report(error);
+    }
+  }
 }
 
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandRegistry }) => {
@@ -71,6 +80,38 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
     system.run(() => { if (player.isValid) player.sendMessage(ui("open_book_hint")); });
     return { status: CustomCommandStatus.Success };
   });
+  if (typeof bountyEnabled !== "undefined" && bountyEnabled) {
+    customCommandRegistry.registerEnum("tzgq:bounty_timer", ["refresh", "failed", "abandon"]);
+    customCommandRegistry.registerCommand({
+      name: "tzgq:bounty_settings", description: "View or set your bounty timers in game minutes",
+      permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false,
+      optionalParameters: [
+        { name: "tzgq:bounty_timer", type: CustomCommandParamType.Enum },
+        { name: "minutes", type: CustomCommandParamType.Float },
+      ],
+    }, (origin, timer, minutes) => {
+      const player = origin.sourceEntity;
+      if (origin.sourceType !== CustomCommandSource.Entity || player?.typeId !== "minecraft:player") {
+        return { status: CustomCommandStatus.Failure };
+      }
+      const valid = timer === undefined || validBountyMinutes(timer, minutes);
+      system.run(() => {
+        if (!player.isValid) return;
+        try {
+          if (!valid) {
+            player.sendMessage(ui("bounty_timer_usage"));
+            return;
+          }
+          const { refresh, failed, abandon } = bountyTimerSettings(player, timer, minutes);
+          player.sendMessage(ui("bounty_timer_settings", String(refresh), String(failed), String(abandon)));
+        } catch (error) {
+          report(error);
+          if (player.isValid) player.sendMessage(ui("error"));
+        }
+      });
+      return { status: valid ? CustomCommandStatus.Success : CustomCommandStatus.Failure };
+    });
+  }
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);
   customCommandRegistry.registerCommand({
     name: "tzgq:team", description: "Manage Graph Quests teams",
@@ -106,6 +147,8 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
 });
 
 world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
+  try { if (typeof bountyDeath === "function") bountyDeath(deadEntity); }
+  catch (error) { report(error); }
   const entityId = deadEntity.typeId;
   forPlayer(damageSource.damagingEntity, (campaign, scope) =>
     creditKill(campaign, scope, entityId, damageSource.damagingEntity, deadEntity));

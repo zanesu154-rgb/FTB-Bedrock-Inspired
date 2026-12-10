@@ -28,6 +28,7 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
       : [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
     action: { kind: "modal_campaign", id: campaign.id },
   })) ?? [];
+  if (config?.bounty) campaigns.push({ label: config.bounty.titleKey, icon: config.bounty.icon, action: { kind: "modal_bounty", id: "bounty" } });
   const lists = config?.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter => {
     const rows = chapter.pages.flatMap(page => campaign.quests
       .filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)

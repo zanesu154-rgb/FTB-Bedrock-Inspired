@@ -3,6 +3,7 @@ import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
+import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS } from "../schema/bounty";
 import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 
 import type { PageBackground } from "./background";
@@ -121,10 +122,10 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
     }));
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
-  const detailStart = Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
+  const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
   const modalStart = detailStart + DETAIL_SLOTS;
   const modals = createBookModals(config);
-  if (modalStart + MODAL_SLOTS > CONTAINER_SLOTS) throw Error("任务书弹窗超出容器的 500 槽上限");
+  if (modalStart + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0) > CONTAINER_SLOTS) throw Error("任务书弹窗超出容器的 500 槽上限");
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;

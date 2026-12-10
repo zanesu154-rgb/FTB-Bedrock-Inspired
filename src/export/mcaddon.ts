@@ -32,6 +32,9 @@ import { effectiveBackground, toPageBackground } from "./background";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
+import { bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
+import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
+import { DETAIL_SLOTS } from "./detailUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -82,9 +85,11 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
+  const artConfig = bountyArtConfig(input.config);
+  const bounty = input.config.bounty;
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
-  const imported = usedImportedResources(input.config, input.importedResources, uploadedIconIds);
+  const imported = usedImportedResources(artConfig, input.importedResources, uploadedIconIds);
   const packDependencies = requiredMainPacks(imported.values());
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
@@ -140,7 +145,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   };
   const toastEnabled = input.completionToastEnabled !== false;
   const chapterToastOn = input.config.campaigns.some(campaign => campaign.chapters.some(chapter => chapter.completionToast === "on"));
-  const exportToastUi = toastEnabled || chapterToastOn;
+  const exportToastUi = toastEnabled || chapterToastOn || Boolean(bounty);
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
@@ -150,7 +155,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
-  const detailLang = detailLanguage(built.pages.flatMap(page => page.details ?? []), {
+  const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(entry => ({ id: bountyDetailId(entry.id), quest: bountyQuest(entry) }))) ?? [];
+  const detailLang = detailLanguage([...built.pages.flatMap(page => page.details ?? []), ...bountyDetails], {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   }, input.itemNames);
@@ -201,7 +207,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const iconStrips = new Map<string, IconStripMeta>();
   const builtStripKeys = new Set<string>();
-  for (const id of usedVanillaIcons(input.config, uploadedIconIds)) {
+  for (const id of usedVanillaIcons(artConfig, uploadedIconIds)) {
     if (releaseTextures.has(id)) continue;
     const seqFrames = animateSequences ? input.releaseIconSequences?.get(id)?.filter(isPng) : undefined;
     if (seqFrames && seqFrames.length >= 2) {
@@ -233,7 +239,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   // Any-of conditions rotate through their members' art in the detail target slot.
   if (animateSequences) {
-    for (const campaign of input.config.campaigns) {
+    for (const campaign of artConfig.campaigns) {
       for (const quest of campaign.quests) {
         for (const condition of quest.conditions) {
           const members = carouselMembers(condition);
@@ -284,8 +290,18 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     page.background = toPageBackground(chosen, pngSize(bytes));
     put(`Quests_RP/textures/tzgq/bg/${chosen.assetId}.png`, bytes);
   }
-  putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(input.config.campaigns, releaseTextures));
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview);
+  putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, releaseTextures));
+  if (bounty) {
+    const icon = (id: string) => {
+      if (uploadedIconIds.has(id)) return resolveForeground(id, true).texture;
+      const release = releaseTextures.get(id) ?? releaseTextures.get(nodeReleaseKey(id) ?? "");
+      return release && !release.startsWith("textures/tzgq/strips/") ? release : resolveForeground(id, uploads.has(id)).texture;
+    };
+    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(bounty, built.modalStart - DETAIL_SLOTS, icon));
+    for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
+    addBountyLanguage(bounty, detailLang, input.itemNames);
+  }
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, bounty);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -336,7 +352,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   putText(files, "Quests_BP/scripts/generated/toastIcons.js", `export const toastIcons = ${JSON.stringify(toastIcons, null, 2)};\nexport const toastIds = ${JSON.stringify(toastIds, null, 2)};\n`);
   const timeTextures = new Set<"day" | "night">();
-  for (const campaign of input.config.campaigns) {
+  for (const campaign of artConfig.campaigns) {
     for (const quest of campaign.quests) {
       for (const condition of quest.conditions) {
         if ("when" in condition && condition.when?.time) timeTextures.add(condition.when.time);
@@ -349,7 +365,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   if (!forPreview) putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, Boolean(bounty)), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
@@ -361,7 +377,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const shapes = new Set<Shape>();
   const icons = new Set<string>();
-  for (const campaign of input.config.campaigns) {
+  for (const campaign of artConfig.campaigns) {
     for (const chapter of campaign.chapters) if (!chapter.icon.includes(":")) icons.add(chapter.icon);
     for (const quest of campaign.quests) {
       shapes.add(questShape(quest));
@@ -419,7 +435,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/${STATUS_BADGE_PREFIX}.png`, transparentBadge);
   }
   // Rarity frames for the lottery panel, only when some random reward plays it.
-  if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
+  if (artConfig.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
     for (let index = 0; index < LOTTERY_RARITIES.length; index++) copyTexture(input, put, `lot_frame_${index}.png`);
     for (const name of ["lot_fade_left", "lot_fade_right", "lot_solid"]) copyTexture(input, put, `${name}.png`);
   }
@@ -448,9 +464,11 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
   const sectionSize = (prefix: string) => groups.filter(group => Object.keys(group)[0].startsWith(prefix))
     .reduce((sum, group) => sum + bytes(JSON.stringify(group)), 0);
   const graph = sectionSize("tzgq_page_");
-  const detail = sectionSize("tzgq_detail_");
+  const normalDetail = sectionSize("tzgq_detail_");
+  const bountyDetail = sectionSize("tzgq_bounty_detail_");
+  const detail = normalDetail + bountyDetail;
   const modal = sectionSize("tzgq_modal_");
-  const detailSizes = groups.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"))
+  const detailSizes = groups.filter(group => /^tzgq_(?:bounty_)?detail_/.test(Object.keys(group)[0]))
     .map(group => bytes(JSON.stringify(group)));
   const components: Record<string, number> = {};
   for (const [key, value] of Object.entries(chestUi)) {
@@ -458,7 +476,9 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
     if (match) components[match[1]] = (components[match[1]] ?? 0) + bytes(JSON.stringify({ [key]: value }));
   }
   components.graph = graph;
-  components.detailInstances = detail;
+  components.detailInstances = normalDetail;
+  const bounty = sectionSize("tzgq_bounty_");
+  if (bounty) components.bounty = bounty;
   components.modals = modal;
   components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
   const uiStats = {

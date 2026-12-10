@@ -1,0 +1,48 @@
+import type { Bounty, BountyBoard, BountyWood, Quest, QuestConfig } from "./quest";
+
+export const BOUNTY_CAMPAIGN = "$bounty";
+const BOUNTY_CHAPTER = "bounty";
+export const BOUNTY_PAGE = "|bounty_board|";
+export const BOUNTY_SLOT_LIMIT = 8;
+export const BOUNTY_DETAIL_LIMIT = 64;
+export const BOUNTY_ACTION_SLOTS = 30;
+export const BOUNTY_METADATA_SLOTS = BOUNTY_SLOT_LIMIT * 2;
+
+const defaultWood = { common: "oak", uncommon: "bamboo", rare: "warped", epic: "mangrove", legend: "crimson" } as const;
+
+export function bountyWood(bounty: Bounty): BountyWood {
+  return bounty.sign ?? defaultWood[bounty.rarity ?? "common"];
+}
+
+export function bountyUrgency(bounty: Bounty) {
+  return bounty.noDeath || bounty.wanted ? "red" : bounty.timeLimitMinutes ? "orange" : "none";
+}
+
+export function bountyQuest(bounty: Bounty): Quest {
+  return {
+    id: bounty.id, chapterId: BOUNTY_CHAPTER, pageId: BOUNTY_CHAPTER, x: 40, y: 40,
+    titleKey: bounty.titleKey, descriptionKey: bounty.descriptionKey, icon: bounty.icon,
+    shape: "square", deps: [], conditions: bounty.conditions, rewards: bounty.rewards,
+  };
+}
+
+export function boardSlots(board: BountyBoard) {
+  return board.slots + (board.reputation?.unlocks.reduce((total, entry) => total + (entry.slots ?? 0), 0) ?? 0);
+}
+
+export function bountyArtConfig(config: QuestConfig): QuestConfig {
+  const board = config.bounty;
+  if (!board) return config;
+  return {
+    ...config, campaigns: [...config.campaigns, {
+      id: BOUNTY_CAMPAIGN, progressMode: "solo", titleKey: board.titleKey,
+      quests: board.pools.flatMap(pool => pool.bounties.map(bountyQuest)),
+      chapters: [{ id: BOUNTY_CHAPTER, titleKey: board.titleKey, icon: board.icon, order: 1,
+        pages: [{ id: BOUNTY_CHAPTER, width: 350, height: 200 }] }],
+    }],
+  };
+}
+
+export const bountyDetailId = (id: string) => `bty_${id}`;
+
+export const bountyToastId = (sequence: number) => `b${String(sequence).padStart(4, "0")}`;

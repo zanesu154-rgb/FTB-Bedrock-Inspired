@@ -2,6 +2,7 @@ import { system, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { collectCount, completeCondition, countInventory } from "./index.js";
 import { conditionState, createProgressSnapshot, rollRepeatable, scopeFor, unlocked } from "../progress/store.js";
+import { activeBountyCampaign, bountyEnabled } from "../bounty/index.js";
 
 export const POLL_INTERVAL_TICKS = 20;
 export const MAX_PLAYERS_PER_TICK = 8;
@@ -59,7 +60,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
       break;
     }
   }
-  if (!hasWork) return { playersChecked: 0, checks: 0 };
+  if (!hasWork && !(typeof bountyEnabled !== "undefined" && bountyEnabled)) return { playersChecked: 0, checks: 0 };
 
   const players = world.getAllPlayers?.() ?? [];
   if (!players.length) return { playersChecked: 0, checks: 0 };
@@ -82,11 +83,21 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
 
     let location;
     let dimensionId;
+    let biomeId;
+    let queriedBiome = false;
     let inventoryCounts;
     const tagState = { tags: undefined, tagCache: new Map() };
     const scoreCache = new Map();
     const getLocation = () => (location ??= player.location);
     const getDimensionId = () => (dimensionId ??= player.dimension?.id);
+    const getBiomeId = () => {
+      if (!queriedBiome) {
+        queriedBiome = true;
+        try { biomeId = player.dimension?.getBiome?.(getLocation())?.id; }
+        catch { /* Try a loaded position on the next poll. */ }
+      }
+      return biomeId;
+    };
     const getInventoryCounts = () => {
       if (inventoryCounts) return inventoryCounts;
       try {
@@ -100,7 +111,17 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
     let cursor = 0;
     let hitBudget = false;
 
-    for (const campaign of campaigns.values()) {
+    const bounty = typeof activeBountyCampaign === "function" ? activeBountyCampaign(player) : undefined;
+    const sent = requestedSignals.get(player.id);
+    if (sent && typeof bountyEnabled !== "undefined" && bountyEnabled) {
+      const active = new Set(bounty?.campaign.quests.map(quest => quest.id));
+      for (const key of sent) {
+        const instance = /^\$bounty\/(bounty:\d+)\//.exec(key)?.[1];
+        if (instance && !active.has(instance)) sent.delete(key);
+      }
+    }
+    const pollingCampaigns = bounty ? [...campaigns.values(), bounty.campaign] : campaigns.values();
+    for (const campaign of pollingCampaigns) {
       const polls = campaign.pollConditions;
       const signals = campaign.scriptEvents;
       const totalInCampaign = (polls?.length ?? 0) + (signals?.length ?? 0);
@@ -112,7 +133,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
 
       let scope;
       try {
-        scope = scopeFor(player, campaign);
+        scope = campaign === bounty?.campaign ? bounty.scope : scopeFor(player, campaign);
       } catch {
         cursor += totalInCampaign;
         continue;
@@ -159,6 +180,10 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
                   loc.z >= minZ && loc.z <= maxZ;
               }
             }
+          } else if (condition.type === "reach_dimension") {
+            matched = getDimensionId() === condition.dimensionId;
+          } else if (condition.type === "reach_biome") {
+            matched = (!condition.dimensionId || getDimensionId() === condition.dimensionId) && getBiomeId() === condition.biomeId;
           } else if (condition.type === "has_tag") {
             matched = readPlayerTag(player, condition.tag, tagState);
           } else if (condition.type === "scoreboard") {
@@ -181,7 +206,8 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
           }
           cursor++;
           const existingSent = requestedSignals.get(player.id);
-          if (existingSent?.has(condition.eventId)) continue;
+          const key = campaign === bounty?.campaign ? `${campaign.id}/${quest.id}/${condition.eventId}` : condition.eventId;
+          if (existingSent?.has(key)) continue;
           const snap = getSnapshot();
           rollRepeatable(scope, campaign, quest, snap);
           const record = snap.record(quest.id);
@@ -193,7 +219,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
             sent = new Set();
             requestedSignals.set(player.id, sent);
           }
-          sent.add(condition.eventId);
+          sent.add(key);
           try {
             system.sendScriptEvent?.("tzgq:request_signal", JSON.stringify({
               playerId: player.id,

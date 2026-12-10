@@ -1,0 +1,86 @@
+import { expect, it } from "vitest";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { bountyBoardSchema } from "../../src/schema/quest";
+import { validate } from "../../src/schema/validate";
+import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+
+function fixture() {
+  const config = loadSampleConfig();
+  const { lang, skin } = context();
+  const { titleKey, descriptionKey } = config.campaigns[0].quests[0];
+  config.bounty = bountyBoardSchema.parse({
+    titleKey, icon: "book", reroll: { cost: { type: "xp", unit: "levels", amount: 0 } },
+    reputation: { unlocks: [{ at: 10, slots: 2, rerollDiscount: 25 }] },
+    pools: [{ id: "pool", weight: 1, bounties: [{
+      id: "hunt", titleKey, descriptionKey, icon: "book", rarity: "epic", timeLimitMinutes: 5, weight: 1,
+      conditions: [{ id: "check", type: "checkmark" }],
+      rewards: [{ id: "choose", type: "choice", options: [
+        { type: "xp", amount: 1, unit: "levels" }, { type: "item", itemId: "minecraft:apple", count: 1 },
+      ] }],
+    }] }],
+  });
+  return { config, lang, skin, board: config.bounty };
+}
+
+it("defaults and validates a board alongside normal quests", () => {
+  const { config, lang, skin, board } = fixture();
+  expect(board).toMatchObject({ slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
+    failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
+    reputation: { objective: "tzgq_rep" }, pools: [{ bounties: [{ reputation: 1 }] }] });
+  expect(validate(config, { lang, skin }).filter(issue => issue.code.startsWith("bounty.")).map(issue => issue.code))
+    .toEqual(["bounty.pool_size", "bounty.reroll_cost"]);
+  board.slots = 8;
+  board.unlock = { questId: "missing" };
+  board.reputation!.objective = "not valid";
+  board.pools[0].requires = { questId: "also_missing" };
+  board.pools.push(structuredClone(board.pools[0]));
+  expect(validate(config, { lang, skin }).map(issue => issue.code)).toEqual(expect.arrayContaining([
+    "bounty.schema", "bounty.slots", "bounty.unlock", "bounty.pool_unlock", "bounty.pool_id", "bounty.id", "bounty.pool_initial",
+  ]));
+  expect(bountyBoardSchema.safeParse({ ...board, pools: [] }).success).toBe(false);
+});
+
+it("exports the entry, sign bindings, detail, and script and passes pack self-checks", async () => {
+  const { config, lang, skin, board } = fixture();
+  const timed = board.pools[0].bounties[0];
+  board.pools[0].bounties.push({ ...timed, id: "ordinary", rarity: "common", timeLimitMinutes: undefined, wanted: true });
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const template = loadTemplate();
+  const pack = await buildPackFiles({
+    config, lang, skin, template, loadFrame: loadPublicFrame,
+    identity: { name: "Bounty QA", version: [1, 0, 0], bpHeader: id(1), bpData: id(2), bpScript: id(3), rpHeader: id(4), rpModule: id(5) },
+  });
+  const read = (path: string) => new TextDecoder().decode(pack.files.get(path));
+  const ui = read("Quests_RP/ui/chest_screen.json");
+  const data = expandChestTemplates(JSON.parse(ui)).tzgq_quest_book.controls?.[0].tzgq_data;
+  expect(data?.controls?.flatMap((group: object) => Object.keys(group))).toEqual(expect.arrayContaining([
+    "tzgq_bounty_board", "tzgq_bounty_detail_bty_hunt",
+  ]));
+  expect(ui).not.toContain(" or ");
+  expect(ui).toContain("#texture");
+  expect(ui).not.toContain("map_background_rectangle");
+  expect(ui).toContain("bty_status_time");
+  expect(ui).toContain("textures/ui/redX1");
+  expect(ui).toContain("bty_cancel_failed");
+  expect(ui).toContain("|price:0|");
+  const zh = read("Quests_RP/texts/zh_CN.lang");
+  expect(zh).toContain("tzgq.bounty.reroll_cost.0=消耗0级经验");
+  expect(ui).toContain("tzgq.bounty.reroll_cost.0");
+  expect(zh).toContain("tzgq.ui.bounty_complete=悬赏完成");
+  expect(zh).toContain(`tzgq.bounty.tooltip.hunt.heading=[§d史诗§r] ${lang.zh_CN[timed.titleKey]}`);
+  expect(zh).toContain(`tzgq.bounty.tooltip.hunt.details=§o${lang.zh_CN[timed.descriptionKey]}§r`);
+  expect(zh).toContain("tzgq.bounty.tooltip.hunt.extra=§4§o[附加]限时完成§r");
+  expect(zh).toContain(`tzgq.bounty.tooltip.ordinary.heading=[§f普通§r] ${lang.zh_CN[timed.titleKey]}`);
+  expect(zh).not.toContain("tzgq.bounty.tooltip.ordinary.extra");
+  expect(read("Quests_RP/ui/hud_screen.json")).toContain("tzgq_bounty_complete_header");
+  expect(pack.uiStats.components.bounty).toBeGreaterThan(0);
+  expect(pack.uiStats.detail).toBeGreaterThan(pack.uiStats.components.detailInstances);
+  const generated = JSON.parse(/^export default (.*);/.exec(read("Quests_BP/scripts/generated/bounty.js"))![1]);
+  const offer = generated.pools[0].bounties[0];
+  expect(offer).toMatchObject({ detailId: "bty_hunt", wood: "mangrove", urgency: "orange" });
+  expect(generated.detailStart).toBeGreaterThan(30);
+  expect(pack.files.has(`Quests_RP/${offer.iconTexture}.png`) || offer.iconTexture.startsWith("textures/items/")).toBe(true);
+  expect(pack.files.has("Quests_RP/textures/tzgq/bounty/hanging_sign_mangrove_no_chains.png")).toBe(true);
+  expect(pack.built.modals.some(modal => modal.rows.some(row => row.action.kind === "modal_bounty"))).toBe(true);
+});

@@ -195,9 +195,9 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, textures, lotteryArt, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
-export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom }: {
+export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, onBounty }: {
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
-  setSimulation: (value: Simulation) => void; zoom: "fit" | "100" | "200";
+  setSimulation: (value: Simulation) => void; onBounty: () => void; zoom: "fit" | "100" | "200";
 }) {
   const state = useEditor();
   const release = useReleaseArt();
@@ -331,6 +331,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const visual = overrides[`${target.id}/${id}`] ?? state.preview;
     return visual === "complete" || visual === "claimable" || visual === "cooldown";
   };
+  const bountyUnlock = config.bounty?.unlock;
+  const bountyAvailable = !bountyUnlock || config.campaigns.some(target => {
+    if ("questId" in bountyUnlock) return completed(target, bountyUnlock.questId);
+    const required = target.quests.filter(quest => quest.chapterId === bountyUnlock.chapterId && !quest.optional);
+    return required.length > 0 && required.every(quest => completed(target, quest.id));
+  });
   const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
     editing || chapterAvailable(target, entry, id => completed(target, id));
   const chapterLocked = Boolean(campaign && chapter && !chapterOpen(campaign, chapter));
@@ -506,6 +512,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const data = quest
         ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "n|hidden|"
           : questVisState === "secret" ? "n|secret|" : modalStatusSlot(status(quest), isNavModalTag(activeModal?.tag)))
+        : entry.action.kind === "modal_bounty" && !bountyAvailable ? "|unavailable|"
         : target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
@@ -619,6 +626,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         }
         if (action?.kind === "modal_claim_all") setModal(null);
         if (action?.kind === "modal_page") setModal(action.id ?? null);
+        if (action?.kind === "modal_bounty" && bountyAvailable) {
+          setModal(null);
+          onBounty();
+        }
         if (action?.kind === "modal_campaign") {
           const target = config.campaigns.find(entry => entry.id === action.id);
           if (target?.progressMode === "team" && target.id !== campaign.id) {

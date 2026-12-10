@@ -81,7 +81,7 @@ export function padField(str, len, ch = "$") {
   return clean + ch.repeat(len - clean.length);
 }
 
-export function buildWupoMessage(iconPath, titleKey) {
+export function buildWupoMessage(iconPath, titleKey, headingKey = "tzgq.ui.toast_complete") {
   const icon = iconPath || TOAST_DEFAULT_ICON;
   // WUPO text label (MS_RP/ui/hud_screen.json:4349-4361) has max_size [124, 28], font_scale_factor 0.9, line_padding 1,
   // comfortably fitting 2 lines (~19px).
@@ -90,7 +90,7 @@ export function buildWupoMessage(iconPath, titleKey) {
       { text: `${WUPO_PREFIX}${padField(icon, WUPO_ICON_LEN, "$")}` },
       { text: padField(WUPO_DEFAULT_BG, WUPO_BG_LEN, "$") },
       { text: "§e" },
-      { translate: "tzgq.ui.toast_complete" },
+      { translate: headingKey },
       { text: "§r\n" },
       { translate: titleKey },
     ],
@@ -200,7 +200,7 @@ function clearTimer(handle) {
 function sendWupoToast(player, entry) {
   if (typeof player.sendMessage !== "function") return false;
   try {
-    player.sendMessage(buildWupoMessage(entry.icon, entry.titleKey));
+    player.sendMessage(buildWupoMessage(entry.icon, entry.titleKey, entry.headingKey));
     playToastSound(player);
     return true;
   } catch (error) {
@@ -457,11 +457,12 @@ function sendBtbToast(player, entry) {
   return true;
 }
 
-export function notify(player, { icon, titleKey, toastId }) {
+export function notify(player, { icon, titleKey, toastId, headingKey }) {
   if (!player?.isValid || !titleKey) return false;
   const entry = {
     icon: icon || TOAST_DEFAULT_ICON,
     titleKey,
+    headingKey,
     toastId: typeof toastId === "string" && toastId.length ? toastId : "q0001",
   };
   const adapter = resolveToastAdapter();
@@ -469,7 +470,7 @@ export function notify(player, { icon, titleKey, toastId }) {
     if (sendWupoToast(player, entry)) return true;
     return sendBtbToast(player, entry);
   }
-  if (adapter === "ba") {
+  if (adapter === "ba" && !headingKey) {
     if (sendBaToast(player, entry)) return true;
     return sendBtbToast(player, entry);
   }

@@ -92,7 +92,9 @@ export const rewardChoices = {
   choice: ["textures/ui/icon_blackfriday", "自选奖励", "让玩家从 2～4 项奖励中任选 1 项领取。"],
 } as const;
 type Choice = readonly [EntryTypeIconSource, string, string];
-type EntryProps = { onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void };
+type EntryProps = {
+  onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void; limit?: number;
+};
 
 function EntryCard<T extends string>({ entryKey, art, index, count, kind, options, summary, onType, onMove, onRemove, children }: {
   entryKey: string; art?: ReactNode; index: number; count: number; kind: T; options: Record<T, Choice>; summary: ReactNode; onType: (value: T) => void;
@@ -189,7 +191,9 @@ function conditionResourceField(entry: Condition): string {
   return "dimensionId";
 }
 
-export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
+export function Conditions({ quest, advanced, onChange, onlyId, onConditionText, limit }: EntryProps & {
+  onConditionText?: (id: string, value: string) => void;
+}) {
   const context = useContextForSummary();
   const release = useReleaseArt();
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
@@ -300,11 +304,11 @@ export function Conditions({ quest, advanced, onChange, onlyId }: EntryProps) {
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
         <Field field={`conditions.${index}.textKey`} label={uiText("显示文字")}
           value={entry.textKey ? context.lang[editLocale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("留空时使用上面的默认文案。")}
-          onCommit={value => setConditionText(quest.id, entry.id, value)} />
+          onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
     })}
     {issue.feedback}
-    {!onlyId && <button type="button" {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
+    {!onlyId && <button type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
   </div>;
 }
 
@@ -354,14 +358,14 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
   </>;
 }
 
-export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
+export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }: EntryProps & { namespace?: string }) {
   const context = useContextForSummary();
   const campaignId = useEditor(state => state.campaignId);
   const editLocale = useEditor(state => state.editLocale);
   const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
-  const commandTextKey = (rewardId: string, suffix = "") => `tzgq.campaign.${campaignId}.${quest.id}.reward.${rewardId}${suffix}`;
+  const commandTextKey = (rewardId: string, suffix = "") => `${namespace ?? `tzgq.campaign.${campaignId}.${quest.id}`}.reward.${rewardId}${suffix}`;
   return <div>
     {entries.map((entry, index) => {
       if (onlyId && entry.id !== onlyId) return null;
@@ -465,7 +469,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
         </>)}
       </EntryCard>;
     })}
-    {!onlyId && <button type="button" className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
+    {!onlyId && <button type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
   </div>;
 }
 

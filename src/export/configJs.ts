@@ -4,7 +4,9 @@ import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Co
 import { whenIsActive } from "./whenText";
 
 export function configSource(config: QuestConfig): string {
-  return `export default ${JSON.stringify(canonicalize(config), null, 2)};\n`;
+  const source = JSON.stringify(canonicalize(config), null, 2);
+  return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
+    `export default ${source};\n`;
 }
 
 export function canonicalize(config: QuestConfig): unknown {
@@ -41,7 +43,7 @@ export function canonicalize(config: QuestConfig): unknown {
   };
 }
 
-function canonQuest(quest: Quest): unknown {
+export function canonQuest(quest: Quest): unknown {
   return {
     id: quest.id,
     chapterId: quest.chapterId,

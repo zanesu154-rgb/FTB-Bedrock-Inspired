@@ -1,0 +1,238 @@
+import { BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardSlots, bountyDetailId, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
+import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
+import { BTB_CLOSE, btbTexture } from "../skin/btb";
+import type { SkinId } from "../skin/frames";
+import { canonQuest } from "./configJs";
+import { MODAL_SLOTS, OVERLAY_MARKER } from "./contract";
+import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth } from "./detailUi";
+import type { ItemNames } from "../editor/mainPack";
+import type { LangPack } from "../schema/lang";
+import { rarityCode } from "./lottery";
+import { TOAST_TITLE_KEY_PREFIX } from "./toastUi";
+import type { UiControl } from "./jsonUi";
+import { NORMALIZED_HOVER } from "./statusBadge";
+
+const assets = "textures/tzgq/bounty/";
+const hover = { binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" };
+const details = { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" };
+const box = (x: number, y: number, w: number, h: number): UiControl => ({
+  offset: [x, y], size: [w, h], anchor_from: "top_left", anchor_to: "top_left",
+});
+const view = (source_property_name: string, target_property_name: string) => ({ binding_type: "view", source_property_name, target_property_name });
+const keyed = (slot: number, control: UiControl, marker?: string): UiControl => ({
+  ...control, collection_index: slot, bindings: [details, hover, ...(marker ? [view(hasTag(marker), "#visible")] : [])],
+});
+const label = (text: string, x: number, y: number, width: number, centered = false): UiControl => ({
+  ...box(x, y, width, 12), type: "label", text, localize: true, layer: 5,
+  text_alignment: centered ? "center" : "left",
+});
+const image = (texture: string, x: number, y: number, w: number, h: number, layer = 1): UiControl => ({
+  ...box(x, y, w, h), type: "image", texture, layer, keep_ratio: false,
+});
+const panel = (ctrl: UiControl): UiControl => ({ type: "collection_panel", collection_name: "container_items", ...ctrl });
+const active = `(not ${hasTag(OVERLAY_MARKER)})`;
+const pressMappings = ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+  from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
+}));
+const texture = (slot: number, control: UiControl, expression = NORMALIZED_HOVER, marker = "textures/"): UiControl => ({
+  ...keyed(slot, control), bindings: [details, hover, view(expression, "#texture"), view(hasTag(marker), "#visible")],
+});
+
+function button(slot: number, x: number, y: number, w: number, h: number, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
+  return keyed(slot, {
+    ...box(x, y, w, h), type: "button", layer: 6, consume_hover_events: true,
+    hover_control: "highlight", sound_name: "random.click",
+    button_mappings: pressMappings, controls,
+  }, marker);
+}
+
+const itemCostKey = (amount: number) => `tzgq.bounty.reroll_cost.${amount}`;
+const offerTooltipKey = (offer: Bounty) => `tzgq.bounty.tooltip.${offer.id}`;
+
+function rerollPrices(board: BountyBoard) {
+  const cost = board.reroll?.cost;
+  if (!cost) return [];
+  const total = cost.type === "item" ? cost.count : cost.amount;
+  return [...new Set([total, ...(board.reputation?.unlocks.map(entry =>
+    Math.ceil(total * (100 - (entry.rerollDiscount ?? 0)) / 100)) ?? [])])];
+}
+
+function tooltip(slot: number, marker: string, x: number, y: number, anchor: string, maxWidth: number, keys: string[], language?: LangPack): UiControl {
+  const width = tooltipContentWidth(keys.flatMap(key => [language?.en_US[key], language?.zh_CN[key]]
+    .filter((text): text is string => text !== undefined)), maxWidth);
+  const rows = keys.map((key, index) => ({
+    [`line_${index}`]: { type: "label", text: key, localize: true, max_size: [maxWidth, 100], allow_clipping: false },
+  }));
+  return keyed(slot, panel({ ...box(x, y, 1, 1), layer: 90, allow_clipping: false,
+    controls: tooltipContents(rows, anchor, width, language),
+  }), marker);
+}
+
+function costTooltip(prices: number[], buttonWidth: number, language?: LangPack): UiControl {
+  return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: prices.map(amount => ({
+    [`price_${amount}`]: tooltip(30, `|price:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [itemCostKey(amount)], language),
+  })) });
+}
+
+export const bountyBoardAssets = [
+  ...bountyWoods.flatMap(wood => ["no_chains", "backing"].map(kind => `bounty/hanging_sign_${wood}_${kind}.png`)),
+  ...["barrier", "empty_backing", "empty_no_chains", "map_marker", "icon_exclamation_point_orange", "icon_exclamation_point_red"].map(name => `bounty/${name}.png`),
+];
+
+export const BOUNTY_FAILED_TEXTURE = "textures/ui/redX1";
+export const bountyMetadataStart = (detailStart: number) => detailStart + DETAIL_SLOTS + MODAL_SLOTS;
+
+function goalTooltip(offers: Bounty[], slot: number, side: number, y: number, opensUp: boolean, maxWidth: number, language?: LangPack): UiControl {
+  const anchor = `${opensUp ? "bottom" : "top"}_${side < 0 ? "right" : "left"}`;
+  return panel({ ...box(side, y, 1, 1), layer: 90, allow_clipping: false, controls: offers.map(offer => {
+    const key = offerTooltipKey(offer);
+    const rows = [`${key}.heading`, `${key}.details`];
+    if (offer.timeLimitMinutes || offer.noDeath) rows.push(`${key}.extra`);
+    return { [`offer_${offer.id}`]: tooltip(slot, `|offer:${offer.id}|`, 0, 0, anchor, maxWidth, rows, language) };
+  }) });
+}
+
+export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: number,
+  { width, height, inset, innerX, innerWidth, top, footer, footerY }: {
+    width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
+  }, language?: LangPack): UiControl {
+  const count = boardSlots(board);
+  const offers = board.pools.flatMap(pool => pool.bounties);
+  const prices = rerollPrices(board);
+  const columns = Math.min(count, 4), rows = Math.ceil(count / columns);
+  const innerHeight = footerY - top;
+  const stepX = innerWidth / columns, stepY = innerHeight / rows;
+  const scale = Math.max(1, Math.min(4, (stepX - 10) / 16, (stepY - 18) / 16));
+  const size = 16 * scale;
+  const tiny = skin === "btb";
+  const face = tiny ? btbTexture("btn_default") : "textures/tzgq/start_hover";
+  const hoverFace = tiny ? btbTexture("btn_hover") : face;
+  const left = inset + 6, w = (width - left * 2) / 2;
+  const footerButton = (slot: number, x: number, caption: string, showCost = false) =>
+    panel({ ...box(x, footerY, w, footer), controls: [
+      { face: image(face, 0, 0, w, footer) },
+      { caption: { ...label(caption, 0, (footer - 12) / 2, w, true), layer: 8 } },
+      { press: button(slot, 0, 0, w, footer, [
+        { highlight: panel({ ...box(0, 0, w, footer), allow_clipping: false, controls: [
+          { surface: image(hoverFace, 0, 0, w, footer) },
+          ...(showCost ? [{ tooltip: costTooltip(prices, w, language) }] : []),
+        ] }) },
+      ], showCost ? "|enabled|" : undefined) },
+      ...(showCost ? [{ inactive: keyed(slot, {
+        ...box(0, 0, w, footer), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight",
+        controls: [{ highlight: costTooltip(prices, w, language) }],
+      }, "|disabled|") }] : []),
+    ] });
+  return {
+    ...keyed(0, panel({
+      anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
+      controls: [
+        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, width, height) },
+        { heading: label(board.titleKey, width * .27, 5, width * .46, true) },
+        { reputation_label: label("tzgq.ui.bounty_reputation", innerX + 5, 5, 56) },
+        { reputation: keyed(17, { ...label("#hover_text", innerX + 65, 5, 40), localize: false }) },
+        { refresh_label: label("tzgq.ui.bounty_refresh", width - inset - 129, 5, 63) },
+        { refresh_time: keyed(18, { ...label("#hover_text", width - inset - 63, 5, 42), localize: false }) },
+        { inner: panel({
+          ...box(innerX, top, innerWidth, innerHeight), allow_clipping: false, controls: [
+            { canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, innerWidth, innerHeight) },
+            ...Array.from({ length: count }, (_, index) => {
+              const slot = index + 1;
+              const x = index % columns * stepX + (stepX - size) / 2;
+              const y = Math.floor(index / columns) * stepY + (stepY - size - 12) / 2;
+              const metadata = metadataStart + index;
+              const tooltipWidth = Math.min(165, Math.floor(innerWidth / 2 - 16));
+              const tooltipSide = index % columns < columns / 2 ? 14 * scale + 5 : -5;
+              const opensUp = index >= columns;
+              const signSlot = 20 + slot;
+              // The backing and face share the same pixels and the same persistent texture slot.
+              // Only the foreground hover surface and button depend on the clickable slot.
+              const plate = image(assets + "hanging_sign_oak_no_chains", scale, 6 * scale, 14 * scale, 10 * scale, 2);
+              return { [`bounty_slot_${slot}`]: panel({ ...box(x, y, size, size + 13), layer: 3, allow_clipping: false, controls: [
+                { backing: texture(signSlot, image(assets + "hanging_sign_oak_backing", 0, 0, size, size),
+                  `((${NORMALIZED_HOVER} - '_no_chains') + '_backing')`, '_no_chains') },
+                { sign: texture(signSlot, plate, NORMALIZED_HOVER, "_no_chains") },
+                { offer_icon: texture(8 + slot, image("textures/tzgq/start_concealed_hidden", 5 * scale, 8 * scale, 6 * scale, 6 * scale, 4)) },
+                { barrier: keyed(slot, image(assets + "barrier", 3.5 * scale, 3.25 * scale, 9 * scale, 9 * scale, 4), "|barrier|") },
+                { sign_timer: keyed(slot, panel({ ...box(0, size + 1, size, 12), controls: [
+                  { time: keyed(metadata, { ...label("#hover_text", 0, 0, size, true), localize: false }) },
+                ] }), "|bty:active|") },
+                { refill_timer: keyed(slot, panel({ ...box(0, 12.25 * scale + 3, size, 12), controls: [
+                  { time: keyed(metadata, { ...label("#hover_text", 0, 0, size, true), localize: false }) },
+                ] }), "|slot_empty|") },
+                { reputation_locked: keyed(slot, { ...label("tzgq.ui.bounty_reputation_locked",
+                  (size - stepX) / 2, 12.25 * scale + 3, stepX, true), font_scale_factor: 0.85 }, "|rep_locked|") },
+                { failed: keyed(slot, image(BOUNTY_FAILED_TEXTURE, 2.1 * scale, 8 * scale, 3.3 * scale, 3.3 * scale, 5), "|bty:failed|") },
+                ...["red", "orange"].map(urgency => ({ [`urg_${urgency}`]: keyed(slot,
+                  image(assets + `icon_exclamation_point_${urgency}`, 3 * scale, 8 * scale, scale, 4 * scale, 5), `|urg:${urgency}|`) })),
+                { accepted: keyed(slot, image(assets + "map_marker", 11.5 * scale, 8 * scale, 2.5 * scale, 3 * scale, 5), "|bty:active|") },
+                { ready: keyed(slot, image("textures/tzgq/start_badge_claimable", 11.5 * scale, 8 * scale, 2.5 * scale, 2.5 * scale, 5), "|bty:ready|") },
+                { select: button(slot, scale, 6 * scale, 14 * scale, 10 * scale, [
+                  { highlight: panel({ ...box(0, 0, 14 * scale, 10 * scale), allow_clipping: false, controls: [
+                    { face: texture(signSlot, { ...plate, offset: [0, 0], alpha: 0.2 }) },
+                    { goal_tooltip: goalTooltip(offers, metadata + BOUNTY_SLOT_LIMIT, tooltipSide, opensUp ? 10 * scale : -7, opensUp, tooltipWidth, language) },
+                  ] }) },
+                ], "|bty:") },
+              ] }) };
+            }),
+          ],
+        }) },
+        { campaigns: footerButton(20, left, "tzgq.ui.switch_campaign") },
+        ...(board.reroll ? [{ reroll: footerButton(19, left + w, "tzgq.ui.bounty_reroll", true) }] : []),
+        { close: button(29, width - inset - 16, 1, 16, 16, [
+          { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6) },
+        ]) },
+      ],
+    }), BOUNTY_PAGE),
+    bindings: [details, hover, view(hasTag(BOUNTY_PAGE), "#visible"), view(active, "#enabled")],
+  };
+}
+
+export function addBountyLanguage(board: BountyBoard, lang: LangPack, itemNames?: ItemNames) {
+  const cost = board.reroll?.cost;
+  for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
+    if (cost) {
+      const name = cost.type === "item" ? detailName(cost.itemId, "item", itemNames)?.[index] ?? cost.itemId :
+        cost.type === "scoreboard" ? cost.objective : "";
+      const unit = cost.type === "xp" ? cost.unit : cost.type;
+      const format = lang[locale][`tzgq.ui.bounty_cost_${unit}`];
+      for (const amount of rerollPrices(board)) {
+        lang[locale][itemCostKey(amount)] = format.replace(/%[12]/g, token => token === "%1" ? String(amount) : name);
+      }
+    }
+    let sequence = 0;
+    for (const pool of board.pools) for (const bounty of pool.bounties) {
+      const detail = `tzgq.detail.${bountyDetailId(bounty.id)}`;
+      const key = offerTooltipKey(bounty);
+      const quality = bounty.rarity ?? "common";
+      const title = lang[locale][bounty.titleKey] ?? lang.en_US[bounty.titleKey] ?? bounty.titleKey;
+      const rarity = lang[locale][`tzgq.ui.bounty_rarity_${quality}`];
+      lang[locale][`${key}.heading`] = `[${rarityCode(quality) ?? "§f"}${rarity}§r] ${title.replace(/§o/gi, "")}`;
+      const fallback = bounty.conditions.map((_, i) => lang[locale][`${detail}.condition.${i}`] ??
+        lang.en_US[`${detail}.condition.${i}`]).filter(Boolean).join("§r · ");
+      const description = lang[locale][bounty.descriptionKey]?.trim() || lang.en_US[bounty.descriptionKey]?.trim() || fallback;
+      lang[locale][`${key}.details`] = `§o${description.replace(/§r/gi, "§r§o").replace(/(?:§[or])+$/gi, "")}§r`;
+      if (bounty.timeLimitMinutes || bounty.noDeath) {
+        const kind = bounty.timeLimitMinutes && bounty.noDeath ? "both" : bounty.timeLimitMinutes ? "timed" : "no_death";
+        lang[locale][`${key}.extra`] = `§4§o${lang[locale][`tzgq.ui.bounty_extra_${kind}`]}§r`;
+      }
+      const id = bountyToastId(++sequence);
+      lang[locale][TOAST_TITLE_KEY_PREFIX + id] = title;
+      lang[locale][TOAST_TITLE_KEY_PREFIX + id.replace(/^b/, "f")] = title;
+    }
+  }
+}
+
+export function bountySource(board: BountyBoard, d: number, icon: (id: string) => string) {
+  let sequence = 0;
+  return `export default ${JSON.stringify({
+    ...board, detailStart: d, metadataStart: bountyMetadataStart(d),
+    pools: board.pools.map(pool => ({ ...pool, bounties: pool.bounties.map(bounty => ({
+      id: bounty.id, weight: bounty.weight, reputation: bounty.reputation,
+      failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
+      timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
+      wood: bountyWood(bounty), urgency: bountyUrgency(bounty), detailId: bountyDetailId(bounty.id),
+      iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), quest: canonQuest(bountyQuest(bounty)),
+    })) })),
+  })};\n`;
+}

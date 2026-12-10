@@ -76,14 +76,17 @@ function buildStackBindings(maxSlots: number) {
 
 // Slot reads only the stack's #tzgq_latched (proven readable via the STACK debug line, BA toast_header style:
 // source_control_name = generated control + resolve_sibling_scope), then re-derives everything on itself.
-function buildSlotBindings(index: number) {
+function buildSlotBindings(index: number, bounty: boolean) {
   return [
     { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", target_property_name: "#tzgq_latched", resolve_sibling_scope: true },
     ...buildParseBindings(index + 1),
     v(`#tzgq_s${index}_id`, "#tzgq_id"),
     v(`#tzgq_s${index}_icon`, "#tzgq_icon"),
     v(`#tzgq_s${index}_key`, "#tzgq_title_key"),
-    v("(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))", "#visible"),
+    ...(bounty ? [
+      v("('%.1s' * #tzgq_id)", "#tzgq_kind"),
+      v("(#tzgq_show and (not ((#tzgq_kind - 'q' - 'b' - 'f') = #tzgq_kind)))", "#visible"),
+    ] : [v("(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))", "#visible")]),
   ];
 }
 
@@ -118,8 +121,17 @@ function buildSlotAnims(maxSlots: number) {
   return anims;
 }
 
-function buildToastSlot(index: number) {
+function buildToastSlot(index: number, bounty: boolean) {
   const slotName = `tzgq_toast_slot_${index}`;
+  const heading = (text: string, kind: string) => ({
+    type: "label", layer: 2, text, localize: true, color: [1, 0.9, 0.3], shadow: true,
+    font_scale_factor: 0.85, anchor_from: "top_left", anchor_to: "top_left", offset: [32, 5], size: [120, 10],
+    ...(bounty ? { bindings: [
+      { binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_kind",
+        target_property_name: "#tzgq_kind", resolve_sibling_scope: true },
+      v(`(#tzgq_kind = '${kind}')`, "#visible"),
+    ] } : {}),
+  });
   return {
     "$slot_offset|default": [TOAST_SLOT_X, 4 + index * TOAST_SLOT_STEP],
     variables: buildSlotVariables(index),
@@ -131,7 +143,7 @@ function buildToastSlot(index: number) {
     size: [160, 32],
     offset: "$slot_offset",
     layer: 120,
-    bindings: buildSlotBindings(index),
+    bindings: buildSlotBindings(index, bounty),
     controls: [
       {
         tzgq_toast_icon: {
@@ -159,21 +171,11 @@ function buildToastSlot(index: number) {
           ],
         },
       },
-      {
-        tzgq_toast_header: {
-          type: "label",
-          layer: 2,
-          text: "tzgq.ui.toast_complete",
-          localize: true,
-          color: [1.0, 0.9, 0.3],
-          shadow: true,
-          font_scale_factor: 0.85,
-          anchor_from: "top_left",
-          anchor_to: "top_left",
-          offset: [32, 5],
-          size: [120, 10],
-        },
-      },
+      { tzgq_toast_header: heading("tzgq.ui.toast_complete", "q") },
+      ...(bounty ? [
+        { tzgq_bounty_complete_header: heading("tzgq.ui.bounty_complete", "b") },
+        { tzgq_bounty_failed_header: heading("tzgq.ui.bounty_failed", "f") },
+      ] : []),
       {
         tzgq_toast_title: {
           type: "label",
@@ -302,7 +304,7 @@ function buildDebugControls() {
   };
 }
 
-export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = TOAST_MAX_VISIBLE_DEFAULT) {
+export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = TOAST_MAX_VISIBLE_DEFAULT, bounty = false) {
   const slotCount = clampToastMaxVisible(maxSlots);
   const titleHideModification = {
     modifications: [
@@ -329,7 +331,7 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = 
   const slotDefs: Record<string, unknown> = {};
   const stackControls: Record<string, unknown>[] = [];
   for (let i = 0; i < slotCount; i++) {
-    slotDefs[`tzgq_toast_slot_${i}`] = buildToastSlot(i);
+    slotDefs[`tzgq_toast_slot_${i}`] = buildToastSlot(i, bounty);
     stackControls.push({ [`tzgq_toast_slot_${i}@hud.tzgq_toast_slot_${i}`]: {} });
   }
   if (debugOverlay) {

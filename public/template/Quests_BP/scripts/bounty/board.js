@@ -1,0 +1,101 @@
+export const BOUNTY_PROPERTY = "tzgq:bounty";
+const ticks = minutes => Math.max(1, Math.round(minutes * 1200));
+const empty = readyAt => ({ state: "empty", readyAt });
+
+export function newBoard(now) {
+  return { v: 1, serial: 0, nextRefresh: now, slots: [] };
+}
+
+export function rescheduleRefresh(state, now, minutes) {
+  state.nextRefresh = now + ticks(minutes);
+  for (const slot of state.slots) {
+    if (slot.state === "empty" && slot.waitingForRefresh) slot.readyAt = state.nextRefresh;
+  }
+}
+
+export function boardBenefits(board, reputation) {
+  let slots = board.slots, discount = 0;
+  for (const unlock of board.reputation?.unlocks ?? []) {
+    if (reputation < unlock.at) continue;
+    slots += unlock.slots ?? 0;
+    discount = Math.max(discount, unlock.rerollDiscount ?? 0);
+  }
+  return { slots: Math.min(8, slots), discount };
+}
+
+function weighted(entries, random) {
+  let position = random() * entries.reduce((sum, entry) => sum + entry.weight, 0);
+  for (const entry of entries) {
+    position -= entry.weight;
+    if (position < 0) return entry;
+  }
+  return entries.at(-1);
+}
+
+export function drawOffer(pools, used, qualifies, random = Math.random) {
+  const candidates = pools.filter(qualifies).map(pool => ({
+    weight: pool.weight, entries: pool.bounties.filter(bounty => !used.has(bounty.id)),
+  })).filter(pool => pool.entries.length);
+  if (!candidates.length) return undefined;
+  const pool = weighted(candidates, random);
+  return weighted(pool.entries, random);
+}
+
+export function fillOffers(state, board, indices, qualifies, random) {
+  const replace = new Set(indices);
+  const used = new Set(state.slots.flatMap((slot, index) => !replace.has(index) && slot.bountyId ? [slot.bountyId] : []));
+  for (const index of indices) {
+    const bounty = drawOffer(board.pools, used, qualifies, random);
+    if (!bounty) {
+      state.slots[index] = { ...empty(state.nextRefresh), waitingForRefresh: true };
+      continue;
+    }
+    used.add(bounty.id);
+    state.slots[index] = { state: "offered", bountyId: bounty.id, instance: ++state.serial };
+  }
+}
+
+export function cooldown(state, index, now, minutes) {
+  state.slots[index] = empty(minutes ? now + ticks(minutes) : now);
+}
+
+export function refreshBoard(state, board, now, benefits, offers, qualifies, fail, random) {
+  const fresh = now >= state.nextRefresh;
+  if (fresh) {
+    const period = ticks(state.timings?.refresh ?? board.refreshMinutes);
+    state.nextRefresh += (Math.floor((now - state.nextRefresh) / period) + 1) * period;
+  }
+  while (state.slots.length < benefits.slots) state.slots.push(empty(now));
+  const changes = [];
+  for (const [index, slot] of state.slots.entries()) {
+    const bounty = offers.get(slot.bountyId);
+    if (slot.bountyId && !bounty) state.slots[index] = empty(now);
+    else if (slot.state === "active" && slot.deadline !== undefined && now >= slot.deadline) {
+      slot.state = "failed";
+      fail?.(bounty);
+      continue;
+    }
+    const current = state.slots[index];
+    if (index >= benefits.slots) {
+      if (current.state === "offered") state.slots[index] = empty(now);
+      continue;
+    }
+    if ((fresh && current.state === "offered") || (current.state === "empty" && now >= current.readyAt)) changes.push(index);
+  }
+  fillOffers(state, board, changes, qualifies, random);
+}
+
+export function acceptOffer(state, board, index, instance, bounty, now) {
+  const slot = state.slots[index];
+  if (!bounty || slot?.state !== "offered" || slot.instance !== instance) return false;
+  const active = state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
+  if (active >= board.maxActive) return false;
+  state.slots[index] = {
+    ...slot, state: "active", acceptedAt: now,
+    ...(bounty.timeLimitMinutes ? { deadline: now + ticks(bounty.timeLimitMinutes) } : {}),
+    record: { revision: 0, complete: false, conditions: {}, rewards: {} },
+  };
+  return true;
+}
+
+export const discountedCost = (cost, discount) => Math.ceil(("count" in cost ? cost.count : cost.amount) * (100 - discount) / 100);

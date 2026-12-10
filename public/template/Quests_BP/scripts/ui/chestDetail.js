@@ -24,7 +24,7 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty) {
   const slots = Array.from({ length: 38 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
@@ -35,7 +35,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   const lotteryReward = lottery && quest.rewards[lottery.rewardIndex];
   const inLottery = lotteryReward?.type === "random";
   // Arrows show whenever the panel is idle: active with targets, dark without (docs/spec/ftb-parity.md §3).
-  const showNav = !pending && !inChoice && !inLottery;
+  const showNav = !bounty && !pending && !inChoice && !inLottery;
   const showPrev = showNav && Boolean(nav?.prev?.targets?.length);
   const showNext = showNav && Boolean(nav?.next?.targets?.length);
   const navTags = showNav ? `${showPrev ? "|nav_prev|" : "|no_prev|"}${showNext ? "|nav_next|" : "|no_next|"}` : "";
@@ -111,7 +111,16 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     button(30, "cancel");
   } else {
     button(0, "back");
-    button(1, "inspect");
+    if (!bounty) button(1, "inspect");
+    else if (bounty.state !== "offered" || bounty.canAccept) {
+      const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bounty.state];
+      if (action) slots[1] = { text: `|bty_${action}|enabled|`, action: { kind: `bounty_${action}` } };
+    } else slots[4].text += "|bty_limit|";
+    if (bounty) {
+      const status = bounty.remainingMs > 0 ? "time" : bounty.state;
+      slots[4].text += `|bty_status_${status}|`;
+      if (status === "time") data(2, formatCooldown(bounty.remainingMs));
+    }
   }
   return slots;
 }

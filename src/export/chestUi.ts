@@ -17,6 +17,11 @@ import type { BuiltPage } from "./layout";
 import { FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
 import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
 import type { UiBinding, UiControl } from "./jsonUi";
+import { bountyBoardUi, bountyMetadataStart } from "./bountyUi";
+import { bountyDetailUi } from "./detailUi";
+import { BOUNTY_PAGE, bountyDetailId } from "../schema/bounty";
+import type { BountyBoard } from "../schema/quest";
+import { DETAIL_SLOTS } from "./detailUi";
 
 const COLLECTION = "container_items";
 const details = { binding_type: "collection_details", binding_collection_name: COLLECTION, binding_condition: "once" };
@@ -302,7 +307,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, bounty?: BountyBoard) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -338,13 +343,24 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...details,
     { [DETAIL_SHARED_OVERLAY]: sharedDetail.overlay },
   ] : [];
-  if (skin === "btb") for (const group of detailControls) for (const detail of Object.values(group)) btbChrome(detail);
+  const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(offer => ({
+    [`tzgq_bounty_detail_${bountyDetailId(offer.id)}`]:
+      bountyDetailUi(offer, modalStart - DETAIL_SLOTS, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
+  }))) ?? [];
+  if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
-  const templates = factor ? factorChestDetails(details) : {};
+  const templates = factor ? factorChestDetails([...details, ...bountyDetails]) : {};
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims) }));
-  const drawerControl = skin === "btb" ? [btbFullscreen(), btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents)] : [];
+  const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents) : undefined;
+  if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
+  const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
+  const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
+  const bountyControls = bounty ? [{ tzgq_bounty_board: bountyBoardUi(bounty, skin, bountyMetadataStart(modalStart - DETAIL_SLOTS), {
+    ...frame, ...chrome, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
+    innerWidth: book.width, footerY: chrome.top + book.height,
+  }, language) }] : [];
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
@@ -355,10 +371,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
-    ...(details.length ? lotterySlideAnimations() : {}),
+    ...(details.length || bountyDetails.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),
-    ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
-    ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
+    ...(details.length || bountyDetails.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
+    ...(Object.keys(scrollContents).length || details.length || bountyDetails.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",
@@ -383,6 +399,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...pageControls,
           ...scrollChrome,
           ...detailControls,
+          ...bountyControls,
+          ...bountyDetails,
           ...modalControls,
         ],
       } }],
@@ -741,7 +759,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                   controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }],
                 } },
             ];
-            if (action.kind === "modal_campaign") {
+            if (action.kind === "modal_campaign" || action.kind === "modal_bounty") {
               controls.splice(1, 0, { current_campaign: {
                 ...image("textures/tzgq/start_hover", [0, 0], size, 1), alpha: 0.65,
                 collection_index: slot, bindings: [hover, bind(hasTag("|selected|"), "#visible")],
