@@ -926,25 +926,27 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         if (entry.type === "command") return format(entry.textKey, []);
         return entry.textKey ? format(entry.textKey, []) : format("tzgq.ui.loot_table", [lootTableName(normalizeLootTable(entry.table), locale) ?? normalizeLootTable(entry.table)]);
       };
+      // A rarity colour must cover the whole name, so formatting codes from the template (§e…§r) are dropped.
+      const formatNamed = (entry: LeafReward) => rarityColor(entry.rarity) ? formatLeaf(entry).replace(/§./g, "") : formatLeaf(entry);
       quest.rewards.forEach((entry, i) => {
         if (entry.type === "random") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
             ? format(entry.textKey, [])
             : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
           entry.pool.forEach((option, j) => {
-            strings[`${prefix}.reward.${i}.pool.${j}`] = formatLeaf(option.reward);
+            strings[`${prefix}.reward.${i}.pool.${j}`] = formatNamed(option.reward);
           });
         } else if (entry.type === "choice") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
             ? format(entry.textKey, [])
             : format("tzgq.ui.choice_reward", [String(entry.options.length)]);
           entry.options.forEach((option, k) => {
-            strings[`${prefix}.reward.${i}.option.${k}`] = formatLeaf(option);
+            strings[`${prefix}.reward.${i}.option.${k}`] = formatNamed(option);
             // The choice reward's tooltip lists every option, Java FTB style (docs/spec/ftb-parity.md §5).
-            strings[`${prefix}.reward.${i}.option.${k}.line`] = `- ${formatLeaf(option)}`;
+            strings[`${prefix}.reward.${i}.option.${k}.line`] = `- ${formatNamed(option)}`;
           });
         } else {
-          strings[`${prefix}.reward.${i}`] = formatLeaf(entry);
+          strings[`${prefix}.reward.${i}`] = formatNamed(entry);
         }
       });
     }

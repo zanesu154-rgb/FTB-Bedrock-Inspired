@@ -58,7 +58,11 @@ describe("reward rarity colours", () => {
     expect(tooltipRows("option_target_1").name.color).toEqual(RARITY_COLORS.legend);
     expect(tooltipRows("reward_target_2").name.color).toBeUndefined();
 
-    const lang = detailLanguage([{ id: "q1", quest }], context().lang);
+    const base = context().lang;
+    const lang = detailLanguage([{ id: "q1", quest }], { ...base, zh_CN: { ...base.zh_CN, "tzgq.ui.item": "奖励 %2 个§e%1§r" } });
+    // Template colour codes would override the rarity colour, so coloured names drop them; plain ones keep them.
+    expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.1"]).not.toContain("§");
+    expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.0"]).toContain("§e");
     expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.1.line"]).toBe(`- ${lang.zh_CN["tzgq.detail.q1.reward.1.option.1"]}`);
   });
 
