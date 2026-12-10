@@ -84,14 +84,17 @@ describe("scroll-through blocker (D2 empty scroll_view on all shields)", () => {
     // 1. Detail shield < body
     const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
     const detailChildren = Object.assign({}, ...data[detailKey].controls);
-    expect(detailChildren.shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
-    const detailShieldChildren = Object.assign({}, ...detailChildren.shield.controls);
+    const { shield } = Object.assign({}, ...data.tzgq_shared_detail_underlay.controls);
+    expect(shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
+    const detailShieldChildren = Object.assign({}, ...shield.controls);
     expectEmptyScrollBlocker(detailShieldChildren.shield_scroll, 0);
-    expect((detailChildren.shield.layer ?? 0) + detailShieldChildren.shield_scroll.layer).toBeLessThan(detailChildren.body.layer);
+    expect((shield.layer ?? 0) + detailShieldChildren.shield_scroll.layer).toBeLessThan(detailChildren.body.layer);
 
     // 2. Confirmation shield < confirmation dialog
     const bodyChildren = Object.assign({}, ...detailChildren.body.controls);
-    const confirmChildren = Object.assign({}, ...bodyChildren.confirmation.controls);
+    const { body: overlayBody } = Object.assign({}, ...data.tzgq_shared_detail_overlay.controls);
+    const { confirmation } = Object.assign({}, ...overlayBody.controls);
+    const confirmChildren = Object.assign({}, ...confirmation.controls);
     expect(confirmChildren.confirmation_shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
     const confirmShieldChildren = Object.assign({}, ...confirmChildren.confirmation_shield.controls);
     expectEmptyScrollBlocker(confirmShieldChildren.shield_scroll, 0);

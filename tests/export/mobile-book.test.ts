@@ -115,7 +115,7 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(Math.max(...shieldLayers)).toBeLessThan(Math.min(...chromeLayers));
   expect(Math.max(...chromeLayers)).toBeLessThan(Math.min(...drawerLayers));
   for (const [name, overlay] of Object.entries(pageControls) as [string, UiControl][]) {
-    if (!/^tzgq_(modal|detail)_/.test(name)) continue;
+    if (!name.startsWith("tzgq_modal_") && name !== "tzgq_shared_detail_underlay") continue;
     const [first, body] = overlay.controls!;
     const shadeLayer = cumulativeUiLayer([root, overlay, Object.values(first)[0]]);
     expect(Math.max(...drawerLayers)).toBeLessThan(shadeLayer);

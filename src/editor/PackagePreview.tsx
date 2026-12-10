@@ -34,7 +34,7 @@ import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { compactCount } from "../export/compactCount";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
-import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
@@ -768,7 +768,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
-            {drawChildren(control, rect, {
+            {drawChildren(previewDetail(control, detailEntry?.id), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),
@@ -905,6 +905,31 @@ function findControl(control: UiControl, name: string): UiControl | undefined {
     }
   }
   return undefined;
+}
+
+function previewDetail(root: UiControl, id?: string): UiControl {
+  if (!id) return root;
+  const entries = root.controls ?? [];
+  const underlay = entries.find(group => group[DETAIL_SHARED_UNDERLAY])?.[DETAIL_SHARED_UNDERLAY];
+  const overlay = entries.find(group => group[DETAIL_SHARED_OVERLAY])?.[DETAIL_SHARED_OVERLAY];
+  const detailName = `tzgq_detail_${id}`;
+  const detail = entries.find(group => group[detailName])?.[detailName];
+  if (!underlay || !overlay || !detail) return root;
+  const body = (layer: UiControl) => layer.controls?.find(group => group.body)?.body;
+  const content = body(detail);
+  if (!content) return root;
+  // Bedrock layers add across the tree. Put them in one CSS stacking context for the active detail.
+  const combined = { ...content, controls: [
+    ...(body(underlay)?.controls ?? []), ...(content.controls ?? []), ...(body(overlay)?.controls ?? []),
+  ] };
+  return { ...root, controls: entries
+    .filter(group => !group[DETAIL_SHARED_UNDERLAY] && !group[DETAIL_SHARED_OVERLAY])
+    .map(group => group[detailName] ? {
+      [detailName]: { ...detail, controls: [
+        ...(underlay.controls ?? []).filter(entry => !entry.body),
+        { body: combined },
+      ] },
+    } : group) };
 }
 
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
