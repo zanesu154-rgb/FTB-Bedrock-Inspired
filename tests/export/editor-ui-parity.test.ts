@@ -39,8 +39,9 @@ it("matches the current quest book export byte for byte", async () => {
   // ui/chestDetail.js shows progress of 1000 and up as k / m (compactCount).
   // Lottery panel for random rewards (docs/spec/lottery.md): new ui/lottery.js, chest.js / chestDetail.js,
   // four tzgq.ui.lottery keys in both .lang files, and the panel in chest_screen.json; BTB also lightens
-  // the choice prompt text.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ed546c53441bf32cb01b96b7c326c42f08a456bdceb527eb73afbaf62886ab4f"`);
+  // the choice prompt text. The lottery slides (idle offset animation, quarter-cell roll), rarity frames
+  // lottery_*.png ship only with a lottery, and secret_mark.png was redrawn.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"35fb66789e986014bf8df5b44acf502ed733e31b494f0704efa3371bf172d6dc"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -59,7 +60,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"d75879088b6c5721841c62b87c1f773ea662a5371f4c1810e316838c19fbc4d3"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"a36bcc1df35acd479f8c159017d0f286610fd67a44961720a3f05a9261535fb8"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

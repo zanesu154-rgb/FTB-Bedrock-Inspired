@@ -1,31 +1,28 @@
 // Mirror of public/template/Quests_BP/scripts/ui/lottery.js (kept equal by tests/runtime/lottery.test.ts).
-export const LOTTERY_IDLE_TICKS = 6;
+export const LOTTERY_SUB = 4;
+export const LOTTERY_SPIN_TICKS = 120;
+const LOTTERY_MIN_CELLS = 30;
 export type LotteryPhase = "idle" | "spin" | "done";
 
-export function lotteryDelays(): number[] {
-  const delays: number[] = [];
-  for (let gap = 1; gap < 8; gap *= 1.15) delays.push(Math.max(1, Math.round(gap)));
-  delays.push(10, 13, 17);
-  return delays;
+export function lotteryDistance(pick: number, size: number) {
+  return LOTTERY_MIN_CELLS + ((pick - LOTTERY_MIN_CELLS) % size + size) % size;
 }
 
-export function lotteryStart(pick: number, size: number, steps = lotteryDelays().length) {
-  return (((pick - steps) % size) + size) % size;
+export function lotteryFrame(tick: number, distance: number, size: number) {
+  const x = Math.min(1, Math.max(0, tick / LOTTERY_SPIN_TICKS));
+  const quarters = x >= 1 ? distance * LOTTERY_SUB : Math.floor(distance * LOTTERY_SUB * (1 - (1 - x) ** 2));
+  return { position: Math.floor(quarters / LOTTERY_SUB) % size, sub: quarters % LOTTERY_SUB, cells: Math.floor(quarters / LOTTERY_SUB) };
 }
 
-export function lotteryRare(pool: readonly { weight: number }[]): number[] {
-  const weights = pool.map(entry => entry.weight);
-  const low = Math.min(...weights);
-  if (weights.every(weight => weight === low)) return [];
-  return weights.flatMap((weight, index) => weight === low ? [index] : []);
-}
+export const LOTTERY_RARITIES = ["common", "uncommon", "rare", "epic", "legend"] as const;
+export type Rarity = typeof LOTTERY_RARITIES[number];
+export const lotteryBigWin = (rarity?: string) => rarity === "epic" || rarity === "legend";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function lotteryTag(rewardIndex: number, position: number, phase: LotteryPhase,
-  { rare = false, canSpin = false }: { rare?: boolean; canSpin?: boolean } = {}) {
-  return `|lottery:${rewardIndex}||lot:${pad(position)}||lot_${phase}|` +
-    (phase === "idle" ? canSpin ? "|lot_can|" : "|lot_view|" : "") + (rare ? "|lot_rare|" : "");
+export function lotteryTag(rewardIndex: number, position: number, sub: number, phase: LotteryPhase, { canSpin = false }: { canSpin?: boolean } = {}) {
+  const state = phase === "idle" ? `|lot_idle|${canSpin ? "|lot_can|" : "|lot_view|"}` : `|lot_${phase}||lot_roll|`;
+  return `|lottery:${rewardIndex}||lot:${pad(position)}_${sub}|${state}`;
 }
 
 /** Whether a random reward plays the lottery (on unless turned off). */

@@ -1,4 +1,5 @@
 import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
+import { LOTTERY_RARITIES, lotteryAnimated } from "./lottery";
 import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
@@ -417,6 +418,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
+  // Rarity frames for the lottery panel, only when some random reward plays it.
+  if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
+    for (const rarity of LOTTERY_RARITIES) copyTexture(input, put, `lottery_${rarity}.png`);
+  }
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;
   put("Quests_RP/textures/tzgq/chest_panel_shade.png", encodePNG(shade, 3, 3));

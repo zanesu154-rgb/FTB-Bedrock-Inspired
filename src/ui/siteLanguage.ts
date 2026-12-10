@@ -408,6 +408,7 @@ const english: Record<string, string> = {
   "实体家族": "Entity family",
   "常用": "Common",
   "抽奖动画": "Lottery animation",
+  "稀有度": "Rarity",
   "家族 ID": "Family ID",
   "原版战利品表": "Vanilla loot table",
   "同源家族": "Item family",

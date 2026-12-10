@@ -167,11 +167,14 @@ export function isLootTablePath(value: string): boolean {
 const commandText = z.string().refine(isCommandText);
 const lootTablePath = z.string().refine(isLootTablePath);
 
+/** How rare a reward is; drawn as its frame in the lottery (docs/spec/lottery.md). Unset counts as common. */
+export const rarity = z.enum(["common", "uncommon", "rare", "epic", "legend"]);
+
 const leafRewardV2 = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional() }).strict(),
-  z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional() }).strict(),
-  z.object({ type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+  z.object({ type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
+  z.object({ type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),
 ]);
 
 const randomPoolEntry = z.object({ reward: leafRewardV2, weight: positiveInt }).strict();

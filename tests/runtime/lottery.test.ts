@@ -2,41 +2,43 @@ import { describe, expect, it, vi } from "vitest";
 import { ItemStack as HarnessItemStack, loadRuntime } from "./chest-harness";
 import * as mirror from "../../src/export/lottery";
 
-type Lottery = { rewardIndex: number; position: number; phase: string; next: number; pick?: number; step?: number };
+type Lottery = { rewardIndex: number; position: number; sub?: number; phase: string; pick?: number; started?: number; distance?: number };
 
 const runtimeLottery = loadRuntime<typeof mirror>("ui/lottery.js",
-  ["LOTTERY_IDLE_TICKS", "lotteryDelays", "lotteryRare", "lotteryStart", "lotteryTag"], {});
+  ["LOTTERY_SUB", "LOTTERY_SPIN_TICKS", "LOTTERY_RARITIES", "lotteryBigWin", "lotteryDistance", "lotteryFrame", "lotteryTag"], {});
 
 const pool = [
   { reward: { type: "xp", amount: 1, unit: "points" }, weight: 5 },
-  { reward: { type: "xp", amount: 2, unit: "points" }, weight: 5 },
-  { reward: { type: "xp", amount: 3, unit: "points" }, weight: 1 },
+  { reward: { type: "xp", amount: 2, unit: "points", rarity: "rare" }, weight: 5 },
+  { reward: { type: "xp", amount: 3, unit: "points", rarity: "legend" }, weight: 1 },
 ];
 const random = { id: "r_lot", type: "random", pool };
 const quest = { id: "q1", conditions: [{ id: "c1", type: "checkmark" }], rewards: [random] };
 
 describe("lottery helpers", () => {
   it("match the TypeScript mirror", () => {
-    expect(runtimeLottery.LOTTERY_IDLE_TICKS).toBe(mirror.LOTTERY_IDLE_TICKS);
-    expect(runtimeLottery.lotteryDelays()).toEqual(mirror.lotteryDelays());
-    for (const [rewardIndex, position, phase, options] of [
-      [0, 3, "idle", { canSpin: true }], [1, 0, "idle", {}], [2, 7, "spin", {}], [0, 2, "done", { rare: true }],
+    expect(runtimeLottery.LOTTERY_SPIN_TICKS).toBe(120);
+    expect(runtimeLottery.LOTTERY_RARITIES).toEqual([...mirror.LOTTERY_RARITIES]);
+    for (const [rewardIndex, position, sub, phase, options] of [
+      [0, 3, 0, "idle", { canSpin: true }], [1, 0, 0, "idle", {}], [2, 7, 3, "spin", {}], [0, 2, 0, "done", {}],
     ] as const) {
-      expect(runtimeLottery.lotteryTag(rewardIndex, position, phase, options)).toBe(mirror.lotteryTag(rewardIndex, position, phase, options));
+      expect(runtimeLottery.lotteryTag(rewardIndex, position, sub, phase, options)).toBe(mirror.lotteryTag(rewardIndex, position, sub, phase, options));
     }
-    expect(runtimeLottery.lotteryRare(pool)).toEqual([2]);
-    expect(mirror.lotteryRare(pool.map(entry => ({ ...entry, weight: 1 })))).toEqual([]);
+    for (let tick = 0; tick <= 130; tick += 7) expect(runtimeLottery.lotteryFrame(tick, 32, 3)).toEqual(mirror.lotteryFrame(tick, 32, 3));
+    expect(runtimeLottery.lotteryBigWin("epic") && runtimeLottery.lotteryBigWin("legend") && !runtimeLottery.lotteryBigWin("rare")).toBe(true);
   });
 
-  it("starts the spin so its last step lands on the pick", () => {
-    const steps = mirror.lotteryDelays().length;
+  it("slides a quarter cell at a time and stops on the pick after 6 s", () => {
     for (let size = 1; size <= 8; size++) for (let pick = 0; pick < size; pick++) {
-      expect((mirror.lotteryStart(pick, size) + steps) % size).toBe(pick);
+      const distance = mirror.lotteryDistance(pick, size);
+      expect(distance).toBeGreaterThanOrEqual(30);
+      expect(mirror.lotteryFrame(mirror.LOTTERY_SPIN_TICKS, distance, size)).toMatchObject({ position: pick, sub: 0 });
     }
-    // Slows from one tick and ends on 10, 13, 17: 18 steps, 88 ticks.
-    expect(mirror.lotteryDelays().slice(0, 2)).toEqual([1, 1]);
-    expect(mirror.lotteryDelays().slice(-3)).toEqual([10, 13, 17]);
-    expect(mirror.lotteryDelays().reduce((sum, gap) => sum + gap, 0)).toBe(88);
+    // Eases out: fast at first, under a quarter cell a tick at the end.
+    const quarters = (tick: number) => { const f = mirror.lotteryFrame(tick, 32, 3); return f.cells * 4 + f.sub; };
+    expect(quarters(1) - quarters(0)).toBeGreaterThanOrEqual(2);
+    expect(quarters(119) - quarters(118)).toBeLessThanOrEqual(1);
+    expect(mirror.lotteryTag(0, 2, 3, "spin")).toBe("|lottery:0||lot:02_3||lot_spin||lot_roll|");
   });
 });
 
@@ -51,23 +53,23 @@ describe("lottery panel slots", () => {
     for (const state of ["locked", "active"]) {
       expect(slots({ complete: false, conditions: {}, rewards: {} }, state)[23]?.action).toMatchObject({ kind: "lottery_open", rewardIndex: 0 });
       const view = slots({ complete: false, conditions: {}, rewards: {} }, state, {});
-      expect(view[4]?.text).toBe("|lottery:0||lot:00||lot_idle||lot_view|");
+      expect(view[4]?.text).toBe("|lottery:0||lot:00_0||lot_idle||lot_view|");
       expect(view[29]).toBeUndefined();
       expect(view[30]?.action?.kind).toBe("lottery_back");
     }
     const open = slots({ complete: true, conditions: {}, rewards: {} }, "claimable", { position: 1 });
-    expect(open[4]?.text).toBe("|lottery:0||lot:01||lot_idle||lot_can|");
+    expect(open[4]?.text).toBe("|lottery:0||lot:01_0||lot_idle||lot_can|");
     expect(open[29]?.action).toMatchObject({ kind: "lottery_spin", rewardIndex: 0 });
     expect(open[0]).toBeUndefined(); // the detail's own buttons wait behind the panel
   });
 
-  it("offers skip while spinning and OK when stopped, gold on a rare pick", () => {
+  it("offers skip while spinning and OK when stopped", () => {
     const record = { complete: true, conditions: {}, rewards: { r_lot: { state: "claimed", pick: 2 } } };
-    const spinning = slots(record, "complete", { phase: "spin", position: 4 % 3 });
-    expect(spinning[4]?.text).toBe("|lottery:0||lot:01||lot_spin|");
+    const spinning = slots(record, "complete", { phase: "spin", position: 1, sub: 2 });
+    expect(spinning[4]?.text).toBe("|lottery:0||lot:01_2||lot_spin||lot_roll|");
     expect(spinning[23]?.action?.kind).toBe("lottery_skip");
     const done = slots(record, "complete", { phase: "done", position: 2 });
-    expect(done[4]?.text).toBe("|lottery:0||lot:02||lot_done||lot_rare|");
+    expect(done[4]?.text).toBe("|lottery:0||lot:02_0||lot_done||lot_roll|");
     expect(done[24]?.action?.kind).toBe("lottery_ok");
   });
 
@@ -99,23 +101,25 @@ describe("lottery runtime", () => {
     return { runtime, view, claim, system, player, record };
   }
 
-  it("idles, then claims on spin and stops on the claimed pick", () => {
+  it("idles without script updates, then claims on spin and slides onto the claimed pick", () => {
     const h = harness(2);
     h.runtime.lotteryAction(h.view, { kind: "lottery_open", entry: random, rewardIndex: 0 });
-    expect(h.view.detail.lottery).toMatchObject({ phase: "idle", position: 0 });
-    h.system.currentTick += mirror.LOTTERY_IDLE_TICKS;
-    expect(h.runtime.lotteryTick(h.view)).toBe(true);
-    expect(h.view.detail.lottery!.position).toBe(1);
+    expect(h.view.detail.lottery).toMatchObject({ phase: "idle", position: 0, sub: 0 });
+    h.system.currentTick += 40;
+    expect(h.runtime.lotteryTick(h.view)).toBe(false);
 
     h.runtime.lotteryAction(h.view, { kind: "lottery_spin", entry: random, rewardIndex: 0 });
     expect(h.claim).toHaveBeenCalledTimes(1);
     expect(h.view.detail.lottery).toMatchObject({ phase: "spin", pick: 2 });
-    for (let guard = 0; guard < 1000 && h.view.detail.lottery!.phase === "spin"; guard++) {
+    const subs = new Set<number>();
+    for (let guard = 0; guard < 200 && h.view.detail.lottery!.phase === "spin"; guard++) {
       h.system.currentTick++;
       h.runtime.lotteryTick(h.view);
+      subs.add(h.view.detail.lottery!.sub ?? 0);
     }
-    expect(h.view.detail.lottery).toMatchObject({ phase: "done", position: 2 });
-    // Rare pick (lowest weight): level-up plus totem.
+    expect(h.view.detail.lottery).toMatchObject({ phase: "done", position: 2, sub: 0 });
+    expect([...subs].sort()).toEqual([0, 1, 2, 3]);
+    // Legendary pick: level-up plus totem.
     expect(h.player.playSound).toHaveBeenCalledWith("random.totem", expect.any(Object));
     expect(h.claim).toHaveBeenCalledTimes(1);
   });
@@ -132,11 +136,11 @@ describe("lottery runtime", () => {
     expect(h.record.rewards.r_lot).toMatchObject({ state: "claimed", pick: 0 });
   });
 
-  it("reopening a claimed reward shows the pick without spinning again", () => {
+  it("reopening a claimed reward only looks", () => {
     const h = harness(1);
     h.record.rewards.r_lot = { state: "claimed", pick: 1 };
     h.runtime.lotteryAction(h.view, { kind: "lottery_open", entry: random, rewardIndex: 0 });
-    expect(h.view.detail.lottery).toMatchObject({ phase: "idle", position: 1 });
+    expect(h.view.detail.lottery).toMatchObject({ phase: "idle" });
     expect(h.claim).not.toHaveBeenCalled();
   });
 });
