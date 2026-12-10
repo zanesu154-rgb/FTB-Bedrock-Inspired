@@ -6,6 +6,7 @@ import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetPro
 import { collectCount, inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
+import { LOTTERY_IDLE_TICKS, lotteryDelays, lotteryRare, lotteryStart } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
@@ -395,10 +396,76 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.slots = detailSlots(
     detail.quest, record, state, detail.pending,
     (id, entry) => entry ? collectCount(counts, entry) : counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
-    detail.choice, navTargets(view, detail.quest, snapshot),
+    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery,
   );
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
+}
+
+// Lottery panel for random rewards (docs/spec/lottery.md). The reward is claimed when the spin starts;
+// the roll only shows where it landed, so leaving mid-spin loses nothing and cannot reroll.
+function lotteryPick(view, quest, reward, snapshot = snapshotFor(view)) {
+  const saved = snapshot.record(quest.id).rewards?.[reward.id];
+  return Number.isInteger(saved?.pick) ? saved.pick : undefined;
+}
+
+function lotteryFinish(view, lottery) {
+  const reward = view.detail.quest.rewards[lottery.rewardIndex];
+  lottery.phase = "done";
+  lottery.position = lottery.pick;
+  try {
+    view.player.playSound("random.levelup", { pitch: 1.1 });
+    if (lotteryRare(reward.pool).includes(lottery.pick)) view.player.playSound("random.totem", { volume: 0.6 });
+  } catch { /* sounds are best effort */ }
+}
+
+/** Advances the panel on its own clock; true when it moved. */
+function lotteryTick(view) {
+  const lottery = view.detail?.lottery;
+  if (!lottery || lottery.phase === "done" || system.currentTick < lottery.next) return false;
+  const reward = view.detail.quest.rewards[lottery.rewardIndex];
+  const size = reward.pool.length;
+  lottery.position = (lottery.position + 1) % size;
+  if (lottery.phase === "idle") {
+    lottery.next = system.currentTick + LOTTERY_IDLE_TICKS;
+    return true;
+  }
+  lottery.step++;
+  const delays = lotteryDelays();
+  if (lottery.step >= delays.length) {
+    lotteryFinish(view, lottery);
+    return true;
+  }
+  try { view.player.playSound("note.hat", { pitch: 0.9 + lottery.step / delays.length, volume: 0.9 }); } catch { /* best effort */ }
+  lottery.next = system.currentTick + delays[lottery.step];
+  return true;
+}
+
+function lotteryAction(view, action, snapshot) {
+  const { detail, player, campaign, scope } = view;
+  if (action.kind === "lottery_open") {
+    const pick = lotteryPick(view, detail.quest, action.entry, snapshot);
+    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, phase: "idle", next: system.currentTick + LOTTERY_IDLE_TICKS };
+  } else if (action.kind === "lottery_back" || action.kind === "lottery_ok") {
+    detail.lottery = undefined;
+  } else if (action.kind === "lottery_skip") {
+    if (detail.lottery?.phase === "spin") lotteryFinish(view, detail.lottery);
+  } else if (action.kind === "lottery_spin" && detail.lottery?.phase === "idle") {
+    const result = claim(player, campaign, scope, detail.quest, action.entry, snapshot);
+    const pick = lotteryPick(view, detail.quest, action.entry);
+    if (pick === undefined) {
+      if (result && result !== "success") player.sendMessage(ui(result));
+      return;
+    }
+    if (result && result !== "success") player.sendMessage(ui(result));
+    const delays = lotteryDelays();
+    Object.assign(detail.lottery, {
+      phase: "spin", pick, step: 0,
+      position: lotteryStart(pick, action.entry.pool.length, delays.length),
+      next: system.currentTick + delays[0],
+    });
+    try { player.playSound("beacon.activate", { pitch: 1.6, volume: 0.6 }); } catch { /* best effort */ }
+  }
 }
 
 function pollDetail(view) {
@@ -458,6 +525,11 @@ function pollDetail(view) {
       updateDetail(view, snapshot, state);
       return;
     }
+    if (action.kind.startsWith("lottery_")) {
+      lotteryAction(view, action, snapshot);
+      updateDetail(view, snapshotFor(view));
+      return;
+    }
     const { pending, choice, execute } = detailAction(action, detail.pending, record.revision, cycle);
     detail.pending = pending;
     detail.choice = choice;
@@ -471,6 +543,9 @@ function pollDetail(view) {
       if (result && result !== "success") player.sendMessage(ui(result));
       if (execute.kind !== "claim" && result === "success") inspect(player, campaign, scope, true, undefined, snapshot);
     }
+  } else if (lotteryTick(view)) {
+    updateDetail(view, snapshot, state);
+    return;
   } else if (!dirty && !graphChanged && !progressChanged && !cooldownRefresh) return;
   const changed = progressChanged || state !== detail.state || progressRevision(scope) !== view.eligibility?.revision;
   if (changed) refreshGraph(view, snapshot);

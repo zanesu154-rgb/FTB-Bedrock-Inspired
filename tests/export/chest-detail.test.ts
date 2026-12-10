@@ -39,9 +39,9 @@ it("reports oversized details and unresolved names", () => {
 });
 
 it("derives slots from persistent progress on reopen and discards stale confirmations", async () => {
-  const source = await readFile(new URL("../../public/template/Quests_BP/scripts/ui/chestDetail.js", import.meta.url), "utf8");
+  // Imported from its file so its own import of ./lottery.js resolves.
   const { detailSlots, detailAction, detailPageTag, resetDetail } = await import(
-    /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+    /* @vite-ignore */ new URL("../../public/template/Quests_BP/scripts/ui/chestDetail.js", import.meta.url).href
   );
   const quest = { conditions: [{ id: "collect", count: 10, type: "collect", consume: true }], rewards: [{ id: "reward" }] };
   const active = { complete: false, conditions: { collect: { count: 3 } }, rewards: {} };

@@ -2,6 +2,7 @@ import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } f
 import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
+import { lotteryAnimated } from "./lottery";
 import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
 import { isConditionTextKey } from "../schema/conditionText";
 import { whenClause, whenIsActive } from "./whenText";
@@ -413,6 +414,81 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
+/** Five cells around the pointer: size and opacity fall off towards the edges. */
+const LOTTERY_CELLS = [
+  { k: -2, size: 14, alpha: 0.3 }, { k: -1, size: 18, alpha: 0.6 }, { k: 0, size: 24, alpha: 1 },
+  { k: 1, size: 18, alpha: 0.6 }, { k: 2, size: 14, alpha: 0.3 },
+] as const;
+
+/** Lottery panel for a random reward (docs/spec/lottery.md); its state arrives as tags on the detail state slot. */
+function lotteryDialog(
+  reward: Extract<Reward, { type: "random" }>, r: number, d: number, prefix: string, skin: SkinId,
+  releaseTextures: ReadonlyMap<string, string> | undefined, iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations | undefined,
+): UiControl {
+  const state = d + 4;
+  const n = reward.pool.length;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const centerY = 48;
+  const cellX = (k: number) => 105 + k * 34;
+  const tinted = (texture: string, alpha: number, color: [number, number, number]): UiControl => ({ ...image(texture, alpha), color });
+  const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
+    type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
+  });
+  return gate(`|lottery:${r}|`, state, {
+    type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
+    controls: [
+      { lottery_shield: overlayShield(skin) },
+      { dialog: {
+        type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
+        controls: [
+          { frame: image("start_canvas") },
+          { lottery_text_title: { ...label(`${prefix}.reward.${r}`, 12, 8, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+          ...LOTTERY_CELLS.flatMap(({ k, size, alpha }) => {
+            const x = cellX(k) - size / 2;
+            const y = centerY - size / 2;
+            return [
+              { [`cell_${k + 2}`]: { ...tinted("start_hover", 0.18 * alpha + 0.05, [0, 0, 0]), ...box(x - 3, y - 3, size + 6, size + 6), layer: 1 } },
+              ...reward.pool.map((entry, j) => ({
+                [`cell_${k + 2}_item_${j}`]: gate(`|lot:${pad(((j - k) % n + n) % n)}|`, state, {
+                  ...box(x, y, size, size), type: "collection_panel", collection_name: collection, layer: 3,
+                  controls: [{ icon: resolveIconControl(rewardArt(entry.reward, releaseTextures), box(0, 0, size, size), iconStrips, usedAnims,
+                    { layer: 3, alpha }) }],
+                }),
+              })),
+            ];
+          }),
+          // Pointer behind the middle icon: dim while rolling, bright when stopped, gold for a rare win.
+          { pointer: { ...tinted("start_hover", 0.45, [1, 1, 1]), ...box(cellX(0) - 16, centerY - 16, 32, 32), layer: 2 } },
+          { pointer_done: gate("|lot_done|", state, { ...tinted("start_hover", 0.75, [1, 1, 1]), ...box(cellX(0) - 17, centerY - 17, 34, 34), layer: 2 }) },
+          { pointer_rare: gate("|lot_rare|", state, { ...tinted("start_hover", 0.9, [1, 0.78, 0.25]), ...box(cellX(0) - 18, centerY - 18, 36, 36), layer: 2 }) },
+          ...reward.pool.map((_, j) => ({
+            [`lottery_text_${j}`]: gate(`|lot:${pad(j)}|`, state, {
+              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 66, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
+            }),
+          })),
+          { can_spin: gate("|lot_can|", state, panel([
+            { spin: button("lottery_spin", d + 29, 12, 84, 85, enabled) },
+            { back: button("back", d + 30, 113, 84, 85, enabled) },
+          ])) },
+          { view_only: gate("|lot_view|", state, panel([{ back: button("back", d + 30, 62, 84, 86, enabled) }])) },
+          { spinning: gate("|lot_spin|", state, panel([
+            { lottery_text_hint: { ...label("tzgq.ui.lottery_skip", 12, 86, 186, 12), text_alignment: "center", color: [0.35, 0.35, 0.35] } },
+            // The whole panel skips while rolling.
+            { skip: gate(enabled, d + 23, {
+              ...box(0, 0, 210, 108), type: "button", layer: 20,
+              consume_hover_events: true, sound_name: "random.click",
+              button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+                from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
+              })),
+            }) },
+          ])) },
+          { finished: gate("|lot_done|", state, panel([{ ok: button("lottery_ok", d + 24, 62, 84, 86, enabled) }])) },
+        ],
+      } },
+    ],
+  });
+}
+
 /** Where the detail heading sits: centred between the close button and the header tags. */
 export function detailHeading(quest: Pick<Quest, "repeatable" | "optional">) {
   let tagRight = 321;
@@ -586,7 +662,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               }) })),
               ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
               { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
-                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.detail_click_claim", language, undefined, viewport) },
+                reward.type === "choice" ? "tzgq.ui.detail_click_choose" : lotteryAnimated(reward) ? "tzgq.ui.detail_click_lottery" : "tzgq.ui.detail_click_claim",
+                language, undefined, viewport) },
             ];
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
@@ -635,6 +712,9 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                 } },
               ],
             }),
+          }]),
+          ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
+            [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, releaseTextures, iconStrips, usedAnims),
           }]),
         ],
       } },

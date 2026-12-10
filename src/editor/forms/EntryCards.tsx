@@ -362,6 +362,11 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "random" ? (
           <div className="field">
+            <label className="entry-checkbox"><input type="checkbox" checked={entry.animation !== false}
+              onChange={event => {
+                const { animation: _animation, ...rest } = entry;
+                replace(event.target.checked ? rest : { ...rest, animation: false });
+              }} />{uiText("抽奖动画")}</label>
             <span>{uiText("随机池（最多 8 项）")}</span>
             {entry.pool.map((item, j) => {
               const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;

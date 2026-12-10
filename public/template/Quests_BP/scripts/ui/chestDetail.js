@@ -1,3 +1,5 @@
+import { lotteryRare, lotteryTag } from "./lottery.js";
+
 /**
  * Progress numbers in the detail: 1000 and up as k (millions as m) with one decimal, cut rather
  * than rounded, so 1950/2000 reads 1.9k/2k and never looks finished early.
@@ -22,7 +24,7 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery) {
   const slots = Array.from({ length: 38 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
@@ -30,10 +32,18 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   };
   const choiceReward = Number.isInteger(choiceIndex) ? quest.rewards[choiceIndex] : undefined;
   const inChoice = choiceReward?.type === "choice" && record.complete && !Object.hasOwn(record.rewards, choiceReward.id);
-  const showPrev = !pending && !inChoice && Boolean(nav?.prev?.targets?.length);
-  const showNext = !pending && !inChoice && Boolean(nav?.next?.targets?.length);
+  const lotteryReward = lottery && quest.rewards[lottery.rewardIndex];
+  const inLottery = lotteryReward?.type === "random";
+  const showPrev = !pending && !inChoice && !inLottery && Boolean(nav?.prev?.targets?.length);
+  const showNext = !pending && !inChoice && !inLottery && Boolean(nav?.next?.targets?.length);
   const navTags = `${showPrev ? "|nav_prev|" : ""}${showNext ? "|nav_next|" : ""}`;
-  if (inChoice) {
+  if (inLottery) {
+    const status = rewardStatus(record, state, lotteryReward);
+    data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.phase, {
+      rare: lottery.phase === "done" && lotteryRare(lotteryReward.pool).includes(lottery.position),
+      canSpin: !pending && status === "available",
+    }));
+  } else if (inChoice) {
     data(4, `|choice:${choiceIndex}|`);
   } else if (cooldownMs > 0 && !pending) {
     data(4, `|cooldown|${navTags}`);
@@ -62,18 +72,26 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     } else {
       data(31 + i, `${compactCount(count)}/${compactCount(target)}`);
     }
-    if (!pending && !inChoice && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
+    if (!pending && !inChoice && !inLottery && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
   quest.rewards.forEach((entry, i) => {
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
-    const status = saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
+    const status = rewardStatus(record, state, entry);
     data(11 + i, `|${status}|`);
-    if (!pending && !inChoice && status === "available") {
-      if (entry.type === "choice") button(23 + i, "choice_open", entry, { rewardIndex: i });
-      else button(23 + i, "claim", entry);
-    }
+    if (pending || inChoice || inLottery) return;
+    // The lottery panel opens in any state; only an available reward can be spun.
+    if (entry.type === "random" && entry.animation !== false) button(23 + i, "lottery_open", entry, { rewardIndex: i });
+    else if (status !== "available") return;
+    else if (entry.type === "choice") button(23 + i, "choice_open", entry, { rewardIndex: i });
+    else button(23 + i, "claim", entry);
   });
-  if (inChoice) {
+  if (inLottery) {
+    if (lottery.phase === "idle") {
+      if (!pending && rewardStatus(record, state, lotteryReward) === "available") button(29, "lottery_spin", lotteryReward, { rewardIndex: lottery.rewardIndex });
+      button(30, "lottery_back");
+    } else if (lottery.phase === "spin") button(23, "lottery_skip");
+    else button(24, "lottery_ok");
+  } else if (inChoice) {
     choiceReward.options.forEach((_, k) => {
       button(23 + k, "choice_pick", choiceReward, {
         rewardIndex: choiceIndex,
@@ -91,6 +109,11 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     button(1, "inspect");
   }
   return slots;
+}
+
+function rewardStatus(record, state, entry) {
+  const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
+  return saved?.state ?? (record.complete ? "available" : state === "locked" ? "locked" : "reward");
 }
 
 export function detailAction(action, pending, revision, cycle = 0) {
