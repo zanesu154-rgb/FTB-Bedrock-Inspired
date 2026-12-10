@@ -14,7 +14,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
   }
   if (["ui/chest.js", "ui/chestDetail.js"].includes(path)) {
     const lottery = loadRuntime<Record<string, unknown>>("ui/lottery.js",
-      ["LOTTERY_IDLE_TICKS", "lotteryDelays", "lotteryRare", "lotteryStart", "lotteryTag"], {});
+      ["LOTTERY_SUB", "LOTTERY_SPIN_TICKS", "LOTTERY_RARITIES", "lotteryBigWin", "lotteryDistance", "lotteryFrame", "lotteryTag"], {});
     dependencies = { ...lottery, ...dependencies };
   }
   if (["ui/chest.js", "main.js", "conditions/poll.js"].includes(path)) {

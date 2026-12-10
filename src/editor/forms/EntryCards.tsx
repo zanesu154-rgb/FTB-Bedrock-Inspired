@@ -14,6 +14,7 @@ import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
 import { ENTITY_FAMILY_ART } from "../../skin/itemFamilies";
+import { LOTTERY_RARITIES, type Rarity } from "../../export/lottery";
 import { LOOT_TABLE_GROUPS, OFFICIAL_LOOT_TABLES, lootTableGroup, lootTableName } from "../lootTables";
 
 export const conditionChoices = {
@@ -32,6 +33,11 @@ export const conditionChoices = {
   script_event: ["minecraft:command_block", "外部信号", "接收外部附加包或命令以玩家身份发送的信号。"],
   checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
 } as const;
+/** Rarity names, lowest first; each has its own frame in the lottery. */
+const RARITY_LABELS: Record<Rarity, readonly [en: string, zh: string]> = {
+  common: ["Common", "普通"], uncommon: ["Uncommon", "优秀"], rare: ["Rare", "稀有"], epic: ["Epic", "史诗"], legend: ["Legendary", "传说"],
+};
+
 const COMMON_FAMILIES = [
   "monster", "undead", "arthropod", "zombie", "skeleton", "illager", "villager", "aquatic", "mob", "player",
 ] as const;
@@ -343,6 +349,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
   const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
+  const siteLocale = useEditor(state => state.siteLocale);
   const commandTextKey = (rewardId: string, suffix = "") => `tzgq.campaign.${campaignId}.${quest.id}.reward.${rewardId}${suffix}`;
   return <div>
     {entries.map((entry, index) => {
@@ -389,6 +396,13 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
                     <option value="loot_table">{uiText("战利品表")}</option>
                   </select>
                   <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("概率")}: {pct}%</span>
+                  <select aria-label={uiText("稀有度")} value={item.reward.rarity ?? "common"} onChange={event => {
+                    const value = event.target.value as Rarity;
+                    const { rarity: _rarity, ...rest } = item.reward;
+                    replacePool(changeAt(entry.pool, j, { ...item, reward: value === "common" ? rest : { ...rest, rarity: value } }));
+                  }}>
+                    {LOTTERY_RARITIES.map(value => <option key={value} value={value}>{RARITY_LABELS[value][siteLocale === "zh_CN" ? 1 : 0]}</option>)}
+                  </select>
                   {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
                 </div>
                 <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}

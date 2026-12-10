@@ -11,7 +11,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
 import type { Quest } from "../schema/quest";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
@@ -338,6 +338,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
+    ...(details.length ? lotterySlideAnimations() : {}),
     ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
     ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",

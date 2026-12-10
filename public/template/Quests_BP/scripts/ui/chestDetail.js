@@ -1,4 +1,4 @@
-import { lotteryRare, lotteryTag } from "./lottery.js";
+import { lotteryTag } from "./lottery.js";
 
 /**
  * Progress numbers in the detail: 1000 and up as k (millions as m) with one decimal, cut rather
@@ -39,8 +39,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   const navTags = `${showPrev ? "|nav_prev|" : ""}${showNext ? "|nav_next|" : ""}`;
   if (inLottery) {
     const status = rewardStatus(record, state, lotteryReward);
-    data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.phase, {
-      rare: lottery.phase === "done" && lotteryRare(lotteryReward.pool).includes(lottery.position),
+    data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.sub ?? 0, lottery.phase, {
       canSpin: !pending && status === "available",
     }));
   } else if (inChoice) {

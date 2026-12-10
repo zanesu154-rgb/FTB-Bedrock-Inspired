@@ -33,7 +33,7 @@ import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { compactCount } from "../export/compactCount";
-import { LOTTERY_IDLE_TICKS, lotteryAnimated, lotteryDelays, lotteryRare, lotteryStart, lotteryTag, type LotteryPhase } from "../export/lottery";
+import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
@@ -255,19 +255,20 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
   /** The lottery panel as the preview player sees it (docs/spec/lottery.md). */
-  const [lotteryPreview, setLotteryPreview] = useState<{ reward: number; size: number; position: number; phase: LotteryPhase; pick: number; step: number; claimed: boolean } | null>(null);
+  const [lotteryPreview, setLotteryPreview] = useState<{
+    reward: number; size: number; position: number; sub: number; phase: LotteryPhase; pick: number; started: number; claimed: boolean;
+  } | null>(null);
   useEffect(() => { setChoicePreview(null); setLotteryPreview(null); }, [detail]);
   useEffect(() => {
-    if (!lotteryPreview || lotteryPreview.phase === "done") return;
-    const delays = lotteryDelays();
-    const ticks = lotteryPreview.phase === "idle" ? LOTTERY_IDLE_TICKS : delays[lotteryPreview.step];
+    if (lotteryPreview?.phase !== "spin") return;
+    // One game tick is 50 ms; the strip follows the same ease-out curve as the runtime.
     const timer = window.setTimeout(() => setLotteryPreview(current => {
-      if (!current || current.phase === "done") return current;
-      const position = (current.position + 1) % current.size;
-      if (current.phase === "idle") return { ...current, position };
-      const step = current.step + 1;
-      return step >= delays.length ? { ...current, position: current.pick, phase: "done", step } : { ...current, position, step };
-    }), ticks * 50);
+      if (current?.phase !== "spin") return current;
+      const elapsed = Math.floor((performance.now() - current.started) / 50);
+      if (elapsed >= LOTTERY_SPIN_TICKS) return { ...current, phase: "done", position: current.pick, sub: 0 };
+      const { position, sub } = lotteryFrame(elapsed, lotteryDistance(current.pick, current.size), current.size);
+      return { ...current, position, sub };
+    }), 50);
     return () => window.clearTimeout(timer);
   }, [lotteryPreview]);
   useEffect(() => { setDetail(null); }, [editing]);
@@ -518,9 +519,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const activeLottery = lotteryPreview && quest.rewards[lotteryPreview.reward];
       if (lotteryPreview && activeLottery?.type === "random") {
         const canSpin = visual === "claimable" && !lotteryPreview.claimed;
-        addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.phase, {
-          canSpin, rare: lotteryPreview.phase === "done" && lotteryRare(activeLottery.pool).includes(lotteryPreview.position),
-        }));
+        addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase, { canSpin }));
         if (lotteryPreview.phase === "idle") {
           if (canSpin) addData(d + 29, "|enabled|", text("tzgq.ui.lottery_spin"));
           addData(d + 30, "|enabled|", text("tzgq.ui.back"));
@@ -636,13 +635,13 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         if (lotteryPreview) {
           const reward = detailEntry.quest.rewards[lotteryPreview.reward];
           if (offset === 30 && lotteryPreview.phase === "idle" || offset === 24 && lotteryPreview.phase === "done") setLotteryPreview(null);
-          else if (offset === 23 && lotteryPreview.phase === "spin") setLotteryPreview({ ...lotteryPreview, phase: "done", position: lotteryPreview.pick });
+          else if (offset === 23 && lotteryPreview.phase === "spin") setLotteryPreview({ ...lotteryPreview, phase: "done", position: lotteryPreview.pick, sub: 0 });
           else if (offset === 29 && lotteryPreview.phase === "idle" && reward?.type === "random") {
             // Weighted pick, as the game does; the preview does not record it as claimed.
             const total = reward.pool.reduce((sum, entry) => sum + entry.weight, 0);
             let roll = Math.random() * total;
             const pick = Math.max(0, reward.pool.findIndex(entry => (roll -= entry.weight) < 0));
-            setLotteryPreview({ ...lotteryPreview, phase: "spin", pick, step: 0, claimed: true, position: lotteryStart(pick, reward.pool.length) });
+            setLotteryPreview({ ...lotteryPreview, phase: "spin", pick, claimed: true, position: 0, sub: 0, started: performance.now() });
           }
           return;
         }
@@ -670,7 +669,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           setChoicePreview(offset - 23);
         } else if (offset >= 23 && offset < 29 && lotteryAnimated(detailEntry.quest.rewards[offset - 23] ?? { type: "" })) {
           const reward = detailEntry.quest.rewards[offset - 23];
-          if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, phase: "idle", pick: 0, step: 0, claimed: false });
+          if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
         }
         return;
       }
@@ -1039,7 +1038,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       node.scrollTop = shiftY;
     } : undefined}
     className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
-    style={{ ...style,
+    style={{ ...style, ...slideAnimation(control),
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
       textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,
@@ -1075,6 +1074,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+}
+
+/** The lottery's idle strip: a looping offset animation ("@chest.tzgq_lot_slide_<cells>", one cell of 34 a second). */
+function slideAnimation(control: UiControl): CSSProperties | undefined {
+  const anim = Array.isArray(control.anims) ? control.anims.find(name => /^@chest\.tzgq_lot_slide_\d+$/.test(String(name))) : undefined;
+  if (!anim) return undefined;
+  const cells = Number(/(\d+)$/.exec(String(anim))![1]);
+  return { ["--tzgq-slide" as string]: `${-cells * 34}px`, animation: `tzgq-lot-slide ${cells}s linear infinite` };
 }
 
 /** A strip image driven by a flip_book uv animation ("@chest.tzgq_flip_<frames>_<size>"). */

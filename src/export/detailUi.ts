@@ -414,13 +414,23 @@ function navArrow(direction: "left" | "right", actionSlot: number, gateSlot: num
   });
 }
 
-/** Five cells around the pointer: size and opacity fall off towards the edges. */
-const LOTTERY_CELLS = [
-  { k: -2, size: 14, alpha: 0.3 }, { k: -1, size: 18, alpha: 0.6 }, { k: 0, size: 24, alpha: 1 },
-  { k: 1, size: 18, alpha: 0.6 }, { k: 2, size: 14, alpha: 0.3 },
-] as const;
+const LOTTERY_PITCH = 34;
+const LOTTERY_WINDOW = 170;
+const LOTTERY_SECONDS_PER_CELL = 1;
 
-/** Lottery panel for a random reward (docs/spec/lottery.md); its state arrives as tags on the detail state slot. */
+/** Looping slides for the idle strip, one per pool size: one cell a second. */
+export function lotterySlideAnimations(): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(Array.from({ length: 8 }, (_, i) => i + 1).map(n => [`tzgq_lot_slide_${n}`, {
+    anim_type: "offset", easing: "linear", from: [0, 0], to: [-n * LOTTERY_PITCH, 0],
+    duration: n * LOTTERY_SECONDS_PER_CELL, next: `@chest.tzgq_lot_slide_${n}`,
+  }]));
+}
+
+/**
+ * Lottery panel for a random reward (docs/spec/lottery.md); its state arrives as tags on the detail state slot.
+ * The idle strip slides by UI animation. While rolling, the script moves the strip a quarter cell at a time:
+ * every (cell, quarter) offset has its own icons gated by `|lot:<position>_<quarter>|`.
+ */
 function lotteryDialog(
   reward: Extract<Reward, { type: "random" }>, r: number, d: number, prefix: string, skin: SkinId,
   releaseTextures: ReadonlyMap<string, string> | undefined, iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations | undefined,
@@ -429,11 +439,23 @@ function lotteryDialog(
   const n = reward.pool.length;
   const pad = (value: number) => String(value).padStart(2, "0");
   const centerY = 48;
-  const cellX = (k: number) => 105 + k * 34;
+  const windowX = 105 - LOTTERY_WINDOW / 2;
+  const middle = LOTTERY_WINDOW / 2;
+  const panelColor: [number, number, number] = skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
   const tinted = (texture: string, alpha: number, color: [number, number, number]): UiControl => ({ ...image(texture, alpha), color });
   const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
   });
+  /** One pool entry: its rarity frame and icon, centred on x within the window. */
+  const cell = (j: number, x: number): UiControl => ({
+    ...box(x - 15, 2, 30, 30), type: "panel",
+    controls: [
+      { frame: { ...box(0, 0, 30, 30), type: "image", texture: `textures/tzgq/lottery_${reward.pool[j].reward.rarity ?? "common"}`, layer: 3 } },
+      { icon: resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(5, 5, 20, 20), iconStrips, usedAnims, { layer: 4 }) },
+    ],
+  });
+  // Cells a quarter-step strip can show: the leftmost one has slid out by the time the next arrives.
+  const offsets = [-2, -1, 0, 1, 2, 3];
   return gate(`|lottery:${r}|`, state, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
     controls: [
@@ -443,29 +465,39 @@ function lotteryDialog(
         controls: [
           { frame: image("start_canvas") },
           { lottery_text_title: { ...label(`${prefix}.reward.${r}`, 12, 8, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
-          ...LOTTERY_CELLS.flatMap(({ k, size, alpha }) => {
-            const x = cellX(k) - size / 2;
-            const y = centerY - size / 2;
-            return [
-              { [`cell_${k + 2}`]: { ...tinted("start_hover", 0.18 * alpha + 0.05, [0, 0, 0]), ...box(x - 3, y - 3, size + 6, size + 6), layer: 1 } },
-              ...reward.pool.map((entry, j) => ({
-                [`cell_${k + 2}_item_${j}`]: gate(`|lot:${pad(((j - k) % n + n) % n)}|`, state, {
-                  ...box(x, y, size, size), type: "collection_panel", collection_name: collection, layer: 3,
-                  controls: [{ icon: resolveIconControl(rewardArt(entry.reward, releaseTextures), box(0, 0, size, size), iconStrips, usedAnims,
-                    { layer: 3, alpha }) }],
-                }),
-              })),
-            ];
-          }),
-          // Pointer behind the middle icon: dim while rolling, bright when stopped, gold for a rare win.
-          { pointer: { ...tinted("start_hover", 0.45, [1, 1, 1]), ...box(cellX(0) - 16, centerY - 16, 32, 32), layer: 2 } },
-          { pointer_done: gate("|lot_done|", state, { ...tinted("start_hover", 0.75, [1, 1, 1]), ...box(cellX(0) - 17, centerY - 17, 34, 34), layer: 2 }) },
-          { pointer_rare: gate("|lot_rare|", state, { ...tinted("start_hover", 0.9, [1, 0.78, 0.25]), ...box(cellX(0) - 18, centerY - 18, 36, 36), layer: 2 }) },
+          // Pointer behind the middle cell; bright once stopped.
+          { pointer: { ...tinted("start_hover", 0.35, [1, 1, 1]), ...box(105 - 17, centerY - 17, 34, 34), layer: 2 } },
+          { pointer_done: gate("|lot_done|", state, { ...tinted("start_hover", 0.8, [1, 1, 1]), ...box(105 - 18, centerY - 18, 36, 36), layer: 2 }) },
+          { reel: {
+            type: "collection_panel", collection_name: collection, ...box(windowX, centerY - 17, LOTTERY_WINDOW, 34), clips_children: true, layer: 3,
+            controls: [
+              { idle_strip: gate("|lot_idle|", state, {
+                ...box(0, 0, LOTTERY_WINDOW, 34), type: "collection_panel", collection_name: collection,
+                anims: [`@chest.tzgq_lot_slide_${n}`],
+                controls: Array.from({ length: n + 6 }, (_, i) => i - 3).map(i => ({
+                  [`idle_${i + 3}`]: cell(((i % n) + n) % n, middle + i * LOTTERY_PITCH),
+                })),
+              }) },
+              { roll: gate("|lot_roll|", state, panel(
+                Array.from({ length: 4 }, (_, quarter) => quarter).flatMap(quarter => offsets.flatMap(k => reward.pool.map((_, j) => ({
+                  [`roll_${quarter}_${k + 2}_${j}`]: gate(`|lot:${pad(((j - k) % n + n) % n)}_${quarter}|`, state, {
+                    ...box(0, 0, LOTTERY_WINDOW, 34), type: "collection_panel", collection_name: collection,
+                    controls: [{ cell: cell(j, middle + k * LOTTERY_PITCH - quarter * LOTTERY_PITCH / 4) }],
+                  }),
+                })))),
+              )) },
+              // Edges fade into the panel: two steps of panel-coloured veil on each side.
+              ...[[0, 0.75], [LOTTERY_PITCH, 0.4]].flatMap(([x, alpha], i) => [
+                { [`fade_left_${i}`]: { ...tinted("start_hover", alpha, panelColor), ...box(x, 0, LOTTERY_PITCH, 34), layer: 8 } },
+                { [`fade_right_${i}`]: { ...tinted("start_hover", alpha, panelColor), ...box(LOTTERY_WINDOW - x - LOTTERY_PITCH, 0, LOTTERY_PITCH, 34), layer: 8 } },
+              ]),
+            ],
+          } },
           ...reward.pool.map((_, j) => ({
-            [`lottery_text_${j}`]: gate(`|lot:${pad(j)}|`, state, {
-              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 66, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
+            [`lottery_text_${j}`]: gate(`|lot:${pad(j)}_0|`, state, {
+              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
             }),
-          })),
+          })).map(entry => ({ [`name_${Object.keys(entry)[0]}`]: gate("|lot_roll|", state, panel([entry], 4)) })),
           { can_spin: gate("|lot_can|", state, panel([
             { spin: button("lottery_spin", d + 29, 12, 84, 85, enabled) },
             { back: button("back", d + 30, 113, 84, 85, enabled) },

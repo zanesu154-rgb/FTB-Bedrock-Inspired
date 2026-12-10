@@ -6,7 +6,7 @@ import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetPro
 import { collectCount, inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
-import { LOTTERY_IDLE_TICKS, lotteryDelays, lotteryRare, lotteryStart } from "./lottery.js";
+import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
@@ -413,31 +413,29 @@ function lotteryFinish(view, lottery) {
   const reward = view.detail.quest.rewards[lottery.rewardIndex];
   lottery.phase = "done";
   lottery.position = lottery.pick;
+  lottery.sub = 0;
   try {
     view.player.playSound("random.levelup", { pitch: 1.1 });
-    if (lotteryRare(reward.pool).includes(lottery.pick)) view.player.playSound("random.totem", { volume: 0.6 });
+    if (lotteryBigWin(reward.pool[lottery.pick]?.reward?.rarity)) view.player.playSound("random.totem", { volume: 0.6 });
   } catch { /* sounds are best effort */ }
 }
 
-/** Advances the panel on its own clock; true when it moved. */
+/** Moves a spin along its ease-out curve; true when the panel changed. Idle scrolling is a UI animation. */
 function lotteryTick(view) {
   const lottery = view.detail?.lottery;
-  if (!lottery || lottery.phase === "done" || system.currentTick < lottery.next) return false;
+  if (lottery?.phase !== "spin") return false;
   const reward = view.detail.quest.rewards[lottery.rewardIndex];
-  const size = reward.pool.length;
-  lottery.position = (lottery.position + 1) % size;
-  if (lottery.phase === "idle") {
-    lottery.next = system.currentTick + LOTTERY_IDLE_TICKS;
-    return true;
-  }
-  lottery.step++;
-  const delays = lotteryDelays();
-  if (lottery.step >= delays.length) {
+  const elapsed = system.currentTick - lottery.started;
+  if (elapsed >= LOTTERY_SPIN_TICKS) {
     lotteryFinish(view, lottery);
     return true;
   }
-  try { view.player.playSound("note.hat", { pitch: 0.9 + lottery.step / delays.length, volume: 0.9 }); } catch { /* best effort */ }
-  lottery.next = system.currentTick + delays[lottery.step];
+  const frame = lotteryFrame(elapsed, lottery.distance, reward.pool.length);
+  if (frame.position === lottery.position && frame.sub === lottery.sub) return false;
+  if (frame.cells !== lottery.cells) {
+    try { view.player.playSound("note.hat", { pitch: 0.9 + elapsed / LOTTERY_SPIN_TICKS, volume: 0.9 }); } catch { /* best effort */ }
+  }
+  Object.assign(lottery, frame);
   return true;
 }
 
@@ -445,24 +443,19 @@ function lotteryAction(view, action, snapshot) {
   const { detail, player, campaign, scope } = view;
   if (action.kind === "lottery_open") {
     const pick = lotteryPick(view, detail.quest, action.entry, snapshot);
-    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, phase: "idle", next: system.currentTick + LOTTERY_IDLE_TICKS };
+    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, sub: 0, phase: "idle" };
   } else if (action.kind === "lottery_back" || action.kind === "lottery_ok") {
     detail.lottery = undefined;
   } else if (action.kind === "lottery_skip") {
     if (detail.lottery?.phase === "spin") lotteryFinish(view, detail.lottery);
   } else if (action.kind === "lottery_spin" && detail.lottery?.phase === "idle") {
     const result = claim(player, campaign, scope, detail.quest, action.entry, snapshot);
-    const pick = lotteryPick(view, detail.quest, action.entry);
-    if (pick === undefined) {
-      if (result && result !== "success") player.sendMessage(ui(result));
-      return;
-    }
     if (result && result !== "success") player.sendMessage(ui(result));
-    const delays = lotteryDelays();
+    const pick = lotteryPick(view, detail.quest, action.entry);
+    if (pick === undefined) return;
     Object.assign(detail.lottery, {
-      phase: "spin", pick, step: 0,
-      position: lotteryStart(pick, action.entry.pool.length, delays.length),
-      next: system.currentTick + delays[0],
+      phase: "spin", pick, position: 0, sub: 0, cells: 0, started: system.currentTick,
+      distance: lotteryDistance(pick, action.entry.pool.length),
     });
     try { player.playSound("beacon.activate", { pitch: 1.6, volume: 0.6 }); } catch { /* best effort */ }
   }
