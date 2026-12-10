@@ -523,7 +523,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const activeLottery = lotteryPreview && quest.rewards[lotteryPreview.reward];
       if (lotteryPreview && activeLottery?.type === "random") {
         const canSpin = visual === "claimable" && !lotteryPreview.claimed;
-        addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase, { canSpin }));
+        addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase,
+          { canSpin, rarity: activeLottery.pool[lotteryPreview.position]?.reward.rarity }));
         const art = artifact?.lotteryArt[`${campaign.id}/${quest.id}/${activeLottery.id}`] ?? [];
         if (lotteryPreview.phase !== "idle" && art.length) for (let k = -2; k <= 3; k++) {
           addData(d + 19 + k, art[((lotteryPreview.position + k) % art.length + art.length) % art.length]);
@@ -1090,7 +1091,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
  */
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);
-  if (!prefix || !slot?.data) return slot?.texture;
+  if (!prefix || !slot?.data) return slot?.texture ?? slot?.data;
   const length = Number(prefix[1]);
   return source!.startsWith("('%.") ? slot.data.slice(0, length) : slot.data.slice(length);
 }

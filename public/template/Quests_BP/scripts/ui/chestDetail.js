@@ -40,7 +40,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   if (inLottery) {
     const status = rewardStatus(record, state, lotteryReward);
     data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.sub ?? 0, lottery.phase, {
-      canSpin: !pending && status === "available",
+      canSpin: !pending && status === "available", rarity: lotteryReward.pool[lottery.position]?.reward?.rarity,
     }));
     // Rolling cells: frame and icon texture paths for the entries around the pointer (slots 17–22).
     if (lottery.phase !== "idle" && lottery.art?.length) {

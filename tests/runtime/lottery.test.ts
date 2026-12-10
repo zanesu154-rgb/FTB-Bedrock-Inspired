@@ -71,8 +71,11 @@ describe("lottery panel slots", () => {
     // Six rolling cells around the pointer, from the exported art (frame + icon paths).
     const withArt = slots(record, "complete", { phase: "spin", position: 1, sub: 0, art: ["A", "B", "C"] } as Partial<Lottery>);
     expect([17, 18, 19, 20, 21, 22].map(index => withArt[index]?.text)).toEqual(["C", "A", "B", "C", "A", "B"]);
+    // Stopped on the legendary entry: its frame replaces the common one in the middle.
+    expect(slots(record, "complete", { phase: "done", position: 1 })[4]?.text).toBe("|lottery:0||lot:01||lot_q0||lot_done||lot_roll||rar:2|");
+    expect(slots(record, "complete", { phase: "spin", position: 2 })[4]?.text).not.toContain("|rar:");
     const done = slots(record, "complete", { phase: "done", position: 2 });
-    expect(done[4]?.text).toBe("|lottery:0||lot:02||lot_q0||lot_done||lot_roll|");
+    expect(done[4]?.text).toBe("|lottery:0||lot:02||lot_q0||lot_done||lot_roll||rar:4|");
     expect(done[24]?.action?.kind).toBe("lottery_ok");
   });
 

@@ -20,8 +20,11 @@ export const lotteryBigWin = (rarity?: string) => rarity === "epic" || rarity ==
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function lotteryTag(rewardIndex: number, position: number, sub: number, phase: LotteryPhase, { canSpin = false }: { canSpin?: boolean } = {}) {
-  const state = phase === "idle" ? `|lot_idle|${canSpin ? "|lot_can|" : "|lot_view|"}` : `|lot_${phase}||lot_roll|`;
+export function lotteryTag(rewardIndex: number, position: number, sub: number, phase: LotteryPhase,
+  { canSpin = false, rarity }: { canSpin?: boolean; rarity?: string } = {}) {
+  const level = LOTTERY_RARITIES.indexOf(rarity as Rarity);
+  const state = phase === "idle" ? `|lot_idle|${canSpin ? "|lot_can|" : "|lot_view|"}` :
+    `|lot_${phase}||lot_roll|${phase === "done" && level > 0 ? `|rar:${level}|` : ""}`;
   return `|lottery:${rewardIndex}||lot:${pad(position)}||lot_q${sub}|${state}`;
 }
 

@@ -42,7 +42,8 @@ it("matches the current quest book export byte for byte", async () => {
   // the choice prompt text. The lottery slides (idle offset animation, quarter-cell roll), rarity frames
   // lottery_*.png ship only with a lottery, and secret_mark.png was redrawn.
   // Rolling cells read textures from slots 17-22 (generated/lottery.js), frames renamed lot_frame_<n>, gradient veils.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"21c9ce508e69f33b7067644494710d99ba2fac5da7e5339ec087c12cc82800ca"`);
+  // Cells show icons only; one middle frame (common, then the win's rarity), linear fades on one solid colour.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"cecaffff95f6c18858820ca9f0fde2096aa45b18da01116dfe4558a5c843ef83"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -61,7 +62,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"582dde322c326c52bd13700d59fa07e15f7285667505dca8a6ab2c7160590d79"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"97945d3b36f1361ec39ed97eada3f4a0143ede131a0519dbbfca60b78ff59687"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
