@@ -37,7 +37,10 @@ it("matches the current quest book export byte for byte", async () => {
   // and default-skin detail dividers inset 8 (start_canvas side border): chest_screen.json only.
   // The book canvas grows by the canvas border so a page is fully visible; loot tables show their names.
   // ui/chestDetail.js shows progress of 1000 and up as k / m (compactCount).
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"6f2b12aa0dd5c2af1c73d24801262699580a5877f5a6ffc129923ae329db6500"`);
+  // Lottery panel for random rewards (docs/spec/lottery.md): new ui/lottery.js, chest.js / chestDetail.js,
+  // four tzgq.ui.lottery keys in both .lang files, and the panel in chest_screen.json; BTB also lightens
+  // the choice prompt text.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ed546c53441bf32cb01b96b7c326c42f08a456bdceb527eb73afbaf62886ab4f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -56,7 +59,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"5869f3c414ebcf6ce0794228fee58c5195f29daeaad291ad69da2750c81a083a"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"d75879088b6c5721841c62b87c1f773ea662a5371f4c1810e316838c19fbc4d3"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

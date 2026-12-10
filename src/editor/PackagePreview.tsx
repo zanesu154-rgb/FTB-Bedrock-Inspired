@@ -33,6 +33,7 @@ import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { compactCount } from "../export/compactCount";
+import { LOTTERY_IDLE_TICKS, lotteryAnimated, lotteryDelays, lotteryRare, lotteryStart, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
@@ -253,7 +254,22 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
-  useEffect(() => { setChoicePreview(null); }, [detail]);
+  /** The lottery panel as the preview player sees it (docs/spec/lottery.md). */
+  const [lotteryPreview, setLotteryPreview] = useState<{ reward: number; size: number; position: number; phase: LotteryPhase; pick: number; step: number; claimed: boolean } | null>(null);
+  useEffect(() => { setChoicePreview(null); setLotteryPreview(null); }, [detail]);
+  useEffect(() => {
+    if (!lotteryPreview || lotteryPreview.phase === "done") return;
+    const delays = lotteryDelays();
+    const ticks = lotteryPreview.phase === "idle" ? LOTTERY_IDLE_TICKS : delays[lotteryPreview.step];
+    const timer = window.setTimeout(() => setLotteryPreview(current => {
+      if (!current || current.phase === "done") return current;
+      const position = (current.position + 1) % current.size;
+      if (current.phase === "idle") return { ...current, position };
+      const step = current.step + 1;
+      return step >= delays.length ? { ...current, position: current.pick, phase: "done", step } : { ...current, position, step };
+    }), ticks * 50);
+    return () => window.clearTimeout(timer);
+  }, [lotteryPreview]);
   useEffect(() => { setDetail(null); }, [editing]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
@@ -270,6 +286,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     setModalReturn(null);
     setDetailReturn(null);
     setChoicePreview(null);
+    setLotteryPreview(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
   const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId, backgroundFiles, backgroundUrls, backgroundSizes } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
@@ -498,7 +515,18 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const inCooldown = Boolean(quest.repeatable) && rawSim === "cooldown";
       const activeChoice = choicePreview !== null && quest.rewards[choicePreview]?.type === "choice"
         ? quest.rewards[choicePreview] : undefined;
-      if (activeChoice && choicePreview !== null) {
+      const activeLottery = lotteryPreview && quest.rewards[lotteryPreview.reward];
+      if (lotteryPreview && activeLottery?.type === "random") {
+        const canSpin = visual === "claimable" && !lotteryPreview.claimed;
+        addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.phase, {
+          canSpin, rare: lotteryPreview.phase === "done" && lotteryRare(activeLottery.pool).includes(lotteryPreview.position),
+        }));
+        if (lotteryPreview.phase === "idle") {
+          if (canSpin) addData(d + 29, "|enabled|", text("tzgq.ui.lottery_spin"));
+          addData(d + 30, "|enabled|", text("tzgq.ui.back"));
+        } else if (lotteryPreview.phase === "spin") addData(d + 23, "|enabled|", text("tzgq.ui.lottery_skip"));
+        else addData(d + 24, "|enabled|", text("tzgq.ui.lottery_ok"));
+      } else if (activeChoice && choicePreview !== null) {
         addData(d + 4, `|choice:${choicePreview}|`);
         quest.conditions.forEach((entry, i) => {
           const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
@@ -546,7 +574,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         quest.rewards.forEach((reward, i) => {
           addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
             visual === "claimable" ? "|available|" : "|reward|");
-          if (visual === "claimable") {
+          if (lotteryAnimated(reward)) addData(d + 23 + i, "|enabled|", text("tzgq.ui.detail_click_lottery"));
+          else if (visual === "claimable") {
             addData(d + 23 + i, "|enabled|", text(reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.claim"));
           }
         });
@@ -604,6 +633,19 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       }
       if (detailEntry) {
         const offset = slot.index + 1 - d;
+        if (lotteryPreview) {
+          const reward = detailEntry.quest.rewards[lotteryPreview.reward];
+          if (offset === 30 && lotteryPreview.phase === "idle" || offset === 24 && lotteryPreview.phase === "done") setLotteryPreview(null);
+          else if (offset === 23 && lotteryPreview.phase === "spin") setLotteryPreview({ ...lotteryPreview, phase: "done", position: lotteryPreview.pick });
+          else if (offset === 29 && lotteryPreview.phase === "idle" && reward?.type === "random") {
+            // Weighted pick, as the game does; the preview does not record it as claimed.
+            const total = reward.pool.reduce((sum, entry) => sum + entry.weight, 0);
+            let roll = Math.random() * total;
+            const pick = Math.max(0, reward.pool.findIndex(entry => (roll -= entry.weight) < 0));
+            setLotteryPreview({ ...lotteryPreview, phase: "spin", pick, step: 0, claimed: true, position: lotteryStart(pick, reward.pool.length) });
+          }
+          return;
+        }
         if (choicePreview !== null) {
           if (offset === 30 || (offset >= 23 && offset < 27)) setChoicePreview(null);
           return;
@@ -626,6 +668,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           }
         } else if (offset >= 23 && offset < 29 && detailEntry.quest.rewards[offset - 23]?.type === "choice") {
           setChoicePreview(offset - 23);
+        } else if (offset >= 23 && offset < 29 && lotteryAnimated(detailEntry.quest.rewards[offset - 23] ?? { type: "" })) {
+          const reward = detailEntry.quest.rewards[offset - 23];
+          if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, phase: "idle", pick: 0, step: 0, claimed: false });
         }
         return;
       }

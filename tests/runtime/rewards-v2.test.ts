@@ -340,12 +340,20 @@ describe("rewards-v2 runtime", () => {
     expect(h.player.addExperience).not.toHaveBeenCalled();
     expect(h.player.sendMessage).not.toHaveBeenCalled();
 
-    // Detail slots show |pending| with no claim button for both rewards.
+    // Detail slots show |pending| with no claim button for both rewards; the random one can still open
+    // its lottery panel to look, but the panel offers no spin (docs/spec/lottery.md).
     const slots = detailMod.detailSlots(h.quest, h.record(), "complete");
     expect(slots[11]).toEqual({ text: "|pending|" });
     expect(slots[12]).toEqual({ text: "|pending|" });
-    expect(slots[23]).toBeUndefined();
-    expect(slots[24]).toBeUndefined();
+    const randomIndex = h.quest.rewards.findIndex(entry => entry.type === "random");
+    const otherIndex = 1 - randomIndex;
+    expect(slots[23 + randomIndex]?.action).toMatchObject({ kind: "lottery_open" });
+    expect(slots[23 + otherIndex]).toBeUndefined();
+    const panel = detailMod.detailSlots(h.quest, h.record(), "complete", undefined, undefined, 0, undefined, undefined, undefined,
+      { rewardIndex: randomIndex, position: 0, phase: "idle" });
+    expect(panel[4]?.text).toContain("|lot_view|");
+    expect(panel[29]).toBeUndefined();
+    expect(panel[30]?.action).toMatchObject({ kind: "lottery_back" });
     expect(h.store.stateFor(h.scope, h.campaign, h.quest, undefined, h.snapshot)).toBe("complete");
   });
 
