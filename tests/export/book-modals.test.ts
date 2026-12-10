@@ -57,9 +57,15 @@ it("paginates chapter tasks at eight rows and reuses slots and existing artwork"
   const questRow = Object.assign({}, ...Object.assign({}, ...modal.modal_button_0.controls).modal_row.controls);
   expect(questRow.row_status).toMatchObject({ type: "image", collection_index: built.modalStart });
   expect(questRow.row_status.bindings).toContainEqual(expect.objectContaining({ target_property_name: "#texture" }));
+  expect(questRow.row_status.bindings).toContainEqual(expect.objectContaining({
+    target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|') = #hover_text))",
+  }));
   expect(Object.keys(questRow).filter(name => /^(row_status|status_|badge_)/.test(name))).toEqual(["row_status"]);
   expect(files.get("Quests_RP/textures/tzgq/status_badge_q.png"))
     .toEqual(files.get("Quests_RP/textures/tzgq/start_badge_claimable.png"));
+  const neutralBadge = files.get("Quests_RP/textures/tzgq/status_badge_n.png");
+  expect(neutralBadge).toBeDefined();
+  expect(files.get("Quests_RP/textures/tzgq/status_badge_.png")).toEqual(neutralBadge);
   expect(lists[0].footer).toContainEqual(expect.objectContaining({ action: { kind: "modal_page", id: lists[1].tag } }));
   expect([...files.keys()].some(path => /textures\/tzgq\/modal_/.test(path))).toBe(false);
 });

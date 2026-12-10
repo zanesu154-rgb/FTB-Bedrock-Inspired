@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { createBookModals } from "../../src/export/bookModals";
 import { NO_TEAM_MODAL } from "../../src/export/contract";
+import { nodeStatusSlot } from "../../src/export/statusBadge";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
 function setup(events: "none" | "openOnly" | "both", deferInteraction = false) {
@@ -25,6 +26,7 @@ function setup(events: "none" | "openOnly" | "both", deferInteraction = false) {
   const scheduled: (() => void)[] = [];
   const runtime = loadRuntime<{ trackQuestBooks: () => void; views: Map<string, { open: boolean; modal?: unknown }> }>("ui/chest.js", ["trackQuestBooks", "views"], {
     ItemStack, key: () => "", read: () => ({}), campaigns: new Map(), protectChestTitle: vi.fn(), chestTitle: "quest",
+    scopeFor: () => ({ id: player.id }),
     modalStart: 50, bookModals: createBookModals(),
     system: { runInterval: (callback: () => void) => { tick = callback; }, run: (callback: () => void) => { if (deferInteraction) scheduled.push(callback); else callback(); } },
     world: { getAllPlayers: () => [player], beforeEvents: { playerInteractWithEntity: signal("interact") },
@@ -81,4 +83,22 @@ it("processes a button when both native events are exposed but the open event ne
   tick();
   expect(cursor.clear).toHaveBeenCalledOnce();
   expect(entity.remove).toHaveBeenCalledOnce();
+});
+
+it("restores a consumed graph marker before dispatch, even when the action cannot open a quest", () => {
+  const { runtime, container, player, cursor, tick } = setup("both");
+  const view = runtime.views.get(player.id)!;
+  const text = nodeStatusSlot("normal", "locked");
+  Object.assign(view, {
+    modal: undefined,
+    campaign: { id: "test", progressMode: "solo" },
+    scope: { id: player.id, owner: player, parts: ["solo", "test"] },
+    slots: [{ text: "page:test" }, { text, action: { kind: "quest", id: "locked" } }],
+  });
+
+  tick();
+  expect(container.getItem(1)).toMatchObject({ typeId: "tzgq:quest_book_button", amount: 2, nameTag: text });
+  expect(runtime.views.has(player.id)).toBe(true);
+  tick();
+  expect(cursor.clear).toHaveBeenCalledOnce();
 });

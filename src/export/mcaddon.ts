@@ -413,7 +413,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);
     }
     copyTexture(input, put, "status_badge_t.png");
-    put(`Quests_RP/${STATUS_BADGE_PREFIX}n.png`, encodePNG(new Uint8Array(4), 1, 1));
+    const transparentBadge = encodePNG(new Uint8Array(4), 1, 1);
+    put(`Quests_RP/${STATUS_BADGE_PREFIX}n.png`, transparentBadge);
+    // A texture binding can evaluate before visibility during a slot refresh.
+    put(`Quests_RP/${STATUS_BADGE_PREFIX}.png`, transparentBadge);
   }
   // Rarity frames for the lottery panel, only when some random reward plays it.
   if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {

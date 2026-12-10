@@ -36,7 +36,7 @@ import { compactCount } from "../export/compactCount";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, LOCKED, type QuestState } from "../export/contract";
-import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_CODE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
+import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -1034,6 +1034,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     actionIndex !== undefined && action?.kind === "chapter" ? " package-chapter" : "";
   const textureBinding = control.bindings?.find(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? boundTexture(textureBinding.source_property_name, slot) : undefined) ?? control.texture;
+  if (textureBinding?.source_property_name === STATUS_BADGE_TEXTURE && textureKey === `${STATUS_BADGE_PREFIX}n`) return null;
   const texture = textureKey && scene.textures.get(textureKey);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text"
@@ -1170,7 +1171,6 @@ function evaluateVisible(expression: string, data: string): boolean | undefined 
   const tag = /^\(#hover_text - '([^']+)'\) = #hover_text$/.exec(value)?.[1];
   if (tag !== undefined) return !data.includes(tag);
   const exact = / = '([^']+)'$/.exec(value)?.[1];
-  if (value.startsWith(`${STATUS_BADGE_CODE} = `)) return exact === data[0];
   return exact === undefined ? undefined : exact === data;
 }
 

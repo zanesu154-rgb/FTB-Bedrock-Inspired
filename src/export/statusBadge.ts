@@ -9,7 +9,7 @@ export const STATUS_BADGE_SOURCES = {
 } as const;
 
 export const NORMALIZED_HOVER = "(#hover_text - '§f' - '§o' - '§r')";
-export const STATUS_BADGE_CODE = `('%.1s' * ${NORMALIZED_HOVER})`;
+const STATUS_BADGE_CODE = `('%.1s' * ${NORMALIZED_HOVER})`;
 export const STATUS_BADGE_TEXTURE = `('${STATUS_BADGE_PREFIX}' + ${STATUS_BADGE_CODE})`;
 export const NODE_FRAME_TEXTURE = `(${NORMALIZED_HOVER} - ('%.2s' * ${NORMALIZED_HOVER}))`;
 

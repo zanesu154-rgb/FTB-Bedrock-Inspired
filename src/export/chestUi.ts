@@ -15,7 +15,7 @@ import { DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, det
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
 import { FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
-import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_CODE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
+import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
 import type { UiBinding, UiControl } from "./jsonUi";
 
 const COLLECTION = "container_items";
@@ -33,7 +33,8 @@ const image = (texture: string, offset: NonNullable<UiControl["offset"]>, size: 
 const statusBadge = (slot: number, offset: [number, number], size: number, layer: number): UiControl => ({
   ...image(`${STATUS_BADGE_PREFIX}n`, offset, [size, size], layer),
   collection_index: slot,
-  bindings: [hover, bind(STATUS_BADGE_TEXTURE, "#texture"), bind(`(not (${STATUS_BADGE_CODE} = 'n'))`, "#visible")],
+  // Clicking an action can briefly clear its slot. Only read badges from tagged quest slots.
+  bindings: [hover, bind(STATUS_BADGE_TEXTURE, "#texture"), bind(hasTag("|"), "#visible")],
 });
 const label = (text: string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>, center = false): UiControl => ({
   ...box(offset, size, 4), type: "label", text, localize: true, text_alignment: center ? "center" : "left",
@@ -588,7 +589,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ locked_shade: {
       ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 6),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
-    } }, { node_status: statusBadge(slot, [24 * ratio, 0], 10 * ratio, 7) });
+    } }, { node_status: statusBadge(slot, [21 * ratio, 3 * ratio], 10 * ratio, 7) });
   } else if (kind === "close") {
     controls.push({ close_icon: image("textures/tzgq/start_close", [6, 6], [5, 5], 3) });
   } else if (kind === "chapter") {

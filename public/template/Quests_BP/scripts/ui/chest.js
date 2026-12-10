@@ -770,6 +770,8 @@ export function trackQuestBooks() {
             });
             if (index > 0) {
               clearButtons(player);
+              // Restore the frame and badge text before an overlay suspends graph polling.
+              syncSlot(view.container, index, view.slots[index]);
               void Promise.resolve(activate(view, view.slots[index].action)).catch(error => console.warn(`[TZGQ] Chest action: ${error}`));
             } else if (check) {
               rollAllRepeatables(view.scope, view.campaign, view.campaign.quests, snapshot);

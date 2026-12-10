@@ -247,11 +247,14 @@ it("exports a locked node shade and one shared badge above the node art", async 
     });
     expect(children.node_status).toMatchObject({
       type: "image", texture: "textures/tzgq/status_badge_n",
-      offset: [24 * ratio, 0], size: [10 * ratio, 10 * ratio],
+      offset: [21 * ratio, 3 * ratio], size: [10 * ratio, 10 * ratio],
       collection_index: action.index + 1,
     });
     expect(children.node_status.bindings).toContainEqual(expect.objectContaining({
       target_property_name: "#texture", source_property_name: STATUS_BADGE_TEXTURE,
+    }));
+    expect(children.node_status.bindings).toContainEqual(expect.objectContaining({
+      target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|') = #hover_text))",
     }));
     expect(children.frame.bindings).toContainEqual(expect.objectContaining({
       target_property_name: "#texture", source_property_name: NODE_FRAME_TEXTURE,
