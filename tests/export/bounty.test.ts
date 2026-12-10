@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { bountyBoardUi } from "../../src/export/bountyUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { bountyBoardSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
@@ -39,6 +40,23 @@ it("defaults and validates a board alongside normal quests", () => {
     "bounty.schema", "bounty.slots", "bounty.unlock", "bounty.pool_unlock", "bounty.pool_id", "bounty.id", "bounty.pool_initial",
   ]));
   expect(bountyBoardSchema.safeParse({ ...board, pools: [] }).success).toBe(false);
+});
+
+it.each([
+  { width: 506, height: 318, inset: 7, innerX: 19, innerWidth: 480, top: 23, footer: 18, footerY: 293 },
+  { width: 380, height: 209, inset: 4, innerX: 16, innerWidth: 360, top: 17, footer: 18, footerY: 187 },
+])("reserves room for the English refresh label without overlapping the header at width $width", metrics => {
+  const { board } = fixture();
+  const controls = Object.assign({}, ...bountyBoardUi(board, "btb", 80, metrics).controls!);
+  const occupied = ["reputation", "heading", "refresh_label", "refresh_time", "close"].map(key => {
+    const control = controls[key];
+    return { left: Number(control.offset[0]), width: Number(control.size[0]) };
+  });
+  expect(occupied[2].width).toBeGreaterThanOrEqual(84);
+  for (let index = 1; index < occupied.length; index++) {
+    const before = occupied[index - 1];
+    expect(before.left + before.width).toBeLessThan(occupied[index].left);
+  }
 });
 
 it("exports the entry, sign bindings, detail, and script and passes pack self-checks", async () => {

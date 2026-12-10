@@ -108,6 +108,13 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   const face = tiny ? btbTexture("btn_default") : "textures/tzgq/start_hover";
   const hoverFace = tiny ? btbTexture("btn_hover") : face;
   const left = inset + 6, w = (width - left * 2) / 2;
+  const reputationX = innerX + 65, reputationWidth = 40;
+  const closeX = width - inset - 16;
+  const refreshTimeX = closeX - 47;
+  const refreshLabelWidth = Math.min(90, Math.max(0, refreshTimeX - inset - 3));
+  const refreshLabelX = refreshTimeX - 3 - refreshLabelWidth;
+  const headingX = Math.max(width * .27, reputationX + reputationWidth + 4);
+  const headingEnd = Math.min(width * .73, refreshLabelX - 4);
   const footerButton = (slot: number, x: number, caption: string, showCost = false) =>
     panel({ ...box(x, footerY, w, footer), controls: [
       { face: image(face, 0, 0, w, footer) },
@@ -128,11 +135,11 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
       anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
       controls: [
         { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, width, height) },
-        { heading: label(board.titleKey, width * .27, 5, width * .46, true) },
+        { heading: label(board.titleKey, headingX, 5, Math.max(0, headingEnd - headingX), true) },
         { reputation_label: label("tzgq.ui.bounty_reputation", innerX + 5, 5, 56) },
-        { reputation: keyed(17, { ...label("#hover_text", innerX + 65, 5, 40), localize: false }) },
-        { refresh_label: label("tzgq.ui.bounty_refresh", width - inset - 129, 5, 63) },
-        { refresh_time: keyed(18, { ...label("#hover_text", width - inset - 63, 5, 42), localize: false }) },
+        { reputation: keyed(17, { ...label("#hover_text", reputationX, 5, reputationWidth), localize: false }) },
+        { refresh_label: label("tzgq.ui.bounty_refresh", refreshLabelX, 5, refreshLabelWidth) },
+        { refresh_time: keyed(18, { ...label("#hover_text", refreshTimeX, 5, 42), localize: false }) },
         { inner: panel({
           ...box(innerX, top, innerWidth, innerHeight), allow_clipping: false, controls: [
             { canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, innerWidth, innerHeight) },
@@ -179,7 +186,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         }) },
         { campaigns: footerButton(20, left, "tzgq.ui.switch_campaign") },
         ...(board.reroll ? [{ reroll: footerButton(19, left + w, "tzgq.ui.bounty_reroll", true) }] : []),
-        { close: button(29, width - inset - 16, 1, 16, 16, [
+        { close: button(29, closeX, 1, 16, 16, [
           { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6) },
         ]) },
       ],
