@@ -8,7 +8,7 @@ import { createBookModals } from "../../src/export/bookModals";
 import { MODAL_ROWS } from "../../src/export/contract";
 import { newIdentity } from "../../src/store/progressMode";
 import { skinView } from "../../src/skin/vanilla-icons";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { ItemStack as HarnessItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
 function makeBaseConfig(rewards: unknown[]): QuestConfig {
@@ -288,8 +288,8 @@ describe("choice rewards schema, validation & export", () => {
 
     const ui1 = questDetailUi(config.campaigns[0].quests[0], "det_q1", 40, dLang, undefined, "btb");
     const ui2 = questDetailUi(config.campaigns[0].quests[1], "det_q2", 40, dLang, undefined, "btb");
-    const body1 = Object.assign({}, ...ui1.controls![1].body.controls!);
-    const body2 = Object.assign({}, ...ui2.controls![1].body.controls!);
+    const body1 = Object.assign({}, ...unwrapModal(ui1).controls![1].body.controls!);
+    const body2 = Object.assign({}, ...unwrapModal(ui2).controls![1].body.controls!);
 
     // q1 has choice_dialog_0, q2 has none.
     expect(body1.choice_dialog_0).toBeDefined();
@@ -301,7 +301,7 @@ describe("choice rewards schema, validation & export", () => {
     expect(JSON.stringify(body1.choice_dialog_0)).not.toContain(" or ");
 
     // Shield + dialog slots d+23, d+24, d+30
-    const dialogChildren = Object.assign({}, ...body1.choice_dialog_0.controls);
+    const dialogChildren = Object.assign({}, ...unwrapModal(body1.choice_dialog_0).controls);
     expect(dialogChildren.choice_shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
     const inner = Object.assign({}, ...dialogChildren.dialog.controls);
     expect(inner.prompt.text).toBe("tzgq.ui.choice_prompt");

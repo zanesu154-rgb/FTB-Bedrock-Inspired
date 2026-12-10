@@ -1,3 +1,4 @@
+import { unwrapModal } from "../helpers";
 import { describe, expect, it, vi } from "vitest";
 import { questConfigSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
@@ -163,7 +164,7 @@ describe("rewards-v2 schema, validation, normalization, and detail UI", () => {
     expect(lang.zh_CN["tzgq.detail.q1.reward.2.pool.1"]).toBe("奖励 5 级经验");
 
     const ui = questDetailUi(quest, quest.id, 10, lang);
-    const body = ui.controls!.find(c => "body" in c)!.body;
+    const body = unwrapModal(ui).controls!.find(c => "body" in c)!.body;
     const controls = new Map<string, any>();
     for (const entry of body.controls!) for (const [k, v] of Object.entries(entry)) controls.set(k, v);
     expect(controls.has("reward_count_0")).toBe(false);

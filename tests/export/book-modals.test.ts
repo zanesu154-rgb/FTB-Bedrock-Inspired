@@ -7,7 +7,7 @@ import { buildPackFiles } from "../../src/export/mcaddon";
 import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
 import { DETAIL_SLOTS } from "../../src/export/detailUi";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 
 it("allocates the global modal after detail slots and gates it with slot zero", async () => {
   const { lang, skin } = context();
@@ -19,7 +19,7 @@ it("allocates the global modal after detail slots and gates it with slot zero", 
   const modal = ui.tzgq_quest_book.controls[0].tzgq_data.controls.find((entry: Record<string, unknown>) => entry.tzgq_modal_0).tzgq_modal_0;
   expect(modal.collection_index).toBe(0);
   expect(JSON.stringify(modal.bindings)).toContain(NO_TEAM_MODAL);
-  const body = modal.controls.find((entry: Record<string, unknown>) => entry.modal_body).modal_body;
+  const body = unwrapModal(modal).controls.find((entry: Record<string, unknown>) => entry.modal_body).modal_body;
   const button = body.controls.find((entry: Record<string, unknown>) => entry[`modal_button_${MODAL_ROWS}`])[`modal_button_${MODAL_ROWS}`];
   const press = button.controls.find((entry: Record<string, unknown>) => entry.press).press;
   expect(press.collection_index).toBe(built.modalStart + MODAL_ROWS);
@@ -82,7 +82,7 @@ it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input s
   const overlays = entries.filter(([name]) => /^tzgq_(modal|detail)_/.test(name));
   expect(overlays.length).toBeGreaterThan(4);
   for (const [name, overlay] of overlays) {
-    const [first, body] = overlay.controls!;
+    const [first, body] = unwrapModal(overlay).controls!;
     const shield = Object.values(first)[0];
     expect(overlay.layer, name).toBeGreaterThan(graphLayer);
     expect(shield).toMatchObject({ type: "input_panel", size: ["100%", "100%"], consume_hover_events: true });

@@ -11,7 +11,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, modalOverlay, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
 import type { Quest } from "../schema/quest";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
@@ -747,5 +747,5 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
     ],
   };
   if (skin === "btb") btbChrome(control);
-  return control;
+  return modalOverlay(control);
 }

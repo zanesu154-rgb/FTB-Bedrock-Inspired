@@ -6,7 +6,7 @@ import { createBookModals } from "../../src/export/bookModals";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { newIdentity } from "../../src/store/progressMode";
 import { skinView } from "../../src/skin/vanilla-icons";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
 describe("detail dividers, centered text & 38-slot nav arrows export", () => {
@@ -32,8 +32,8 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
     };
     const btbUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "btb", undefined, undefined, undefined, nav);
     const protoUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "prototype");
-    const btbBody = Object.assign({}, ...btbUi.controls![1].body.controls!);
-    const protoBody = Object.assign({}, ...protoUi.controls![1].body.controls!);
+    const btbBody = Object.assign({}, ...unwrapModal(btbUi).controls![1].body.controls!);
+    const protoBody = Object.assign({}, ...unwrapModal(protoUi).controls![1].body.controls!);
 
     // 4 dividers present, skin-specific textures, layer strictly below icons & modals.
     for (const name of ["divider_top", "divider_mid_v", "divider_mid_h", "divider_bottom"]) {

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { newIdentity } from "../../src/store/progressMode";
 import { skinView } from "../../src/skin/vanilla-icons";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -85,7 +85,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   // cooldown shows timer icon + vertically centered countdown label directly (no hover tooltip).
   const detailId = builtPage.details![0].id;
   const detailControl = rootControls[`tzgq_detail_${detailId}`];
-  const detailBody = Object.assign({}, ...detailControl.controls).body;
+  const detailBody = Object.assign({}, ...unwrapModal(detailControl).controls).body;
   const detailChildren = Object.assign({}, ...detailBody.controls);
   expect(detailChildren.state_cooldown).toBeUndefined();
   expect(detailChildren.state_cooldown_tip).toBeUndefined();
@@ -133,7 +133,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   // Non-checkmark condition and reward claimed badge share identical bottom-right relative offset (+12, +12) and size (9x9);
   // reward available (!) stays top-right (+12, -2).
   const collectDetailId = builtPage.details![1].id;
-  const collectBody = Object.assign({}, ...rootControls[`tzgq_detail_${collectDetailId}`].controls).body;
+  const collectBody = Object.assign({}, ...unwrapModal(rootControls[`tzgq_detail_${collectDetailId}`]).controls).body;
   const collectChildren = Object.assign({}, ...collectBody.controls);
   const condRel = [
     Number(collectChildren.condition_done_0.offset[0]) - Number(collectChildren.condition_icon_0.offset[0]),
@@ -150,7 +150,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   // Modals: no_team modal & team campaign row use creator_icon; quest list row uses packed textures/tzgq/question_icon.
   const modalEntries = Object.entries(rootControls).filter(([name]) => name.startsWith("tzgq_modal_")) as [string, UiControl][];
   const noTeamModal = modalEntries.find(([, control]) => JSON.stringify(control).includes("|modal:no_team|"))![1];
-  const noTeamBody = Object.assign({}, ...noTeamModal.controls!).modal_body;
+  const noTeamBody = Object.assign({}, ...unwrapModal(noTeamModal).controls!).modal_body;
   const noTeamChildren = Object.assign({}, ...noTeamBody.controls!);
   expect(noTeamChildren.team_icon).toMatchObject({ type: "image", texture: "textures/ui/creator_icon" });
 
@@ -158,7 +158,7 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   expect(JSON.stringify(campaignModal)).toContain("textures/ui/creator_icon");
 
   const listModal = modalEntries.find(([, control]) => JSON.stringify(control).includes("|modal:list:"))![1];
-  const listBody = Object.assign({}, ...listModal.controls!).modal_body;
+  const listBody = Object.assign({}, ...unwrapModal(listModal).controls!).modal_body;
   const listRow = Object.assign({}, ...listBody.controls!).modal_button_0.controls[0].modal_row;
   const listRowChildren = Object.assign({}, ...listRow.controls);
   expect(listRowChildren.secret_icon).toMatchObject({

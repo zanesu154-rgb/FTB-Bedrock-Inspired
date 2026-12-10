@@ -8,7 +8,7 @@ import { PHONE_GUI, projectBook } from "../../src/editor/canvasFit";
 import { validate } from "../../src/schema/validate";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 
 it("fits the BTB phone book in 427×240 and exposes tall pages through a native scroll viewport", async () => {
   const config = loadSampleConfig();
@@ -116,7 +116,7 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
   expect(Math.max(...chromeLayers)).toBeLessThan(Math.min(...drawerLayers));
   for (const [name, overlay] of Object.entries(pageControls) as [string, UiControl][]) {
     if (!/^tzgq_(modal|detail)_/.test(name)) continue;
-    const [first, body] = overlay.controls!;
+    const [first, body] = unwrapModal(overlay).controls!;
     const shadeLayer = cumulativeUiLayer([root, overlay, Object.values(first)[0]]);
     expect(Math.max(...drawerLayers)).toBeLessThan(shadeLayer);
     expect(shadeLayer).toBeLessThan(cumulativeUiLayer([root, overlay, Object.values(body)[0]]));

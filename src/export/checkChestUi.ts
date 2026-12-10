@@ -43,7 +43,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
+      // An inline modal shield repeats its overlay's own marker (modalOverlay), so it is not a second page.
+      if (control.collection_index === 0 && !control.inline_modal && !/^(drawer_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -164,7 +165,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       expectedDetails.add(detailName);
       const visitDetail = (key: string, control: UiControl) => {
         const slot = control.collection_index;
-        if ((slot !== undefined || control.type === "button") &&
+        // An inline modal shield carries its overlay's own index, not a detail slot.
+        if (!control.inline_modal && (slot !== undefined || control.type === "button") &&
             (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
           fail(`${detailName}/${key} 详情槽 ${slot} 无效`);
         }
@@ -186,7 +188,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const buttons = new Set<number>();
     const visit = (key: string, control: UiControl) => {
       const slot = control.collection_index;
-      if ((slot !== undefined || control.type === "button") &&
+      if (!control.inline_modal && (slot !== undefined || control.type === "button") &&
           (typeof slot !== "number" || !Number.isInteger(slot) || slot < start || slot >= start + MODAL_SLOTS)) {
         fail(`${name}/${key} 的弹窗槽 ${slot} 无效`);
       }

@@ -16,7 +16,7 @@ import { validate } from "../../src/schema/validate";
 import { ITEM_FAMILIES, itemFamily } from "../../src/skin/itemFamilies";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { ItemStack, loadRuntime } from "../runtime/chest-harness";
-import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
+import { unwrapModal, loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
 
 const logs = itemFamily("logs")!;
 
@@ -158,7 +158,7 @@ describe("any-of conditions: carousel art", () => {
     const ui = expandChestTemplates(JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!)));
     const data = Object.assign({}, ...ui.tzgq_quest_book.controls[0].tzgq_data.controls);
     const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
-    const body = Object.assign({}, ...Object.assign({}, ...data[detailKey].controls).body.controls);
+    const body = Object.assign({}, ...Object.assign({}, ...unwrapModal(data[detailKey]).controls).body.controls);
     expect(body.condition_icon_0).toMatchObject({ texture: blockStrip, uv: "@chest.tzgq_flip_3_64" });
     expect(body.condition_icon_1).toMatchObject({ texture: familyStrip, uv: "@chest.tzgq_flip_2_64" });
 

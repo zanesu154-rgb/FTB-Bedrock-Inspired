@@ -16,7 +16,7 @@ import { ICON_SEQUENCE_INTERVAL_MS } from "../../src/editor/entityArtMotion";
 import { parseConfig } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { skinView } from "../../src/skin/vanilla-icons";
-import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
+import { unwrapModal, loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
 
 function solidPng(size: number, r: number, g: number, b: number): Uint8Array {
   const rgba = new Uint8Array(size * size * 4);
@@ -225,7 +225,7 @@ describe("icon sequence & multi-variant entity carousel (§2)", () => {
     });
 
     const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
-    const detailBody = Object.assign({}, ...Object.assign({}, ...data[detailKey].controls).body.controls);
+    const detailBody = Object.assign({}, ...Object.assign({}, ...unwrapModal(data[detailKey]).controls).body.controls);
     expect(detailBody.condition_icon_0).toMatchObject({
       texture: "textures/tzgq/strips/entity_villager_v2",
       uv_size: [64, 64],
@@ -241,7 +241,7 @@ describe("icon sequence & multi-variant entity carousel (§2)", () => {
       uv_size: [64, 64],
       uv: "@chest.tzgq_flip_7_64",
     });
-    const choiceDialog = Object.assign({}, ...Object.assign({}, ...detailBody.choice_dialog_1.controls).dialog.controls);
+    const choiceDialog = Object.assign({}, ...Object.assign({}, ...unwrapModal(detailBody.choice_dialog_1).controls).dialog.controls);
     expect(choiceDialog.option_icon_0).toMatchObject({
       texture: "textures/tzgq/strips/entity_villager_v2",
       uv_size: [64, 64],

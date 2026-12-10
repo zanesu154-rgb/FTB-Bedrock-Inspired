@@ -3,7 +3,7 @@ import { loadRuntime, mockContainer } from "./chest-harness";
 import { questConfigSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { questDetailUi } from "../../src/export/detailUi";
-import { context, loadSampleConfig } from "../helpers";
+import { unwrapModal, context, loadSampleConfig } from "../helpers";
 
 function createStoreHost() {
   const properties = new Map<string, string>();
@@ -344,7 +344,7 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
     const ui = questDetailUi(quest, "test-0", 10, context().lang, undefined, "btb");
     const serialized = JSON.stringify(ui);
     expect(serialized).not.toContain(" or ");
-    const bodyControls = Object.assign({}, ...ui.controls![1].body.controls!);
+    const bodyControls = Object.assign({}, ...unwrapModal(ui).controls![1].body.controls!);
     expect(bodyControls.tag_optional.bindings).toBeUndefined();
     expect(bodyControls.tag_repeatable.bindings).toBeUndefined();
     expect(bodyControls.state_cooldown).toBeUndefined();

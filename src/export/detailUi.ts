@@ -82,6 +82,30 @@ export function scrollBlocker(layer = 0): UiControl {
   } as UiControl;
 }
 
+/**
+ * Turns a gated overlay (a collection panel whose first child is its shield) into a vanilla inline
+ * modal: the shield input_panel takes the overlay's own visibility binding, becomes modal and holds the
+ * rest of the overlay inside a nested collection panel (collection bindings need a direct collection
+ * panel parent). Scroll areas below listen to touch drags even when covered (vanilla scroll views
+ * always listen to input), so only a modal panel keeps a finger drag on a dialog from scrolling them.
+ */
+export function modalOverlay(overlay: UiControl): UiControl {
+  const [first, ...rest] = overlay.controls ?? [];
+  const [name, shield] = Object.entries(first)[0];
+  return {
+    ...overlay,
+    controls: [{ [name]: {
+      ...shield, modal: true, inline_modal: true,
+      // Vanilla keeps inline modals hidden by default so focus does not jump to them before they open.
+      visible: false,
+      collection_index: overlay.collection_index, bindings: overlay.bindings,
+      controls: [...shield.controls ?? [], { modal_content: {
+        type: "collection_panel", collection_name: overlay.collection_name, size: ["100%", "100%"], controls: rest,
+      } }],
+    } }],
+  };
+}
+
 export function overlayShield(skin: SkinId): UiControl {
   return {
     ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true,
@@ -476,7 +500,7 @@ function lotteryDialog(
     ...box(x - 10, 7, 20, 20), type: "image", layer: 4, collection_index: d + LOTTERY_CELL_SLOT + k + 2,
     bindings: [hover, view("(#hover_text - '§f' - '§o' - '§r')", "#texture")],
   });
-  return gate(`|lottery:${r}|`, state, {
+  return modalOverlay(gate(`|lottery:${r}|`, state, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
     controls: [
       { lottery_shield: overlayShield(skin) },
@@ -547,7 +571,7 @@ function lotteryDialog(
         ],
       } },
     ],
-  });
+  }));
 }
 
 /** Where the detail heading sits: centred between the close button and the header tags. */
@@ -590,7 +614,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const divider = (x: number, y: number, w: number, h: number): UiControl => ({
     ...box(x, y, w, h), type: "image", texture: dividerTexture, alpha: dividerAlpha, layer: 1, keep_ratio: false,
   });
-  return gate(detailMarker(id), 0, {
+  return modalOverlay(gate(detailMarker(id), 0, {
     ...fullScreenOverlay(skin), type: "collection_panel", collection_name: collection, layer: 420,
     controls: [
       { shield: overlayShield(skin) },
@@ -729,7 +753,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           }),
           { inspect: button("inspect", d + 1, 16, footerY, 80, "|enabled|") },
           { back: button("back", d, 254, footerY, 80, "|enabled|") },
-          { confirmation: gate("|confirm|", d + 4, {
+          { confirmation: modalOverlay(gate("|confirm|", d + 4, {
             type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
             controls: [
               { confirmation_shield: overlayShield(skin) },
@@ -743,9 +767,9 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                 ],
               } },
             ],
-          }) },
+          })) },
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
-            [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
+            [`choice_dialog_${r}`]: modalOverlay(gate(`|choice:${r}|`, d + 4, {
               type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
               controls: [
                 { choice_shield: overlayShield(skin) },
@@ -772,7 +796,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                   ],
                 } },
               ],
-            }),
+            })),
           }]),
           ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
             [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, releaseTextures, iconStrips, usedAnims),
@@ -780,7 +804,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         ],
       } },
     ],
-  });
+  }));
 }
 
 const entityNames: Record<string, [string, string]> = {

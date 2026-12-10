@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { UiControl } from "../../src/export/jsonUi";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
 import { parseConfig } from "../../src/schema/quest";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
-import { loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
+import { unwrapModal, loadPublicFrame, loadTemplate, node, withLang } from "../helpers";
 
 function tallScrollingConfig() {
   const config = parseConfig({
@@ -83,29 +84,37 @@ describe("scroll-through blocker (D2 empty scroll_view on all shields)", () => {
 
     // 1. Detail shield < body
     const detailKey = Object.keys(data).find(key => key.startsWith("tzgq_detail_"))!;
-    const detailChildren = Object.assign({}, ...data[detailKey].controls);
+    const detailChildren = Object.assign({}, ...unwrapModal(data[detailKey]).controls);
     expect(detailChildren.shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
+    // Phone drags reach covered scroll views (they always listen to input), so every overlay shield is a
+    // hidden-by-default inline modal that holds the dialog and takes the overlay's own visibility binding.
+    for (const overlay of [data[detailKey], data.tzgq_modal_0]) {
+      const shield = Object.values(overlay.controls[0])[0] as UiControl;
+      expect(shield).toMatchObject({ type: "input_panel", modal: true, inline_modal: true, visible: false });
+      expect(shield.bindings).toEqual(overlay.bindings);
+      expect(overlay.controls).toHaveLength(1);
+    }
     const detailShieldChildren = Object.assign({}, ...detailChildren.shield.controls);
     expectEmptyScrollBlocker(detailShieldChildren.shield_scroll, 0);
     expect((detailChildren.shield.layer ?? 0) + detailShieldChildren.shield_scroll.layer).toBeLessThan(detailChildren.body.layer);
 
     // 2. Confirmation shield < confirmation dialog
     const bodyChildren = Object.assign({}, ...detailChildren.body.controls);
-    const confirmChildren = Object.assign({}, ...bodyChildren.confirmation.controls);
+    const confirmChildren = Object.assign({}, ...unwrapModal(bodyChildren.confirmation).controls);
     expect(confirmChildren.confirmation_shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
     const confirmShieldChildren = Object.assign({}, ...confirmChildren.confirmation_shield.controls);
     expectEmptyScrollBlocker(confirmShieldChildren.shield_scroll, 0);
     expect((confirmChildren.confirmation_shield.layer ?? 0) + confirmShieldChildren.shield_scroll.layer).toBeLessThan(confirmChildren.dialog.layer);
 
     // 3. Choice dialog shield < choice dialog
-    const choiceChildren = Object.assign({}, ...bodyChildren.choice_dialog_0.controls);
+    const choiceChildren = Object.assign({}, ...unwrapModal(bodyChildren.choice_dialog_0).controls);
     expect(choiceChildren.choice_shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
     const choiceShieldChildren = Object.assign({}, ...choiceChildren.choice_shield.controls);
     expectEmptyScrollBlocker(choiceShieldChildren.shield_scroll, 0);
     expect((choiceChildren.choice_shield.layer ?? 0) + choiceShieldChildren.shield_scroll.layer).toBeLessThan(choiceChildren.dialog.layer);
 
     // 4. Book modal shield < modal_body
-    const modalChildren = Object.assign({}, ...data.tzgq_modal_0.controls);
+    const modalChildren = Object.assign({}, ...unwrapModal(data.tzgq_modal_0).controls);
     expect(modalChildren.modal_shield).toMatchObject({ type: "input_panel", consume_hover_events: true });
     const modalShieldChildren = Object.assign({}, ...modalChildren.modal_shield.controls);
     expectEmptyScrollBlocker(modalShieldChildren.shield_scroll, 0);

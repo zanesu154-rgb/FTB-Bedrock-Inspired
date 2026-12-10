@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unwrapModal } from "../helpers";
 import { DETAIL_PROGRESS_START, questDetailUi, rewardCountText } from "../../src/export/detailUi";
 import { conditionChoices } from "../../src/editor/forms/EntryCards";
 import { validate } from "../../src/schema/validate";
@@ -7,7 +8,7 @@ import type { Quest } from "../../src/schema/quest";
 
 function bodyControls(quest: Quest, d = 10) {
   const ui = questDetailUi(quest, quest.id, d);
-  const body = ui.controls!.find(c => "body" in c)!.body;
+  const body = unwrapModal(ui).controls!.find(c => "body" in c)!.body;
   const map = new Map<string, any>();
   for (const entry of body.controls!) {
     for (const [k, v] of Object.entries(entry)) map.set(k, v);

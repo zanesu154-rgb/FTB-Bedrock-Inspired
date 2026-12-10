@@ -90,3 +90,18 @@ export function loadTemplate(): Map<string, Uint8Array> {
 export const loadPublicFrame = (source: string) => fs.promises.readFile(path.join("public", source));
 
 export { loadSampleConfig };
+
+/**
+ * Returns a modal overlay in its pre-modal shape (shield first, then the overlay's own groups), so
+ * structure tests can keep reading `controls[1].body`. See modalOverlay in src/export/detailUi.ts.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function unwrapModal<T extends { controls?: any[] }>(overlay: T): T {
+  const [first, ...rest] = overlay.controls ?? [];
+  if (!first) return overlay;
+  const [name, shield] = Object.entries(first)[0] as [string, { inline_modal?: boolean; controls?: Record<string, { controls?: unknown[] }>[] }];
+  if (!shield?.inline_modal) return overlay;
+  const groups = shield.controls ?? [];
+  const body = groups.find(group => "modal_content" in group)?.modal_content;
+  return { ...overlay, controls: [{ [name]: { ...shield, controls: groups.filter(group => !("modal_content" in group)) } }, ...(body?.controls ?? []), ...rest] };
+}

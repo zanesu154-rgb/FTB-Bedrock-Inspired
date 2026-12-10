@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { encodePNG } from "../../src/export/png";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 
@@ -43,7 +43,8 @@ it("matches the current quest book export byte for byte", async () => {
   // lottery_*.png ship only with a lottery, and secret_mark.png was redrawn.
   // Rolling cells read textures from slots 17-22 (generated/lottery.js), frames renamed lot_frame_<n>, gradient veils.
   // Cells show icons only; one middle frame (common, then the win's rarity), linear fades on one solid colour.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"cecaffff95f6c18858820ca9f0fde2096aa45b18da01116dfe4558a5c843ef83"`);
+  // Every overlay shield is a hidden-by-default inline modal holding its dialog, so phone drags stop scrolling the page below.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"2ad301341da8930b43b2de5707078687a73aa040f1f4005c5bb9b0cd27605e6b"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -62,7 +63,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"97945d3b36f1361ec39ed97eada3f4a0143ede131a0519dbbfca60b78ff59687"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"81cc5e621007c43a83fe305576f538fe1c587027acd87585b93a3b070fa801b9"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
@@ -88,7 +89,7 @@ it("uses vanilla target textures or a generic check when Release art is absent",
     { id: "custom", type: "kill", entityId: "demo:unknown", count: 1 },
     { id: "visit", type: "reach_dimension", dimensionId: "minecraft:the_end" },
   ];
-  const body = questDetailUi(quest, "test", 40).controls?.[1].body.controls ?? [];
+  const body = unwrapModal(questDetailUi(quest, "test", 40)).controls?.[1].body.controls ?? [];
   for (const [index, texture] of ["blocks/log_oak", "items/spawn_eggs/spawn_egg_zombie", "tzgq/detail_check_incomplete", "blocks/end_stone"].entries()) {
     const icon = body.find(row => row[`condition_icon_${index}`])?.[`condition_icon_${index}`];
     expect(icon).toMatchObject({ texture: "textures/" + texture, alpha: 0.6 });

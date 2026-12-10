@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { selfCheck } from "../../src/export/selfCheck";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { unwrapModal, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 
 it("exports the native chest route and rejects a swapped fixed container slot", async () => {
   const { lang, skin } = context();
@@ -94,7 +94,7 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(() => expandChestTemplates({ root: { "x@chest.tzgq_tpl_missing": {} } })).toThrow(/缺少模板/);
   const detailKey = `tzgq_detail_${route.details![0].id}`;
   expect(controls[detailKey].collection_index).toBe(0);
-  const body = controls[detailKey].controls.find((group: Record<string, unknown>) => group.body).body;
+  const body = unwrapModal(controls[detailKey]).controls.find((group: Record<string, unknown>) => group.body).body;
   const inspect = body.controls.find((group: Record<string, unknown>) => group.inspect).inspect;
   const detailPress = inspect.controls.find((group: Record<string, unknown>) => group.press).press;
   detailPress.collection_index = 500;
