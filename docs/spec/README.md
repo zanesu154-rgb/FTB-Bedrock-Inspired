@@ -2,7 +2,7 @@
 
 每个功能先提交一份**规范 PR**，改动仅限 `docs/spec/`。规范审核通过后，再提交独立的**实现 PR**，链接已审核的规范并按验收清单提供测试证据。实现时如果发现 API 或实机行为与规范冲突，先更新规范并复审受影响的条款。草案中的字段、预算和行为在审核前均为提案。
 
-[现行 v1 协议](v1-baseline.md)以仓库代码为准。[条件扩展](conditions-v2.md)、[条件修饰：在哪里、什么时候](conditions-when.md)、[任务属性](quest-flags.md)、[依赖与章节](deps-chapters.md)、[奖励扩展](rewards-v2.md)、[第二批游戏内 UI](ui-batch2.md)和[编辑器：仿 Java FTB 的编辑方式](editor-ftb.md)为分阶段功能规范，合并规范不会改变编辑器、导出包或游戏存档。
+[现行 v1 协议](v1-baseline.md)以仓库代码为准。[条件扩展](conditions-v2.md)、[条件修饰：在哪里、什么时候](conditions-when.md)、[任务属性](quest-flags.md)、[依赖与章节](deps-chapters.md)、[奖励扩展](rewards-v2.md)、[第二批游戏内 UI](ui-batch2.md)、[编辑器：仿 Java FTB 的编辑方式](editor-ftb.md)和[悬赏榜](bounty.md)为分阶段功能规范，合并规范不会改变编辑器、导出包或游戏存档。
 
 实现顺序为 **依赖与章节 → 任务属性 → 条件扩展 → 奖励扩展 → 第二批游戏内 UI**。每个阶段单独提交一个实现 PR。第一个阶段建立共用的 [v2 迁移与兼容方案](migration-v2.md)，后续阶段沿用该版本。
 
