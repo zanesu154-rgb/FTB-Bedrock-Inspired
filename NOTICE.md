@@ -11,7 +11,7 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 ### 不在 MIT 授权范围内的第三方内容
 
 1. **Minecraft 原版贴图与衍生图标**
-   - 范围：`public/skin/vanilla/`、部署时生成的 `editor-art`、侧栏标记 `public/template/Quests_RP/textures/tzgq/sidebar_*.png`（取自原版 arrowLeft、RTX_Sparkle 贴图，含旋转/镜像版本），以及 GitHub Release 中分发的原版方块、物品与实体渲染图。
+   - 范围：`public/skin/vanilla/`、部署时生成的 `editor-art`、侧栏标记 `public/template/Quests_RP/textures/tzgq/sidebar_*.png`（取自原版 arrowLeft、RTX_Sparkle 贴图，含旋转/镜像版本）、导出用冷却角标 `public/template/Quests_RP/textures/tzgq/status_badge_t.png`（原版 timer 贴图），以及 GitHub Release 中分发的原版方块、物品与实体渲染图。
    - 版权与条款：© Mojang Studios / Microsoft。依 [Minecraft 使用准则（Minecraft Usage Guidelines）](https://www.minecraft.net/en-us/usage-guidelines) 使用，**不随本项目的 MIT 协议授权**。本项目与 Mojang Studios 或 Microsoft 无官方关联，亦未获其认可。
 
 2. **Unifont 字体**
@@ -38,7 +38,7 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 ### Third-Party Materials Excluded from the MIT License
 
 1. **Minecraft Vanilla Textures and Derived Icons**
-   - Scope: `public/skin/vanilla/`, `editor-art` generated at deployment time, the sidebar markers `public/template/Quests_RP/textures/tzgq/sidebar_*.png` (vanilla arrowLeft and RTX_Sparkle textures, including rotated/mirrored copies), and block/item/entity render assets distributed via GitHub Releases.
+   - Scope: `public/skin/vanilla/`, `editor-art` generated at deployment time, the sidebar markers `public/template/Quests_RP/textures/tzgq/sidebar_*.png` (vanilla arrowLeft and RTX_Sparkle textures, including rotated/mirrored copies), the exported cooldown badge `public/template/Quests_RP/textures/tzgq/status_badge_t.png` (vanilla timer texture), and block/item/entity render assets distributed via GitHub Releases.
    - Rights & Terms: © Mojang Studios / Microsoft. Used under the [Minecraft Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines) and **not licensed under this project's MIT License**. This project is not an official Minecraft product and is not approved by or associated with Mojang Studios or Microsoft.
 
 2. **Unifont**

@@ -1,5 +1,26 @@
 import { expect, it, vi } from "vitest";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
+import { QUEST_STATES } from "../../src/export/contract";
+import { modalStatusSlot, nodeStatusSlot } from "../../src/export/statusBadge";
+
+it("shares the status slot protocol with the preview without allocating extra slots", () => {
+  const runtime = loadRuntime<{
+    modalStatusSlot: typeof modalStatusSlot;
+    nodeStatusSlot: typeof nodeStatusSlot;
+  }>("ui/chestSlots.js", ["modalStatusSlot", "nodeStatusSlot"], {});
+  for (const state of QUEST_STATES) {
+    expect(runtime.nodeStatusSlot("diamond", state)).toBe(nodeStatusSlot("diamond", state));
+    expect(runtime.modalStatusSlot(state, false)).toBe(modalStatusSlot(state, false));
+    expect(runtime.modalStatusSlot(state, true)).toBe(modalStatusSlot(state, true));
+  }
+  expect(runtime.modalStatusSlot("active", false)).toBe("a|active|");
+  expect(runtime.modalStatusSlot("active", true)).toBe("n|active|");
+  expect(runtime.modalStatusSlot("claimable", true)).toBe("q|claimable|");
+  expect(runtime.nodeStatusSlot("diamond", "complete", "cooldown"))
+    .toBe(nodeStatusSlot("diamond", "complete", "cooldown"));
+  expect(runtime.nodeStatusSlot("circle", "active", "ready"))
+    .toBe(nodeStatusSlot("circle", "active", "ready"));
+});
 
 it("uses disposable graph markers and keeps amount two for action slots", () => {
   const button = "tzgq:quest_book_button";

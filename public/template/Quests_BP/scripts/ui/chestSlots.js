@@ -1,3 +1,15 @@
+// Mirrored by the web preview's statusBadge.ts.
+const statusCode = { locked: "l", active: "a", claimable: "q", complete: "c" };
+export function nodeStatusSlot(shape, state, adornment) {
+  const code = adornment === "cooldown" ? "t" : adornment === "ready" ? "r" : state === "active" ? "n" : statusCode[state];
+  return `${code}|textures/tzgq/start_frame_${shape}_${state}${adornment ? `_${adornment}` : ""}`;
+}
+
+export function modalStatusSlot(state, compact) {
+  const code = compact && (state === "locked" || state === "active") ? "n" : statusCode[state];
+  return `${code}|${state}|`;
+}
+
 // Slot 0 switches the active page; the remaining slots match layout.js.
 // sidebar: { campaign, current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
 export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}) {
@@ -25,17 +37,17 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
       const quest = quests.get(action.id);
       const visibility = visibilities.get(action.id) ?? "visible";
       if (visibility === "hidden") {
-        slots.push({ text: "textures/tzgq/start_concealed_hidden" });
+        slots.push({ text: "n|textures/tzgq/start_concealed_hidden" });
         continue;
       }
       if (visibility === "secret") {
-        slots.push({ text: `textures/tzgq/start_concealed_secret_${quest.shape ?? "normal"}` });
+        slots.push({ text: `n|textures/tzgq/start_concealed_secret_${quest.shape ?? "normal"}` });
         continue;
       }
       const state = states.get(action.id);
       // _ready: the items to submit are in the inventory; the frame stays active, a badge shows.
-      const suffix = state === "complete" && isCooldown(quest) ? "_cooldown" : state === "active" && isReady(quest) ? "_ready" : "";
-      text = `textures/tzgq/start_frame_${quest.shape ?? "normal"}_${state}${suffix}`;
+      const adornment = state === "complete" && isCooldown(quest) ? "cooldown" : state === "active" && isReady(quest) ? "ready" : undefined;
+      text = nodeStatusSlot(quest.shape ?? "normal", state, adornment);
     }
     if (action.kind === "group") {
       const entry = rows.get(action);

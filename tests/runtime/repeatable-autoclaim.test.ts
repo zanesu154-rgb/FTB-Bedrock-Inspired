@@ -183,7 +183,7 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
       (id: string) => beforeSnap.complete(id),
       (q: any) => store.cooldownRemainingMs(q, beforeSnap.record(q.id), settled.claimedAt + 30_000) > 0,
     );
-    expect(cooldownSlots[1].text).toBe("textures/tzgq/start_frame_normal_complete_cooldown");
+    expect(cooldownSlots[1].text).toBe("t|textures/tzgq/start_frame_normal_complete_cooldown");
 
     // After cooldown expires: resets cleanly with cycle = 1, downstream & chapter 2 stay unlocked, slot returns to normal path.
     const afterSnap = store.createProgressSnapshot(scope, campaign);
@@ -205,7 +205,7 @@ describe("repeatable quests, autoClaim, and detail tags", () => {
       (id: string) => afterSnap.complete(id),
       (q: any) => store.cooldownRemainingMs(q, afterSnap.record(q.id), settled.claimedAt + 60_000) > 0,
     );
-    expect(resumedSlots[1].text).toBe("textures/tzgq/start_frame_normal_active");
+    expect(resumedSlots[1].text).toBe("n|textures/tzgq/start_frame_normal_active");
   });
 
   it("does not reset when a pending intent exists and rejects stale cross-cycle confirmations", () => {

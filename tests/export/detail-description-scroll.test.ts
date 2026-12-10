@@ -135,8 +135,10 @@ describe("ui-batch2 §1 detail description vertical scroll", () => {
       expect(expDescLabel.text_alignment).toBe("center");
 
       const descScrollLayer = cumulativeUiLayer([expDetail, expBody, descScroll, scrollCtrl, descContent, descLabel]);
-      const confirmation = findControl(expBody, "confirmation")!;
-      const confirmationLayer = cumulativeUiLayer([expDetail, expBody, confirmation]);
+      const sharedOverlay = findControl(expRoot, "tzgq_shared_detail_overlay")!;
+      const sharedBody = findControl(sharedOverlay, "body")!;
+      const confirmation = findControl(sharedBody, "confirmation")!;
+      const confirmationLayer = cumulativeUiLayer([sharedOverlay, sharedBody, confirmation]);
       const choiceDialog = findControl(expBody, `choice_dialog_${firstQuest.rewards.length - 1}`)!;
       const choiceDialogLayer = cumulativeUiLayer([expDetail, expBody, choiceDialog]);
       const condTarget = findControl(expBody, "condition_target_0")!;

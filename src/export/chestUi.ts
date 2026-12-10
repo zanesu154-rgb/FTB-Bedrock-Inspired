@@ -11,14 +11,14 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker } from "./detailUi";
+import { DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker, sharedDetailLayers } from "./detailUi";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
-import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
+import { FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
+import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_CODE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
 import type { UiBinding, UiControl } from "./jsonUi";
 
 const COLLECTION = "container_items";
-const normalized = "(#hover_text - '§f' - '§o' - '§r')";
 const details = { binding_type: "collection_details", binding_collection_name: COLLECTION, binding_condition: "once" };
 const hover = { binding_type: "collection", binding_collection_name: COLLECTION, binding_name: "#hover_text" };
 const bind = (source_property_name: string, target_property_name: string): UiBinding => ({
@@ -29,6 +29,11 @@ const box = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiContr
 });
 const image = (texture: string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>, layer = 0): UiControl => ({
   ...box(offset, size, layer), type: "image", texture,
+});
+const statusBadge = (slot: number, offset: [number, number], size: number, layer: number): UiControl => ({
+  ...image(`${STATUS_BADGE_PREFIX}n`, offset, [size, size], layer),
+  collection_index: slot,
+  bindings: [hover, bind(STATUS_BADGE_TEXTURE, "#texture"), bind(`(not (${STATUS_BADGE_CODE} = 'n'))`, "#visible")],
 });
 const label = (text: string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>, center = false): UiControl => ({
   ...box(offset, size, 4), type: "label", text, localize: true, text_alignment: center ? "center" : "left",
@@ -323,9 +328,16 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false),
   })));
-  if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
+  const firstDetailPage = pages.find(page => page.details?.length);
+  const sharedDetail = firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);
+  const detailControls = sharedDetail ? [
+    { [DETAIL_SHARED_UNDERLAY]: sharedDetail.underlay },
+    ...details,
+    { [DETAIL_SHARED_OVERLAY]: sharedDetail.overlay },
+  ] : [];
+  if (skin === "btb") for (const group of detailControls) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails(details) : {};
   const scrollContents: Record<string, UiControl> = {};
@@ -369,7 +381,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...drawerControl,
           ...pageControls,
           ...scrollChrome,
-          ...details,
+          ...detailControls,
           ...modalControls,
         ],
       } }],
@@ -561,7 +573,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     const prefix = `textures/tzgq/${FRAME_PREFIX}${action.shape}`;
     controls.push({ frame: {
       ...image(`${prefix}_${LOCKED}`, [0, 0], size, 3), collection_index: slot,
-      bindings: [hover, bind(normalized, "#texture")],
+      bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
     } });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
@@ -576,22 +588,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ locked_shade: {
       ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 6),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
-    } }, { locked_icon: {
-      ...image("textures/tzgq/icon_lock", [22 * ratio, 23 * ratio], [12 * ratio, 11 * ratio], 7),
-      collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],
-    } });
-    controls.push({ cooldown_icon: {
-      ...image("textures/ui/timer", [0, 23 * ratio], [11 * ratio, 11 * ratio], 7),
-      collection_index: slot, bindings: [hover, bind(hasTag("_cooldown"), "#visible")],
-    } });
-    controls.push({ ready_badge: {
-      ...image("textures/tzgq/start_badge_ready", [24 * ratio, 0], [10 * ratio, 10 * ratio], 7),
-      collection_index: slot, bindings: [hover, bind(hasTag("_ready"), "#visible")],
-    } });
-    for (const Badge of [CLAIMABLE, COMPLETE]) controls.push({ [Badge]: {
-      ...image(`textures/tzgq/start_badge_${Badge}`, [24 * ratio, 0], [10 * ratio, 10 * ratio], 7),
-      collection_index: slot, bindings: [hover, bind(Badge === COMPLETE ? hasTag("_complete") : `(${normalized} = '${prefix}_${Badge}')`, "#visible")],
-    } });
+    } }, { node_status: statusBadge(slot, [24 * ratio, 0], 10 * ratio, 7) });
   } else if (kind === "close") {
     controls.push({ close_icon: image("textures/tzgq/start_close", [6, 6], [5, 5], 3) });
   } else if (kind === "chapter") {
@@ -649,7 +646,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
           ...box([0, 0], FULL_SCREEN, 2), type: "collection_panel", collection_name: COLLECTION,
           controls: [{ frame: {
             ...image(`textures/tzgq/${FRAME_PREFIX}${action.shape}_${LOCKED}`, grown, grownSize, 0), collection_index: slot,
-            bindings: [hover, bind(normalized, "#texture")],
+            bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
           } }],
         } },
         { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, grown, grownSize, 8), alpha: 0.2 } },
@@ -723,7 +720,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {
-                  ...label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? (compact ? 38 : 88) : icon ? 28 : 4), 13], !row),
+                  ...label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } },
                 ...(isQuestRow ? [
@@ -753,21 +750,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
               } });
             }
-            if (isQuestRow) {
-              for (const state of QUEST_STATES) {
-                const visibility = [hover, bind(hasTag(`|${state}|`), "#visible")];
-                // The compact list shows names and badges only, like Java FTB.
-                if (!compact) controls.push({ [`status_${state}`]: {
-                  ...label(`tzgq.ui.${state}`, [size[0] - 62, 4], [51, 13], true),
-                  collection_index: slot, bindings: visibility,
-                  color: state === CLAIMABLE ? [1, 0.5, 0.5] : state === COMPLETE ? [0.53, 0.88, 0.55] : [0.85, 0.85, 0.85],
-                } });
-                if (state === CLAIMABLE || state === COMPLETE) controls.push({ [`badge_${state}`]: {
-                  ...image(`textures/tzgq/${state === CLAIMABLE ? PANEL_TEXTURES.claimable : PANEL_TEXTURES.complete}`, [size[0] - 13, 3], [10, 10], 4),
-                  collection_index: slot, bindings: visibility,
-                } });
-              }
-            }
+            if (isQuestRow) controls.push({ row_status: statusBadge(slot, [size[0] - 13, 3], 10, 4) });
             const panel: UiControl = { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls };
             if (!isQuestRow) return { [`modal_button_${offset}`]: panel };
             const wrapped: UiControl = {

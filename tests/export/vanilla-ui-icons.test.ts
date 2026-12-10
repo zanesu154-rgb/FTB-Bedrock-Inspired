@@ -60,26 +60,22 @@ it("references vanilla textures/ui paths without copying them into Quests_RP and
   const root = ui.tzgq_quest_book.controls[0].tzgq_data;
   const rootControls = Object.assign({}, ...root.controls);
 
-  // Quest node cooldown_icon (bottom-left timer) and complete badge use hasTag without " or ".
+  // The node timer uses the same upper-right badge as every other node state.
   const builtPage = built.pages[0];
   const pageControl = rootControls[`tzgq_page_${builtPage.layoutId}`];
   const pageLayer = Object.assign({}, ...Object.assign({}, ...pageControl.controls).graph.controls).page_layer;
   const action0 = builtPage.placed.find(entry => entry.kind === "quest")!;
   const node = Object.assign({}, ...pageLayer.controls)[`action_${action0.index}`];
   const nodeChildren = Object.assign({}, ...node.controls);
-  expect(nodeChildren.cooldown_icon).toMatchObject({
+  expect(nodeChildren.node_status).toMatchObject({
     type: "image",
-    texture: "textures/ui/timer",
+    texture: "textures/tzgq/status_badge_n",
     collection_index: action0.index + 1,
   });
-  expect(nodeChildren.cooldown_icon.bindings).toContainEqual(expect.objectContaining({
-    target_property_name: "#visible",
-    source_property_name: "(not ((#hover_text - '_cooldown') = #hover_text))",
-  }));
-  expect(nodeChildren.complete.bindings).toContainEqual(expect.objectContaining({
-    target_property_name: "#visible",
-    source_property_name: "(not ((#hover_text - '_complete') = #hover_text))",
-  }));
+  expect(nodeChildren.node_status.bindings).toContainEqual(expect.objectContaining({ target_property_name: "#texture" }));
+  expect(files.has("Quests_RP/textures/tzgq/status_badge_t.png")).toBe(true);
+  expect(nodeChildren.cooldown_icon).toBeUndefined();
+  expect(nodeChildren.complete).toBeUndefined();
 
   // Detail UI: borderless image-only optional (trade_icon, left) and repeatable (refresh_hover, right + hover tooltip);
   // cooldown shows timer icon + vertically centered countdown label directly (no hover tooltip).

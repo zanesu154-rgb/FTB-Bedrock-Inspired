@@ -9,7 +9,7 @@ import { claim, claimChoice } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
 import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
-import { chestSlots } from "./chestSlots.js";
+import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
 
@@ -237,13 +237,13 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
         const snap = snapshot ??= snapshotFor(view);
         const vis = visibilityFor(view, quest, snap);
         if (vis === "hidden" || (navOnlyVisible && vis !== "visible")) {
-          entry.text = "|hidden|";
+          entry.text = "n|hidden|";
           entry.disabled = true;
         } else if (vis === "secret") {
-          entry.text = "|secret|";
+          entry.text = "n|secret|";
           entry.disabled = true;
         } else {
-          entry.text = `|${stateFor(view.scope, view.campaign, quest, undefined, snap)}|`;
+          entry.text = modalStatusSlot(stateFor(view.scope, view.campaign, quest, undefined, snap), navOnlyVisible);
         }
       }
     }
