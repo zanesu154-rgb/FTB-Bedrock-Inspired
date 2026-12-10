@@ -168,8 +168,9 @@ describe("any-of conditions: carousel art", () => {
     expect(node).toMatchObject({ uv: "@chest.tzgq_flip_3_64" });
 
     // Ready-to-submit nodes: badge control plus the copied active frame.
-    expect(find(data[pageKey], "ready_badge")[0]).toMatchObject({ texture: "textures/tzgq/start_badge_ready" });
-    expect(files.has("Quests_RP/textures/tzgq/start_badge_ready.png")).toBe(true);
+    expect(find(data[pageKey], "node_status")[0]).toMatchObject({ texture: "textures/tzgq/status_badge_n" });
+    expect(files.get("Quests_RP/textures/tzgq/status_badge_r.png"))
+      .toEqual(files.get("Quests_RP/textures/tzgq/start_badge_ready.png"));
     expect(files.has("Quests_RP/textures/tzgq/start_frame_circle_active_ready.png")).toBe(true);
 
     const configJs = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js")!);

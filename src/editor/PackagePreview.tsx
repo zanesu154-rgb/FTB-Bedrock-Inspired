@@ -35,7 +35,8 @@ import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { compactCount } from "../export/compactCount";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
-import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, LOCKED, type QuestState } from "../export/contract";
+import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_CODE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -451,14 +452,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
         const vis = questVis(quest);
-        if (vis === "hidden") return { index, questId: quest.id, label: "", texture: "textures/tzgq/start_concealed_hidden" };
+        if (vis === "hidden") return { index, questId: quest.id, label: "", data: "n|textures/tzgq/start_concealed_hidden" };
         if (vis === "secret") return { index, questId: quest.id, label: text("tzgq.ui.secret_quest"),
-          texture: `textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
+          data: `n|textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
         const simState = status(quest);
         const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
-        const suffix = Boolean(quest.repeatable) && simState === COMPLETE && rawSim === "cooldown" ? "_cooldown" : "";
+        const adornment = quest.repeatable && simState === COMPLETE && rawSim === "cooldown" ? "cooldown" : undefined;
         return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
-          texture: `textures/tzgq/${FRAME_PREFIX}${page.placed[index].shape}_${simState}${suffix}` };
+          data: nodeStatusSlot(page.placed[index].shape ?? "normal", simState, adornment) };
       }
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
@@ -503,8 +504,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const quest = entry.action.kind === "modal_quest" && entry.action.id ? quests.get(entry.action.id) : undefined;
       const questVisState = quest ? questVis(quest) : undefined;
       const data = quest
-        ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "|hidden|"
-          : questVisState === "secret" ? "|secret|" : `|${status(quest)}|`)
+        ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "n|hidden|"
+          : questVisState === "secret" ? "n|secret|" : modalStatusSlot(status(quest), isNavModalTag(activeModal?.tag)))
         : target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
@@ -743,7 +744,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const staleQuest = (id?: string) => !id || previewQuests.get(id) !== quests.get(id);
       const layerSlots = slots.map(slot => {
         const action = page.actions[slot.index];
-        if (action?.kind === "quest" && staleQuest(action.id)) return { ...slot, texture: "textures/tzgq/start_concealed_hidden" };
+        if (action?.kind === "quest" && staleQuest(action.id)) return { ...slot, data: "n|textures/tzgq/start_concealed_hidden" };
         const edge = slot.index >= page.actions.length ? page.edges[slot.index - page.actions.length] : undefined;
         if (edge && (previewPage !== authored || staleQuest(edge.from) || staleQuest(edge.to))) return { ...slot, texture: "textures/tzgq/edge_hidden" };
         return slot;
@@ -959,7 +960,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   // While editing, locks would hide the art being edited; the frame colour still shows the state.
-  if (scene.editingLayer && (name === "locked_shade" || name === "locked_icon")) return null;
+  if (scene.editingLayer && (name === "locked_shade" || (name === "node_status" && slot?.data?.startsWith("l|")))) return null;
   if (name === "drawer_input_blocker") {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={style} tabIndex={-1} aria-label={uiText("章节抽屉背景")} onContextMenu={event => event.preventDefault()} />;
@@ -1109,6 +1110,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
  * fixed-length frame path ('%.Ns' * text) and the icon path after it.
  */
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
+  if (source === STATUS_BADGE_TEXTURE) return `${STATUS_BADGE_PREFIX}${slot?.data?.[0] ?? "n"}`;
+  if (source === NODE_FRAME_TEXTURE) return slot?.data?.slice(2);
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);
   if (!prefix || !slot?.data) return slot?.texture ?? slot?.data;
   const length = Number(prefix[1]);
@@ -1167,6 +1170,7 @@ function evaluateVisible(expression: string, data: string): boolean | undefined 
   const tag = /^\(#hover_text - '([^']+)'\) = #hover_text$/.exec(value)?.[1];
   if (tag !== undefined) return !data.includes(tag);
   const exact = / = '([^']+)'$/.exec(value)?.[1];
+  if (value.startsWith(`${STATUS_BADGE_CODE} = `)) return exact === data[0];
   return exact === undefined ? undefined : exact === data;
 }
 

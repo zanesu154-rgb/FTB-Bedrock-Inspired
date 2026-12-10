@@ -256,7 +256,7 @@ describe("detail nav arrows runtime", () => {
     expect(h.view.modal.underlay).toContain("d_mid");
     expect(h.view.modal?.tag).toBe("|modal:deps:c1:q_mid|");
     const hiddenRow = h.view.modal.entries.find((e: any) => e.action.id === "q_hidden");
-    expect(hiddenRow.text).toBe("|hidden|");
+    expect(hiddenRow.text).toBe("n|hidden|");
     expect(hiddenRow.disabled).toBe(true);
 
     // 3. Cross-page jump from deps modal: click q_prev2 (on p2) -> switches page to p2 and opens q_prev2 detail.
@@ -274,7 +274,7 @@ describe("detail nav arrows runtime", () => {
     h.chest.pollDetail(h.view);
     expect(h.view.modal?.tag).toBe("|modal:next:c1:q_mid|");
     const secretRow = h.view.modal.entries.find((e: any) => e.action.id === "q_secret");
-    expect(secretRow.text).toBe("|hidden|");
+    expect(secretRow.text).toBe("n|hidden|");
     expect(secretRow.disabled).toBe(true);
 
     const ch2Row = h.view.modal.entries.find((e: any) => e.action.id === "q_next_ch2");

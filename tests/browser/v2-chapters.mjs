@@ -31,7 +31,7 @@ try {
   const lock = page.locator('[data-ui-control="chapter_lock"]');
   await lock.waitFor();
   assert.equal(await lock.getAttribute("data-texture"), "textures/tzgq/icon_lock");
-  const lockedQuestIcon = page.locator('[data-ui-control="locked_icon"]');
+  const lockedQuestIcon = page.locator('[data-ui-control="node_status"][data-texture="textures/tzgq/status_badge_l"]');
   await lockedQuestIcon.first().waitFor();
   assert.ok(await page.locator('[data-ui-control="locked_shade"]').count() > 0);
   assert.ok(await page.locator('[data-preview-quest="ready"] [data-ui-control^="hover_edge_"]').count() > 0);
@@ -45,7 +45,7 @@ try {
   await page.locator('[data-preview-quest="nether"]').waitFor();
 
   await page.getByRole("button", { name: "编辑", exact: true }).click();
-  assert.equal(await page.locator('[data-ui-control="locked_icon"]').count(), 0);
+  assert.equal(await page.locator('[data-ui-control="node_status"][data-texture="textures/tzgq/status_badge_l"]').count(), 0);
   assert.equal(await page.locator(".node-locked-icon").count(), 0);
   await page.locator('[data-quest="nether"] svg').click();
   await page.locator(".inspector-quest summary").filter({ hasText: /^依赖/ }).click();

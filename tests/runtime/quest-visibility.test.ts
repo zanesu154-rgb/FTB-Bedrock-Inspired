@@ -43,7 +43,7 @@ it("conceals secret/hidden quest slots, hides connected edges, excludes optional
   // Chapter 0 slot should NOT have |chapter_claimable| because only optional quest d_opt is claimable.
   expect(slots[1].text).toBe("|y:00|0/3");
   const secretSlot = slots.find(s => s.text?.includes("start_concealed_secret_"));
-  const hiddenSlot = slots.find(s => s.text === "textures/tzgq/start_concealed_hidden");
+  const hiddenSlot = slots.find(s => s.text === "n|textures/tzgq/start_concealed_hidden");
   expect(secretSlot).toBeDefined();
   expect(secretSlot!.action).toBeUndefined();
   expect(hiddenSlot).toBeDefined();
@@ -85,8 +85,8 @@ it("conceals secret/hidden quest slots, hides connected edges, excludes optional
   const modal = view.modal as { entries: { action: { kind: string; id?: string }; offset: number; text?: string; disabled?: boolean }[] };
   const secretEntry = modal.entries.find(e => e.action.id === "b_secret")!;
   const hiddenEntry = modal.entries.find(e => e.action.id === "c_hidden")!;
-  expect(secretEntry).toMatchObject({ text: "|secret|", disabled: true });
-  expect(hiddenEntry).toMatchObject({ text: "|hidden|", disabled: true });
-  expect(container.getItem(built.modalStart + secretEntry.offset)).toMatchObject({ amount: 1, nameTag: "|secret|" });
-  expect(container.getItem(built.modalStart + hiddenEntry.offset)).toMatchObject({ amount: 1, nameTag: "|hidden|" });
+  expect(secretEntry).toMatchObject({ text: "n|secret|", disabled: true });
+  expect(hiddenEntry).toMatchObject({ text: "n|hidden|", disabled: true });
+  expect(container.getItem(built.modalStart + secretEntry.offset)).toMatchObject({ amount: 1, nameTag: "n|secret|" });
+  expect(container.getItem(built.modalStart + hiddenEntry.offset)).toMatchObject({ amount: 1, nameTag: "n|hidden|" });
 });

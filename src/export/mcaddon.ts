@@ -31,6 +31,7 @@ import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
 import { effectiveBackground, toPageBackground } from "./background";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
+import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -407,6 +408,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
+  if (input.config.campaigns.some(campaign => campaign.quests.length)) {
+    for (const [code, source] of Object.entries(STATUS_BADGE_SOURCES)) {
+      put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);
+    }
+    copyTexture(input, put, "status_badge_t.png");
+    put(`Quests_RP/${STATUS_BADGE_PREFIX}n.png`, encodePNG(new Uint8Array(4), 1, 1));
+  }
   // Rarity frames for the lottery panel, only when some random reward plays it.
   if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
     for (let index = 0; index < LOTTERY_RARITIES.length; index++) copyTexture(input, put, `lot_frame_${index}.png`);

@@ -47,7 +47,8 @@ it("matches the current quest book export byte for byte", async () => {
   // no-target arrows, compact lists beside the arrows for several targets (chest.js / chestDetail.js), count 1 badges,
   // reward names in rarity colours and choice tooltips listing options ("- option" lang lines).
   // Shared detail layers change only Quests_RP/ui/chest_screen.json in both fixtures.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"7ba1b4bb83a693299434edd38c711822858fb1a3b71c6bf8b7a8fe316c2221f3"`);
+  // Compact status badges change chest_screen.json and the two chest runtime scripts, and add seven status_badge PNGs.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"6da99de408d38580548a00569e94a9a26533af25e68541c421c82f76be8f3b2f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -66,7 +67,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"913bdcfb684a4aca3dcc61496c9dca46e32646771eca77b0210de40c15f4f08e"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"7506e45ef4d5f7e22dfcc8abe9dcd8bc923b7fc23e41f915898a8b163bf856e1"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

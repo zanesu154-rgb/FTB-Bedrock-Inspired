@@ -52,7 +52,14 @@ it("paginates chapter tasks at eight rows and reuses slots and existing artwork"
   const index = built.modals.indexOf(lists[0]);
   const parsed = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const first = parsed.tzgq_quest_book.controls[0].tzgq_data.controls.find((row: Record<string, unknown>) => row[`tzgq_modal_${index}`]);
-  expect(JSON.stringify(first)).toContain("start_badge_claimable");
+  const content = Object.assign({}, ...Object.values(first as Record<string, UiControl>)[0].controls!);
+  const modal = Object.assign({}, ...content.modal_body.controls);
+  const questRow = Object.assign({}, ...Object.assign({}, ...modal.modal_button_0.controls).modal_row.controls);
+  expect(questRow.row_status).toMatchObject({ type: "image", collection_index: built.modalStart });
+  expect(questRow.row_status.bindings).toContainEqual(expect.objectContaining({ target_property_name: "#texture" }));
+  expect(Object.keys(questRow).filter(name => /^(row_status|status_|badge_)/.test(name))).toEqual(["row_status"]);
+  expect(files.get("Quests_RP/textures/tzgq/status_badge_q.png"))
+    .toEqual(files.get("Quests_RP/textures/tzgq/start_badge_claimable.png"));
   expect(lists[0].footer).toContainEqual(expect.objectContaining({ action: { kind: "modal_page", id: lists[1].tag } }));
   expect([...files.keys()].some(path => /textures\/tzgq\/modal_/.test(path))).toBe(false);
 });

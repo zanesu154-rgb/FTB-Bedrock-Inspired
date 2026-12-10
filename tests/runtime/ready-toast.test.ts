@@ -115,9 +115,9 @@ describe("ready-to-submit node badge", () => {
     const slots = slotsMod.chestSlots(layout, quests, (quest: { id: string }) => states[quest.id], () => "locked",
       undefined, undefined, undefined, undefined, undefined, (quest: { id: string }) => quest.id !== "b");
     expect(slots.slice(1).map(slot => slot.text)).toEqual([
-      "textures/tzgq/start_frame_circle_active_ready",
-      "textures/tzgq/start_frame_square_active",
-      "textures/tzgq/start_frame_circle_claimable",
+      "r|textures/tzgq/start_frame_circle_active_ready",
+      "n|textures/tzgq/start_frame_square_active",
+      "q|textures/tzgq/start_frame_circle_claimable",
     ]);
   });
 });
