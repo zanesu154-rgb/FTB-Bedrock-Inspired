@@ -359,7 +359,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   });
   const board = previewConfig?.bounty;
   const bounty = useBountyPreview(board, bountyOpen && !closed, id => config.campaigns.some(target => completed(target, id)));
-  const bountyIndex = bountyOpen && detail ? bounty.slots.findIndex(slot => slot && "offer" in slot && slot.offer.id === detail) : -1;
+  const bountyIndex = bountyOpen && detail ? bounty.slots.findIndex(slot => slot && "instance" in slot && String(slot.instance) === detail) : -1;
   const bountySlot = bounty.slots[bountyIndex];
   const bountyDetail = bountySlot && "offer" in bountySlot ? bountySlot : undefined;
   const bountyRemaining = bountyDetail?.status === "active" && bountyDetail.deadline !== undefined ? Math.max(0, bountyDetail.deadline - bounty.now) : 0;
@@ -536,7 +536,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d);
-      for (let index = 0; index < boardSlots(board); index++) {
+      for (let index = 0; index < Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board)); index++) {
         const entry = bounty.slots[index];
         const locked = index >= bounty.capacity;
         if (entry && "offer" in entry && (!locked || entry.status !== "offered")) {
@@ -556,12 +556,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       addData(18, formatCooldown(bounty.nextRefresh - bounty.now));
       addData(20, "", text("tzgq.ui.switch_campaign"));
       addData(29, "", text("tzgq.ui.close"));
-      if (board.reroll) {
-        const cost = board.reroll.cost;
-        const discount = Math.max(0, ...(board.reputation?.unlocks ?? []).filter(rule => bounty.reputation >= rule.at).map(rule => rule.rerollDiscount ?? 0));
-        const price = Math.ceil(("count" in cost ? cost.count : cost.amount) * (100 - discount) / 100);
+      if (bounty.price !== undefined) {
         addData(19, bounty.canRefresh ? "|enabled|" : "|disabled|");
-        addData(30, `|price:${price}|`);
+        addData(30, `|price:${bounty.price}|`);
       }
     }
     const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
@@ -665,6 +662,18 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
     detailToggle = bountyOpen ? <>
       <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("设为可交付")}</button>
+      {bounty.timings && ([
+        ["refresh", "预览刷新（游戏分钟）"], ["failed", "预览失败补位（游戏分钟）"], ["abandon", "预览放弃补位（游戏分钟）"],
+      ] as const).map(([key, label]) => {
+        const minutes = bounty.timings![key];
+        return <label key={key}>{uiText(label)}<input type="number" min={0} max={1440} step="any" key={minutes} defaultValue={minutes}
+          onBlur={event => {
+            const input = event.currentTarget;
+            const value = input.valueAsNumber;
+            if (!input.validity.valid || !Number.isFinite(value) || (key === "refresh" && value === 0)) input.value = String(minutes);
+            else if (value !== minutes) bounty.setTimer(key, value);
+          }} /></label>;
+      })}
     </> : !editing && <>
       <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
         setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>
@@ -785,7 +794,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         else if (index === 29) setClosed(true);
         else if (index >= 1 && index <= BOUNTY_SLOT_LIMIT) {
           const entry = bounty.slots[index - 1];
-          if (entry && "offer" in entry) { setBountyAbandon(false); setDetail(entry.offer.id); }
+          if (entry && "offer" in entry) { setBountyAbandon(false); setDetail(String(entry.instance)); }
         }
         return;
       }

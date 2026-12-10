@@ -1,6 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 import type { Bounty, BountyBoard } from "../../src/schema/quest";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import * as mirror from "../../src/editor/bountyBoard";
+import { advanceBountyPreview } from "../../src/editor/bountyPreview";
 
 function offer(id: string, patch: Partial<Bounty> = {}) {
   const conditions = [{ id: "kill", type: "kill", entityId: "minecraft:zombie", count: 1 }] as Bounty["conditions"];
@@ -76,7 +80,7 @@ function game(definition: BountyBoard = board) {
     { world, ...progress, autoClaim: vi.fn() });
   const notice = vi.fn(() => true);
   const runtime = loadRuntime<{
-    readBountyBoard: (player: unknown) => { state: BoardState };
+    readBountyBoard: (player: unknown) => { state: BoardState; reputation: number; benefits: { slots: number; discount: number } };
     acceptBounty: (player: unknown, index: number, instance: number) => boolean;
     abandonBounty: (player: unknown, index: number, instance: number) => boolean;
     finishBounty: (player: unknown, index: number, instance: number) => boolean;
@@ -88,6 +92,108 @@ function game(definition: BountyBoard = board) {
     { ...pure, world, bountyDefinition: definition, ...config, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
   return { runtime, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
+
+it("keeps the editor board mirror identical to the packaged rules after erasing types", () => {
+  const js = readFileSync(new URL("../../public/template/Quests_BP/scripts/bounty/board.js", import.meta.url), "utf8");
+  const typed = readFileSync(new URL("../../src/editor/bountyBoard.ts", import.meta.url), "utf8");
+  const emit = (source: string) => ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, removeComments: true },
+  }).outputText.replace(/\(([a-zA-Z_$][\w$]*)\) =>/g, "$1 =>");
+  expect(emit(typed)).toBe(emit(js));
+
+  const pools = [{ id: "first", weight: 0, bounties: [{ ...first, weight: 0 }] },
+    { id: "last", weight: 0, bounties: [{ ...second, weight: 0 }, { ...third, weight: 0 }] }];
+  for (const roll of [0, 0.5, 0.99]) {
+    expect(mirror.drawOffer(pools, new Set(), () => true, () => roll)?.id)
+      .toBe(pure.drawOffer(pools, new Set(), () => true, () => roll)?.id);
+    expect(mirror.drawOffer(pools, new Set(), () => true, () => roll)?.id).toBe(third.id);
+  }
+});
+
+it("matches runtime state after each preview action and clock advance", () => {
+  const definition: BountyBoard = {
+    ...board, maxActive: 1, refreshMinutes: 0.2, cooldownMinutes: 0.2,
+    reroll: { cost: { type: "item", itemId: "minecraft:emerald", count: 7 } },
+    reputation: { objective: "tzgq_rep", unlocks: [{ at: 5, slots: 7, rerollDiscount: 33 }, { at: 5, rerollDiscount: 15 }] },
+    pools: [
+      { id: "open", weight: 0, bounties: [{ ...first, weight: 0, timeLimitMinutes: 0.1 }, { ...second, weight: 0 }, { ...third, weight: 0, reputation: 8 }] },
+      { id: "locked", weight: 0, requires: { reputation: 5 }, bounties: [{ ...offer("fourth"), weight: 0 }] },
+    ],
+  };
+  const { runtime, player, bag, time } = game(definition);
+  const rolls = [0, 0.4, 0.91, 0.23];
+  let index = 0;
+  const random = () => rolls[index++ % rolls.length];
+  const spy = vi.spyOn(Math, "random").mockImplementation(random);
+  let preview: ReturnType<typeof advanceBountyPreview> | undefined;
+  type Operation = Parameters<typeof advanceBountyPreview>[4];
+  function step(tick: number, action?: Operation, inGame?: () => unknown) {
+    time(tick);
+    index = 0;
+    inGame?.();
+    const actual = runtime.readBountyBoard(player);
+    index = 0;
+    preview = advanceBountyPreview(preview, definition, tick, () => false, action, random);
+    expect(preview, `tick ${tick}, ${action?.kind ?? "read"}`).toEqual({ state: actual.state, reputation: actual.reputation });
+    expect(mirror.boardBenefits(definition, preview.reputation)).toEqual(actual.benefits);
+    return actual;
+  }
+  try {
+    const initial = step(0).state.slots;
+    const timed = initial.findIndex(slot => slot.bountyId === first.id);
+    const abandoned = initial.findIndex(slot => slot.bountyId === second.id);
+    const claimed = initial.findIndex(slot => slot.bountyId === third.id);
+    const slotAction = (kind: "accept" | "ready" | "remove", index: number) => ({ kind, index, instance: initial[index].instance } as const);
+    const accept = (tick: number, index: number, expected = true) => step(tick, slotAction("accept", index), () => {
+      expect(runtime.acceptBounty(player, index, initial[index].instance)).toBe(expected);
+    });
+    const abandon = (tick: number, index: number) => step(tick, slotAction("remove", index), () => {
+      expect(runtime.abandonBounty(player, index, initial[index].instance)).toBe(true);
+    });
+    const timer = (tick: number, key: "refresh" | "failed" | "abandon", minutes: number) =>
+      step(tick, { kind: "timer", key, minutes }, () => runtime.bountyTimerSettings(player, key, minutes));
+
+    accept(1, timed);
+    accept(2, abandoned, false);
+    expect(step(121)).toMatchObject({ reputation: -2 });
+    expect(preview!.state.slots[timed].state).toBe("failed");
+    timer(122, "failed", 0.05);
+    expect(abandon(123, timed).state.slots[timed].readyAt).toBe(183);
+    accept(125, abandoned);
+    timer(126, "abandon", 0.2);
+    expect(abandon(127, abandoned).state.slots[abandoned].readyAt).toBe(367);
+    accept(130, claimed);
+
+    const id = `bounty:${initial[claimed].instance}`;
+    const scope = () => runtime.activeBountyCampaign(player, true)!.scope as {
+      bountyRecord: (id: string) => NonNullable<Slot["record"]>;
+      saveBountyRecord: (id: string, record: NonNullable<Slot["record"]>) => void;
+    };
+    step(131, slotAction("ready", claimed), () => {
+      const active = scope();
+      active.saveBountyRecord(id, { ...active.bountyRecord(id), complete: true });
+    });
+    const unlocked = step(132, slotAction("remove", claimed), () => {
+      const ready = scope();
+      ready.saveBountyRecord(id, { ...ready.bountyRecord(id), rewards: { xp: { state: "claimed" } } });
+      expect(runtime.finishBounty(player, claimed, initial[claimed].instance)).toBe(true);
+    });
+    expect(unlocked).toMatchObject({ reputation: 5, benefits: { slots: 8, discount: 33 } });
+    expect(unlocked.state.slots[claimed].readyAt).toBe(372);
+    expect(unlocked.state.slots.some(slot => slot.bountyId === "fourth")).toBe(true);
+
+    expect(timer(140, "refresh", 0.25).state.nextRefresh).toBe(440);
+    expect(step(500).state.nextRefresh).toBe(740);
+    expect(step(1250).state.nextRefresh).toBe(1340);
+    bag.setItem(0, new ItemStack("minecraft:emerald", 7));
+    step(1251, { kind: "refresh" }, () => expect(runtime.rerollBounties(player)).toBe(true));
+    expect(bag.getItem(0)?.amount).toBe(2);
+    expect(mirror.discountedCost(definition.reroll!.cost, unlocked.benefits.discount)).toBe(5);
+    accept(1252, timed, false);
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 it("persists personal timer overrides and applies each timer to its own transition", () => {
   const { runtime, player, properties, time } = game({
