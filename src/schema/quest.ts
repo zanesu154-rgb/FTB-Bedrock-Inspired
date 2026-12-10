@@ -185,10 +185,11 @@ const reward = z.discriminatedUnion("type", [
 ]);
 
 const rewardV2 = z.discriminatedUnion("type", [
-  z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional() }).strict(),
-  z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional() }).strict(),
-  z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional() }).strict(),
+  // rarity colours the reward's name in tooltips (docs/spec/ftb-parity.md §5).
+  z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({
     id: configId, type: z.literal("random"), pool: z.array(randomPoolEntry).min(1).max(8), textKey: langKey.optional(), icon: z.string().optional(),
     /** Lottery animation when claimed (docs/spec/lottery.md); on unless false. */

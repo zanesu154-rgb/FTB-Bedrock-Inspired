@@ -4,7 +4,7 @@ import { loadSampleConfig } from "../../src/schema/sample";
 import { parseLang } from "../../src/schema/lang";
 import { context, loadPublicFrame, loadTemplate } from "../helpers";
 
-it("uses fixed localized arrow tooltips and opens a compact list beside the arrow for every neighbour count", async () => {
+it("uses fixed localized arrow tooltips and opens a compact list beside the arrow for several neighbours", async () => {
   const config = loadSampleConfig();
   const quests = config.campaigns[0].quests;
   const hub = quests.find(quest => quest.id === "hunter")!;
@@ -22,9 +22,9 @@ it("uses fixed localized arrow tooltips and opens a compact list beside the arro
   const ui = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")!);
   expect(ui).not.toContain("|nav:n:");
   expect(ui).not.toContain("|nav:t:");
-  // A quest with a single prerequisite still gets its list, anchored beside the left arrow.
+  // A single prerequisite jumps directly, so only quests with several get a list, anchored beside the left arrow.
   const single = quests.find(quest => quest.deps.length === 1)!;
-  const list = built.modals.find(modal => modal.tag === `|modal:deps:${config.campaigns[0].id}:${single.id}|`);
-  expect(list).toMatchObject({ anchor: "left", rows: [{ action: { kind: "modal_quest", id: single.deps[0] } }] });
+  expect(built.modals.some(modal => modal.tag === `|modal:deps:${config.campaigns[0].id}:${single.id}|`)).toBe(false);
+  expect(built.modals.find(modal => modal.tag === `|modal:deps:${config.campaigns[0].id}:hunter|`)).toMatchObject({ anchor: "left" });
   expect(built.modals.find(modal => modal.tag === `|modal:deps:${config.campaigns[0].id}:hunter|`)?.rows).toHaveLength(2);
 });

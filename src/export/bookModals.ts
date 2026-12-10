@@ -46,12 +46,12 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
     }
     return campaign.quests.flatMap(quest => {
       const modalsForQuest: BookModal[] = [];
-      // Like Java FTB, the arrows always open a list, even for a single target (docs/spec/ftb-parity.md §3).
+      // Several targets open a compact list beside the arrow; a single one jumps directly (docs/spec/ftb-parity.md §3).
       const deps = quest.deps.map(id => byId.get(id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
         .map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
-      if (deps.length) modalsForQuest.push(...paginateModal(depsListName(campaign.id, quest.id), "tzgq.ui.prev_quests", deps, "left"));
+      if (deps.length >= 2) modalsForQuest.push(...paginateModal(depsListName(campaign.id, quest.id), "tzgq.ui.prev_quests", deps, "left"));
       const next = successors.get(quest.id) ?? [];
-      if (next.length) {
+      if (next.length >= 2) {
         const rows = next.map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
         modalsForQuest.push(...paginateModal(nextListName(campaign.id, quest.id), "tzgq.ui.next_quests", rows, "right"));
       }

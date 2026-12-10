@@ -240,25 +240,20 @@ describe("detail nav arrows runtime", () => {
     expect(pendingSlots[4].text).not.toContain("|no_");
   });
 
-  it("opens the list beside the arrow even for 1 target, keeps the detail under it, switches pages, and blocks locked chapters", () => {
+  it("jumps directly on 1 target, opens the list over the detail on >=2 targets, switches pages, and blocks locked chapters", () => {
     const h = setupRuntime();
-    // 1. Single target: q_root -> right arrow (slot 37) opens |modal:next:c1:q_root| over the detail; its only row jumps to q_mid.
+    // 1. Single target: q_root -> right arrow (slot 37) jumps directly to q_mid.
     h.chest.showQuest(h.view, "q_root");
     h.container.setItem(60 + 37);
     h.chest.pollDetail(h.view);
-    expect(h.view.modal?.tag).toBe("|modal:next:c1:q_root|");
-    expect(h.view.detail.quest.id).toBe("q_root");
-    expect(h.view.modal.underlay).toContain("d_root");
-    const midRow = h.view.modal.entries.find((e: any) => e.action.id === "q_mid");
-    h.container.setItem(h.modalStart + midRow.offset);
-    h.chest.pollModal(h.view);
     expect(h.view.modal).toBeUndefined();
     expect(h.view.detail.quest.id).toBe("q_mid");
 
-    // 2. Multi target: q_mid -> left arrow (slot 3) opens |modal:deps:c1:q_mid| with q_hidden hidden; the detail stays.
+    // 2. Multi target: q_mid -> left arrow (slot 3) opens |modal:deps:c1:q_mid| with q_hidden hidden; the detail stays under it.
     h.container.setItem(60 + 3);
     h.chest.pollDetail(h.view);
     expect(h.view.detail.quest.id).toBe("q_mid");
+    expect(h.view.modal.underlay).toContain("d_mid");
     expect(h.view.modal?.tag).toBe("|modal:deps:c1:q_mid|");
     const hiddenRow = h.view.modal.entries.find((e: any) => e.action.id === "q_hidden");
     expect(hiddenRow.text).toBe("|hidden|");

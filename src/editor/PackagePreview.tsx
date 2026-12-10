@@ -661,8 +661,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         } else if (offset === DETAIL_PREV_SLOT || offset === DETAIL_NEXT_SLOT) {
           const { prev, next } = detailNav(detailEntry.quest);
           const targets = offset === DETAIL_PREV_SLOT ? prev : next;
-          // The list opens over the detail, which stays as it is (docs/spec/ftb-parity.md §3).
-          if (targets.length) {
+          // One target jumps; several open the list over the detail, which stays as it is (docs/spec/ftb-parity.md §3).
+          if (targets.length === 1) navigatePreviewQuest(targets[0]);
+          else if (targets.length >= 2) {
             setModal(modalTag(offset === DETAIL_PREV_SLOT
               ? depsListName(campaign.id, detailEntry.quest.id)
               : nextListName(campaign.id, detailEntry.quest.id)));
