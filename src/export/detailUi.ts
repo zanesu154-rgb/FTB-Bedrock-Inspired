@@ -773,6 +773,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
           ...box(x + 10, y - 4, 10, 10), type: "image", layer: 6,
           texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
+          collection_index: slot,
+          bindings: [details, hover, view("((#hover_text - '|done|') = #hover_text)")],
         } }] : []),
         ...(countable ? [{ [`condition_count_${i}`]: {
           ...box(x - 6, y + 13, 26, 8),

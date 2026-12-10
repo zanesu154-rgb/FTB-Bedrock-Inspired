@@ -32,6 +32,28 @@ function makeQuest(conditions: Quest["conditions"], rewards: Quest["rewards"] = 
 }
 
 describe("detail count badges and top-right status checkmarks", () => {
+  it("hides day and night badges when their own completion checkmark appears", () => {
+    const d = 12;
+    const conditions = [
+      { id: "day", type: "break_block", blockId: "minecraft:oak_log", count: 4, when: { time: "day" } },
+      { id: "night", type: "kill", entityId: "minecraft:zombie", count: 5, when: { time: "night" } },
+    ] as const;
+    const controls = bodyControls(makeQuest([...conditions]), d);
+    for (const [index, time] of ["day", "night"].entries()) {
+      const slot = d + 5 + index;
+      const clock = controls.get(`condition_time_${index}`);
+      const checkmark = controls.get(`condition_done_${index}`);
+      expect(clock).toMatchObject({ collection_index: slot, texture: `textures/tzgq/time_${time}` });
+      expect(clock.bindings).toEqual([
+        { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" },
+        { binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" },
+        { binding_type: "view", target_property_name: "#visible", source_property_name: "((#hover_text - '|done|') = #hover_text)" },
+      ]);
+      expect(checkmark).toMatchObject({ collection_index: slot, texture: "textures/tzgq/start_badge_complete",
+        bindings: expect.arrayContaining([{ binding_type: "view", target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|done|') = #hover_text))" }]) });
+    }
+  });
+
   it("renders #hover_text count badges for countable conditions without view expressions and omits them for non-countable conditions", () => {
     const d = 12;
     const countable = makeQuest([
