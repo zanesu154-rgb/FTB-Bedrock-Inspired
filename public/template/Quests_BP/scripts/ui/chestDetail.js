@@ -42,6 +42,10 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.sub ?? 0, lottery.phase, {
       canSpin: !pending && status === "available",
     }));
+    // Rolling cells: frame and icon texture paths for the entries around the pointer (slots 17–22).
+    if (lottery.phase !== "idle" && lottery.art?.length) {
+      for (let k = -2; k <= 3; k++) data(19 + k, lottery.art[((lottery.position + k) % lottery.art.length + lottery.art.length) % lottery.art.length]);
+    }
   } else if (inChoice) {
     data(4, `|choice:${choiceIndex}|`);
   } else if (cooldownMs > 0 && !pending) {
