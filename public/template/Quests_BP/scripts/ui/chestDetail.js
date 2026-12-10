@@ -1,3 +1,14 @@
+/**
+ * Progress numbers in the detail: 1000 and up as k (millions as m) with one decimal, cut rather
+ * than rounded, so 1950/2000 reads 1.9k/2k and never looks finished early.
+ */
+export function compactCount(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) < 1000) return String(value);
+  const [unit, size] = Math.abs(value) >= 1e6 ? ["m", 1e6] : ["k", 1e3];
+  const tenths = Math.trunc(value / (size / 10));
+  return `${tenths % 10 === 0 ? tenths / 10 : (tenths / 10).toFixed(1)}${unit}`;
+}
+
 export function formatCooldown(ms) {
   const total = Math.max(1, Math.ceil(ms / 1000));
   const hours = Math.floor(total / 3600);
@@ -47,9 +58,9 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     data(5 + i, saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : "|incomplete|");
     if (entry.type === "scoreboard") {
       const score = scoreOf(entry.objective);
-      data(31 + i, `${typeof score === "number" && Number.isFinite(score) ? score : "—"}/${entry.min}`);
+      data(31 + i, `${typeof score === "number" && Number.isFinite(score) ? compactCount(score) : "—"}/${compactCount(entry.min)}`);
     } else {
-      data(31 + i, `${count}/${target}`);
+      data(31 + i, `${compactCount(count)}/${compactCount(target)}`);
     }
     if (!pending && !inChoice && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
