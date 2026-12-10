@@ -330,11 +330,60 @@ const questV2 = quest.extend({
       ctx.addIssue({ code: "custom", path: ["depCount"], message: "仅计数依赖需要填写前置数量" });
     }
   });
+export const bountyWoods = ["oak", "birch", "bamboo", "spruce", "jungle", "warped", "cherry", "mangrove", "dark_oak", "crimson"] as const;
+const bountyObjective = z.string().regex(/^[A-Za-z0-9_.-]{1,16}$/);
+const nonNegativeInt = z.number().int().min(0).max(2147483647);
+const bountyMinutes = z.number().finite().positive().max(1440);
+const bountyCostSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("item"), itemId: resourceId, count: nonNegativeInt }).strict(),
+  z.object({ type: z.literal("xp"), amount: nonNegativeInt, unit: z.enum(["points", "levels"]) }).strict(),
+  z.object({ type: z.literal("scoreboard"), objective: bountyObjective, amount: nonNegativeInt }).strict(),
+]);
+const bountySchema = z.object({
+  id: configId, titleKey: langKey, descriptionKey: langKey, icon: z.string().min(1),
+  rarity: rarity.optional(), sign: z.enum(bountyWoods).optional(),
+  weight: positiveInt, conditions: z.array(conditionV2).min(1).max(6), rewards: z.array(rewardV2).min(1).max(6),
+  reputation: nonNegativeInt.default(1),
+  failReputation: nonNegativeInt.optional(), abandonReputation: nonNegativeInt.optional(),
+  timeLimitMinutes: bountyMinutes.optional(), noDeath: z.boolean().optional(), wanted: z.boolean().optional(),
+}).strict();
+const bountyPoolSchema = z.object({
+  id: configId, weight: positiveInt,
+  requires: z.object({ reputation: nonNegativeInt.optional(), questId: configId.optional() }).strict().optional(),
+  bounties: z.array(bountySchema).min(1).max(16),
+}).strict();
+export const bountyBoardSchema = z.object({
+  titleKey: langKey, icon: z.string().min(1),
+  unlock: z.union([z.object({ questId: configId }).strict(), z.object({ chapterId: configId }).strict()]).optional(),
+  slots: z.number().int().min(1).max(8).default(4),
+  maxActive: z.number().int().min(1).max(8).optional(),
+  refreshMinutes: bountyMinutes.default(5),
+  cooldownMinutes: z.number().finite().min(0).max(1440).default(5),
+  failedCooldownMinutes: z.number().finite().min(0).max(1440).default(3),
+  abandonCooldownMinutes: z.number().finite().min(0).max(1440).default(8),
+  reroll: z.object({ cost: bountyCostSchema }).strict().optional(),
+  reputation: z.object({
+    objective: bountyObjective.default("tzgq_rep"),
+    unlocks: z.array(z.object({
+      at: nonNegativeInt, slots: z.number().int().min(1).max(8).optional(),
+      rerollDiscount: z.number().int().min(0).max(100).optional(),
+    }).strict()),
+  }).strict().optional(),
+  pools: z.array(bountyPoolSchema).min(1),
+}).strict().transform(value => ({ ...value, maxActive: value.maxActive ?? Math.min(2, value.slots) }));
+
+export type BountyWood = typeof bountyWoods[number];
+export type Bounty = z.infer<typeof bountySchema>;
+export type BountyPool = z.infer<typeof bountyPoolSchema>;
+export type BountyBoard = z.infer<typeof bountyBoardSchema>;
+export type BountyCost = z.infer<typeof bountyCostSchema>;
+
 export const questConfigSchema = questConfigV1Schema.extend({
   schemaVersion: z.literal(2),
   campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2),
     chapterGroups: z.array(chapterGroup).optional() })).min(1),
   background: backgroundConfig.optional(),
+  bounty: bountyBoardSchema.optional(),
 });
 
 export function upgradeV1toV2(input: unknown) {

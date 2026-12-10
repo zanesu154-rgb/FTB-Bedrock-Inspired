@@ -27,6 +27,8 @@ import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
+import { BountyEditor } from "./editor/BountyEditor";
+import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
@@ -136,6 +138,9 @@ type Panel = "tree" | "details";
 type DetailsTab = "quest" | "issues" | "lang" | "skin";
 
 function Shell() {
+  const projectId = useEditor(state => state.projectId);
+  const [bountyOpen, setBountyOpen] = useState(false);
+  useEffect(() => setBountyOpen(false), [projectId]);
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
@@ -198,6 +203,7 @@ function Shell() {
   }, []);
   if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
+    setBountyOpen(issue.code.startsWith("bounty."));
     const field = issue.loc?.field;
     openDrawer();
     navigatingIssue.current = !!issue.loc;
@@ -238,9 +244,10 @@ function Shell() {
       <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
         <BottomPanel id="tree-panel" title={uiText("项目 / 章节")} open={panel === "tree"} onClose={() => setPanel(null)}>
-          <Tree issues={issues} onNavigate={(inspect) => { setTab("quest"); setPanel(inspect ? "details" : null); }} />
+          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setPanel(null); setTreeOpen(false); }}
+            onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(inspect ? "details" : null); }} />
         </BottomPanel>
-        <Center />
+        <Center bountyOpen={bountyOpen} onBounty={() => setBountyOpen(true)} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
           {drawerMode && <div className="drawer-tools">
             <button type="button" className="ghost" aria-pressed={drawerPinned} title={uiText(drawerPinned ? "取消固定" : "固定面板")}
@@ -510,7 +517,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center() {
+function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: () => void }) {
   const state = useEditor();
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
@@ -523,20 +530,21 @@ function Center() {
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("编辑")}</button>
           <button aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("玩家视角")}</button>
         </div>
-        <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
+        {!bountyOpen && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("适应")}</option><option value="100">100%</option><option value="200">200%</option>
-        </select>
+        </select>}
         <label className="preview-locale"><span>{uiText("预览语言")}</span><select className="locale-picker" aria-label={uiText("预览语言")} title={uiText("预览语言")} value={state.locale} onChange={(event) => state.setLocale(event.target.value as "en_US" | "zh_CN")}>
           <option value="en_US">English</option><option value="zh_CN">中文</option>
         </select></label>
       </div>
-      {state.display === "package" && <div className="canvas-secondary"><label>{uiText("模拟进度")} <select value={state.preview}
+      {!bountyOpen && state.display === "package" && <div className="canvas-secondary"><label>{uiText("模拟进度")} <select value={state.preview}
         onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
         {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
       </select></label></div>}
       {state.placementMessage && <p role="status" className="editor-status">{state.placementMessage}</p>}
       <div className="canvas-content">
-        {state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom}
+        {bountyOpen ? <BountyEditor key={state.projectId} preview={state.display === "package"} /> :
+          state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("参考底图")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -546,7 +554,7 @@ function Center() {
             {reference && <button onClick={() => setReference(null)}>{uiText("清除底图")}</button>}
           </>} />}
       </div>
-      {state.display === "graph" && <div className="canvas-actionbar quest-actions">
+      {!bountyOpen && state.display === "graph" && <div className="canvas-actionbar quest-actions">
         <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />
       </div>}
     </main>
@@ -605,7 +613,9 @@ function ListPreview() {
   );
 }
 
-function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: boolean) => void }) {
+function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
+  issues: Issue[]; onNavigate: (inspect: boolean) => void; bountyOpen: boolean; onBounty: () => void;
+}) {
   const state = useEditor();
   const release = useReleaseArt();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -650,7 +660,7 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
       return clientY < bounds.top + bounds.height / 2 ? "before" : "after";
     };
     return <button aria-label={caption} data-insertion={insertion?.key === key ? insertion.position : undefined}
-      className={`tree-entry ${active ? "active" : ""}`} title={caption}
+      className={`tree-entry ${active && !bountyOpen ? "active" : ""}`} title={caption}
       onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       draggable onDragStart={(event) => { dragged.current = { kind, parent, id }; event.dataTransfer.setData("text/plain", id); }}
@@ -796,6 +806,9 @@ function Tree({ issues, onNavigate }: { issues: Issue[]; onNavigate: (inspect: b
           </div>;
       }
     })}
+    <button type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}>
+      <span>{uiText("悬赏榜")}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
+    </button>
     <section className="current-tasks">
       <h3>{uiText("当前页任务")}</h3>
       {current.length ? current.map(quest => <button className="tree-btn" key={quest.id}
@@ -1219,7 +1232,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
-  const mainPacks = requiredMainPacks(usedImportedResources(state.config, state.importedResources, state.uploadedIconIds).values());
+  const mainPacks = requiredMainPacks(usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds).values());
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

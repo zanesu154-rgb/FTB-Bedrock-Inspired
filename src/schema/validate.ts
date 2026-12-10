@@ -16,8 +16,9 @@ import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { backgroundFileError, BG_MAX_TOTAL } from "../export/background";
-import { isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
+import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_METADATA_SLOTS, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
 export type Issue = {
   severity: "error" | "warning";
@@ -64,6 +65,10 @@ function dupes(ids: string[]): string[] {
 }
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
+  return validateProject(config, ctx);
+}
+
+function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {
   const issues: Issue[] = [];
   const push = (issue: Issue) => issues.push(issue);
 
@@ -436,7 +441,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
       }
       considerIcon(quest.icon, ctx.skin, { ...qloc, field: "icon" }, push);
       for (const key of [quest.titleKey, quest.descriptionKey]) {
-        if (!key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
+        if (!bountyDetails && !key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: `文案键 ${key} 不在系列前缀下`, loc: qloc });
         }
       }
@@ -509,7 +514,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
         const actionSlots = campaign.chapters.length + onPage.length + chrome;
-        const slotCount = 1 + actionSlots + edges.length + DETAIL_SLOTS + MODAL_SLOTS;
+        const slotCount = 1 + actionSlots + edges.length + DETAIL_SLOTS + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0);
         if (slotCount > CONTAINER_SLOTS) {
           push({ severity: "error", code: "budget.slots", message: `章节 ${chapter.id} 的页面 ${page.id}（含详情和弹窗）需要 ${slotCount} 个容器槽，超过 500 个槽位上限`, loc: ploc });
         }
@@ -548,6 +553,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
 
   const keys = referencedKeys(config);
   const descriptionKeys = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.descriptionKey)));
+  config.bounty?.pools.forEach(pool => pool.bounties.forEach(bounty => descriptionKeys.add(bounty.descriptionKey)));
   for (const key of keys) {
     if (!(key in ctx.lang.en_US) || ctx.lang.en_US[key] === "") {
       push({ severity: "error", code: "lang.missing", message: `en_US 缺少 ${key}` });
@@ -575,6 +581,52 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
           message: `图标序列 ${key} 共有 ${count} 帧，超过 ${MAX_SEQUENCE_FRAMES} 帧上限，导出时仅保留前 ${MAX_SEQUENCE_FRAMES} 帧`,
         });
       }
+    }
+  }
+  if (config.bounty) {
+    const board = config.bounty;
+    const entries = board.pools.flatMap(pool => pool.bounties);
+    const error = (code: string, message: string) => push({ severity: "error", code: `bounty.${code}`, message });
+    const warn = (code: string, message: string) => push({ severity: "warning", code: `bounty.${code}`, message });
+    const ids = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.id)));
+    const chapters = new Set(config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => chapter.id)));
+    const parsed = bountyBoardSchema.safeParse(board);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) error("schema", `${issue.path.join(".") || "bounty"} · ${issue.message}`);
+    }
+    if (board.maxActive > board.slots) error("active", "悬赏接取上限不能大于初始槽位数");
+    if (boardSlots(board) > BOUNTY_SLOT_LIMIT) error("slots", "解锁后的悬赏槽位不能超过 8");
+    if (entries.length > BOUNTY_DETAIL_LIMIT) error("limit", "悬赏总数不能超过 64");
+    if (!board.pools.length) error("pools", "至少需要一个悬赏池");
+    for (const id of dupes(board.pools.map(pool => pool.id))) error("pool_id", `悬赏池 ID 重复：${id}`);
+    for (const id of dupes(entries.map(entry => entry.id))) error("id", `悬赏 ID 重复：${id}`);
+    if (board.unlock && ("questId" in board.unlock ? !ids.has(board.unlock.questId) : !chapters.has(board.unlock.chapterId))) {
+      error("unlock", "悬赏榜的解锁目标不存在");
+    }
+    for (const pool of board.pools) {
+      if (pool.requires?.questId && !ids.has(pool.requires.questId)) error("pool_unlock", `悬赏池 ${pool.id} 的解锁任务不存在`);
+      if (pool.bounties.length < board.slots) warn("pool_size", `悬赏池 ${pool.id} 的悬赏少于初始槽位数`);
+    }
+    if (board.pools.length && !board.pools.some(pool => !pool.requires?.questId && !pool.requires?.reputation)) {
+      warn("pool_initial", "开局没有可用的悬赏池");
+    }
+    const cost = board.reroll?.cost;
+    if (cost && ("count" in cost ? cost.count : cost.amount) === 0) warn("reroll_cost", "悬赏洗牌花费为 0");
+    if (board.reputation?.unlocks.length && !entries.some(entry => entry.reputation > 0)) {
+      warn("reputation", "悬赏有声望解锁阈值，但没有悬赏提供声望");
+    }
+    considerIcon(board.icon, ctx.skin, { field: "bounty.icon" }, push);
+    // Validate shared condition, reward, language and icon rules with the normal quest path.
+    const questIssues = validateProject({
+      schemaVersion: 2, campaigns: [{
+        id: "bounty", titleKey: board.titleKey, progressMode: "solo",
+        chapters: [{ id: "bounty", titleKey: board.titleKey, icon: board.icon, order: 1,
+          pages: [{ id: "bounty", width: 512, height: 512 }] }],
+        quests: entries.map((entry, i) => ({ ...bountyQuest(entry), x: 32 + i % 8 * 57, y: 32 + Math.floor(i / 8) * 57 })),
+      }],
+    }, { ...ctx, bookTarget: { kind: "desktop" }, progressModeLocked: false }, true);
+    for (const issue of questIssues) {
+      if (issue.loc?.questId || issue.code.startsWith("lang.")) push({ ...issue, code: `bounty.${issue.code}` });
     }
   }
   return issues;

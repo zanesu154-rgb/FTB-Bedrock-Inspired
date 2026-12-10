@@ -12,10 +12,13 @@ import type { LangPack } from "../schema/lang";
 import { type SkinId } from "../skin/frames";
 import { BTB_TEXTURES } from "../skin/btb";
 import type { UiControl } from "./jsonUi";
+import { wrapTooltipText } from "./tooltipText";
 import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
+import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
+import type { Bounty } from "../schema/quest";
 
 export const DETAIL_SLOTS = 38;
 export const DETAIL_PREV_SLOT = 3;
@@ -116,7 +119,7 @@ export function tooltipBounds(
   _iconHeight = 20,
   extraLines = 0,
 ) {
-  const widths = text.map(line => [...line].reduce((length, char) =>
+  const widths = text.map(line => [...line.replace(/§./g, "")].reduce((length, char) =>
     length + (/[^\u0000-\u00ff]/u.test(char) ? 8 : char === " " ? 3 : 5), 0));
   const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
   const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth))) + extraLines;
@@ -135,6 +138,46 @@ export function tooltipBounds(
   return { flipLeft, anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY, width, height };
 }
 
+function wrappedTooltipKey(key: string, width: number, language: LangPack) {
+  const english = language.en_US[key];
+  const chinese = language.zh_CN[key];
+  const wrappedEnglish = english === undefined ? undefined : wrapTooltipText(english, width);
+  const wrappedChinese = chinese === undefined ? undefined : wrapTooltipText(chinese, width);
+  if (wrappedEnglish === english && wrappedChinese === chinese) return key;
+  const wrappedKey = `tzgq.hover.${width}.${key}`;
+  if (wrappedEnglish !== undefined) language.en_US[wrappedKey] = wrappedEnglish;
+  if (wrappedChinese !== undefined) language.zh_CN[wrappedKey] = wrappedChinese;
+  return wrappedKey;
+}
+
+/** Size the frame and wrapping from the same text column. The native stack measures height. */
+export function tooltipContents(rows: Record<string, UiControl>[], anchor = "top_left", contentWidth?: number, language?: LangPack): Record<string, UiControl>[] {
+  const left = anchor.endsWith("left");
+  const top = anchor.startsWith("top");
+  const boundedRows = contentWidth === undefined ? rows : rows.map(row => Object.fromEntries(
+    Object.entries(row).map(([name, control]): [string, UiControl] => {
+      const label: UiControl = { ...control, size: ["100%", "default"] };
+      delete label.max_size;
+      if (language && label.localize && label.text) label.text = wrappedTooltipKey(label.text, contentWidth, language);
+      return [name, label];
+    })));
+  return [
+    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP,
+      size: [contentWidth === undefined ? "100%sm + 8px" : contentWidth + 8, "100%sm + 8px"],
+      anchor_from: anchor, anchor_to: anchor, offset: [0, 0], layer: 0 } },
+    { body_text: {
+      ...box(left ? 4 : -4, top ? 4 : -4, contentWidth ?? "100%c", "100%c"),
+      anchor_from: anchor, anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
+      collection_name: collection, controls: boundedRows,
+    } },
+  ];
+}
+
+export function tooltipContentWidth(text: readonly string[], maxWidth = 165) {
+  if (!text.length) return maxWidth;
+  return Math.min(maxWidth, tooltipBounds(0, 0, text.flatMap(value => value.split(/\r?\n/))).width - 6);
+}
+
 function tooltipButton(
   actionSlot: number,
   x: number,
@@ -145,7 +188,7 @@ function tooltipButton(
   progressSlot?: number,
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
   /** Extra lines under the name, such as a choice reward's options. */
-  extra: { lines?: { text: string }[] } = {},
+  extra: { lines?: { text: string }[]; fitText?: boolean } = {},
 ): UiControl {
   const size = 20;
   const localized = (key: string) => [language?.en_US[key], language?.zh_CN[key]].filter((value): value is string => value !== undefined);
@@ -153,30 +196,30 @@ function tooltipButton(
   const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
   const lines = extra.lines ?? [];
   const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0) + lines.length;
-  const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
+  const { anchor, offsetX, offsetY } = tooltipBounds(
     x, y, [...text, ...hints, ...lines.flatMap(entry => localized(entry.text))], viewport, size, size, extraLines,
   );
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
-  const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
+  const line = (key: string): UiControl => ({
+    type: "label", text: key, localize: true,
+    max_size: [165, 180],
+    allow_clipping: false,
+  });
   const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
-    ...line, text: "#tzgq_progress", localize: false, collection_index: progressSlot,
+    ...line(title), text: "#tzgq_progress", localize: false, collection_index: progressSlot,
     bindings: [details, { ...hover, binding_name_override: "#tzgq_progress" }],
   };
-  const content = (hint?: string): Record<string, UiControl>[] => [
-    { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP, size: ["100%sm + 8px", "100%sm + 8px"],
-      anchor_to: anchor, offset: [0, 0], layer: 0 } },
-    { body_text: {
-      ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
-      collection_name: collection,
-      controls: [
-        { name: line },
-        ...lines.map((entry, i) => ({ [`line_${i}`]: { ...line, text: entry.text } })),
-        ...(progress ? [{ count: progress }] : []),
-        ...(hint ? [{ hint: { ...line, text: hint, color: [1, 0.75, 0.2] as [number, number, number] } }] : []),
-      ],
-    } },
-  ];
+  const content = (hint?: string) => {
+    const width = extra.fitText ? tooltipContentWidth([...text, ...lines.flatMap(entry => localized(entry.text)),
+      ...(hint ? localized(hint) : [])]) : undefined;
+    return tooltipContents([
+      { name: line(title) },
+      ...lines.map((entry, i) => ({ [`line_${i}`]: line(entry.text) })),
+      ...(progress ? [{ count: progress }] : []),
+      ...(hint ? [{ hint: { ...line(hint), color: [1, 0.75, 0.2] as [number, number, number] } }] : []),
+    ], anchor, width, language);
+  };
   const highlight = {
     ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
   } satisfies UiControl;
@@ -204,7 +247,9 @@ function tooltipButton(
 
 /** A choice reward's tooltip lists one "- option" line per option (§5); rarity colours live in the text. */
 function rewardTooltipExtra(reward: Reward, key: string) {
-  return reward.type === "choice" ? { lines: reward.options.map((_, k) => ({ text: `${key}.option.${k}.line` })) } : {};
+  if (reward.type === "choice") return { fitText: true,
+    lines: reward.options.map((_, k) => ({ text: `${key}.option.${k}.line` })) };
+  return { fitText: reward.type === "random" };
 }
 
 function hoverTooltip(
@@ -812,6 +857,43 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
     }]),
     ...(shared?.overlay ?? []),
   ], shared?.shield);
+}
+
+export function bountyDetailUi(bounty: Bounty, d: number, language: LangPack | undefined, textures: ReadonlyMap<string, string>,
+  skin: SkinId, viewport: TooltipViewport, strips?: IconStripRegistry, animations?: UsedFlipAnimations): UiControl {
+  const id = bountyDetailId(bounty.id);
+  const root = questDetailUi(bountyQuest(bounty), id, d, language, textures, skin, viewport, strips, animations);
+  const body = root.controls!.find(group => group.body)!.body;
+  const groups = body.controls!;
+  const confirmation = groups.find(group => group.confirmation)!.confirmation;
+  const dialog = confirmation.controls!.find(group => group.dialog)!.dialog;
+  dialog.controls!.push({ abandon: gate("|abandon|", d + 4, label("tzgq.ui.bounty_abandon_prompt", 12, 35, 186)) });
+  body.controls = groups.filter(group => !("inspect" in group) &&
+    !Object.keys(group).some(key => key.startsWith("nav_") || key.startsWith("state_")));
+  const heading = body.controls.find(group => group.heading)!.heading;
+  heading.size = [238, 14];
+  heading.offset = [64, 7];
+  const statusLabel = (text: string) => label(text, 16, 28, 318);
+  body.controls.push(
+    ...[["offered", "bounty_offered"], ["active", "active"], ["ready", "bounty_ready"], ["failed", "bounty_failed"]].map(([state, key]) =>
+      ({ [`bounty_status_${state}`]: gate(`|bty_status_${state}|`, d + 4, statusLabel(`tzgq.ui.${key}`)) })),
+    { bounty_sign: { ...box(16, 7, 22, 16), type: "image", layer: 3,
+      texture: `textures/tzgq/bounty/hanging_sign_${bountyWood(bounty)}_no_chains` } },
+    { bounty_accept: button("bounty_accept", d + 1, 16, 201, 86, "|bty_accept|") },
+    { bounty_abandon: button("bounty_abandon", d + 1, 16, 201, 86, "|bty_abandon|") },
+    { bounty_claim: button("bounty_claim", d + 1, 16, 201, 86, "|bty_claim|") },
+    { bounty_cancel_failed: button("bounty_cancel_failed", d + 1, 16, 201, 86, "|bty_cancel_failed|") },
+    { bounty_limit: gate("|bty_limit|", d + 4, label("tzgq.ui.bounty_limit", 16, 203, 122)) },
+    { bounty_time: gate("|bty_status_time|", d + 4, {
+      ...box(16, 28, 90, 12), type: "collection_panel", collection_name: collection, layer: 4,
+      controls: [
+        { icon: { ...box(0, 1, 10, 10), type: "image", texture: "textures/ui/timer", layer: 2 } },
+        { time: { ...label("#hover_text", 13, 2, 77, 10), localize: false, font_scale_factor: 0.8, shadow: true,
+          collection_index: d + 2, bindings: [{ ...hover, binding_condition: "always" }] } },
+      ],
+    }) },
+  );
+  return gate(`|detail:${id}|bounty_panel|`, 0, root);
 }
 
 const entityNames: Record<string, [string, string]> = {

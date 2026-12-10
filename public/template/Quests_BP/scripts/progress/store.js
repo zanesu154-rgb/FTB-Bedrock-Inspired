@@ -67,6 +67,7 @@ export function scopeFor(player, campaign) {
 }
 
 export function recordFor(scope, quest) {
+  if (scope.bountyRecord) return scope.bountyRecord(quest.id);
   return read(scope.owner, key(...scope.parts, quest.id), {
     version: 1, revision: 0, complete: false, conditions: {}, rewards: {}
   }, recordValid);
@@ -257,9 +258,12 @@ export function transact(scope, campaign, quest, operation, snapshot = createPro
   try {
     const record = JSON.parse(JSON.stringify(snapshot.record(quest.id) ?? recordFor(scope, quest)));
     const save = () => {
-      verifyMode(campaign, true);
       record.revision++;
-      write(scope.owner, name, record);
+      if (scope.saveBountyRecord) scope.saveBountyRecord(quest.id, record);
+      else {
+        verifyMode(campaign, true);
+        write(scope.owner, name, record);
+      }
       notifyProgressWrite(scope);
       snapshot.saved(quest.id, record);
     };

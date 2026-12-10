@@ -1,3 +1,4 @@
+import { BOUNTY_FAILED_TEXTURE, bountyMetadataStart } from "./bountyUi";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
@@ -8,10 +9,11 @@ import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
 import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
+import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS, BOUNTY_PAGE } from "../schema/bounty";
 
 const path = "Quests_RP/ui/chest_screen.json";
 const vanilla = new Set([
-  OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR,
+  OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, BOUNTY_FAILED_TEXTURE,
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
   ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA),
@@ -67,7 +69,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       shell?.collection_name !== "container_items") fail("任务书标题路由缺失或行为包标题不一致");
   const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
-  const detailStart = Math.max(1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
+  const detailStart = Math.max(controls.has("tzgq_bounty_board") ? BOUNTY_ACTION_SLOTS + 1 : 1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
   function visitDetail(name: string, parent: UiControl) {
     for (const [key, control] of children(parent)) {
@@ -177,6 +179,73 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       expectedDetails.add(detailName);
       visitDetail(detailName, detail);
     }
+  }
+  const bountyBoard = controls.get("tzgq_bounty_board");
+  const bountyDetails = [...controls].filter(([name]) => name.startsWith("tzgq_bounty_detail_"));
+  const bountyScript = files.get("Quests_BP/scripts/generated/bounty.js");
+  if (Boolean(bountyBoard) !== Boolean(bountyScript) || Boolean(bountyBoard) !== Boolean(bountyDetails.length)) {
+    fail("悬赏榜、详情和运行时配置必须同时存在");
+  }
+  if (bountyBoard) {
+    if (bountyBoard.collection_index !== 0 || bountyBoard.collection_name !== "container_items" ||
+        !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(BOUNTY_PAGE))) fail("悬赏榜缺少页签绑定");
+    const buttonSlots = new Set<number>();
+    const metadata = bountyMetadataStart(detailStart);
+    if (metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail("悬赏元数据槽超过容器范围");
+    function visitBoard(parent: UiControl) {
+      for (const [name, control] of children(parent)) {
+        const slot = control.collection_index;
+        const inRange = typeof slot === "number" && Number.isInteger(slot) &&
+          (slot >= 1 && slot <= BOUNTY_ACTION_SLOTS || (control.type === "label" || control.type === "collection_panel") && slot >= metadata && slot < metadata + BOUNTY_METADATA_SLOTS);
+        if ((slot !== undefined || control.type === "button") && !inRange) {
+          fail(`悬赏榜/${name} 的槽位 ${slot} 无效`);
+        }
+        if (control.bindings?.some(binding => binding.binding_type === "collection") && parent.type !== "collection_panel") {
+          fail(`悬赏榜/${name} 的贴图或文本绑定缺少 collection_panel 父级`);
+        }
+        if (control.type === "button" && typeof slot === "number") {
+          const interactive = Array.isArray(control.button_mappings) && control.button_mappings.length > 0;
+          if (interactive && buttonSlots.has(slot)) fail(`悬赏榜/${name} 重复使用按钮槽 ${slot}`);
+          if (interactive) buttonSlots.add(slot);
+        }
+        if (control.texture && !files.has(`Quests_RP/${control.texture}.png`) && !vanilla.has(control.texture)) {
+          fail(`悬赏榜/${name} 缺少贴图 ${control.texture}`);
+        }
+        visitBoard(control);
+      }
+    }
+    visitBoard(bountyBoard);
+    for (const [name, sign] of children(new Map(children(bountyBoard)).get("inner"))) {
+      if (!name.startsWith("bounty_slot_")) continue;
+      const slot = Number(name.slice("bounty_slot_".length));
+      const layers = new Map(children(sign));
+      for (const [key, expected] of [["sign", 20 + slot], ["offer_icon", 8 + slot]] as const) {
+        const control = layers.get(key);
+        if (control?.collection_index !== expected || !control.bindings?.some(binding => binding.target_property_name === "#texture")) {
+          fail(`${name}/${key} 缺少贴图槽绑定`);
+        }
+      }
+    }
+    try {
+      const source = new TextDecoder().decode(bountyScript);
+      const generated = JSON.parse(/^export default (.*);$/.exec(source.trim())?.[1] ?? "");
+      const expected = new Set<string>();
+      if (generated.detailStart !== detailStart || generated.metadataStart !== metadata) fail("悬赏详情槽与布局不一致");
+      for (const pool of generated.pools) for (const entry of pool.bounties) {
+        const name = `tzgq_bounty_detail_${entry.detailId}`;
+        if (expected.has(name) || !markers.some(marker => marker.name === name && marker.text === `|detail:${entry.detailId}|bounty_panel|`)) {
+          fail(`${name} 详情控件缺失、重复或页签有误`);
+        }
+        expected.add(name);
+        const texture = entry.iconTexture;
+        if (!vanilla.has(texture) && !externalTextures.has(texture) && !files.has(`Quests_RP/${texture}.png`)) {
+          fail(`${name} 缺少悬赏图标贴图 ${texture}`);
+        }
+        if (!files.has(`Quests_RP/textures/tzgq/bounty/hanging_sign_${entry.wood}_no_chains.png`)) fail(`${name} 缺少告示牌贴图`);
+      }
+      if (expected.size !== bountyDetails.length) fail("悬赏详情数量与运行时配置不一致");
+      for (const [name, detail] of bountyDetails) visitDetail(name, detail);
+    } catch { fail("无法解析悬赏榜运行时配置"); }
   }
   const hasDetails = [...controls.keys()].some(name => name.startsWith("tzgq_detail_"));
   for (const name of [DETAIL_SHARED_UNDERLAY, DETAIL_SHARED_OVERLAY]) {

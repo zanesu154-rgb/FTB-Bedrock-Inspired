@@ -2068,3 +2068,70 @@ dialog.modal-root[open] {
   from { translate: 0 0; }
   to { translate: var(--tzgq-slide) 0; }
 }
+
+.bounty-editor {
+  height: 100%;
+  overflow: auto;
+  padding: 1rem;
+  color: var(--text);
+}
+.bounty-editor > *, .bounty-editor details > *, .bounty-editor .bounty-fields + button {
+  margin-bottom: .75rem;
+}
+.bounty-editor details {
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.bounty-editor summary { cursor: pointer; }
+.bounty-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+  gap: .65rem;
+}
+.bounty-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: .55rem;
+}
+.bounty-cards button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .25rem;
+  padding: .4rem;
+}
+.bounty-sign {
+  display: inline-block;
+  position: relative;
+  width: 80px;
+  height: 80px;
+  image-rendering: pixelated;
+}
+.bounty-sign > * { position: absolute; }
+.bounty-backing { width: 80px; height: 80px; top: 0; left: 0; }
+.bounty-wood { width: 70px; height: 50px; top: 30px; left: 5px; }
+.bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
+.bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }
+.bounty-state { width: 12px; height: 12px; top: 40px; right: 13px; }
+.bounty-preview {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.bounty-preview .bounty-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 36rem;
+}
+
+.bounty-empty {
+  display: grid;
+  place-items: center;
+  min-height: 88px;
+}
+.bounty-empty img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}

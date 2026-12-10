@@ -1,17 +1,19 @@
 import { ItemStack, system, world } from "@minecraft/server";
-import { campaigns } from "../config/index.js";
+import { bountyDefinition, campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { lotteryArt } from "../generated/lottery.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
-import { collectCount, inspect, submit } from "../conditions/index.js";
+import { collectCount, countInventory, inspect, submit } from "../conditions/index.js";
 import { claim, claimChoice } from "../rewards/index.js";
-import { detailAction, detailPageTag, detailSlots, resetDetail } from "./chestDetail.js";
+import { detailAction, detailPageTag, detailSlots, formatCooldown, resetDetail } from "./chestDetail.js";
 import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
+import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
+import { discountedCost } from "../bounty/board.js";
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -231,6 +233,11 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
     ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
   ];
   for (const entry of entries) {
+    if (entry.action.kind === "modal_bounty") {
+      entry.disabled = !bountyAvailable(view.player);
+      if (entry.disabled) entry.text = "|unavailable|";
+      else if (view.bounty) entry.text = "|selected|";
+    }
     if (entry.action.kind === "modal_quest") {
       const quest = view.campaign.questsById.get(entry.action.id);
       if (quest) {
@@ -250,7 +257,7 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
     if (entry.action.kind !== "modal_campaign") continue;
     const campaign = campaigns.get(entry.action.id);
     entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
-      campaign.id === view.campaign?.id ? "|selected|" : undefined;
+      !view.bounty && campaign.id === view.campaign?.id ? "|selected|" : undefined;
   }
   view.modal = { tag, underlay, entries, returnTo, returnQuest };
   for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry.disabled ? { text: entry.text } : entry);
@@ -262,7 +269,7 @@ function closeModal(view) {
   if (!modal) return;
   for (const entry of modal.entries) syncSlot(container, modalStart + entry.offset);
   // Restore the underlying controls before enabling them again.
-  view.slots?.forEach((entry, index) => { if (index > 0 && entry.action) syncSlot(container, index, entry); });
+  (view.bounty?.slots ?? view.slots)?.forEach((entry, index) => { if (index > 0 && entry?.action) syncSlot(container, index, entry); });
   view.detail?.slots.forEach((entry, index) => syncSlot(container, view.detail.start + index, entry));
   syncSlot(container, 0, modal.underlay ? { text: modal.underlay } : undefined);
   view.modal = undefined;
@@ -284,8 +291,16 @@ function pollModal(view) {
 }
 
 function activateModal(view, action) {
+  if (action.kind === "modal_bounty") {
+    if (!bountyAvailable(view.player)) return;
+    closeModal(view);
+    view.bounty = {};
+    clearBountySlots(view.container);
+    renderBountyBoard(view, readBountyBoard(view.player));
+    return;
+  }
   if (action.kind === "modal_close") {
-    if (!view.chapter && !view.modal.returnTo) {
+    if (!view.bounty && !view.chapter && !view.modal.returnTo) {
       closeModal(view);
       return forget(view.player.id);
     }
@@ -324,6 +339,10 @@ function activateModal(view, action) {
     if (!chosen || chosen.campaign.id !== campaign.id) return;
     if (!chosen.chapter) return openModal(view, "|modal:no_chapter|", view.modal.tag);
     closeModal(view);
+    if (view.bounty) {
+      clearBountySlots(view.container);
+      view.bounty = undefined;
+    }
     Object.assign(view, chosen);
     populate(view);
   }
@@ -434,12 +453,18 @@ function lotteryTick(view) {
   return true;
 }
 
+function openLottery(detail, campaignId, questId, action, pick) {
+  detail.lottery = {
+    rewardIndex: action.rewardIndex, position: Number.isInteger(pick) ? pick : 0, sub: 0, phase: "idle",
+    art: lotteryArt[`${campaignId}/${questId}/${action.entry.id}`] ?? [],
+  };
+}
+
 function lotteryAction(view, action, snapshot) {
   const { detail, player, campaign, scope } = view;
   if (action.kind === "lottery_open") {
     const pick = lotteryPick(view, detail.quest, action.entry, snapshot);
-    detail.lottery = { rewardIndex: action.rewardIndex, position: pick ?? 0, sub: 0, phase: "idle",
-      art: lotteryArt[`${campaign.id}/${detail.quest.id}/${action.entry.id}`] ?? [] };
+    openLottery(detail, campaign.id, detail.quest.bountyId ?? detail.quest.id, action, pick);
   } else if (action.kind === "lottery_back" || action.kind === "lottery_ok") {
     detail.lottery = undefined;
   } else if (action.kind === "lottery_skip") {
@@ -447,7 +472,7 @@ function lotteryAction(view, action, snapshot) {
   } else if (action.kind === "lottery_spin" && detail.lottery?.phase === "idle") {
     const result = claim(player, campaign, scope, detail.quest, action.entry, snapshot);
     if (result && result !== "success") player.sendMessage(ui(result));
-    const pick = lotteryPick(view, detail.quest, action.entry);
+    const pick = lotteryPick(view, detail.quest, action.entry, snapshot);
     if (pick === undefined) return;
     Object.assign(detail.lottery, {
       phase: "spin", pick, position: 0, sub: 0, cells: 0, started: system.currentTick,
@@ -540,6 +565,217 @@ function pollDetail(view) {
   const changed = progressChanged || state !== detail.state || progressRevision(scope) !== view.eligibility?.revision;
   if (changed) refreshGraph(view, snapshot);
   updateDetail(view, snapshot, changed ? undefined : state);
+}
+
+const BOUNTY_PAGE = "|bounty_board|";
+const BOUNTY_CAPACITY = 8;
+
+function clearBountySlots(container) {
+  for (let slot = 1; slot < modalStart; slot++) syncSlot(container, slot);
+  for (let index = 0; index < BOUNTY_CAPACITY * 2; index++) syncSlot(container, bountyDefinition.metadataStart + index);
+}
+
+function writeBountySlots(container, slots) {
+  for (let index = 1; index < slots.length; index++) syncSlot(container, index, slots[index]);
+  syncSlot(container, 0, slots[0]);
+}
+
+function renderBountyBoard(view, board) {
+  const slots = Array(31).fill(undefined);
+  slots[0] = { text: BOUNTY_PAGE };
+  for (let index = 0; index < BOUNTY_CAPACITY; index++) {
+    const slot = board.state.slots[index];
+    const bounty = bountyOffer(slot);
+    const locked = index >= board.benefits.slots;
+    const tick = bounty ? slot.state === "active" ? slot.deadline : undefined : locked ? undefined : slot?.readyAt ?? board.state.nextRefresh;
+    syncSlot(view.container, bountyDefinition.metadataStart + index,
+      tick === undefined ? undefined : { text: formatCooldown(Math.max(0, tick - board.tick) * 50) });
+    syncSlot(view.container, bountyDefinition.metadataStart + BOUNTY_CAPACITY + index,
+      bounty ? { text: `|offer:${bounty.id}|` } : undefined);
+    if (!bounty) {
+      slots[1 + index] = { text: locked ? "|barrier||rep_locked|" : "|barrier||slot_empty|" };
+      slots[9 + index] = { text: "textures/tzgq/start_concealed_hidden" };
+      slots[21 + index] = { text: "textures/tzgq/bounty/empty_no_chains" };
+      continue;
+    }
+    const text = `|bty:${slot.state}||wood:${bounty.wood}||urg:${slot.state === "failed" ? "none" : bounty.urgency}|`;
+    slots[index + 1] = { text, action: { kind: "detail", index, instance: slot.instance } };
+    slots[21 + index] = { text: `textures/tzgq/bounty/hanging_sign_${bounty.wood}_no_chains` };
+    slots[9 + index] = { text: bounty.iconTexture };
+  }
+  slots[17] = { text: String(board.reputation) };
+  slots[18] = { text: formatCooldown(Math.max(0, board.state.nextRefresh - board.tick) * 50) };
+  if (bountyDefinition.reroll) {
+    const canReroll = board.state.slots.some((slot, index) => slot.state === "offered" && index < board.benefits.slots);
+    slots[19] = canReroll ? { text: "|enabled|", action: { kind: "reroll" } } : { text: "|disabled|" };
+    slots[30] = { text: `|price:${discountedCost(bountyDefinition.reroll.cost, board.benefits.discount)}|` };
+  }
+  slots[20] = { action: { kind: "campaigns" } };
+  slots[29] = { action: { kind: "close" } };
+  view.bounty.slots = slots;
+  writeBountySlots(view.container, slots);
+}
+
+function pressedSlot(container, slots, start) {
+  return slots.findIndex((entry, index) => {
+    if (!entry?.action) return false;
+    const item = container.getItem(index + start);
+    return item?.typeId !== BUTTON || item.amount !== 2;
+  });
+}
+
+function bountyScores(player, id) {
+  try { return world.scoreboard?.getObjective(id)?.getScore(player); }
+  catch { return undefined; }
+}
+
+function drawBountyDetail(view, board, slot, offer) {
+  const detail = view.bounty.detail;
+  const { player, container } = view;
+  const record = slot.record ?? { revision: 0, conditions: {}, rewards: {} };
+  const activeCount = board.state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
+  const ctx = activeBountyCampaign(player, true);
+  const quest = ctx?.campaign.questsById.get(`bounty:${slot.instance}`) ?? offer.quest;
+  const counts = quest.conditions.some(entry => entry.type === "collect") ? countInventory(player) : new Map();
+  detail.quest = quest;
+  const state = slot.state === "failed" || slot.state === "offered" ? "locked" : slot.state === "ready" ? "claimable" : "active";
+  if (slot.state === "failed") detail.pending = undefined;
+  detail.slots = detailSlots(quest, record, state, detail.pending, (_, entry) => collectCount(counts, entry), 0,
+    id => bountyScores(player, id), detail.choice, undefined, detail.lottery, {
+      state: slot.state, canAccept: activeCount < bountyDefinition.maxActive && detail.index < board.benefits.slots,
+      remainingMs: slot.state === "active" && slot.deadline ? Math.max(0, slot.deadline - board.tick) * 50 : 0,
+    });
+  detail.slots.forEach((entry, index) => syncSlot(container, detail.start + index, entry));
+  syncSlot(container, 0, { text: `${BOUNTY_PAGE}|detail:${offer.detailId}|bounty_panel||overlay|` });
+}
+
+function closeBountyDetail(view) {
+  const { detail } = view.bounty;
+  detail.slots.forEach((_, index) => syncSlot(view.container, detail.start + index));
+  view.bounty.detail = undefined;
+}
+
+function handleBountyDetail(view, action, slot) {
+  const { player } = view;
+  const detail = view.bounty.detail;
+  const { index, instance } = detail;
+  if (action.kind === "back") {
+    closeBountyDetail(view);
+    return;
+  }
+  // An offer can open a read-only preview without an accepted progress record.
+  if (slot.state === "offered" || slot.state === "failed") {
+    if (action.kind === "lottery_open") {
+      openLottery(detail, BOUNTY_CAMPAIGN, slot.bountyId, action, slot.record?.rewards[action.entry.id]?.pick);
+      return;
+    }
+    if (action.kind === "lottery_back") {
+      detail.lottery = undefined;
+      return;
+    }
+  }
+  if (slot.state === "failed") {
+    if (action.kind === "bounty_cancel_failed" && abandonBounty(player, index, instance)) closeBountyDetail(view);
+    return;
+  }
+  if (action.kind === "bounty_accept") {
+    if (!acceptBounty(player, index, instance)) return player.sendMessage(ui("bounty_limit"));
+    const ctx = activeBountyCampaign(player);
+    if (ctx) inspect(player, ctx.campaign, ctx.scope, false, ctx.campaign.questsById.get(`bounty:${instance}`));
+    return;
+  }
+  const record = slot.record;
+  if (!record) return;
+  if (action.kind === "bounty_abandon") {
+    detail.pending = { kind: "abandon", revision: record.revision };
+    return;
+  }
+  const ctx = activeBountyCampaign(player, true);
+  if (!ctx) return;
+  const { campaign, scope } = ctx;
+  const quest = campaign.questsById.get(`bounty:${instance}`);
+  if (!quest) return;
+  const local = { ...view, ...ctx, detail };
+  const snapshot = createProgressSnapshot(scope, campaign);
+  if (action.kind.startsWith("lottery_")) {
+    lotteryAction(local, action, snapshot);
+  } else if (action.kind === "bounty_claim" && slot.state === "ready") {
+    for (const [rewardIndex, reward] of quest.rewards.entries()) {
+      if (snapshot.record(quest.id).rewards[reward.id]) continue;
+      if (reward.type === "choice") {
+        detail.choice = rewardIndex;
+        break;
+      }
+      if (reward.type === "random" && reward.animation !== false) {
+        lotteryAction(local, { kind: "lottery_open", entry: reward, rewardIndex }, snapshot);
+        break;
+      }
+      claim(player, campaign, scope, quest, reward, snapshot);
+    }
+  } else {
+    const { pending, choice, execute } = detailAction(action, detail.pending, record.revision);
+    detail.pending = pending;
+    detail.choice = choice;
+    if (execute?.kind === "abandon") {
+      if (abandonBounty(player, index, instance)) closeBountyDetail(view);
+      return;
+    }
+    if (execute) {
+      const result = execute.kind === "choice_pick" ? claimChoice(player, campaign, scope, quest, execute.entry, execute.optionIndex, snapshot) :
+        execute.kind === "claim" ? claim(player, campaign, scope, quest, execute.entry, snapshot) :
+        submit(player, campaign, scope, quest, execute.entry, snapshot);
+      if (result && result !== "success") player.sendMessage(ui(result));
+    }
+  }
+  if (!detail.lottery && finishBounty(player, index, instance)) closeBountyDetail(view);
+}
+
+function pollBounty(view) {
+  const { player, container, bounty } = view;
+  const board = readBountyBoard(player);
+  if (bounty.detail) {
+    const detail = bounty.detail;
+    const slot = board.state.slots[detail.index];
+    const offer = bountyOffer(slot);
+    if (!offer || slot.instance !== detail.instance) {
+      closeBountyDetail(view);
+    } else {
+      const pressed = pressedSlot(container, detail.slots, detail.start);
+      if (pressed >= 0) {
+        clearButtons(player);
+        handleBountyDetail(view, detail.slots[pressed].action, slot);
+      } else if (detail.lottery?.phase === "spin") lotteryTick({ ...view, detail });
+      if (bounty.detail) {
+        const latest = readBountyBoard(player);
+        const current = latest.state.slots[detail.index];
+        if (current?.instance === detail.instance) {
+          drawBountyDetail(view, latest, current, offer);
+          return;
+        }
+        closeBountyDetail(view);
+      }
+      return renderBountyBoard(view, readBountyBoard(player));
+    }
+  }
+  const clicked = pressedSlot(container, bounty.slots, 0);
+  if (clicked > 0) {
+    clearButtons(player);
+    const action = bounty.slots[clicked].action;
+    if (action.kind === "campaigns") return openModal(view, "|modal:campaign|");
+    if (action.kind === "close") return forget(player.id);
+    if (action.kind === "reroll" && !rerollBounties(player)) player.sendMessage(ui("bounty_reroll_failed"));
+    if (action.kind === "detail") {
+      const slot = board.state.slots[action.index];
+      const offer = bountyOffer(slot);
+      if (offer && slot.instance === action.instance) {
+        bounty.detail = { index: action.index, instance: action.instance, start: bountyDefinition.detailStart, slots: [] };
+        syncSlot(container, clicked, bounty.slots[clicked]);
+        drawBountyDetail(view, board, slot, offer);
+        return;
+      }
+    }
+  }
+  renderBountyBoard(view, clicked > 0 ? readBountyBoard(player) : board);
 }
 
 function canUseChapter(view, chapter = view.chapter, snapshot = snapshotFor(view)) {
@@ -754,6 +990,11 @@ export function trackQuestBooks() {
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
+          if (view.open && view.bounty) {
+            if (view.modal) pollModal(view);
+            else pollBounty(view);
+            continue;
+          }
           const check = view.open && view.chapter && !view.detail && eligibilityDue(view);
           const snapshot = check ? snapshotFor(view) : undefined;
           if (check && !checkEligibility(view, snapshot)) {

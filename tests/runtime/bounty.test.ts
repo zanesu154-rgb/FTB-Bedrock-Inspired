@@ -1,0 +1,257 @@
+import { expect, it, vi } from "vitest";
+import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
+import type { Bounty, BountyBoard } from "../../src/schema/quest";
+
+function offer(id: string, patch: Partial<Bounty> = {}) {
+  const conditions = [{ id: "kill", type: "kill", entityId: "minecraft:zombie", count: 1 }] as Bounty["conditions"];
+  const rewards = [{ id: "xp", type: "xp", amount: 1, unit: "levels" }] as Bounty["rewards"];
+  const quest = { id, chapterId: "bounty", pageId: "bounty", deps: [], conditions, rewards };
+  return { ...quest, quest, titleKey: id, descriptionKey: id, icon: "book", detailId: `bty_${id}`, toastId: `b000${["first", "second", "third"].indexOf(id) + 1}`, weight: 1, reputation: 3, ...patch };
+}
+
+const first = offer("first", { timeLimitMinutes: 1, noDeath: true, failReputation: 2 });
+const second = offer("second", { abandonReputation: 1 });
+const third = offer("third");
+const board = {
+  titleKey: "bounty", icon: "book", slots: 3, maxActive: 2, refreshMinutes: 20, cooldownMinutes: 1,
+  failedCooldownMinutes: 1, abandonCooldownMinutes: 1,
+  reputation: { objective: "tzgq_rep", unlocks: [{ at: 10, rerollDiscount: 25 }] },
+  reroll: { cost: { type: "item", itemId: "minecraft:emerald", count: 3 } },
+  pools: [{ id: "base", weight: 1, bounties: [first, second, third] }],
+} satisfies BountyBoard;
+
+type Slot = { state: string; bountyId?: string; instance: number; readyAt?: number; record?: {
+  revision: number; complete: boolean; conditions: Record<string, unknown>; rewards: Record<string, { state: string }>;
+} };
+type BoardState = { nextRefresh: number; serial: number; slots: Slot[] };
+type Ctx = { campaign: { quests: typeof first["quest"][]; kills: Map<string, unknown[]> }; scope: unknown };
+const pure = loadRuntime<{
+  newBoard: (now: number) => BoardState;
+  drawOffer: (pools: BountyBoard["pools"], used: Set<string>, qualifies: (pool: BountyBoard["pools"][number]) => boolean, rng: () => number) => Bounty | undefined;
+  refreshBoard: (state: BoardState, board: BountyBoard, now: number, perks: { slots: number }, offers: Map<string, Bounty>,
+    qualifies: () => boolean, fail: () => void, rng: () => number) => void;
+  fillOffers: (state: BoardState, board: BountyBoard, slots: number[], qualifies: () => boolean, rng: () => number) => void;
+  discountedCost: (cost: NonNullable<BountyBoard["reroll"]>["cost"], discount: number) => number;
+}>("bounty/board.js", ["BOUNTY_PROPERTY", "newBoard", "boardBenefits", "cooldown", "acceptOffer", "discountedCost", "fillOffers", "drawOffer", "refreshBoard", "rescheduleRefresh"], {});
+
+it("weights both levels, filters eligibility, and leaves unfillable slots empty after one overdue refresh", () => {
+  const pools = [{ id: "blocked", weight: 100, bounties: [third] },
+    { id: "ordinary", weight: 1, bounties: [first] },
+    { id: "favored", weight: 3, bounties: [second, { ...third, weight: 2 }] }];
+  const eligible = (pool: { id: string }) => pool.id !== "blocked";
+  expect(pure.drawOffer(pools, new Set(), eligible, () => 0.2)?.id).toBe(first.id);
+  expect(pure.drawOffer(pools, new Set(), eligible, () => 0.3)?.id).toBe(second.id);
+  expect(pure.drawOffer(pools, new Set(), eligible, () => 0.9)?.id).toBe(third.id);
+  expect(pure.drawOffer(pools, new Set([first.id, second.id, third.id]), eligible, () => 0)).toBeUndefined();
+
+  const state = pure.newBoard(0);
+  const rng = vi.fn(() => 0);
+  const onePool = { ...board, pools: [{ id: "one", weight: 1, bounties: [first] }] };
+  pure.refreshBoard(state, onePool, 100000, { slots: 3 }, new Map([[first.id, first]]), () => true, vi.fn(), rng);
+  expect(state.slots.map(slot => slot.state)).toEqual(["offered", "empty", "empty"]);
+  expect(state.nextRefresh).toBe(120000);
+  expect(state.serial).toBe(1);
+  pure.refreshBoard(state, onePool, 100001, { slots: 3 }, new Map([[first.id, first]]), () => true, vi.fn(), rng);
+  expect(rng).toHaveBeenCalledTimes(2);
+  expect(pure.discountedCost(board.reroll.cost, 25)).toBe(3);
+});
+
+function game(definition: BountyBoard = board) {
+  let tick = 0;
+  const properties = () => {
+    const data = new Map<string, string>();
+    return { getDynamicProperty: (id: string) => data.get(id), setDynamicProperty: (id: string, value: string) => data.set(id, value) };
+  };
+  const player = { ...properties(), typeId: "minecraft:player", id: "player", isValid: true, sendMessage: vi.fn() };
+  const bag = mockContainer(10);
+  const scores = new Map<string, number>();
+  const score = { getScore: (target: typeof player) => scores.get(target.id), setScore: (target: typeof player, value: number) => scores.set(target.id, value) };
+  const world = { ...properties(), getAbsoluteTime: () => tick,
+    scoreboard: { getObjective: () => score, addObjective: () => score } };
+  const config = loadRuntime<Record<string, unknown>>("config/index.js", ["campaigns", "indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+  const progress = loadRuntime<Record<string, unknown>>("progress/store.js", [
+    "createProgressSnapshot", "scopeFor", "transact", "recordFor", "conditionState", "markCondition", "rollRepeatable", "unlocked",
+  ], { world });
+  const conditions = loadRuntime<{ completeCondition: (...args: unknown[]) => void }>("conditions/index.js", ["completeCondition"],
+    { world, ...progress, autoClaim: vi.fn() });
+  const notice = vi.fn(() => true);
+  const runtime = loadRuntime<{
+    readBountyBoard: (player: unknown) => { state: BoardState };
+    acceptBounty: (player: unknown, index: number, instance: number) => boolean;
+    abandonBounty: (player: unknown, index: number, instance: number) => boolean;
+    finishBounty: (player: unknown, index: number, instance: number) => boolean;
+    rerollBounties: (player: unknown) => boolean;
+    bountyDeath: (player: unknown) => void;
+    bountyTimerSettings: (player: unknown, key?: string, minutes?: number) => { refresh: number; failed: number; abandon: number } | undefined;
+    activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
+  }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
+    { ...pure, world, bountyDefinition: definition, ...config, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
+  return { runtime, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
+}
+
+it("persists personal timer overrides and applies each timer to its own transition", () => {
+  const { runtime, player, properties, time } = game({
+    ...board, refreshMinutes: 5, failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
+    slots: 4,
+  });
+  const other = { ...player, ...properties(), id: "other" };
+  expect(runtime.bountyTimerSettings(player)).toEqual({ refresh: 5, failed: 3, abandon: 8 });
+  expect(runtime.readBountyBoard(player).state.nextRefresh).toBe(6000);
+  expect(runtime.bountyTimerSettings(player, "refresh", 0)).toBeUndefined();
+  const initial = runtime.readBountyBoard(player).state.slots;
+  const failed = initial.findIndex(slot => slot.bountyId === "first");
+  const abandoned = initial.findIndex(slot => slot.bountyId === "second");
+  expect(runtime.acceptBounty(player, failed, initial[failed].instance)).toBe(true);
+  expect(runtime.acceptBounty(player, abandoned, initial[abandoned].instance)).toBe(true);
+  runtime.bountyDeath(player);
+  time(100);
+  expect(runtime.abandonBounty(player, failed, initial[failed].instance)).toBe(true);
+  expect(runtime.bountyTimerSettings(player, "refresh", 10)?.refresh).toBe(10);
+  expect(runtime.bountyTimerSettings(player, "failed", 0)?.failed).toBe(0);
+  expect(runtime.bountyTimerSettings(player, "abandon", 2.5)?.abandon).toBe(2.5);
+  expect(runtime.abandonBounty(player, abandoned, initial[abandoned].instance)).toBe(true);
+  expect(runtime.readBountyBoard(player).state).toMatchObject({ nextRefresh: 12100 });
+  const slots = runtime.readBountyBoard(player).state.slots;
+  expect(slots[failed].readyAt).toBe(3700);
+  expect(slots[abandoned].readyAt).toBe(3100);
+  expect(slots[3].readyAt).toBe(12100);
+  expect(runtime.bountyTimerSettings(player)).toEqual({ refresh: 10, failed: 0, abandon: 2.5 });
+  expect(runtime.bountyTimerSettings(other)).toEqual({ refresh: 5, failed: 3, abandon: 8 });
+});
+
+it("keeps each player's active record isolated, preserves it through reroll, and adds claim reputation once", () => {
+  const { runtime, player, bag, score, notice, progress, conditions } = game();
+  const other = { ...player, id: "other", getDynamicProperty: () => undefined };
+  const slots = runtime.readBountyBoard(player).state.slots;
+  expect(new Set(slots.map(slot => slot.bountyId)).size).toBe(3);
+  expect(runtime.acceptBounty(player, 0, slots[0].instance)).toBe(true);
+  expect(runtime.acceptBounty(player, 1, slots[1].instance)).toBe(true);
+  expect(runtime.acceptBounty(player, 2, slots[2].instance)).toBe(false);
+  expect(runtime.activeBountyCampaign(other)).toBeUndefined();
+
+  score.setScore(player, 10);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 2));
+  expect(runtime.rerollBounties(player)).toBe(false);
+  expect(bag.getItem(0)?.amount).toBe(2);
+  bag.setItem(1, new ItemStack("minecraft:emerald", 2));
+  expect(runtime.rerollBounties(player)).toBe(true);
+  expect(bag.getItem(0)).toBeUndefined();
+  expect(bag.getItem(1)?.amount).toBe(1);
+  expect(runtime.readBountyBoard(player).state.slots.slice(0, 2).map(slot => slot.instance))
+    .toEqual(slots.slice(0, 2).map(slot => slot.instance));
+
+  const ctx = runtime.activeBountyCampaign(player)!;
+  expect(ctx.campaign.kills.has("minecraft:zombie")).toBe(true);
+  const quest = ctx.campaign.quests[0];
+  conditions.completeCondition(player, ctx.campaign, ctx.scope, quest, quest.conditions[0]);
+  expect(runtime.readBountyBoard(player).state.slots[0].state).toBe("ready");
+  expect(notice).toHaveBeenCalledExactlyOnceWith(player, expect.objectContaining({ headingKey: "tzgq.ui.bounty_complete", toastId: expect.stringMatching(/^b000[1-3]$/) }));
+  expect(runtime.finishBounty(player, 0, slots[0].instance)).toBe(false);
+  const transact = progress.transact as (scope: unknown, campaign: unknown, quest: unknown,
+    callback: (record: NonNullable<Slot["record"]>, save: () => void) => void) => void;
+  transact(ctx.scope, ctx.campaign, quest, (record, save) => {
+    record.rewards.xp = { state: "pending" };
+    save();
+  });
+  expect(runtime.finishBounty(player, 0, slots[0].instance)).toBe(true);
+  expect(runtime.finishBounty(player, 0, slots[0].instance)).toBe(false);
+  expect(score.getScore(player)).toBe(13);
+  expect(notice).toHaveBeenCalledTimes(1);
+  expect(runtime.readBountyBoard(player).state.slots[0]).toMatchObject({ state: "empty", readyAt: 1200 });
+});
+
+it("expires and fails active offers once, applies abandonment, then draws a fresh instance after cooldown", () => {
+  const { runtime, player, notice, score, time } = game();
+  const initial = runtime.readBountyBoard(player).state.slots;
+  const index = initial.findIndex(slot => slot.bountyId === first.id);
+  const abandonIndex = initial.findIndex(slot => slot.bountyId === second.id);
+  expect(runtime.acceptBounty(player, index, initial[index].instance)).toBe(true);
+  expect(runtime.acceptBounty(player, abandonIndex, initial[abandonIndex].instance)).toBe(true);
+  expect(runtime.abandonBounty(player, abandonIndex, initial[abandonIndex].instance)).toBe(true);
+  runtime.bountyDeath(player);
+  runtime.bountyDeath(player);
+  expect(notice).toHaveBeenCalledExactlyOnceWith(player, expect.objectContaining({ headingKey: "tzgq.ui.bounty_failed", toastId: "f0001" }));
+  expect(score.getScore(player)).toBe(-3);
+  expect(runtime.readBountyBoard(player).state.slots[index]).toMatchObject({ state: "failed", instance: initial[index].instance });
+  time(25000);
+  expect(runtime.readBountyBoard(player).state.slots[index]).toMatchObject({ state: "failed", instance: initial[index].instance });
+  expect(runtime.abandonBounty(player, index, initial[index].instance)).toBe(true);
+  expect(runtime.readBountyBoard(player).state.slots[index]).toEqual({ state: "empty", readyAt: 26200 });
+  expect(score.getScore(player)).toBe(-3);
+  time(26200);
+  const replacement = runtime.readBountyBoard(player).state.slots;
+  const nextIndex = replacement.findIndex(slot => slot.bountyId === first.id);
+  expect(replacement[nextIndex].instance).toBeGreaterThan(initial[index].instance);
+  expect(runtime.acceptBounty(player, nextIndex, replacement[nextIndex].instance)).toBe(true);
+  time(27400);
+  expect(runtime.activeBountyCampaign(player)).toBeUndefined();
+  expect(runtime.readBountyBoard(player).state.slots[nextIndex]).toMatchObject({ state: "failed", instance: replacement[nextIndex].instance });
+  expect(notice).toHaveBeenCalledTimes(2);
+  expect(score.getScore(player)).toBe(-5);
+});
+
+it("writes independent texture slots and shows empty and locked barriers with independent countdown and goal slots", () => {
+  const { runtime, player } = game();
+  const offered = runtime.readBountyBoard(player).state;
+  const entry = { ...first, wood: "mangrove", urgency: "red", iconTexture: "textures/items/book_normal" };
+  const chest = loadRuntime<{ renderBountyBoard: (view: object, board: object) => void }>("ui/chest.js", ["renderBountyBoard"], {
+    ItemStack, key: () => "", bountyDefinition: { ...board, metadataStart: 85 }, discountedCost: pure.discountedCost,
+    bountyOffer: (slot: Slot | undefined) => slot?.bountyId === first.id ? entry : undefined,
+    formatCooldown: (ms: number) => String(ms),
+  });
+  const container = mockContainer(500);
+  chest.renderBountyBoard({ container, player, bounty: {} }, {
+    state: offered, benefits: { slots: 3, discount: 0 }, reputation: 0, tick: 0,
+  });
+  const index = offered.slots.findIndex(slot => slot.bountyId === first.id);
+  expect(container.getItem(0)?.nameTag).toBe("|bounty_board|");
+  expect(container.getItem(index + 1)).toMatchObject({ amount: 2, nameTag: "|bty:offered||wood:mangrove||urg:red|" });
+  expect(container.getItem(index + 9)).toMatchObject({ amount: 1, nameTag: "textures/items/book_normal" });
+  expect(container.getItem(index + 21)?.nameTag).toBe("textures/tzgq/bounty/hanging_sign_mangrove_no_chains");
+  expect(container.getItem(28)?.nameTag).toBe("textures/tzgq/bounty/empty_no_chains");
+  const blank = (index + 1) % 3;
+  expect(container.getItem(1 + blank)?.nameTag).toBe("|barrier||slot_empty|");
+  expect(container.getItem(85 + blank)?.nameTag).toBe(String(offered.nextRefresh * 50));
+  expect(container.getItem(93 + index)?.nameTag).toBe("|offer:first|");
+  expect(container.getItem(4)?.nameTag).toBe("|barrier||rep_locked|");
+  expect(container.getItem(88)).toBeUndefined();
+  expect(container.getItem(12)?.nameTag).toBe("textures/tzgq/start_concealed_hidden");
+  expect(container.getItem(30)?.nameTag).toBe("|price:3|");
+});
+
+it("provides a manual cancellation action in failed details and excludes it from active details", () => {
+  const { detailSlots } = loadRuntime<{ detailSlots: (...args: unknown[]) =>
+    ({ text?: string; action?: { kind: string } } | undefined)[] }>("ui/chestDetail.js", ["detailSlots"], {});
+  const record = { complete: false, revision: 0, conditions: {}, rewards: {} };
+  const draw = (state: string, remainingMs: number) => detailSlots({ conditions: [], rewards: [] }, record, "locked",
+    undefined, undefined, 0, undefined, undefined, undefined, undefined, { state, remainingMs });
+  const failed = draw("failed", 0);
+  expect(failed[1]?.action?.kind).toBe("bounty_cancel_failed");
+  expect(failed[4]?.text).toContain("|bty_status_failed|");
+  expect(failed[2]).toBeUndefined();
+  const active = draw("active", 13000);
+  expect(active[1]?.action?.kind).toBe("bounty_abandon");
+  expect(active[4]?.text).toContain("|bty_status_time|");
+  expect(active[2]?.text).toBe("13s");
+});
+
+it("opens and closes a read-only lottery before accepting a bounty", () => {
+  const activeBountyCampaign = vi.fn();
+  const claim = vi.fn();
+  const { handleBountyDetail } = loadRuntime<{ handleBountyDetail: (view: object, action: object, slot: object) => void }>(
+    "ui/chest.js", ["handleBountyDetail"], {
+      key: () => "", BOUNTY_CAMPAIGN: "$bounty", lotteryArt: { "$bounty/offer/draw": ["textures/items/apple"] },
+      activeBountyCampaign, claim,
+    });
+  const reward = { id: "draw", type: "random", pool: [{ weight: 1, reward: { type: "item", itemId: "minecraft:apple" } }] };
+  const detail = { index: 0, instance: 1, quest: { id: "offer", conditions: [], rewards: [reward] }, lottery: undefined };
+  const view = { bounty: { detail } };
+  const slot = { state: "offered", bountyId: "offer", instance: 1 };
+  handleBountyDetail(view, { kind: "lottery_open", entry: reward, rewardIndex: 0 }, slot);
+  expect(detail.lottery).toEqual({ rewardIndex: 0, position: 0, sub: 0, phase: "idle", art: ["textures/items/apple"] });
+  handleBountyDetail(view, { kind: "lottery_spin", entry: reward, rewardIndex: 0 }, slot);
+  expect(claim).not.toHaveBeenCalled();
+  handleBountyDetail(view, { kind: "lottery_back" }, slot);
+  expect(detail.lottery).toBeUndefined();
+  expect(activeBountyCampaign).not.toHaveBeenCalled();
+});

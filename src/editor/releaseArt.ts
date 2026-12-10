@@ -6,6 +6,7 @@ import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import type { Quest, QuestConfig } from "../schema/quest";
+import { bountyArtConfig } from "../schema/bounty";
 import { questCarousel } from "../schema/anyOf";
 import { carouselReleaseIds, isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
@@ -76,7 +77,8 @@ export function editorArtwork(icon: string, urls: Record<string, string | null>,
 
 const releasePngCache = new Map<string, Promise<Uint8Array>>();
 
-export async function loadPackReleaseIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
+export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: ReadonlySet<string>) {
+  const config = bountyArtConfig(project);
   const index = await loadReleaseArt();
   const icons = new Map<string, Uint8Array>();
   const iconSequences = new Map<string, Uint8Array[]>();

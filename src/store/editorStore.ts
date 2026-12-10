@@ -152,6 +152,7 @@ type EditorState = {
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   resizeSelectedNodes: (steps: number, now?: number) => boolean;
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
+  setBounty: (bounty: QuestConfig["bounty"], strings?: LangPack) => void;
   deleteSelection: () => void;
   setLang: (locale: keyof LangPack, key: string, value: string | undefined, draft?: HistoryEntry) => void;
   setConditionText: (questId: string, conditionId: string, value: string) => void;
@@ -955,6 +956,16 @@ export const useEditor = create<EditorState>((set, get) => {
       }));
       commit(config, state.lang, { selection: null });
     },
+    setBounty(bounty, strings) {
+      const state = get();
+      const { bounty: previous, ...config } = state.config;
+      if (!bounty && !previous) return;
+      const lang = strings ? {
+        en_US: { ...state.lang.en_US, ...strings.en_US },
+        zh_CN: { ...state.lang.zh_CN, ...strings.zh_CN },
+      } : state.lang;
+      commit(bounty ? { ...config, bounty } : config, lang);
+    },
     setLang(locale, key, value, draft = get()) {
       const strings = { ...draft.lang[locale] };
       if (value === undefined) delete strings[key];
@@ -1742,6 +1753,16 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
       pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
     })),
   }));
+  const bounty = config.bounty;
+  if (bounty && !config.campaigns.some(campaign => campaign.quests.some(entry => entry.id === id))) {
+    const unlock = bounty.unlock;
+    config.bounty = {
+      ...bounty,
+      unlock: unlock && "questId" in unlock && unlock.questId === id ? { questId: next } : unlock,
+      pools: bounty.pools.map(pool => pool.requires?.questId === id ?
+        { ...pool, requires: { ...pool.requires, questId: next } } : pool),
+    };
+  }
   const selected = state.selection?.kind === "quest" && state.selection.id === id;
   const tracked = `${state.campaignId}/${id}`;
   const automaticQuestIds = state.automaticQuestIds.flatMap(key => key !== tracked ? [key] :

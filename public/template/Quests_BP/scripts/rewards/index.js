@@ -86,7 +86,7 @@ function notifyGot(player, campaign, quest, reward, subIndex, subKind) {
   if (player.isValid === false) return;
   const rewardIndex = quest.rewards.findIndex(entry => entry.id === reward.id);
   if (rewardIndex < 0) return;
-  const detailId = (typeof layouts !== "undefined" && layouts?.[campaign?.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id]) || quest.id;
+  const detailId = quest.detailId ?? ((typeof layouts !== "undefined" && layouts?.[campaign?.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id]) || quest.id);
   player.sendMessage?.({
     translate: "tzgq.ui.reward_got",
     with: { rawtext: [{ translate: `tzgq.detail.${detailId}.reward.${rewardIndex}.${subKind}.${subIndex}` }] },
