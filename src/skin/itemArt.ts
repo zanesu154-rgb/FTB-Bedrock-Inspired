@@ -4,7 +4,7 @@ import { publicUrl } from "../publicUrl";
 
 // Engine texture paths with corresponding Mojang PNGs bundled for browser rendering.
 const VANILLA_WEB_TEXTURES = new Set([
-  BTB_CLOSE, BTB_CHECK, "textures/ui/realms_red_x",
+  BTB_CLOSE, BTB_CHECK, "textures/ui/realms_red_x", "textures/ui/redX1",
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
   ...Object.values(LOGICAL_VANILLA), "textures/items/book_normal",

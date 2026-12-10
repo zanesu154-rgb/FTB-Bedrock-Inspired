@@ -2114,24 +2114,3 @@ dialog.modal-root[open] {
 .bounty-wood { width: 70px; height: 50px; top: 30px; left: 5px; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }
-.bounty-state { width: 12px; height: 12px; top: 40px; right: 13px; }
-.bounty-preview {
-  background: var(--panel);
-  color: var(--text);
-}
-
-.bounty-preview .bounty-cards {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 36rem;
-}
-
-.bounty-empty {
-  display: grid;
-  place-items: center;
-  min-height: 88px;
-}
-.bounty-empty img {
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
-}

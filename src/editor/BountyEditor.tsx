@@ -9,7 +9,6 @@ import { Field } from "./forms/Field";
 import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
-import { conditionSummary, rewardSummary } from "./forms/summaries";
 
 const titleKey = "tzgq.bounty.board";
 const asset = (file: string) => publicUrl(`template/Quests_RP/textures/tzgq/bounty/${file}.png`);
@@ -41,7 +40,7 @@ function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }
     }} /></label>;
 }
 
-function Sign({ offer, status, hanging = true }: { offer: Bounty; status?: "active" | "ready"; hanging?: boolean }) {
+function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
   const state = useEditor();
   const release = useReleaseArt();
   const icon = editorArtwork(offer.icon, state.iconUrls, release, state.uploadedIconIds);
@@ -51,11 +50,10 @@ function Sign({ offer, status, hanging = true }: { offer: Bounty; status?: "acti
     <img alt="" className="bounty-wood" src={asset(`hanging_sign_${bountyWood(offer)}_no_chains`)} />
     {icon && <img alt="" className="bounty-icon" src={icon} />}
     {urgency !== "none" && <img alt="" className="bounty-urgency" src={asset(`icon_exclamation_point_${urgency}`)} />}
-    {status && <img alt="" className="bounty-state" src={status === "active" ? asset("map_marker") : publicUrl("template/Quests_RP/textures/tzgq/start_badge_claimable.png")} />}
   </span>;
 }
 
-export function BountyEditor({ preview }: { preview: boolean }) {
+export function BountyEditor() {
   const state = useEditor();
   const board = state.config.bounty;
   const [selected, select] = useState<string>();
@@ -71,7 +69,6 @@ export function BountyEditor({ preview }: { preview: boolean }) {
   };
   if (!board) return <section className="bounty-editor"><h2>{uiText("悬赏榜")}</h2>
     <button type="button" onClick={enable}>{uiText("启用悬赏榜")}</button></section>;
-  if (preview) return <BountySimulation key={state.projectId} board={board} />;
   const questIds = [...new Set(state.config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.id)))];
   const chapterIds = [...new Set(state.config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => chapter.id)))];
   const updatePool = (id: string, patch: Partial<BountyPool>) => update({ pools: board.pools.map(pool => pool.id === id ? { ...pool, ...patch } : pool) });
@@ -212,77 +209,4 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
     <Rewards quest={quest} advanced onChange={entries} namespace={`tzgq.bounty.${offer.id}`} limit={6} />
     {onDelete && <button type="button" onClick={onDelete}>{uiText("删除悬赏")}</button>}
   </Modal>;
-}
-
-type SimulationSlot = { offer: Bounty; status: "offered" | "active" | "ready" };
-function BountySimulation({ board }: { board: BountyBoard }) {
-  const editor = useEditor();
-  const eligible = (score: number) => board.pools.filter(pool => score >= (pool.requires?.reputation ?? 0)).flatMap(pool => pool.bounties);
-  const summary = { lang: editor.lang, locale: editor.locale, itemNames: editor.itemNames };
-  const [slots, setSlots] = useState<(SimulationSlot | undefined)[]>(() => {
-    const offers = eligible(0);
-    return Array.from({ length: board.slots }, (_, i) => offers[i] && { offer: offers[i], status: "offered" });
-  });
-  const [selected, setSelected] = useState<number>();
-  const [reputation, setReputation] = useState(0);
-  const [abandon, confirmAbandon] = useState(false);
-  const capacity = board.slots + (board.reputation?.unlocks.reduce((count, entry) =>
-    count + (reputation >= entry.at ? entry.slots ?? 0 : 0), 0) ?? 0);
-  const active = slots.filter(entry => entry && entry.status !== "offered").length;
-  const change = (index: number, status: SimulationSlot["status"]) =>
-    setSlots(current => current.map((slot, i) => i === index && slot ? { ...slot, status } : slot));
-  const remove = (index: number) => {
-    setSlots(current => current.map((entry, i) => i === index ? undefined : entry));
-    setSelected(undefined);
-  };
-  const refresh = () => {
-    const kept = new Set(slots.flatMap(slot => slot && slot.status !== "offered" ? [slot.offer.id] : []));
-    const available = eligible(reputation).filter(offer => !kept.has(offer.id));
-    for (let index = available.length - 1; index > 0; index--) {
-      const swap = Math.floor(Math.random() * (index + 1));
-      [available[index], available[swap]] = [available[swap], available[index]];
-    }
-    setSelected(undefined);
-    setSlots(Array.from({ length: Math.max(capacity, slots.length) }, (_, i) => {
-      const saved = slots[i];
-      if (saved && saved.status !== "offered") return saved;
-      const offer = i < capacity ? available.pop() : undefined;
-      return offer ? { offer, status: "offered" } : undefined;
-    }));
-  };
-  const firstOffered = slots.findIndex((entry, index) => index < capacity && entry?.status === "offered");
-  const firstActive = slots.findIndex(entry => entry?.status === "active");
-  const slot = selected === undefined ? undefined : slots[selected];
-  return <section className="bounty-editor bounty-preview">
-    <h2>{localized(editor.lang, editor.locale, board.titleKey)}</h2>
-    <p>{uiText("声望")} {reputation}</p>
-    <div className="bounty-fields">
-      <button onClick={refresh}>{uiText("刷新悬赏")}</button>
-      <button disabled={firstOffered < 0 || active >= board.maxActive} onClick={() => change(firstOffered, "active")}>{uiText("接取第一个")}</button>
-      <button disabled={firstActive < 0} onClick={() => change(firstActive, "ready")}>{uiText("设为可交付")}</button>
-    </div>
-    <div className="bounty-cards">{Array.from({ length: Math.max(capacity, slots.length) }, (_, index) => {
-      const entry = slots[index];
-      if (!entry) return index < capacity ? <span key={index} className="bounty-empty">
-        <img src={asset("barrier")} alt={uiText("空槽")} />
-      </span> : null;
-      return <button key={index} aria-label={localized(editor.lang, editor.locale, entry.offer.titleKey)}
-        onClick={() => { confirmAbandon(false); setSelected(index); }}>
-        <Sign offer={entry.offer} status={entry.status === "offered" ? undefined : entry.status} />
-      </button>;
-    })}</div>
-    {slot && selected !== undefined && <Modal title={localized(editor.lang, editor.locale, slot.offer.titleKey)} onClose={() => setSelected(undefined)} onSubmit={() => {}} footer={null}>
-      <Sign offer={slot.offer} hanging={false} /><p>{localized(editor.lang, editor.locale, slot.offer.descriptionKey)}</p>
-      <ul>{slot.offer.conditions.map(entry => <li key={entry.id}>{conditionSummary(entry, summary)}</li>)}</ul>
-      <ul>{slot.offer.rewards.map(entry => <li key={entry.id}>{rewardSummary(entry, summary)}</li>)}</ul>
-      <p>{uiText(slot.status === "offered" ? "待接取" : slot.status === "active" ? "进行中" : "可交付")}</p>
-      {slot.status === "active" && !!slot.offer.timeLimitMinutes &&
-        <p>{uiText("限时（游戏分钟）")} {slot.offer.timeLimitMinutes}</p>}
-      {slot.status === "offered" && active >= board.maxActive && <p>{uiText("同时接取上限")} {board.maxActive}</p>}
-      {slot.status === "offered" && <button type="button" disabled={active >= board.maxActive} onClick={() => change(selected, "active")}>{uiText("接取")}</button>}
-      {slot.status === "active" && (abandon ? <button type="button" onClick={() => { setReputation(value => value - (slot.offer.abandonReputation ?? 0)); remove(selected); }}>{uiText("确认放弃")}</button> :
-        <button type="button" onClick={() => confirmAbandon(true)}>{uiText("放弃")}</button>)}
-      {slot.status === "ready" && <button type="button" onClick={() => { setReputation(value => value + slot.offer.reputation); remove(selected); }}>{uiText("领取")}</button>}
-    </Modal>}
-  </section>;
 }
