@@ -563,8 +563,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       push({ severity: "warning", code: "lang.optional", message: `zh_CN 缺少 ${key}` });
     }
   }
-  const allLangKeys = new Set([...keys, ...Object.keys(ctx.lang.en_US), ...Object.keys(ctx.lang.zh_CN)]);
-  for (const key of allLangKeys) {
+  // The bounty pass shares the language pack with the main quests. Only validate fields used here.
+  for (const key of keys) {
     if (descriptionKeys.has(key)) continue;
     for (const [locale, strings] of Object.entries(ctx.lang)) {
       if (/[\r\n]/.test(strings[key] ?? "")) {

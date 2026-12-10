@@ -47,6 +47,9 @@ import { DetailEditor, editorRowShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
+import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardSlots, bountyDetailId, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
+import { bountyMetadataStart } from "../export/bountyUi";
+import { useBountyPreview } from "./bountyPreview";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
@@ -56,6 +59,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   language: LangPack;
   /** Rolling-cell texts per lottery reward (generated/lottery.js). */
   lotteryArt: Record<string, string[]>;
+  bountyIcons: Map<string, string>;
 };
 type Slot = { index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
@@ -156,12 +160,23 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
   const entries = root.controls ?? [];
-  const shared = entries.filter(group => !Object.keys(group).some(name => name.startsWith("tzgq_page_") || name.startsWith("tzgq_detail_")));
+  const shared = entries.filter(group => !Object.keys(group).some(name => /^(tzgq_page_|tzgq_detail_|tzgq_bounty_)/.test(name)));
   const details = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"));
   const pages = new Map(entries.flatMap(group => Object.entries(group)).filter(([name]) => name.startsWith("tzgq_page_")));
+  const bounty = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_bounty_"));
   const expanded = new Map<string, UiControl>();
   // Expanding templates for every page on each refresh is wasted work; expand the page on demand.
   const pageControl = (name: string) => {
+    if (name === "tzgq_bounty_board" || name.startsWith("tzgq_bounty_detail_")) {
+      const board = bounty.filter(group => group.tzgq_bounty_board || group[name]);
+      if (!board.length) return undefined;
+      let control = expanded.get(name);
+      if (!control) {
+        control = expandChestControl(chest, { ...root, controls: [...shared, ...board] });
+        expanded.set(name, control);
+      }
+      return control;
+    }
     const page = pages.get(name);
     if (!page) return undefined;
     let control = expanded.get(name);
@@ -192,12 +207,16 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   );
   const lotterySource = new TextDecoder().decode(result.files.get("Quests_BP/scripts/generated/lottery.js") ?? new Uint8Array());
   const lotteryArt = JSON.parse(/^export const lotteryArt = (.*);\s*$/s.exec(lotterySource)?.[1] ?? "{}") as Record<string, string[]>;
-  return { built: result.built, pageControl, textures, lotteryArt, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  const bountySource = new TextDecoder().decode(result.files.get("Quests_BP/scripts/generated/bounty.js"));
+  const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
+    { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
+  const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
+  return { built: result.built, pageControl, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
-export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, onBounty }: {
+export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
-  setSimulation: (value: Simulation) => void; onBounty: () => void; zoom: "fit" | "100" | "200";
+  setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
 }) {
   const state = useEditor();
   const release = useReleaseArt();
@@ -253,6 +272,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [bountyAbandon, setBountyAbandon] = useState(false);
   /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [choicePreview, setChoicePreview] = useState<number | null>(null);
@@ -276,7 +296,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     }), 50);
     return () => window.clearTimeout(timer);
   }, [lotteryPreview]);
-  useEffect(() => { setDetail(null); }, [editing]);
+  useEffect(() => { setDetail(null); setBountyAbandon(false); setClosed(false); }, [editing, bountyOpen, state.projectId]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
     if (!editing) return;
@@ -337,6 +357,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const required = target.quests.filter(quest => quest.chapterId === bountyUnlock.chapterId && !quest.optional);
     return required.length > 0 && required.every(quest => completed(target, quest.id));
   });
+  const board = previewConfig?.bounty;
+  const bounty = useBountyPreview(board, bountyOpen && !closed, id => config.campaigns.some(target => completed(target, id)));
+  const bountyIndex = bountyOpen && detail ? bounty.slots.findIndex(slot => slot && "offer" in slot && slot.offer.id === detail) : -1;
+  const bountySlot = bounty.slots[bountyIndex];
+  const bountyDetail = bountySlot && "offer" in bountySlot ? bountySlot : undefined;
+  const bountyRemaining = bountyDetail?.status === "active" && bountyDetail.deadline !== undefined ? Math.max(0, bountyDetail.deadline - bounty.now) : 0;
   const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
     editing || chapterAvailable(target, entry, id => completed(target, id));
   const chapterLocked = Boolean(campaign && chapter && !chapterOpen(campaign, chapter));
@@ -361,13 +387,13 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     details: undefined, detailStart: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
-  const activeDetail = !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
+  const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let detailEditor: ReactNode;
   let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
 
-  if (page && campaign && chapter && (liveShell || artifact)) {
+  if (page && campaign && chapter && (liveShell || artifact) && (!bountyOpen || board)) {
     const liveTextures = new Map(editTextures);
     if (skinId === "btb") for (const part of BTB_PARTS) {
       liveTextures.set(btbTexture(part), { url: publicUrl(`${btbFile(part)}.png`),
@@ -394,7 +420,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined, liveBackground) },
       ],
-    } : artifact?.pageControl(`tzgq_page_${page.layoutId}`);
+    } : artifact?.pageControl(bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
     const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
       artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
@@ -491,19 +517,53 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}`;
       slots.push({ index: page.actions.length + index, label: "", texture });
     }
-    const detailEntry = activeDetail && questVis(activeDetail) === "visible" && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+    const detailEntry = bountyDetail ? { id: bountyDetailId(bountyDetail.offer.id), quest: bountyQuest(bountyDetail.offer) } :
+      activeDetail && questVis(activeDetail) === "visible" && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
       ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
-    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (chapterLocked ? modalTag("no_chapter") : null)));
+    const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
-    const rootData = (chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) + (detailEntry ? detailMarker(detailEntry.id) : "") + (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
+    const rootData = (bountyOpen ? BOUNTY_PAGE : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
+      (bountyDetail ? `|detail:${bountyDetailId(bountyDetail.offer.id)}|bounty_panel|` : detailEntry ? detailMarker(detailEntry.id) : "") +
+      (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };
     };
+    if (bountyOpen && board) {
+      slots.length = 0;
+      const metadata = bountyMetadataStart(d);
+      for (let index = 0; index < boardSlots(board); index++) {
+        const entry = bounty.slots[index];
+        const locked = index >= bounty.capacity;
+        if (entry && "offer" in entry && (!locked || entry.status !== "offered")) {
+          const { offer, status, deadline } = entry;
+          const wood = bountyWood(offer);
+          addData(1 + index, `|bty:${status}||wood:${wood}||urg:${status === "failed" ? "none" : bountyUrgency(offer)}|`, text(offer.titleKey));
+          addData(9 + index, artifact?.bountyIcons.get(offer.id) ?? "");
+          addData(21 + index, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
+          addData(metadata + BOUNTY_SLOT_LIMIT + index, `|offer:${offer.id}|`);
+          if (status === "active" && deadline !== undefined) addData(metadata + index, formatCooldown(deadline - bounty.now));
+        } else {
+          addData(1 + index, locked ? "|barrier||rep_locked|" : "|barrier||slot_empty|");
+          if (!locked) addData(metadata + index, formatCooldown((entry && "readyAt" in entry ? entry.readyAt : bounty.nextRefresh) - bounty.now));
+        }
+      }
+      addData(17, String(bounty.reputation));
+      addData(18, formatCooldown(bounty.nextRefresh - bounty.now));
+      addData(20, "", text("tzgq.ui.switch_campaign"));
+      addData(29, "", text("tzgq.ui.close"));
+      if (board.reroll) {
+        const cost = board.reroll.cost;
+        const discount = Math.max(0, ...(board.reputation?.unlocks ?? []).filter(rule => bounty.reputation >= rule.at).map(rule => rule.rerollDiscount ?? 0));
+        const price = Math.ceil(("count" in cost ? cost.count : cost.amount) * (100 - discount) / 100);
+        addData(19, bounty.canRefresh ? "|enabled|" : "|disabled|");
+        addData(30, `|price:${price}|`);
+      }
+    }
     const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
     for (const entry of controls) {
       const target = entry.action.kind === "modal_campaign" ? config.campaigns.find(row => row.id === entry.action.id) : undefined;
@@ -512,8 +572,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const data = quest
         ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "n|hidden|"
           : questVisState === "secret" ? "n|secret|" : modalStatusSlot(status(quest), isNavModalTag(activeModal?.tag)))
-        : entry.action.kind === "modal_bounty" && !bountyAvailable ? "|unavailable|"
-        : target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
+        : entry.action.kind === "modal_bounty" ? (!bountyAvailable ? "|unavailable|" : bountyOpen ? "|selected|" : "")
+        : !bountyOpen && target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
     const detailNav = (quest: Quest) => {
@@ -523,7 +583,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     };
     if (detailEntry) {
       const { quest } = detailEntry;
-      const visual = status(quest);
+      const visual = bountyDetail ? bountyDetail.status === "ready" ? CLAIMABLE : bountyDetail.status === "active" ? ACTIVE : LOCKED : status(quest);
       const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
       const inCooldown = Boolean(quest.repeatable) && rawSim === "cooldown";
       const activeChoice = choicePreview !== null && quest.rewards[choicePreview]?.type === "choice"
@@ -533,7 +593,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         const canSpin = visual === "claimable" && !lotteryPreview.claimed;
         addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase,
           { canSpin, rarity: activeLottery.pool[lotteryPreview.position]?.reward.rarity }));
-        const art = artifact?.lotteryArt[`${campaign.id}/${quest.id}/${activeLottery.id}`] ?? [];
+        const art = artifact?.lotteryArt[`${bountyDetail ? BOUNTY_CAMPAIGN : campaign.id}/${quest.id}/${activeLottery.id}`] ?? [];
         if (lotteryPreview.phase !== "idle" && art.length) for (let k = -2; k <= 3; k++) {
           addData(d + 19 + k, art[((lotteryPreview.position + k) % art.length + art.length) % art.length]);
         }
@@ -562,13 +622,23 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         const { prev, next } = detailNav(quest);
         const navTags = `${prev.length ? "|nav_prev|" : "|no_prev|"}${next.length ? "|nav_next|" : "|no_next|"}`;
         addData(d, "|enabled|", text("tzgq.ui.back"));
-        addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
-        if (inCooldown && quest.repeatable) {
+        if (bountyDetail) {
+          const state = bountyRemaining > 0 ? "time" : bountyDetail.status;
+          const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bountyDetail.status];
+          const limit = bountyDetail.status === "offered" && (!bounty.canAccept || bountyIndex >= bounty.capacity);
+          addData(d + 4, `|${visual}||bty_status_${state}|${bountyAbandon ? "|confirm||abandon|" : limit ? "|bty_limit|" : ""}`);
+          if (bountyRemaining > 0) addData(d + 2, formatCooldown(bountyRemaining));
+          if (bountyAbandon) {
+            addData(d + 29, "|enabled|");
+            addData(d + 30, "|enabled|");
+          } else if (!limit) addData(d + 1, `|bty_${action}|enabled|`);
+        } else if (inCooldown && quest.repeatable) {
           addData(d + 4, `|cooldown|${navTags}`);
           addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
         } else {
           addData(d + 4, `|${visual}|${navTags}`);
         }
+        if (!bountyDetail) addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
         if (prev.length) addData(d + DETAIL_PREV_SLOT, "|enabled|", text("tzgq.ui.nav_view_prev"));
         if (next.length) addData(d + DETAIL_NEXT_SLOT, "|enabled|", text("tzgq.ui.nav_view_next"));
         quest.conditions.forEach((entry, i) => {
@@ -593,7 +663,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     }
     if (editing && detailEntry && activeDetail) detailEditor = <DetailEditor quest={activeDetail} onClose={() => setDetail(null)} />;
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
-    detailToggle = !editing && <>
+    detailToggle = bountyOpen ? <>
+      <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("设为可交付")}</button>
+    </> : !editing && <>
       <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
         setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>
       {detailEntry && firstChoiceIndex >= 0 && <button type="button" aria-pressed={choicePreview !== null}
@@ -628,7 +700,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         if (action?.kind === "modal_page") setModal(action.id ?? null);
         if (action?.kind === "modal_bounty" && bountyAvailable) {
           setModal(null);
-          onBounty();
+          onBounty(true);
         }
         if (action?.kind === "modal_campaign") {
           const target = config.campaigns.find(entry => entry.id === action.id);
@@ -639,6 +711,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
             const first = [...target.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(target, entry));
             if (!first) { setModalReturn(activeModal.tag); setModal(modalTag("no_chapter")); return; }
             state.openPage(target.id, first.id, first.pages[0].id);
+            onBounty(false);
             setModal(null);
             setDetail(null);
           }
@@ -664,6 +737,23 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           if (offset === 30 || (offset >= 23 && offset < 27)) setChoicePreview(null);
           return;
         }
+        if (bountyDetail) {
+          if (bountyAbandon) {
+            if (offset === 29) { bounty.act(bountyIndex, "remove"); setDetail(null); }
+            if (offset === 29 || offset === 30) setBountyAbandon(false);
+            return;
+          }
+          if (offset === 1) {
+            if (bountyDetail.status === "offered") bounty.act(bountyIndex, "accept");
+            else if (bountyDetail.status === "active") setBountyAbandon(true);
+            else { bounty.act(bountyIndex, "remove"); setDetail(null); }
+            return;
+          }
+          if (offset === 17 && detailEntry.quest.conditions.length === 1 && detailEntry.quest.conditions[0].type === "checkmark") {
+            bounty.act(bountyIndex, "ready");
+            return;
+          }
+        }
         if (editing && offset === 1) {
           window.dispatchEvent(new Event("tzgq:inspect-quest"));
         } else if (offset === 0) {
@@ -685,6 +775,17 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         } else if (offset >= 23 && offset < 29 && lotteryAnimated(detailEntry.quest.rewards[offset - 23] ?? { type: "" })) {
           const reward = detailEntry.quest.rewards[offset - 23];
           if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
+        }
+        return;
+      }
+      if (bountyOpen) {
+        const index = slot.index + 1;
+        if (index === 19 && bounty.canRefresh) bounty.refresh();
+        else if (index === 20) setModal(modalTag("campaign"));
+        else if (index === 29) setClosed(true);
+        else if (index >= 1 && index <= BOUNTY_SLOT_LIMIT) {
+          const entry = bounty.slots[index - 1];
+          if (entry && "offer" in entry) { setBountyAbandon(false); setDetail(entry.offer.id); }
         }
         return;
       }
@@ -738,7 +839,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
       </output>;
       const sceneBase: Scene = {
-        textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData,
+        textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
@@ -780,7 +881,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
-            {drawChildren(previewDetail(control, detailEntry?.id), rect, {
+            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),
@@ -891,6 +992,7 @@ type Scene = {
   editor?: ReactNode;
   slots: Slot[];
   rootData: string;
+  bounty: boolean;
   phone: boolean;
   phoneTarget: boolean;
   visibleWidth: number;
@@ -956,10 +1058,40 @@ const cssNames: Record<string, string> = {
   title: "tzgq-title", selected: "tzgq-chapter-selected", frame: "tzgq-frame",
 };
 
+function drawTooltip(name: string, control: UiControl, scene: Scene) {
+  if (control.type !== "panel" && control.type !== "collection_panel") return undefined;
+  const body = control.controls?.find(group => group.body_text)?.body_text;
+  const background = control.controls?.find(group => group.background)?.background;
+  if (!body || background?.texture !== VANILLA_TOOLTIP) return undefined;
+  const anchor = background.anchor_to ?? "top_left";
+  const transform = `translate(${anchor.endsWith("right") ? "-100%" : anchor.endsWith("middle") ? "-50%" : "0"}, ${anchor.startsWith("bottom") ? "-100%" : "0"})`;
+  const width = background.size?.[0];
+  return <div key={name} className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
+    style={{
+      left: Number(control.offset?.[0] ?? 22), top: Number(control.offset?.[1] ?? -8),
+      width: typeof width === "number" ? width : undefined, transform,
+      borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
+    }}>
+    {body.controls?.flatMap(group => Object.entries(group)).map(([key, row]) => {
+      const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
+      const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
+        ? data : row.text ? scene.text(row.text) : undefined;
+      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
+        <McText text={value} />
+      </div> : null;
+    })}
+  </div>;
+}
+
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
   const actionIndex = /^(?:action_(\d+)|entry_(\d+)_\d+)$/.exec(name)?.slice(1).find(Boolean);
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
+  const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
+  if (visible && !previewVisible(visible.source_property_name ?? "",
+    control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "")) return null;
+  const tooltip = drawTooltip(name, control, scene);
+  if (tooltip) return tooltip;
   const placed = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
     const texture = control.texture ? scene.textures.get(control.texture) : undefined;
     const size = texture?.metadata?.base_size ?? texture?.pixels;
@@ -987,45 +1119,16 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {texture && <UiTexture texture={texture} width={rect.width} height={rect.height} />}
     </button>;
   }
-  const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
-  if (visible) {
-    const expression = visible.source_property_name ?? "";
-    const data = control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "";
-    if (!previewVisible(expression, data)) return null;
-  }
-  const action = slot && scene.page.actions[slot.index];
+  const action = !scene.bounty && slot ? scene.page.actions[slot.index] : undefined;
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     const highlight = control.controls?.[0].highlight;
     const hover = highlight?.texture && scene.textures.get(highlight.texture);
     const pressedKey = control.controls?.find(group => group.pressed)?.pressed.texture;
     const pressed = pressedKey && scene.textures.get(pressedKey);
-    const textRows = highlight?.controls?.find(group => group.body_text)?.body_text.controls;
-    const rows = textRows?.flatMap(group => Object.entries(group)) ?? [];
-    const tooltipKey = rows.find(([key]) => key === "name")?.[1].text;
-    const tipAnchor = highlight?.controls?.find(group => group.background)?.background.anchor_to ?? "top_left";
-    const tipTransform = tipAnchor === "top_right" ? "translateX(-100%)"
-      : tipAnchor === "bottom_left" ? "translateY(-100%)"
-      : tipAnchor === "bottom_right" ? "translate(-100%, -100%)"
-      : tipAnchor === "top_middle" ? "translateX(-50%)"
-      : tipAnchor === "bottom_middle" ? "translate(-50%, -100%)"
-      : undefined;
-    const hoverPanel = highlight?.type === "panel" && rows.length ? (
-      <div className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
-        style={{
-          left: Number(highlight.offset?.[0] ?? 22), top: Number(highlight.offset?.[1] ?? -8),
-          transform: tipTransform,
-          borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
-        }}>
-        {rows.map(([key, row]) => {
-          const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
-          const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
-            ? data
-            : row.text ? scene.text(row.text) : undefined;
-          return value ? <div key={key} style={{ color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}><McText text={value} /></div> : null;
-        })}
-      </div>
-    ) : null;
-    const hoverChildren = !hover && !hoverPanel && highlight?.type === "panel" && highlight.controls?.length
+    const tooltipKey = highlight?.controls?.find(group => group.body_text)?.body_text.controls
+      ?.find(group => group.name)?.name.text;
+    const hoverPanel = highlight ? drawTooltip(name, highlight, scene) : undefined;
+    const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
       ? drawChildren(highlight, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
@@ -1124,6 +1227,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
   if (source === STATUS_BADGE_TEXTURE) return `${STATUS_BADGE_PREFIX}${slot?.data?.[0] ?? "n"}`;
   if (source === NODE_FRAME_TEXTURE) return slot?.data?.slice(2);
+  if (source?.endsWith(" + '_backing')")) return slot?.data?.replace(/_no_chains$/, "_backing");
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);
   if (!prefix || !slot?.data) return slot?.texture ?? slot?.data;
   const length = Number(prefix[1]);

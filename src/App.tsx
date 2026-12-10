@@ -247,7 +247,7 @@ function Shell() {
           <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setPanel(null); setTreeOpen(false); }}
             onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(inspect ? "details" : null); }} />
         </BottomPanel>
-        <Center bountyOpen={bountyOpen} onBounty={() => setBountyOpen(true)} />
+        <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
           {drawerMode && <div className="drawer-tools">
             <button type="button" className="ghost" aria-pressed={drawerPinned} title={uiText(drawerPinned ? "取消固定" : "固定面板")}
@@ -517,7 +517,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: () => void }) {
+function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
@@ -530,7 +530,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: () =>
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("编辑")}</button>
           <button aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("玩家视角")}</button>
         </div>
-        {!bountyOpen && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
+        {(!bountyOpen || state.display === "package") && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("适应")}</option><option value="100">100%</option><option value="200">200%</option>
         </select>}
         <label className="preview-locale"><span>{uiText("预览语言")}</span><select className="locale-picker" aria-label={uiText("预览语言")} title={uiText("预览语言")} value={state.locale} onChange={(event) => state.setLocale(event.target.value as "en_US" | "zh_CN")}>
@@ -543,8 +543,8 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: () =>
       </select></label></div>}
       {state.placementMessage && <p role="status" className="editor-status">{state.placementMessage}</p>}
       <div className="canvas-content">
-        {bountyOpen ? <BountyEditor key={state.projectId} preview={state.display === "package"} /> :
-          state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} onBounty={onBounty}
+        {bountyOpen && (state.display !== "package" || !state.config.bounty) ? <BountyEditor key={state.projectId} /> :
+          state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("参考底图")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];

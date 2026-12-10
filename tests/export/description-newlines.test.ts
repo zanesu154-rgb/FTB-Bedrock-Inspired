@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { parseLang, renderLang } from "../../src/schema/lang";
+import { bountyBoardSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
@@ -73,5 +74,25 @@ describe("quest description manual newlines", () => {
     ctx.lang.en_US[config.campaigns[0].chapters[0].titleKey] = "Chapter\nTwo";
     const bothIssues = validate(config, ctx).filter(issue => issue.code === "lang.newline");
     expect(bothIssues).toHaveLength(2);
+  });
+
+  it("validates quest and bounty descriptions in the same language pack", () => {
+    const config = loadSampleConfig();
+    const ctx = context();
+    const quest = config.campaigns[0].quests[0];
+    config.bounty = bountyBoardSchema.parse({ titleKey: "bounty.board", icon: "book", slots: 1, maxActive: 1,
+      pools: [{ id: "base", weight: 1, bounties: [{ id: "offer", titleKey: "bounty.title", descriptionKey: "bounty.desc",
+        icon: "book", weight: 1, conditions: [{ type: "checkmark", id: "check" }],
+        rewards: [{ type: "xp", id: "reward", amount: 1, unit: "levels" }] }] }],
+    });
+    for (const locale of ["en_US", "zh_CN"] as const) {
+      Object.assign(ctx.lang[locale], { [quest.descriptionKey]: "One\nTwo", "bounty.desc": "Three\nFour",
+        "bounty.board": "Board", "bounty.title": "Title" });
+    }
+    expect(validate(config, ctx).filter(issue => issue.severity === "error")).toEqual([]);
+
+    ctx.lang.en_US["bounty.title"] = "Title\nNew line";
+    expect(validate(config, ctx).filter(issue => issue.code.endsWith("lang.newline")))
+      .toEqual([expect.objectContaining({ code: "bounty.lang.newline", message: expect.stringContaining("bounty.title") })]);
   });
 });
