@@ -288,19 +288,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
-  // Arrow tooltips show "前置任务（n）" / "Prerequisites (n)" when a quest has several
-  // visible neighbours. The detail UI has a static label tzgq.nav.prev_<n> for each count that
-  // can occur; generate the text for each.
-  const enUi = parseLang(enTemplate), zhUi = parseLang(zhTemplate);
-  for (const kind of ["prev", "next"] as const) {
-    const most = Math.max(0, ...input.config.campaigns.flatMap(campaign => campaign.quests.map(quest =>
-      kind === "prev" ? (quest.deps ?? []).length : campaign.quests.filter(other => (other.deps ?? []).includes(quest.id)).length)));
-    const base = `tzgq.ui.${kind}_quests`;
-    for (let n = 2; n <= most; n++) {
-      detailLang.en_US[`tzgq.nav.${kind}_${n}`] = `${enUi[base] ?? base} (${n})`;
-      detailLang.zh_CN[`tzgq.nav.${kind}_${n}`] = `${zhUi[base] ?? base}（${n}）`;
-    }
-  }
   const toastIcons: Record<string, string> = {};
   const toastIds: Record<string, string> = {};
   let toastSeq = 0;

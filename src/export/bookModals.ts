@@ -3,7 +3,8 @@ import type { QuestConfig } from "../schema/quest";
 import type { Action } from "./layout";
 
 export type ModalButton = { label: string; action: Action; icon?: string };
-export type BookModal = { tag: string; title: string; body?: string; rows: ModalButton[]; footer: ModalButton[] };
+/** `anchor` marks the compact prerequisite / follow-up list that opens beside the detail's left or right arrow. */
+export type BookModal = { tag: string; title: string; body?: string; rows: ModalButton[]; footer: ModalButton[]; anchor?: "left" | "right" };
 
 export function modalTag(name: string) {
   return `|modal:${name}|`;
@@ -45,15 +46,14 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
     }
     return campaign.quests.flatMap(quest => {
       const modalsForQuest: BookModal[] = [];
-      if (quest.deps.length >= 2) {
-        const rows = quest.deps.map(id => byId.get(id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
-          .map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
-        if (rows.length >= 2) modalsForQuest.push(...paginateModal(depsListName(campaign.id, quest.id), "tzgq.ui.prev_quests", rows));
-      }
+      // Several targets open a compact list beside the arrow; a single one jumps directly (docs/spec/ftb-parity.md §3).
+      const deps = quest.deps.map(id => byId.get(id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
+        .map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
+      if (deps.length >= 2) modalsForQuest.push(...paginateModal(depsListName(campaign.id, quest.id), "tzgq.ui.prev_quests", deps, "left"));
       const next = successors.get(quest.id) ?? [];
       if (next.length >= 2) {
         const rows = next.map(q => ({ label: q.titleKey, icon: q.icon, action: { kind: "modal_quest" as const, id: q.id } }));
-        modalsForQuest.push(...paginateModal(nextListName(campaign.id, quest.id), "tzgq.ui.next_quests", rows));
+        modalsForQuest.push(...paginateModal(nextListName(campaign.id, quest.id), "tzgq.ui.next_quests", rows, "right"));
       }
       return modalsForQuest;
     });
@@ -73,11 +73,11 @@ export function nextListName(campaignId: string, questId: string) {
   return `next:${campaignId}:${questId}`;
 }
 
-export function paginateModal(name: string, title: string, rows: ModalButton[]): BookModal[] {
+export function paginateModal(name: string, title: string, rows: ModalButton[], anchor?: BookModal["anchor"]): BookModal[] {
   const count = Math.max(1, Math.ceil(rows.length / MODAL_ROWS));
   const tag = (index: number) => modalTag(index === 0 ? name : `${name}:${index}`);
   return Array.from({ length: count }, (_, index) => ({
-    tag: tag(index), title, rows: rows.slice(index * MODAL_ROWS, (index + 1) * MODAL_ROWS),
+    tag: tag(index), title, rows: rows.slice(index * MODAL_ROWS, (index + 1) * MODAL_ROWS), ...(anchor ? { anchor } : {}),
     footer: [
       ...(index ? [{ label: "tzgq.ui.prev", action: { kind: "modal_page", id: tag(index - 1) } }] : []),
       backButton,

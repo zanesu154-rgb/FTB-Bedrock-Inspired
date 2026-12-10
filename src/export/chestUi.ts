@@ -11,8 +11,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, navLabels, questDetailUi, scrollBlocker } from "./detailUi";
-import type { Quest } from "../schema/quest";
+import { DETAIL_DESC_CONTENT, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker } from "./detailUi";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
 import { CLAIMABLE, COMPLETE, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER, QUEST_STATES } from "./contract";
@@ -44,6 +43,25 @@ export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "
 export const FULL_SCREEN: NonNullable<UiControl["size"]> = ["100%", "100%"];
 export const HOVER_EDGE_INCOMING: [number, number, number] = [0.35, 0.65, 1.0];
 export const HOVER_EDGE_OUTGOING: [number, number, number] = [1.0, 0.85, 0.25];
+/**
+ * The compact prerequisite / follow-up list sits beside the detail's arrows. The detail body is 350×224 and
+ * centred; its arrows are 16 wide at x 8 and 326, y 43. Offsets are from the screen centre.
+ */
+const NAV_LIST_WIDTH = 160;
+const DETAIL_HALF_WIDTH = 175;
+const DETAIL_HALF_HEIGHT = 112;
+const NAV_LIST_LEFT_X = 8 + 16 + 2 - DETAIL_HALF_WIDTH;
+const NAV_LIST_RIGHT_X = 326 - 2 - DETAIL_HALF_WIDTH;
+const NAV_LIST_TOP = 43 - 2 - DETAIL_HALF_HEIGHT;
+/** Hovered nodes grow their frame by this much on every side (docs/spec/ftb-parity.md §1). */
+export const HOVER_GROW = 2;
+/** Hover edge copies breathe between full and dim alpha with two animations that chain into each other (§2). */
+export const EDGE_PULSE_OUT = "tzgq_edge_pulse_out";
+export const EDGE_PULSE_IN = "tzgq_edge_pulse_in";
+export function edgePulseAnimations(): Record<string, Record<string, unknown>> {
+  const leg = (from: number, to: number, next: string) => ({ anim_type: "alpha", easing: "linear", from, to, duration: 0.6, next: `@chest.${next}` });
+  return { [EDGE_PULSE_OUT]: leg(1, 0.35, EDGE_PULSE_IN), [EDGE_PULSE_IN]: leg(0.35, 1, EDGE_PULSE_OUT) };
+}
 export function btbFullscreen() {
   return { btb_fullscreen: { ...image(btbTexture("fullscreen_bg"), [0, 0], FULL_SCREEN), alpha: 0.8, keep_ratio: false } };
 }
@@ -304,22 +322,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     minY: -(outerHeight - 224) / 2 + 4,
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
-  // Every quest has a detail on its own page, so the details list every quest of each campaign.
-  const questsByCampaign = new Map<string, Quest[]>();
-  for (const page of pages) for (const { quest } of page.details ?? []) {
-    const list = questsByCampaign.get(page.campaignId) ?? [];
-    if (!list.some(entry => entry.id === quest.id)) list.push(quest);
-    questsByCampaign.set(page.campaignId, list);
-  }
-  const navFor = (campaignId: string, quest: Quest) => {
-    const quests = questsByCampaign.get(campaignId) ?? [];
-    const byId = new Map(quests.map(entry => [entry.id, entry]));
-    const prev = (quest.deps ?? []).flatMap(dep => byId.get(dep) ?? []);
-    const next = quests.filter(entry => (entry.deps ?? []).includes(quest.id));
-    return { prev: navLabels("prev", prev), next: navLabels("next", next) };
-  };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, navFor(page.campaignId, quest)),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   })));
   if (skin === "btb") for (const group of details) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
@@ -339,6 +343,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
     ...(details.length ? lotterySlideAnimations() : {}),
+    ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),
     ...(details.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
     ...(Object.keys(scrollContents).length || details.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
@@ -555,7 +560,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   if (kind === "quest") {
     const prefix = `textures/tzgq/${FRAME_PREFIX}${action.shape}`;
     controls.push({ frame: {
-      ...image(`${prefix}_${LOCKED}`, [0, 0], size, 4), collection_index: slot,
+      ...image(`${prefix}_${LOCKED}`, [0, 0], size, 3), collection_index: slot,
       bindings: [hover, bind(normalized, "#texture")],
     } });
     const ratio = Number(size[0]) / 34;
@@ -630,16 +635,27 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
         return [{ [`hover_edge_${edgeIndex}`]: {
           ...image(`textures/tzgq/${edge.texture}_hover`, [rect.x - Number(offset[0]), rect.y - Number(offset[1])],
             [rect.width, rect.height], 0),
-          keep_ratio: false, color,
+          keep_ratio: false, color, alpha: `@chest.${EDGE_PULSE_OUT}`,
         } }];
       }) : [];
-    const highlight: UiControl = hoverEdges.length ? {
+    // Java FTB grows the hovered node: an enlarged copy of the state frame sits over the normal frame
+    // (layer 3) and under the icon (5); only the frame grows, so each node gains one control, not two.
+    const grown = [-HOVER_GROW, -HOVER_GROW] as [number, number];
+    const grownSize: [string, string] = [`100% + ${2 * HOVER_GROW}px`, `100% + ${2 * HOVER_GROW}px`];
+    const highlight: UiControl = kind === "quest" ? {
       ...box([0, 0], FULL_SCREEN, 0), type: "panel",
       controls: [
-        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], FULL_SCREEN, 8), alpha: 0.2 } },
+        { grown_frame: {
+          ...box([0, 0], FULL_SCREEN, 2), type: "collection_panel", collection_name: COLLECTION,
+          controls: [{ frame: {
+            ...image(`textures/tzgq/${FRAME_PREFIX}${action.shape}_${LOCKED}`, grown, grownSize, 0), collection_index: slot,
+            bindings: [hover, bind(normalized, "#texture")],
+          } }],
+        } },
+        { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, grown, grownSize, 8), alpha: 0.2 } },
         ...hoverEdges,
       ],
-    } : { ...image(kind === "quest" ? `textures/tzgq/start_hover_${action.shape}` : "textures/tzgq/start_hover", [0, 0], FULL_SCREEN, kind === "quest" ? 8 : 5), alpha: 0.2 };
+    } : { ...image("textures/tzgq/start_hover", [0, 0], FULL_SCREEN, 5), alpha: 0.2 };
     controls.push({ press: {
       ...box([0, 0], ["100%", "100%"], kind === "quest" ? 2 : 5), type: "button", collection_index: slot, bindings: kind === "chapter"
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
@@ -657,28 +673,46 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
 }
 
 function modalUi(modal: BookModal, start: number, foreground: (id: string, questKey?: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
-  const width = 250;
-  const footerY = Math.max(59, 25 + modal.rows.length * 20);
-  const height = footerY + 23;
-  const footerWidth = Math.floor((width - 14) / modal.footer.length);
+  // A prerequisite / follow-up list opens compact beside the detail's arrow, over the detail, without
+  // dimming it; a click anywhere outside closes it (docs/spec/ftb-parity.md §3).
+  const compact = modal.anchor !== undefined;
+  const width = compact ? NAV_LIST_WIDTH : 250;
+  const buttons = modalButtons(modal);
+  const back = compact ? buttons.find(entry => entry.action.kind === "modal_close") : undefined;
+  const shown = buttons.filter(entry => entry !== back);
+  const footerCount = shown.length - modal.rows.length;
+  const rowStep = compact ? 18 : 20;
+  const rowTop = compact ? 21 : 23;
+  const footerY = compact ? rowTop + modal.rows.length * rowStep + 1 : Math.max(59, 25 + modal.rows.length * 20);
+  const height = compact ? footerY + (footerCount ? 19 : 0) + 4 : footerY + 23;
+  const footerWidth = Math.floor((width - 14) / Math.max(1, footerCount));
+  const navPlacement: UiControl = compact ? {
+    anchor_from: "center", anchor_to: modal.anchor === "left" ? "top_left" : "top_right",
+    offset: [modal.anchor === "left" ? NAV_LIST_LEFT_X : NAV_LIST_RIGHT_X,
+      Math.max(-DETAIL_HALF_HEIGHT, Math.min(NAV_LIST_TOP, DETAIL_HALF_HEIGHT - height))],
+  } : { anchor_from: "center", anchor_to: "center" };
   const control: UiControl = {
-    ...fullScreenOverlay(skin), layer: 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    ...fullScreenOverlay(skin), layer: compact ? 600 : 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(modal.tag), "#visible")],
     controls: [
-      { modal_shield: overlayShield(skin) },
+      { modal_shield: compact ? { ...overlayShield(skin), controls: overlayShield(skin).controls!.filter(group => !("dim" in group)) } : overlayShield(skin) },
+      ...(back ? [{ close_outside: {
+        ...box([0, 0], FULL_SCREEN, 1), type: "button", collection_index: start + back.offset, bindings: [details],
+        button_mappings: clickMappings, consume_hover_events: true,
+      } }] : []),
       { modal_body: {
         ...box([0, 0], [width, height], 2), type: "collection_panel", collection_name: COLLECTION,
-        anchor_from: "center", anchor_to: "center",
+        ...navPlacement,
         controls: [
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
           ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/creator_icon", [10, 6], [14, 12], 3) }] : []),
-          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : 10, 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : 20), 14]), color: [0.137, 0.137, 0.137] } },
+          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : compact ? 7 : 10, compact ? 5 : 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : compact ? 14 : 20), compact ? 12 : 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
-          ...modalButtons(modal).map(({ label: caption, icon, offset, action }, index) => {
+          ...shown.map(({ label: caption, icon, offset, action }, index) => {
             const row = index < modal.rows.length;
-            const x = row ? 7 : 7 + (index - modal.rows.length) * footerWidth;
-            const y = row ? 23 + index * 20 : footerY;
-            const size: [number, number] = [row ? width - 14 : footerWidth - 2, 18];
+            const x = row ? (compact ? 4 : 7) : 7 + (index - modal.rows.length) * footerWidth;
+            const y = row ? rowTop + index * rowStep : footerY;
+            const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, compact ? 17 : 18];
             const slot = start + offset;
             const isQuestRow = action.kind === "modal_quest";
             const notSecret = [hover, bind(`(not ${hasTag("|secret|")})`, "#visible")];
@@ -689,7 +723,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {
-                  ...label(caption, [icon ? 21 : 2, 4], [size[0] - (isQuestRow ? 88 : icon ? 28 : 4), 13], !row),
+                  ...label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? (compact ? 38 : 88) : icon ? 28 : 4), 13], !row),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } },
                 ...(isQuestRow ? [
@@ -698,7 +732,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                     collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
                   } },
                   { secret_caption: {
-                    ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, 4], [size[0] - 88, 13], false),
+                    ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (compact ? 38 : 88), 13], false),
                     collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
                   } },
                 ] : []),
@@ -722,7 +756,8 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
             if (isQuestRow) {
               for (const state of QUEST_STATES) {
                 const visibility = [hover, bind(hasTag(`|${state}|`), "#visible")];
-                controls.push({ [`status_${state}`]: {
+                // The compact list shows names and badges only, like Java FTB.
+                if (!compact) controls.push({ [`status_${state}`]: {
                   ...label(`tzgq.ui.${state}`, [size[0] - 62, 4], [51, 13], true),
                   collection_index: slot, bindings: visibility,
                   color: state === CLAIMABLE ? [1, 0.5, 0.5] : state === COMPLETE ? [0.53, 0.88, 0.55] : [0.85, 0.85, 0.85],

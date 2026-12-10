@@ -38,6 +38,18 @@ const RARITY_LABELS: Record<Rarity, readonly [en: string, zh: string]> = {
   common: ["Common", "普通"], uncommon: ["Uncommon", "优秀"], rare: ["Rare", "稀有"], epic: ["Epic", "史诗"], legend: ["Legendary", "传说"],
 };
 
+/** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
+function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
+  const siteLocale = useEditor(state => state.siteLocale);
+  return <select aria-label={uiText("稀有度")} value={value.rarity ?? "common"} onChange={event => {
+    const rarity = event.target.value as Rarity;
+    const { rarity: _rarity, ...rest } = value;
+    onChange((rarity === "common" ? rest : { ...rest, rarity }) as T);
+  }}>
+    {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{RARITY_LABELS[entry][siteLocale === "zh_CN" ? 1 : 0]}</option>)}
+  </select>;
+}
+
 const COMMON_FAMILIES = [
   "monster", "undead", "arthropod", "zombie", "skeleton", "illager", "villager", "aquatic", "mob", "player",
 ] as const;
@@ -349,7 +361,6 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
   const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
-  const siteLocale = useEditor(state => state.siteLocale);
   const commandTextKey = (rewardId: string, suffix = "") => `tzgq.campaign.${campaignId}.${quest.id}.reward.${rewardId}${suffix}`;
   return <div>
     {entries.map((entry, index) => {
@@ -396,13 +407,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
                     <option value="loot_table">{uiText("战利品表")}</option>
                   </select>
                   <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("概率")}: {pct}%</span>
-                  <select aria-label={uiText("稀有度")} value={item.reward.rarity ?? "common"} onChange={event => {
-                    const value = event.target.value as Rarity;
-                    const { rarity: _rarity, ...rest } = item.reward;
-                    replacePool(changeAt(entry.pool, j, { ...item, reward: value === "common" ? rest : { ...rest, rarity: value } }));
-                  }}>
-                    {LOTTERY_RARITIES.map(value => <option key={value} value={value}>{RARITY_LABELS[value][siteLocale === "zh_CN" ? 1 : 0]}</option>)}
-                  </select>
+                  <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
                   {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
                 </div>
                 <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}
@@ -438,6 +443,7 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
                     <option value="command">{uiText("命令")}</option>
                     <option value="loot_table">{uiText("战利品表")}</option>
                   </select>
+                  <RaritySelect value={option} onChange={next => replaceOptions(changeAt(entry.options, k, next))} />
                   <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("上移")}</button>
                   <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("下移")}</button>
                   {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
@@ -451,11 +457,12 @@ export function Rewards({ quest, advanced, onChange, onlyId }: EntryProps) {
               ...entry, options: [...entry.options, blankLeafReward("item")],
             })}>+ {uiText("添加选项")}</button>}
           </div>
-        ) : (
+        ) : (<>
+          <div className="field"><span>{uiText("稀有度")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
             editLocale={editLocale} lang={context.lang} setLang={setLang}
             onChange={next => replace({ id: entry.id, ...next })} />
-        )}
+        </>)}
       </EntryCard>;
     })}
     {!onlyId && <button type="button" className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}

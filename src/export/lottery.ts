@@ -17,6 +17,14 @@ export function lotteryFrame(tick: number, distance: number, size: number) {
 export const LOTTERY_RARITIES = ["common", "uncommon", "rare", "epic", "legend"] as const;
 export type Rarity = typeof LOTTERY_RARITIES[number];
 export const lotteryBigWin = (rarity?: string) => rarity === "epic" || rarity === "legend";
+/**
+ * Keyword colour codes by rarity, as Minecraft's own item rarities (§e uncommon, §b rare, §d epic) plus §6 gold
+ * for legend; common keeps the template's own colour (docs/spec/ftb-parity.md §5).
+ */
+export const RARITY_CODES: Readonly<Record<Rarity, string | undefined>> = {
+  common: undefined, uncommon: "§e", rare: "§b", epic: "§d", legend: "§6",
+};
+export const rarityCode = (rarity?: string) => RARITY_CODES[rarity as Rarity];
 
 const pad = (value: number) => String(value).padStart(2, "0");
 

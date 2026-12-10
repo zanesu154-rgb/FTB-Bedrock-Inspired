@@ -552,7 +552,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         addData(d + 30, "|enabled|", text("tzgq.ui.back"));
       } else {
         const { prev, next } = detailNav(quest);
-        const navTags = `${prev.length ? "|nav_prev|" : ""}${next.length ? "|nav_next|" : ""}`;
+        const navTags = `${prev.length ? "|nav_prev|" : "|no_prev|"}${next.length ? "|nav_next|" : "|no_next|"}`;
         addData(d, "|enabled|", text("tzgq.ui.back"));
         addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
         if (inCooldown && quest.repeatable) {
@@ -561,14 +561,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         } else {
           addData(d + 4, `|${visual}|${navTags}`);
         }
-        if (prev.length) {
-          const prevLabel = prev.length === 1 ? text(prev[0].titleKey) : `${text("tzgq.ui.prev_quests")}（${prev.length}）`;
-          addData(d + DETAIL_PREV_SLOT, prevLabel, prevLabel);
-        }
-        if (next.length) {
-          const nextLabel = next.length === 1 ? text(next[0].titleKey) : `${text("tzgq.ui.next_quests")}（${next.length}）`;
-          addData(d + DETAIL_NEXT_SLOT, nextLabel, nextLabel);
-        }
+        if (prev.length) addData(d + DETAIL_PREV_SLOT, "|enabled|", text("tzgq.ui.nav_view_prev"));
+        if (next.length) addData(d + DETAIL_NEXT_SLOT, "|enabled|", text("tzgq.ui.nav_view_next"));
         quest.conditions.forEach((entry, i) => {
           const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
           const complete = visual === "claimable" || visual === "complete";
@@ -667,9 +661,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         } else if (offset === DETAIL_PREV_SLOT || offset === DETAIL_NEXT_SLOT) {
           const { prev, next } = detailNav(detailEntry.quest);
           const targets = offset === DETAIL_PREV_SLOT ? prev : next;
+          // One target jumps; several open the list over the detail, which stays as it is (docs/spec/ftb-parity.md §3).
           if (targets.length === 1) navigatePreviewQuest(targets[0]);
           else if (targets.length >= 2) {
-            setDetail(null);
             setModal(modalTag(offset === DETAIL_PREV_SLOT
               ? depsListName(campaign.id, detailEntry.quest.id)
               : nextListName(campaign.id, detailEntry.quest.id)));

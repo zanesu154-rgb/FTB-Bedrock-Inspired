@@ -34,9 +34,11 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   const inChoice = choiceReward?.type === "choice" && record.complete && !Object.hasOwn(record.rewards, choiceReward.id);
   const lotteryReward = lottery && quest.rewards[lottery.rewardIndex];
   const inLottery = lotteryReward?.type === "random";
-  const showPrev = !pending && !inChoice && !inLottery && Boolean(nav?.prev?.targets?.length);
-  const showNext = !pending && !inChoice && !inLottery && Boolean(nav?.next?.targets?.length);
-  const navTags = `${showPrev ? "|nav_prev|" : ""}${showNext ? "|nav_next|" : ""}`;
+  // Arrows show whenever the panel is idle: active with targets, dark without (docs/spec/ftb-parity.md §3).
+  const showNav = !pending && !inChoice && !inLottery;
+  const showPrev = showNav && Boolean(nav?.prev?.targets?.length);
+  const showNext = showNav && Boolean(nav?.next?.targets?.length);
+  const navTags = showNav ? `${showPrev ? "|nav_prev|" : "|no_prev|"}${showNext ? "|nav_next|" : "|no_next|"}` : "";
   if (inLottery) {
     const status = rewardStatus(record, state, lotteryReward);
     data(4, lotteryTag(lottery.rewardIndex, lottery.position, lottery.sub ?? 0, lottery.phase, {
@@ -55,10 +57,10 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : navTags}`);
   }
   if (showPrev) {
-    slots[3] = { text: nav.prev.label, action: { kind: "nav_prev", targets: nav.prev.targets } };
+    slots[3] = { text: "|enabled|", action: { kind: "nav_prev", targets: nav.prev.targets } };
   }
   if (showNext) {
-    slots[37] = { text: nav.next.label, action: { kind: "nav_next", targets: nav.next.targets } };
+    slots[37] = { text: "|enabled|", action: { kind: "nav_next", targets: nav.next.targets } };
   }
   quest.conditions.forEach((entry, i) => {
     const saved = Object.hasOwn(record.conditions, entry.id) ? record.conditions[entry.id] : { count: 0 };

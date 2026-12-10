@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_SLOTS, OVERLAY_TEXTURE, navLabels, questDetailUi,
+  DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_SLOTS, OVERLAY_TEXTURE, questDetailUi,
 } from "../../src/export/detailUi";
 import { createBookModals } from "../../src/export/bookModals";
 import { buildPackFiles } from "../../src/export/mcaddon";
@@ -26,11 +26,7 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
       ],
     });
 
-    const nav = {
-      prev: navLabels("prev", [{ id: "a", titleKey: "t.a" }, { id: "b", titleKey: "t.b" }]),
-      next: navLabels("next", [{ id: "c", titleKey: "t.c" }]),
-    };
-    const btbUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "btb", undefined, undefined, undefined, nav);
+    const btbUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "btb");
     const protoUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "prototype");
     const btbBody = Object.assign({}, ...btbUi.controls![1].body.controls!);
     const protoBody = Object.assign({}, ...protoUi.controls![1].body.controls!);
@@ -61,26 +57,24 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
     expect(btbBody.heading.text_alignment).toBe("center");
     expect(btbBody.description_scroll.controls[0]["scroll@common.scrolling_panel"].$scrolling_content).toBe("chest.detail_desc_content");
 
-    // Nav arrows bound to d+3 and d+37, gated on d+4 without " or ", tooltip uses collection_panel + always label.
-    expect(btbBody.nav_prev.collection_index).toBe(44);
-    expect(btbBody.nav_next.collection_index).toBe(44);
-    const prevChildren = Object.assign({}, ...btbBody.nav_prev.controls);
-    const nextChildren = Object.assign({}, ...btbBody.nav_next.controls);
-    expect(prevChildren.press.collection_index).toBe(43);
-    expect(nextChildren.press.collection_index).toBe(77);
-    // One static, localized tooltip per possible label; the runtime picks one by tag on d+3 / d+37.
-    const prevTips = Object.assign({}, ...prevChildren.press.controls[0].highlight.controls);
-    expect(Object.keys(prevTips)).toEqual(["label_0", "label_1", "label_2"]);
-    const variantOf = (tip: any) => tip.controls[0].variant;
-    const texts = Object.values(prevTips).map((tip: any) => Object.assign({}, ...variantOf(tip).controls).name);
-    expect(texts.map((name: any) => name.text)).toEqual(["t.a", "t.b", "tzgq.nav.prev_2"]);
-    for (const name of texts) expect(name).toMatchObject({ type: "label", localize: true });
-    expect(Object.values(prevTips).map((tip: any) => variantOf(tip).collection_index)).toEqual([43, 43, 43]);
-    expect(JSON.stringify(prevTips)).toContain("|nav:t:a|");
-    expect(JSON.stringify(prevTips)).toContain("|nav:n:2|");
-    const nextTips = Object.assign({}, ...nextChildren.press.controls[0].highlight.controls);
-    expect(Object.keys(nextTips)).toEqual(["label_0"]);
-    expect(variantOf(nextTips.label_0).collection_index).toBe(77);
+    // Nav arrows bound to d+3 and d+37, gated on d+4 without " or ": an active arrow with a fixed
+    // "view" tooltip, and a dark arrow without click mappings and a "none" tooltip (ftb-parity.md §3).
+    for (const [kind, action] of [["prev", 43], ["next", 77]] as const) {
+      const open = btbBody[`nav_${kind}`], none = btbBody[`nav_${kind}_none`];
+      expect(open.collection_index).toBe(44);
+      expect(none.collection_index).toBe(44);
+      expect(JSON.stringify(open.bindings)).toContain(`|nav_${kind}|`);
+      expect(JSON.stringify(none.bindings)).toContain(`|no_${kind}|`);
+      const openChildren = Object.assign({}, ...open.controls);
+      const noneChildren = Object.assign({}, ...none.controls);
+      expect(openChildren.press.collection_index).toBe(action);
+      expect(openChildren.press.button_mappings).toHaveLength(2);
+      expect(noneChildren.press.button_mappings).toBeUndefined();
+      expect(noneChildren.arrow_icon.color).toEqual([0.12, 0.12, 0.12]);
+      const tip = (children: any) => Object.assign({}, ...children.press.controls[0].highlight.controls).body_text.controls[0].name;
+      expect(tip(openChildren)).toMatchObject({ type: "label", localize: true, text: `tzgq.ui.nav_view_${kind}` });
+      expect(tip(noneChildren)).toMatchObject({ type: "label", localize: true, text: `tzgq.ui.nav_none_${kind}` });
+    }
     expect(JSON.stringify(btbUi)).not.toContain(" or ");
 
     // Full export passes checkChestUi with DETAIL_SLOTS=38 and packs arrow & divider textures.
@@ -212,19 +206,19 @@ describe("detail nav arrows runtime", () => {
     };
   }
 
-  it("hides arrows for 0 targets, hides arrows during pending/inChoice, and excludes hidden/secret quests", () => {
+  it("shows dark arrows for 0 targets, hides arrows during pending/inChoice, and excludes hidden/secret quests", () => {
     const h = setupRuntime();
     // q_root has 0 deps and 1 visible successor (q_mid).
     h.chest.showQuest(h.view, "q_root");
     expect(h.view.detail.slots[3]).toBeUndefined();
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "|nav:t:q_mid|" });
-    expect(h.view.detail.slots[4].text).not.toContain("|nav_prev|");
+    expect(h.view.detail.slots[37]).toMatchObject({ text: "|enabled|", action: { kind: "nav_next" } });
+    expect(h.view.detail.slots[4].text).toContain("|no_prev|");
     expect(h.view.detail.slots[4].text).toContain("|nav_next|");
 
     // q_mid has 3 deps (q_root, q_prev2, q_hidden) -> only 2 visible; 3 successors (q_next1, q_next_ch2, q_secret) -> only 2 visible.
     h.chest.showQuest(h.view, "q_mid");
-    expect(h.view.detail.slots[3]).toMatchObject({ text: "|nav:n:2|" });
-    expect(h.view.detail.slots[37]).toMatchObject({ text: "|nav:n:2|" });
+    expect(h.view.detail.slots[3].action.targets.map((q: any) => q.id)).toEqual(["q_root", "q_prev2"]);
+    expect(h.view.detail.slots[37].action.targets.map((q: any) => q.id)).toEqual(["q_next1", "q_next_ch2"]);
 
     // During inChoice or pending confirmation, arrows are removed from slots 3/37 and slot 4.
     const inChoiceSlots = h.detailMod.detailSlots(
@@ -243,20 +237,23 @@ describe("detail nav arrows runtime", () => {
     expect(pendingSlots[37]).toBeUndefined();
     expect(pendingSlots[4].text).not.toContain("|nav_prev|");
     expect(pendingSlots[4].text).not.toContain("|nav_next|");
+    expect(pendingSlots[4].text).not.toContain("|no_");
   });
 
-  it("jumps directly on 1 target, opens filtered list modal on >=2 targets, switches pages, and blocks locked chapters", () => {
+  it("jumps directly on 1 target, opens the list over the detail on >=2 targets, switches pages, and blocks locked chapters", () => {
     const h = setupRuntime();
     // 1. Single target: q_root -> right arrow (slot 37) jumps directly to q_mid.
     h.chest.showQuest(h.view, "q_root");
     h.container.setItem(60 + 37);
     h.chest.pollDetail(h.view);
+    expect(h.view.modal).toBeUndefined();
     expect(h.view.detail.quest.id).toBe("q_mid");
 
-    // 2. Multi target: q_mid -> left arrow (slot 3) opens |modal:deps:c1:q_mid| with q_hidden hidden.
+    // 2. Multi target: q_mid -> left arrow (slot 3) opens |modal:deps:c1:q_mid| with q_hidden hidden; the detail stays under it.
     h.container.setItem(60 + 3);
     h.chest.pollDetail(h.view);
-    expect(h.view.detail).toBeUndefined();
+    expect(h.view.detail.quest.id).toBe("q_mid");
+    expect(h.view.modal.underlay).toContain("d_mid");
     expect(h.view.modal?.tag).toBe("|modal:deps:c1:q_mid|");
     const hiddenRow = h.view.modal.entries.find((e: any) => e.action.id === "q_hidden");
     expect(hiddenRow.text).toBe("|hidden|");

@@ -334,13 +334,7 @@ function navTargets(view, quest, snapshot) {
   const visible = q => q && visibilityFor(view, q, snapshot) === "visible";
   const prev = (quest.deps ?? []).map(id => campaign.questsById.get(id)).filter(visible);
   const next = campaign.quests.filter(q => (q.deps ?? []).includes(quest.id) && visible(q));
-  // Item names are never localized, so the slot only carries a tag: the detail UI has a
-  // static, localized label for each target (|nav:t:<id>|) and each count (|nav:n:<n>|).
-  const label = list => list.length === 1 ? `|nav:t:${list[0].id}|` : list.length >= 2 ? `|nav:n:${list.length}|` : "";
-  return {
-    prev: { targets: prev, label: label(prev) },
-    next: { targets: next, label: label(next) },
-  };
+  return { prev: { targets: prev }, next: { targets: next } };
 }
 
 function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
@@ -508,14 +502,15 @@ function pollDetail(view) {
     if (action.kind === "nav_prev" || action.kind === "nav_next") {
       const nav = navTargets(view, detail.quest, snapshot);
       const targets = action.kind === "nav_prev" ? nav.prev.targets : nav.next.targets;
+      // One target jumps directly; several open the list beside the arrow, over the detail, and closing
+      // the list restores the detail as it was (docs/spec/ftb-parity.md §3).
       if (targets.length === 1) {
         if (navigateToQuest(view, targets[0].id, snapshot)) return;
       } else if (targets.length >= 2) {
-        const originQuestId = detail.quest.id;
-        const tag = `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:${campaign.id}:${originQuestId}|`;
-        resetDetail(view, populate);
-        openModal(view, tag, undefined, snapshot, originQuestId);
-        return;
+        const tag = `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:${campaign.id}:${detail.quest.id}|`;
+        clearButtons(player);
+        openModal(view, tag, undefined, snapshot);
+        if (view.modal) return;
       }
       updateDetail(view, snapshot, state);
       return;
