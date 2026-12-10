@@ -108,3 +108,7 @@ tzgq.ui.overflow_dropped=背包已满，%1 个物品已掉落在脚下
 tzgq.ui.prev_quests=前置任务
 tzgq.ui.next_quests=后续任务
 tzgq.ui.chapter_locked=章节未解锁
+tzgq.ui.nav_view_prev=查看依赖项
+tzgq.ui.nav_view_next=查看后续任务
+tzgq.ui.nav_none_prev=无依赖
+tzgq.ui.nav_none_next=无后续任务

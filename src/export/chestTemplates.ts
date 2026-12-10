@@ -16,6 +16,7 @@ export function factorChestDetails(groups: Group[]): Group {
     ["reward", /^reward_target_\d+$/],
     ["desc", /^description_scroll$/],
     ["confirmation", /^confirmation$/],
+    ["nav", /^nav_(?:prev|next)(?:_none)?$/],
   ] as const) {
     const candidates = new Map<string, { group: Group; name: string; control: UiControl }[]>();
     const signature = (value: Json): string => {

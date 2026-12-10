@@ -108,3 +108,7 @@ tzgq.ui.overflow_dropped=Inventory full: §e%1§r item(s) dropped at your feet
 tzgq.ui.prev_quests=Prerequisites
 tzgq.ui.next_quests=Dependent quests
 tzgq.ui.chapter_locked=Chapter is locked
+tzgq.ui.nav_view_prev=View Dependencies
+tzgq.ui.nav_view_next=View Dependants
+tzgq.ui.nav_none_prev=No Dependencies
+tzgq.ui.nav_none_next=No Dependants

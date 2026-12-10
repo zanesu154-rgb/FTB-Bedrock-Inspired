@@ -82,11 +82,21 @@ it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input s
   const overlays = entries.filter(([name]) => /^tzgq_(modal|detail)_/.test(name));
   expect(overlays.length).toBeGreaterThan(4);
   for (const [name, overlay] of overlays) {
-    const [first, body] = overlay.controls!;
+    const groups = Object.assign({}, ...overlay.controls!);
+    const [first, body] = overlay.controls!.filter(group => !("close_outside" in group));
     const shield = Object.values(first)[0];
     expect(overlay.layer, name).toBeGreaterThan(graphLayer);
     expect(shield).toMatchObject({ type: "input_panel", size: ["100%", "100%"], consume_hover_events: true });
     expect(Object.values(body)[0].layer).toBeGreaterThan(shield.layer ?? 0);
+    // Prerequisite / follow-up lists open over the detail without dimming it; a click outside closes them.
+    const navList = JSON.stringify(overlay.bindings).includes("|modal:deps:") || JSON.stringify(overlay.bindings).includes("|modal:next:");
+    if (navList) {
+      expect(overlay.layer).toBe(600);
+      expect(groups.close_outside).toMatchObject({ type: "button", size: ["100%", "100%"] });
+      expect(groups.close_outside.layer).toBeLessThan(groups.modal_body.layer);
+      expect(shield.controls!.map((group: Record<string, unknown>) => Object.keys(group)[0])).toEqual(["shield_scroll"]);
+      continue;
+    }
     expect(shield.controls).toEqual([
       { dim: expect.objectContaining({
         texture: "textures/ui/Black", size: ["100%", "100%"], alpha: skinId === "btb" ? 0.6 : 0.7,

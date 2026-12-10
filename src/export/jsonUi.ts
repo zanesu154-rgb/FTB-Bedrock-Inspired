@@ -13,7 +13,8 @@ export type UiControl = {
   text?: string;
   localize?: boolean;
   tiled?: boolean;
-  alpha?: number;
+  /** A number, or an alpha animation reference such as "@chest.tzgq_edge_pulse_out". */
+  alpha?: number | string;
   color?: [number, number, number];
   layer?: number;
   controls?: Record<string, UiControl>[];

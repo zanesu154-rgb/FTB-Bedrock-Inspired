@@ -80,7 +80,7 @@ describe("detail count badges and top-right status checkmarks", () => {
     }
   });
 
-  it("renders static reward count badges, hides count=1 items, formats XP levels, and reserves '?' for random rewards", () => {
+  it("renders static reward count badges, shows count=1 items, formats XP levels, and reserves '?' for random rewards", () => {
     const quest = makeQuest(
       [{ id: "c0", type: "checkmark" }],
       [
@@ -94,7 +94,8 @@ describe("detail count badges and top-right status checkmarks", () => {
 
     expect(controls.get("reward_count_0")?.text).toBe("8");
     expect(controls.get("reward_count_0")?.bindings).toBeUndefined();
-    expect(controls.has("reward_count_1")).toBe(false);
+    // A single item still shows "1", like Java FTB (docs/spec/ftb-parity.md §4).
+    expect(controls.get("reward_count_1")?.text).toBe("1");
     expect(controls.get("reward_count_2")?.text).toBe("50");
     expect(controls.get("reward_count_3")?.text).toBe("Lv3");
     expect(rewardCountText({ type: "random" })).toBe("?");
