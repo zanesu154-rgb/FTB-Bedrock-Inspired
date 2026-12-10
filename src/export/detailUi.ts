@@ -2,7 +2,7 @@ import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } f
 import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { LOTTERY_RARITIES, lotteryAnimated, rarityColor } from "./lottery";
+import { LOTTERY_RARITIES, lotteryAnimated, rarityCode } from "./lottery";
 import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
 import { isConditionTextKey } from "../schema/conditionText";
 import { whenClause, whenIsActive } from "./whenText";
@@ -141,8 +141,8 @@ function tooltipButton(
   language?: LangPack,
   progressSlot?: number,
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
-  /** Name colour (reward rarity) and extra lines under the name, such as a choice reward's options. */
-  extra: { titleColor?: [number, number, number]; lines?: { text: string; color?: [number, number, number] }[] } = {},
+  /** Extra lines under the name, such as a choice reward's options. */
+  extra: { lines?: { text: string }[] } = {},
 ): UiControl {
   const size = 20;
   const localized = (key: string) => [language?.en_US[key], language?.zh_CN[key]].filter((value): value is string => value !== undefined);
@@ -167,8 +167,8 @@ function tooltipButton(
       ...box(bodyOffsetX, bodyOffsetY, "100%c", "100%c"), anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
       collection_name: collection,
       controls: [
-        { name: extra.titleColor ? { ...line, color: extra.titleColor } : line },
-        ...lines.map((entry, i) => ({ [`line_${i}`]: { ...line, text: entry.text, ...(entry.color ? { color: entry.color } : {}) } })),
+        { name: line },
+        ...lines.map((entry, i) => ({ [`line_${i}`]: { ...line, text: entry.text } })),
         ...(progress ? [{ count: progress }] : []),
         ...(hint ? [{ hint: { ...line, text: hint, color: [1, 0.75, 0.2] as [number, number, number] } }] : []),
       ],
@@ -199,12 +199,9 @@ function tooltipButton(
   };
 }
 
-/** A reward's tooltip: its name in the rarity colour, and for a choice reward one "- option" line per option (§5). */
+/** A choice reward's tooltip lists one "- option" line per option (§5); rarity colours live in the text. */
 function rewardTooltipExtra(reward: Reward, key: string) {
-  if (reward.type === "choice") {
-    return { lines: reward.options.map((option, k) => ({ text: `${key}.option.${k}.line`, color: rarityColor(option.rarity) })) };
-  }
-  return { titleColor: reward.type === "random" ? undefined : rarityColor(reward.rarity) };
+  return reward.type === "choice" ? { lines: reward.options.map((_, k) => ({ text: `${key}.option.${k}.line` })) } : {};
 }
 
 function hoverTooltip(
@@ -526,9 +523,7 @@ function lotteryDialog(
           })),
           { names: gate("|lot_done|", state, panel(reward.pool.map((_, j) => ({
             [`lottery_text_${j}`]: gate(`|lot:${pad(j)}|`, state, {
-              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center",
-              // A rare win shows its name in the rarity colour, with a shadow to read on the light panel.
-              ...(rarityColor(reward.pool[j].reward.rarity) ? { color: rarityColor(reward.pool[j].reward.rarity), shadow: true } : { color: [0.16, 0.16, 0.16] }),
+              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
             }),
           })), 4)) },
           { can_spin: gate("|lot_can|", state, panel([
@@ -769,8 +764,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                       return [
                         { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
                         ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport,
-                          { titleColor: rarityColor(option.rarity) }) },
+                        { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
                       ];
                     }),
                     { cancel: button("back", d + 30, 62, 82, 86) },
@@ -914,39 +908,43 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         }
         strings[`${prefix}.condition.${i}`] = text;
       });
+      // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
+      // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any
+      // template code before the keyword (§e%1), so it wins.
       const formatLeaf = (entry: LeafReward) => {
+        const code = rarityCode(entry.rarity);
+        const key = (value: string) => code ? `${code}${value}§r` : value;
+        const own = (text: string) => code ? `${code}${text}§r` : text;
         if (entry.type === "item") {
-          return entry.textKey ? format(entry.textKey, [String(entry.count)])
-            : format("tzgq.ui.item", [detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId, String(entry.count)]);
+          return entry.textKey ? own(format(entry.textKey, [String(entry.count)]))
+            : format("tzgq.ui.item", [key(detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId), String(entry.count)]);
         }
         if (entry.type === "xp") {
-          return entry.textKey ? format(entry.textKey, [String(entry.amount)])
-            : format(`tzgq.ui.${entry.unit}`, ["", String(entry.amount)]);
+          return entry.textKey ? own(format(entry.textKey, [String(entry.amount)]))
+            : format(`tzgq.ui.${entry.unit}`, ["", key(String(entry.amount))]);
         }
-        if (entry.type === "command") return format(entry.textKey, []);
-        return entry.textKey ? format(entry.textKey, []) : format("tzgq.ui.loot_table", [lootTableName(normalizeLootTable(entry.table), locale) ?? normalizeLootTable(entry.table)]);
+        if (entry.type === "command") return own(format(entry.textKey, []));
+        return entry.textKey ? own(format(entry.textKey, [])) : format("tzgq.ui.loot_table", [key(lootTableName(normalizeLootTable(entry.table), locale) ?? normalizeLootTable(entry.table))]);
       };
-      // A rarity colour must cover the whole name, so formatting codes from the template (§e…§r) are dropped.
-      const formatNamed = (entry: LeafReward) => rarityColor(entry.rarity) ? formatLeaf(entry).replace(/§./g, "") : formatLeaf(entry);
       quest.rewards.forEach((entry, i) => {
         if (entry.type === "random") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
             ? format(entry.textKey, [])
             : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
           entry.pool.forEach((option, j) => {
-            strings[`${prefix}.reward.${i}.pool.${j}`] = formatNamed(option.reward);
+            strings[`${prefix}.reward.${i}.pool.${j}`] = formatLeaf(option.reward);
           });
         } else if (entry.type === "choice") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
             ? format(entry.textKey, [])
             : format("tzgq.ui.choice_reward", [String(entry.options.length)]);
           entry.options.forEach((option, k) => {
-            strings[`${prefix}.reward.${i}.option.${k}`] = formatNamed(option);
+            strings[`${prefix}.reward.${i}.option.${k}`] = formatLeaf(option);
             // The choice reward's tooltip lists every option, Java FTB style (docs/spec/ftb-parity.md §5).
-            strings[`${prefix}.reward.${i}.option.${k}.line`] = `- ${formatNamed(option)}`;
+            strings[`${prefix}.reward.${i}.option.${k}.line`] = `- ${formatLeaf(option)}`;
           });
         } else {
-          strings[`${prefix}.reward.${i}`] = formatNamed(entry);
+          strings[`${prefix}.reward.${i}`] = formatLeaf(entry);
         }
       });
     }

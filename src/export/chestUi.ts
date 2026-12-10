@@ -255,8 +255,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
 function btbChrome(root: UiControl) {
   for (const group of root.controls ?? []) for (const [name, control] of Object.entries(group)) {
     // Dark text meant for the light default canvas turns light on BTB's dark panels.
-    // A rarity-coloured lottery name (it has a shadow) keeps its colour.
-    if (name === "heading" || name === "modal_title" || name === "prompt" || (name.startsWith("lottery_text") && !control.shadow)) control.color = [0.92, 0.94, 0.97];
+    if (name === "heading" || name === "modal_title" || name === "prompt" || name.startsWith("lottery_text")) control.color = [0.92, 0.94, 0.97];
     if (name === "close_icon") {
       Object.assign(control, image(BTB_CLOSE, [0, 0], [15, 15], 3), { anchor_from: "center", anchor_to: "center" });
     }

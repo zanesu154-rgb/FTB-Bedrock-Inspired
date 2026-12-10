@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detailLanguage, questDetailUi } from "../../src/export/detailUi";
-import { RARITY_COLORS } from "../../src/export/lottery";
+import { RARITY_CODES } from "../../src/export/lottery";
 import { parseConfig, type Quest } from "../../src/schema/quest";
 import type { UiControl } from "../../src/export/jsonUi";
 import { context } from "../helpers";
@@ -42,34 +42,36 @@ describe("reward rarity colours", () => {
     expect(config.campaigns[0].quests[0].rewards[0]).toMatchObject({ rarity: "rare" });
   });
 
-  it("colours reward names and lists choice options with their own colours", () => {
+  it("colours only the keyword in the generated text and lists choice options", () => {
     const ui = questDetailUi(quest, "q1", 10, context().lang);
-    const tooltipRows = (target: string) => {
-      const highlight = find(find(ui, target)!, "highlight")!;
-      return Object.assign({}, ...find(highlight, "body_text")!.controls!) as Record<string, UiControl>;
-    };
-    expect(tooltipRows("reward_target_0").name.color).toEqual(RARITY_COLORS.rare);
-    const choice = tooltipRows("reward_target_1");
-    expect(choice.name.color).toBeUndefined();
+    const highlight = find(find(ui, "reward_target_1")!, "highlight")!;
+    const choice = Object.assign({}, ...find(highlight, "body_text")!.controls!) as Record<string, UiControl>;
     expect(choice.line_0).toMatchObject({ type: "label", localize: true, text: "tzgq.detail.q1.reward.1.option.0.line" });
-    expect(choice.line_0.color).toBeUndefined();
-    expect(choice.line_1.color).toEqual(RARITY_COLORS.legend);
-    // The options in the choice panel carry their colour too.
-    expect(tooltipRows("option_target_1").name.color).toEqual(RARITY_COLORS.legend);
-    expect(tooltipRows("reward_target_2").name.color).toBeUndefined();
+    expect(choice.line_1.text).toBe("tzgq.detail.q1.reward.1.option.1.line");
+    expect(choice.name.color).toBeUndefined();
+    expect(choice.line_1.color).toBeUndefined();
 
     const base = context().lang;
-    const lang = detailLanguage([{ id: "q1", quest }], { ...base, zh_CN: { ...base.zh_CN, "tzgq.ui.item": "奖励 %2 个§e%1§r" } });
-    // Template colour codes would override the rarity colour, so coloured names drop them; plain ones keep them.
-    expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.1"]).not.toContain("§");
-    expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.0"]).toContain("§e");
-    expect(lang.zh_CN["tzgq.detail.q1.reward.1.option.1.line"]).toBe(`- ${lang.zh_CN["tzgq.detail.q1.reward.1.option.1"]}`);
+    const zh = { ...base.zh_CN, "tzgq.ui.item": "奖励 %2 个§e%1§r", "tzgq.ui.points": "奖励 %2 点经验" };
+    const lang = detailLanguage([{ id: "q1", quest }], { ...base, zh_CN: zh }).zh_CN;
+    const diamond = lang["tzgq.detail.q1.reward.0"];
+    // Rare: the item name follows the template's §e with §b, so only the keyword is aqua.
+    expect(diamond).toMatch(/^奖励 1 个§e§b.+§r§r$/);
+    expect(lang["tzgq.detail.q1.reward.1.option.0"]).toMatch(/^奖励 2 个§e[^§]+§r$/);
+    expect(lang["tzgq.detail.q1.reward.1.option.1"]).toContain(RARITY_CODES.legend);
+    expect(lang["tzgq.detail.q1.reward.1.option.1.line"]).toBe(`- ${lang["tzgq.detail.q1.reward.1.option.1"]}`);
+    expect(lang["tzgq.detail.q1.reward.2.pool.0"]).toContain(RARITY_CODES.epic);
+    expect(lang["tzgq.detail.q1.reward.2.pool.1"]).toBe("奖励 5 点经验");
   });
 
-  it("shows a rare lottery win in its colour with a shadow", () => {
-    const lotteryQuest = { ...quest, rewards: [{ ...quest.rewards[2], animation: undefined }] } as unknown as Quest;
-    const ui = questDetailUi(lotteryQuest, "q1", 10, context().lang, undefined, "btb");
-    expect(find(ui, "lottery_text_0")).toMatchObject({ color: RARITY_COLORS.epic, shadow: true });
-    expect(find(ui, "lottery_text_1")).toMatchObject({ color: [0.16, 0.16, 0.16] });
+  it("colours the XP amount and the whole text of an author's own wording", () => {
+    const own = { ...quest, rewards: [
+      { id: "x", type: "xp", amount: 7, unit: "levels", rarity: "epic" },
+      { id: "c", type: "command", command: "say hi", textKey: "t.cmd", rarity: "legend" },
+    ] } as unknown as Quest;
+    const base = context().lang;
+    const lang = detailLanguage([{ id: "q1", quest: own }], { ...base, zh_CN: { ...base.zh_CN, "tzgq.ui.levels": "奖励 %2 级经验", "t.cmd": "神秘礼物" } }).zh_CN;
+    expect(lang["tzgq.detail.q1.reward.0"]).toBe("奖励 §d7§r 级经验");
+    expect(lang["tzgq.detail.q1.reward.1"]).toBe("§6神秘礼物§r");
   });
 });
