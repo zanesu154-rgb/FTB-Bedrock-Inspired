@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { preview, resolveConfig } from "vite";
+
+const { base } = await resolveConfig({}, "build");
+const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+try {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile });
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.clock.install();
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
+    await page.locator(".package-shell").waitFor();
+    const tree = page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true });
+    if (!(await tree.isVisible())) await page.getByRole("button", { name: "项目 / 章节", exact: true }).click();
+    await tree.click();
+    await page.getByRole("button", { name: "启用悬赏榜" }).click();
+    await page.locator("label").filter({ hasText: "刷新悬赏花费" }).locator("select").selectOption("item");
+    await page.getByRole("spinbutton", { name: "花费", exact: true }).fill("7");
+    await page.getByRole("checkbox", { name: "配置声望解锁" }).check();
+    await page.getByRole("button", { name: /声望阈值/ }).click();
+    await page.getByRole("spinbutton", { name: "声望阈值", exact: true }).fill("1");
+    await page.getByRole("spinbutton", { name: "刷新悬赏折扣 (%)", exact: true }).fill("33");
+    await page.getByRole("button", { name: "新悬赏", exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "悬赏详情" });
+    await edit.locator("label").filter({ hasText: "说明" }).locator("textarea").fill("第一段悬赏描述\n第二段悬赏描述");
+    await edit.locator("label").filter({ hasText: "告示牌材质" }).locator("select").selectOption("cherry");
+    await edit.locator("label").filter({ hasText: "限时（游戏分钟）" }).locator("input").fill("0.1");
+    await edit.getByRole("button", {name: "取消", exact: true}).click();
+    await page.getByRole("button", { name: "玩家视角", exact: true }).click();
+    const board = page.locator('[data-ui-control="tzgq_bounty_board"]');
+    const offer = board.getByRole("button", {name: "新悬赏", exact: true});
+    await offer.waitFor();
+    assert.equal(await board.locator('[data-texture$="cherry_backing"]').count(), 1);
+    assert.equal(await board.locator('[data-ui-control="barrier"]').count(), 4);
+    await board.getByText("声望值未达标").waitFor();
+    const proof = page.locator(".proof-tools");
+    await proof.locator("summary").click();
+    for (const [name, value] of [["预览刷新（游戏分钟）", "0.5"], ["预览失败补位（游戏分钟）", "0.25"], ["预览放弃补位（游戏分钟）", "0.2"]]) {
+      const field = proof.getByRole("spinbutton", { name });
+      await field.fill(value);
+      await field.press("Tab");
+    }
+    await proof.locator("summary").click();
+    assert.match(await board.locator('[data-ui-control="refresh_time"]').innerText(), /^(29|30)s$/);
+    const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
+    if (!mobile) {
+      await refresh.hover();
+      await refresh.getByText("消耗7个绿宝石").waitFor();
+    }
+    await refresh.click();
+    await offer.waitFor();
+    if (!mobile) {
+      await offer.hover();
+      const tooltip = board.locator(".preview-tooltip").filter({ hasText: "第一段悬赏描述" });
+      await tooltip.waitFor();
+      assert.match(await tooltip.innerText(), /普通.*新悬赏/s);
+    }
+    await offer.click();
+    const detail = page.locator('[data-ui-control^="tzgq_bounty_detail_"]');
+    await detail.locator('[data-ui-control="description"]').filter({ hasText: "第二段悬赏描述" }).waitFor();
+    assert.match(await detail.locator('[data-ui-control="description"]').innerText(), /第一段悬赏描述\n第二段悬赏描述/);
+    await detail.getByRole("button", { name: "接取", exact: true }).click();
+    await detail.locator('[data-ui-control="bounty_time"] [data-texture="textures/ui/timer"]').waitFor();
+    await detail.getByRole("button", { name: "放弃", exact: true }).click();
+    await detail.getByText("确认放弃这条悬赏？").waitFor();
+    await detail.getByRole("button", { name: "确认", exact: true }).click();
+    await board.locator('[data-ui-control="barrier"]').nth(4).waitFor();
+    assert.match((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).join(" "), /(?:^| )(11|12)s(?: |$)/);
+    await page.clock.fastForward(13000);
+    await offer.waitFor();
+    await offer.click();
+    await detail.getByRole("button", { name: "接取", exact: true }).click();
+    await page.clock.fastForward(7000);
+    await board.locator('[data-texture="textures/ui/redX1"] img').waitFor();
+    assert.equal(await board.locator('[data-texture="textures/ui/redX1"] img').evaluate(img => img.naturalWidth), 12);
+    await detail.getByRole("button", { name: "取消任务", exact: true }).click();
+    await board.locator('[data-ui-control="barrier"]').nth(4).waitFor();
+    assert.match((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).join(" "), /(?:^| )(14|15)s(?: |$)/);
+    await page.clock.fastForward(16000);
+    await offer.click();
+    await detail.getByRole("button", { name: "接取", exact: true }).click();
+    await proof.locator("summary").click();
+    await proof.getByRole("button", { name: "设为可交付", exact: true }).click();
+    await proof.locator("summary").click();
+    await detail.getByRole("button", { name: "领取", exact: true }).click();
+    assert.equal(await board.locator('[data-ui-control="reputation"]').innerText(), "1");
+    assert.equal(await board.getByText("声望值未达标").count(), 0);
+    if (!mobile) {
+      await refresh.hover();
+      await refresh.getByText("消耗5个绿宝石").waitFor();
+    }
+    await board.getByRole("button", { name: "切换系列", exact: true }).click();
+    const dialog = page.locator('[data-ui-control^="tzgq_modal_"]').filter({hasText: "悬赏榜"});
+    await dialog.waitFor();
+    assert.deepEqual(errors, []);
+    console.log(`${mobile ? "mobile" : "desktop"} generated bounty board, tooltip/detail, timer and series switch passed`);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.httpServer.close(resolve));
+}

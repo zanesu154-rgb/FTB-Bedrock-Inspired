@@ -1,106 +1,151 @@
 import { useEffect, useState } from "react";
 import type { Bounty, BountyBoard } from "../schema/quest";
+import {
+  acceptOffer, boardBenefits, cooldown, discountedCost, fillOffers, newBoard, refreshBoard, rescheduleRefresh,
+  type BoardSlot, type BoardState, type BountyTimings,
+} from "./bountyBoard";
 
-type OfferSlot = { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; deadline?: number };
-type Slot = OfferSlot | { readyAt: number } | undefined;
-type PreviewBoard = { slots: Slot[]; reputation: number; nextRefresh: number };
+type Preview = { state: BoardState; reputation: number };
+type PreviewSlot = { readyAt: number } | {
+  offer: Bounty; status: Exclude<BoardSlot["state"], "empty">; instance: number; deadline?: number;
+};
+type SlotAction = "accept" | "ready" | "remove";
+type Action = { kind: SlotAction; index: number; instance: number }
+  | { kind: "refresh" }
+  | { kind: "timer"; key: keyof BountyTimings; minutes: number };
+
+const tickNow = () => Math.floor(Date.now() / 50);
+const startPreview = (tick: number): Preview => ({ state: newBoard(tick), reputation: 0 });
+
+function effectiveTimings(board: BountyBoard, state: BoardState): BountyTimings {
+  return {
+    refresh: state.timings?.refresh ?? board.refreshMinutes,
+    failed: state.timings?.failed ?? board.failedCooldownMinutes ?? 3,
+    abandon: state.timings?.abandon ?? board.abandonCooldownMinutes ?? 8,
+  };
+}
+
+const rerollIndices = (state: BoardState, capacity: number) =>
+  state.slots.flatMap((slot, index) => index < capacity && slot.state === "offered" ? [index] : []);
+
+export function advanceBountyPreview(previous: Preview | undefined, board: BountyBoard, tick: number,
+  questComplete: (id: string) => boolean, action?: Action, random = Math.random): Preview {
+  const state = previous ? structuredClone(previous.state) : newBoard(tick);
+  let reputation = previous?.reputation ?? 0;
+  const offers = new Map(board.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer] as const)));
+  const addReputation = (points: number) => {
+    reputation = Math.min(2147483647, Math.max(-2147483648, reputation + points));
+  };
+  const qualifies = ({ requires }: BountyBoard["pools"][number]) =>
+    reputation >= (requires?.reputation ?? -Infinity) && (!requires?.questId || questComplete(requires.questId));
+  // Like readBountyBoard, finish the current draw before applying failure penalties and rereading.
+  const read = () => {
+    let penalties: number[];
+    do {
+      penalties = [];
+      refreshBoard(state, board, tick, boardBenefits(board, reputation), offers, qualifies,
+        offer => penalties.push(-(offer.failReputation ?? 0)), random);
+      penalties.forEach(addReputation);
+    } while (penalties.length);
+  };
+
+  read();
+  const { slots: capacity } = boardBenefits(board, reputation);
+  if (action?.kind === "refresh" && board.reroll) {
+    fillOffers(state, board, rerollIndices(state, capacity), qualifies, random);
+  } else if (action?.kind === "timer") {
+    const { key, minutes } = action;
+    if (Number.isFinite(minutes) && minutes >= 0 && minutes <= 1440 && (key !== "refresh" || minutes > 0)) {
+      state.timings = { ...state.timings, [key]: minutes };
+      if (key === "refresh") rescheduleRefresh(state, tick, minutes);
+    }
+  } else if (action && "index" in action) {
+    const { index, instance, kind } = action;
+    const slot = state.slots[index];
+    if (slot && slot.state !== "empty" && slot.instance === instance) {
+      const offer = offers.get(slot.bountyId)!;
+      if (kind === "accept" && index < capacity) {
+        // The shared acceptance rule counts active and ready slots in this latest state.
+        acceptOffer(state, board, index, instance, offer, tick);
+      } else if (kind === "ready" && slot.state === "active") {
+        slot.state = "ready";
+        slot.record.complete = true;
+      } else if (kind === "remove" && slot.state !== "offered") {
+        const timings = effectiveTimings(board, state);
+        const minutes = slot.state === "ready" ? board.cooldownMinutes : slot.state === "failed" ? timings.failed : timings.abandon;
+        cooldown(state, index, tick, minutes);
+        addReputation(slot.state === "ready" ? offer.reputation : slot.state === "active" ? -(offer.abandonReputation ?? 0) : 0);
+        // The open preview reads the board again to show any newly unlocked or refillable slots.
+        read();
+      }
+    }
+  }
+  return { state, reputation };
+}
 
 export function useBountyPreview(board: BountyBoard | undefined, open: boolean, questComplete: (id: string) => boolean) {
-  const [now, setNow] = useState(Date.now);
-  const [preview, setPreview] = useState<PreviewBoard>({ slots: [], reputation: 0, nextRefresh: 0 });
-
-  function fill(state: PreviewBoard, tick: number, refresh: boolean, manual = false) {
-    if (!board) return state;
-    const capacity = slotsFor(board, state.reputation);
-    const slots = Array.from({ length: Math.max(capacity, state.slots.length) }, (_, index) => {
-      const slot = state.slots[index];
-      return index >= capacity && slot && "offer" in slot && slot.status === "offered" ? undefined : slot;
-    });
-    const replace = slots.map((slot, index) => index < capacity && (
-      slot && "offer" in slot ? refresh && slot.status === "offered" : !manual && (!slot || tick >= slot.readyAt)));
-    const used = new Set(slots.flatMap((slot, index) => !replace[index] && slot && "offer" in slot ? [slot.offer.id] : []));
-    const pools = board.pools.filter(pool => state.reputation >= (pool.requires?.reputation ?? 0) &&
-      (!pool.requires?.questId || questComplete(pool.requires.questId)));
-    for (let index = 0; index < slots.length; index++) {
-      if (!replace[index]) continue;
-      const candidates = pools.map(pool => ({ ...pool, bounties: pool.bounties.filter(offer => !used.has(offer.id)) }))
-        .filter(pool => pool.bounties.length);
-      const pool = weighted(candidates);
-      const offer = pool && weighted(pool.bounties);
-      slots[index] = offer ? { offer, status: "offered" } : { readyAt: state.nextRefresh };
-      if (offer) used.add(offer.id);
-    }
-    return { ...state, slots };
-  }
-
+  const [tick, setTick] = useState(tickNow);
+  const [preview, setPreview] = useState(() => startPreview(tick));
   useEffect(() => {
-    const tick = Date.now();
-    setNow(tick);
-    setPreview(fill({ slots: [], reputation: 0, nextRefresh: tick + (board?.refreshMinutes ?? 5) * 60000 }, tick, false));
-  // Reset the simulated player when the authored board changes.
+    const current = tickNow();
+    setTick(current);
+    setPreview(board ? advanceBountyPreview(undefined, board, current, questComplete) : startPreview(current));
   }, [board]);
 
   useEffect(() => {
     if (!open || !board) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    setTick(tickNow());
+    const timer = window.setInterval(() => setTick(tickNow()), 1000);
     return () => window.clearInterval(timer);
   }, [board, open]);
 
-  useEffect(() => {
-    if (!board || !open || !preview.nextRefresh) return;
-    const expired = preview.slots.some(slot => slot && "offer" in slot && slot.status === "active" && slot.deadline !== undefined && slot.deadline <= now);
-    const refresh = now >= preview.nextRefresh;
-    const capacity = slotsFor(board, preview.reputation);
-    const refill = preview.slots.some((slot, index) => index < capacity && slot && "readyAt" in slot && slot.readyAt <= now);
-    if (!expired && !refresh && !refill) return;
-    setPreview(current => {
-      let reputation = current.reputation;
-      const slots = current.slots.map(slot => {
-        if (!slot || !("offer" in slot) || slot.status !== "active" || slot.deadline === undefined || slot.deadline > now) return slot;
-        reputation -= slot.offer.failReputation ?? 0;
-        return { ...slot, status: "failed" } as const;
-      });
-      return fill({ slots, reputation, nextRefresh: refresh ? now + board.refreshMinutes * 60000 : current.nextRefresh }, now, refresh);
-    });
-  }, [now, board, open, preview]);
-
-  const capacity = board ? slotsFor(board, preview.reputation) : 0;
-  const active = preview.slots.filter(slot => slot && "offer" in slot && (slot.status === "active" || slot.status === "ready")).length;
-  const canAccept = Boolean(board && active < board.maxActive);
-  const canRefresh = preview.slots.some((slot, index) => index < capacity && slot && "offer" in slot && slot.status === "offered");
-
-  function act(index: number, action: "accept" | "ready" | "remove") {
+  function update(at: number, action?: Action) {
     if (!board) return;
-    const tick = Date.now();
-    setNow(tick);
+    // React can replay an updater. Reuse the same random draws for each replay.
+    const draws: number[] = [];
     setPreview(current => {
-      const slot = current.slots[index];
-      if (!slot || !("offer" in slot)) return current;
-      const slots = current.slots.slice();
-      let reputation = current.reputation;
-      if (action === "accept" && slot.status === "offered" && canAccept && index < capacity) {
-        slots[index] = { ...slot, status: "active", deadline: slot.offer.timeLimitMinutes ? tick + slot.offer.timeLimitMinutes * 60000 : undefined };
-      } else if (action === "ready" && slot.status === "active") {
-        slots[index] = { ...slot, status: "ready" };
-      } else if (action === "remove" && slot.status !== "offered") {
-        const minutes = slot.status === "ready" ? board.cooldownMinutes : slot.status === "failed" ? board.failedCooldownMinutes : board.abandonCooldownMinutes;
-        reputation += slot.status === "ready" ? slot.offer.reputation : slot.status === "active" ? -(slot.offer.abandonReputation ?? 0) : 0;
-        slots[index] = { readyAt: tick + minutes * 60000 };
-      } else return current;
-      return fill({ ...current, slots, reputation }, tick, false);
+      let index = 0;
+      return advanceBountyPreview(current, board, at, questComplete, action, () => {
+        const draw = index++;
+        return draws[draw] ?? (draws[draw] = Math.random());
+      });
     });
   }
 
-  return { ...preview, now, capacity, canAccept, canRefresh, act,
-    refresh: () => setPreview(current => fill(current, Date.now(), true, true)) };
-}
+  useEffect(() => {
+    if (open) update(tick);
+  }, [board, open, tick]);
 
-function slotsFor(board: BountyBoard, reputation: number) {
-  return board.slots + (board.reputation?.unlocks ?? [])
-    .reduce((count, rule) => count + (reputation >= rule.at ? rule.slots ?? 0 : 0), 0);
-}
+  function dispatch(action: Action) {
+    const current = tickNow();
+    setTick(current);
+    update(current, action);
+  }
 
-function weighted<T extends { weight: number }>(entries: readonly T[]): T | undefined {
-  let roll = Math.random() * entries.reduce((sum, entry) => sum + entry.weight, 0);
-  return entries.find(entry => (roll -= entry.weight) < 0);
+  const { state, reputation } = preview;
+  const benefits = board ? boardBenefits(board, reputation) : { slots: 0, discount: 0 };
+  const active = state.slots.filter(slot => slot.state === "active" || slot.state === "ready").length;
+  const offers = new Map(board?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer] as const)));
+  const slots = state.slots.map((slot): PreviewSlot | undefined => {
+    if (slot.state === "empty") return { readyAt: slot.readyAt * 50 };
+    const offer = offers.get(slot.bountyId);
+    if (!offer) return undefined;
+    return {
+      offer, status: slot.state, instance: slot.instance,
+      deadline: slot.state !== "offered" && slot.deadline !== undefined ? slot.deadline * 50 : undefined,
+    };
+  });
+  return {
+    slots, reputation, capacity: benefits.slots, nextRefresh: state.nextRefresh * 50, now: tick * 50,
+    canAccept: Boolean(board && active < board.maxActive),
+    canRefresh: Boolean(board?.reroll && rerollIndices(state, benefits.slots).length),
+    price: board?.reroll && discountedCost(board.reroll.cost, benefits.discount),
+    timings: board && effectiveTimings(board, state),
+    act: (index: number, kind: SlotAction) => {
+      const slot = state.slots[index];
+      if (slot && slot.state !== "empty") dispatch({ kind, index, instance: slot.instance });
+    },
+    refresh: () => dispatch({ kind: "refresh" }),
+    setTimer: (key: keyof BountyTimings, minutes: number) => dispatch({ kind: "timer", key, minutes }),
+  };
 }
