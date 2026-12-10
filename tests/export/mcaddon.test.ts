@@ -22,6 +22,10 @@ describe("mcaddon", () => {
     expect(names.some((name) => name.startsWith("Quests_BP/"))).toBe(true);
     expect(names.some((name) => name.startsWith("Quests_RP/"))).toBe(true);
     expect(names.every((name) => name.startsWith("Quests_BP/") || name.startsWith("Quests_RP/"))).toBe(true);
+    for (const pack of ["Quests_BP", "Quests_RP"]) {
+      const path = `${pack}/pack_icon.png`;
+      expect(await zip.file(path)!.async("uint8array")).toEqual(input.template.get(path));
+    }
     const edge = names.find((name) => name.includes("/textures/tzgq/edge_") && name.endsWith(".png"));
     expect(edge).toBeTruthy();
     const bytes = await zip.file(edge!)!.async("uint8array");
