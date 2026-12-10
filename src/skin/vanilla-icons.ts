@@ -14,6 +14,8 @@ export const LOGICAL_VANILLA: Record<string, string> = {
 const RELEASE_ALIASES: Record<string, string> = {
   book: "minecraft:book", wood: "minecraft:oak_planks", sword: "minecraft:iron_sword",
   fire: "minecraft:blaze_powder", portal: "minecraft:ender_pearl",
+  "minecraft:redstone_wire": "minecraft:redstone",
+  "minecraft:magma": "minecraft:magma_block",
 };
 
 export function releaseIdFor(icon: string) {
@@ -33,6 +35,10 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:apple": "textures/items/apple",
   "minecraft:diamond": "textures/items/diamond",
   "minecraft:emerald": "textures/items/emerald",
+  "minecraft:redstone": "textures/items/redstone_dust",
+  "minecraft:redstone_wire": "textures/items/redstone_dust",
+  "minecraft:magma": "textures/tzgq/icons/magma_block",
+  "minecraft:magma_block": "textures/tzgq/icons/magma_block",
   "minecraft:stick": "textures/items/stick",
   "minecraft:cobblestone": "textures/blocks/cobblestone",
   "minecraft:stone": "textures/blocks/stone",

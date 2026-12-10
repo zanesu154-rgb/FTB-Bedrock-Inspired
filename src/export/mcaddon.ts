@@ -229,9 +229,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         continue;
       }
     }
-    const bytes = input.releaseIcons?.get(id) ?? input.releaseIconSequences?.get(id)?.[0];
-    if (!bytes || !isReleasePng(bytes)) continue;
     const texture = releaseIconTexture(id);
+    const bytes = input.releaseIcons?.get(id) ?? input.releaseIconSequences?.get(id)?.[0] ?? input.template.get(`Quests_RP/${texture}.png`);
+    if (!bytes || !isReleasePng(bytes)) continue;
     put(`Quests_RP/${texture}.png`, bytes);
     releaseTextures.set(id, texture);
     iconStats.count++;

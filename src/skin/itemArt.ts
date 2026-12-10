@@ -8,7 +8,7 @@ const VANILLA_WEB_TEXTURES = new Set([
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
   ...Object.values(LOGICAL_VANILLA), "textures/items/book_normal",
-  "textures/items/coal", "textures/items/diamond", "textures/items/emerald",
+  "textures/items/coal", "textures/items/diamond", "textures/items/emerald", "textures/items/redstone_dust",
   "textures/items/experience_bottle", "textures/items/gold_ingot", "textures/items/iron_ingot",
   "textures/blocks/obsidian",
 ]);
@@ -22,7 +22,8 @@ export function vanillaTextureUrl(texture: string): string | undefined {
 
 export function editorIconUrl(icon: string): string | null {
   const asset = resolveForeground(icon, false);
-  return vanillaTextureUrl(asset.texture) ?? (icon === "minecraft:torch" && asset.local ? publicUrl(asset.local) : null);
+  return vanillaTextureUrl(asset.texture) ??
+    (asset.local && (icon === "minecraft:torch" || asset.texture.startsWith("textures/tzgq/icons/")) ? publicUrl(asset.local) : null);
 }
 
 /** Built-in item art, unless the player imported a replacement image. */

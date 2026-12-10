@@ -15,7 +15,7 @@ import type { UiControl } from "./jsonUi";
 import { wrapTooltipText } from "./tooltipText";
 import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
-import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
+import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import type { Bounty } from "../schema/quest";
@@ -341,7 +341,7 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
     : condition.type === "scoreboard" ? "minecraft:oak_sign"
     : condition.type === "script_event" ? "minecraft:command_block"
     : undefined;
-  return item ? release?.get(item) ?? representativeTextures[item] ??
+  return item ? release?.get(releaseIdFor(item) ?? item) ?? representativeTextures[item] ??
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
 }
 
@@ -359,7 +359,7 @@ export function rewardCountText(reward: { type: string; count?: number; amount?:
 
 function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
   if (reward.type === "item") {
-    return releaseTextures?.get(reward.itemId) ??
+    return releaseTextures?.get(reward.itemId) ?? releaseTextures?.get(releaseIdFor(reward.itemId) ?? reward.itemId) ??
       (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : "textures/tzgq/start_badge_claimable");
   }
   if (reward.type === "xp") return VANILLA_ICONS["minecraft:experience_bottle"];
