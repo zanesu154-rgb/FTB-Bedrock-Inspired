@@ -423,7 +423,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   // Rarity frames for the lottery panel, only when some random reward plays it.
   if (input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.rewards.some(lotteryAnimated)))) {
     for (let index = 0; index < LOTTERY_RARITIES.length; index++) copyTexture(input, put, `lot_frame_${index}.png`);
-    for (const side of ["left", "right"]) copyTexture(input, put, `lot_fade_${side}.png`);
+    for (const name of ["lot_fade_left", "lot_fade_right", "lot_solid"]) copyTexture(input, put, `${name}.png`);
   }
   const shade = new Uint8Array(3 * 3 * 4);
   for (let channel = 3; channel < shade.length; channel += 4) shade[channel] = 255;

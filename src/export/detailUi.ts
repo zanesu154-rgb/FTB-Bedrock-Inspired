@@ -427,16 +427,14 @@ export function lotterySlideAnimations(): Record<string, Record<string, unknown>
   }]));
 }
 
-/** Rarity frame texture; every path has the same length so the runtime can join it to an icon path. */
-export const lotteryFrameTexture = (rarity?: string) =>
-  `textures/tzgq/lot_frame_${Math.max(0, LOTTERY_RARITIES.indexOf((rarity ?? "common") as typeof LOTTERY_RARITIES[number]))}`;
-const LOTTERY_FRAME_LENGTH = lotteryFrameTexture().length;
+/** Rarity frame texture (lot_frame_0 common … lot_frame_4 legend). */
+export const lotteryFrameTexture = (index: number) => `textures/tzgq/lot_frame_${index}`;
 /** Detail slots that carry the six rolling cells (the condition submit buttons, unused while the panel is open). */
 export const LOTTERY_CELL_SLOT = 17;
 
-/** What the runtime writes into a cell slot for a pool entry: frame path then icon path. */
+/** What the runtime writes into a cell slot for a pool entry: its icon texture. */
 export function lotteryCellText(entry: LeafReward, releaseTextures?: ReadonlyMap<string, string>) {
-  return lotteryFrameTexture(entry.rarity) + rewardArt(entry, releaseTextures);
+  return rewardArt(entry, releaseTextures);
 }
 
 /** generated/lottery.js: cell texts per random reward that plays the lottery, keyed campaign/quest/reward. */
@@ -471,23 +469,12 @@ function lotteryDialog(
   const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
   });
-  const staticCell = (j: number, x: number): UiControl => ({
-    ...box(x - 15, 2, 30, 30), type: "panel",
-    controls: [
-      { frame: { ...box(0, 0, 30, 30), type: "image", texture: lotteryFrameTexture(reward.pool[j].reward.rarity), layer: 3 } },
-      { icon: resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(5, 5, 20, 20), iconStrips, usedAnims, { layer: 4 }) },
-    ],
-  });
-  const text = "(#hover_text - '§f' - '§o' - '§r')";
-  const frameOf = `('%.${LOTTERY_FRAME_LENGTH}s' * ${text})`;
+  // Cells carry icons only; the rarity frame sits fixed on the middle cell.
+  const staticCell = (j: number, x: number): UiControl =>
+    resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(x - 10, 7, 20, 20), iconStrips, usedAnims, { layer: 4 });
   const boundCell = (k: number, x: number): UiControl => ({
-    ...box(x - 15, 2, 30, 30), type: "collection_panel", collection_name: collection,
-    controls: [
-      { frame: { ...box(0, 0, 30, 30), type: "image", layer: 3, collection_index: d + LOTTERY_CELL_SLOT + k + 2,
-        bindings: [hover, view(frameOf, "#texture")] } },
-      { icon: { ...box(5, 5, 20, 20), type: "image", layer: 4, collection_index: d + LOTTERY_CELL_SLOT + k + 2,
-        bindings: [hover, view(`(${text} - ${frameOf})`, "#texture")] } },
-    ],
+    ...box(x - 10, 7, 20, 20), type: "image", layer: 4, collection_index: d + LOTTERY_CELL_SLOT + k + 2,
+    bindings: [hover, view("(#hover_text - '§f' - '§o' - '§r')", "#texture")],
   });
   return gate(`|lottery:${r}|`, state, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
@@ -498,9 +485,10 @@ function lotteryDialog(
         controls: [
           { frame: image("start_canvas") },
           { lottery_text_title: { ...label(`${prefix}.reward.${r}`, 12, 8, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
-          // Pointer behind the middle cell; bright once stopped.
-          { pointer: { ...tinted("start_hover", 0.35, [1, 1, 1]), ...box(105 - 17, centerY - 17, 34, 34), layer: 2 } },
-          { pointer_done: gate("|lot_done|", state, { ...tinted("start_hover", 0.8, [1, 1, 1]), ...box(105 - 18, centerY - 18, 36, 36), layer: 2 }) },
+          // One solid colour behind the reel, matched by the fades, so their edges vanish into it.
+          // (BTB's panel texture is slightly translucent, so there the whole inside of the dialog gets it.)
+          { reel_bg: { ...tinted("lot_solid", 1, panelColor),
+            ...(skin === "btb" ? box(3, 3, 204, 102) : box(windowX, centerY - 18, LOTTERY_WINDOW, 36)), layer: 1 } },
           { reel: {
             type: "collection_panel", collection_name: collection, ...box(windowX, centerY - 17, LOTTERY_WINDOW, 34), clips_children: true, layer: 3,
             controls: [
@@ -524,6 +512,16 @@ function lotteryDialog(
               { fade_right: { ...tinted("lot_fade_right", 1, panelColor), ...box(LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false } },
             ],
           } },
+          // Middle frame: common while scrolling, the win's rarity once stopped (drawn over common).
+          { frame_common: {
+            ...box(105 - 16, centerY - 16, 32, 32), type: "image", texture: lotteryFrameTexture(0), layer: 9,
+            collection_index: state, bindings: [details, hover, view(`(not ${hasTag("|rar:")})`)],
+          } },
+          ...LOTTERY_RARITIES.slice(1).map((_, i) => ({
+            [`frame_${LOTTERY_RARITIES[i + 1]}`]: gate(`|rar:${i + 1}|`, state, {
+              ...box(105 - 16, centerY - 16, 32, 32), type: "image", texture: lotteryFrameTexture(i + 1), layer: 10,
+            }),
+          })),
           { names: gate("|lot_done|", state, panel(reward.pool.map((_, j) => ({
             [`lottery_text_${j}`]: gate(`|lot:${pad(j)}|`, state, {
               ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],

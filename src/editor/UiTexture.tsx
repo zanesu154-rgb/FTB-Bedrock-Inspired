@@ -18,7 +18,7 @@ export function UiTexture({ texture, width, height, tiled = false, color, crop }
     destination: { x: 0, y: 0, width, height }, tile: tiled,
   }];
   return <svg width={width} height={height} aria-hidden="true" className="json-ui-texture">
-    {tint && color && <defs><filter id={tint}><feColorMatrix type="matrix"
+    {tint && color && <defs><filter id={tint} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix"
       values={`${color[0]} 0 0 0 0 0 ${color[1]} 0 0 0 0 0 ${color[2]} 0 0 0 0 0 1 0`} /></filter></defs>}
     {slices.map(({ source, destination, tile }, index) => {
       const viewBox = `${source.x} ${source.y} ${source.width} ${source.height}`;
