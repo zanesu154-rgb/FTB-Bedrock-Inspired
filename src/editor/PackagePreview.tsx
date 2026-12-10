@@ -32,6 +32,7 @@ import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
+import { compactCount } from "../export/compactCount";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, FRAME_PREFIX, LOCKED, type QuestState } from "../export/contract";
 import { type UiControl } from "../export/jsonUi";
@@ -503,7 +504,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
           const complete = visual === "claimable" || visual === "complete";
           addData(d + 5 + i, complete ? "|done|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
+          addData(d + DETAIL_PROGRESS_START + i, `${compactCount(complete ? count : 0)}/${compactCount(count)}`);
         });
         quest.rewards.forEach((_, i) => {
           addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
@@ -537,7 +538,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           const complete = visual === "claimable" || visual === "complete";
           const ready = visual === "active" && entry.type === "checkmark";
           addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, `${complete ? count : 0}/${count}`);
+          addData(d + DETAIL_PROGRESS_START + i, `${compactCount(complete ? count : 0)}/${compactCount(count)}`);
           if (ready) {
             addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
           }
