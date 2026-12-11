@@ -4,6 +4,8 @@ import { skinView } from "../../src/skin/vanilla-icons";
 import { selfCheck } from "../../src/export/selfCheck";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
+import { parseLang } from "../../src/schema/lang";
+import { selectedSeriesKey } from "../../src/export/bookModals";
 import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
 import { DETAIL_SLOTS } from "../../src/export/detailUi";
 import { newIdentity } from "../../src/store/progressMode";
@@ -28,7 +30,7 @@ it("allocates the global modal after detail slots and gates it with slot zero", 
   expect(selfCheck(files, []).join("\n")).toContain("弹窗槽");
 });
 
-it("builds campaign choices with static titles and selected and unavailable markers", async () => {
+it("uses the normal series button and marks the selected localized title with a green arrow", async () => {
   const { lang, skin } = context();
   const config = loadSampleConfig();
   const { files, built } = await buildPackFiles({
@@ -39,6 +41,14 @@ it("builds campaign choices with static titles and selected and unavailable mark
   const ui = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
   expect(ui).toContain("|selected|");
   expect(ui).toContain("|unavailable|");
+  expect(ui).not.toContain("current_campaign");
+  expect(ui).toContain("selected_caption");
+  for (const locale of ["en_US", "zh_CN"] as const) {
+    const labels = parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
+    for (const { label } of campaigns.rows) {
+      expect(labels[selectedSeriesKey(label)]).toBe(`${labels[label]}§a <§r`);
+    }
+  }
 });
 
 it("paginates chapter tasks at eight rows and reuses slots and existing artwork", async () => {

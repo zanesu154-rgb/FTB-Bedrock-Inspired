@@ -12,6 +12,7 @@ import { FieldIssues } from "./forms/FieldIssues";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
 import { localized } from "./preview";
 import { publicUrl } from "../publicUrl";
+import { releaseItemIconIds, useReleaseArt } from "./releaseArt";
 
 /** Width and height of the detail body in GUI units (detailUi.questDetailUi). */
 const BODY = { width: 350, height: 224 };
@@ -40,9 +41,10 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
   const popoverRef = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<Popover>();
   const [editing, setEditing] = useState<"title" | "description">();
-  const issues = useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls)) })
+  const release = useReleaseArt();
+  const issues = useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
     .filter(issue => issue.loc?.campaignId === campaignId && issue.loc?.questId === quest.id),
-  [config, lang, itemNames, skinId, iconUrls, campaignId, quest.id]);
+  [config, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release]);
   const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
   const anchorOf = (group: Group, id: string) => layer.current?.querySelector(`[data-detail-entry="${CSS.escape(`${group}/${id}`)}"]`)?.getBoundingClientRect();
   const fallbackAnchor = () => layer.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);

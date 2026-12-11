@@ -4,7 +4,7 @@ import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
-import { modalButtons, type BookModal } from "./bookModals";
+import { modalButtons, selectedSeriesKey, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
 import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
@@ -733,7 +733,10 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
             const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, compact ? 17 : 18];
             const slot = start + offset;
             const isQuestRow = action.kind === "modal_quest";
+            const isSeriesRow = action.kind === "modal_campaign" || action.kind === "modal_bounty";
             const notSecret = [hover, bind(`(not ${hasTag("|secret|")})`, "#visible")];
+            const selected = hasTag("|selected|");
+            const title = label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row);
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: {
@@ -741,9 +744,14 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {
-                  ...label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row),
-                  ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
+                  ...title,
+                  ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : isSeriesRow ?
+                    { collection_index: slot, bindings: [hover, bind(`(not ${selected})`, "#visible")] } : {}),
                 } },
+                ...(isSeriesRow ? [{ selected_caption: {
+                  ...title, text: selectedSeriesKey(caption),
+                  collection_index: slot, bindings: [hover, bind(selected, "#visible")],
+                } }] : []),
                 ...(isQuestRow ? [
                   { secret_icon: {
                     ...image("textures/tzgq/question_icon", [3, 2], [14, 14], 3),
@@ -761,11 +769,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                   controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }],
                 } },
             ];
-            if (action.kind === "modal_campaign" || action.kind === "modal_bounty") {
-              controls.splice(1, 0, { current_campaign: {
-                ...image("textures/tzgq/start_hover", [0, 0], size, 1), alpha: 0.65,
-                collection_index: slot, bindings: [hover, bind(hasTag("|selected|"), "#visible")],
-              } });
+            if (isSeriesRow) {
               controls.push({ unavailable: {
                 ...image("textures/tzgq/chest_panel_shade", [0, 0], size, 4), alpha: 0.55, keep_ratio: false,
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],

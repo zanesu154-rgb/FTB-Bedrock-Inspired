@@ -4,6 +4,7 @@ import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { encodePNG } from "../../src/export/png";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
+import { newIdentity } from "../../src/store/progressMode";
 
 it("matches the current quest book export byte for byte", async () => {
   const { lang, skin } = context();
@@ -55,7 +56,8 @@ it("matches the current quest book export byte for byte", async () => {
   // ZIP entry dates use the same DOS epoch in all host time zones.
   // Item reward ranges change only Quests_BP/scripts/rewards/index.js in both fixed-count fixtures.
   // Mutually exclusive normal and hover node frames change only Quests_RP/ui/chest_screen.json in both fixtures.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"9b8739066aa06c00fabc23d78b025d69e95d8663c44c1f2118b8f6fee851457f"`);
+  // The active series arrow updates chest_screen.json and adds localized captions to both .lang files.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"47f5db838ed31f1a8cd14634ac4a06002a3b869192fa3d745bb4d0b18e820c47"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -74,7 +76,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"5891171821ab836905b3e0111a53c2f1df38cea50684f771c9c61004888ab262"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"d8550dc96d29c578a68203af28226b90758fcfcf72bc0fc7ce50f0a3ff39f3b7"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
@@ -89,6 +91,20 @@ it("matches the export with Release art and packs only referenced icons", async 
       .filter((entry: object) => Object.keys(entry)[0].startsWith(`tzgq_${group}_`));
     expect(JSON.stringify(instances)).toContain(`textures/tzgq/icons/${texture}`);
   }
+});
+
+it("exports the selected Release-only icon without packing the rest of the catalog", async () => {
+  const { lang, skin } = context();
+  const config = loadSampleConfig();
+  config.campaigns[0].quests[0].icon = "minecraft:cherry_boat";
+  const icon = encodePNG(new Uint8Array(64 * 64 * 4).fill(255), 64, 64);
+  const { files, chestUi } = await buildPackFiles({
+    config, lang, skin, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+    releaseIcons: new Map([["minecraft:cherry_boat", icon], ["minecraft:copper_grate", icon]]),
+  });
+  expect(files.get("Quests_RP/textures/tzgq/icons/cherry_boat.png")).toEqual(icon);
+  expect(files.has("Quests_RP/textures/tzgq/icons/copper_grate.png")).toBe(false);
+  expect(JSON.stringify(chestUi)).toContain("textures/tzgq/icons/cherry_boat");
 });
 
 it("uses vanilla target textures or a generic check when Release art is absent", async () => {

@@ -40,6 +40,12 @@ export function useReleaseArt() {
   return useSyncExternalStore(subscribe, getReleaseArt, () => undefined);
 }
 
+export function releaseItemIconIds(art: ReleaseArt | undefined): string[] {
+  if (!art) return [];
+  return [...new Set([...art.blocks, ...art.items])].filter(name => /^[a-z0-9_]+$/.test(name))
+    .map(name => `minecraft:${name}`);
+}
+
 export function artSource(art: ReleaseArt | undefined, url: string | null | undefined) {
   const key = url?.match(/(?:^|\/)editor-art\/((?:blocks|items|entities)\/[a-z0-9_]+)\.png$/)?.[1];
   return key ? art?.sources?.[key] ?? "release" : undefined;

@@ -1133,7 +1133,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);
-  const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: layer, opacity: control.alpha };
+  const zIndex = scene.bounty && name.startsWith("bounty_slot_") ? `var(--preview-bounty-slot-layer, ${layer})` : layer;
+  const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   // While editing, locks would hide the art being edited; the frame colour still shows the state.
