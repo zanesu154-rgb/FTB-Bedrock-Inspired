@@ -22,26 +22,35 @@ function named(controls: Record<string, UiControl>[] | undefined, name: string) 
   return controls?.find(group => name in group)?.[name];
 }
 
-it("rejects oversized, non-png, and over-budget backgrounds", () => {
+it("rejects oversized, non-png, and missing background files", () => {
   expect(backgroundFileError(new Uint8Array([1, 2, 3]))).toBe("背景图必须是 PNG");
   expect(backgroundFileError(fakePng(1920, 1080))).toBe("背景图尺寸不能超过 1024×1024，当前为 1920×1080");
   expect(backgroundFileError(fakePng(8, 8, BG_MAX_BYTES))).toMatch(/^背景图文件大小不能超过 512 KB/);
   const config = loadSampleConfig();
-  const files = ["book", "ch_start", "ch_beyond", "extra_a", "extra_b"].map(id => [id, fakePng(8, 8, 420 * 1024)] as const);
   config.background = { assetId: "book" };
-  config.campaigns[0].chapters[0].background = { assetId: "ch_start" };
-  config.campaigns[0].chapters[1].background = { assetId: "ch_beyond" };
-  for (const id of ["extra_a", "extra_b"]) {
-    config.campaigns[0].chapters.push({
-      id, titleKey: "tzgq.campaign.trail.start", icon: "book", order: 9,
-      pages: [{ id: "page", width: 158, height: 120 }],
-      background: { assetId: id },
-    });
-  }
-  const issues = validate(config, context({ backgrounds: new Map(files) }));
-  expect(issues.some(issue => issue.code === "background.total" && issue.message.includes("2 MB"))).toBe(true);
   const missing = validate(config, context());
   expect(missing.some(issue => issue.code === "background.missing" && issue.loc?.field === "background")).toBe(true);
+});
+
+it("accepts 10 MB of referenced backgrounds and rejects one byte more", () => {
+  const config = loadSampleConfig();
+  const chapter = config.campaigns[0].chapters[0];
+  const files = new Map<string, Uint8Array>();
+  const fullSizeImage = fakePng(8, 8, BG_MAX_BYTES - 24);
+  const backgroundIssues = () => validate(config, context({ backgrounds: files }))
+    .filter(issue => issue.code.startsWith("background."));
+
+  for (let index = 0; index < 21; index++) {
+    const id = `test_bg_${index}`;
+    chapter.pages.push({ id, width: 158, height: 120, background: { assetId: id } });
+    files.set(id, index < 19 ? fullSizeImage : fakePng(8, 8, BG_MAX_BYTES / 2 - 24));
+  }
+  expect(backgroundIssues()).toEqual([]);
+
+  files.set("test_bg_20", fakePng(8, 8, BG_MAX_BYTES / 2 - 23));
+  expect(backgroundIssues()).toEqual([
+    expect.objectContaining({ code: "background.total", message: "背景图合计不能超过 10 MB，当前为 10241 KB" }),
+  ]);
 });
 
 it("does not add background files when none are configured", async () => {

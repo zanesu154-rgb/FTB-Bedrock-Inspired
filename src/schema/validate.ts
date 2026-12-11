@@ -15,7 +15,7 @@ import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { backgroundFileError, BG_MAX_TOTAL } from "../export/background";
+import { backgroundFileError, backgroundTotalError } from "../export/background";
 import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_METADATA_SLOTS, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -708,10 +708,11 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
     }
   }
   const total = [...counted.values()].reduce((sum, size) => sum + size, 0);
-  if (counted.size && total > BG_MAX_TOTAL) {
+  const totalError = backgroundTotalError(total);
+  if (totalError) {
     issues.push({
       severity: "error", code: "background.total",
-      message: `背景图合计不能超过 2 MB，当前为 ${Math.ceil(total / 1024)} KB`,
+      message: totalError,
       loc: { field: "background" },
     });
   }

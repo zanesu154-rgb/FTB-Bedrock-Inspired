@@ -4,7 +4,8 @@ import { isPng } from "../skin/uploads";
 
 export const BG_MAX_EDGE = 1024;
 export const BG_MAX_BYTES = 512 * 1024;
-export const BG_MAX_TOTAL = 2 * 1024 * 1024;
+const BG_MAX_TOTAL_MB = 10;
+export const BG_MAX_TOTAL = BG_MAX_TOTAL_MB * 1024 * 1024;
 export const BG_DEFAULT_OPACITY = 0.6;
 export const BOOK_BACKGROUND_ID = "book";
 
@@ -92,6 +93,11 @@ export function backgroundTotalBytes(config: QuestConfig, files: Readonly<Record
   let total = 0;
   for (const id of ids) total += (id === assetId ? bytes : files[id])?.byteLength ?? 0;
   return total;
+}
+
+export function backgroundTotalError(bytes: number): string | undefined {
+  if (bytes <= BG_MAX_TOTAL) return undefined;
+  return `背景图合计不能超过 ${BG_MAX_TOTAL_MB} MB，当前为 ${Math.ceil(bytes / 1024)} KB`;
 }
 
 export function backgroundFileError(bytes: Uint8Array): string | undefined {
