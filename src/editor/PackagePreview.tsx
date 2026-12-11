@@ -1155,7 +1155,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   }
   const action = !scene.bounty && slot ? scene.page.actions[slot.index] : undefined;
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
-    const highlight = control.controls?.[0].highlight;
+    const highlight = control.controls?.find(group => group.highlight)?.highlight;
+    const defaultControl = control.default_control;
+    const normal = typeof defaultControl === "string" ? control.controls?.find(group => group[defaultControl])?.[defaultControl] : undefined;
     const hover = highlight?.texture && scene.textures.get(highlight.texture);
     const pressedKey = control.controls?.find(group => group.pressed)?.pressed.texture;
     const pressed = pressedKey && scene.textures.get(pressedKey);
@@ -1172,6 +1174,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
       } : undefined}
       aria-label={stripFormatting((action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label) ?? "")} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
+      {normal && <span className="json-ui-button-normal">{drawChildren(normal, rect, scene, slot)}</span>}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel ?? hoverChildren}
       </span>}

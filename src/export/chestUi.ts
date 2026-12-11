@@ -588,12 +588,14 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
   const icon = action.icon ?? "book";
+  const questFrame = (offset: [number, number], size: NonNullable<UiControl["size"]>, layer: number): UiControl => ({
+    ...image(`textures/tzgq/${FRAME_PREFIX}${action.shape}_${LOCKED}`, offset, size, layer),
+    collection_index: slot, bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
+  });
   if (kind === "quest") {
-    const prefix = `textures/tzgq/${FRAME_PREFIX}${action.shape}`;
-    controls.push({ frame: {
-      ...image(`${prefix}_${LOCKED}`, [0, 0], size, 3), collection_index: slot,
-      bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
-    } });
+    const frame = questFrame([0, 0], size, 3);
+    if (interactive) frame.bindings!.push(bind(hasTag("_concealed"), "#visible"));
+    controls.push({ frame });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
       ...resolveIconControl(foreground(icon, `${page.campaignId}/${action.id}`), box([7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5), iconStrips, usedAnims),
@@ -654,8 +656,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
           keep_ratio: false, color, alpha: `@chest.${EDGE_PULSE_OUT}`,
         } }];
       }) : [];
-    // Java FTB grows the hovered node: an enlarged copy of the state frame sits over the normal frame
-    // (layer 3) and under the icon (5); only the frame grows, so each node gains one control, not two.
+    // Button states switch between frame sizes while the icon and status stay in place.
     const grown = [-HOVER_GROW, -HOVER_GROW] as [number, number];
     const grownSize: [string, string] = [`100% + ${2 * HOVER_GROW}px`, `100% + ${2 * HOVER_GROW}px`];
     const highlight: UiControl = kind === "quest" ? {
@@ -663,10 +664,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       controls: [
         { grown_frame: {
           ...box([0, 0], FULL_SCREEN, 2), type: "collection_panel", collection_name: COLLECTION,
-          controls: [{ frame: {
-            ...image(`textures/tzgq/${FRAME_PREFIX}${action.shape}_${LOCKED}`, grown, grownSize, 0), collection_index: slot,
-            bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
-          } }],
+          controls: [{ frame: questFrame(grown, grownSize, 0) }],
         } },
         { glow: { ...image(`textures/tzgq/start_hover_${action.shape}`, grown, grownSize, 8), alpha: 0.2 } },
         ...hoverEdges,
@@ -677,7 +675,11 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
         : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
-      controls: [{ highlight }],
+      ...(kind === "quest" ? { default_control: "normal_frame", pressed_control: "highlight" } : {}),
+      controls: [{ highlight }, ...(kind === "quest" ? [{ normal_frame: {
+        ...box([0, 0], FULL_SCREEN, 1), type: "collection_panel", collection_name: COLLECTION,
+        controls: [{ frame: questFrame([0, 0], FULL_SCREEN, 0) }],
+      } }] : [])],
     } });
   }
   const row: UiControl = { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };

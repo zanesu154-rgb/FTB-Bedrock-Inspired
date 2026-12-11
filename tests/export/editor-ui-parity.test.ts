@@ -54,7 +54,8 @@ it("matches the current quest book export byte for byte", async () => {
   // The quest book inventory guard and refresh affordability update the runtime scripts and both .lang files.
   // ZIP entry dates use the same DOS epoch in all host time zones.
   // Item reward ranges change only Quests_BP/scripts/rewards/index.js in both fixed-count fixtures.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ae9345a65014a4ee0486d06a24d3cbdebcf3e684f30d7b571ade12657ccd1402"`);
+  // Mutually exclusive normal and hover node frames change only Quests_RP/ui/chest_screen.json in both fixtures.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"9b8739066aa06c00fabc23d78b025d69e95d8663c44c1f2118b8f6fee851457f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -73,7 +74,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"be997f4c86df2e8c4665edf7afc260b4729230b1f1cd17bf7361a61768a07cb6"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"5891171821ab836905b3e0111a53c2f1df38cea50684f771c9c61004888ab262"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

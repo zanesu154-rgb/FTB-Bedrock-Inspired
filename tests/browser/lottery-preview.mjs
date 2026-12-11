@@ -52,7 +52,7 @@ try {
   });
   await importDialog.getByRole("button", { name: "导入", exact: true }).click();
   await importDialog.waitFor({ state: "hidden" });
-  const hunter = '.package-node:has([data-preview-quest="hunter"]) > [data-ui-control="frame"]';
+  const hunter = '.package-node:has([data-preview-quest="hunter"]) [data-ui-control="frame"]:visible';
   const ready = '[data-preview-quest="ready"]';
   const svg = page.locator(".quest-map-svg");
   await svg.locator('[data-quest="ready"]').hover();
