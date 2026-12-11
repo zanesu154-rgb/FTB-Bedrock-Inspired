@@ -533,24 +533,10 @@ export function GraphCanvas() {
           {scrollBackground && <ScrollBackground background={scrollBackground} url={scrollBackground.url}
             x={draftPage.x + scrollBackground.box.x} y={draftPage.y + scrollBackground.box.y}
             width={scrollBackground.box.width} height={scrollBackground.box.height} />}
-          {exported && <foreignObject className="exported-page-layer" x={draftPage.x} y={draftPage.y}
+          {exported && <foreignObject className="exported-page-layer exported-edge-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">
-            <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.node}</div>
+            <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.edges}</div>
           </foreignObject>}
-          {scrollBackground && backgroundUnlocked && <BackgroundHandles box={{
-            x: draftPage.x + scrollBackground.box.x, y: draftPage.y + scrollBackground.box.y,
-            width: scrollBackground.box.width, height: scrollBackground.box.height,
-          }} pixels={scrollBackground.pixels} onChange={next => {
-            const source = backgroundSource(config.background, chapter!, page);
-            if (!source.config) return;
-            const updated = { ...source.config, placement: {
-              x: Math.round(next.x - draftPage.x), y: Math.round(next.y - draftPage.y),
-              width: Math.round(next.width), height: Math.round(next.height),
-            } };
-            if (source.level === "book") useEditor.getState().setBookBackground(updated);
-            else if (source.level === "chapter") useEditor.getState().updateChapter(chapter!.id, { background: updated });
-            else useEditor.getState().setPageBackground(updated);
-          }} />}
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
@@ -616,6 +602,24 @@ export function GraphCanvas() {
               </g>
             );
           })}
+          {exported && <foreignObject className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
+            width={exported.width} height={exported.height} pointerEvents="none">
+            <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
+          </foreignObject>}
+          {scrollBackground && backgroundUnlocked && <BackgroundHandles box={{
+            x: draftPage.x + scrollBackground.box.x, y: draftPage.y + scrollBackground.box.y,
+            width: scrollBackground.box.width, height: scrollBackground.box.height,
+          }} pixels={scrollBackground.pixels} onChange={next => {
+            const source = backgroundSource(config.background, chapter!, page);
+            if (!source.config) return;
+            const updated = { ...source.config, placement: {
+              x: Math.round(next.x - draftPage.x), y: Math.round(next.y - draftPage.y),
+              width: Math.round(next.width), height: Math.round(next.height),
+            } };
+            if (source.level === "book") useEditor.getState().setBookBackground(updated);
+            else if (source.level === "chapter") useEditor.getState().updateChapter(chapter!.id, { background: updated });
+            else useEditor.getState().setPageBackground(updated);
+          }} />}
           {quests.map((quest) => {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);

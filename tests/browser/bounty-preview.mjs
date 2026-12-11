@@ -61,9 +61,27 @@ try {
       await field.fill(value);
       await field.press("Tab");
     }
+    const balance = proof.getByRole("spinbutton", { name: "预览刷新余额" });
+    await balance.fill("6");
+    await balance.press("Tab");
     await proof.locator("summary").click();
     assert.match(await board.locator('[data-ui-control="refresh_time"]').innerText(), /^(29|30)s$/);
     const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
+    assert.equal(await refresh.isDisabled(), true);
+    assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), "0.55");
+    if (!mobile) {
+      await refresh.hover();
+      await refresh.getByText("你需要7个绿宝石").waitFor();
+    }
+    await proof.locator("summary").click();
+    await balance.fill("5");
+    await balance.press("Tab");
+    await proof.locator("summary").click();
+    assert.equal(await refresh.isDisabled(), true);
+    await proof.locator("summary").click();
+    await balance.fill("");
+    await balance.press("Tab");
+    await proof.locator("summary").click();
     if (!mobile) {
       await refresh.hover();
       await refresh.getByText("消耗7个绿宝石").waitFor();
@@ -106,6 +124,11 @@ try {
     await detail.getByRole("button", { name: "领取", exact: true }).click();
     assert.equal(await board.locator('[data-ui-control="reputation"]').innerText(), "1");
     assert.equal(await board.getByText("声望值未达标").count(), 0);
+    await proof.locator("summary").click();
+    await balance.fill("5");
+    await balance.press("Tab");
+    await proof.locator("summary").click();
+    assert.equal(await refresh.isEnabled(), true);
     if (!mobile) {
       await refresh.hover();
       await refresh.getByText("消耗5个绿宝石").waitFor();

@@ -197,29 +197,39 @@ export function bountyDeath(player) {
   for (const bounty of failed) noticeFailure(player, bounty);
 }
 
-function pay(player, cost, amount) {
+function pay(player, cost, amount, deduct) {
   if (!amount) return true;
   if (cost.type === "scoreboard") {
-    const entry = world.scoreboard.getObjective(cost.objective), score = getScore(player, cost.objective);
-    if (!entry || score < amount) return false;
-    entry.setScore(player, score - amount);
+    const score = getScore(player, cost.objective);
+    if (score < amount) return false;
+    if (deduct) {
+      const entry = world.scoreboard.getObjective(cost.objective);
+      if (!entry) return false;
+      entry.setScore(player, score - amount);
+    }
     return true;
   }
   if (cost.type === "xp") {
     const current = cost.unit === "levels" ? player.level : player.getTotalXp?.();
     if (!Number.isFinite(current) || current < amount) return false;
-    if (cost.unit === "levels") player.addLevels(-amount);
-    else player.addExperience(-amount);
+    if (deduct) {
+      if (cost.unit === "levels") player.addLevels(-amount);
+      else player.addExperience(-amount);
+    }
     return true;
   }
   const bag = inventory(player);
   if (!bag) return false;
   const matches = [];
-  for (let i = 0; i < bag.size; i++) {
+  let available = 0;
+  for (let i = 0; i < bag.size && available < amount; i++) {
     const stack = bag.getItem(i);
-    if (stack?.typeId === cost.itemId) matches.push([i, stack]);
+    if (stack?.typeId !== cost.itemId) continue;
+    available += stack.amount;
+    if (deduct) matches.push([i, stack]);
   }
-  if (matches.reduce((total, [, stack]) => total + stack.amount, 0) < amount) return false;
+  if (available < amount) return false;
+  if (!deduct) return true;
   for (const [index, stack] of matches) {
     const take = Math.min(amount, stack.amount);
     if (take === stack.amount) bag.setItem(index);
@@ -230,12 +240,20 @@ function pay(player, cost, amount) {
   return true;
 }
 
+export function bountyRerollStatus(player, { state, benefits }) {
+  const { cost } = definition.reroll;
+  const amount = discountedCost(cost, benefits.discount);
+  const affordable = pay(player, cost, amount, false);
+  const canReroll = affordable && state.slots.some((slot, index) => slot.state === "offered" && index < benefits.slots);
+  return { amount, affordable, canReroll };
+}
+
 export function rerollBounties(player) {
   if (!bountyAvailable(player) || !definition.reroll) return false;
   const { state, benefits, qualifies } = readBountyBoard(player);
   const slots = state.slots.flatMap((slot, index) => slot.state === "offered" && index < benefits.slots ? [index] : []);
   const { cost } = definition.reroll;
-  if (!slots.length || !pay(player, cost, discountedCost(cost, benefits.discount))) return false;
+  if (!slots.length || !pay(player, cost, discountedCost(cost, benefits.discount), true)) return false;
   fillOffers(state, definition, slots, qualifies);
   save(player, state);
   return true;

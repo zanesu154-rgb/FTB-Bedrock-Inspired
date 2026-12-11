@@ -558,7 +558,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       addData(29, "", text("tzgq.ui.close"));
       if (bounty.price !== undefined) {
         addData(19, bounty.canRefresh ? "|enabled|" : "|disabled|");
-        addData(30, `|price:${bounty.price}|`);
+        addData(30, `|${bounty.affordable ? "price" : "need"}:${bounty.price}|`);
       }
     }
     const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
@@ -662,6 +662,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
     detailToggle = bountyOpen ? <>
       <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("设为可交付")}</button>
+      {bounty.price !== undefined && <label>{uiText("预览刷新余额")}<input type="number" min={0} step={1}
+        key={bounty.balance ?? "unlimited"} defaultValue={bounty.balance} placeholder={uiText("余额充足")}
+        onBlur={event => {
+          const input = event.currentTarget;
+          if (!input.value && input.validity.valid) bounty.setBalance(undefined);
+          else if (input.validity.valid && Number.isSafeInteger(input.valueAsNumber)) bounty.setBalance(input.valueAsNumber);
+          else input.value = String(bounty.balance ?? "");
+        }} /></label>}
       {bounty.timings && ([
         ["refresh", "预览刷新（游戏分钟）"], ["failed", "预览失败补位（游戏分钟）"], ["abandon", "预览放弃补位（游戏分钟）"],
       ] as const).map(([key, label]) => {
@@ -870,8 +878,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         if (edge && (previewPage !== authored || staleQuest(edge.from) || staleQuest(edge.to))) return { ...slot, texture: "textures/tzgq/edge_hidden" };
         return slot;
       });
+      const editingScene = { ...sceneBase, slots: layerSlots, editor: true, editingLayer: true };
+      const pageRect = { x: 0, y: 0, width: page.width, height: page.height };
       const exportedLayer: ExportedLayer | undefined = pageLayer && previewCampaign ? {
-        node: drawChildren(pageLayer, { x: 0, y: 0, width: page.width, height: page.height }, { ...sceneBase, slots: layerSlots, editor: true, editingLayer: true }),
+        edges: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^edge_\d+$/.test(name))) }, pageRect, editingScene),
+        nodes: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^action_\d+$/.test(name))) }, pageRect, editingScene),
         width: page.width, height: page.height,
         quests: new Map(previewCampaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId)
           .map(quest => [quest.id, quest])),
@@ -1055,11 +1066,22 @@ function previewDetail(root: UiControl, id?: string): UiControl {
     } : group) };
 }
 
+const isHoverEdge = (group: Record<string, UiControl>) => Object.keys(group).some(name => /^hover_edge_\d+$/.test(name));
+
 function drawChildren(control: UiControl, parent: Rect, scene: Scene, slot?: Slot): ReactNode {
   const children = control.controls?.flatMap((group) => Object.entries(group)) ?? [];
   const caption = children.find(([name]) => name === "caption")?.[1].text ??
     (children.some(([name]) => name === "close_icon") ? "tzgq.ui.close" : undefined);
-  return children.map(([name, value]) => drawControl(name, value, parent, scene, slot, caption));
+  return children.flatMap(([name, value]) => {
+    const child = drawControl(name, value, parent, scene, slot, caption);
+    if (scene.editingLayer || !/^action_\d+$/.test(name)) return [child];
+    const press = value.controls?.find(group => group.press)?.press;
+    const highlight = press?.controls?.find(group => group.highlight)?.highlight;
+    const edges = highlight?.controls?.filter(isHoverEdge);
+    if (!edges?.length) return [child];
+    // Detach the hover edges from the node's button stacking context. The following node still controls hover and focus visibility.
+    return [drawControl(`preview_edges_${name}`, { ...value, layer: 2, controls: edges }, parent, scene, slot), child];
+  });
 }
 
 const cssNames: Record<string, string> = {
@@ -1108,7 +1130,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   })());
   const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?\d+(?:_[a-z]+)?$/.exec(name)?.[1] as "condition" | "reward" | undefined;
   const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
-  const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: control.layer ?? 0, opacity: control.alpha };
+  // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
+  const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
+  const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);
+  const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: layer, opacity: control.alpha };
   const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   // While editing, locks would hide the art being edited; the frame colour still shows the state.
@@ -1138,10 +1163,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ?.find(group => group.name)?.name.text;
     const hoverPanel = highlight ? drawTooltip(name, highlight, scene) : undefined;
     const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
-      ? drawChildren(highlight, rect, scene, slot) : null;
+      ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} data-preview-quest={slot?.questId}
+      style={buttonStyle} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
       onContextMenu={slot?.questId && scene.contextQuest ? event => {
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);
@@ -1177,6 +1202,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const contentHeight = Math.max(rect.height, scene.contentBounds.bottom) + shiftY;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
+  // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
+  const fadeWidth = name === "reel" ? control.controls?.find(group => group.fade_left)?.fade_left.size?.[0] : undefined;
+  const maskReel = typeof fadeWidth === "number";
   const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
   if (name === "custom_bg" && scene.editor) return null;
   // The live shell's page and the generated page share one key, so the editing canvas inside
@@ -1190,8 +1218,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       node.scrollLeft = shiftX;
       node.scrollTop = shiftY;
     } : undefined}
-    className={className + extra + (isLabel ? " json-ui-label" : "")} data-ui-control={name} data-texture={textureKey}
+    className={className + extra + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style, ...slideAnimation(control),
+      ...(maskReel ? { "--lottery-fade-width": `${fadeWidth}px` } : {}),
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
       textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,

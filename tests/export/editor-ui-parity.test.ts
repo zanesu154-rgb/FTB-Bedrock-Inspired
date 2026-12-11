@@ -51,7 +51,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Restore clicked graph markers in chest.js and guard the badge bindings with a transparent empty-suffix asset.
   // Bounty support updates the shared runtime and UI language. The board and generated data are optional.
   // Both fixtures now include the supplied pack_icon.png in each pack root.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"0e264ea46031a4a5776096326eb9bffcc516ed486fb7554d89c1ee223304ecfa"`);
+  // The quest book inventory guard and refresh affordability update the runtime scripts and both .lang files.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"20f4bd3cf84a7d4b06ddc8683b78c4adf6c9bcb512c44c44d7c860c9a90abb59"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -70,7 +71,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"3cc3b8f0d100823b2f3dbc998c119b9ea2586f98c8e0cf1322bc22a8143f3797"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8adc4d75c945de619a002fe69addd26341cfc53eb02ef94fa675fb66d739ab86"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

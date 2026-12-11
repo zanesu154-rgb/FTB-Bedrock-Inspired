@@ -14,6 +14,8 @@ const english: Record<string, string> = {
   "失败补位（游戏分钟）": "Failed bounty refill (game minutes)",
   "放弃补位（游戏分钟）": "Abandoned bounty refill (game minutes)",
   "预览刷新（游戏分钟）": "Preview refresh (game minutes)",
+  "预览刷新余额": "Preview refresh balance",
+  "余额充足": "Enough to refresh",
   "预览失败补位（游戏分钟）": "Preview failed bounty refill (game minutes)",
   "预览放弃补位（游戏分钟）": "Preview abandoned bounty refill (game minutes)",
   "榜单解锁": "Unlock board",

@@ -1155,6 +1155,14 @@ dialog.modal-root[open] {
   opacity: var(--ui-hover-opacity);
 }
 
+[data-ui-control^="preview_edges_action_"] {
+  visibility: hidden;
+}
+
+[data-ui-control^="preview_edges_action_"]:has(+ .package-node > .json-ui-button:is(:hover, :focus-visible)) {
+  visibility: visible;
+}
+
 .json-ui-texture,
 .json-ui-texture image,
 .json-ui-control img {
@@ -2064,6 +2072,15 @@ dialog.modal-root[open] {
 .tree-entry.tree-group[data-insertion="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* Lottery idle strip in the package preview (docs/spec/lottery.md). */
+.preview-lottery-reel {
+  mask-image: linear-gradient(to right, transparent 1px, #000 var(--lottery-fade-width),
+    #000 calc(100% - var(--lottery-fade-width)), transparent calc(100% - 1px));
+}
+
+.preview-lottery-reel > :is(.fade-left, .fade-right) {
+  display: none;
+}
+
 @keyframes tzgq-lot-slide {
   from { translate: 0 0; }
   to { translate: var(--tzgq-slide) 0; }

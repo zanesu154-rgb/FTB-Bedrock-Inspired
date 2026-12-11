@@ -12,8 +12,7 @@ import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
-import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
-import { discountedCost } from "../bounty/board.js";
+import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyRerollStatus, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -606,9 +605,9 @@ function renderBountyBoard(view, board) {
   slots[17] = { text: String(board.reputation) };
   slots[18] = { text: formatCooldown(Math.max(0, board.state.nextRefresh - board.tick) * 50) };
   if (bountyDefinition.reroll) {
-    const canReroll = board.state.slots.some((slot, index) => slot.state === "offered" && index < board.benefits.slots);
+    const { amount, affordable, canReroll } = bountyRerollStatus(view.player, board);
     slots[19] = canReroll ? { text: "|enabled|", action: { kind: "reroll" } } : { text: "|disabled|" };
-    slots[30] = { text: `|price:${discountedCost(bountyDefinition.reroll.cost, board.benefits.discount)}|` };
+    slots[30] = { text: `|${affordable ? "price" : "need"}:${amount}|` };
   }
   slots[20] = { action: { kind: "campaigns" } };
   slots[29] = { action: { kind: "close" } };
@@ -763,7 +762,7 @@ function pollBounty(view) {
     const action = bounty.slots[clicked].action;
     if (action.kind === "campaigns") return openModal(view, "|modal:campaign|");
     if (action.kind === "close") return forget(player.id);
-    if (action.kind === "reroll" && !rerollBounties(player)) player.sendMessage(ui("bounty_reroll_failed"));
+    if (action.kind === "reroll") rerollBounties(player);
     if (action.kind === "detail") {
       const slot = board.state.slots[action.index];
       const offer = bountyOffer(slot);
@@ -983,6 +982,16 @@ export function trackQuestBooks() {
           continue;
         }
         let view = views.get(id);
+        const bag = view?.open ? inventory(player) : undefined;
+        if (bag?.emptySlotsCount === 0) {
+          // A just-clicked button may be using the last slot until we clear it.
+          clearButtons(player);
+          if (bag.emptySlotsCount === 0) {
+            forget(id);
+            player.sendMessage(ui("chest_inventory_full"));
+            continue;
+          }
+        }
         const position = bookTarget(player);
         if (view?.entity.isValid && view.entity.dimension.id === player.dimension.id) {
           protectChestTitle(view.entity, view.container ? chestTitle : "§r");
