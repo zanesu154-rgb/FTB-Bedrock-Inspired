@@ -3,7 +3,7 @@ import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
 import { importedResourceKey, type ImportedResources } from "./mainPack";
 import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
 import { editorArtwork, releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
-import { isResourceId, type Condition, type Reward } from "../schema/quest";
+import { isResourceId, type Condition, type LeafReward, type Reward } from "../schema/quest";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
@@ -12,7 +12,7 @@ import { pickerNames } from "./resourceNames";
 import { resourceName, type SummaryContext } from "./forms/summaries";
 
 export type ResourceKind = "item" | "entity" | "dimension" | "biome";
-export type ResourceTarget = { kind: ResourceKind; id: string; count?: number };
+export type ResourceTarget = { kind: ResourceKind; id: string; count?: number | string; allowCountRange?: boolean };
 export const resourceLabels = { item: "物品", entity: "实体", dimension: "维度", biome: "群系" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
 const builtIn: Record<"dimension" | "biome", string[]> = {
@@ -73,18 +73,20 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
   return { id, icon, en_US: en === id ? names?.[0] ?? en : en, zh_CN: zh === id ? names?.[1] ?? zh : zh };
 }
 
-export function entryTarget(entry: Condition | Reward): ResourceTarget | undefined {
-  if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count };
+export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTarget | undefined {
+  if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item" };
   if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count };
   if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
   if (entry.type === "reach_dimension" || entry.type === "reach_area") return { kind: "dimension", id: entry.dimensionId };
 }
 
-export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number): T {
-  if ("itemId" in entry) return { ...entry, itemId: id, count: count ?? entry.count };
-  if ("blockId" in entry) return { ...entry, blockId: id, count: count ?? entry.count };
-  if ("entityId" in entry && entry.entityId !== undefined) return { ...entry, entityId: id, count: count ?? entry.count };
+export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number | string): T {
+  if (entry.type === "item") return { ...entry, itemId: id, count: count ?? entry.count };
+  const fixedCount = typeof count === "number" ? count : undefined;
+  if ("itemId" in entry) return { ...entry, itemId: id, count: fixedCount ?? entry.count };
+  if ("blockId" in entry) return { ...entry, blockId: id, count: fixedCount ?? entry.count };
+  if ("entityId" in entry && entry.entityId !== undefined) return { ...entry, entityId: id, count: fixedCount ?? entry.count };
   if ("biomeId" in entry) return { ...entry, biomeId: id };
   if (entry.type === "reach_dimension" || entry.type === "reach_area") return { ...entry, dimensionId: id };
   return entry;

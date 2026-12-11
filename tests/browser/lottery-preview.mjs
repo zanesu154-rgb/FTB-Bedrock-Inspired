@@ -41,7 +41,7 @@ try {
   }
   Object.assign(campaign.chapters[0].pages[0].edges[0], { route: "manual", waypoints: [{ x: 52, y: 60 }, { x: 102, y: 60 }] });
   quest.rewards = [{ id: "draw", type: "random", pool: ["apple", "iron_ingot", "diamond"].map(id => ({
-    reward: { type: "item", itemId: `minecraft:${id}`, count: 1 }, weight: 1,
+    reward: { type: "item", itemId: `minecraft:${id}`, count: "2-6" }, weight: 1,
   })) }];
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator(".file-menu > summary").click();
@@ -111,6 +111,11 @@ try {
     await reel.evaluate(node => { node.style.visibility = ""; });
   }
   console.log("Lottery icons fade into the dialog background at both edges.");
+  await page.getByRole("button", { name: "抽奖", exact: true }).click();
+  await page.locator('[data-ui-control="spinning"] button').click();
+  const count = page.locator('[data-ui-control^="lottery_count_"]');
+  await count.waitFor();
+  assert.equal((await count.textContent()).trim(), "2-6");
 } finally {
   await browser.close();
   await new Promise(resolve => server.httpServer.close(resolve));

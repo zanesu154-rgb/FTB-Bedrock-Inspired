@@ -227,6 +227,7 @@ const english: Record<string, string> = {
   "填写目标维度的标识符。": "Enter the target dimension identifier.",
   "填写目标生物群系的标识符。": "Enter the target biome identifier.",
   "填写目标数量或奖励数量。": "Enter the target or reward quantity.",
+  "输入固定数量或区间，例如 3 或 2-6。": "Enter a fixed quantity or a range, for example 3 or 2-6.",
   "用于识别此页及其依赖。": "Identifies this page and its dependencies.",
   "显示在游戏的章节列表。": "Shown in the in-game chapter list.",
   "只用于本浏览器的项目列表。": "Used in this browser\u2019s project list.",

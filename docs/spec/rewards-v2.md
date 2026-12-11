@@ -23,7 +23,7 @@
 
 | 类型 | 字段 | 说明与默认值 |
 | --- | --- | --- |
-| `item`（已有） | `itemId: ResourceId`，`count: 正安全整数`，`textKey?: LangKey` | 发放指定物品 |
+| `item`（已有） | `itemId: ResourceId`，`count: 正安全整数或 "a-b"`，`textKey?: LangKey` | 发放固定数量或区间内的随机数量 |
 | `xp`（已有） | `amount: 正安全整数`，`unit: "points" \| "levels"`，`textKey?: LangKey` | 发放经验点数或等级 |
 | `command`（新增） | `command: string`，`textKey: LangKey`（**必填**），`icon?: string` | 命令正文不适合直接展示给玩家，因此 `textKey` 必填；`icon` 缺省时使用 `minecraft:command_block` |
 | `loot_table`（新增） | `table: string`，`textKey?: LangKey`，`icon?: string` | 战利品表路径（实测确认基岩版 `/loot` 路径为相对 `loot_tables/` 目录、不带 `.json` 的形式，如 `chests/simple_dungeon`；带前缀或 `.json` 无效）；`icon` 缺省时使用 `minecraft:chest` |
@@ -53,6 +53,7 @@
 ## 3. 校验规则
 
 - **每任务上限**：仍受每任务最多 6 条顶层奖励（`DETAIL_LIMIT = 6`）与 v1 动态属性 8 KiB 预算约束。
+- **物品数量**：直接奖励、自选选项和随机池中的物品共用「数量」一栏。支持固定数量（如 `3`）或闭区间（如 `2-6`）。两端必须为正安全整数，且下限不大于上限。编辑器将区间规范化为无空格的 `a-b` 字符串，固定数量仍保存为数字。错误定位到对应奖励的 `count`。
 - **`command`**：
   - `command` 去掉首尾空白后不能为空，拒绝控制字符（`[\u0000-\u001f\u007f]`），长度上限 **512 字符**；错误定位到 `rewards.<index>.command`（子奖励定位到对应 `pool.<j>` / `options.<j>`）。
   - `textKey` 必填且非空（且在 `en_US` 中有非空文案）；缺失时报错定位到 `rewards.<index>.textKey`。
@@ -103,6 +104,8 @@
 
 ## 5. 导出（JSON UI 与脚本）
 
+物品角标和默认描述显示配置的区间。随机奖励的骰子继续显示问号，播放抽奖动画后在中奖物品上显示对应区间。
+
 ### 5.1 详情面板与 `choice` 选项面板（槽位预算零增长）
 
 现有详情面板固定占用 **`DETAIL_SLOTS = 37`** 格（`d + 0`～`d + 36`），其中：
@@ -137,6 +140,8 @@
 ---
 
 ## 6. 运行时与存档（DP 键、记录格式与安全）
+
+确定要发放的物品后，在领取事务内从闭区间等概率抽取一个整数。此规则也适用于自动领奖、章节批量领取和悬赏。背包存放与溢出掉落使用抽出的数量，自选和随机奖励的领取提示也显示实际数量。沿用现有领取记录和防重复发放机制。
 
 ### 6.1 DP 键与记录格式
 

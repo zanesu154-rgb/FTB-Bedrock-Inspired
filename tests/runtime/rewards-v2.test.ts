@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { questConfigSchema } from "../../src/schema/quest";
+import { parseItemRewardCount, questConfigSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { canonicalize } from "../../src/export/configJs";
 import { detailLanguage, questDetailUi } from "../../src/export/detailUi";
@@ -38,6 +38,45 @@ function makeConfig(rewards: unknown[]) {
 }
 
 describe("rewards-v2 schema, validation, normalization, and detail UI", () => {
+  it("exports the same item count range for direct, choice and random rewards", () => {
+    expect(parseItemRewardCount(" 02 - 006 ")).toBe("2-6");
+    expect(parseItemRewardCount("3")).toBe(3);
+    expect(parseItemRewardCount("2-2")).toBe("2-2");
+    for (const count of ["6-2", "0-5", "1.5-4", "2-", "1-9007199254740992", "1-3-5"]) {
+      expect(parseItemRewardCount(count)).toBeUndefined();
+      expect(questConfigSchema.safeParse(makeConfig([
+        { id: "item", type: "item", itemId: "minecraft:apple", count },
+      ])).success).toBe(false);
+    }
+    const item = { type: "item", itemId: "minecraft:apple", count: "2-6" };
+    const rewards = [
+      { ...item, id: "item" },
+      { id: "choice", type: "choice", options: [item, { ...item, count: 3 }] },
+      { id: "draw", type: "random", pool: [{ reward: item, weight: 1 }] },
+    ];
+    const config = questConfigSchema.parse(makeConfig(rewards));
+    expect(canonicalize(config)).toMatchObject({ campaigns: [{ quests: [{ rewards }] }] });
+    const quest = config.campaigns[0].quests[0];
+    const lang = detailLanguage([{ id: quest.id, quest }], {
+      en_US: { "tzgq.ui.item": "Reward %2 × %1" }, zh_CN: { "tzgq.ui.item": "奖励 %2 个%1" },
+    });
+    expect(lang.zh_CN["tzgq.detail.q1.reward.0"]).toContain("2-6");
+    for (const path of ["1.option.0", "2.pool.0"]) {
+      expect(lang.zh_CN[`tzgq.detail.q1.reward.${path}`]).toContain("2-6");
+      expect(lang.zh_CN[`tzgq.detail.q1.reward.${path}.received`]).toContain("奖励 %1 个");
+    }
+    const ui = JSON.stringify(questDetailUi(quest, quest.id, 10, lang));
+    for (const badge of ["reward_count_0", "option_count_0", "lottery_count_0"]) {
+      expect(ui).toMatch(new RegExp(`"${badge}":\\{[^}]*"text":"2-6"`));
+    }
+    const random = quest.rewards[2];
+    if (random.type !== "random" || random.pool[0].reward.type !== "item") throw Error("Expected a random item reward");
+    random.pool[0].reward.count = "6-2";
+    expect(validate(config, { lang, skin: prototypeSkin() })).toContainEqual(expect.objectContaining({
+      code: "count.invalid", loc: expect.objectContaining({ field: "rewards.2.pool.0.reward.count" }),
+    }));
+  });
+
   it("accepts command, loot_table (3 path forms), and random rewards, and normalizes on export", () => {
     const raw = makeConfig([
       { id: "r1", type: "command", command: "  /effect @s speed 30 1  ", textKey: "tzgq.campaign.main.r1" },
@@ -255,8 +294,9 @@ function createRewardRuntimeHarness(questSpec: {
 
   const rewardsMod = loadRuntime<{
     claim: (...args: unknown[]) => string;
+    claimChoice: (...args: unknown[]) => string;
     autoClaim: (...args: unknown[]) => number;
-  }>("rewards/index.js", ["claim", "autoClaim"], {
+  }>("rewards/index.js", ["claim", "claimChoice", "autoClaim"], {
     ItemStack: MockItemStack,
     inventory: () => container,
     transact: store.transact,
@@ -277,6 +317,44 @@ function createRewardRuntimeHarness(questSpec: {
 }
 
 describe("rewards-v2 runtime", () => {
+  it("rolls ranged quantities once, including both endpoints, across the three claim paths", () => {
+    const h = createRewardRuntimeHarness({ rewards: [
+      { id: "direct", type: "item", itemId: "minecraft:apple", count: "2-6" },
+      { id: "choice", type: "choice", options: [
+        { type: "item", itemId: "minecraft:bread", count: "2-6" },
+        { type: "item", itemId: "minecraft:carrot", count: 3 },
+      ] },
+      { id: "draw", type: "random", pool: [
+        { reward: { type: "item", itemId: "minecraft:diamond", count: "2-6" }, weight: 1 },
+        { reward: { type: "item", itemId: "minecraft:emerald", count: "2-6" }, weight: 3 },
+      ] },
+    ] }, { containerSize: 2 });
+    const rand = vi.spyOn(Math, "random")
+      .mockReturnValueOnce(0).mockReturnValueOnce(0.999999).mockReturnValueOnce(0.5).mockReturnValueOnce(0.4);
+    try {
+      const args = [h.player, h.campaign, h.scope, h.quest] as const;
+      expect(h.rewardsMod.claim(...args, h.quest.rewards[0], h.snapshot)).toBe("success");
+      expect(h.rewardsMod.claimChoice(...args, h.quest.rewards[1], 0, h.snapshot)).toBe("success");
+      expect(h.rewardsMod.claim(...args, h.quest.rewards[2], h.snapshot)).toBe("success");
+      expect(h.slots).toMatchObject([{ typeId: "minecraft:apple", amount: 2 }, { typeId: "minecraft:bread", amount: 6 }]);
+      expect(h.spawned).toMatchObject([{ item: { typeId: "minecraft:emerald", amount: 4 } }]);
+      expect(h.messages).toContainEqual({
+        translate: "tzgq.ui.reward_got",
+        with: { rawtext: [{ translate: "tzgq.detail.q1.reward.1.option.0.received", with: ["6"] }] },
+      });
+      expect(h.messages).toContainEqual({
+        translate: "tzgq.ui.reward_got",
+        with: { rawtext: [{ translate: "tzgq.detail.q1.reward.2.pool.1.received", with: ["4"] }] },
+      });
+      expect(h.rewardsMod.claim(...args, h.quest.rewards[0], h.snapshot)).toBe("claimed");
+      expect(h.rewardsMod.claimChoice(...args, h.quest.rewards[1], 1, h.snapshot)).toBe("claimed");
+      expect(h.rewardsMod.claim(...args, h.quest.rewards[2], h.snapshot)).toBe("claimed");
+      expect(rand).toHaveBeenCalledTimes(4);
+    } finally {
+      rand.mockRestore();
+    }
+  });
+
   it("drops overflowing item stacks at player feet (y+0.5) with notification and never returns 'full'", () => {
     // 4-slot inventory with 3 slots filled -> 1 empty slot; reward is 192 dirt (3 stacks of 64).
     const h = createRewardRuntimeHarness({

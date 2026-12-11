@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { whenClause, whenIsActive } from "../../export/whenText";
 import { anyOfKind, conditionTargets } from "../../schema/anyOf";
-import type { Condition, Quest, Reward } from "../../schema/quest";
+import { parseItemRewardCount, type Condition, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -14,6 +14,7 @@ import { blankCondition, blankReward, conditionChoices, nextEntryId, rewardChoic
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { FamilyDialog } from "./FamilyDialog";
 import { FieldIssues } from "./FieldIssues";
+import { Caption } from "./Field";
 import { conditionSummary, resourceName, rewardSummary } from "./summaries";
 
 export type Group = "conditions" | "rewards";
@@ -165,17 +166,27 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       if (!item) return null;
       const key = "count" in item ? "count" : "amount" in item ? "amount" : undefined;
       if (!key) return null;
-      const value = (item as Record<string, unknown>)[key] as number;
+      const value = (item as Record<string, unknown>)[key] as number | string;
+      const allowRange = item.type === "item";
       return <Modal title={uiText("数量")} onClose={() => setCounting(undefined)} onSubmit={event => {
-        const next = Number(new FormData(event.currentTarget).get("count"));
-        if (!Number.isSafeInteger(next) || next < 1) return;
+        const input = event.currentTarget.elements.namedItem("count") as HTMLInputElement;
+        const next = allowRange ? parseItemRewardCount(input.value) : Number(input.value);
+        if (typeof next !== "string" && (next === undefined || !Number.isSafeInteger(next) || next < 1)) {
+          input.setCustomValidity(uiText(allowRange ? "输入固定数量或区间，例如 3 或 2-6。" : "数量必须为正整数。"));
+          input.reportValidity();
+          return;
+        }
         const patched = { ...item, [key]: next };
         onChange(counting.group === "conditions"
           ? { conditions: quest.conditions.map(row => row.id === item.id ? patched as Condition : row) }
           : { rewards: quest.rewards.map(row => row.id === item.id ? patched as Reward : row) });
         setCounting(undefined);
       }} footer={<button className="primary">{uiText("确认")}</button>}>
-        <label className="field">{uiText("数量")}<input name="count" type="number" min={1} step={1} defaultValue={value} required autoFocus /></label>
+        <label className="field">{uiText("数量")}
+          <input name="count" aria-label={uiText("数量")} type={allowRange ? "text" : "number"} min={1} step={1} defaultValue={value} required autoFocus
+            onInput={event => event.currentTarget.setCustomValidity("")} />
+          {allowRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
+        </label>
       </Modal>;
     })()}
     {family && (() => {

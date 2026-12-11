@@ -53,7 +53,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Both fixtures now include the supplied pack_icon.png in each pack root.
   // The quest book inventory guard and refresh affordability update the runtime scripts and both .lang files.
   // ZIP entry dates use the same DOS epoch in all host time zones.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"7740815349c9fecc1202c4b6da9f0975a02fbfa80d9b414859fb5855a43d1de1"`);
+  // Item reward ranges change only Quests_BP/scripts/rewards/index.js in both fixed-count fixtures.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ae9345a65014a4ee0486d06a24d3cbdebcf3e684f30d7b571ade12657ccd1402"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -72,7 +73,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"509b194d41767f773b05d9ec0651cafe475ec273dd2e1a42d8c3b76c8890da63"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"be997f4c86df2e8c4665edf7afc260b4729230b1f1cd17bf7361a61768a07cb6"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
