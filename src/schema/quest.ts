@@ -40,6 +40,25 @@ const coord3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
 const safeInt = z.number().refine((value) => Number.isSafeInteger(value));
 const positiveInt = z.number().refine((value) => Number.isSafeInteger(value) && value >= 1);
 
+export function parseItemRewardCount(text: string): number | string | undefined {
+  const match = /^([0-9]+)(?:\s*-\s*([0-9]+))?$/.exec(text.trim());
+  if (!match) return undefined;
+  const min = Number(match[1]);
+  if (!Number.isSafeInteger(min) || min < 1) return undefined;
+  if (match[2] === undefined) return min;
+  const max = Number(match[2]);
+  if (!Number.isSafeInteger(max) || max < min) return undefined;
+  return `${min}-${max}`;
+}
+
+const itemRewardCount = z.union([
+  positiveInt,
+  z.string().refine(value => parseItemRewardCount(value) === value),
+]);
+export function isItemRewardCount(value: unknown): boolean {
+  return itemRewardCount.safeParse(value).success;
+}
+
 export const shapes = ["circle", "square", "diamond"] as const;
 const storedShapes = [...shapes, "star", "star_small", "normal", "milestone"] as const;
 export type Shape = (typeof shapes)[number];
@@ -171,7 +190,7 @@ const lootTablePath = z.string().refine(isLootTablePath);
 export const rarity = z.enum(["common", "uncommon", "rare", "epic", "legend"]);
 
 const leafRewardV2 = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ type: z.literal("item"), itemId: resourceId, count: itemRewardCount, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),
@@ -186,7 +205,7 @@ const reward = z.discriminatedUnion("type", [
 
 const rewardV2 = z.discriminatedUnion("type", [
   // rarity colours the reward's name in tooltips (docs/spec/ftb-parity.md §5).
-  z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: positiveInt, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: itemRewardCount, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),

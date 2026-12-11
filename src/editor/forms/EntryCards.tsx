@@ -2,7 +2,7 @@ import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
-import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
+import { normalizeLootTable, parseItemRewardCount, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -324,10 +324,11 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
   const siteLocale = useEditor(state => state.siteLocale);
   if (entry.type === "item") {
     return <>
-      <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count }}
+      <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count, allowCountRange: true }}
         field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
-      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)}
-        onCommit={value => onChange({ ...entry, count: Number(value) })} />
+      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)} commitOnEnter
+        hint={uiText("输入固定数量或区间，例如 3 或 2-6。")}
+        onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value) ?? value })} />
     </>;
   }
   if (entry.type === "xp") {

@@ -56,9 +56,24 @@ try {
 
     await detail.getByRole("button", { name: "添加奖励" }).click();
     await page.getByRole("menuitem", { name: /物品/ }).click();
-    await resource.getByRole("textbox").fill("minecraft:diamond");
-    await resource.getByRole("textbox").press("Enter");
-    await detail.getByRole("button", { name: /钻石/ }).waitFor();
+    const rewardResource = resource.getByRole("textbox", { name: "搜索中文名、英文名或 ID" });
+    await resource.getByRole("textbox", { name: "数量", exact: true }).fill("1-4");
+    await rewardResource.fill("minecraft:diamond");
+    await rewardResource.press("Enter");
+    const rewardCard = page.getByRole("dialog", { name: "编辑奖励" });
+    const rewardCount = rewardCard.getByRole("textbox", { name: "数量", exact: true });
+    assert.equal(await rewardCount.inputValue(), "1-4");
+    await rewardCount.fill(" 2 - 6 ");
+    await rewardCount.press("Enter");
+    assert.equal(await rewardCount.inputValue(), "2-6");
+    await page.keyboard.press("Escape");
+    await rewardCard.waitFor({ state: "hidden" });
+    await detail.getByRole("button", { name: /2-6 个 钻石/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "数量…" }).click();
+    const quickQuantity = page.getByRole("dialog", { name: "数量", exact: true });
+    await quickQuantity.getByRole("textbox", { name: "数量" }).fill("3-7");
+    await quickQuantity.getByRole("button", { name: "确认" }).click();
+    await detail.getByRole("button", { name: /3-7 个 钻石/ }).waitFor();
     await condition.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除", exact: true }).click();
     await condition.waitFor({ state: "hidden" });

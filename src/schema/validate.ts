@@ -16,7 +16,7 @@ import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { backgroundFileError, backgroundTotalError } from "../export/background";
-import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_METADATA_SLOTS, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -371,7 +371,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (typeof leaf.itemId !== "string" || !isResourceId(leaf.itemId)) {
             push({ severity: "error", code: "id.syntax", message: `资源 ID 非法：${String(leaf.itemId ?? "")}`, loc: atLeaf("itemId") });
           }
-          if (!isPositiveInt(leaf.count)) push({ severity: "error", code: "count.invalid", message: `奖励 ${label} 的数量必须是有限正整数`, loc: atLeaf("count") });
+          if (!isItemRewardCount(leaf.count)) push({ severity: "error", code: "count.invalid", message: `奖励 ${label} 的数量必须是正整数或从小到大的区间（如 2-6）`, loc: atLeaf("count") });
         } else if (type === "xp") {
           if (leaf.unit !== "points" && leaf.unit !== "levels") {
             push({ severity: "error", code: "count.invalid", message: `经验单位非法`, loc: atLeaf("unit") });

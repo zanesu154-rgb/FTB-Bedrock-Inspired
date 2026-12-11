@@ -58,8 +58,19 @@ function pickWeighted(pool) {
 }
 
 function grantLeaf(player, reward) {
-  if (reward.type === "item") giveItemSafely(player, reward.itemId, reward.count);
-  else if (reward.type === "xp" && reward.unit === "points") player.addExperience(reward.amount);
+  if (reward.type === "item") {
+    if (typeof reward.count === "number") {
+      giveItemSafely(player, reward.itemId, reward.count);
+      return;
+    }
+    const [min, max, extra] = reward.count.split("-").map(Number);
+    if (extra !== undefined || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 1 || max < min) {
+      throw Error(`Invalid item reward count: ${reward.count}`);
+    }
+    const actualCount = min === max ? min : min + Math.floor(Math.random() * (max - min + 1));
+    giveItemSafely(player, reward.itemId, actualCount);
+    return actualCount;
+  } else if (reward.type === "xp" && reward.unit === "points") player.addExperience(reward.amount);
   else if (reward.type === "xp" && reward.unit === "levels") player.addLevels(reward.amount);
   else if (reward.type === "command") {
     const tag = `tzgq_cmd_${Math.random().toString(36).slice(2, 10)}`;
@@ -82,14 +93,17 @@ function markClaimedAt(quest, record) {
   }
 }
 
-function notifyGot(player, campaign, quest, reward, subIndex, subKind) {
+function notifyGot(player, campaign, quest, reward, subIndex, subKind, actualCount) {
   if (player.isValid === false) return;
   const rewardIndex = quest.rewards.findIndex(entry => entry.id === reward.id);
   if (rewardIndex < 0) return;
   const detailId = quest.detailId ?? ((typeof layouts !== "undefined" && layouts?.[campaign?.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id]) || quest.id);
+  const key = `tzgq.detail.${detailId}.reward.${rewardIndex}.${subKind}.${subIndex}`;
+  const received = actualCount === undefined ? { translate: key }
+    : { translate: `${key}.received`, with: [String(actualCount)] };
   player.sendMessage?.({
     translate: "tzgq.ui.reward_got",
-    with: { rawtext: [{ translate: `tzgq.detail.${detailId}.reward.${rewardIndex}.${subKind}.${subIndex}` }] },
+    with: { rawtext: [received] },
   });
 }
 
@@ -119,6 +133,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
       const sub = reward.pool[pick].reward;
       record.rewards[reward.id] = { state: "pending", ...recipient, pick };
       save();
+      let actualCount;
       if (sub.type === "command" || sub.type === "loot_table") {
         record.rewards[reward.id] = { state: "claimed", ...recipient, pick };
         markClaimedAt(quest, record);
@@ -130,7 +145,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
         }
       } else {
         try {
-          grantLeaf(player, sub);
+          actualCount = grantLeaf(player, sub);
         } catch (error) {
           logError(error);
           return "pending";
@@ -139,7 +154,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
         markClaimedAt(quest, record);
         save();
       }
-      notifyGot(player, campaign, quest, reward, pick, "pool");
+      notifyGot(player, campaign, quest, reward, pick, "pool", actualCount);
       return "success";
     }
 
@@ -176,6 +191,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
 
     record.rewards[reward.id] = { state: "pending", ...recipient, choice: optionIndex };
     save();
+    let actualCount;
     if (sub.type === "command" || sub.type === "loot_table") {
       record.rewards[reward.id] = { state: "claimed", ...recipient, choice: optionIndex };
       markClaimedAt(quest, record);
@@ -187,7 +203,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
       }
     } else {
       try {
-        grantLeaf(player, sub);
+        actualCount = grantLeaf(player, sub);
       } catch (error) {
         logError(error);
         return "pending";
@@ -196,7 +212,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
       markClaimedAt(quest, record);
       save();
     }
-    notifyGot(player, campaign, quest, reward, optionIndex, "option");
+    notifyGot(player, campaign, quest, reward, optionIndex, "option", actualCount);
     return "success";
   }, snapshot);
 }

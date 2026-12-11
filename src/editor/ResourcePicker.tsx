@@ -7,7 +7,8 @@ import { uiText } from "../ui/siteLanguage";
 import { importedResourceKey, isItemIdentifier } from "./mainPack";
 import { describeResource, resourceIds, resourceLabels, technicalResource, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
-import { Field } from "./forms/Field";
+import { Caption, Field } from "./forms/Field";
+import { parseItemRewardCount } from "../schema/quest";
 
 const sourceLabel = {
   "official-render": "官方贴图立体渲染", "official-flat": "官方平面贴图", "spawn-egg": "刷怪蛋贴图",
@@ -23,7 +24,7 @@ export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?
   </span>;
 }
 
-type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number) => void };
+type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string) => void };
 
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
@@ -31,7 +32,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
   const [value, setValue] = useState(target.id);
-  const [count, setCount] = useState(target.count);
+  const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
   const [technicalItems, setTechnicalItems] = useState(false);
   const [technicalEntitiesOpen, setTechnicalEntitiesOpen] = useState(false);
@@ -58,9 +59,12 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const searchable = technicalEntitiesOpen ? [...results, ...technical] : results;
   const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls, release, uploadedIconIds);
   const valid = isItemIdentifier;
+  const parsedCount = count === undefined ? undefined : target.allowCountRange ? parseItemRewardCount(count) : Number(count);
+  const validCount = count === undefined || (typeof parsedCount === "string" ||
+    (typeof parsedCount === "number" && Number.isSafeInteger(parsedCount) && parsedCount >= 1));
   const submit = (id: string) => {
-    if (!valid(id) || (count !== undefined && (!Number.isSafeInteger(count) || count < 1))) return;
-    onCommit(id, count);
+    if (!valid(id) || !validCount) return;
+    onCommit(id, parsedCount);
     onClose();
   };
   function renderEntries(entries: ReturnType<typeof groupEntries>) {
@@ -77,7 +81,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   }
 
   return <Modal title={uiText("选择资源") + " · " + uiText(resourceLabels[kind])}
-    onClose={onClose} onSubmit={() => submit(value)} footer={<button className="primary" disabled={!valid(value)}>{uiText("确认")}</button>}>
+    onClose={onClose} onSubmit={() => submit(value)} footer={<button className="primary" disabled={!valid(value) || !validCount}>{uiText("确认")}</button>}>
     <label className="field">{uiText("搜索中文名、英文名或 ID")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(72); }}
         onKeyDown={event => {
@@ -90,7 +94,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     <div className="resource-selected">
       <ResourceArt icon={selected.icon} entityId={selected.id} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("数量")}
-        <input type="number" min={1} step={1} required value={count || ""} onChange={event => setCount(Number(event.target.value))} />
+        <input aria-label={uiText("数量")} type={target.allowCountRange ? "text" : "number"} min={1} step={1} required
+          value={count} onChange={event => setCount(event.target.value)} />
+        {target.allowCountRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
       </label>}
     </div>
     {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}

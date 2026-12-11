@@ -349,7 +349,7 @@ const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
   "collect", "kill", "break_block", "place_block", "interact_entity", "use_item", "scoreboard",
 ]);
 
-export function rewardCountText(reward: { type: string; count?: number; amount?: number; unit?: "points" | "levels" }): string | undefined {
+export function rewardCountText(reward: { type: string; count?: number | string; amount?: number; unit?: "points" | "levels" }): string | undefined {
   // Like Java FTB, a single item still shows "1" (docs/spec/ftb-parity.md §4).
   if (reward.type === "item") return String(reward.count ?? 1);
   if (reward.type === "xp") return reward.unit === "levels" ? `Lv${reward.amount}` : String(reward.amount);
@@ -516,6 +516,12 @@ function lotteryDialog(
   const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
   });
+  const resultCounts = reward.pool.flatMap(({ reward: entry }, j) =>
+    entry.type === "item" && typeof entry.count === "string" ? [{
+      [`lottery_count_${j}`]: gate(`|lot:${pad(j)}|`, state, {
+        ...countBadgeBase(105 - 10, centerY - 10), text: entry.count,
+      }),
+    }] : []);
   // Cells carry icons only; the rarity frame sits fixed on the middle cell.
   const staticCell = (j: number, x: number): UiControl =>
     resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(x - 10, 7, 20, 20), iconStrips, usedAnims, { layer: 4 });
@@ -574,6 +580,7 @@ function lotteryDialog(
               ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
             }),
           })), 4)) },
+          ...(resultCounts.length > 0 ? [{ result_counts: gate("|lot_done|", state, panel(resultCounts, 11)) }] : []),
           { can_spin: gate("|lot_can|", state, panel([
             { spin: button("lottery_spin", d + 29, 12, 84, 85, enabled) },
             { back: button("back", d + 30, 113, 84, 85, enabled) },
@@ -1120,13 +1127,14 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any
       // template code before the keyword (§e%1), so it wins.
-      const formatLeaf = (entry: LeafReward) => {
+      const formatLeaf = (entry: LeafReward, itemCount?: string) => {
         const code = rarityCode(entry.rarity);
         const key = (value: string) => code ? `${code}${value}§r` : value;
         const own = (text: string) => code ? `${code}${text}§r` : text;
         if (entry.type === "item") {
-          return entry.textKey ? own(format(entry.textKey, [String(entry.count)]))
-            : format("tzgq.ui.item", [key(detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId), String(entry.count)]);
+          const count = itemCount ?? String(entry.count);
+          return entry.textKey ? own(format(entry.textKey, [count]))
+            : format("tzgq.ui.item", [key(detailName(entry.itemId, "item", itemNames)?.[index] ?? entry.itemId), count]);
         }
         if (entry.type === "xp") {
           return entry.textKey ? own(format(entry.textKey, [String(entry.amount)]))
@@ -1141,16 +1149,24 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             ? format(entry.textKey, [])
             : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
           entry.pool.forEach((option, j) => {
-            strings[`${prefix}.reward.${i}.pool.${j}`] = formatLeaf(option.reward);
+            const key = `${prefix}.reward.${i}.pool.${j}`;
+            strings[key] = formatLeaf(option.reward);
+            if (option.reward.type === "item" && typeof option.reward.count === "string") {
+              strings[`${key}.received`] = formatLeaf(option.reward, "%1");
+            }
           });
         } else if (entry.type === "choice") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
             ? format(entry.textKey, [])
             : format("tzgq.ui.choice_reward", [String(entry.options.length)]);
           entry.options.forEach((option, k) => {
-            strings[`${prefix}.reward.${i}.option.${k}`] = formatLeaf(option);
+            const key = `${prefix}.reward.${i}.option.${k}`;
+            strings[key] = formatLeaf(option);
+            if (option.type === "item" && typeof option.count === "string") {
+              strings[`${key}.received`] = formatLeaf(option, "%1");
+            }
             // The choice reward's tooltip lists every option, Java FTB style (docs/spec/ftb-parity.md §5).
-            strings[`${prefix}.reward.${i}.option.${k}.line`] = `- ${formatLeaf(option)}`;
+            strings[`${key}.line`] = `- ${strings[key]}`;
           });
         } else {
           strings[`${prefix}.reward.${i}`] = formatLeaf(entry);
