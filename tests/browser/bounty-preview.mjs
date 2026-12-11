@@ -11,6 +11,8 @@ try {
     page.setDefaultTimeout(12000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    // The board uses bundled textures in this test. Release artwork has its own browser coverage.
+    await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
     await page.clock.install();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
@@ -37,7 +39,16 @@ try {
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
     const board = page.locator('[data-ui-control="tzgq_bounty_board"]');
     const offer = board.getByRole("button", {name: "新悬赏", exact: true});
-    await offer.waitFor();
+    try {
+      await board.waitFor();
+      await offer.waitFor();
+    } catch (error) {
+      const status = await page.locator(".preview-message").allTextContents();
+      const boardText = await board.allTextContents();
+      throw new Error(`Bounty offer did not load (${mobile ? "mobile" : "desktop"}): ${[...status, ...boardText, ...errors].join(" / ")}`, { cause: error });
+    }
+    // Once the board is ready, timers only advance when the test advances the clock.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 30_000));
     assert.equal(await board.locator('[data-texture$="cherry_backing"]').count(), 1);
     assert.equal(await board.locator('[data-ui-control="barrier"]').count(), 4);
     await board.getByText("声望值未达标").waitFor();
@@ -65,7 +76,7 @@ try {
     await balance.fill("6");
     await balance.press("Tab");
     await proof.locator("summary").click();
-    assert.match(await board.locator('[data-ui-control="refresh_time"]').innerText(), /^(29|30)s$/);
+    assert.equal(await board.locator('[data-ui-control="refresh_time"]').innerText(), "30s");
     const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
     assert.equal(await refresh.isDisabled(), true);
     assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), "0.55");
@@ -104,7 +115,7 @@ try {
     await detail.getByText("确认放弃这条悬赏？").waitFor();
     await detail.getByRole("button", { name: "确认", exact: true }).click();
     await board.locator('[data-ui-control="barrier"]').nth(4).waitFor();
-    assert.match((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).join(" "), /(?:^| )(11|12)s(?: |$)/);
+    assert.ok((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).includes("12s"));
     await page.clock.fastForward(13000);
     await offer.waitFor();
     await offer.click();
@@ -114,7 +125,7 @@ try {
     assert.equal(await board.locator('[data-texture="textures/ui/redX1"] img').evaluate(img => img.naturalWidth), 12);
     await detail.getByRole("button", { name: "取消任务", exact: true }).click();
     await board.locator('[data-ui-control="barrier"]').nth(4).waitFor();
-    assert.match((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).join(" "), /(?:^| )(14|15)s(?: |$)/);
+    assert.ok((await board.locator('[data-ui-control="refill_timer"]').allTextContents()).includes("15s"));
     await page.clock.fastForward(16000);
     await offer.click();
     await detail.getByRole("button", { name: "接取", exact: true }).click();
