@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { buildPackFiles } from "../../src/export/mcaddon";
+import { encodePNG } from "../../src/export/png";
+import { usedVanillaIcons } from "../../src/export/releaseIcons";
+import type { QuestConfig } from "../../src/schema/quest";
+import { newIdentity } from "../../src/store/progressMode";
+import { context, loadPublicFrame, loadTemplate, minimal } from "../helpers";
 import { ItemStack as HarnessItemStack, loadRuntime } from "./chest-harness";
 import * as mirror from "../../src/export/lottery";
 
@@ -48,6 +54,39 @@ describe("lottery panel slots", () => {
   const slots = (record: unknown, state: string, lottery?: Partial<Lottery>) =>
     detail.detailSlots(quest, record, state, undefined, undefined, 0, undefined, undefined, undefined,
       lottery && { rewardIndex: 0, position: 0, phase: "idle", ...lottery });
+
+  it("uses the exported golden carrot art and uncommon frame after an iron ingot win", async () => {
+    const config = minimal();
+    config.campaigns[0].quests[0].rewards = [
+      { id: "draw", type: "random", pool: [
+        { weight: 6, reward: { type: "item", itemId: "minecraft:golden_carrot", count: 8 } },
+        { weight: 3, reward: { type: "item", itemId: "minecraft:iron_ingot", count: 3, rarity: "uncommon" } },
+      ] },
+      { id: "quiet", type: "random", animation: false, pool: [{ weight: 1, reward: { type: "xp", unit: "points", amount: 1 } }] },
+    ];
+    expect(usedVanillaIcons(config)).toContain("minecraft:golden_carrot");
+    const png = encodePNG(new Uint8Array(64 * 64 * 4).fill(255), 64, 64);
+    const input = { config, ...context(), template: loadTemplate(), loadFrame: loadPublicFrame, identity: newIdentity() };
+    const { files } = await buildPackFiles({ ...input, releaseIcons: new Map([["minecraft:golden_carrot", png]]) });
+    const read = (name: string) => new TextDecoder().decode(files.get(`Quests_BP/scripts/${name}`));
+    const configText = read("config/quests_config.js");
+    const exported = JSON.parse(configText.slice("export default ".length, -2)) as QuestConfig;
+    const exportedQuest = exported.campaigns[0].quests[0];
+    expect(exportedQuest.rewards[1]).toMatchObject({ animation: false });
+    const artText = read("generated/lottery.js");
+    const art = JSON.parse(artText.slice("export const lotteryArt = ".length, -2))["trail/ready/draw"];
+    expect(art[0]).toBe("textures/tzgq/icons/golden_carrot");
+    expect(files.get(`Quests_RP/${art[0]}.png`)).toEqual(png);
+    expect(files.has("Quests_RP/textures/tzgq/lot_frame_1.png")).toBe(true);
+    const result = detail.detailSlots(exportedQuest, { complete: true, conditions: {}, rewards: { draw: { state: "claimed", pick: 1 } } },
+      "complete", undefined, undefined, 0, undefined, undefined, undefined, { rewardIndex: 0, position: 1, phase: "done", art });
+    expect(result[4]?.text).toContain("|rar:1|");
+    expect(result[18]?.text).toBe(art[0]);
+
+    const noRelease = await buildPackFiles(input);
+    const fallback = new TextDecoder().decode(noRelease.files.get("Quests_BP/scripts/generated/lottery.js"));
+    expect(fallback).toContain("textures/items/carrot_golden");
+  });
 
   it("opens from the dice in every state, spins only when the reward is available", () => {
     for (const state of ["locked", "active"]) {

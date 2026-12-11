@@ -128,11 +128,12 @@ function canonWhen(when: EventWhen) {
 }
 
 function canonLeafReward(reward: LeafReward): Record<string, unknown> {
+  const rarity = reward.rarity ? { rarity: reward.rarity } : {};
   if (reward.type === "item") {
-    return { type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+    return { type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}), ...rarity };
   }
   if (reward.type === "xp") {
-    return { type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}) };
+    return { type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}), ...rarity };
   }
   if (reward.type === "command") {
     return {
@@ -140,6 +141,7 @@ function canonLeafReward(reward: LeafReward): Record<string, unknown> {
       command: normalizeCommand(reward.command),
       textKey: reward.textKey,
       ...(reward.icon ? { icon: reward.icon } : {}),
+      ...rarity,
     };
   }
   return {
@@ -147,6 +149,7 @@ function canonLeafReward(reward: LeafReward): Record<string, unknown> {
     table: normalizeLootTable(reward.table),
     ...(reward.textKey ? { textKey: reward.textKey } : {}),
     ...(reward.icon ? { icon: reward.icon } : {}),
+    ...rarity,
   };
 }
 
@@ -156,6 +159,7 @@ function canonReward(reward: Reward): unknown {
       id: reward.id,
       type: reward.type,
       pool: reward.pool.map(entry => ({ reward: canonLeafReward(entry.reward), weight: entry.weight })),
+      ...(reward.animation === false ? { animation: false } : {}),
       ...(reward.textKey ? { textKey: reward.textKey } : {}),
       ...(reward.icon ? { icon: reward.icon } : {}),
     };
