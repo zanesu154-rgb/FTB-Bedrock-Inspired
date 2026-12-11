@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
+import { resourceName } from "../../src/editor/forms/summaries";
+import { detailLanguage } from "../../src/export/detailUi";
 import { buildLayouts } from "../../src/export/layout";
 import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
@@ -36,6 +38,30 @@ it("reports oversized details and unresolved names", () => {
     expect.objectContaining({ code: "detail.description", severity: "error" }),
     expect.objectContaining({ code: "detail.name", severity: "warning" }),
   ]));
+});
+
+it("uses the same bilingual biome names in the editor, validation and exported details", () => {
+  const config = loadSampleConfig();
+  const ctx = context();
+  const quest = config.campaigns[0].quests[0];
+  const names = [
+    ["minecraft:ocean", "Ocean", "海洋"],
+    ["minecraft:soulsand_valley", "Soul Sand Valley", "灵魂沙峡谷"],
+    ["minecraft:sulfur_caves", "Sulfur Caves", "硫磺洞穴"],
+    ["minecraft:dappled_forest", "Dappled Forest", "斑驳森林"],
+    ["minecraft:ice_caves", "Ice Caves", "寒冰洞穴"],
+  ];
+  quest.conditions = names.map(([biomeId], index) => ({ type: "reach_biome", id: `biome_${index}`, biomeId }));
+  ctx.lang.en_US["tzgq.ui.reach_biome"] = "Reach %1";
+  ctx.lang.zh_CN["tzgq.ui.reach_biome"] = "到达%1";
+  const exported = detailLanguage([{ id: quest.id, quest }], ctx.lang);
+  for (const [index, [biomeId, en, zh]] of names.entries()) {
+    expect(resourceName(biomeId, "reach_biome", { locale: "en_US" })).toBe(en);
+    expect(resourceName(biomeId, "reach_biome", { locale: "zh_CN" })).toBe(zh);
+    expect(exported.en_US[`tzgq.detail.${quest.id}.condition.${index}`]).toBe(`Reach ${en}`);
+    expect(exported.zh_CN[`tzgq.detail.${quest.id}.condition.${index}`]).toBe(`到达${zh}`);
+  }
+  expect(validate(config, ctx).filter(issue => issue.code === "detail.name" && issue.loc?.questId === quest.id)).toEqual([]);
 });
 
 it("derives slots from persistent progress on reopen and discards stale confirmations", async () => {
