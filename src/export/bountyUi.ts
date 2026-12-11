@@ -46,7 +46,9 @@ function button(slot: number, x: number, y: number, w: number, h: number, contro
   }, marker);
 }
 
-const itemCostKey = (amount: number) => `tzgq.bounty.reroll_cost.${amount}`;
+const rerollPricesLabels = { price: "cost", need: "need" } as const;
+const rerollPriceModes = ["price", "need"] as const;
+const rerollCostKey = (mode: typeof rerollPriceModes[number], amount: number) => `tzgq.bounty.reroll_${rerollPricesLabels[mode]}.${amount}`;
 const offerTooltipKey = (offer: Bounty) => `tzgq.bounty.tooltip.${offer.id}`;
 
 function rerollPrices(board: BountyBoard) {
@@ -69,9 +71,9 @@ function tooltip(slot: number, marker: string, x: number, y: number, anchor: str
 }
 
 function costTooltip(prices: number[], buttonWidth: number, language?: LangPack): UiControl {
-  return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: prices.map(amount => ({
-    [`price_${amount}`]: tooltip(30, `|price:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [itemCostKey(amount)], language),
-  })) });
+  return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: rerollPriceModes.flatMap(mode => prices.map(amount => ({
+    [`${mode}_${amount}`]: tooltip(30, `|${mode}:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [rerollCostKey(mode, amount)], language),
+  }))) });
 }
 
 export const bountyBoardAssets = [
@@ -115,21 +117,28 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   const refreshLabelX = refreshTimeX - 3 - refreshLabelWidth;
   const headingX = Math.max(width * .27, reputationX + reputationWidth + 4);
   const headingEnd = Math.min(width * .73, refreshLabelX - 4);
-  const footerButton = (slot: number, x: number, caption: string, showCost = false) =>
-    panel({ ...box(x, footerY, w, footer), controls: [
-      { face: image(face, 0, 0, w, footer) },
-      { caption: { ...label(caption, 0, (footer - 12) / 2, w, true), layer: 8 } },
+  const footerButton = (slot: number, x: number, caption: string, showCost = false) => {
+    const buttonFace = image(face, 0, 0, w, footer);
+    const buttonLabel = { ...label(caption, 0, (footer - 12) / 2, w, true), layer: 8 };
+    return panel({ ...box(x, footerY, w, footer), controls: [
+      { face: showCost ? keyed(slot, buttonFace, "|enabled|") : buttonFace },
+      { caption: showCost ? keyed(slot, buttonLabel, "|enabled|") : buttonLabel },
       { press: button(slot, 0, 0, w, footer, [
         { highlight: panel({ ...box(0, 0, w, footer), allow_clipping: false, controls: [
           { surface: image(hoverFace, 0, 0, w, footer) },
           ...(showCost ? [{ tooltip: costTooltip(prices, w, language) }] : []),
         ] }) },
       ], showCost ? "|enabled|" : undefined) },
-      ...(showCost ? [{ inactive: keyed(slot, {
-        ...box(0, 0, w, footer), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight",
-        controls: [{ highlight: costTooltip(prices, w, language) }],
-      }, "|disabled|") }] : []),
+      ...(showCost ? [
+        { inactive_face: keyed(slot, { ...buttonFace, alpha: 0.55 }, "|disabled|") },
+        { inactive_caption: keyed(slot, { ...buttonLabel, color: [0.58, 0.58, 0.58] }, "|disabled|") },
+        { inactive: keyed(slot, {
+          ...box(0, 0, w, footer), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight",
+          controls: [{ highlight: costTooltip(prices, w, language) }],
+        }, "|disabled|") },
+      ] : []),
     ] });
+  };
   return {
     ...keyed(0, panel({
       anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
@@ -202,9 +211,11 @@ export function addBountyLanguage(board: BountyBoard, lang: LangPack, itemNames?
       const name = cost.type === "item" ? detailName(cost.itemId, "item", itemNames)?.[index] ?? cost.itemId :
         cost.type === "scoreboard" ? cost.objective : "";
       const unit = cost.type === "xp" ? cost.unit : cost.type;
-      const format = lang[locale][`tzgq.ui.bounty_cost_${unit}`];
-      for (const amount of rerollPrices(board)) {
-        lang[locale][itemCostKey(amount)] = format.replace(/%[12]/g, token => token === "%1" ? String(amount) : name);
+      for (const mode of rerollPriceModes) {
+        const format = lang[locale][`tzgq.ui.bounty_${rerollPricesLabels[mode]}_${unit}`];
+        for (const amount of rerollPrices(board)) {
+          lang[locale][rerollCostKey(mode, amount)] = format.replace(/%[12]/g, token => token === "%1" ? String(amount) : name);
+        }
       }
     }
     let sequence = 0;

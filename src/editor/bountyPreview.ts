@@ -11,7 +11,7 @@ type PreviewSlot = { readyAt: number } | {
 };
 type SlotAction = "accept" | "ready" | "remove";
 type Action = { kind: SlotAction; index: number; instance: number }
-  | { kind: "refresh" }
+  | { kind: "refresh"; balance?: number }
   | { kind: "timer"; key: keyof BountyTimings; minutes: number };
 
 const tickNow = () => Math.floor(Date.now() / 50);
@@ -50,9 +50,12 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
   };
 
   read();
-  const { slots: capacity } = boardBenefits(board, reputation);
+  const { slots: capacity, discount } = boardBenefits(board, reputation);
   if (action?.kind === "refresh" && board.reroll) {
-    fillOffers(state, board, rerollIndices(state, capacity), qualifies, random);
+    const price = discountedCost(board.reroll.cost, discount);
+    if (action.balance === undefined || action.balance >= price) {
+      fillOffers(state, board, rerollIndices(state, capacity), qualifies, random);
+    }
   } else if (action?.kind === "timer") {
     const { key, minutes } = action;
     if (Number.isFinite(minutes) && minutes >= 0 && minutes <= 1440 && (key !== "refresh" || minutes > 0)) {
@@ -86,9 +89,11 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
 export function useBountyPreview(board: BountyBoard | undefined, open: boolean, questComplete: (id: string) => boolean) {
   const [tick, setTick] = useState(tickNow);
   const [preview, setPreview] = useState(() => startPreview(tick));
+  const [balance, setBalance] = useState<number>();
   useEffect(() => {
     const current = tickNow();
     setTick(current);
+    setBalance(undefined);
     setPreview(board ? advanceBountyPreview(undefined, board, current, questComplete) : startPreview(current));
   }, [board]);
 
@@ -124,6 +129,8 @@ export function useBountyPreview(board: BountyBoard | undefined, open: boolean, 
 
   const { state, reputation } = preview;
   const benefits = board ? boardBenefits(board, reputation) : { slots: 0, discount: 0 };
+  const price = board?.reroll && discountedCost(board.reroll.cost, benefits.discount);
+  const affordable = price === undefined || balance === undefined || balance >= price;
   const active = state.slots.filter(slot => slot.state === "active" || slot.state === "ready").length;
   const offers = new Map(board?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer] as const)));
   const slots = state.slots.map((slot): PreviewSlot | undefined => {
@@ -138,14 +145,14 @@ export function useBountyPreview(board: BountyBoard | undefined, open: boolean, 
   return {
     slots, reputation, capacity: benefits.slots, nextRefresh: state.nextRefresh * 50, now: tick * 50,
     canAccept: Boolean(board && active < board.maxActive),
-    canRefresh: Boolean(board?.reroll && rerollIndices(state, benefits.slots).length),
-    price: board?.reroll && discountedCost(board.reroll.cost, benefits.discount),
+    canRefresh: affordable && price !== undefined && rerollIndices(state, benefits.slots).length > 0,
+    price, affordable, balance, setBalance,
     timings: board && effectiveTimings(board, state),
     act: (index: number, kind: SlotAction) => {
       const slot = state.slots[index];
       if (slot && slot.state !== "empty") dispatch({ kind, index, instance: slot.instance });
     },
-    refresh: () => dispatch({ kind: "refresh" }),
+    refresh: () => dispatch({ kind: "refresh", balance }),
     setTimer: (key: keyof BountyTimings, minutes: number) => dispatch({ kind: "timer", key, minutes }),
   };
 }

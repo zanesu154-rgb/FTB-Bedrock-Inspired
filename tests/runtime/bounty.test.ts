@@ -84,11 +84,12 @@ function game(definition: BountyBoard = board) {
     acceptBounty: (player: unknown, index: number, instance: number) => boolean;
     abandonBounty: (player: unknown, index: number, instance: number) => boolean;
     finishBounty: (player: unknown, index: number, instance: number) => boolean;
+    bountyRerollStatus: (player: unknown, board: object) => { amount: number; affordable: boolean; canReroll: boolean };
     rerollBounties: (player: unknown) => boolean;
     bountyDeath: (player: unknown) => void;
     bountyTimerSettings: (player: unknown, key?: string, minutes?: number) => { refresh: number; failed: number; abandon: number } | undefined;
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
-  }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
+  }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
     { ...pure, world, bountyDefinition: definition, ...config, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
   return { runtime, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
@@ -185,8 +186,11 @@ it("matches runtime state after each preview action and clock advance", () => {
     expect(timer(140, "refresh", 0.25).state.nextRefresh).toBe(440);
     expect(step(500).state.nextRefresh).toBe(740);
     expect(step(1250).state.nextRefresh).toBe(1340);
+    bag.setItem(0, new ItemStack("minecraft:emerald", 4));
+    step(1251, { kind: "refresh", balance: 4 }, () => expect(runtime.rerollBounties(player)).toBe(false));
+    expect(bag.getItem(0)?.amount).toBe(4);
     bag.setItem(0, new ItemStack("minecraft:emerald", 7));
-    step(1251, { kind: "refresh" }, () => expect(runtime.rerollBounties(player)).toBe(true));
+    step(1251, { kind: "refresh", balance: 7 }, () => expect(runtime.rerollBounties(player)).toBe(true));
     expect(bag.getItem(0)?.amount).toBe(2);
     expect(mirror.discountedCost(definition.reroll!.cost, unlocked.benefits.discount)).toBe(5);
     accept(1252, timed, false);
@@ -296,19 +300,19 @@ it("expires and fails active offers once, applies abandonment, then draws a fres
   expect(score.getScore(player)).toBe(-5);
 });
 
-it("writes independent texture slots and shows empty and locked barriers with independent countdown and goal slots", () => {
-  const { runtime, player } = game();
+it("writes independent texture slots, timers, and the refresh state without deducting the cost", () => {
+  const { runtime, player, bag } = game();
   const offered = runtime.readBountyBoard(player).state;
   const entry = { ...first, wood: "mangrove", urgency: "red", iconTexture: "textures/items/book_normal" };
   const chest = loadRuntime<{ renderBountyBoard: (view: object, board: object) => void }>("ui/chest.js", ["renderBountyBoard"], {
-    ItemStack, key: () => "", bountyDefinition: { ...board, metadataStart: 85 }, discountedCost: pure.discountedCost,
+    ItemStack, key: () => "", bountyDefinition: { ...board, metadataStart: 85 }, bountyRerollStatus: runtime.bountyRerollStatus,
     bountyOffer: (slot: Slot | undefined) => slot?.bountyId === first.id ? entry : undefined,
     formatCooldown: (ms: number) => String(ms),
   });
   const container = mockContainer(500);
-  chest.renderBountyBoard({ container, player, bounty: {} }, {
-    state: offered, benefits: { slots: 3, discount: 0 }, reputation: 0, tick: 0,
-  });
+  const view = { container, player, bounty: {} };
+  const renderedBoard = { state: offered, benefits: { slots: 3, discount: 25 }, reputation: 10, tick: 0 };
+  chest.renderBountyBoard(view, renderedBoard);
   const index = offered.slots.findIndex(slot => slot.bountyId === first.id);
   expect(container.getItem(0)?.nameTag).toBe("|bounty_board|");
   expect(container.getItem(index + 1)).toMatchObject({ amount: 2, nameTag: "|bty:offered||wood:mangrove||urg:red|" });
@@ -322,7 +326,38 @@ it("writes independent texture slots and shows empty and locked barriers with in
   expect(container.getItem(4)?.nameTag).toBe("|barrier||rep_locked|");
   expect(container.getItem(88)).toBeUndefined();
   expect(container.getItem(12)?.nameTag).toBe("textures/tzgq/start_concealed_hidden");
+  expect(container.getItem(19)).toMatchObject({ amount: 1, nameTag: "|disabled|" });
+  expect(container.getItem(30)?.nameTag).toBe("|need:3|");
+
+  bag.setItem(0, new ItemStack("minecraft:emerald", 1));
+  bag.setItem(7, new ItemStack("minecraft:emerald", 2));
+  chest.renderBountyBoard(view, renderedBoard);
+  expect(container.getItem(19)).toMatchObject({ amount: 2, nameTag: "|enabled|" });
   expect(container.getItem(30)?.nameTag).toBe("|price:3|");
+  expect([bag.getItem(0)?.amount, bag.getItem(7)?.amount]).toEqual([1, 2]);
+});
+
+it("checks experience and scoreboard balances without paying until a reroll succeeds", () => {
+  const xp = game({ ...board, reroll: { cost: { type: "xp", unit: "points", amount: 5 } } });
+  let points = 4;
+  const addExperience = vi.fn((delta: number) => { points += delta; });
+  Object.assign(xp.player, { getTotalXp: () => points, addExperience });
+  const xpBoard = xp.runtime.readBountyBoard(xp.player);
+  expect(xp.runtime.bountyRerollStatus(xp.player, xpBoard)).toEqual({ amount: 5, affordable: false, canReroll: false });
+  points = 5;
+  expect(xp.runtime.bountyRerollStatus(xp.player, xpBoard).canReroll).toBe(true);
+  expect(addExperience).not.toHaveBeenCalled();
+  expect(xp.runtime.rerollBounties(xp.player)).toBe(true);
+  expect(points).toBe(0);
+
+  const score = game({ ...board, reroll: { cost: { type: "scoreboard", objective: "currency", amount: 5 } } });
+  const scoreBoard = score.runtime.readBountyBoard(score.player);
+  expect(score.runtime.bountyRerollStatus(score.player, scoreBoard).canReroll).toBe(false);
+  score.score.setScore(score.player, 5);
+  expect(score.runtime.bountyRerollStatus(score.player, scoreBoard).canReroll).toBe(true);
+  expect(score.score.getScore(score.player)).toBe(5);
+  expect(score.runtime.rerollBounties(score.player)).toBe(true);
+  expect(score.score.getScore(score.player)).toBe(0);
 });
 
 it("provides a manual cancellation action in failed details and excludes it from active details", () => {

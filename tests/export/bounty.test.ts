@@ -84,7 +84,9 @@ it("exports the entry, sign bindings, detail, and script and passes pack self-ch
   expect(ui).toContain("|price:0|");
   const zh = read("Quests_RP/texts/zh_CN.lang");
   expect(zh).toContain("tzgq.bounty.reroll_cost.0=消耗0级经验");
+  expect(zh).toContain("tzgq.bounty.reroll_need.0=你需要0级经验");
   expect(ui).toContain("tzgq.bounty.reroll_cost.0");
+  expect(ui).toContain("tzgq.bounty.reroll_need.0");
   expect(zh).toContain("tzgq.ui.bounty_complete=悬赏完成");
   expect(zh).toContain(`tzgq.bounty.tooltip.hunt.heading=[§d史诗§r] ${lang.zh_CN[timed.titleKey]}`);
   expect(zh).toContain(`tzgq.bounty.tooltip.hunt.details=§o${lang.zh_CN[timed.descriptionKey]}§r`);
