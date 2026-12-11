@@ -1155,6 +1155,16 @@ dialog.modal-root[open] {
   opacity: var(--ui-hover-opacity);
 }
 
+.json-ui-button:has(> .json-ui-button-normal) > .json-ui-button-hover,
+.json-ui-button:is(:hover, :focus-visible, :active) > .json-ui-button-normal {
+  visibility: hidden;
+}
+
+.json-ui-button:is(:hover, :focus-visible, :active):has(> .json-ui-button-normal) > .json-ui-button-hover {
+  visibility: visible;
+  opacity: var(--ui-hover-opacity);
+}
+
 [data-ui-control^="preview_edges_action_"] {
   visibility: hidden;
 }

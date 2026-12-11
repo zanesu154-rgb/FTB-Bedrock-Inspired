@@ -51,8 +51,23 @@ try {
     }
     await quest.click({ button: "right" });
     await page.getByRole("menuitem", { name: "可领取", exact: true }).click();
-    const frame = quest.locator('..').locator('[data-ui-control="frame"]');
+    const node = quest.locator("..");
+    const frame = node.locator('[data-ui-control="frame"]:visible');
     await frame.locator('xpath=self::*[contains(@data-texture, "_claimable")]').waitFor();
+    await page.getByRole("button", { name: "编辑", exact: true }).hover();
+    const normalFrame = quest.locator(':scope > .json-ui-button-normal [data-ui-control="frame"]');
+    const grownFrame = quest.locator(':scope > .json-ui-button-hover [data-ui-control="frame"]');
+    await normalFrame.waitFor();
+    await grownFrame.waitFor({ state: "hidden" });
+    const width = (await normalFrame.boundingBox()).width;
+    await quest.hover();
+    await grownFrame.waitFor();
+    await normalFrame.waitFor({ state: "hidden" });
+    assert.ok((await grownFrame.boundingBox()).width > width);
+    assert.equal(await frame.count(), 1);
+    await page.getByRole("button", { name: "编辑", exact: true }).hover();
+    await normalFrame.waitFor();
+    await grownFrame.waitFor({ state: "hidden" });
     await quest.click({ button: "right" });
     await page.getByRole("menuitem", { name: "清除模拟" }).click();
     await frame.locator('xpath=self::*[contains(@data-texture, "_active")]').waitFor();

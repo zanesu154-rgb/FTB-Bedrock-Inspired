@@ -95,6 +95,7 @@ it("fits the BTB phone book in 427×240 and exposes tall pages through a native 
     expect(children.input_state).toBeUndefined();
     expect(children.press.bindings).toContainEqual(expect.objectContaining({ binding_type: "collection_details" }));
     expect(children.frame.collection_index).toBe(action.index + 1);
+    expect(children.press.pressed_control).toBe("highlight");
   }
   const scrollPath = [chest.tzgq_quest_book, root, book, controls.graph, port, scroll, content, pageLayer];
   expect(cumulativeUiLayer(scrollPath, [{ layer: 2 }, { layer: 4 }])).toBe(cumulativeUiLayer(scrollPath) - 44);
