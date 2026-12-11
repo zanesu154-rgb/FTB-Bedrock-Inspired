@@ -24,7 +24,7 @@ import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
-import { backgroundFileError, backgroundTotalBytes, BG_MAX_TOTAL, usedBackgroundIds } from "../export/background";
+import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
 import { pngSize } from "../editor/nineSlice";
 import { decodeBackup, encodeBackup } from "./backup";
 import { isPng, resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
@@ -1082,7 +1082,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const { projectId, config, backgroundFiles } = get();
       if (!projectId) return "没有打开的项目";
       const total = backgroundTotalBytes(config, backgroundFiles, assetId, bytes);
-      if (total > BG_MAX_TOTAL) return `背景图合计不能超过 2 MB，当前为 ${Math.ceil(total / 1024)} KB`;
+      const totalError = backgroundTotalError(total);
+      if (totalError) return totalError;
       await db.blobs.put({
         id: `${projectId}:bg:${assetId}`, projectId, logicalId: `bg:${assetId}`,
         blob: new Blob([bytes], { type: "image/png" }),
