@@ -11,6 +11,14 @@ try {
   try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ viewport: { width: 1600, height: 1600 } });
+    if (process.env.BASELINE !== "1") {
+      await page.route("**/editor-art/index.json", route => route.fulfill({
+        json: { blocks: ["copper_grate"], items: ["cherry_boat"] },
+      }));
+      await page.route(/\/editor-art\/(?:items\/cherry_boat|blocks\/copper_grate)\.png$/, route => route.fulfill({
+        path: "public/template/Quests_RP/textures/tzgq/icons/magma_block.png",
+      }));
+    }
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.locator('[data-quest="supplies"] svg').click();
     const form = page.locator(".inspector-quest");
@@ -42,6 +50,15 @@ try {
       assert.equal(await square.getAttribute("aria-pressed"), "true");
       await form.getByRole("button", { name: "选择…" }).click();
       const icons = page.getByRole("dialog", { name: "选择图标" });
+      await icons.getByLabel("搜索图标").fill("铜格栅");
+      await icons.locator('button[title="minecraft:copper_grate"]').waitFor();
+      await icons.getByLabel("搜索图标").fill("Cherry Boat");
+      const boat = icons.locator('button[title="minecraft:cherry_boat"]');
+      await boat.getByText("樱花木船").waitFor();
+      await boat.locator("img").evaluate(img => img.decode());
+      await boat.click();
+      assert.equal(await form.locator('[data-issue-field="icon"]').inputValue(), "minecraft:cherry_boat");
+      await form.getByRole("button", { name: "选择…" }).click();
       await icons.getByLabel("搜索图标").fill("minecraft:torch");
       await icons.locator('button[title="minecraft:torch"]').click();
       assert.equal(await form.locator('[data-issue-field="icon"]').inputValue(), "minecraft:torch");
@@ -50,7 +67,7 @@ try {
       await tag.hover();
       assert.equal(await page.locator('[data-quest="ready"]').getAttribute("data-dependency-highlight"), "true");
       const deps = form.getByLabel("前置任务");
-      await deps.fill("nether");
+      await deps.fill("no_such_quest");
       await form.locator(".dependency-options").getByText("没有匹配的任务").waitFor();
       await deps.fill("demo");
       await form.locator(".dependency-options").getByText("其他页", { exact: false }).first().waitFor();

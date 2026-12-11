@@ -7,7 +7,7 @@ import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, setDrawerPinned, useDrawerPinned, usePropertiesMode } from "./editor/propertiesMode";
 import { CooldownField } from "./editor/forms/CooldownField";
-import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./editor/releaseArt";
+import { editorArtwork, loadPackReleaseIcons, releaseItemIconIds, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
@@ -1210,7 +1210,8 @@ function SkinPanel() {
 }
 
 function IconOptions() {
-  const icons = useMemo(() => editorIconChoices(), []);
+  const release = useReleaseArt();
+  const icons = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release)])], [release]);
   return (
     <datalist id="icon-options">
       {icons.map((icon) => <option key={icon} value={icon} />)}
@@ -1244,7 +1245,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     void release.then(result => { if (!canceled) setArt(result); });
     return () => { canceled = true; };
   }, [release]);
-  const skin = skinView(state.skinId, Object.keys(state.iconUrls));
+  const releaseIndex = useReleaseArt();
+  const skin = skinView(state.skinId, Object.keys(state.iconUrls), releaseItemIconIds(releaseIndex));
   const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
@@ -1450,8 +1452,9 @@ function useIssues(): Issue[] {
   const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const backgroundFiles = useEditor(state => state.backgroundFiles);
-  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
-    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles]);
+  const release = useReleaseArt();
+  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
+    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, release]);
 }
 
 function iconPackSummary(count: number, bytes: number) {

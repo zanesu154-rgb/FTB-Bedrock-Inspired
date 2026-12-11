@@ -4,6 +4,7 @@ import { lotteryArtSource } from "./detailUi";
 import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
+import { addSelectedSeriesLanguage } from "./bookModals";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -103,7 +104,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     itemNames: input.itemNames,
     bookTarget: input.bookTarget,
     edgeWidth: input.edgeWidth,
-    skin: { ...input.skin, icons: iconsForValidation },
+    skin: { ...input.skin, icons: iconsForValidation, vanilla: new Set([
+      ...input.skin.vanilla, ...[...(input.releaseIcons?.keys() ?? [])].filter(id => id.startsWith("minecraft:")),
+    ]) },
     progressModeLocked: input.progressModeLocked,
     lockedModes: input.lockedModes,
     iconSequenceCounts,
@@ -162,6 +165,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   }, input.itemNames);
   addSidebarLanguage(detailLang, built.pages);
+  addSelectedSeriesLanguage(detailLang, input.config);
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];

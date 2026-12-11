@@ -1,4 +1,4 @@
-import { editorArtwork, useReleaseArt } from "../releaseArt";
+import { editorArtwork, releaseItemIconIds, useReleaseArt } from "../releaseArt";
 import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
@@ -6,7 +6,6 @@ import { questShape, shapes } from "../../schema/quest";
 import { detailName } from "../../export/detailUi";
 import { editorIconChoices } from "../../skin/itemArt";
 import { isUploadIconId } from "../../skin/uploads";
-import { VANILLA_ICONS } from "../../skin/vanilla-icons";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -45,25 +44,30 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
 }
 
 export function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
-  const { iconUrls, uploadedIconIds, siteLocale, itemNames, skinId } = useEditor();
+  const { iconUrls, uploadedIconIds, siteLocale, itemNames } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
-  const options = useMemo(() => [...new Set([...editorIconChoices(), ...Object.keys(VANILLA_ICONS), ...Object.keys(iconUrls)])]
+  const options = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release), ...Object.keys(iconUrls)])]
     .flatMap(id => {
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
-      const label = detailName(id, "item", itemNames)?.[siteLocale === "zh_CN" ? 1 : 0] ?? id;
-      return url ? [{ id, url, label }] : [];
-    }), [iconUrls, siteLocale, itemNames, release, uploadedIconIds, skinId]);
-  const needle = query.trim().toLowerCase();
-  const matches = options.filter(({ id, label }) => id.toLowerCase().includes(needle) || label.toLowerCase().includes(needle));
+      if (!url) return [];
+      const catalog = release?.catalog?.items[id];
+      const names = detailName(id, "item", itemNames);
+      const en = names?.[0] ?? catalog?.en_US ?? id;
+      const zh = names?.[1] ?? catalog?.zh_CN ?? id;
+      return [{ id, url, en, zh }];
+    }), [iconUrls, itemNames, release, uploadedIconIds]);
+  const needle = query.trim().toLowerCase().replaceAll("_", " ");
+  const matches = options.filter(({ id, en, zh }) =>
+    [id, en, zh].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle)));
   return <Modal title={uiText("选择图标")} onClose={close} onSubmit={event => event.preventDefault()} footer={null}>
     <label className="field">{uiText("搜索图标")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(60); }} />
     </label>
-    <div className="icon-grid">{matches.slice(0, limit).map(({ id, url, label }) =>
+    <div className="icon-grid">{matches.slice(0, limit).map(({ id, url, en, zh }) =>
       <button type="button" key={id} title={id} aria-pressed={id === value} onClick={() => choose(id)}>
-        <img src={url} alt="" /><span>{label}</span>
+        <img src={url} alt="" loading="lazy" /><span>{siteLocale === "zh_CN" ? zh : en}</span>
       </button>)}</div>
     {!matches.length && <p>{uiText("没有匹配的图标")}</p>}
     {matches.length > limit && <button type="button" className="ghost" onClick={() => setLimit(limit + 60)}>{uiText("显示更多")}</button>}

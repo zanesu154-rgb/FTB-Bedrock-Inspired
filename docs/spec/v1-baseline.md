@@ -18,6 +18,8 @@
 
 导出的 `quests_config.js` 对章节按 `order` 排序，补齐有效的任务形状和依赖模式，省略 `branch`、`frameSize` 与连线 `route`；布局生成器直接从编辑器配置生成实际节点和连线外观。[配置脚本生成](../../src/export/configJs.ts) · [布局生成](../../src/export/layout.ts)
 
+编辑器的图标选择器列出可加载的全部物品和方块贴图，合并内置素材和项目导入的图标。支持按物品 ID、中英文名称搜索。导出只打包项目实际引用且需要随包携带的图标。
+
 ## 条件和奖励
 
 所有条目用 `type` 区分，带 `id` 和可选 `textKey`。数量、经验均为正安全整数。每项任务的详情区最多容纳 6 个条件和 6 个奖励。[配置定义](../../src/schema/quest.ts) · [详情生成器](../../src/export/detailUi.ts) · [条件运行时](../../public/template/Quests_BP/scripts/conditions/index.js)

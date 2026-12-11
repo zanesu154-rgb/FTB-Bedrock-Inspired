@@ -98,11 +98,11 @@ export function foregroundTexture(icon: string): string {
 
 export const PROTOTYPE_ICONS = ["book", "wood", "sword", "fire", "portal"] as const;
 
-export function skinView(id: SkinId, extraIcons: Iterable<string> = []) {
+export function skinView(id: SkinId, extraIcons: Iterable<string> = [], releaseIcons: Iterable<string> = []) {
   return {
     id,
     icons: new Set<string>([...PROTOTYPE_ICONS, ...extraIcons]),
-    vanilla: new Set(Object.keys(VANILLA_ICONS)),
+    vanilla: new Set([...Object.keys(VANILLA_ICONS), ...releaseIcons]),
   };
 }
 

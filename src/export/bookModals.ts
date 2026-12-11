@@ -1,4 +1,5 @@
 import { MODAL_ROWS, NO_TEAM_MODAL } from "./contract";
+import type { LangPack } from "../schema/lang";
 import type { QuestConfig } from "../schema/quest";
 import type { Action } from "./layout";
 
@@ -11,6 +12,18 @@ export function modalTag(name: string) {
 }
 
 export const backButton: ModalButton = { label: "tzgq.ui.back", action: { kind: "modal_close" } };
+
+export const selectedSeriesKey = (titleKey: string) => `tzgq.series.selected.${titleKey}`;
+
+export function addSelectedSeriesLanguage(lang: LangPack, config: QuestConfig) {
+  const titles = config.campaigns.map(campaign => campaign.titleKey);
+  if (config.bounty) titles.push(config.bounty.titleKey);
+  for (const title of titles) {
+    for (const locale of ["en_US", "zh_CN"] as const) {
+      lang[locale][selectedSeriesKey(title)] = `${lang[locale][title] ?? lang.en_US[title] ?? title}§a <§r`;
+    }
+  }
+}
 
 export function createBookModals(config?: QuestConfig): BookModal[] {
   const modals: BookModal[] = [{ tag: NO_TEAM_MODAL, title: "tzgq.ui.book", body: "tzgq.ui.no_team", rows: [], footer: [backButton] }];

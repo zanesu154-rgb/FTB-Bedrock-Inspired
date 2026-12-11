@@ -1391,6 +1391,11 @@ dialog.modal-root[open] {
   image-rendering: pixelated;
 }
 
+/* Raise the hovered sign's stacking context so its tooltip clears adjacent signs. */
+[data-ui-control^="bounty_slot_"]:has(> [data-ui-control="select"]:is(:hover, :focus-visible)) {
+  --preview-bounty-slot-layer: 4;
+}
+
 /* The exported book layout hosts the editing gestures and the player view. */
 .graph-embedded {
   width: 100%;

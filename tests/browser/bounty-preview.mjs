@@ -104,6 +104,19 @@ try {
       const tooltip = board.locator(".preview-tooltip").filter({ hasText: "第一段悬赏描述" });
       await tooltip.waitFor();
       assert.match(await tooltip.innerText(), /普通.*新悬赏/s);
+      const inFront = await tooltip.evaluate(tip => {
+        const slot = tip.closest('[data-ui-control^="bounty_slot_"]');
+        const next = slot.nextElementSibling;
+        const a = tip.getBoundingClientRect(), b = next.getBoundingClientRect();
+        const left = Math.max(a.left, b.left), right = Math.min(a.right, b.right);
+        const top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom);
+        if (left >= right || top >= bottom) return false;
+        tip.style.pointerEvents = next.style.pointerEvents = "auto";
+        const stack = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+        tip.style.pointerEvents = next.style.pointerEvents = "";
+        return stack.includes(tip) && stack.indexOf(next) > stack.indexOf(tip);
+      });
+      assert.ok(inFront, "A right-opening tooltip is painted above the adjacent slot");
     }
     await offer.click();
     const detail = page.locator('[data-ui-control^="tzgq_bounty_detail_"]');
@@ -147,6 +160,15 @@ try {
     await board.getByRole("button", { name: "切换系列", exact: true }).click();
     const dialog = page.locator('[data-ui-control^="tzgq_modal_"]').filter({hasText: "悬赏榜"});
     await dialog.waitFor();
+    const selected = dialog.locator('[data-ui-control="selected_caption"]');
+    assert.match(await selected.innerText(), /悬赏榜\s*</);
+    assert.equal(await selected.getByText("<", { exact: true }).evaluate(marker => getComputedStyle(marker).color), "rgb(85, 255, 85)");
+    assert.equal(await dialog.locator('[data-ui-control="current_campaign"]').count(), 0);
+    const campaignRow = dialog.locator('[data-ui-control="modal_button_0"]');
+    const campaign = await campaignRow.getByRole("button").getAttribute("aria-label");
+    await campaignRow.getByRole("button").click();
+    await page.getByRole("button", { name: "切换系列", exact: true }).click();
+    assert.equal((await selected.innerText()).trim(), `${campaign} <`);
     assert.deepEqual(errors, []);
     console.log(`${mobile ? "mobile" : "desktop"} generated bounty board, tooltip/detail, timer and series switch passed`);
     await page.close();
