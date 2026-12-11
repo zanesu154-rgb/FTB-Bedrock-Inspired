@@ -14,6 +14,10 @@ try {
     await page.clock.install();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
+    if (!mobile) {
+      await page.getByRole("button", { name: "皮肤", exact: true }).click();
+      await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    }
     const tree = page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true });
     if (!(await tree.isVisible())) await page.getByRole("button", { name: "项目 / 章节", exact: true }).click();
     await tree.click();
@@ -37,6 +41,19 @@ try {
     assert.equal(await board.locator('[data-texture$="cherry_backing"]').count(), 1);
     assert.equal(await board.locator('[data-ui-control="barrier"]').count(), 4);
     await board.getByText("声望值未达标").waitFor();
+    const controlsOverFrame = await board.evaluate(element => {
+      const frame = element.querySelector(':scope > [data-ui-control="frame"]');
+      return ['offer_icon', 'barrier', 'reputation_locked', 'caption'].map(name => {
+        const control = element.querySelector(`[data-ui-control="${name}"]`);
+        const { x, y, width, height } = control.getBoundingClientRect();
+        // These layers are normally skipped by hit testing. Enable it briefly to read their paint order.
+        frame.style.pointerEvents = control.style.pointerEvents = "auto";
+        const stack = document.elementsFromPoint(x + width / 2, y + height / 2);
+        frame.style.pointerEvents = control.style.pointerEvents = "";
+        return stack.includes(control) && stack.indexOf(frame) > stack.indexOf(control);
+      });
+    });
+    assert.deepEqual(controlsOverFrame, [true, true, true, true]);
     const proof = page.locator(".proof-tools");
     await proof.locator("summary").click();
     for (const [name, value] of [["预览刷新（游戏分钟）", "0.5"], ["预览失败补位（游戏分钟）", "0.25"], ["预览放弃补位（游戏分钟）", "0.2"]]) {

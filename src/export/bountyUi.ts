@@ -134,7 +134,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
     ...keyed(0, panel({
       anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
       controls: [
-        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, width, height) },
+        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, width, height, 0) },
         { heading: label(board.titleKey, headingX, 5, Math.max(0, headingEnd - headingX), true) },
         { reputation_label: label("tzgq.ui.bounty_reputation", innerX + 5, 5, 56) },
         { reputation: keyed(17, { ...label("#hover_text", reputationX, 5, reputationWidth), localize: false }) },

@@ -33,6 +33,7 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:netherrack": "textures/blocks/netherrack",
   "minecraft:compass": "textures/items/compass_item",
   "minecraft:apple": "textures/items/apple",
+  "minecraft:golden_carrot": "textures/items/carrot_golden",
   "minecraft:diamond": "textures/items/diamond",
   "minecraft:emerald": "textures/items/emerald",
   "minecraft:redstone": "textures/items/redstone_dust",

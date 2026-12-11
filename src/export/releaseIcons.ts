@@ -1,5 +1,5 @@
 import entityArtVariants from "../editor/entityArtVariants.json";
-import { releaseIdFor, VANILLA_ICONS } from "../skin/vanilla-icons";
+import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItems } from "../schema/conditionArt";
 import type { QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
@@ -51,7 +51,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (reward.type === "random") {
           if (reward.icon) addNode(reward.icon);
           if (lotteryAnimated(reward)) for (const { reward: entry } of reward.pool) {
-            if (entry.type === "item" && VANILLA_ICONS[entry.itemId]?.startsWith("textures/tzgq/icons/")) add(entry.itemId);
+            if (entry.type === "item") add(entry.itemId);
           }
         } else if (reward.type === "choice") {
           if (reward.icon) addNode(reward.icon);
