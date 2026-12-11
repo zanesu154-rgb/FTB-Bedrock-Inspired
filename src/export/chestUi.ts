@@ -313,11 +313,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const nodeCarousels = new Map<string, string>();
   for (const page of pages) for (const { quest } of page.details ?? []) {
     const members = questCarousel(quest);
-    const strip = members && releaseTextures.get(carouselKey(members.kind, members.ids));
+    const strip = members && (members.kind === "icon" || !directUploads.has(quest.icon)) &&
+      releaseTextures.get(carouselKey(members.kind, members.ids));
     if (strip) nodeCarousels.set(`${page.campaignId}/${quest.id}`, strip);
   }
   const foreground = (id: string, questKey?: string) => {
-    const carousel = questKey && !directUploads.has(id) ? nodeCarousels.get(questKey) : undefined;
+    const carousel = questKey ? nodeCarousels.get(questKey) : undefined;
     if (carousel) return carousel;
     if (directUploads.has(id)) return resolveForeground(id, true).texture;
     const releaseId = nodeReleaseKey(id);

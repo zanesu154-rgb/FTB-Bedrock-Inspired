@@ -632,6 +632,7 @@ dialog.modal-root[open] {
   opacity: .5;
 }
 
+.picker-switches { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; }
 .modal-check {
   display: flex;
   align-items: center;

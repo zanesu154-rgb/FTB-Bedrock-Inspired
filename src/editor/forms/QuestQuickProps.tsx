@@ -1,11 +1,18 @@
 import { questShape, shapes, type Quest } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
-import { shapeLabels } from "./Appearance";
+import { IconGrid, shapeLabels } from "./Appearance";
 import { CooldownField } from "./CooldownField";
 
 /** The quest switches an author reaches for most, shown in the detail's "编辑 ▾" menu. */
 export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
+  const [pickingIcon, setPickingIcon] = useState(false);
   return <>
+    <button type="button" className="ghost" onClick={() => setPickingIcon(true)}>{uiText("选择图标")}</button>
+    {pickingIcon && <IconGrid value={quest.icon} alternatives={quest.iconIds ?? []} close={() => setPickingIcon(false)}
+      choose={(icon, alternatives) => {
+        onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined });
+        setPickingIcon(false);
+      }} />}
     <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
       onChange={event => onChange({ optional: event.target.checked || undefined })} />
       <span>{uiText("可选任务")}</span></label>
@@ -34,3 +41,4 @@ export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (
     </label>
   </>;
 }
+import { useState } from "react";

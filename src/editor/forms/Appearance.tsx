@@ -10,7 +10,9 @@ import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
 import { NodeArtwork } from "../NodeArtwork";
-import { Field } from "./Field";
+import { Caption, Field } from "./Field";
+import { MAX_SEQUENCE_FRAMES } from "../../export/iconSequence";
+import { usePickerSelection } from "../pickerSelection";
 
 export const shapeLabels = { circle: "圆形", square: "方形", diamond: "菱形" };
 
@@ -36,19 +38,21 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
       </button>)}
     </div>
     <AppearancePresets quest={quest} />
-    {picking && <IconGrid value={quest.icon} close={() => setPicking(false)} choose={icon => {
-      onChange({ icon });
+    {picking && <IconGrid value={quest.icon} alternatives={quest.iconIds ?? []} close={() => setPicking(false)} choose={(icon, alternatives) => {
+      onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined });
       setPicking(false);
     }} />}
   </>;
 }
 
-export function IconGrid({ value, close, choose }: { value: string; close: () => void; choose: (id: string) => void }) {
+export function IconGrid({ value, alternatives, close, choose }: { value: string; alternatives?: string[]; close: () => void; choose: (id: string, alternatives?: string[]) => void }) {
   const { iconUrls, uploadedIconIds, siteLocale, itemNames } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
-  const options = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release), ...Object.keys(iconUrls)])]
+  const selection = usePickerSelection(value, alternatives ?? [], MAX_SEQUENCE_FRAMES);
+  const options = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release), ...Object.keys(iconUrls),
+    ...(alternatives ? [value, ...alternatives] : [])])]
     .flatMap(id => {
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
       if (!url) return [];
@@ -57,16 +61,26 @@ export function IconGrid({ value, close, choose }: { value: string; close: () =>
       const en = names?.[0] ?? catalog?.en_US ?? id;
       const zh = names?.[1] ?? catalog?.zh_CN ?? id;
       return [{ id, url, en, zh }];
-    }), [iconUrls, itemNames, release, uploadedIconIds]);
+    }), [iconUrls, itemNames, release, uploadedIconIds, alternatives, value]);
   const needle = query.trim().toLowerCase().replaceAll("_", " ");
   const matches = options.filter(({ id, en, zh }) =>
     [id, en, zh].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle)));
-  return <Modal title={uiText("选择图标")} onClose={close} onSubmit={event => event.preventDefault()} footer={null}>
+  const accept = () => {
+    const [primary, ...other] = selection.ids;
+    if (primary && (selection.multiple || alternatives?.length)) choose(primary, other);
+  };
+  return <Modal title={uiText("选择图标")} onClose={close} onSubmit={accept}
+    footer={selection.multiple || alternatives?.length ? <button type="submit" className="primary" disabled={!selection.ids.length}>{uiText("确认")}</button> : null}>
     <label className="field">{uiText("搜索图标")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(60); }} />
     </label>
+    {alternatives && <label className="modal-check"><input type="checkbox" checked={selection.multiple}
+      onChange={event => selection.toggleMultiple(event.target.checked)} />{uiText("多选")}</label>}
+    {selection.multiple && <Caption text={uiText("已选 {n} / {max}").replace("{n}", String(selection.ids.length)).replace("{max}", String(MAX_SEQUENCE_FRAMES))} />}
     <div className="icon-grid">{matches.slice(0, limit).map(({ id, url, en, zh }) =>
-      <button type="button" key={id} title={id} aria-pressed={id === value} onClick={() => choose(id)}>
+      <button type="button" key={id} title={id} aria-pressed={selection.ids.includes(id)}
+        disabled={selection.multiple && selection.ids.length >= MAX_SEQUENCE_FRAMES && !selection.ids.includes(id)}
+        onClick={() => selection.multiple ? selection.pick(id) : choose(id)}>
         <img src={url} alt="" loading="lazy" /><span>{siteLocale === "zh_CN" ? zh : en}</span>
       </button>)}</div>
     {!matches.length && <p>{uiText("没有匹配的图标")}</p>}

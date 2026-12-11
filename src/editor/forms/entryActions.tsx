@@ -9,7 +9,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { openContextMenu, useMenuLongPress } from "../ContextMenu";
 import { ResourcePicker } from "../ResourcePicker";
 import { entryTarget, withResource } from "../resourceCatalog";
-import { type AnyOfCondition } from "./AnyOfFields";
+import { type AnyOfCondition } from "../../schema/anyOf";
 import { blankCondition, blankReward, conditionChoices, nextEntryId, rewardChoices } from "./EntryCards";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { FamilyDialog } from "./FamilyDialog";
@@ -148,9 +148,9 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
   const pendingTarget = pending && entryTarget(pending.entry);
   const dialogs: ReactNode = <>
     {status && <small role="status">{status}</small>}
-    {pending && pendingTarget && <ResourcePicker target={pendingTarget} onClose={() => setPending(undefined)} onCommit={(id, count) => {
-      if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count) });
-      else append({ ...pending, entry: withResource(pending.entry, id, count) });
+    {pending && pendingTarget && <ResourcePicker target={pendingTarget} onClose={() => setPending(undefined)} onCommit={(id, count, alternatives) => {
+      if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
+      else append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
     }} />}
     {pending?.entry.type === "xp" && <Modal title={uiText("经验")} onClose={() => setPending(undefined)} onSubmit={event => {
       if (pending.group !== "rewards" || pending.entry.type !== "xp") return;

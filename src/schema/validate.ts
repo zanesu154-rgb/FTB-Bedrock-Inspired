@@ -440,6 +440,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         push({ severity: "error", code: "texture.unknown", message: `形状 ${questShape(quest)} 在当前皮肤里没有底框`, loc: qloc });
       }
       considerIcon(quest.icon, ctx.skin, { ...qloc, field: "icon" }, push);
+      for (const icon of quest.iconIds ?? []) considerIcon(icon, ctx.skin, { ...qloc, field: "icon" }, push);
       for (const key of [quest.titleKey, quest.descriptionKey]) {
         if (!bountyDetails && !key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: `文案键 ${key} 不在系列前缀下`, loc: qloc });

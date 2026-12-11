@@ -10,9 +10,17 @@ import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { pickerNames } from "./resourceNames";
 import { resourceName, type SummaryContext } from "./forms/summaries";
+import { conditionTargets, supportsAnyOf, withTargets } from "../schema/anyOf";
 
 export type ResourceKind = "item" | "entity" | "dimension" | "biome";
-export type ResourceTarget = { kind: ResourceKind; id: string; count?: number | string; allowCountRange?: boolean };
+export type ResourceTarget = {
+  kind: ResourceKind;
+  id: string;
+  count?: number | string;
+  allowCountRange?: boolean;
+  alternatives?: string[];
+  selectionLimit?: number;
+};
 export const resourceLabels = { item: "物品", entity: "实体", dimension: "维度", biome: "群系" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
 const builtIn: Record<"dimension" | "biome", string[]> = {
@@ -74,16 +82,24 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
 }
 
 export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTarget | undefined {
-  if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item" };
-  if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count };
-  if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count };
+  const alternatives = supportsAnyOf(entry) ? conditionTargets(entry).slice(1) : undefined;
+  if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item", alternatives };
+  if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count, alternatives };
+  if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count, alternatives };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
   if (entry.type === "reach_dimension" || entry.type === "reach_area") return { kind: "dimension", id: entry.dimensionId };
 }
 
-export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number | string): T {
+export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number | string, alternatives?: string[]): T {
   if (entry.type === "item") return { ...entry, itemId: id, count: count ?? entry.count };
   const fixedCount = typeof count === "number" ? count : undefined;
+  if (alternatives && supportsAnyOf(entry)) {
+    const previous = conditionTargets(entry);
+    if (previous.length !== alternatives.length + 1 || previous[0] !== id ||
+        alternatives.some((other, index) => other !== previous[index + 1])) {
+      return withTargets({ ...entry, count: fixedCount ?? entry.count }, id, alternatives) as T;
+    }
+  }
   if ("itemId" in entry) return { ...entry, itemId: id, count: fixedCount ?? entry.count };
   if ("blockId" in entry) return { ...entry, blockId: id, count: fixedCount ?? entry.count };
   if ("entityId" in entry && entry.entityId !== undefined) return { ...entry, entityId: id, count: fixedCount ?? entry.count };

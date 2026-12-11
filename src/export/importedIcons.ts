@@ -15,6 +15,7 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
     campaign.chapters.forEach(chapter => icon(chapter.icon));
     for (const quest of campaign.quests) {
       icon(quest.icon);
+      quest.iconIds?.forEach(icon);
       for (const condition of quest.conditions) {
         if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
         if (condition.type === "break_block" || condition.type === "place_block") add(condition.blockId);

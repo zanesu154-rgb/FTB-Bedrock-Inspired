@@ -9,8 +9,8 @@ import { encodePNG } from "../../src/export/png";
 import { carouselReleaseIds } from "../../src/export/releaseIcons";
 import { carouselFrames } from "../../src/editor/releaseArt";
 import { conditionSummary } from "../../src/editor/forms/summaries";
-import { withTargets } from "../../src/editor/forms/AnyOfFields";
-import { carouselKey, carouselMembers, conditionTargets } from "../../src/schema/anyOf";
+import { carouselKey, carouselMembers, conditionTargets, questCarousel, withTargets } from "../../src/schema/anyOf";
+import { newIdentity } from "../../src/store/progressMode";
 import { parseConfig, questConfigSchema, type Condition } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { ITEM_FAMILIES, itemFamily } from "../../src/skin/itemFamilies";
@@ -175,6 +175,29 @@ describe("any-of conditions: carousel art", () => {
 
     const configJs = new TextDecoder().decode(files.get("Quests_BP/scripts/config/quests_config.js")!);
     expect(configJs).toContain('"ids"');
+  });
+
+  it("preserves explicit icon alternatives and exports their own ordered node carousel", async () => {
+    const { config, lang } = project([{ id: "c1", type: "checkmark" }]);
+    const quest = config.campaigns[0].quests[0];
+    quest.icon = "custom_first";
+    quest.iconIds = ["minecraft:diamond"];
+    const parsed = parseConfig(config);
+    expect(parsed.campaigns[0].quests[0].iconIds).toEqual(quest.iconIds);
+    const { kind, ids } = questCarousel(quest)!;
+    const strip = `textures/tzgq/strips/${carouselKey(kind, ids)}`;
+    const { files, chestUi } = await buildPackFiles({
+      config: parsed, lang, skin: skinView("btb"), loadFrame: loadPublicFrame, template: loadTemplate(), identity: newIdentity(),
+      uploads: new Map([["custom_first", solidPng(255, 0, 0)]]),
+      releaseIcons: new Map([["minecraft:diamond", solidPng(0, 255, 0)]]),
+    });
+    const image = decode(files.get(`Quests_RP/${strip}.png`)!);
+    expect(image.width).toBe(128);
+    expect([...image.data.slice(0, 4)]).toEqual([255, 0, 0, 255]);
+    expect([...image.data.slice(64 * 4, 65 * 4)]).toEqual([0, 255, 0, 255]);
+    expect(find(expandChestTemplates(chestUi), "icon")).toContainEqual(expect.objectContaining({
+      texture: strip, uv: "@chest.tzgq_flip_2_64",
+    }));
   });
 
   it("keeps the static primary art when sequences are turned off", async () => {

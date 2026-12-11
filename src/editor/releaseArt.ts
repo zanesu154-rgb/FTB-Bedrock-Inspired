@@ -4,13 +4,14 @@ import entityItemIconsJson from "./entityItemIcons.json";
 import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
-import { shownIcon } from "../skin/itemArt";
+import { editorIconUrl, shownIcon } from "../skin/itemArt";
 import type { Quest, QuestConfig } from "../schema/quest";
 import { bountyArtConfig } from "../schema/bounty";
 import { questCarousel } from "../schema/anyOf";
-import { carouselReleaseIds, isReleasePng, usedVanillaIcons } from "../export/releaseIcons";
+import { carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
+import { isPng } from "../skin/uploads";
 
 export type ArtSource = "release" | "official-render" | "official-flat" | "spawn-egg";
 export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource>; catalog?: OfficialCatalog };
@@ -89,7 +90,10 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
   const icons = new Map<string, Uint8Array>();
   const iconSequences = new Map<string, Uint8Array[]>();
   let unavailable = !index;
-  const ids = [...new Set([...usedVanillaIcons(config, uploadedIds), ...carouselReleaseIds(config)])];
+  const carouselIds = carouselReleaseIds(config);
+  const ids = [...new Set([...usedVanillaIcons(config, uploadedIds), ...carouselIds])];
+  const explicitIcons = new Set(config.campaigns.flatMap(campaign => campaign.quests.flatMap(quest =>
+    quest.iconIds?.length ? [quest.icon, ...quest.iconIds] : [])));
   for (const campaign of config.campaigns) {
     for (const quest of campaign.quests) {
       for (const condition of quest.conditions) {
@@ -105,6 +109,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
       ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
+  explicitIcons.forEach(id => independentIcons.add(id));
   const fetchPng = (url: string) => {
     // Preview refreshes ask for the same icons again; keep each download (and its buffer identity).
     let pending = releasePngCache.get(url);
@@ -113,7 +118,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
         if (!response.ok) throw new Error(String(response.status));
         const bytes = new Uint8Array(await response.arrayBuffer());
-        if (!isReleasePng(bytes)) throw new Error("Invalid icon");
+        if (!isPng(bytes)) throw new Error("Invalid icon");
         return bytes;
       })();
       releasePngCache.set(url, pending);
@@ -130,7 +135,9 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
         const frames: Uint8Array[] = [];
         for (const url of urls) {
           try {
-            frames.push(await fetchPng(url));
+            const bytes = await fetchPng(url);
+            if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
+            frames.push(bytes);
           } catch {
             unavailable = true;
           }
@@ -146,7 +153,9 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
         const frames: Uint8Array[] = [];
         for (const url of variants) {
           try {
-            frames.push(await fetchPng(url));
+            const bytes = await fetchPng(url);
+            if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
+            frames.push(bytes);
           } catch {
             unavailable = true;
           }
@@ -160,11 +169,19 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
           releaseEntityIcon(index, id.slice(0, -10)) && !independentIcons.has(id)) return;
       if (!url) return;
       try {
-        icons.set(id, await fetchPng(url));
+        const bytes = await fetchPng(url);
+        if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
+        icons.set(id, bytes);
       } catch {
         unavailable = true;
       }
     }));
+  }
+  for (const id of new Set([...explicitIcons, ...carouselIds])) {
+    if (uploadedIds?.has(id) || icons.has(id) || icons.has(nodeReleaseKey(id) ?? id)) continue;
+    const url = editorIconUrl(id);
+    if (!url) continue;
+    try { icons.set(id, await fetchPng(url)); } catch { unavailable = true; }
   }
   return { icons, iconSequences, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
 }
@@ -206,10 +223,9 @@ export function releaseEntityIcons(art: ReleaseArt | undefined, id: string): str
 }
 
 /** Editor art for each member of the any-of carousel a quest node shares, in order. */
-export function carouselFrames(quest: Pick<Quest, "icon" | "conditions">, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
-  if (uploadedIds?.has(quest.icon)) return undefined;
+export function carouselFrames(quest: Pick<Quest, "icon" | "iconIds" | "conditions">, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const members = questCarousel(quest);
-  if (!members) return undefined;
+  if (!members || (members.kind !== "icon" && uploadedIds?.has(quest.icon))) return undefined;
   const frames = members.ids.flatMap(id => {
     const url = members.kind === "entity"
       ? releaseEntityIcon(art, id) ?? editorArtwork(id + "_spawn_egg", urls, art, uploadedIds)

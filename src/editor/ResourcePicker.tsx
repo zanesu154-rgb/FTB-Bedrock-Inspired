@@ -9,6 +9,8 @@ import { describeResource, resourceIds, resourceLabels, technicalResource, type 
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Caption, Field } from "./forms/Field";
 import { parseItemRewardCount } from "../schema/quest";
+import { MAX_ALTERNATIVES } from "../schema/anyOf";
+import { usePickerSelection } from "./pickerSelection";
 
 const sourceLabel = {
   "official-render": "官方贴图立体渲染", "official-flat": "官方平面贴图", "spawn-egg": "刷怪蛋贴图",
@@ -24,14 +26,16 @@ export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?
   </span>;
 }
 
-type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string) => void };
+type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string, alternatives?: string[]) => void };
 
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
   const release = useReleaseArt();
   const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
-  const [value, setValue] = useState(target.id);
+  const selectionLimit = target.selectionLimit ?? MAX_ALTERNATIVES + 1;
+  const selection = usePickerSelection(target.id, target.alternatives ?? [], selectionLimit);
+  const value = selection.ids[0] ?? "";
   const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
   const [technicalItems, setTechnicalItems] = useState(false);
@@ -64,7 +68,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     (typeof parsedCount === "number" && Number.isSafeInteger(parsedCount) && parsedCount >= 1));
   const submit = (id: string) => {
     if (!valid(id) || !validCount) return;
-    onCommit(id, parsedCount);
+    onCommit(id, parsedCount, target.alternatives && (selection.multiple ? selection.ids.slice(1) : []));
     onClose();
   };
   function renderEntries(entries: ReturnType<typeof groupEntries>) {
@@ -72,7 +76,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
       {entries.slice(0, limit).map(entry => <Fragment key={entry.id}>
         {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
         <button type="button" title={entry[locale] + "\n" + entry.id}
-          aria-label={entry[locale] + " · " + entry.id} aria-pressed={entry.id === value} onClick={() => setValue(entry.id)}>
+          aria-label={entry[locale] + " · " + entry.id} aria-pressed={selection.ids.includes(entry.id)}
+          disabled={selection.multiple && selection.ids.length >= selectionLimit && !selection.ids.includes(entry.id)}
+          onClick={() => selection.pick(entry.id)}>
           <ResourceArt icon={entry.icon} entityId={entry.id} label={entry[locale]} source={artSource(release, entry.icon)} />
           {kind !== "item" && <span>{entry[locale]}{kind === "biome" && <small>{entry.id}</small>}</span>}
         </button>
@@ -87,8 +93,11 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         onKeyDown={event => {
           if (event.key !== "Enter" || !needle) return;
           event.preventDefault();
-          if (isItemIdentifier(query.trim())) submit(query.trim());
-          else if (searchable.length === 1) submit(searchable[0].id);
+          const id = isItemIdentifier(query.trim()) ? query.trim() : searchable.length === 1 ? searchable[0].id : undefined;
+          if (id) {
+            if (selection.multiple) selection.pick(id);
+            else submit(id);
+          }
         }} />
     </label>
     <div className="resource-selected">
@@ -99,8 +108,13 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         {target.allowCountRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
       </label>}
     </div>
-    {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}
-      onChange={event => setTechnicalItems(event.target.checked)} />{uiText("显示技术项")}</label>}
+    {(kind === "item" || target.alternatives) && <div className="picker-switches">
+      {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}
+        onChange={event => setTechnicalItems(event.target.checked)} />{uiText("显示技术项")}</label>}
+      {target.alternatives && <label className="modal-check"><input type="checkbox" checked={selection.multiple}
+        onChange={event => selection.toggleMultiple(event.target.checked)} />{uiText("多选")}</label>}
+      {selection.multiple && <Caption text={uiText("已选 {n} / {max}").replace("{n}", String(selection.ids.length)).replace("{max}", String(selectionLimit))} />}
+    </div>}
     {kind === "entity" && options.some(entry => entry.id === value) && <label className="field">
       {uiText("实体在选择器中的显示")}
       <select value={entityVisibility[value] === undefined ? "auto" : entityVisibility[value] ? "shown" : "hidden"}

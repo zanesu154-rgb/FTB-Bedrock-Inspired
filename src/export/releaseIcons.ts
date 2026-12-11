@@ -80,6 +80,10 @@ export function carouselReleaseIds(config: QuestConfig) {
   const ids = new Set<string>();
   for (const campaign of config.campaigns) {
     for (const quest of campaign.quests) {
+      if (quest.iconIds?.length) for (const icon of [quest.icon, ...quest.iconIds]) {
+        const release = nodeReleaseKey(icon);
+        if (release) ids.add(release);
+      }
       for (const condition of quest.conditions) {
         const members = carouselMembers(condition);
         if (!members) continue;
