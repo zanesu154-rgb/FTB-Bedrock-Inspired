@@ -23,7 +23,7 @@ import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SET
 import { configSource } from "./configJs";
 import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
-import { carouselKey, carouselMembers } from "../schema/anyOf";
+import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
@@ -246,16 +246,22 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (animateSequences) {
     for (const campaign of artConfig.campaigns) {
       for (const quest of campaign.quests) {
-        for (const condition of quest.conditions) {
-          const members = carouselMembers(condition);
-          if (!members) continue;
+        const explicit = quest.iconIds?.length ? questCarousel(quest) : undefined;
+        const carousels = [explicit, ...quest.conditions.map(carouselMembers)];
+        for (const members of carousels) {
+          if (!members || members.ids.length < 2) continue;
           const key = carouselKey(members.kind, members.ids);
           if (releaseTextures.has(key)) continue;
           const frames: Uint8Array[] = [];
           for (const id of members.ids) {
-            const bytes = memberReleaseIds(members.kind, id)
+            const importedId = members.kind === "entity" ? `entity:${id}` : id;
+            const importedIcon = imported.get(importedId)?.icon;
+            const uploaded = members.kind === "icon" && uploadedIconIds.has(id) ? uploads.get(id) : undefined;
+            const fallback = members.kind === "icon" ? input.template.get(`Quests_RP/${resolveForeground(id, false).texture}.png`) : undefined;
+            const releaseIds = members.kind === "icon" ? [id, nodeReleaseKey(id) ?? id] : memberReleaseIds(members.kind, id);
+            const bytes = uploaded ?? (importedIcon && importedIconBytes(importedIcon.url)) ?? releaseIds
               .map(release => input.releaseIcons?.get(release) ?? input.releaseIconSequences?.get(release)?.[0])
-              .find(candidate => candidate && isReleasePng(candidate));
+              .find(candidate => candidate && isPng(candidate)) ?? fallback;
             if (bytes) frames.push(bytes);
           }
           const strip = buildIconStrip({ key, source: "multi_target", frames: frames.map(bytes => ({ kind: "png", bytes })) });

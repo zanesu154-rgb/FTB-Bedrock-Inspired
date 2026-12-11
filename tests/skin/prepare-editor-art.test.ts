@@ -79,7 +79,7 @@ it("files renamed Release art under Bedrock IDs and turns every stair the same w
   try {
     const archives = await Promise.all([
       ["blocks", { "blocks/stone_stairs": png, "blocks/cobblestone_stairs": red, "blocks/white_wool_stairs": rightStair }],
-      ["items", { "items/apple": png }],
+      ["items", { "items/bundle.png": png, "items/bundle_filled.png": red, "items/blue_bundle.png": png }],
       ["entities", { "entities/Zombie.png": png }],
     ].map(async ([folder, files]) => {
       const zip = new JSZip();
@@ -96,6 +96,9 @@ it("files renamed Release art under Bedrock IDs and turns every stair the same w
     expect(await readFile(join(output, "blocks", "stone_stairs.png"))).toEqual(Buffer.from(red));
     expect(await readFile(join(output, "blocks", "normal_stone_stairs.png"))).toEqual(Buffer.from(png));
     expect(await readFile(join(output, "blocks", "white_wool_stairs.png"))).not.toEqual(Buffer.from(rightStair));
+    // The archive's filled sprite matches the current Bedrock bundle item.
+    expect(await readFile(join(output, "items", "bundle.png"))).toEqual(Buffer.from(red));
+    expect(await readFile(join(output, "items", "blue_bundle.png"))).toEqual(Buffer.from(png));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

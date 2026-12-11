@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { anyOfKind, conditionTargets } from "../../schema/anyOf";
-import type { Condition } from "../../schema/quest";
+import { anyOfKind, conditionTargets, MAX_ALTERNATIVES, withTargets, type AnyOfCondition } from "../../schema/anyOf";
 import { familiesFor, itemFamily } from "../../skin/itemFamilies";
 import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
@@ -9,35 +8,10 @@ import { ResourceArt, ResourcePicker } from "../ResourcePicker";
 import { describeResource } from "../resourceCatalog";
 import { useFieldIssues } from "./FieldIssues";
 
-export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
-
-const MAX_ALTERNATIVES = 32;
-
 function primaryOf(entry: AnyOfCondition): string {
   return entry.type === "collect" || entry.type === "use_item" ? entry.itemId
     : entry.type === "break_block" || entry.type === "place_block" ? entry.blockId
     : entry.entityId ?? "";
-}
-
-/** Rewrites the primary id and the alternatives; clears group / tag unless given. */
-export function withTargets(entry: AnyOfCondition, primary: string, alternatives: string[], group?: { id: string; tag?: string }): AnyOfCondition {
-  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, MAX_ALTERNATIVES);
-  const list = alts.length ? alts : undefined;
-  if (entry.type === "collect" || entry.type === "use_item") {
-    const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
-    return { ...rest, itemId: primary, ...(list ? { itemIds: list } : {}), ...(group?.tag ? { itemTag: group.tag } : {}), ...(group ? { group: group.id } : {}) };
-  }
-  if (entry.type === "break_block" || entry.type === "place_block") {
-    const { blockIds: _ids, group: _group, ...rest } = entry;
-    return { ...rest, blockId: primary, ...(list ? { blockIds: list } : {}), ...(group ? { group: group.id } : {}) };
-  }
-  const { entityIds: _ids, ...rest } = entry;
-  return { ...rest, entityId: primary, ...(list ? { entityIds: list } : {}) } as AnyOfCondition;
-}
-
-export function supportsAnyOf(entry: Condition): entry is AnyOfCondition {
-  if (entry.type === "kill") return entry.family === undefined;
-  return anyOfKind(entry) !== undefined;
 }
 
 export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition; field: string; onChange: (entry: AnyOfCondition) => void }) {
@@ -84,10 +58,10 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
     </div>
     {group?.tag && kind === "item" && <small className="hint">{uiText("游戏内同时按物品标签匹配：")}{group.tag}</small>}
     {feedback}
-    {adding && <ResourcePicker target={{ kind: pickerKind, id: primary }} onClose={() => setAdding(false)}
-      onCommit={id => {
-        setAdding(false);
-        if (id && id !== primary && !alternatives.includes(id)) onChange(withTargets(entry, primary, [...alternatives, id]));
+    {adding && <ResourcePicker target={{ kind: pickerKind, id: primary, alternatives: [], selectionLimit: MAX_ALTERNATIVES - alternatives.length }}
+      onClose={() => setAdding(false)} onCommit={(id, _count, selected = []) => {
+        const added = [id, ...selected].filter(other => other !== primary && !alternatives.includes(other));
+        if (added.length) onChange(withTargets(entry, primary, [...alternatives, ...added]));
       }} />}
   </div>;
 }

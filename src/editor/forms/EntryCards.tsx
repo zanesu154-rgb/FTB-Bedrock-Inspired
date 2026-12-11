@@ -9,7 +9,8 @@ import { uiText } from "../../ui/siteLanguage";
 import { ResourceArt, ResourceField } from "../ResourcePicker";
 import { describeResource, entryTarget, withResource } from "../resourceCatalog";
 import { supportsWhen, WhenFields } from "./WhenFields";
-import { AnyOfFields, supportsAnyOf } from "./AnyOfFields";
+import { AnyOfFields } from "./AnyOfFields";
+import { supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -243,7 +244,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         </>}
         {target && <ResourceField advanced={advanced} target={target}
           field={`conditions.${index}.${conditionResourceField(entry)}`}
-          onCommit={(id, count) => replace(withResource(entry, id, count))} />}
+          onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
         {supportsAnyOf(entry) && <AnyOfFields entry={entry} field={`conditions.${index}.${anyOfField(entry)}`} onChange={replace} />}
         {entry.type === "reach_height" && <>
           <Field field={`conditions.${index}.y`} label={uiText("目标高度 Y")} value={String(entry.y)}

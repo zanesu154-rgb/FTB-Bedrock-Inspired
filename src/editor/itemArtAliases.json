@@ -17,6 +17,7 @@
   "golden_rail": "powered_rail",
   "reeds": "sugar_cane",
   "empty_map": "map",
+  "bundle": "bundle_filled",
   "bed": "red_bed",
   "banner": "white_banner"
 }

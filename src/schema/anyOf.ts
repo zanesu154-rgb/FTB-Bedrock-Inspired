@@ -1,16 +1,39 @@
 import { ENTITY_FAMILY_ART, itemFamily } from "../skin/itemFamilies";
-import type { Condition, Quest } from "./quest";
+import type { Condition, LeafReward, Quest, Reward } from "./quest";
 import { releaseIdFor } from "../skin/vanilla-icons";
 
 export type AnyOfKind = "item" | "block" | "entity";
 
-type Targeted = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
+export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
 
-function isTargeted(condition: Condition): condition is Targeted {
+export const MAX_ALTERNATIVES = 32;
+
+/** Rewrites the primary id and the alternatives; clears group / tag unless given. */
+export function withTargets(entry: AnyOfCondition, primary: string, alternatives: string[], group?: { id: string; tag?: string }): AnyOfCondition {
+  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, MAX_ALTERNATIVES);
+  const list = alts.length ? alts : undefined;
+  if (entry.type === "collect" || entry.type === "use_item") {
+    const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
+    return { ...rest, itemId: primary, ...(list ? { itemIds: list } : {}), ...(group?.tag ? { itemTag: group.tag } : {}), ...(group ? { group: group.id } : {}) };
+  }
+  if (entry.type === "break_block" || entry.type === "place_block") {
+    const { blockIds: _ids, group: _group, ...rest } = entry;
+    return { ...rest, blockId: primary, ...(list ? { blockIds: list } : {}), ...(group ? { group: group.id } : {}) };
+  }
+  const { entityIds: _ids, ...rest } = entry;
+  return { ...rest, entityId: primary, ...(list ? { entityIds: list } : {}) } as AnyOfCondition;
+}
+
+export function supportsAnyOf(entry: Condition | Reward | LeafReward): entry is AnyOfCondition {
+  if (entry.type === "kill") return entry.family === undefined;
+  return anyOfKind(entry) !== undefined;
+}
+
+function isTargeted(condition: Condition): condition is AnyOfCondition {
   return ["collect", "use_item", "break_block", "place_block", "kill", "interact_entity"].includes(condition.type);
 }
 
-export function anyOfKind(condition: Condition): AnyOfKind | undefined {
+export function anyOfKind(condition: Condition | Reward | LeafReward): AnyOfKind | undefined {
   if (condition.type === "collect" || condition.type === "use_item") return "item";
   if (condition.type === "break_block" || condition.type === "place_block") return "block";
   if (condition.type === "kill" || condition.type === "interact_entity") return "entity";
@@ -54,7 +77,7 @@ export function groupName(condition: Condition): { en_US: string; zh_CN: string 
 }
 
 /** Stable key used for the carousel strip texture of a condition. */
-export function carouselKey(kind: AnyOfKind, ids: readonly string[]): string {
+export function carouselKey(kind: AnyOfKind | "icon", ids: readonly string[]): string {
   let hash = 2166136261;
   for (const char of `${kind}|${ids.join(",")}`) {
     hash ^= char.charCodeAt(0);
@@ -64,7 +87,8 @@ export function carouselKey(kind: AnyOfKind, ids: readonly string[]): string {
 }
 
 /** The carousel a quest node shares: the first any-of condition whose members include the quest icon. */
-export function questCarousel(quest: Pick<Quest, "icon" | "conditions">): { kind: AnyOfKind; ids: string[] } | undefined {
+export function questCarousel(quest: Pick<Quest, "icon" | "iconIds" | "conditions">): { kind: AnyOfKind | "icon"; ids: string[] } | undefined {
+  if (quest.iconIds?.length) return { kind: "icon", ids: [...new Set([quest.icon, ...quest.iconIds])] };
   const icon = releaseIdFor(quest.icon) ?? quest.icon;
   for (const condition of quest.conditions) {
     const members = carouselMembers(condition);

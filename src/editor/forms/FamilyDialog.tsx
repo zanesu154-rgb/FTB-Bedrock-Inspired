@@ -7,7 +7,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { useReleaseArt } from "../releaseArt";
 import { ResourceArt, ResourcePicker } from "../ResourcePicker";
 import { describeResource } from "../resourceCatalog";
-import { withTargets, type AnyOfCondition } from "./AnyOfFields";
+import { withTargets, type AnyOfCondition } from "../../schema/anyOf";
 
 type Draft = { family?: ItemFamily; members: string[] };
 

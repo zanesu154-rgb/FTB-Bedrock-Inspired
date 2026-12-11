@@ -33,7 +33,7 @@ type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { 
  * menu for quest switches. Positioned over the detail body drawn by the preview, so the player
  * view and the edit view show the same detail.
  */
-export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => void }) {
+export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest; coveredByModal: boolean; onClose: () => void }) {
   const state = useEditor();
   const { config, lang, itemNames, skinId, iconUrls, campaignId, editLocale } = state;
   const layer = useRef<HTMLDivElement>(null);
@@ -66,10 +66,11 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
     quiet: Boolean(popover),
   });
 
-  useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id]);
+  useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id, coveredByModal]);
 
   // Follow the detail body drawn by the preview (it moves with zoom, resize and page changes).
   useLayoutEffect(() => {
+    if (coveredByModal) return;
     let frame = 0;
     const place = () => {
       const element = layer.current;
@@ -94,14 +95,15 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
     };
     place();
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [coveredByModal]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector("dialog.modal-root[open], .editor-context-menu")) return;
       if (event.target instanceof Element && event.target.closest(".detail-inline")) return;
+      event.preventDefault();
       event.stopPropagation();
-      if (popover) setPopover(undefined);
+      if (popover && !coveredByModal) setPopover(undefined);
       else onClose();
     };
     const outside = (event: PointerEvent) => {
@@ -121,7 +123,10 @@ export function DetailEditor({ quest, onClose }: { quest: Quest; onClose: () => 
       window.removeEventListener("keydown", key, true);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [popover, onClose]);
+  }, [popover, onClose, coveredByModal]);
+
+  // The editor controls are portaled above the preview and would otherwise cover its modal.
+  if (coveredByModal) return null;
 
   const title = localized(lang, editLocale, quest.titleKey);
   const description = localized(lang, editLocale, quest.descriptionKey);

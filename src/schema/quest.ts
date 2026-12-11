@@ -335,6 +335,7 @@ const chapterGroup = z.object({
 }).strict();
 export type ChapterGroup = z.infer<typeof chapterGroup>;
 const questV2 = quest.extend({
+  iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),
   depMode: z.enum(["all", "any", "count"]).optional(),

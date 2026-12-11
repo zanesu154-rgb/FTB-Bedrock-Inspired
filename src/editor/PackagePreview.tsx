@@ -658,7 +658,16 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         });
       }
     }
-    if (editing && detailEntry && activeDetail) detailEditor = <DetailEditor quest={activeDetail} onClose={() => setDetail(null)} />;
+    if (editing && detailEntry && activeDetail) {
+      detailEditor = <DetailEditor quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
+        if (activeModal) {
+          setModal(modalReturn);
+          setModalReturn(null);
+        } else {
+          setDetail(null);
+        }
+      }} />;
+    }
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
     detailToggle = bountyOpen ? <>
       <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("设为可交付")}</button>
