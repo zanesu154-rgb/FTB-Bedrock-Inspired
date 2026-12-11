@@ -38,7 +38,8 @@ import { DETAIL_SLOTS } from "./detailUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
-const ZIP_EPOCH = new Date(1980, 0, 1, 0, 0, 0);
+// JSZip serializes UTC fields, including the year relative to the DOS epoch.
+const ZIP_EPOCH = new Date(Date.UTC(1980, 0, 1));
 const STATES = [LOCKED, ACTIVE, CLAIMABLE, COMPLETE] as const;
 const EDGE_STATES = [LOCKED, ACTIVE, COMPLETE, "hover"] as const;
 const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;

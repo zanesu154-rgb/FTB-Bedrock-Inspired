@@ -19,7 +19,10 @@ try {
   assert.equal(await dimensions.count(), 0);
   const initial = await handles.first().boundingBox();
   assert.ok(Math.abs(initial.width - 6) < 0.15 && Math.abs(initial.height - 6) < 0.15);
-  assert.equal(await page.locator(".package-shell").getAttribute("data-package-scale"), "4");
+  // At 1920×1080 the complete desktop shell fits at GUI ×3, including the sidebar and padding.
+  const shell = page.locator(".package-shell");
+  const initialGuiScale = await shell.getAttribute("data-package-scale");
+  assert.equal(initialGuiScale, "3");
   const resizeRight = async (distance, expected, limited = false) => {
     const beforeWidth = Number(await boundary.getAttribute("width"));
     const beforeZoom = await page.getByTitle("恢复到 100%").textContent();
@@ -99,7 +102,7 @@ try {
   const after = await quest.boundingBox();
   const handleAfter = await handles.first().boundingBox();
   assert.ok(Math.abs(handleAfter.x - handleBefore.x) < 1 && Math.abs(handleAfter.y - handleBefore.y) < 1);
-  assert.equal(await page.locator(".package-shell").getAttribute("data-package-scale"), "4");
+  assert.equal(await shell.getAttribute("data-package-scale"), initialGuiScale);
   const manualDrift = Math.max(Math.abs(before.x - after.x), Math.abs(before.y - after.y));
   assert.ok(manualDrift < 1, JSON.stringify({ before, after }));
   assert.ok(Math.abs(Number(await boundary.getAttribute("width")) - width - 20) <= 1);
