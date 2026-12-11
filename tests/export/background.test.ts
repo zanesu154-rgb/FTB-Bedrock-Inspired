@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { cumulativeUiLayer } from "../../src/export/uiLayers";
 import { buildPackFiles } from "../../src/export/mcaddon";
-import { backgroundFileError, backgroundSource, BG_MAX_BYTES, coverCrop, defaultScrollPlacement, effectiveBackground } from "../../src/export/background";
+import { backgroundFileError, backgroundSource, coverCrop, defaultScrollPlacement, effectiveBackground } from "../../src/export/background";
 import { canvasViewport, projectBook } from "../../src/editor/canvasFit";
 import { encodePNG } from "../../src/export/png";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -9,6 +9,8 @@ import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+
+const ONE_MB = 1024 * 1024;
 
 function fakePng(width: number, height: number, extra = 0) {
   const bytes = new Uint8Array(24 + extra);
@@ -25,31 +27,32 @@ function named(controls: Record<string, UiControl>[] | undefined, name: string) 
 it("rejects oversized, non-png, and missing background files", () => {
   expect(backgroundFileError(new Uint8Array([1, 2, 3]))).toBe("背景图必须是 PNG");
   expect(backgroundFileError(fakePng(1920, 1080))).toBe("背景图尺寸不能超过 1024×1024，当前为 1920×1080");
-  expect(backgroundFileError(fakePng(8, 8, BG_MAX_BYTES))).toMatch(/^背景图文件大小不能超过 512 KB/);
+  expect(backgroundFileError(fakePng(8, 8, ONE_MB - 24))).toBeUndefined();
+  expect(backgroundFileError(fakePng(8, 8, ONE_MB - 23))).toBe("背景图文件大小不能超过 1 MB，当前为 1025 KB");
   const config = loadSampleConfig();
   config.background = { assetId: "book" };
   const missing = validate(config, context());
   expect(missing.some(issue => issue.code === "background.missing" && issue.loc?.field === "background")).toBe(true);
 });
 
-it("accepts 10 MB of referenced backgrounds and rejects one byte more", () => {
+it("accepts 20 MB of referenced backgrounds and rejects one byte more", () => {
   const config = loadSampleConfig();
   const chapter = config.campaigns[0].chapters[0];
   const files = new Map<string, Uint8Array>();
-  const fullSizeImage = fakePng(8, 8, BG_MAX_BYTES - 24);
+  const fullSizeImage = fakePng(8, 8, ONE_MB - 24);
   const backgroundIssues = () => validate(config, context({ backgrounds: files }))
     .filter(issue => issue.code.startsWith("background."));
 
   for (let index = 0; index < 21; index++) {
     const id = `test_bg_${index}`;
     chapter.pages.push({ id, width: 158, height: 120, background: { assetId: id } });
-    files.set(id, index < 19 ? fullSizeImage : fakePng(8, 8, BG_MAX_BYTES / 2 - 24));
+    files.set(id, index < 19 ? fullSizeImage : fakePng(8, 8, ONE_MB / 2 - 24));
   }
   expect(backgroundIssues()).toEqual([]);
 
-  files.set("test_bg_20", fakePng(8, 8, BG_MAX_BYTES / 2 - 23));
+  files.set("test_bg_20", fakePng(8, 8, ONE_MB / 2 - 23));
   expect(backgroundIssues()).toEqual([
-    expect.objectContaining({ code: "background.total", message: "背景图合计不能超过 10 MB，当前为 10241 KB" }),
+    expect.objectContaining({ code: "background.total", message: "背景图合计不能超过 20 MB，当前为 20481 KB" }),
   ]);
 });
 

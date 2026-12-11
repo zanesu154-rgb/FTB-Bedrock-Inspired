@@ -3,8 +3,9 @@ import { isConfigId, type BackgroundConfig, type BackgroundFit, type BackgroundS
 import { isPng } from "../skin/uploads";
 
 export const BG_MAX_EDGE = 1024;
-export const BG_MAX_BYTES = 512 * 1024;
-const BG_MAX_TOTAL_MB = 10;
+const BG_MAX_MB = 1;
+export const BG_MAX_BYTES = BG_MAX_MB * 1024 * 1024;
+const BG_MAX_TOTAL_MB = 20;
 export const BG_MAX_TOTAL = BG_MAX_TOTAL_MB * 1024 * 1024;
 export const BG_DEFAULT_OPACITY = 0.6;
 export const BOOK_BACKGROUND_ID = "book";
@@ -102,7 +103,7 @@ export function backgroundTotalError(bytes: number): string | undefined {
 
 export function backgroundFileError(bytes: Uint8Array): string | undefined {
   if (!isPng(bytes)) return "背景图必须是 PNG";
-  if (bytes.byteLength > BG_MAX_BYTES) return `背景图文件大小不能超过 512 KB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
+  if (bytes.byteLength > BG_MAX_BYTES) return `背景图文件大小不能超过 ${BG_MAX_MB} MB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
   let size: readonly [number, number];
   try {
     size = pngSize(bytes);
