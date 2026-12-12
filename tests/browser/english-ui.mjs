@@ -22,7 +22,26 @@ try {
   assert.match(await font(".properties-mode button"), /^Mojangles/);
   assert.match(await font(".package-shell"), /^Unifont/);
   await page.locator(".view-menu summary").click();
+  await page.locator('[data-quest="ready"] svg').first().click();
+  const toolbar = page.locator(".entry-toolbar");
+  await toolbar.waitFor();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    const rows = await toolbar.locator(".entry-toolbar-row").evaluateAll(nodes => nodes.map(row => {
+      const label = document.createRange();
+      label.selectNodeContents(row.querySelector("span"));
+      const text = label.getBoundingClientRect();
+      const icon = row.querySelector("button").getBoundingClientRect();
+      return { x: icon.x, beside: icon.x >= text.right + 6, below: icon.top >= text.bottom,
+        fits: row.scrollWidth <= row.clientWidth };
+    }));
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].x, rows[1].x);
+    assert.ok(rows.every(row => row.fits && (width === 390 ? row.below : row.beside)), JSON.stringify(rows));
+  }
+  await page.setViewportSize({ width: 1440, height: 950 });
   await page.getByRole("button", { name: "Skin", exact: true }).click();
+  assert.equal(await page.locator(".prop .text-xs").first().evaluate(el => getComputedStyle(el).fontSize), "13px");
   await page.getByRole("button", { name: "Upload PNG icon" }).waitFor();
   assert.doesNotMatch(await page.locator(".prop").innerText(), /\p{Script=Han}/u);
   await site.click();
