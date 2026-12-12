@@ -1591,7 +1591,16 @@ dialog.modal-root[open] {
 .issue-count[data-issues="true"][data-severity="warning"]::before {
   background: var(--warning);
 }
-.pack-catalog-import { display: grid; gap: .25rem; }
+.file-menu > .file-menu-items { max-height: calc(100dvh - 70px); overflow: auto; }
+.pack-catalog-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; white-space: normal; }
+.addon-actions { display: grid; grid-template-columns: 1fr auto; }
+.addon-list { padding: .6rem; overflow-wrap: anywhere; white-space: normal; max-height: 35vh; overflow: auto; }
+.addon-list small { display: block; margin-top: .5rem; }
+.addon-list ul { padding-left: 1.2rem; margin: .4rem 0 0; }
+@media (min-width: 960px) {
+  .file-menu > .file-menu-items:has(.addon-list) { padding-right: 18rem; width: 40rem; box-sizing: border-box; }
+  .file-menu .addon-list { position: absolute; right: 0; top: 0; width: 17.5rem; box-sizing: border-box; max-height: 100%; border-left: 1px solid var(--line); }
+}
 .pack-catalog-import label { cursor: pointer; }
 .pack-catalog-import small, .item-picker code { color: var(--muted); overflow-wrap: anywhere; }
 .item-picker-results { display: grid; max-height: 12rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--line); border-radius: .4rem; }

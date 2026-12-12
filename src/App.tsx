@@ -387,7 +387,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制当前项目")}</button>
           </div>
           <div className="menu-group"><Backup /></div>
-          <div className="menu-group"><MainPackImport /></div>
+          <div className="menu-group"><MainPackImport key={state.projectId} /></div>
           <div className="menu-group">
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
           </div>
@@ -1365,30 +1365,49 @@ function Corrupt() {
 function MainPackImport() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [main, ...addons] = useEditor(state => state.packFiles);
   const count = useEditor(state => Object.keys(state.itemNames).length);
   const hasEntities = useEditor(state => Object.keys(state.importedResources).some(key => key.startsWith("entity:")));
   const importMainPack = useEditor(state => state.importMainPack);
-  async function load(event: React.ChangeEvent<HTMLInputElement>) {
+  async function load(event: React.ChangeEvent<HTMLInputElement>, append = false) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
     if (!files.length) return;
+    if (main && !append && !window.confirm(uiText("更换主包会替换当前主包及所有附属资源，是否继续？"))) return;
     setBusy(true);
-    setStatus(uiText("正在读取主包…"));
+    setStatus(uiText(append ? "正在读取附属…" : "正在读取主包…"));
     try {
-      const imported = await importMainPack(files);
+      const imported = await importMainPack(files, append);
+      if (!append) setExpanded(false);
       const entities = Object.values(useEditor.getState().importedResources).some(resource => resource.kind === "entity");
       setStatus(uiText(entities ? "已识别 {n} 项资源" : "已识别 {n} 项物品或方块").replace("{n}", String(imported)));
     } catch (error) {
-      setStatus(`${uiText("主包读取失败")} · ${errorMessage(error)}`);
+      setStatus(`${uiText(append ? "附属读取失败" : "主包读取失败")} · ${errorMessage(error)}`);
     } finally { setBusy(false); }
   }
   return <div className="pack-catalog-import">
     <label className="tree-btn">{uiText("导入主包")}
-      <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={load} />
+      <input className="sr-only" type="file" accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={event => load(event)} />
     </label>
     <label className="tree-btn">{uiText("导入主包文件夹")}
-      <input className="sr-only" type="file" multiple {...{ webkitdirectory: "" }} disabled={busy} onChange={load} />
+      <input className="sr-only" type="file" {...{ webkitdirectory: "" }} disabled={busy} onChange={event => load(event)} />
     </label>
+    {main && <>
+      <small>{uiText("主包 · {name}").replace("{name}", () => main)}</small>
+      <div className="addon-actions">
+        <label className="tree-btn">{uiText("追加附属")}
+          <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={event => load(event, true)} />
+        </label>
+        <button type="button" aria-label={uiText("已启用的附属包")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {addons.length} {expanded ? "◂" : "▸"}
+        </button>
+      </div>
+      {expanded && <section className="addon-list">
+        <strong>{uiText("已启用的附属包")}</strong>
+        {addons.length ? <ul>{addons.map(name => <li key={name}>{name}</li>)}</ul> : <small>{uiText("暂无附属包")}</small>}
+      </section>}
+    </>}
     {(status || count > 0) && <small role="status">{status || uiText(hasEntities ? "已识别 {n} 项资源" : "已识别 {n} 项物品或方块").replace("{n}", String(count))}</small>}
   </div>;
 }

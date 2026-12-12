@@ -64,6 +64,10 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
 }
 
 export async function readMainPackCatalog(archives: Archive[], directory: readonly File[] = []): Promise<ImportedResources> {
+  return (await readPackImport(archives, directory)).catalog;
+}
+
+export async function readPackImport(archives: Archive[], directory: readonly File[] = []) {
   const packs = await splitPacks(archives, directory);
   async function readJson(pack: Pack, path: string) {
     const bytes = await pack.files.get(path)?.();
@@ -240,7 +244,10 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
       } else catalog[catalogKey] = resource;
     }
   }
-  return catalog;
+  // Keep companion resource packs, but omit unrelated archives in a batch.
+  const used = new Set(Object.values(catalog).flatMap(resource => resource.packs));
+  const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
+  return { catalog, usedArchives };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -257,15 +264,18 @@ export function importedNames(resources: ImportedResources): ItemNames {
   return Object.fromEntries(Object.entries(resources).map(([key, entry]) => [key, entry.names]));
 }
 
+export async function readStoredCatalog(blob?: Blob) {
+  const values = blob ? fields(await blob.text().then(text => JSON.parse(text)).catch(() => ({}))) : {};
+  const resources = Object.fromEntries(Object.entries(values).filter((entry): entry is [string, ImportedResource] =>
+    typeof fields(entry[1]).id === "string" && Array.isArray(fields(entry[1]).packs)));
+  // Older catalogs only recorded the behavior pack on each resource.
+  const packFiles = Array.isArray(values.packFiles) ? values.packFiles.filter((name): name is string => typeof name === "string")
+    : [...new Set(Object.values(resources).map(resource => resource.packs[0]?.name).filter(Boolean))];
+  return { resources, packFiles };
+}
+
 export async function readStoredResources(blob?: Blob): Promise<ImportedResources> {
-  if (!blob) return {};
-  try {
-    const values = fields(JSON.parse(await blob.text()));
-    return Object.fromEntries(Object.entries(values).filter((entry): entry is [string, ImportedResource] =>
-      typeof fields(entry[1]).id === "string" && Array.isArray(fields(entry[1]).packs)));
-  } catch {
-    return {};
-  }
+  return (await readStoredCatalog(blob)).resources;
 }
 
 export async function readStoredItemNames(blob?: Blob): Promise<ItemNames> {
