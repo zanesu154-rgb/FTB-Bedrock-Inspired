@@ -776,7 +776,11 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
               } });
             }
-            if (isQuestRow) controls.push({ row_status: statusBadge(slot, [size[0] - 13, 3], 10, 4) });
+            if (isQuestRow) {
+              const badgeSize = 10;
+              const inset = Math.round((size[1] - badgeSize) / 2);
+              controls.push({ row_status: statusBadge(slot, [size[0] - badgeSize - inset, inset], badgeSize, 4) });
+            }
             const panel: UiControl = { ...box([x, y], size, 4), type: "collection_panel", collection_name: COLLECTION, controls };
             if (!isQuestRow) return { [`modal_button_${offset}`]: panel };
             const wrapped: UiControl = {

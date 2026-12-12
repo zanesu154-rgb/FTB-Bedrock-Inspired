@@ -241,7 +241,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   const setResolution = (value: Simulation["resolution"]) => setSimulation({ ...simulation, resolution: value });
   const setGuiScale = (value: GuiScale) => setSimulation({ ...simulation, guiScale: value });
   const [inspect, setInspect] = useState(false);
-  const editing = state.display === "graph";
+  const editing = !bountyOpen && state.display === "graph";
   const [closed, setClosed] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown">>({});
   useEffect(() => setOverrides({}), [state.projectId]);

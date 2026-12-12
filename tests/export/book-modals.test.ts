@@ -66,6 +66,11 @@ it("paginates chapter tasks at eight rows and reuses slots and existing artwork"
   const modal = Object.assign({}, ...content.modal_body.controls);
   const questRow = Object.assign({}, ...Object.assign({}, ...modal.modal_button_0.controls).modal_row.controls);
   expect(questRow.row_status).toMatchObject({ type: "image", collection_index: built.modalStart });
+  const [rowWidth, rowHeight] = modal.modal_button_0.size;
+  const [badgeWidth, badgeHeight] = questRow.row_status.size;
+  const [left, top] = questRow.row_status.offset;
+  expect(top).toBe(rowHeight - top - badgeHeight);
+  expect(rowWidth - left - badgeWidth).toBe(top);
   expect(questRow.row_status.bindings).toContainEqual(expect.objectContaining({ target_property_name: "#texture" }));
   expect(questRow.row_status.bindings).toContainEqual(expect.objectContaining({
     target_property_name: "#visible", source_property_name: "(not ((#hover_text - '|') = #hover_text))",

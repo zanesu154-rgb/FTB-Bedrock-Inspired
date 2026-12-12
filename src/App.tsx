@@ -243,12 +243,12 @@ function Shell() {
       <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
         <BottomPanel id="tree-panel" title={uiText("项目 / 章节")} open={panel === "tree"} onClose={() => setPanel(null)}>
-          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setPanel(null); setTreeOpen(false); }}
+          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setTab("quest"); setPanel("details"); openDrawer(); setTreeOpen(false); }}
             onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(inspect ? "details" : null); }} />
         </BottomPanel>
         <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("属性面板")} title={uiText("属性面板")} onClick={() => setDrawerOpen(open => !open)}>
@@ -522,7 +522,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("编辑")}</button>
           <button aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("玩家视角")}</button>
         </div>
-        {(!bountyOpen || state.display === "package") && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
+        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("适应")}</option><option value="100">100%</option><option value="200">200%</option>
         </select>}
         <label className="preview-locale"><span>{uiText("预览语言")}</span><select className="locale-picker" aria-label={uiText("预览语言")} title={uiText("预览语言")} value={state.locale} onChange={(event) => state.setLocale(event.target.value as "en_US" | "zh_CN")}>
@@ -535,8 +535,8 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
       </select></label></div>}
       {state.placementMessage && <p role="status" className="editor-status">{state.placementMessage}</p>}
       <div className="canvas-content">
-        {bountyOpen && (state.display !== "package" || !state.config.bounty) ? <BountyEditor key={state.projectId} /> :
-          state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
+        {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("请在属性面板启用悬赏榜")}</p> :
+          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("参考底图")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -872,8 +872,10 @@ function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolea
   </span>;
 }
 
-function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
+  const projectId = useEditor(state => state.projectId);
+  useEffect(() => { prop.current?.scrollTo({ top: 0 }); }, [bountyOpen]);
   const selectedQuest = useEditor((state) => state.selection?.kind === "quest" ? state.selection.id : null);
   useEffect(() => {
     if (tab === "quest" && selectedQuest && currentLayout() !== "wide") {
@@ -892,7 +894,7 @@ function Aside({ tab, setTab, advanced, issues, onIssue }: { onIssue: (issue: Is
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("皮肤")}</button>
       </div>
       <div className="prop" ref={prop}>
-        {tab === "quest" && <Inspector advanced={advanced} issues={issues} />}
+        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
