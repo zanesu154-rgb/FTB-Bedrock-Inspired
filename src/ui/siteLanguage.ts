@@ -4,6 +4,7 @@ const english: Record<string, string> = {
   "刷新悬赏": "Refresh bounties",
   "空槽": "Empty slot",
   "悬赏榜": "Bounty board",
+  "请在属性面板启用悬赏榜": "Enable the bounty board in Properties",
   "启用悬赏榜": "Enable bounty board",
   "停用悬赏榜": "Disable bounty board",
   "榜单设置": "Board settings",

@@ -2111,9 +2111,7 @@ dialog.modal-root[open] {
 }
 
 .bounty-editor {
-  height: 100%;
-  overflow: auto;
-  padding: 1rem;
+  min-width: 0;
   color: var(--text);
 }
 .bounty-editor > *, .bounty-editor details > *, .bounty-editor .bounty-fields + button {
@@ -2153,8 +2151,9 @@ dialog.modal-root[open] {
 .bounty-sign > * { position: absolute; }
 .bounty-backing { width: 80px; height: 80px; top: 0; left: 0; }
 .bounty-wood { width: 70px; height: 50px; top: 30px; left: 5px; }
-.bounty-icon-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
-.bounty-icon-field > button { display: grid; place-items: center; padding: 4px; }
-.bounty-icon-field > button img { object-fit: contain; image-rendering: pixelated; }
+.bounty-icon-field { grid-column: 1 / -1; min-width: 0; }
+.bounty-editor .bounty-fields { grid-template-columns: minmax(0, 1fr); }
+.bounty-editor summary, .bounty-cards button { overflow-wrap: anywhere; }
+.bounty-editor .field select { min-width: 0; max-width: 100%; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }

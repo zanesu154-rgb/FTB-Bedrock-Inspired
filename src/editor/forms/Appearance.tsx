@@ -17,20 +17,10 @@ import { usePickerSelection } from "../pickerSelection";
 export const shapeLabels = { circle: "圆形", square: "方形", diamond: "菱形" };
 
 export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { skinId, iconUrls, uploadedIconIds } = useEditor();
-  const release = useReleaseArt();
-  const [picking, setPicking] = useState(false);
-  const source = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
+  const skinId = useEditor(state => state.skinId);
   return <>
-    <div className="appearance-icon">
-      <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>
-      <div>
-        <button className="ghost" onClick={() => setPicking(true)}>{uiText("选择…")}</button>
-        <IconUpload onSelect={icon => onChange({ icon })} />
-      </div>
-    </div>
-    <Field field="icon" label={uiText("图标")} value={quest.icon} onCommit={icon => onChange({ icon })}
-      hint={uiText("可输入原版标识符或选择已导入图标。")} />
+    <IconField value={quest.icon} alternatives={quest.iconIds ?? []} onCommit={icon => onChange({ icon })}
+      onChoose={(icon, alternatives) => onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined })} />
     <div className="shape-picker" role="group" aria-label={uiText("形状")}>
       {shapes.map(shape => <button type="button" key={shape} aria-pressed={questShape(quest) === shape} onClick={() => onChange({ shape })}>
         <NodeArtwork skin={skinId} shape={shape} state="active" selected={false} />
@@ -38,21 +28,45 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
       </button>)}
     </div>
     <AppearancePresets quest={quest} />
-    {picking && <IconGrid value={quest.icon} alternatives={quest.iconIds ?? []} close={() => setPicking(false)} choose={(icon, alternatives) => {
-      onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined });
+  </>;
+}
+
+export function IconField({ value, alternatives, onCommit, onChoose }: {
+  value: string; alternatives?: string[]; onCommit: (icon: string) => void;
+  onChoose?: (icon: string, alternatives?: string[]) => void;
+}) {
+  const { iconUrls, uploadedIconIds } = useEditor();
+  const release = useReleaseArt();
+  const [picking, setPicking] = useState(false);
+  const source = editorArtwork(value, iconUrls, release, uploadedIconIds);
+  return <>
+    <div className="appearance-icon">
+      <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>
+      <div>
+        <button type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("选择…")}</button>
+        <IconUpload onSelect={onCommit} />
+      </div>
+    </div>
+    <Field field="icon" label={uiText("图标")} value={value} onCommit={onCommit}
+      hint={uiText("可输入原版标识符或选择已导入图标。")} />
+    {picking && <IconGrid value={value} alternatives={alternatives} close={() => setPicking(false)} choose={(icon, ids) => {
+      (onChoose ?? onCommit)(icon, ids);
       setPicking(false);
     }} />}
   </>;
 }
+
+// Keep legacy projects selectable without offering two copies of the same block.
+const pickerIconId = (id: string) => id === "minecraft:magma" ? "minecraft:magma_block" : id;
 
 export function IconGrid({ value, alternatives, close, choose }: { value: string; alternatives?: string[]; close: () => void; choose: (id: string, alternatives?: string[]) => void }) {
   const { iconUrls, uploadedIconIds, locale, itemNames } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
-  const selection = usePickerSelection(value, alternatives ?? [], MAX_SEQUENCE_FRAMES);
+  const selection = usePickerSelection(pickerIconId(value), alternatives?.map(pickerIconId) ?? [], MAX_SEQUENCE_FRAMES);
   const options = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release), ...Object.keys(iconUrls),
-    ...(alternatives ? [value, ...alternatives] : [])])]
+    ...(alternatives ? [value, ...alternatives] : [])].map(pickerIconId))]
     .flatMap(id => {
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
       if (!url) return [];
@@ -96,7 +110,7 @@ export function IconUpload({ onSelect, standalone = false }: { onSelect: (id: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <>
-    {!standalone && <button className="ghost" onClick={() => picker.current?.click()}>{uiText("上传…")}</button>}
+    {!standalone && <button type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText("上传…")}</button>}
     <input ref={picker} hidden={!standalone} aria-label={uiText("上传 PNG 图标")} type="file" accept="image/png" onChange={event => {
       setFile(event.target.files?.[0] ?? null);
       event.target.value = "";

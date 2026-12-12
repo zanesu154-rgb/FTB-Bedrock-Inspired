@@ -5,7 +5,7 @@ import { bountyWoods, rarity, type Bounty, type BountyBoard, type BountyCost, ty
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { IconGrid } from "./forms/Appearance";
+import { IconField } from "./forms/Appearance";
 import { editLanguage } from "./editLanguage";
 import { Field } from "./forms/Field";
 import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
@@ -26,18 +26,8 @@ const woodNames: Record<typeof bountyWoods[number], [string, string]> = {
 };
 
 function BountyIcon({ value, onCommit }: { value: string; onCommit: (icon: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const { iconUrls, uploadedIconIds } = useEditor();
-  const source = editorArtwork(value, iconUrls, useReleaseArt(), uploadedIconIds);
   return <div className="bounty-icon-field">
-    <Field label={uiText("图标")} value={value} onCommit={onCommit} />
-    <button type="button" title={uiText("选择图标")} aria-label={uiText("选择图标")} onClick={() => setOpen(true)}>
-      {source ? <img src={source} alt="" width="24" height="24" /> : "…"}
-    </button>
-    {open && <IconGrid value={value} close={() => setOpen(false)} choose={icon => {
-      onCommit(icon);
-      setOpen(false);
-    }} />}
+    <IconField value={value} onCommit={onCommit} />
   </div>;
 }
 
