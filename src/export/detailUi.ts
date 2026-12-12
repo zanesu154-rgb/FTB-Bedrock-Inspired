@@ -1,4 +1,4 @@
-import { biomeItem, dimensionItems, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
+import { conditionIconItem, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
@@ -330,17 +330,7 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
     const originalEgg = VANILLA_ICONS[egg] ?? spawnEggTextures[egg];
     return release?.get(entityReleaseKey(id)) ?? release?.get(egg) ?? originalEgg ?? defaultConditionArt;
   }
-  const item = condition.type === "kill" ? "minecraft:iron_sword"
-    : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
-    : condition.type === "break_block" || condition.type === "place_block" ? condition.blockId
-    : condition.type === "reach_dimension" ? dimensionItems[condition.dimensionId]
-    : condition.type === "reach_area" ? dimensionItems[condition.dimensionId] ?? "minecraft:compass"
-    : condition.type === "reach_biome" ? biomeItem(condition.biomeId)
-    : condition.type === "reach_height" ? "minecraft:elytra"
-    : condition.type === "has_tag" ? "minecraft:name_tag"
-    : condition.type === "scoreboard" ? "minecraft:oak_sign"
-    : condition.type === "script_event" ? "minecraft:command_block"
-    : undefined;
+  const item = conditionIconItem(condition);
   return item ? release?.get(releaseIdFor(item) ?? item) ?? representativeTextures[item] ??
     (VANILLA_ICONS[item] ? resolveForeground(item, false).texture : defaultConditionArt) : defaultConditionArt;
 }

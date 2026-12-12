@@ -1,7 +1,8 @@
 import { questIdLimit } from "../schema/propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
-import { getReleaseArt } from "../editor/releaseArt";
+import { getReleaseArt, releaseIcon } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
+import { conditionIconItem, spawnEggTextures } from "../schema/conditionArt";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
@@ -897,10 +898,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const nextNaming = naming && patch.icon !== undefined ? { ...naming, iconEdited: true } : naming;
       const old = quest.conditions[0] && entryTarget(quest.conditions[0]);
       const target = patch.conditions?.[0] && entryTarget(patch.conditions[0]);
-      const resource = naming && target && (initialResource || target.id !== old?.id || target.kind !== old.kind)
+      const targetResource = naming && target
         ? describeResource(target.kind, target.id, { lang: state.lang, itemNames: state.itemNames, locale: "zh_CN" }, state.iconUrls, getReleaseArt(), state.uploadedIconIds)
         : undefined;
-      const automaticTitle = resource && !nextNaming?.titleEdited ? resource : undefined;
+      const automaticTitle = targetResource && target && (initialResource || target.id !== old?.id || target.kind !== old.kind) &&
+        !nextNaming?.titleEdited ? targetResource : undefined;
       const slug = automaticTitle && followsQuestTitle(state, key)
         ? await questSlug(automaticTitle.zh_CN || automaticTitle.en_US) : undefined;
       const current = get();
@@ -908,8 +910,20 @@ export const useEditor = create<EditorState>((set, get) => {
           currentQuests(current.config, campaignId).find(entry => entry.id === id) !== quest) return;
       const liveNaming = current.questNaming[key];
       const applyTitle = automaticTitle && !liveNaming?.titleEdited;
-      const icon = resource && target?.kind === "item" && !liveNaming?.iconEdited && patch.icon === undefined &&
-        (resource.icon || VANILLA_ICONS[resource.id] || current.iconUrls[resource.id]) ? resource.id : undefined;
+      const first = patch.conditions?.[0];
+      let icon: string | undefined;
+      if (first && liveNaming && !liveNaming.iconEdited && patch.icon === undefined) {
+        const representative = conditionIconItem(first);
+        const egg = target?.kind === "entity" ? target.id + "_spawn_egg" : undefined;
+        if (egg && (VANILLA_ICONS[egg] || spawnEggTextures[egg] || releaseIcon(getReleaseArt(), egg) || current.iconUrls[egg])) {
+          icon = egg;
+        } else if (target?.kind === "item") {
+          icon = targetResource?.icon || VANILLA_ICONS[target.id] || current.iconUrls[target.id] ? target.id : undefined;
+        } else {
+          icon = representative ?? (first.type === "interact_entity" ? "minecraft:emerald" :
+            first.type === "reach_dimension" ? "minecraft:compass" : "book");
+        }
+      }
       const config = mapQuests(current.config, campaignId, entry => entry.id === id ? { ...entry, ...patch, ...(icon ? { icon } : {}) } : entry);
       const lang = applyTitle ? {
         en_US: { ...current.lang.en_US, [quest.titleKey]: automaticTitle.en_US },
