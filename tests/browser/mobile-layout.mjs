@@ -10,7 +10,7 @@ try {
   try {
     const { port } = server.httpServer.address();
     const open = async (width, height, touch) => {
-      const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
+      const context = await browser.newContext({ locale: "zh-CN", viewport: { width, height }, isMobile: touch, hasTouch: touch });
       const page = await context.newPage();
       page.setDefaultTimeout(10000);
       await page.goto(`http://127.0.0.1:${port}${base}`);

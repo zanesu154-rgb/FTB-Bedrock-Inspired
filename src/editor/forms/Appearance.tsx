@@ -110,8 +110,8 @@ export function IconUpload({ onSelect, standalone = false }: { onSelect: (id: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <>
-    {!standalone && <button type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText("上传…")}</button>}
-    <input ref={picker} hidden={!standalone} aria-label={uiText("上传 PNG 图标")} type="file" accept="image/png" onChange={event => {
+    <button type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText(standalone ? "上传 PNG 图标" : "上传…")}</button>
+    <input ref={picker} hidden aria-label={uiText("上传 PNG 图标")} type="file" accept="image/png" onChange={event => {
       setFile(event.target.files?.[0] ?? null);
       event.target.value = "";
       setIconId("custom_icon");

@@ -241,7 +241,7 @@ export function GraphCanvas() {
     return () => observer.disconnect();
   }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
 
-  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">这一页不存在</div>;
+  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("这一页不存在")}</div>;
 
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
@@ -365,7 +365,7 @@ export function GraphCanvas() {
       ref={viewport}
       className="quest-map-stage graph-embedded"
       tabIndex={0}
-      aria-label="任务画布"
+      aria-label={uiText("任务画布")}
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onScroll={() => {
         updatePhoneLabel();
@@ -683,7 +683,7 @@ export function GraphCanvas() {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
                 }}>
-                  <title>添加后继（Tab）</title>
+                  <title>{uiText("添加后继（Tab）")}</title>
                   <circle cx={NODE_SIZE + 2} cy={NODE_HALF} r="5" fill="var(--game-info)" stroke="var(--game-text)" />
                   <path d={`M${NODE_SIZE - 1} ${NODE_HALF}h6m-3-3v6`} stroke="var(--game-text)" />
                 </g>}

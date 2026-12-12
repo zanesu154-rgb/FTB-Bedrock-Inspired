@@ -37,7 +37,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
     page.setDefaultTimeout(10000);
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.evaluate(() => document.fonts.ready);

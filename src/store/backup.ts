@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { QUEST_STATES } from "../export/contract";
 import { migrateProject, type StoredProject } from "../schema/migrate";
-import { validate } from "../schema/validate";
+import { validate, type ValidateContext } from "../schema/validate";
 import { isPng, isUploadIconId, resolveIconBlobs } from "../skin/uploads";
 import { skinView } from "../skin/vanilla-icons";
 import type { BlobRow, ProjectRow, SessionRow } from "./db";
@@ -100,7 +100,7 @@ export async function encodeBackup(
   }, null, 2);
 }
 
-export async function decodeBackup(text: string) {
+export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"]) {
   const raw: unknown = JSON.parse(text);
   const document = migrateProject(raw);
   const full = raw && typeof raw === "object" && "backupVersion" in raw ? current.parse(raw) : null;
@@ -116,7 +116,7 @@ export async function decodeBackup(text: string) {
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
   for (const [id, source] of Object.entries(skinOverrides)) {
-    if (!icons.has(id)) throw new Error(`皮肤覆盖 ${id} 缺少 PNG 素材 ${source}`);
+    if (!icons.has(id)) throw new Error(siteLocale === "en_US" ? `Skin override ${id} is missing PNG asset ${source}.` : `皮肤覆盖 ${id} 缺少 PNG 素材 ${source}`);
   }
 
   const progressModeLocked = full?.progressModeLocked ?? false;
@@ -128,6 +128,7 @@ export async function decodeBackup(text: string) {
     if (isPng(bytes)) backgrounds.set(logicalId.slice("bg:".length), bytes);
   }
   const errors = validate(document.config, {
+    siteLocale,
     lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes, backgrounds,
   }).filter((issue) => issue.severity === "error");
   if (errors.length) throw new Error(errors.map((issue) => issue.message).join("\n"));

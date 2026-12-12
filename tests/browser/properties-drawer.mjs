@@ -9,7 +9,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1500, height: 980 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1500, height: 980 } });
     page.setDefaultTimeout(10000);
     await page.addInitScript(() => localStorage.setItem("tzgq.propertiesDrawerPinned", "true"));
     await page.goto(`http://127.0.0.1:${port}${base}`);

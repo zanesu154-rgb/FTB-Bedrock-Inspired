@@ -12,7 +12,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 950 }, permissions: ["clipboard-read", "clipboard-write"] });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 }, permissions: ["clipboard-read", "clipboard-write"] });
     page.setDefaultTimeout(8000);
     const address = `http://127.0.0.1:${port}${base}`;
     await page.goto(address);

@@ -7,7 +7,7 @@ const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
-    const page = await browser.newPage({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: "zh-CN", colorScheme: "dark", viewport: { width: 1440, height: 900 } });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     const open = () => page.locator(".view-menu summary").click();
     const root = () => page.evaluate(() => {

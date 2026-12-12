@@ -8,7 +8,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1640, height: 1000 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.getByText("主世界的准备", { exact: true }).first().click();
     const titleField = page.getByRole("textbox", { name: "章节名称" });

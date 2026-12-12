@@ -19,7 +19,7 @@ export function useFieldIssues(field?: string) {
 }
 
 function fieldMessage(issue: Issue) {
-  if (issue.code === "id.syntax" && /^资源 ID 非法：/.test(issue.message)) return uiText("请输入有效的资源标识符。");
+  if (issue.code === "id.syntax" && /^(资源 ID 非法：|Invalid resource ID:)/.test(issue.message)) return uiText("请输入有效的资源标识符。");
   if (issue.code === "id.syntax" && issue.loc?.field === "id") return uiText("请输入有效的任务 ID。");
   if (issue.code === "count.invalid" && issue.loc?.field?.endsWith(".unit")) return uiText("请选择有效的经验单位。");
   if (issue.code === "count.invalid") return uiText("数量必须为正整数。");

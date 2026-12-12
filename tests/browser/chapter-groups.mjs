@@ -9,7 +9,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1500, height: 900 } });
     page.setDefaultTimeout(10000);
     page.on("dialog", dialog => dialog.accept("支线任务"));
     await page.goto(`http://127.0.0.1:${port}${base}`);
