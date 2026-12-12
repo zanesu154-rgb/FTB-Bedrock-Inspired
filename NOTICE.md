@@ -20,7 +20,7 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 
 ### 归属与参考说明
 
-3. **Adrift 相关贴图及默认皮肤素材**
+3. **默认模板相关贴图及默认皮肤素材**
    - 范围：`public/skin/quests/` 及默认皮肤素材。
    - 授权：归入本项目的 [MIT 协议](LICENSE) 范围。
 
