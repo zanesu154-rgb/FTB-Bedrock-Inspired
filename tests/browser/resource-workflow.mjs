@@ -26,6 +26,25 @@ try {
     assert.equal(await rows.count(), 2);
     await rows.first().locator("button").first().click();
     await page.locator('[data-entry-key^="conditions/"]').first().filter({ visible: true }).waitFor();
+    const quantity = page.locator('[data-entry-key^="conditions/"]').first().getByLabel("数量", { exact: true });
+    await quantity.fill("17");
+    await quantity.press("Enter");
+    await rows.first().getByRole("button", { name: /17 x/ }).waitFor();
+    for (const [condition, invalid, valid] of [
+      ["放置方块", "blaze_powder", "stone"],
+      ["交互实体", "blaze", "villager_v2"],
+    ]) {
+      await toolbar.getByRole("button", { name: "添加条件" }).click();
+      await page.getByRole("menuitem", { name: condition }).click();
+      const dialog = page.getByRole("dialog", { name: /选择资源/ });
+      const search = dialog.getByRole("textbox");
+      await search.fill("minecraft:" + invalid);
+      await dialog.getByText("没有匹配的资源").waitFor();
+      await search.press("Enter");
+      await search.fill("minecraft:" + valid);
+      await dialog.getByRole("button", { name: new RegExp("minecraft:" + valid + "$") }).waitFor();
+      await dialog.getByRole("button", { name: "取消" }).click();
+    }
     await toolbar.getByRole("button", { name: "添加条件" }).click();
     await page.getByRole("menuitem", { name: /收集/ }).click();
     const picker = page.getByRole("dialog", { name: /选择资源/ });

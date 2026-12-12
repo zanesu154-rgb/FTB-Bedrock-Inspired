@@ -15,7 +15,7 @@ export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\
 export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity"; names: ItemNames[string];
-  packs: PackReference[]; spawnEgg?: boolean; technical?: boolean; textures?: string[];
+  packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
   icon?: { url: string; path?: string };
 };
 export type ImportedResources = Record<string, ImportedResource>;
@@ -234,6 +234,7 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
           item.icon = block.icon;
           item.packs = [...new Map([...item.packs, ...block.packs].map(pack => [pack.uuid || pack.name, pack])).values()];
         }
+        item.placeable = true;
         item.names = { ...block.names, ...item.names };
         catalog[catalogKey] = item;
       } else catalog[catalogKey] = resource;

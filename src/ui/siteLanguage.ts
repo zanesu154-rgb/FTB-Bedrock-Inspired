@@ -478,7 +478,7 @@ const english: Record<string, string> = {
   "破坏 {count} x {name}": "Break {count} {name}",
   "放置 {count} x {name}": "Place {count} {name}",
   "与 {name} 交互 {count} 次": "Interact with {name} {count} times",
-  "使用 {name} {count} 次": "Use {name} {count} times",
+  "使用 {count} 次{name}": "Use {name} {count} times",
   "到达高度": "Reach height",
   "检测玩家是否到达指定高度。": "Check if the player reaches a target Y level.",
   "到达区域": "Reach area",

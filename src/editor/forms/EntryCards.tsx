@@ -328,7 +328,7 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
     return <>
       <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count, allowCountRange: true }}
         field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
-      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)} commitOnEnter
+      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)}
         hint={uiText("输入固定数量或区间，例如 3 或 2-6。")}
         onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value) ?? value })} />
     </>;

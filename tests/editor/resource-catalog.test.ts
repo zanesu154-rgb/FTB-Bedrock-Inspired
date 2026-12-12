@@ -1,6 +1,6 @@
 import { isTechnicalEntity } from "../../src/editor/officialCatalog";
 import { expect, it } from "vitest";
-import { describeResource, resourceIds, technicalResource, withResource } from "../../src/editor/resourceCatalog";
+import { allowedTarget, targetFamilies, describeResource, resourceIds, technicalResource, withResource } from "../../src/editor/resourceCatalog";
 
 it("resolves bilingual names and offers the three vanilla dimensions", () => {
   const context = { locale: "zh_CN" as const, itemNames: { "sample:gem": { zh_CN: "宝石", en_US: "Gem" } } };
@@ -107,4 +107,17 @@ it("hides education and internal items by default", () => {
     "chemical_heat", "colored_torch_blue", "underwater_torch", "disc_press", "unknown", "air"]) {
     expect(technicalResource("item", `minecraft:${id}`, {}, {}), id).toBe(true);
   }
+});
+
+it("restricts placement and interaction choices without restricting general resource pickers", () => {
+  expect(allowedTarget("place_block", "minecraft:blaze_powder", {})).toBe(false);
+  expect(allowedTarget("place_block", "minecraft:air", {})).toBe(false);
+  expect(allowedTarget("place_block", "minecraft:stone", {})).toBe(true);
+  expect(allowedTarget("interact_entity", "minecraft:blaze", {})).toBe(false);
+  expect(allowedTarget("interact_entity", "minecraft:hoglin", {})).toBe(true);
+  expect(allowedTarget(undefined, "minecraft:blaze_powder", {})).toBe(true);
+  expect(allowedTarget(undefined, "minecraft:blaze", {})).toBe(true);
+  expect(targetFamilies("place_block", [{ id: "ores", name: { en_US: "Ore", zh_CN: "矿石" },
+    kinds: ["block"], members: ["minecraft:redstone_ore", "minecraft:lit_redstone_ore"] }], {})[0].members)
+    .toEqual(["minecraft:redstone_ore"]);
 });

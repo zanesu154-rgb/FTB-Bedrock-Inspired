@@ -58,3 +58,16 @@ it.each([
   expect(conditionSummary(entry, { locale: "zh_CN" })).toBe(expected);
   expect(conditionPlaceholder(entry, { locale: "zh_CN" })).toBe(expected);
 });
+
+it("formats height ranges and use counts identically in Chinese summaries and placeholders", () => {
+  const entries: [Condition, string][] = [
+    [{ id: "c", type: "break_block", blockId: "minecraft:ancient_debris", count: 4,
+      when: { dimension: "minecraft:nether", height: { min: 8, max: 22 } } },
+      "在下界的 8 ≤ Y ≤ 22 区域内破坏 4 x 远古残骸"],
+    [{ id: "c", type: "use_item", itemId: "minecraft:ender_pearl", count: 1 }, "使用 1 次末影珍珠"],
+  ];
+  for (const [condition, expected] of entries) {
+    expect(conditionSummary(condition, { locale: "zh_CN" })).toBe(expected);
+    expect(conditionPlaceholder(condition, { locale: "zh_CN" })).toBe(expected);
+  }
+});

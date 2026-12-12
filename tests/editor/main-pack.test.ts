@@ -137,7 +137,7 @@ it("renders an imported block's inventory model using its UVs and material insta
     components: { "minecraft:block_placer": { block: "demo:cabinet" } },
   } });
   const withCompanion = await readMainPackCatalog([await pack.generateAsync({ type: "uint8array" })]);
-  expect(withCompanion["demo:cabinet"]).toMatchObject({ kind: "item", icon });
+  expect(withCompanion["demo:cabinet"]).toMatchObject({ kind: "item", placeable: true, icon });
 });
 
 it("references a used main pack texture, copies generated textures, and optionally declares dependencies", async () => {

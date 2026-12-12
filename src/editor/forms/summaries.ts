@@ -70,7 +70,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       count = condition.count;
       break;
     case "use_item":
-      label = "使用 {name} {count} 次";
+      label = "使用 {count} 次{name}";
       target = name(condition.itemId);
       count = condition.count;
       break;
