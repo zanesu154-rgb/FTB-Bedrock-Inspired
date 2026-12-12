@@ -25,7 +25,7 @@ async function assertDrawnAbove(front, back) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(6000);
   const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
   backup.skinId = "btb";

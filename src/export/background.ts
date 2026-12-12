@@ -96,22 +96,22 @@ export function backgroundTotalBytes(config: QuestConfig, files: Readonly<Record
   return total;
 }
 
-export function backgroundTotalError(bytes: number): string | undefined {
+export function backgroundTotalError(bytes: number, en = false): string | undefined {
   if (bytes <= BG_MAX_TOTAL) return undefined;
-  return `背景图合计不能超过 ${BG_MAX_TOTAL_MB} MB，当前为 ${Math.ceil(bytes / 1024)} KB`;
+  return en ? `Backgrounds total ${Math.ceil(bytes / 1024)} KB. The limit is ${BG_MAX_TOTAL_MB} MB.` : `背景图合计不能超过 ${BG_MAX_TOTAL_MB} MB，当前为 ${Math.ceil(bytes / 1024)} KB`;
 }
 
-export function backgroundFileError(bytes: Uint8Array): string | undefined {
-  if (!isPng(bytes)) return "背景图必须是 PNG";
-  if (bytes.byteLength > BG_MAX_BYTES) return `背景图文件大小不能超过 ${BG_MAX_MB} MB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
+export function backgroundFileError(bytes: Uint8Array, en = false): string | undefined {
+  if (!isPng(bytes)) return en ? "Background images must be PNG files." : "背景图必须是 PNG";
+  if (bytes.byteLength > BG_MAX_BYTES) return en ? `The background is ${Math.ceil(bytes.byteLength / 1024)} KB. The limit is ${BG_MAX_MB} MB.` : `背景图文件大小不能超过 ${BG_MAX_MB} MB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
   let size: readonly [number, number];
   try {
     size = pngSize(bytes);
   } catch {
-    return "背景图必须是 PNG";
+    return en ? "Background images must be PNG files." : "背景图必须是 PNG";
   }
   if (size[0] > BG_MAX_EDGE || size[1] > BG_MAX_EDGE) {
-    return `背景图尺寸不能超过 1024×1024，当前为 ${size[0]}×${size[1]}`;
+    return en ? `The background is ${size[0]}×${size[1]}. The maximum is 1024×1024.` : `背景图尺寸不能超过 1024×1024，当前为 ${size[0]}×${size[1]}`;
   }
   return undefined;
 }

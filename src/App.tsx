@@ -416,7 +416,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     {creating && <Modal title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
-      void state.createProject(newName.trim() || (template === "sample" ? "实机对照样本" : undefined), template);
+      void state.createProject(newName.trim() || (template === "sample" ? uiText("实机对照样本", state.locale) : undefined), template);
     }} footer={<button className="modal-action">{uiText("新建")}</button>}>
       <label className="field">{uiText("项目名")}<input value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label className="field">{uiText("项目模板")}<select value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
@@ -534,7 +534,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
         onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
         {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
       </select></label></div>}
-      {state.placementMessage && <p role="status" className="editor-status">{state.placementMessage}</p>}
+      {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
       <div className="canvas-content">
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("请在属性面板启用悬赏榜")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
@@ -563,7 +563,7 @@ function RowGenerator() {
     <button className="ghost" onClick={() => { setError(""); setGenerator(true); }}>{uiText("生成整行")}</button>
       {generator && <Modal title={uiText("生成整行")} onClose={() => setGenerator(false)} onSubmit={() => {
         if (generateChain(row.count, "x", undefined, row)) setGenerator(false);
-        else setError("当前位置放不下整行节点。请调整起点、数量或页面尺寸。");
+        else setError(uiText("当前位置放不下整行节点。请调整起点、数量或页面尺寸。"));
       }} footer={<button className="modal-action">{uiText("生成")}</button>}>
         {([["count", uiText("数量")], ["x", uiText("起点 X")], ["y", uiText("起点 Y")]] as const).map(([key, label]) => <label key={key} className="field">{label}
           <input type="number" required step="1" min={key === "count" ? 1 : 0} max={key === "count" ? 100 : 4096}
@@ -591,7 +591,7 @@ function ListPreview() {
           <h3 className="mb-2 text-[var(--text)]">{localized(lang, locale, chapter.titleKey)}</h3>
           {chapter.pages.map((page) => (
             <div key={page.id} className="mb-2 rounded border border-stone-700">
-              <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>页 {page.id}</button>
+              <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>{uiText("页")} {page.id}</button>
               {campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id).map((quest) => (
                 <button key={quest.id} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-[var(--panel-2)]" onClick={() => { openPage(campaign.id, chapter.id, page.id); select({ kind: "quest", id: quest.id }); }}>
                   <span className="w-12 text-xs text-[var(--muted)]">{nodeVisual(preview, quest.deps)}</span>
@@ -918,7 +918,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
-    <p>已选中 {selection.ids.length} 个节点</p>
+    <p>{uiText("已选中 {n} 个节点").replace("{n}", String(selection.ids.length))}</p>
     {state.dragPreview?.kind === "nodes" && <>
       <output>Δx {state.dragPreview.delta.x}, Δy {state.dragPreview.delta.y}</output>
       {Object.entries(state.dragPreview.positions).map(([id, point]) => <fieldset key={id} className="multi-tools">
@@ -1111,8 +1111,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
           onCommit={id => useEditor.getState().rename("condition", entry.id, id, quest.id)} />
         {entry.textKey && <label className="field">{uiText("显示文字键")}<input readOnly value={entry.textKey} /></label>}
       </div>)}
-      <p className="text-xs" style={{ color: "var(--muted)" }}>键 {quest.titleKey}</p>
-      <p className="text-xs" style={{ color: "var(--muted)" }}>系列 {campaignId}</p></details>}
+      <p className="text-xs" style={{ color: "var(--muted)" }}>{uiText("键")} {quest.titleKey}</p>
+      <p className="text-xs" style={{ color: "var(--muted)" }}>{uiText("系列")} {campaignId}</p></details>}
       <div className="quest-actions">
         <QuestChainButtons id={quest.id} />
         <button className="ghost" title={`${shortcut("C")} / ${shortcut("V")}`} onClick={() => {
@@ -1216,7 +1216,7 @@ function SkinPanel() {
           <option value="btb">{uiText("BTB 极简")}</option>
         </select>
       </label>
-      <p className="text-xs text-[var(--muted)]">窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。</p>
+      <p className="text-xs text-[var(--muted)]">{uiText("窗口、圆环和物品图是内置的。导入图片只替换对应图标，不需要资源包。")}</p>
       <BookBackgroundCard />
       <div className="flex flex-wrap gap-2">
         <label className="ghost">{uiText("导入 zip")}
@@ -1272,7 +1272,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   }, [release]);
   const releaseIndex = useReleaseArt();
   const skin = skinView(state.skinId, Object.keys(state.iconUrls), releaseItemIconIds(releaseIndex));
-  const issues = validate(state.config, { lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -1429,7 +1429,7 @@ function Backup() {
         try {
           await exportBackup();
         } catch (error) {
-          setMessage(`备份失败：${errorMessage(error)}`);
+          setMessage(`${uiText("备份失败")} · ${errorMessage(error)}`);
         } finally {
           setBusy(false);
         }
@@ -1449,7 +1449,7 @@ function Backup() {
             await restoreProject(await file.text());
             setImporting(false);
           } catch (error) {
-            setMessage(`导入失败，原备份已保留：${errorMessage(error)}`);
+            setMessage(`${uiText("导入失败，原备份已保留")} · ${errorMessage(error)}`);
           } finally {
             setBusy(false);
           }
@@ -1457,7 +1457,8 @@ function Backup() {
         footer={<button className="modal-action" disabled={!file || busy}>{busy ? uiText("导入中…") : uiText("导入")}</button>}
       >
         <label className="field">{uiText("备份文件")}
-          <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <span className="ghost">{uiText("选择文件")} · {file?.name || uiText("未选择文件")}</span>
+          <input className="sr-only" type="file" accept=".json,application/json" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
         {message && <p role="alert">{message}</p>}
       </Modal>}
@@ -1481,10 +1482,11 @@ function downloadFile(blob: Blob, filename: string) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  return uiText(error instanceof Error ? error.message : String(error));
 }
 
 function useIssues(): Issue[] {
+  const siteLocale = useEditor(state => state.siteLocale);
   const config = useEditor((state) => state.config);
   const lang = useEditor((state) => state.lang);
   const progressModeLocked = useEditor((state) => state.progressModeLocked);
@@ -1496,8 +1498,8 @@ function useIssues(): Issue[] {
   const edgeWidth = useEditor(state => state.edgeWidth);
   const backgroundFiles = useEditor(state => state.backgroundFiles);
   const release = useReleaseArt();
-  return useMemo(() => validate(config, { lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
-    [config, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, release]);
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
+    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, release]);
 }
 
 function iconPackSummary(count: number, bytes: number) {
@@ -1508,7 +1510,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
-    setMessage("版本要写成 1.0.0 这样的三个整数");
+    setMessage(uiText("版本要写成 1.0.0 这样的三个整数"));
     return;
   }
   if (state.identity && (state.progressModeLocked || Object.keys(state.lockedModes).length)) {
@@ -1523,6 +1525,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number] };
     const [template, uploads, art] = await Promise.all([loadTemplate(), state.readUploads(), release]);
     const result = await buildPack({
+      siteLocale: state.siteLocale,
       config: state.config,
       edgeWidth: state.edgeWidth,
       bookTarget: state.bookTarget,
@@ -1558,7 +1561,10 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const mainPacks = result.packDependencies.length ? `\n${uiText("需要同时安装的主包")}\n` +
       result.packDependencies.map(pack => `${pack.name}${pack.version ? ` · ${pack.version.join(".")}` : ""}`).join("\n") : "";
     const clipping = omitted.length ? `\n${uiText("超出画布，导出仅保留图像的任务")}:\n${omitted.join("\n")}` : "";
-    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}${clipping}${mainPacks}`);
+    if (state.siteLocale === "en_US") {
+      const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
+      setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\nExport complete. chest_screen.json uses ${total} bytes (${shared} shared, ${graph} graph, ${detail} details). Average detail size is ${averageDetail} bytes, maximum ${maxDetail} bytes.\nComponents: ${breakdown}.${warning ? " Size reached 1 MiB. Test loading on the target device." : ""}${clipping}${mainPacks}`);
+    } else setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n导出完成。chest_screen.json 共 ${total} 字节（共享 ${shared}，任务图 ${graph}，详情 ${detail}）。每项详情平均 ${averageDetail}，最大 ${maxDetail} 字节。\n组件占比 ${Object.entries(components).map(([name, bytes]) => `${name} ${(bytes / total * 100).toFixed(1)}%`).join(" · ")}。${warning ? "已达到 1 MiB 提示阈值，设备载入上限待实测。" : ""}${clipping}${mainPacks}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

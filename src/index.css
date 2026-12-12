@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
 @font-face {
+  font-family: "Mojangles";
+  src: url("./fonts/Mojangles.ttf") format("truetype");
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027;
+}
+
+@font-face {
   font-family: "Unifont";
   src: url("./fonts/unifont-16.0.04.woff2") format("woff2");
   font-style: normal;
@@ -48,8 +55,17 @@
   --game-label-shadow: #101827;
   --text: var(--custom-text, var(--default-text));
   --accent: var(--custom-accent, var(--default-accent));
-  --editor-font: "Unifont", "Noto Sans SC", sans-serif;
+  --fallback-font: "Unifont", "Noto Sans SC", sans-serif;
+  --editor-font: var(--fallback-font);
   font-family: var(--editor-font);
+}
+
+:root[lang="en"], .json-ui-scene[lang="en_US"] {
+  --editor-font: "Mojangles", var(--fallback-font);
+}
+
+.json-ui-scene[lang="zh_CN"] {
+  --editor-font: var(--fallback-font);
 }
 
 :root[data-theme="light"] {

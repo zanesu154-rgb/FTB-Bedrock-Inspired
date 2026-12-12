@@ -7,7 +7,7 @@ const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
-    const page = await browser.newPage({ viewport: { width: 1640, height: 1000 }, colorScheme: "dark" });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 }, colorScheme: "dark" });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
 
     // Wait for editor shell and ensure dark mode is active

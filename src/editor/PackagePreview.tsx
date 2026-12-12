@@ -860,8 +860,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         right: authoredBounds.right + offset.x, bottom: authoredBounds.bottom + offset.y,
       };
       const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - canvas.width) : 0;
-      screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} GUI 单位
-        {!gui.fits && <strong role="alert"> · 当前分辨率与 GUI 缩放下该页放不下（{gui.maxScale ? `最大 ×${gui.maxScale}` : "无可用倍率"}）</strong>}
+      screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("GUI 单位")}
+        {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
       </output>;
       const sceneBase: Scene = {
         textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
@@ -974,7 +974,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       {overlay && <label><input type="checkbox" checked={overlay.enabled}
         onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("叠图对比")}</label>}
       {overlay?.enabled && <>
-        <label>{uiText("游戏截图")}<input type="file" accept="image/png,image/jpeg,image/webp"
+        <label className="ghost">{uiText("游戏截图")}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) comparison.update({ screenshot: file });

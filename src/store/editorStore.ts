@@ -235,7 +235,20 @@ function treeState(state: EditorState, config: QuestConfig, transfer?: HistoryEn
 
 export const NODE_RESIZE_GAP_MS = 400;
 
+function browserLocale(): keyof LangPack {
+  if (typeof window === "undefined") return "zh_CN";
+  const { languages, language } = window.navigator;
+  for (const tag of languages?.length ? languages : [language]) {
+    const primary = tag.toLowerCase().split(/[-_]/)[0];
+    if (primary === "zh") return "zh_CN";
+    if (primary === "en") return "en_US";
+  }
+  return "en_US";
+}
+
 export const useEditor = create<EditorState>((set, get) => {
+  const defaultLocale = browserLocale();
+  const savedSiteLocale = typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale");
   let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
@@ -304,10 +317,10 @@ export const useEditor = create<EditorState>((set, get) => {
     selection: null,
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
-    notifyTooWide(width) { set({ placementMessage: `超出目标设备的可见宽度（${width} GUI 单位），节点已退回原处。` }); },
-    locale: "zh_CN",
+    notifyTooWide(width) { set({ placementMessage: get().siteLocale === "en_US" ? `The node was moved back because it exceeded the visible width of ${width} GUI units.` : `超出目标设备的可见宽度（${width} GUI 单位），节点已退回原处。` }); },
+    locale: defaultLocale,
     saveStates: {},
-    siteLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale") === "en_US" ? "en_US" : "zh_CN",
+    siteLocale: savedSiteLocale === "en_US" || savedSiteLocale === "zh_CN" ? savedSiteLocale : defaultLocale,
     setSiteLocale(locale) {
       set({ siteLocale: locale });
       if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.siteLocale", locale);
@@ -1120,12 +1133,12 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
     async saveBackground(assetId, bytes) {
-      const problem = backgroundFileError(bytes);
+      const problem = backgroundFileError(bytes, get().siteLocale === "en_US");
       if (problem) return problem;
       const { projectId, config, backgroundFiles } = get();
       if (!projectId) return "没有打开的项目";
       const total = backgroundTotalBytes(config, backgroundFiles, assetId, bytes);
-      const totalError = backgroundTotalError(total);
+      const totalError = backgroundTotalError(total, get().siteLocale === "en_US");
       if (totalError) return totalError;
       await db.blobs.put({
         id: `${projectId}:bg:${assetId}`, projectId, logicalId: `bg:${assetId}`,
@@ -1395,7 +1408,7 @@ export const useEditor = create<EditorState>((set, get) => {
       );
     },
     async restoreProject(text) {
-      const restored = await decodeBackup(text);
+      const restored = await decodeBackup(text, get().siteLocale);
       const { view, blobs, ...project } = restored;
       const id = crypto.randomUUID();
       await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {

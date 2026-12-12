@@ -11,7 +11,7 @@ try {
   try {
     const { port } = server.httpServer.address();
     const url = `http://127.0.0.1:${port}${base}`;
-    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const mobile = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     mobile.setDefaultTimeout(8000);
     mobile.on("pageerror", (error) => console.error(error));
     await mobile.goto(url);
@@ -122,7 +122,7 @@ try {
     await mobile.touchscreen.tap(5, 5);
     await dialog.waitFor({ state: "hidden" });
 
-    const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const desktop = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
     await desktop.goto(url);
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");

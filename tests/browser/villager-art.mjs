@@ -8,7 +8,7 @@ const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
-  const page = await browser.newPage({ viewport: { width: 1640, height: 1000 } });
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
   const variants = JSON.parse(await readFile("src/editor/entityArtVariants.json", "utf8"));
   await page.route("**/editor-art/index.json", route => route.fulfill({
     json: { items: [], blocks: [], entities: Object.values(variants).flat() },

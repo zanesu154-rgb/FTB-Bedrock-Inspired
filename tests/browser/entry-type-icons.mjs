@@ -11,7 +11,7 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   await mkdir(output, { recursive: true });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 920 }, colorScheme: "dark", deviceScaleFactor: 2 });
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 920 }, colorScheme: "dark", deviceScaleFactor: 2 });
   const verifyIcons = async (region, count) => {
     const icons = region.locator(".entry-type-icon img");
     await icons.last().waitFor();

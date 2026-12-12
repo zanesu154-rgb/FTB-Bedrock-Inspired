@@ -10,7 +10,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const { port } = server.httpServer.address();
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1600 } });
+    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1600, height: 1600 } });
     if (process.env.BASELINE !== "1") {
       await page.route("**/editor-art/index.json", route => route.fulfill({
         json: { blocks: ["copper_grate"], items: ["cherry_boat"] },

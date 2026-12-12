@@ -42,9 +42,9 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   const [popover, setPopover] = useState<Popover>();
   const [editing, setEditing] = useState<"title" | "description">();
   const release = useReleaseArt();
-  const issues = useMemo(() => validate(config, { lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
+  const issues = useMemo(() => validate(config, { siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
     .filter(issue => issue.loc?.campaignId === campaignId && issue.loc?.questId === quest.id),
-  [config, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release]);
+  [config, state.siteLocale, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release]);
   const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
   const anchorOf = (group: Group, id: string) => layer.current?.querySelector(`[data-detail-entry="${CSS.escape(`${group}/${id}`)}"]`)?.getBoundingClientRect();
   const fallbackAnchor = () => layer.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);
