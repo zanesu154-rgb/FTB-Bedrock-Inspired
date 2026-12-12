@@ -1,3 +1,4 @@
+import { errorCodes } from "../helpers";
 import { describe, expect, it } from "vitest";
 import { EDITOR_SCHEMA_VERSION } from "../../src/schema/limits";
 import { loadOrKeep, migrateProject } from "../../src/schema/migrate";
@@ -9,6 +10,19 @@ describe("editor migration", () => {
 
   it("loads version 1", () => {
     expect(migrateProject(stored).config.campaigns[0].id).toBe("trail");
+  });
+
+  it.each(["", " / ", "a".repeat(513), "say\thello"])("recovers unfinished command strings only in local drafts (%#)", command => {
+    const raw = structuredClone(stored);
+    const reward = { id: "cmd", type: "command" as const, command, textKey: "tzgq.cmd" };
+    raw.config.campaigns[0].quests[0].rewards = [reward];
+    expect(() => migrateProject(raw)).toThrow();
+    const restored = loadOrKeep(raw, null).project!;
+    expect(restored.config.campaigns[0].quests[0].rewards[0]).toEqual(reward);
+    expect(reward.command).toBe(command);
+    expect(errorCodes(restored.config)).toContain("reward.command");
+    reward.id = "";
+    expect(loadOrKeep(raw, null).corrupt).toBeDefined();
   });
 
   it("keeps the previous project when the payload is corrupt", () => {

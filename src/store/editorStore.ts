@@ -19,8 +19,7 @@ import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/edi
 import type { PreviewMode } from "../editor/preview";
 import type { LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
-import { parseConfig } from "../schema/quest";
-import { loadOrKeep } from "../schema/migrate";
+import { loadOrKeep, parseLocalDraft } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
@@ -494,7 +493,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const blobCount = Object.keys(iconUrls).length;
       let history = session?.history;
       try {
-        history = history?.map(entry => ({ ...entry, config: parseConfig(entry.config) }));
+        history = history?.map(entry => ({ ...entry, config: parseLocalDraft(entry.config) }));
       } catch (error) {
         set({ corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
