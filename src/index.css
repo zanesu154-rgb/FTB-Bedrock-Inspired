@@ -1552,6 +1552,7 @@ dialog.modal-root[open] {
   border-radius: .45rem;
   background: var(--accent-2);
 }
+.project-card > strong { cursor: text; overflow-wrap: anywhere; user-select: none; }
 .project-card::after {
   position: absolute;
   right: .35rem;

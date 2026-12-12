@@ -41,10 +41,13 @@ export function ThemeSettings() {
         else root.style.removeProperty(`--custom-${key}`);
       }
       const css = getComputedStyle(root);
+      // Production CSS can shorten #rrggbb to #rgb. Color inputs and contrast checks need six digits.
+      const readColor = (name: string) => css.getPropertyValue(name).trim()
+        .replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");
       setPalette({
-        text: css.getPropertyValue("--default-text").trim(),
-        accent: css.getPropertyValue("--default-accent").trim(),
-        surfaces: ["--bg", "--panel", "--panel-2", "--accent-2"].map(name => css.getPropertyValue(name).trim()),
+        text: readColor("--default-text"),
+        accent: readColor("--default-accent"),
+        surfaces: ["--bg", "--panel", "--panel-2", "--accent-2"].map(readColor),
       });
     }
     apply();

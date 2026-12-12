@@ -379,11 +379,22 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, Boolean(bounty)), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
+  // Both packs need their own translations for the manifest header.
+  const manifestIdentity = { ...input.identity };
+  if (input.lang.zh_CN["pack.name"]?.trim() || input.lang.en_US["pack.name"]?.trim()) {
+    manifestIdentity.name = "pack.name";
+    putText(files, "Quests_BP/texts/languages.json", JSON.stringify(["en_US", "zh_CN"]));
+    for (const locale of ["en_US", "zh_CN"] as const) {
+      const name = input.lang[locale]["pack.name"]?.trim() || input.identity.name;
+      detailLang[locale]["pack.name"] = name;
+      putText(files, `Quests_BP/texts/${locale}.lang`, renderLang("", { "pack.name": name }));
+    }
+  }
   putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
   putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
   putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(input.identity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
-  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(input.identity), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
+  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
   const shapes = new Set<Shape>();
