@@ -107,8 +107,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
       <ResourceArt icon={selected.icon} entityId={selected.id} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("数量")}
         <input aria-label={uiText("数量")} type={target.allowCountRange ? "text" : "number"} min={1} step={1} required
+          title={target.allowCountRange ? uiText("输入固定数量或区间，例如 3 或 2-6。") : undefined}
+          placeholder={target.allowCountRange ? "3 / 2-6" : undefined}
           value={count} onChange={event => setCount(event.target.value)} />
-        {target.allowCountRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
       </label>}
     </div>
     {(kind === "item" || target.alternatives) && <div className="picker-switches">
