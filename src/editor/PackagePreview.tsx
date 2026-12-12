@@ -17,8 +17,7 @@ import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
 import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start_sidebar.json";
 import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
-import english from "../../public/template/Quests_RP/texts/en_US.lang?raw";
-import chinese from "../../public/template/Quests_RP/texts/zh_CN.lang?raw";
+import { editLanguage } from "./editLanguage";
 import { uiText } from "../ui/siteLanguage";
 import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
@@ -63,7 +62,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
 };
 type Slot = { index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
-const editLanguage = { en_US: parseLang(english), zh_CN: parseLang(chinese) };
+
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
   const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
   return [`textures/tzgq/${PANEL_TEXTURES[part]}`, {

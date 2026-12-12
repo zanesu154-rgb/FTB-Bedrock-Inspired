@@ -132,6 +132,12 @@ it("renders an imported block's inventory model using its UVs and material insta
   }
   expect(faces).toEqual(new Set(["true:false:false", "false:true:false", "false:false:true"]));
   expect(rgba[3]).toBe(0);
+  addJson("BP/items/cabinet.json", { "minecraft:item": {
+    description: { identifier: "demo:cabinet" },
+    components: { "minecraft:block_placer": { block: "demo:cabinet" } },
+  } });
+  const withCompanion = await readMainPackCatalog([await pack.generateAsync({ type: "uint8array" })]);
+  expect(withCompanion["demo:cabinet"]).toMatchObject({ kind: "item", icon });
 });
 
 it("references a used main pack texture, copies generated textures, and optionally declares dependencies", async () => {

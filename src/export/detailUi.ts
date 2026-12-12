@@ -1004,7 +1004,7 @@ const fallbackItemNames: Record<string, [string, string]> = {
   "minecraft:oak_planks": ["Oak Planks", "橡木木板"],
   "minecraft:torch": ["Torch", "火把"],
   "minecraft:coal": ["Coal", "煤炭"],
-  "minecraft:netherrack": ["Netherrack", "下界岩"],
+  "minecraft:netherrack": ["Netherrack", "地狱岩"],
   "minecraft:book": ["Book", "书"],
   "minecraft:oak_log": ["Oak Log", "橡木原木"],
   "minecraft:iron_ingot": ["Iron Ingot", "铁锭"],
@@ -1032,6 +1032,7 @@ const isItemType = (type: string) => type === "item" || type === "collect" || ty
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] : undefined;
   if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
+  if (isItemType(type) && id === "minecraft:netherrack") return fallbackItemNames[id];
   if (isEntityType(type) && ENTITY_NAME_OVERRIDES[id]) {
     return [ENTITY_NAME_OVERRIDES[id].en_US, ENTITY_NAME_OVERRIDES[id].zh_CN];
   }
@@ -1058,6 +1059,32 @@ export function anyOfName(condition: Condition, locale: "en_US" | "zh_CN", itemN
     : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
 }
 
+export function defaultConditionText(entry: Condition, locale: keyof LangPack, format: (key: string, args: string[]) => string, itemNames?: ItemNames) {
+  const index = locale === "zh_CN" ? 1 : 0;
+  const count = String("count" in entry ? entry.count : 1);
+  if (entry.type === "kill" && entry.family) {
+    return format("tzgq.ui.kill_family", [groupName(entry)?.[locale] ?? entry.family, count]);
+  } else if (conditionTargets(entry).length > 1 || groupName(entry)) {
+    return format(`tzgq.ui.${entry.type}`, [anyOfName(entry, locale, itemNames), count]);
+  } else if (entry.type === "reach_height") {
+    return format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
+  } else if (entry.type === "reach_area") {
+    const dim = detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId;
+    return format("tzgq.ui.reach_area", [dim, entry.min.join(", "), entry.max.join(", ")]);
+  } else if (entry.type === "has_tag") {
+    return format("tzgq.ui.has_tag", [entry.tag]);
+  } else if (entry.type === "scoreboard") {
+    return format("tzgq.ui.scoreboard", [entry.objective, String(entry.min)]);
+  } else if (entry.type === "script_event") {
+    return format("tzgq.ui.script_event", [entry.eventId]);
+  } else {
+    const target = "itemId" in entry ? entry.itemId : "blockId" in entry ? entry.blockId :
+      "entityId" in entry && entry.entityId ? entry.entityId :
+      "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
+    return format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
+  }
+}
+
 export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
@@ -1079,33 +1106,8 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         let text: string;
         if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
           text = format(key, [count]);
-        } else if (entry.type === "kill" && entry.family) {
-          text = format("tzgq.ui.kill_family", [groupName(entry)?.[locale] ?? entry.family, count]);
-          if (key) strings[key] = text;
-        } else if (conditionTargets(entry).length > 1 || groupName(entry)) {
-          text = format(`tzgq.ui.${entry.type}`, [anyOfName(entry, locale, itemNames), count]);
-          if (key) strings[key] = text;
-        } else if (entry.type === "reach_height") {
-          text = format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
-          if (key) strings[key] = text;
-        } else if (entry.type === "reach_area") {
-          const dim = detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId;
-          text = format("tzgq.ui.reach_area", [dim, entry.min.join(", "), entry.max.join(", ")]);
-          if (key) strings[key] = text;
-        } else if (entry.type === "has_tag") {
-          text = format("tzgq.ui.has_tag", [entry.tag]);
-          if (key) strings[key] = text;
-        } else if (entry.type === "scoreboard") {
-          text = format("tzgq.ui.scoreboard", [entry.objective, String(entry.min)]);
-          if (key) strings[key] = text;
-        } else if (entry.type === "script_event") {
-          text = format("tzgq.ui.script_event", [entry.eventId]);
-          if (key) strings[key] = text;
         } else {
-          const target = "itemId" in entry ? entry.itemId : "blockId" in entry ? entry.blockId :
-            "entityId" in entry && entry.entityId ? entry.entityId :
-            "biomeId" in entry ? entry.biomeId : "dimensionId" in entry ? entry.dimensionId : "";
-          text = format(`tzgq.ui.${entry.type}`, [detailName(target, entry.type, itemNames)?.[index] ?? target, count]);
+          text = defaultConditionText(entry, locale, format, itemNames);
           if (key) strings[key] = text;
         }
         if ("when" in entry && whenIsActive(entry.when)) {

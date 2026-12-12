@@ -220,11 +220,23 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
       }
       const spawnEgg = Object.keys(egg).length > 0 || !!sourcePath && kind === "entity";
       const entityComponents = kind === "entity" ? [...Object.values(fields(definition.component_groups)).map(fields), components] : [];
-      catalog[importedResourceKey(id, kind === "entity")] = {
+      const catalogKey = importedResourceKey(id, kind === "entity");
+      const previous = catalog[catalogKey];
+      const resource: ImportedResource = {
         id, kind, names, packs: [...refs.values()],
         ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } : {}),
         ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),
       };
+      // A companion item may reference a block without supplying inventory artwork of its own.
+      if (previous && previous.kind !== kind && kind !== "entity") {
+        const [item, block] = kind === "item" ? [resource, previous] : [previous, resource];
+        if (!item.icon && block.icon) {
+          item.icon = block.icon;
+          item.packs = [...new Map([...item.packs, ...block.packs].map(pack => [pack.uuid || pack.name, pack])).values()];
+        }
+        item.names = { ...block.names, ...item.names };
+        catalog[catalogKey] = item;
+      } else catalog[catalogKey] = resource;
     }
   }
   return catalog;
