@@ -6,7 +6,7 @@ import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
 import { useReleaseArt } from "../releaseArt";
 import { ResourceArt, ResourcePicker } from "../ResourcePicker";
-import { describeResource } from "../resourceCatalog";
+import { describeResource, targetFamilies, targetRestriction } from "../resourceCatalog";
 import { withTargets, type AnyOfCondition } from "../../schema/anyOf";
 
 type Draft = { family?: ItemFamily; members: string[] };
@@ -31,14 +31,14 @@ export function applyFamilyDraft(entry: AnyOfCondition, draft: Draft): AnyOfCond
 export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfCondition; onCommit: (entry: AnyOfCondition) => void; onClose: () => void }) {
   const kind = anyOfKind(entry)!;
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, uploadedIconIds, siteLocale: locale } = useEditor();
+  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, siteLocale: locale } = useEditor();
   const primary = primaryOf(entry);
   const targets = conditionTargets(entry);
   const current = "group" in entry ? itemFamily(entry.group) : undefined;
   const [draft, setDraft] = useState<Draft | undefined>(() => targets.length > 1 ? { family: current, members: targets } : undefined);
   const [adding, setAdding] = useState(false);
   const pickerKind = kind === "entity" ? "entity" : "item";
-  const families = kind === "entity" ? [] : familiesContaining(primary, kind);
+  const families = kind === "entity" ? [] : targetFamilies(entry.type, familiesContaining(primary, kind), importedResources, release);
   const describe = (id: string) => describeResource(pickerKind, id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const self = describe(primary);
   if (!draft) {
@@ -75,7 +75,7 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
     </div>
     {draft.family?.tag && kind === "item" && <small className="hint">{uiText("游戏内同时按物品标签匹配：")}{draft.family.tag}</small>}
     {draft.family && <small className="hint">{uiText("增删成员会改为自定义备选。")}</small>}
-    {adding && <ResourcePicker target={{ kind: pickerKind, id: primary }} onClose={() => setAdding(false)} onCommit={id => {
+    {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary }} onClose={() => setAdding(false)} onCommit={id => {
       setAdding(false);
       if (id && !draft.members.includes(id)) setDraft({ members: [...draft.members, id] });
     }} />}

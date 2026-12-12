@@ -18,7 +18,7 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field, debounce, commitOnEnter, autoFocus, multiline }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; commitOnEnter?: boolean; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, placeholder, field, debounce, autoFocus, multiline }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -51,9 +51,12 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
       ) : (
         <input {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }}
-          onKeyDown={commitOnEnter ? event => {
-            if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-          } : undefined} />
+          onKeyDown={event => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.blur();
+          }} />
       )}
       {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}

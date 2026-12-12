@@ -1,3 +1,4 @@
+import type { ItemFamily } from "../skin/itemFamilies";
 import catalog from "./officialCatalog.generated.json";
 import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
 import { importedResourceKey, type ImportedResources } from "./mainPack";
@@ -20,6 +21,7 @@ export type ResourceTarget = {
   allowCountRange?: boolean;
   alternatives?: string[];
   selectionLimit?: number;
+  restriction?: "place_block" | "interact_entity";
 };
 export const resourceLabels = { item: "物品", entity: "实体", dimension: "维度", biome: "群系" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
@@ -29,6 +31,47 @@ const builtIn: Record<"dimension" | "biome", string[]> = {
 };
 
 const official: OfficialCatalog = catalog;
+
+export function targetRestriction(type: Condition["type"]) {
+  return type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
+}
+
+// Vanilla interactions include feeding, trading, riding, taming, using tools and buckets.
+// Add-on entities can also implement interactions through scripts.
+const interactiveEntities = new Set(`
+  allay armadillo armor_stand axolotl bee boat camel camel_husk cat chest_boat chest_minecart chicken
+  cod command_block_minecart copper_golem cow creeper dolphin donkey fox frog goat happy_ghast hoglin
+  hopper_minecart horse iron_golem llama minecart mooshroom mule nautilus npc ocelot panda parrot pig
+  piglin pufferfish rabbit salmon sheep skeleton_horse sniffer snow_golem strider tadpole trader_llama
+  tropicalfish turtle villager villager_v2 wandering_trader wolf zombie_horse zombie_nautilus
+  zombie_villager zombie_villager_v2
+`.trim().split(/\s+/));
+
+const unplaceable = new Set(`
+  air water flowing_water lava flowing_lava fire soul_fire portal end_portal end_gateway
+  bubble_column moving_block piston_arm_collision sticky_piston_arm_collision
+  invisible_bedrock reserved6 unknown info_update info_update2 daylight_detector_inverted
+  lit_furnace lit_blast_furnace lit_smoker lit_redstone_lamp lit_redstone_ore lit_deepslate_redstone_ore
+  powered_comparator powered_repeater unlit_redstone_torch frosted_ice farmland dirt_path grass_path
+  cave_vines_body_with_berries cave_vines_head_with_berries
+`.trim().split(/\s+/));
+
+export function allowedTarget(restriction: ResourceTarget["restriction"], id: string, imported: ImportedResources, release?: ReleaseArt) {
+  if (!restriction) return true;
+  const vanilla = id.startsWith("minecraft:");
+  const short = id.slice("minecraft:".length);
+  if (restriction === "interact_entity") return !vanilla || interactiveEntities.has(short);
+  const resource = imported[id];
+  if (resource?.kind === "block" || resource?.placeable) return true;
+  return vanilla && !unplaceable.has(short) && (release?.catalog?.items[id]?.block ?? official.items[id]?.block ?? false);
+}
+
+export function targetFamilies(type: Condition["type"], families: ItemFamily[], imported: ImportedResources, release?: ReleaseArt) {
+  if (type !== "place_block") return families;
+  return families.map(family => ({
+    ...family, members: family.members.filter(id => allowedTarget(type, id, imported, release)),
+  })).filter(family => family.members.length > 0);
+}
 
 export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: Record<string, string | null>, release?: ReleaseArt) {
   const directory = release?.catalog ?? official;
@@ -84,8 +127,8 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
 export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTarget | undefined {
   const alternatives = supportsAnyOf(entry) ? conditionTargets(entry).slice(1) : undefined;
   if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item", alternatives };
-  if ("blockId" in entry) return { kind: "item", id: entry.blockId, count: entry.count, alternatives };
-  if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, count: entry.count, alternatives };
+  if ("blockId" in entry) return { kind: "item", id: entry.blockId, ...targetRestriction(entry.type), count: entry.count, alternatives };
+  if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, ...targetRestriction(entry.type), count: entry.count, alternatives };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
   if (entry.type === "reach_dimension" || entry.type === "reach_area") return { kind: "dimension", id: entry.dimensionId };
 }

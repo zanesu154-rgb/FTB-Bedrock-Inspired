@@ -5,7 +5,7 @@ import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { importedResourceKey, isItemIdentifier } from "./mainPack";
-import { describeResource, resourceIds, resourceLabels, technicalResource, type ResourceTarget } from "./resourceCatalog";
+import { allowedTarget, describeResource, resourceIds, resourceLabels, technicalResource, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Caption, Field } from "./forms/Field";
 import { parseItemRewardCount } from "../schema/quest";
@@ -34,7 +34,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, siteLocale: locale } = useEditor();
   const [query, setQuery] = useState("");
   const selectionLimit = target.selectionLimit ?? MAX_ALTERNATIVES + 1;
-  const selection = usePickerSelection(target.id, target.alternatives ?? [], selectionLimit);
+  const { restriction } = target;
+  const valid = (id: string) => isItemIdentifier(id) && allowedTarget(restriction, id, importedResources, release);
+  const selection = usePickerSelection(valid(target.id) ? target.id : "", (target.alternatives ?? []).filter(valid), selectionLimit);
   const value = selection.ids[0] ?? "";
   const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
@@ -42,8 +44,10 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const [technicalEntitiesOpen, setTechnicalEntitiesOpen] = useState(false);
   const options = useMemo(() => {
     const context = { locale, lang, itemNames };
-    return resourceIds(kind, context, iconUrls, release).map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
-  }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, uploadedIconIds]);
+    return resourceIds(kind, context, iconUrls, release)
+      .filter(id => allowedTarget(restriction, id, importedResources, release))
+      .map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
+  }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, restriction, importedResources]);
   const needle = query.trim().toLowerCase();
   const matches = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
   const isTechnical = (id: string) => technicalResource(kind, id, importedResources, entityVisibility, release);
@@ -62,7 +66,6 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const technical = kind === "entity" ? groupEntries(matches.filter(entry => isTechnical(entry.id))) : [];
   const searchable = technicalEntitiesOpen ? [...results, ...technical] : results;
   const selected = options.find(entry => entry.id === value) ?? describeResource(kind, value, { locale, lang, itemNames }, iconUrls, release, uploadedIconIds);
-  const valid = isItemIdentifier;
   const parsedCount = count === undefined ? undefined : target.allowCountRange ? parseItemRewardCount(count) : Number(count);
   const validCount = count === undefined || (typeof parsedCount === "string" ||
     (typeof parsedCount === "number" && Number.isSafeInteger(parsedCount) && parsedCount >= 1));
@@ -91,10 +94,10 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     <label className="field">{uiText("搜索中文名、英文名或 ID")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(72); }}
         onKeyDown={event => {
-          if (event.key !== "Enter" || !needle) return;
+          if (event.nativeEvent.isComposing || event.key !== "Enter" || !needle) return;
           event.preventDefault();
           const id = isItemIdentifier(query.trim()) ? query.trim() : searchable.length === 1 ? searchable[0].id : undefined;
-          if (id) {
+          if (id && valid(id)) {
             if (selection.multiple) selection.pick(id);
             else submit(id);
           }
@@ -146,7 +149,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
     <button type="button" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
       <ResourceArt icon={entry.icon} entityId={entry.id} label={entry[locale]} /><span>{label} · {entry[locale] || uiText("选择…")}</span>
     </button>
-    {advanced ? <Field commitOnEnter field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
+    {advanced ? <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
     {open && <ResourcePicker target={target} onClose={() => setOpen(false)} onCommit={onCommit} />}
   </div>;
 }

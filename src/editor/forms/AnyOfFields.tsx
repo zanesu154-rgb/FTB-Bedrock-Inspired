@@ -5,7 +5,7 @@ import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
 import { useReleaseArt } from "../releaseArt";
 import { ResourceArt, ResourcePicker } from "../ResourcePicker";
-import { describeResource } from "../resourceCatalog";
+import { describeResource, targetFamilies, targetRestriction } from "../resourceCatalog";
 import { useFieldIssues } from "./FieldIssues";
 
 function primaryOf(entry: AnyOfCondition): string {
@@ -17,17 +17,17 @@ function primaryOf(entry: AnyOfCondition): string {
 export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition; field: string; onChange: (entry: AnyOfCondition) => void }) {
   const [adding, setAdding] = useState(false);
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, uploadedIconIds, editLocale: locale } = useEditor();
+  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, editLocale: locale } = useEditor();
   const { feedback } = useFieldIssues(field);
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";
   const primary = primaryOf(entry);
   const alternatives = conditionTargets(entry).slice(1);
   const group = "group" in entry ? itemFamily(entry.group) : undefined;
-  const families = kind === "entity" ? [] : familiesFor(kind);
+  const families = kind === "entity" ? [] : targetFamilies(entry.type, familiesFor(kind), importedResources, release);
   const describe = (id: string) => describeResource(pickerKind, id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const chooseFamily = (id: string) => {
-    const family = itemFamily(id);
+    const family = families.find(candidate => candidate.id === id);
     if (!family) {
       onChange(withTargets(entry, primary, []));
       return;
@@ -58,7 +58,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
     </div>
     {group?.tag && kind === "item" && <small className="hint">{uiText("游戏内同时按物品标签匹配：")}{group.tag}</small>}
     {feedback}
-    {adding && <ResourcePicker target={{ kind: pickerKind, id: primary, alternatives: [], selectionLimit: MAX_ALTERNATIVES - alternatives.length }}
+    {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary, alternatives: [], selectionLimit: MAX_ALTERNATIVES - alternatives.length }}
       onClose={() => setAdding(false)} onCommit={(id, _count, selected = []) => {
         const added = [id, ...selected].filter(other => other !== primary && !alternatives.includes(other));
         if (added.length) onChange(withTargets(entry, primary, [...alternatives, ...added]));

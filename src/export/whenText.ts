@@ -26,7 +26,7 @@ export function withWhen(text: string, when: EventWhen | undefined, locale: "en_
   const bounds: string[] = [];
   if (when.height) {
     const { min, max } = when.height;
-    if (min !== undefined && max !== undefined) bounds.push(zh ? `Y 为 ${min}～${max}` : `Y ${min}–${max}`);
+    if (min !== undefined && max !== undefined) bounds.push(zh ? `${min} ≤ Y ≤ ${max}` : `Y ${min}–${max}`);
     else if (min !== undefined) bounds.push(`Y ≥ ${min}`);
     else if (max !== undefined) bounds.push(`Y ≤ ${max}`);
   }
@@ -40,8 +40,8 @@ export function withWhen(text: string, when: EventWhen | undefined, locale: "en_
     return [text, ...parts, ...bounds].join(" · ");
   }
   const time = when.time === "day" ? "白天" : when.time === "night" ? "夜晚" : "";
-  const region = bounds.length ? `${bounds.join(" 且 ")} 的区域内` : "";
-  const place = [location, region].filter(Boolean).join("的");
+  const region = bounds.length ? `${bounds.join(" 且 ")} 区域内` : "";
+  const place = [location, region].filter(Boolean).join("的 ");
   if (place) return `${time}在${place}${text}`;
   return time ? `在${time}${text}` : text;
 }
