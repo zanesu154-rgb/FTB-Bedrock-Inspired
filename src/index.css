@@ -2093,7 +2093,7 @@ dialog.modal-root[open] {
 /* Chapter sidebar groups in the editor tree (docs/spec/chapter-sidebar.md §4). */
 .tree-group { color: var(--muted); font-weight: 600; }
 .tree-group-caret { width: 1em; flex: none; text-align: center; }
-.tree-entry.tree-group[data-insertion="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tree-entry[data-insertion="inside"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* Lottery idle strip in the package preview (docs/spec/lottery.md). */
 .preview-lottery-reel {
@@ -2122,6 +2122,8 @@ dialog.modal-root[open] {
   border: 1px solid var(--line);
   border-radius: .5rem;
 }
+.bounty-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+.bounty-actions .ghost { border: 1px dashed var(--line); color: var(--text); }
 .bounty-editor summary { cursor: pointer; }
 .bounty-fields {
   display: grid;

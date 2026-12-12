@@ -32,6 +32,9 @@ try {
     await page.getByRole("spinbutton", { name: "刷新悬赏折扣 (%)", exact: true }).fill("33");
     const editor = page.locator("#details-panel .bounty-editor");
     await editor.locator(".appearance-thumbnail img").waitFor();
+    const addPool = await editor.getByRole("button", { name: "+ 悬赏池", exact: true }).boundingBox();
+    const disable = await editor.getByRole("button", { name: "停用悬赏榜" }).boundingBox();
+    assert.ok(disable.x >= addPool.x + addPool.width + 8 || disable.y >= addPool.y + addPool.height + 8);
     assert.equal(await page.locator(".canvas-content .bounty-editor").count(), 0);
     await editor.getByRole("button", { name: "新悬赏", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "悬赏详情" });
@@ -59,6 +62,7 @@ try {
       const boardText = await board.allTextContents();
       throw new Error(`Bounty offer did not load (${mobile ? "mobile" : "desktop"}): ${[...status, ...boardText, ...errors].join(" / ")}`, { cause: error });
     }
+    await board.locator('[data-texture$="cherry_backing"]').waitFor();
     // Once the board is ready, timers only advance when the test advances the clock.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 30_000));
     assert.equal(await board.locator('[data-texture$="cherry_backing"]').count(), 1);

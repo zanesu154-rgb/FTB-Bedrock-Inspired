@@ -27,7 +27,8 @@ import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
-import { BountyEditor } from "./editor/BountyEditor";
+import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
+import { BountyEditor, defaultBoardTitleKey } from "./editor/BountyEditor";
 import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
@@ -559,8 +560,8 @@ function RowGenerator() {
   const [error, setError] = useState("");
   const generateChain = useEditor(state => state.generateChain);
   return <>
-    <button className="ghost" onClick={() => { setError(""); setGenerator(true); }}>{uiText("整行生成")}</button>
-      {generator && <Modal title={uiText("整行生成")} onClose={() => setGenerator(false)} onSubmit={() => {
+    <button className="ghost" onClick={() => { setError(""); setGenerator(true); }}>{uiText("生成整行")}</button>
+      {generator && <Modal title={uiText("生成整行")} onClose={() => setGenerator(false)} onSubmit={() => {
         if (generateChain(row.count, "x", undefined, row)) setGenerator(false);
         else setError("当前位置放不下整行节点。请调整起点、数量或页面尺寸。");
       }} footer={<button className="modal-action">{uiText("生成")}</button>}>
@@ -651,17 +652,65 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const [name, setName] = useState("");
   const [iconPicker, setIconPicker] = useState<{ value: string; choose: (id: string) => void }>();
   const press = useMenuLongPress();
-  const [insertion, setInsertion] = useState<{ key: string; position: "before" | "after" }>();
-  const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
-  const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
-    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = []) => {
-    const key = `${kind}/${parent}/${id}`;
-    if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={(event) => setName(event.target.value)}
+  const [insertion, setInsertion] = useState<{ key: string; position: TreePosition }>();
+  const dragged = useRef<TreeItem | null>(null);
+  const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
+  const boardKey = state.config.bounty?.titleKey ?? defaultBoardTitleKey;
+  const boardTitle = state.lang[state.locale][boardKey] || uiText("悬赏榜", state.locale);
+  const renameInput = (rename: (title: string) => void) =>
+    <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={event => setName(event.target.value)}
       onBlur={() => { if (name.trim()) rename(name.trim()); setRenaming(null); }}
-      onKeyDown={(event) => {
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") setRenaming(null);
       }} />;
+  function dragProps(target: TreeItem) {
+    const key = [target.kind, target.parent, target.id].join("/");
+    function position(event: React.DragEvent<HTMLButtonElement>): TreePosition {
+      if (dragged.current?.kind !== target.kind) return "inside";
+      const rect = event.currentTarget.getBoundingClientRect();
+      return event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    }
+    const clear = () => { dragged.current = null; setInsertion(undefined); };
+    return {
+      draggable: true,
+      "data-insertion": insertion?.key === key ? insertion.position : undefined,
+      onDragStart(event: React.DragEvent<HTMLButtonElement>) {
+        press.clear();
+        dragged.current = target;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", target.id);
+      },
+      onDragEnd: clear,
+      onDragOver(event: React.DragEvent<HTMLButtonElement>) {
+        if (!dragged.current || !acceptsDrop(dragged.current, target)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const side = position(event);
+        if (insertion?.key !== key || insertion.position !== side) setInsertion({ key, position: side });
+      },
+      onDragLeave(event: React.DragEvent<HTMLButtonElement>) {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertion(current => current?.key === key ? undefined : current);
+      },
+      onDrop(event: React.DragEvent<HTMLButtonElement>) {
+        event.preventDefault();
+        const source = dragged.current;
+        if (!source || !acceptsDrop(source, target)) return;
+        const side = position(event);
+        clear();
+        if (!state.dropTree(source, target, side)) {
+          window.alert(uiText("无法移动，请检查任务依赖、重复 ID、已发布进度，并确保每个系列至少保留一章。"));
+        } else if (target.kind === "group" && side === "inside") {
+          setFoldedGroups(current => ({ ...current, [key]: false }));
+        }
+      },
+    };
+  }
+  const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
+    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = []) => {
+    const key = `${kind}/${parent}/${id}`;
+    if (key === renaming) return renameInput(rename);
     const context = (x: number, y: number) => {
       if (kind === "campaign") return;
       const campaign = state.config.campaigns.find(entry => entry.id === parent.split("/")[0])!;
@@ -684,47 +733,14 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
         } },
       ]);
     };
-    const dropPosition = (element: HTMLElement, clientY: number) => {
-      const bounds = element.getBoundingClientRect();
-      return clientY < bounds.top + bounds.height / 2 ? "before" : "after";
-    };
-    return <button aria-label={caption} data-insertion={insertion?.key === key ? insertion.position : undefined}
+    return <button aria-label={caption} {...dragProps({ kind, parent, id })}
       className={`tree-entry ${active && !bountyOpen ? "active" : ""}`} title={caption}
       onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
-      draggable onDragStart={(event) => { dragged.current = { kind, parent, id }; event.dataTransfer.setData("text/plain", id); }}
-      onDragEnd={() => { dragged.current = null; setInsertion(undefined); }}
-      onDragOver={(event) => {
-        const source = dragged.current;
-        if (source?.kind !== kind || source.parent !== parent || source.id === id) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        const position = dropPosition(event.currentTarget, event.clientY);
-        if (insertion?.key !== key || insertion.position !== position) setInsertion({ key, position });
-      }}
-      onDragLeave={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertion(current => current?.key === key ? undefined : current);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        const source = dragged.current;
-        if (!source || source.kind !== kind || source.parent !== parent) return;
-        activate();
-        if (kind === "chapter") {
-          // Dropping beside a chapter of another group moves the chapter into that group.
-          const chapters = state.config.campaigns.find(entry => entry.id === parent)?.chapters ?? [];
-          const target = chapters.find(entry => entry.id === id)?.group;
-          if (chapters.find(entry => entry.id === source.id)?.group !== target) state.setChapterGroup(source.id, target);
-        }
-        state.reorder(kind, source.id, id, dropPosition(event.currentTarget, event.clientY));
-        dragged.current = null;
-        setInsertion(undefined);
-      }}
       onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(caption); setRenaming(key); }}
-    >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
+    >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
-  const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const newGroup = (chapterId?: string) => {
     const id = state.addChapterGroup(uiText("新分组", state.locale), chapterId);
     if (!id) return;
@@ -735,12 +751,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const groupEntry = (campaign: Campaign, group: ChapterGroup) => {
     const key = `group/${campaign.id}/${group.id}`;
     const caption = localized(state.lang, state.locale, group.titleKey);
-    if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={event => setName(event.target.value)}
-      onBlur={() => { if (name.trim()) state.setLang(state.locale, group.titleKey, name.trim()); setRenaming(null); }}
-      onKeyDown={event => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") setRenaming(null);
-      }} />;
+    if (key === renaming) return renameInput(title => state.setLang(state.locale, group.titleKey, title));
     const groups = campaign.chapterGroups ?? [];
     const index = groups.findIndex(entry => entry.id === group.id);
     const enter = () => { if (state.campaignId !== campaign.id) { const first = [...campaign.chapters].sort((a, b) => a.order - b.order)[0]; state.openPage(campaign.id, first.id, first.pages[0].id); } };
@@ -753,25 +764,11 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     ]);
     const folded = foldedGroups[key] === true;
     return <button className="tree-entry tree-group" aria-expanded={!folded} aria-label={caption} title={caption}
-      data-insertion={insertion?.key === key ? "inside" : undefined}
+      {...dragProps({ kind: "group", parent: campaign.id, id: group.id })}
+      onDoubleClick={() => { setName(caption); setRenaming(key); }}
       onClick={() => { if (!press.suppressClick()) setFoldedGroups(current => ({ ...current, [key]: !folded })); }}
       onContextMenu={event => { event.preventDefault(); menu(event.clientX, event.clientY); }}
-      onPointerDown={event => press.begin(event, menu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
-      onDragOver={event => {
-        if (dragged.current?.kind !== "chapter" || dragged.current.parent !== campaign.id) return;
-        event.preventDefault();
-        if (insertion?.key !== key) setInsertion({ key, position: "after" });
-      }}
-      onDragLeave={() => setInsertion(current => current?.key === key ? undefined : current)}
-      onDrop={event => {
-        event.preventDefault();
-        const source = dragged.current;
-        if (source?.kind !== "chapter" || source.parent !== campaign.id) return;
-        enter();
-        state.setChapterGroup(source.id, group.id);
-        dragged.current = null;
-        setInsertion(undefined);
-      }}>
+      onPointerDown={event => press.begin(event, menu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}>
       <span className="tree-group-caret" aria-hidden="true">{folded ? "▸" : "▾"}</span>
       <span>{caption}</span>
       {group.collapsed && <small title={uiText("游戏内默认折叠")}>{uiText("折叠")}</small>}
@@ -833,9 +830,11 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
           </div>;
       }
     })}
-    <button type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}>
-      <span>{uiText("悬赏榜")}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
-    </button>
+    {renaming === "bounty" ? renameInput(title => state.setLang(state.locale, boardKey, title)) :
+      <button type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}
+        onDoubleClick={() => { setName(boardTitle); setRenaming("bounty"); }}>
+        <span>{boardTitle}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
+      </button>}
     <section className="current-tasks">
       <h3>{uiText("当前页任务")}</h3>
       {current.length ? current.map(quest => <button className="tree-btn" key={quest.id}

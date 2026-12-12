@@ -1,3 +1,4 @@
+import { moveOutline, type TreeItem, type TreePosition } from "./outline";
 import { questIdLimit } from "../schema/propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { getReleaseArt, releaseIcon } from "../editor/releaseArt";
@@ -103,6 +104,7 @@ type EditorState = {
   copyNodes: () => void;
   pasteNodes: (withDependencies?: boolean) => boolean;
   arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
+  dropTree: (source: TreeItem, target: TreeItem, position: TreePosition) => boolean;
   reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string, position?: "before" | "after") => void;
   zoom: number;
   pan: { x: number; y: number };
@@ -194,12 +196,12 @@ function snapshot(config: QuestConfig, lang: LangPack): string {
   return JSON.stringify({ config, lang });
 }
 
-function pushHistory(history: HistoryEntry[], index: number, config: QuestConfig, lang: LangPack, rename?: HistoryEntry["questRename"]) {
+function pushHistory(history: HistoryEntry[], index: number, config: QuestConfig, lang: LangPack, rename?: HistoryEntry["questRename"], transfer?: HistoryEntry["transfer"]) {
   if (history[index] && snapshot(history[index].config, history[index].lang) === snapshot(config, lang)) {
     return { history, historyIndex: index };
   }
   const next = history.slice(0, index + 1);
-  next.push({ config, lang, ...(rename ? { questRename: rename } : {}) });
+  next.push({ config, lang, ...(transfer ? { transfer } : {}), ...(rename ? { questRename: rename } : {}) });
   while (next.length > 50) next.shift();
   return { history: next, historyIndex: next.length - 1 };
 }
@@ -210,15 +212,36 @@ function firstLocation(config: QuestConfig) {
   return { campaignId: campaign.id, chapterId: chapter.id, pageId: chapter.pages[0].id };
 }
 
+function treeState(state: EditorState, config: QuestConfig, transfer?: HistoryEntry["transfer"], undo = false): Partial<EditorState> {
+  const extra: Partial<EditorState> = {};
+  if (!currentPage(config, state.campaignId, state.chapterId, state.pageId)) {
+    const chapter = currentChapter(config, state.campaignId, state.chapterId);
+    Object.assign(extra, chapter ? { pageId: chapter.pages[0].id } : firstLocation(config), resetCamera, { selection: null });
+  }
+  if (transfer) {
+    const from = undo ? transfer.to : transfer.from;
+    const to = undo ? transfer.from : transfer.to;
+    const keys = new Map(transfer.ids.map(id => [from + "/" + id, to + "/" + id]));
+    const naming = { ...state.questNaming };
+    for (const [old, next] of keys) if (naming[old]) {
+      naming[next] = naming[old];
+      delete naming[old];
+    }
+    extra.questNaming = naming;
+    extra.automaticQuestIds = state.automaticQuestIds.map(key => keys.get(key) ?? key);
+  }
+  return extra;
+}
+
 export const NODE_RESIZE_GAP_MS = 400;
 
 export const useEditor = create<EditorState>((set, get) => {
   let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
-  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false) => {
+  const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
     const history = replaceLast
       ? { history: [...previous.history.slice(0, previous.historyIndex), { config, lang }], historyIndex: previous.historyIndex }
-      : pushHistory(previous.history, previous.historyIndex, config, lang, rename);
+      : pushHistory(previous.history, previous.historyIndex, config, lang, rename, transfer);
     if (history.history === previous.history) {
       if (Object.keys(extra).length) {
         set(extra);
@@ -422,6 +445,14 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(mapQuests(state.config, state.campaignId, (quest) => byId.get(quest.id) ?? quest), state.lang);
       return true;
     },
+    dropTree(source, target, position) {
+      const state = get();
+      const result = moveOutline(state.config, source, target, position, state.frozenQuestIds);
+      if (!result) return false;
+      const { config, transfer } = result;
+      commit(config, state.lang, { ...treeState(state, config, transfer), selection: null }, undefined, false, transfer);
+      return true;
+    },
     reorder(kind, from, to, position) {
       const state = get();
       const move = <T extends { id: string }>(items: T[]) => {
@@ -608,7 +639,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex <= 0) return;
       const index = historyIndex - 1;
-      set({ historyIndex: index, config: history[index].config, lang: history[index].lang, ...restoreNaming(get(), history[historyIndex].questRename, true) });
+      set({ historyIndex: index, config: history[index].config, lang: history[index].lang,
+        ...treeState(get(), history[index].config, history[historyIndex].transfer, true),
+        ...restoreNaming(get(), history[historyIndex].questRename, true) });
       void persistSession(get());
       scheduleProject();
     },
@@ -617,7 +650,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex >= history.length - 1) return;
       const index = historyIndex + 1;
-      set({ historyIndex: index, config: history[index].config, lang: history[index].lang, ...restoreNaming(get(), history[index].questRename, false) });
+      set({ historyIndex: index, config: history[index].config, lang: history[index].lang,
+        ...treeState(get(), history[index].config, history[index].transfer),
+        ...restoreNaming(get(), history[index].questRename, false) });
       void persistSession(get());
       scheduleProject();
     },
@@ -1133,7 +1168,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const campaign = state.config.campaigns.find((entry) => entry.id === state.campaignId);
       if (!campaign) return;
-      const id = uniqueId("chapter", new Set(campaign.chapters.map((chapter) => chapter.id)));
+      // A transferred chapter keeps its original translation keys.
+      const id = uniqueId("chapter", new Set(campaign.chapters.map(chapter => chapter.id)),
+        id => state.config.campaigns.some(c => c.chapters.some(ch => ch.titleKey === `tzgq.campaign.${campaign.id}.${id}`)));
       const pageId = uniqueId("page", new Set());
       const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
@@ -1156,7 +1193,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const campaign = state.config.campaigns.find((entry) => entry.id === state.campaignId);
       if (!campaign) return undefined;
-      const id = uniqueId("group", new Set((campaign.chapterGroups ?? []).map((group) => group.id)));
+      const id = uniqueId("group", new Set((campaign.chapterGroups ?? []).map(group => group.id)),
+        id => state.config.campaigns.some(c => c.chapterGroups?.some(g => g.titleKey === `tzgq.campaign.${campaign.id}.group.${id}`)));
       const titleKey = `tzgq.campaign.${state.campaignId}.group.${id}`;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
@@ -1643,9 +1681,9 @@ function newQuestId(state: EditorState, used: Set<string>) {
   return standard.length <= limit ? standard : uniqueQuestSlug("q", used, limit);
 }
 
-function uniqueId(prefix: string, used: Set<string>): string {
+function uniqueId(prefix: string, used: Set<string>, reserved = (_id: string) => false): string {
   let index = 1;
-  while (used.has(`${prefix}_${index}`)) index++;
+  while (used.has(`${prefix}_${index}`) || reserved(`${prefix}_${index}`)) index++;
   return `${prefix}_${index}`;
 }
 

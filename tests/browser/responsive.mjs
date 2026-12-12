@@ -377,8 +377,8 @@ try {
     await assertPageRatio(480, 270);
     await desktop.getByText("还没有任务，双击画布添加").waitFor();
     assert.equal(await desktop.getByText("此页超过起步尺寸，需实机验证。").count(), 0);
-    await desktop.getByRole("button", { name: "整行生成" }).click();
-    const generator = desktop.getByRole("dialog", { name: "整行生成" });
+    await desktop.getByRole("button", { name: "生成整行" }).click();
+    const generator = desktop.getByRole("dialog", { name: "生成整行" });
     await generator.getByRole("spinbutton", { name: "数量" }).fill("1");
     await generator.getByRole("button", { name: "生成", exact: true }).click();
     await desktop.locator("[data-quest] svg").click();

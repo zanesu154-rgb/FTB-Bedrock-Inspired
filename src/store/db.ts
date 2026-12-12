@@ -49,7 +49,7 @@ export type SessionRow = {
   display: "graph" | "list" | "package";
   selection: string | Selection;
   locale?: keyof LangPack;
-  history: { config: QuestConfig; lang: LangPack; questRename?: { campaignId: string; from: string; to: string } }[];
+  history: { config: QuestConfig; lang: LangPack; transfer?: { from: string; to: string; ids: string[] }; questRename?: { campaignId: string; from: string; to: string } }[];
   historyIndex: number;
 };
 

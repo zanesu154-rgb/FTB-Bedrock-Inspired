@@ -39,6 +39,34 @@ try {
   assert.equal(await page.locator(".tree-group").first().getAttribute("aria-label"), "New group");
   await locale.selectOption("zh_CN");
   assert.equal(await page.locator(".tree-group").first().getAttribute("aria-label"), "分组甲");
+  const tree = page.locator(".editor-tree");
+  await tree.getByRole("button", { name: "分组甲" }).dblclick();
+  await group.fill("新标题");
+  await group.press("Enter");
+  await tree.getByRole("button", { name: "新标题" }).waitFor();
+  await tree.getByRole("button", { name: "悬赏榜" }).dblclick();
+  await group.fill("冒险委托");
+  await group.press("Enter");
+  await tree.getByText("冒险委托").waitFor();
+  await locale.selectOption("en_US");
+  await tree.getByText("Bounty board").waitFor();
+  await locale.selectOption("zh_CN");
+  await site.click();
+  await page.getByRole("button", { name: "启用悬赏榜" }).click();
+  await tree.getByText("冒险委托").waitFor();
+  const pageRow = tree.getByRole("button", { name: "layout_demo", exact: true });
+  await pageRow.dragTo(tree.getByRole("button", { name: "expedition", exact: true }));
+  assert.equal(await tree.locator(".tree-group-block").getByText("layout_demo").count(), 0);
+  await pageRow.waitFor();
+  await tree.getByRole("button", { name: "穿过传送门", exact: true }).click();
+  await tree.getByText("+ 新分组").click();
+  await group.fill("第二组");
+  await group.press("Enter");
+  await tree.getByRole("button", { name: "第二组" }).dragTo(tree.getByRole("button", { name: "新标题" }),
+    { targetPosition: { x: 12, y: 3 } });
+  assert.deepEqual(await tree.locator(".tree-group").evaluateAll(nodes => nodes.map(node => node.ariaLabel)), ["第二组", "新标题"]);
+  await tree.getByRole("button", { name: "生成整行" }).click();
+  await page.getByRole("dialog", { name: "生成整行" }).waitFor();
 } finally {
   await browser.close();
   await new Promise(resolve => server.httpServer.close(resolve));
