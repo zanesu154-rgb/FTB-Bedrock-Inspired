@@ -1,3 +1,4 @@
+import { spawnEggTextures } from "../schema/conditionArt";
 import type { SkinId } from "./frames";
 import { ACTIVE } from "../export/contract";
 import { GENERATED_VANILLA_ICONS } from "./vanilla-icons.generated";
@@ -30,6 +31,8 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:iron_sword": "textures/items/iron_sword",
   "minecraft:torch": "textures/items/torch_on",
   "minecraft:coal": "textures/items/coal",
+  "minecraft:end_stone": "textures/blocks/end_stone",
+  "minecraft:snow": "textures/blocks/snow",
   "minecraft:netherrack": "textures/blocks/netherrack",
   "minecraft:compass": "textures/items/compass_item",
   "minecraft:apple": "textures/items/apple",
@@ -89,7 +92,7 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:grass_block": "textures/blocks/grass_side_carried",
 };
 
-export const VANILLA_ICONS: Record<string, string> = { ...COMMON_VANILLA_ICONS, ...GENERATED_VANILLA_ICONS };
+export const VANILLA_ICONS: Record<string, string> = { ...spawnEggTextures, ...COMMON_VANILLA_ICONS, ...GENERATED_VANILLA_ICONS };
 
 export function foregroundTexture(icon: string): string {
   if (icon.includes(":")) return VANILLA_ICONS[icon] ?? `textures/items/${icon.slice(icon.indexOf(":") + 1)}`;

@@ -89,3 +89,24 @@ it("bounds automatic IDs from creation through title changes in a long team camp
   expect(renamed.id).not.toBe(selection.id);
   expect(renamed.id.length).toBeLessThanOrEqual(questIdLimit(campaign));
 });
+
+it("uses the first condition's artwork for a new task until its icon is manually set", async () => {
+  const config = loadSampleConfig();
+  useEditor.setState({ config, lang: context().lang, campaignId: "trail", chapterId: "start", pageId: "route",
+    projectId: null, automaticQuestIds: [], frozenQuestIds: [] });
+  useEditor.getState().addQuest(36, 111);
+  const selection = useEditor.getState().selection;
+  if (selection?.kind !== "quest") throw Error("New quest expected");
+  const id = selection.id;
+  const icon = () => useEditor.getState().config.campaigns[0].quests.find(quest => quest.id === id)?.icon;
+  const check = { id: "confirm", type: "checkmark" } as const;
+  const height = { id: "height", type: "reach_height", y: 100, direction: "above" } as const;
+  expect(icon()).toBe("book");
+  await useEditor.getState().updateQuest(id, { conditions: [height, check] });
+  expect(icon()).toBe("minecraft:elytra");
+  await useEditor.getState().updateQuest(id, { conditions: [check, height] });
+  expect(icon()).toBe("book");
+  await useEditor.getState().updateQuest(id, { icon: "minecraft:diamond" });
+  await useEditor.getState().updateQuest(id, { conditions: [height] });
+  expect(icon()).toBe("minecraft:diamond");
+});

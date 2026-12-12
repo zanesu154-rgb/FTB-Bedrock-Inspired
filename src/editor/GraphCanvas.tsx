@@ -323,7 +323,7 @@ export function GraphCanvas() {
           } },
           { label: uiText("添加后继"), run: () => chain(id, "x") },
           { label: uiText("添加分支"), run: () => chain(id, "y") },
-          { label: uiText("从这里拉依赖线"), run: () => setLinkFrom(id) },
+          { label: uiText("点击以连接任务"), run: () => setLinkFrom(id) },
         ],
         { label: uiText("复制"), run: store.copyNodes },
         { label: uiText("删除"), run: store.deleteSelection },

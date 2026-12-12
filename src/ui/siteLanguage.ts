@@ -147,7 +147,7 @@ const english: Record<string, string> = {
   "编辑菜单": "Edit menu",
   "复制 ID": "Copy ID",
   "添加分支": "Add branch",
-  "从这里拉依赖线": "Start a dependency here",
+  "点击以连接任务": "Click to connect tasks",
   "走线方式": "Connection style",
   "树状": "Tree",
   "直角": "Orthogonal",
