@@ -12,7 +12,7 @@ import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
 
-const titleKey = "tzgq.bounty.board";
+export const defaultBoardTitleKey = "tzgq.bounty.board";
 const asset = (file: string) => publicUrl(`template/Quests_RP/textures/tzgq/bounty/${file}.png`);
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 const defaultCost = (type: BountyCost["type"]): BountyCost => type === "item" ? { type, itemId: "minecraft:emerald", count: 1 } :
@@ -71,6 +71,7 @@ function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
 export function BountyEditor() {
   const state = useEditor();
   const board = state.config.bounty;
+  const titleKey = defaultBoardTitleKey;
   const [selected, select] = useState<string>();
   const set = state.setBounty;
   const update = (patch: Partial<BountyBoard>) => { if (board) set({ ...board, ...patch }); };
@@ -80,7 +81,7 @@ export function BountyEditor() {
     set({ titleKey, icon: "book", slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
       failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
       pools: [{ id: newId("pool"), weight: 1, bounties: [offer] }] },
-    { en_US: { ...text.en_US, [titleKey]: "Bounty board" }, zh_CN: { ...text.zh_CN, [titleKey]: "悬赏榜" } });
+    { en_US: { ...text.en_US, [titleKey]: state.lang.en_US[titleKey] || "Bounty board" }, zh_CN: { ...text.zh_CN, [titleKey]: state.lang.zh_CN[titleKey] || "悬赏榜" } });
   };
   if (!board) return <section className="bounty-editor"><h2>{uiText("悬赏榜")}</h2>
     <button type="button" onClick={enable}>{uiText("启用悬赏榜")}</button></section>;
@@ -156,8 +157,10 @@ export function BountyEditor() {
       </button>)}</div>
       <button disabled={count >= 64 || pool.bounties.length >= 16} onClick={() => append(pool)}>+ {uiText("悬赏")}</button>
     </details>)}
-    <button disabled={count >= 64} onClick={() => append()}>+ {uiText("悬赏池")}</button>
-    <button onClick={() => set(undefined)}>{uiText("停用悬赏榜")}</button>
+    <div className="bounty-actions">
+      <button className="ghost" disabled={count >= 64} onClick={() => append()}>+ {uiText("悬赏池")}</button>
+      <button className="danger" onClick={() => set(undefined)}>{uiText("停用悬赏榜")}</button>
+    </div>
     {selection && <OfferEditor offer={selection.offer} onClose={() => select(undefined)}
       onChange={patch => updateOffer(selection.pool, selection.offer.id, patch)}
       onDelete={selection.pool.bounties.length > 1 ? () => {
