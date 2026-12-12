@@ -12,6 +12,8 @@ import JSZip from "jszip";
 import { expect, it } from "vitest";
 import { importedNames, readMainPack, readMainPackCatalog, readStoredResources } from "../../src/editor/mainPack";
 import { detailName } from "../../src/export/detailUi";
+import { encodePNG } from "../../src/export/png";
+import { decodeTexture } from "../../src/editor/textureAsset";
 
 it("pairs nested behavior and resource packs and resolves names without executing scripts", async () => {
   const behavior = new JSZip();
@@ -88,6 +90,48 @@ it("loads resource definitions in a folder with the same parser as ZIP archives"
     return Object.assign(file, { webkitRelativePath: "fixture/" + entry.name });
   }));
   expect(await readMainPackCatalog([], files)).toEqual(await readMainPackCatalog([await fixtureArchive()]));
+});
+
+it("renders an imported block's inventory model using its UVs and material instances", async () => {
+  const pack = new JSZip();
+  const addJson = (path: string, data: unknown) => pack.file(path, JSON.stringify(data));
+  const atlas = new Uint8Array(32 * 32 * 4);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    atlas.set(y >= 16 ? [0, 255, 0, 255] : x >= 16 ? [255, 255, 0, 255] : [255, 0, 0, 255], (y * 32 + x) * 4);
+  }
+  pack.file("RP/textures/cabinet.png", encodePNG(atlas, 32, 32));
+  pack.file("RP/textures/side.png", encodePNG(Uint8Array.of(0, 0, 255, 255), 1, 1));
+  addJson("RP/textures/terrain_texture.json", { texture_data: {
+    cabinet: { textures: "textures/cabinet" }, side: { textures: "textures/side" },
+  } });
+  addJson("RP/models/blocks/cabinet.geo.json", { "minecraft:geometry": [{
+    description: { identifier: "geometry.cabinet", texture_width: 32, texture_height: 32 },
+    bones: [{ name: "body", rotation: [0, 180, 0], cubes: [{ origin: [-8, 0, -8], size: [16, 16, 16],
+      uv: { south: { uv: [0, 0] }, west: { uv: [0, 0], material_instance: "side" },
+        up: { uv: [16, 32], uv_size: [-16, -16] } },
+    }] }, { name: "hidden", cubes: [{ origin: [-16, 0, 0], size: [32, 16, 16], uv: { north: { uv: [16, 0] } } }] }],
+  }] });
+  addJson("BP/blocks/cabinet.json", { "minecraft:block": {
+    description: { identifier: "demo:cabinet", states: { "demo:open": [false, true] } },
+    components: { "minecraft:geometry": "geometry.world_only",
+      "minecraft:item_visual": {
+        geometry: { identifier: "geometry.cabinet", bone_visibility: { hidden: "q.block_state('demo:open')" } },
+        material_instances: { "*": { texture: "cabinet" }, side: { texture: "side" } },
+      },
+    },
+  } });
+  const imported = await readMainPackCatalog([await pack.generateAsync({ type: "uint8array" })]);
+  const icon = imported["demo:cabinet"].icon!;
+  expect(icon.path).toBeUndefined();
+  const { rgba, width, height } = decodeTexture(importedIconBytes(icon.url)!);
+  expect([width, height]).toEqual([64, 64]);
+  const faces = new Set<string>();
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (!rgba[i + 3]) continue;
+    faces.add(`${!!rgba[i]}:${!!rgba[i + 1]}:${!!rgba[i + 2]}`);
+  }
+  expect(faces).toEqual(new Set(["true:false:false", "false:true:false", "false:false:true"]));
+  expect(rgba[3]).toBe(0);
 });
 
 it("references a used main pack texture, copies generated textures, and optionally declares dependencies", async () => {

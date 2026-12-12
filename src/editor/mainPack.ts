@@ -1,6 +1,7 @@
 import { isTechnicalEntity } from "./officialCatalog";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
+import { blockGeometryIcon, defaultBlockVisual, faceMaterial } from "./blockGeometry";
 import JSZip from "jszip";
 import { isResourceId } from "../schema/quest";
 import { parseLang, type LangPack } from "../schema/lang";
@@ -33,7 +34,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|entity|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -91,11 +92,20 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
         ? [version[0], version[1], version[2]] : undefined,
     };
     const clients = new Map<string, Record<string, unknown>>();
+    const models = new Map<string, Record<string, unknown>>();
     for (const path of pack.files.keys()) if (/^entity\/.+\.json$/i.test(path)) {
       const description = fields(fields((await readJson(pack, path))["minecraft:client_entity"]).description);
       if (typeof description.identifier === "string") clients.set(description.identifier, description);
     }
-    return { ...pack, reference, language, clients, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
+    for (const path of pack.files.keys()) if (/^models\/.+\.json$/i.test(path)) {
+      const geometries = (await readJson(pack, path))["minecraft:geometry"];
+      if (!Array.isArray(geometries)) continue;
+      for (const geometry of geometries.map(fields)) {
+        const id = fields(geometry.description).identifier;
+        if (typeof id === "string" && !models.has(id)) models.set(id, geometry);
+      }
+    }
+    return { ...pack, reference, language, clients, models, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
       items: await readJson(pack, "textures/item_texture.json"), terrain: await readJson(pack, "textures/terrain_texture.json"),
       blocks: await readJson(pack, "blocks.json") };
   }));
@@ -164,17 +174,33 @@ export async function readMainPackCatalog(archives: Archive[], directory: readon
       let png: Uint8Array | undefined;
       let sourcePath: string | undefined;
       if (kind === "block") {
-        const materials = components["minecraft:material_instances"];
-        const faces = blockFaces(materials ? Object.fromEntries(Object.entries(fields(materials)).map(([face, value]) =>
-          [face, fields(value).texture])) : resources.map(pack => fields(pack.blocks[id] ?? pack.blocks[short]).textures).find(Boolean));
-        const sides = await Promise.all([faces.top, faces.left, faces.right].map(face => findTexture(atlas("terrain", face))));
-        const geometry = components["minecraft:geometry"];
-        const model = typeof geometry === "string" ? geometry : fields(geometry).identifier;
-        if (!await findTexture(flatPath) && (!geometry || model === "minecraft:geometry.full_block") && !isPartialBlock(short) && sides.every(Boolean)) {
-          const [top, left, right] = sides;
-          png = cubeIcon(top!.pixels, left!.pixels, right!.pixels);
-          for (const side of sides) addPack(side!.pack);
-        } else flatPath ??= sides[1]?.path ?? sides[2]?.path ?? sides[0]?.path;
+        const visual = defaultBlockVisual(definition, components);
+        const modelId = visual.model;
+        const modelPack = typeof modelId === "string" ? resources.find(pack => pack.models.has(modelId)) : undefined;
+        const flat = await findTexture(flatPath);
+        if (typeof modelId === "string" && modelPack && !(explicitItem && flat)) {
+          const texturePacks = new Set<PackReference>();
+          png = await blockGeometryIcon(modelPack.models.get(modelId)!, visual, async name => {
+            const key = faceMaterial(visual.materials, name).texture;
+            const texture = typeof key === "string" ? await findTexture(atlas("terrain", key)) : undefined;
+            if (texture) texturePacks.add(texture.pack);
+            return texture?.pixels;
+          });
+          if (png) {
+            addPack(modelPack.reference);
+            for (const pack of texturePacks) addPack(pack);
+          }
+        }
+        if (!png && !flat) {
+          const materials = visual.materials;
+          const faces = blockFaces(Object.keys(materials).length ? Object.fromEntries(Object.keys(materials).map(face =>
+            [face, faceMaterial(materials, face).texture])) : resources.map(pack => fields(pack.blocks[id] ?? pack.blocks[short]).textures).find(Boolean));
+          const [top, left, right] = await Promise.all([faces.top, faces.left, faces.right].map(face => findTexture(atlas("terrain", face))));
+          if ((!modelId || modelId === "minecraft:geometry.full_block") && !isPartialBlock(short) && top && left && right) {
+            png = cubeIcon(top.pixels, left.pixels, right.pixels);
+            for (const side of [top, left, right]) addPack(side.pack);
+          } else flatPath = left?.path ?? right?.path ?? top?.path;
+        }
       }
       if (kind === "entity") {
         flatPath = typeof egg.texture === "string" ? atlas("items", egg.texture, Number(egg.texture_index ?? 0)) : itemPath(`${short}_spawn_egg`, `spawn_egg_${short}`);
