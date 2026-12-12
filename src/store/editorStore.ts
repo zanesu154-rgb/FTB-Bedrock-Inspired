@@ -9,7 +9,7 @@ import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { deadlockPath } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import Dexie from "dexie";
-import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readMainPackCatalog, readStoredResources, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
+import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readPackImport, readStoredCatalog, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
 import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
@@ -119,7 +119,8 @@ type EditorState = {
   backgroundUnlocked: boolean;
   itemNames: ItemNames;
   importedResources: ImportedResources;
-  importMainPack: (files: File[]) => Promise<number>;
+  packFiles: string[];
+  importMainPack: (files: File[], append?: boolean) => Promise<number>;
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
@@ -456,6 +457,7 @@ export const useEditor = create<EditorState>((set, get) => {
     backgroundUnlocked: false,
     itemNames: {},
     importedResources: {},
+    packFiles: [],
     async boot() {
       if (booting) return booting;
       booting = bootOnce();
@@ -478,7 +480,7 @@ export const useEditor = create<EditorState>((set, get) => {
         row.skinId = "adrift";
       }
       const session = await db.sessions.get(id);
-      const importedResources = await readStoredResources((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      const { resources: importedResources, packFiles } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
       const backgrounds = await readBackgroundState(id);
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
@@ -538,7 +540,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...replaceBackgrounds(get().backgroundUrls, backgrounds),
         uploadedIconIds,
         itemNames,
-        importedResources,
+        importedResources, packFiles,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -1289,19 +1291,27 @@ export const useEditor = create<EditorState>((set, get) => {
         automaticQuestIds: state.automaticQuestIds.filter(key => !frozen.has(key)) });
       scheduleProject();
     },
-    async importMainPack(files) {
+    async importMainPack(files, append = false) {
       const projectId = get().projectId;
       if (!projectId) throw new Error("没有打开的项目");
+      const folder = files[0]?.webkitRelativePath?.split("/")[0];
+      const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
+      if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error("只能选择一个主包");
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const imported = await readMainPackCatalog(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
+      const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
       const count = Object.keys(imported).length;
-      if (!count) throw new Error("没有找到物品、方块或实体定义，请导入带有行为包的主包。");
+      if (!count || !names.length) throw new Error("没有找到物品、方块或实体定义，请导入带有行为包的主包。");
+      let packFiles: string[] = [];
       let merged: ImportedResources = {};
       await db.transaction("rw", db.blobs, async () => {
         const id = `${projectId}:${MAIN_PACK_CATALOG}`;
         const existing = await db.blobs.get(id);
-        const previous = await Dexie.waitFor(readStoredResources(existing?.blob));
+        const current = await Dexie.waitFor(readStoredCatalog(existing?.blob));
+        if (append && !current.packFiles.length) throw new Error("请先导入主包");
+        packFiles = append ? [...new Set([...current.packFiles, ...names])] : names;
+        const previous = append ? current.resources : {};
         merged = { ...previous };
         for (const [key, resource] of Object.entries(imported)) {
           const old = previous[key];
@@ -1309,12 +1319,13 @@ export const useEditor = create<EditorState>((set, get) => {
           merged[key] = { ...resource, names: { ...old?.names, ...resource.names } };
         }
         await db.blobs.put({ id, projectId, logicalId: MAIN_PACK_CATALOG,
-          blob: new Blob([JSON.stringify(merged)], { type: "application/json" }) });
+          blob: new Blob([JSON.stringify({ ...merged, packFiles })], { type: "application/json" }) });
       });
       if (projectId === get().projectId) {
+        const legacyNames = await readStoredItemNames((await db.blobs.get(`${projectId}:${ITEM_CATALOG}`))?.blob);
         const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides, merged);
         if (projectId !== get().projectId) replaceIconUrls(iconUrls, {});
-        else set({ importedResources: merged, itemNames: { ...get().itemNames, ...importedNames(merged) },
+        else set({ importedResources: merged, packFiles, itemNames: { ...legacyNames, ...importedNames(merged) },
           iconUrls: replaceIconUrls(get().iconUrls, iconUrls), uploadedIconIds });
       }
       return count;

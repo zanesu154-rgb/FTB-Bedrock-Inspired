@@ -59,7 +59,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
       row.push(entry);
       groups.set(group, row);
     }
-    return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, locale)).flatMap(([group, rows]) =>
+    return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, locale.replace("_", "-"))).flatMap(([group, rows]) =>
       rows.map((entry, index) => ({ ...entry, heading: index === 0 ? group || (groups.size > 1 ? uiText("原版和编辑器资源") : "") : "" })));
   }
   const results = groupEntries(matches.filter(entry => !isTechnical(entry.id) || kind === "item" && technicalItems));
