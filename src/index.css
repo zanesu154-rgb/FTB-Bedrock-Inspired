@@ -1978,7 +1978,7 @@ dialog.modal-root[open] {
 .exported-page-layer .json-ui-scene { pointer-events: none; }
 .package-shell:has([data-ui-control="body"]) .canvas-status-bar { visibility: hidden; }
 .properties-mode { display: grid; gap: 4px; }
-.properties-drawer-handle, .drawer-tools { display: none; }
+.properties-drawer-handle { display: none; }
 @media (min-width: 901px) {
   .workspace[data-properties="drawer"] { position: relative; grid-template-columns: 280px minmax(0, 1fr); }
   .workspace[data-properties="drawer"] > #details-panel {
@@ -1989,8 +1989,6 @@ dialog.modal-root[open] {
   }
   .workspace[data-drawer-open="true"] > #details-panel { transform: none; visibility: visible; }
   .workspace[data-properties="drawer"] > #details-panel > .prop-col { flex: 1; min-height: 0; }
-  .workspace[data-properties="drawer"] .drawer-tools { display: flex; justify-content: flex-end; gap: 4px; padding: 4px 8px 0; }
-  .drawer-tools button[aria-pressed="true"] { color: #f0b93a; }
   .workspace[data-properties="drawer"] > .properties-drawer-handle {
     display: grid; place-items: center; position: absolute; z-index: 31; right: 0; top: 50%; width: 18px; height: 64px; padding: 0;
     transform: translateY(-50%); border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; background: var(--panel); color: var(--text);
@@ -2145,5 +2143,8 @@ dialog.modal-root[open] {
 .bounty-sign > * { position: absolute; }
 .bounty-backing { width: 80px; height: 80px; top: 0; left: 0; }
 .bounty-wood { width: 70px; height: 50px; top: 30px; left: 5px; }
+.bounty-icon-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.bounty-icon-field > button { display: grid; place-items: center; padding: 4px; }
+.bounty-icon-field > button img { object-fit: contain; image-rendering: pixelated; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }

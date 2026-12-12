@@ -1,7 +1,7 @@
 import { conditionPlaceholder } from "../../src/editor/editLanguage";
 import { expect, it } from "vitest";
 import { conditionSummary, listSummary, rewardSummary } from "../../src/editor/forms/summaries";
-import type { Condition, Reward } from "../../src/schema/quest";
+import type { Condition, EventWhen, Reward } from "../../src/schema/quest";
 
 const conditions: [Condition, string, string][] = [
   [{ id: "c", type: "collect", itemId: "demo:torch", count: 3 }, "收集 3 x 火把", "Collect 3 × Torch"],
@@ -43,5 +43,18 @@ it("uses plain export text for default condition placeholders", () => {
   expect(conditionPlaceholder(collect, { locale: "en_US" })).toBe("Collect 4 × Netherrack");
   expect(conditionPlaceholder(conditions[2][0], { locale: "zh_CN", itemNames: {
     "entity:demo:zombie": { zh_CN: "僵尸" },
-  } })).toBe("击败 5 x 僵尸");
+  } })).toBe("击杀 5 x 僵尸");
+});
+
+it.each([
+  [{ time: "day", dimension: "minecraft:nether" }, "白天在下界"],
+  [{ time: "day" }, "在白天"],
+  [{ dimension: "minecraft:nether" }, "在下界"],
+  [{ biome: ["minecraft:ocean"] }, "在海洋"],
+  [{}, ""],
+] satisfies [EventWhen, string][])("places Chinese event restrictions before the action %j", (when, prefix) => {
+  const entry: Condition = { id: "c", type: "kill", entityId: "minecraft:wither_skeleton", count: 4, when };
+  const expected = prefix + "击杀 4 x 凋零骷髅";
+  expect(conditionSummary(entry, { locale: "zh_CN" })).toBe(expected);
+  expect(conditionPlaceholder(entry, { locale: "zh_CN" })).toBe(expected);
 });

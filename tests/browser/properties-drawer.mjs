@@ -11,6 +11,7 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ viewport: { width: 1500, height: 980 } });
     page.setDefaultTimeout(10000);
+    await page.addInitScript(() => localStorage.setItem("tzgq.propertiesDrawerPinned", "true"));
     await page.goto(`http://127.0.0.1:${port}${base}`);
     const node = page.locator('[data-quest="ready"] svg').first();
     await node.waitFor();
@@ -27,6 +28,12 @@ try {
     await handle.click();
     await panel.locator(".prop-col").waitFor();
     assert.equal(await workspace.getAttribute("data-drawer-open"), "true");
+    assert.equal(await panel.locator(".drawer-tools").count(), 0);
+    const tabs = await panel.locator(".prop-tabs").boundingBox();
+    assert.ok(Math.abs(tabs.y - (await panel.boundingBox()).y) < 3);
+    await handle.click();
+    assert.equal(await workspace.getAttribute("data-drawer-open"), "false");
+    await handle.click();
     await page.keyboard.press("Escape");
     assert.equal(await workspace.getAttribute("data-drawer-open"), "false");
 
@@ -37,11 +44,6 @@ try {
     await page.locator(".detail-editor").waitFor({ state: "hidden" });
     assert.equal(await workspace.getAttribute("data-drawer-open"), "true");
 
-    // A pinned drawer stays open on canvas clicks; an unpinned one folds away.
-    await panel.getByRole("button", { name: "固定面板" }).click();
-    await page.mouse.click(700, 500);
-    assert.equal(await workspace.getAttribute("data-drawer-open"), "true");
-    await panel.getByRole("button", { name: "取消固定" }).click();
     await page.mouse.click(700, 500);
     assert.equal(await workspace.getAttribute("data-drawer-open"), "false");
 

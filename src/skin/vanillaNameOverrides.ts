@@ -62,6 +62,7 @@ export const vanillaChineseOverrides: Readonly<Record<string, string>> = {
 
 /** Official Bedrock zh_CN mistranslations overridden across picker, summaries, and in-game details. */
 export const ENTITY_NAME_OVERRIDES: Readonly<Record<string, { en_US: string; zh_CN: string }>> = {
+  "minecraft:wither_skeleton": { en_US: "Wither Skeleton", zh_CN: "凋零骷髅" },
   "minecraft:zombie_villager_v2": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
   "minecraft:zombie_villager": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
 };

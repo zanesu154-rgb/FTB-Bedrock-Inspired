@@ -581,8 +581,6 @@ const english: Record<string, string> = {
   "确定": "OK",
   "增删成员会改为自定义备选。": "Adding or removing members turns this into custom alternatives.",
   "任务面板": "Quest panel",
-  "取消固定": "Unpin",
-  "固定面板": "Pin panel",
   "关闭": "Close",
   "编辑说明": "Edit description",
   "（无说明）": "(No description)",

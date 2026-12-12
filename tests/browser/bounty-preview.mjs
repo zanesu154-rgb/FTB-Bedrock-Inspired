@@ -32,6 +32,13 @@ try {
     await page.getByRole("spinbutton", { name: "刷新悬赏折扣 (%)", exact: true }).fill("33");
     await page.getByRole("button", { name: "新悬赏", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "悬赏详情" });
+    assert.equal(await edit.locator('option[value="cherry"]').first().textContent(), "樱花木");
+    assert.equal(await edit.locator('option[value="common"]').first().textContent(), "普通");
+    await edit.getByRole("button", { name: "选择图标", exact: true }).click();
+    const icons = page.getByRole("dialog", { name: "选择图标" });
+    await icons.getByLabel("搜索图标").fill("minecraft:diamond");
+    await icons.locator('button[title="minecraft:diamond"]').click();
+    assert.equal(await edit.locator(".bounty-icon-field input").inputValue(), "minecraft:diamond");
     await edit.locator("label").filter({ hasText: "说明" }).locator("textarea").fill("第一段悬赏描述\n第二段悬赏描述");
     await edit.locator("label").filter({ hasText: "告示牌材质" }).locator("select").selectOption("cherry");
     await edit.locator("label").filter({ hasText: "限时（游戏分钟）" }).locator("input").fill("0.1");
@@ -82,7 +89,7 @@ try {
     assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), "0.55");
     if (!mobile) {
       await refresh.hover();
-      await refresh.getByText("你需要7个绿宝石").waitFor();
+      await refresh.getByText("你需要 7 x 绿宝石").waitFor();
     }
     await proof.locator("summary").click();
     await balance.fill("5");
@@ -95,7 +102,7 @@ try {
     await proof.locator("summary").click();
     if (!mobile) {
       await refresh.hover();
-      await refresh.getByText("消耗7个绿宝石").waitFor();
+      await refresh.getByText("消耗 7 x 绿宝石").waitFor();
     }
     await refresh.click();
     await offer.waitFor();
@@ -155,7 +162,7 @@ try {
     assert.equal(await refresh.isEnabled(), true);
     if (!mobile) {
       await refresh.hover();
-      await refresh.getByText("消耗5个绿宝石").waitFor();
+      await refresh.getByText("消耗 5 x 绿宝石").waitFor();
     }
     await board.getByRole("button", { name: "切换系列", exact: true }).click();
     const dialog = page.locator('[data-ui-control^="tzgq_modal_"]').filter({hasText: "悬赏榜"});

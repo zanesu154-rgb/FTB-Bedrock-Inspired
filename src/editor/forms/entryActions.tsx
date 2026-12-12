@@ -1,6 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { whenClause, whenIsActive } from "../../export/whenText";
 import { anyOfKind, conditionTargets } from "../../schema/anyOf";
 import { parseItemRewardCount, type Condition, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -15,7 +14,7 @@ import { EntryTypeIcon } from "./EntryTypeIcon";
 import { FamilyDialog } from "./FamilyDialog";
 import { FieldIssues } from "./FieldIssues";
 import { Caption } from "./Field";
-import { conditionSummary, resourceName, rewardSummary } from "./summaries";
+import { conditionSummary, rewardSummary } from "./summaries";
 
 export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
@@ -118,14 +117,13 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     ]); };
     const firstError = issues.find(issue => issue.severity === "error" &&
       (issue.loc?.field === `${group}.${index}` || issue.loc?.field?.startsWith(`${group}.${index}.`)));
-    const when = condition && "when" in condition && whenIsActive(condition.when)
-      ? whenClause(condition.when, locale, (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context)) : undefined;
+
     const showTip = (element: Element) => {
       clearTimeout(tipTimer.current);
       if (quiet) return;
       tipTimer.current = setTimeout(() => {
         const rect = element.getBoundingClientRect();
-        setTip({ x: rect.left, y: rect.bottom + 4, lines: [summary, ...(when ? [when] : [])], error: firstError?.message });
+        setTip({ x: rect.left, y: rect.bottom + 4, lines: [summary], error: firstError?.message });
       }, 300);
     };
     return {
