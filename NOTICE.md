@@ -47,7 +47,7 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 
 ### Additional Attribution & Reference Notes
 
-3. **Adrift Textures and Default Skin Assets**
+3. **Default Textures and Default Skin Assets**
    - Scope: `public/skin/quests/` and default skin assets.
    - License: Included under this project's [MIT License](LICENSE).
 
