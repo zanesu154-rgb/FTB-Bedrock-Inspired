@@ -78,6 +78,12 @@ try {
     await detail.getByRole("button", { name: "添加奖励" }).click();
     await page.getByRole("menuitem", { name: /物品/ }).click();
     const rewardResource = resource.getByRole("textbox", { name: "搜索中文名、英文名或 ID" });
+    const countField = resource.locator(".resource-selected input");
+    assert.match(await countField.getAttribute("title"), /2-6/);
+    const switches = resource.locator(".picker-switches");
+    const before = await switches.boundingBox();
+    await countField.clear();
+    assert.equal((await switches.boundingBox()).y, before.y);
     await resource.getByRole("textbox", { name: "数量", exact: true }).fill("1-4");
     await rewardResource.fill("minecraft:diamond");
     await rewardResource.press("Enter");

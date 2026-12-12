@@ -46,7 +46,21 @@ try {
   assert.doesNotMatch(await page.locator(".prop").innerText(), /\p{Script=Han}/u);
   await site.click();
   await locale.selectOption("en_US");
-  assert.match(await font("body"), /^Unifont/);
+  assert.match(await font("body"), /^Mojangles, Unifont/);
+  await page.evaluate(async () => {
+    const sample = document.createElement("span");
+    sample.id = "mixed-font";
+    sample.textContent = "收集BTB42";
+    document.body.append(sample);
+    await document.fonts.ready;
+  });
+  const session = await page.context().newCDPSession(page);
+  await session.send("DOM.enable");
+  await session.send("CSS.enable");
+  const { root } = await session.send("DOM.getDocument");
+  const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#mixed-font" });
+  const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+  assert.deepEqual(Object.fromEntries(fonts.map(f => [f.familyName, f.glyphCount])), { Unifont: 2, Mojangles: 5 });
   assert.match(await font(".package-shell"), /^Mojangles/);
 } finally {
   await browser.close();

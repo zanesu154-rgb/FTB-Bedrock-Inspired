@@ -56,12 +56,8 @@
   --text: var(--custom-text, var(--default-text));
   --accent: var(--custom-accent, var(--default-accent));
   --fallback-font: "Unifont", "Noto Sans SC", sans-serif;
-  --editor-font: var(--fallback-font);
-  font-family: var(--editor-font);
-}
-
-:root[lang="en"], .json-ui-scene[lang="en_US"] {
   --editor-font: "Mojangles", var(--fallback-font);
+  font-family: var(--editor-font);
 }
 
 .json-ui-scene[lang="zh_CN"] {
