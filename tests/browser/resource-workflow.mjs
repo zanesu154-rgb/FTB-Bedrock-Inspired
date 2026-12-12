@@ -38,9 +38,9 @@ try {
     await picker.getByRole("textbox").fill("");
     await page.screenshot({ path: join(output, "resource-picker.png"), animations: "disabled" });
     await picker.getByRole("button", { name: "确认" }).click();
-    await rows.first().getByRole("button", { name: /3 个 橡木原木/ }).waitFor();
+    await rows.first().getByRole("button", { name: /3 x 橡木原木/ }).waitFor();
     await page.screenshot({ path: join(output, "entry-toolbar.png"), animations: "disabled" });
-    await rows.first().getByRole("button", { name: /3 个 橡木原木/ }).click({ button: "right" });
+    await rows.first().getByRole("button", { name: /3 x 橡木原木/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "用作任务图标" }).waitFor();
     await page.keyboard.press("Escape");
 

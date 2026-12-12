@@ -1,17 +1,18 @@
+import { conditionPlaceholder } from "../../src/editor/editLanguage";
 import { expect, it } from "vitest";
 import { conditionSummary, listSummary, rewardSummary } from "../../src/editor/forms/summaries";
 import type { Condition, Reward } from "../../src/schema/quest";
 
 const conditions: [Condition, string, string][] = [
-  [{ id: "c", type: "collect", itemId: "demo:torch", count: 3 }, "收集 3 个 火把", "Collect 3 × Torch"],
-  [{ id: "c", type: "collect", itemId: "demo:torch", count: 3, consume: true }, "提交 3 个 火把（会被消耗）", "Submit 3 × Torch (consumed)"],
-  [{ id: "c", type: "kill", entityId: "demo:zombie", count: 5 }, "击杀 5 只 僵尸", "Defeat 5 × Zombie"],
+  [{ id: "c", type: "collect", itemId: "demo:torch", count: 3 }, "收集 3 x 火把", "Collect 3 × Torch"],
+  [{ id: "c", type: "collect", itemId: "demo:torch", count: 3, consume: true }, "提交 3 x 火把（会被消耗）", "Submit 3 × Torch (consumed)"],
+  [{ id: "c", type: "kill", entityId: "demo:zombie", count: 5 }, "击杀 5 x 僵尸", "Defeat 5 × Zombie"],
   [{ id: "c", type: "reach_dimension", dimensionId: "demo:nether" }, "到达 demo:nether", "Reach demo:nether"],
   [{ id: "c", type: "reach_biome", biomeId: "demo:plains" }, "到达 demo:plains 群系", "Reach the demo:plains biome"],
   [{ id: "c", type: "checkmark" }, "手动勾选完成", "Check off manually"],
 ];
 const rewards: [Reward, string, string][] = [
-  [{ id: "r", type: "item", itemId: "demo:torch", count: 3 }, "3 个 火把", "3 × Torch"],
+  [{ id: "r", type: "item", itemId: "demo:torch", count: 3 }, "3 x 火把", "3 × Torch"],
   [{ id: "r", type: "xp", amount: 50, unit: "points" }, "50 点经验", "50 XP points"],
   [{ id: "r", type: "xp", amount: 5, unit: "levels" }, "5 级经验", "5 XP levels"],
 ];
@@ -31,7 +32,16 @@ it("summarizes empty, single and multiple entries under collapsed headings", () 
   const describe = (entry: string) => entry;
   expect(listSummary([], describe, "zh_CN")).toBe("无");
   expect(listSummary([], describe, "en_US")).toBe("None");
-  expect(listSummary(["收集 3 个 火把"], describe, "zh_CN")).toBe("收集 3 个 火把");
+  expect(listSummary(["收集 3 x 火把"], describe, "zh_CN")).toBe("收集 3 x 火把");
   expect(listSummary(["火把", "钻石"], describe, "zh_CN")).toBe("火把 等 2 项");
   expect(listSummary(["Torch", "Diamond"], describe, "en_US")).toBe("Torch (2 total)");
+});
+
+it("uses plain export text for default condition placeholders", () => {
+  const collect = { id: "c", type: "collect", itemId: "minecraft:netherrack", count: 4 } as const;
+  expect(conditionPlaceholder(collect, { locale: "zh_CN" })).toBe("收集 4 x 地狱岩");
+  expect(conditionPlaceholder(collect, { locale: "en_US" })).toBe("Collect 4 × Netherrack");
+  expect(conditionPlaceholder(conditions[2][0], { locale: "zh_CN", itemNames: {
+    "entity:demo:zombie": { zh_CN: "僵尸" },
+  } })).toBe("击败 5 x 僵尸");
 });

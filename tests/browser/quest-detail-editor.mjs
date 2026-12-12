@@ -72,7 +72,7 @@ try {
     const quantity = card.getByRole("textbox", { name: "数量", exact: true });
     await quantity.fill("4");
     await quantity.press("Tab");
-    const condition = detail.getByRole("button", { name: /4 个 橡木原木/ });
+    const condition = detail.getByRole("button", { name: /4 x 橡木原木/ });
     await condition.waitFor();
 
     await detail.getByRole("button", { name: "添加奖励" }).click();
@@ -89,12 +89,12 @@ try {
     assert.equal(await rewardCount.inputValue(), "2-6");
     await page.keyboard.press("Escape");
     await rewardCard.waitFor({ state: "hidden" });
-    await detail.getByRole("button", { name: /2-6 个 钻石/ }).click({ button: "right" });
+    await detail.getByRole("button", { name: /2-6 x 钻石/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "数量…" }).click();
     const quickQuantity = page.getByRole("dialog", { name: "数量", exact: true });
     await quickQuantity.getByRole("textbox", { name: "数量" }).fill("3-7");
     await quickQuantity.getByRole("button", { name: "确认" }).click();
-    await detail.getByRole("button", { name: /3-7 个 钻石/ }).waitFor();
+    await detail.getByRole("button", { name: /3-7 x 钻石/ }).waitFor();
     await condition.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除", exact: true }).click();
     await condition.waitFor({ state: "hidden" });

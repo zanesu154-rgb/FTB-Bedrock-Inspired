@@ -40,27 +40,27 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   let count = 0;
   switch (condition.type) {
     case "collect":
-      label = condition.consume ? "提交 {count} 个 {name}（会被消耗）" : "收集 {count} 个 {name}";
+      label = condition.consume ? "提交 {count} x {name}（会被消耗）" : "收集 {count} x {name}";
       target = name(condition.itemId);
       count = condition.count;
       break;
     case "kill":
       if (condition.family) {
-        label = "击杀 {count} 只 {name} 家族实体";
+        label = "击杀 {count} x {name} 家族实体";
         target = groupName(condition)?.[context.locale] ?? condition.family;
       } else {
-        label = "击杀 {count} 只 {name}";
+        label = "击杀 {count} x {name}";
         target = name(condition.entityId ?? "");
       }
       count = condition.count;
       break;
     case "break_block":
-      label = "破坏 {count} 个 {name}";
+      label = "破坏 {count} x {name}";
       target = name(condition.blockId);
       count = condition.count;
       break;
     case "place_block":
-      label = "放置 {count} 个 {name}";
+      label = "放置 {count} x {name}";
       target = name(condition.blockId);
       count = condition.count;
       break;
@@ -118,7 +118,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {
   if (reward.type === "item") {
-    return uiText("{count} 个 {name}", context.locale).replace("{count}", String(reward.count))
+    return uiText("{count} x {name}", context.locale).replace("{count}", String(reward.count))
       .replace("{name}", () => resourceName(reward.itemId, "item", context));
   }
   if (reward.type === "xp") {

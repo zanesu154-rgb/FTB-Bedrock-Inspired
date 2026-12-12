@@ -13,6 +13,7 @@ import { AnyOfFields } from "./AnyOfFields";
 import { supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
+import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
 import { ENTITY_FAMILY_ART } from "../../skin/itemFamilies";
 import { LOTTERY_RARITIES, type Rarity } from "../../export/lottery";
@@ -214,7 +215,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       const targetChanged = initialTargets.current.get(trackKey) !== currentTarget;
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
-      const placeholder = conditionSummary(entry, { ...context, locale: editLocale });
+      const placeholder = conditionPlaceholder(entry, { ...context, locale: editLocale });
       const entityId = entry.type === "kill" ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
       const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
       const target = entryTarget(entry);
