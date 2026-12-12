@@ -27,14 +27,14 @@ export function PrerequisiteOptions({ quests, title, icon, location, onSelect }:
 }
 
 export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { config, campaignId, iconUrls, uploadedIconIds, editLocale, lang, addDep, removeDep } = useEditor();
+  const { config, campaignId, iconUrls, uploadedIconIds, locale, lang, addDep, removeDep } = useEditor();
   const release = useReleaseArt();
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   const all = campaign?.quests ?? [];
   const [query, setQuery] = useState("");
   const [show, setShow] = useState(false);
   const { attributes, feedback } = useFieldIssues("deps");
-  const title = (entry: Quest) => localized(lang, editLocale, entry.titleKey) || entry.id;
+  const title = (entry: Quest) => localized(lang, locale, entry.titleKey) || entry.id;
   const icon = (entry: Quest) => editorArtwork(entry.icon, iconUrls, release, uploadedIconIds);
   const highlight = (id: string | null) => useDependencyHighlight.setState({ id });
   useEffect(() => () => useDependencyHighlight.setState({ id: null }), []);
@@ -59,7 +59,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         {source && <img src={source} alt="" />}
         <span>{label}</span>
         {entry && !local && <button type="button" className="dependency-location"
-          title={`${localized(lang, editLocale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}
+          title={`${localized(lang, locale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}
           onClick={() => jumpToQuest(campaignId, entry)}>{uiText(entry.chapterId === quest.chapterId ? "其他页" : "其他章")}</button>}
         <button type="button" aria-label={uiText("移除依赖 {name}").replace("{name}", () => label)} onClick={() => {
           highlight(null);
@@ -94,7 +94,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
       const otherChapter = entry.chapterId !== quest.chapterId;
       const chapter = campaign?.chapters.find(value => value.id === entry.chapterId);
       return (otherChapter || entry.pageId !== quest.pageId) && <small className="dependency-location">
-        {uiText(otherChapter ? "其他章" : "其他页")} · {chapter ? localized(lang, editLocale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
+        {uiText(otherChapter ? "其他章" : "其他页")} · {chapter ? localized(lang, locale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
       </small>;
     }} />}
   </div>;

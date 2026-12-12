@@ -392,7 +392,9 @@ try {
     await desktop.getByText("没有问题。").waitFor();
 
     await desktop.getByRole("button", { name: "语言", exact: true }).click();
-    await desktop.getByLabel("编辑语言").selectOption("en_US");
+    await desktop.getByLabel("预览语言").selectOption("en_US");
+    await desktop.locator(".prop").getByText("预览语言 · English").waitFor();
+    await desktop.getByLabel("预览语言").selectOption("zh_CN");
     assert.equal(await desktop.getByLabel("预览语言").inputValue(), "zh_CN");
     await desktop.getByRole("button", { name: "简易", exact: true }).click();
     await desktop.reload();

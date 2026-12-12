@@ -10,7 +10,7 @@ it("edits only the current language, exports a default for an unset locale, and 
   const config = loadSampleConfig();
   const ctx = context();
   const quest = config.campaigns[0].quests[0];
-  useEditor.setState({ config, lang: ctx.lang, campaignId: "trail", projectId: null, editLocale: "zh_CN" });
+  useEditor.setState({ config, lang: ctx.lang, campaignId: "trail", projectId: null, locale: "zh_CN" });
   const state = useEditor.getState();
   const read = () => useEditor.getState().config.campaigns[0].quests[0];
   const condition = quest.conditions[0].id;
@@ -30,11 +30,11 @@ it("edits only the current language, exports a default for an unset locale, and 
   expect(generated.en_US["tzgq.detail.sample.condition.0"]).toBe("Default English");
   expect(generated.zh_CN["tzgq.detail.sample.condition.0"]).toBe("自定义目标");
 
-  useEditor.setState({ editLocale: "en_US" });
+  useEditor.setState({ locale: "en_US" });
   state.setConditionText(quest.id, condition, "Custom goal");
   state.setConditionText(quest.id, condition, "");
   expect(read().conditions[0].textKey).toBe(key);
-  useEditor.setState({ editLocale: "zh_CN" });
+  useEditor.setState({ locale: "zh_CN" });
   state.setConditionText(quest.id, condition, " ");
   expect(read().conditions[0]).not.toHaveProperty("textKey");
   expect(useEditor.getState().lang.zh_CN).not.toHaveProperty([key]);
@@ -44,10 +44,10 @@ it("moves both localized values when either the condition or quest ID changes", 
   const config = loadSampleConfig();
   const quest = config.campaigns[0].quests[0];
   const id = quest.conditions[0].id;
-  useEditor.setState({ config, lang: context().lang, campaignId: "trail", projectId: null, editLocale: "zh_CN" });
+  useEditor.setState({ config, lang: context().lang, campaignId: "trail", projectId: null, locale: "zh_CN" });
   const state = useEditor.getState();
   state.setConditionText(quest.id, id, "目标");
-  useEditor.setState({ editLocale: "en_US" });
+  useEditor.setState({ locale: "en_US" });
   state.setConditionText(quest.id, id, "Goal");
   state.rename("condition", id, "objective", quest.id);
   state.rename("quest", quest.id, "departure");

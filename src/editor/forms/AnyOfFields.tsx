@@ -17,7 +17,7 @@ function primaryOf(entry: AnyOfCondition): string {
 export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition; field: string; onChange: (entry: AnyOfCondition) => void }) {
   const [adding, setAdding] = useState(false);
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, editLocale: locale } = useEditor();
+  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, locale } = useEditor();
   const { feedback } = useFieldIssues(field);
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";

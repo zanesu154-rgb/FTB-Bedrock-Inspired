@@ -73,7 +73,6 @@ type EditorState = {
   notifyPlacement: () => void;
   notifyTooWide: (width: number) => void;
   locale: keyof LangPack;
-  editLocale: keyof LangPack;
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
@@ -91,7 +90,6 @@ type EditorState = {
   setAnimateIconSequences: (value: boolean) => void;
   questNaming: Record<string, QuestNaming>;
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string, automatic?: boolean) => Promise<void>;
-  setEditLocale: (locale: keyof LangPack) => void;
   saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
   siteLocale: keyof LangPack;
@@ -285,11 +283,6 @@ export const useEditor = create<EditorState>((set, get) => {
     notifyTooWide(width) { set({ placementMessage: `超出目标设备的可见宽度（${width} GUI 单位），节点已退回原处。` }); },
     locale: "zh_CN",
     saveStates: {},
-    editLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.editLocale") === "en_US" ? "en_US" : "zh_CN",
-    setEditLocale(locale) {
-      set({ editLocale: locale });
-      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.editLocale", locale);
-    },
     siteLocale: typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale") === "en_US" ? "en_US" : "zh_CN",
     setSiteLocale(locale) {
       set({ siteLocale: locale });
@@ -536,7 +529,7 @@ export const useEditor = create<EditorState>((set, get) => {
         pan: { x: session?.panX ?? 0, y: session?.panY ?? 0 },
         preview: (session?.preview as PreviewMode) || "derived",
         display: session?.display ?? "graph",
-        locale: session?.locale ?? get().siteLocale,
+        locale: session?.locale ?? get().locale,
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
         history: history?.length ? history : [{ config, lang }],
         historyIndex: session?.history?.length ? session.historyIndex : 0,
@@ -1025,7 +1018,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setConditionText(questId, conditionId, input) {
       const state = get();
-      const { campaignId, editLocale } = state;
+      const { campaignId, locale } = state;
       const quest = currentQuests(state.config, campaignId).find(quest => quest.id === questId);
       const condition = quest?.conditions.find(entry => entry.id === conditionId);
       if (!condition) return;
@@ -1040,12 +1033,12 @@ export const useEditor = create<EditorState>((set, get) => {
           else delete lang[locale][key];
         }
       }
-      const other = editLocale === "en_US" ? "zh_CN" : "en_US";
+      const other = locale === "en_US" ? "zh_CN" : "en_US";
       const { textKey: _, ...entry } = condition;
       const replacement = value || lang[other][key]?.trim() ? { ...entry, textKey: key } : entry;
       const config = mapQuests(state.config, campaignId, quest => quest.id === questId
         ? { ...quest, conditions: quest.conditions.map(condition => condition.id === conditionId ? replacement : condition) } : quest);
-      state.setLang(editLocale, key, value, { config, lang });
+      state.setLang(locale, key, value, { config, lang });
     },
     setSkin(skinId) {
       set({ skinId });
@@ -1168,7 +1161,10 @@ export const useEditor = create<EditorState>((set, get) => {
         chapterGroups: [...(entry.chapterGroups ?? []), { id, titleKey }],
         chapters: entry.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, group: id } : chapter),
       }));
-      commit(config, addKeys(state.lang, titleKey, title));
+      commit(config, {
+        zh_CN: { ...state.lang.zh_CN, [titleKey]: state.locale === "zh_CN" ? title : "新分组" },
+        en_US: { ...state.lang.en_US, [titleKey]: state.locale === "en_US" ? title : "New group" },
+      });
       return id;
     },
     setChapterGroup(chapterId, group) {

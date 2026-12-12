@@ -7,12 +7,12 @@ import { localized } from "./preview";
 import { jumpToQuest, searchQuests } from "./questSearch";
 
 export function QuestSearch({ close }: { close: () => void }) {
-  const { config, campaignId, lang, editLocale, itemNames, iconUrls, uploadedIconIds } = useEditor();
+  const { config, campaignId, lang, locale, itemNames, iconUrls, uploadedIconIds } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
-  const results = campaign ? searchQuests(campaign, query, { locale: editLocale, lang, itemNames }) : [];
+  const results = campaign ? searchQuests(campaign, query, { locale, lang, itemNames }) : [];
   const choose = (index: number) => {
     const quest = results[index];
     if (quest) { close(); jumpToQuest(campaignId, quest); }
@@ -33,8 +33,8 @@ export function QuestSearch({ close }: { close: () => void }) {
       const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
       return <button key={quest.id} type="button" id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
         {icon && <img src={icon} alt="" />}
-        <span><strong>{localized(lang, editLocale, quest.titleKey) || quest.id}</strong>
-          <small>{chapter ? localized(lang, editLocale, chapter.titleKey) : quest.chapterId} / {quest.pageId}</small>
+        <span><strong>{localized(lang, locale, quest.titleKey) || quest.id}</strong>
+          <small>{chapter ? localized(lang, locale, chapter.titleKey) : quest.chapterId} / {quest.pageId}</small>
         </span><code>{quest.id}</code>
       </button>;
     })}</div>

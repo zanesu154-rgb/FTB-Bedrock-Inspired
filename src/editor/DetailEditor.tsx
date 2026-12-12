@@ -35,7 +35,7 @@ type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { 
  */
 export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest; coveredByModal: boolean; onClose: () => void }) {
   const state = useEditor();
-  const { config, lang, itemNames, skinId, iconUrls, campaignId, editLocale } = state;
+  const { config, lang, itemNames, skinId, iconUrls, campaignId, locale } = state;
   const layer = useRef<HTMLDivElement>(null);
   const scale = useRef(1);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -128,8 +128,8 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   // The editor controls are portaled above the preview and would otherwise cover its modal.
   if (coveredByModal) return null;
 
-  const title = localized(lang, editLocale, quest.titleKey);
-  const description = localized(lang, editLocale, quest.descriptionKey);
+  const title = localized(lang, locale, quest.titleKey);
+  const description = localized(lang, locale, quest.descriptionKey);
   const { headingMargin, headingWidth } = detailHeading(quest);
   const at = (x: number, y: number, width: number, height: number) => ({ left: x, top: y, width, height });
   const row = (group: Group, center: number) => {
@@ -192,7 +192,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
           onBlur={event => {
             const value = event.currentTarget.value;
             setEditing(undefined);
-            if (value !== title) void state.setQuestTitle(quest.id, editLocale, value);
+            if (value !== title) void state.setQuestTitle(quest.id, locale, value);
           }}
           onKeyDown={event => {
             if (event.key === "Enter") event.currentTarget.blur();
@@ -206,7 +206,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
           onBlur={event => {
             const value = event.currentTarget.value;
             setEditing(undefined);
-            if (value !== description) state.setLang(editLocale, quest.descriptionKey, value);
+            if (value !== description) state.setLang(locale, quest.descriptionKey, value);
           }}
           onKeyDown={event => {
             if (event.key === "Escape") { event.currentTarget.value = description; event.currentTarget.blur(); }

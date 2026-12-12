@@ -112,7 +112,7 @@ export function BountyEditor() {
     <h2>{uiText("悬赏榜")}</h2>
     <details open><summary>{uiText("榜单设置")}</summary>
       <div className="bounty-fields">
-        <Field label={uiText("名称")} value={state.lang[state.editLocale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.editLocale, board.titleKey, value)} />
+        <Field label={uiText("名称")} value={state.lang[state.locale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.locale, board.titleKey, value)} />
         <BountyIcon value={board.icon} onCommit={icon => update({ icon })} />
         <Numeric label="初始槽位" value={board.slots} min={1} max={8}
           onChange={slots => slots && update({ slots, maxActive: Math.min(slots, board.maxActive) })} />
@@ -162,7 +162,7 @@ export function BountyEditor() {
         <button disabled={board.pools.length <= 1} onClick={() => update({ pools: board.pools.filter(entry => entry !== pool) })}>{uiText("删除池")}</button>
       </div>
       <div className="bounty-cards">{pool.bounties.map(offer => <button key={offer.id} onClick={() => select(offer.id)}>
-        <Sign offer={offer} /><span>{localized(state.lang, state.editLocale, offer.titleKey)}</span>
+        <Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span>
       </button>)}</div>
       <button disabled={count >= 64 || pool.bounties.length >= 16} onClick={() => append(pool)}>+ {uiText("悬赏")}</button>
     </details>)}
@@ -198,8 +198,8 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
   const text = (id: string, value: string) => {
     const current = offer.conditions.find(condition => condition.id === id)!;
     const key = current.textKey ?? `tzgq.bounty.${offer.id}.condition.${id}`;
-    state.setLang(state.editLocale, key, value.trim() ? value : undefined);
-    const keepKey = value.trim() || state.lang[state.editLocale === "zh_CN" ? "en_US" : "zh_CN"][key];
+    state.setLang(state.locale, key, value.trim() ? value : undefined);
+    const keepKey = value.trim() || state.lang[state.locale === "zh_CN" ? "en_US" : "zh_CN"][key];
     onChange({ conditions: offer.conditions.map(condition => condition.id === id ?
       { ...condition, textKey: keepKey ? key : undefined } : condition) });
   };
@@ -210,15 +210,15 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
   return <Modal title={uiText("悬赏详情")} onClose={onClose} onSubmit={() => {}} footer={null}>
     <Sign offer={offer} hanging={false} />
     <div className="bounty-fields">
-      <Field label={uiText("标题")} value={state.lang[state.editLocale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.editLocale, offer.titleKey, title)} />
-      <label className="field">{uiText("说明")}<textarea value={state.lang[state.editLocale][offer.descriptionKey] ?? ""}
-        onChange={event => state.setLang(state.editLocale, offer.descriptionKey, event.target.value)} /></label>
+      <Field label={uiText("标题")} value={state.lang[state.locale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
+      <label className="field">{uiText("说明")}<textarea value={state.lang[state.locale][offer.descriptionKey] ?? ""}
+        onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} /></label>
       <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <label className="field">{uiText("稀有度")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
-        {rarity.options.map(value => <option key={value} value={value}>{editLanguage[state.siteLocale][`tzgq.ui.bounty_rarity_${value}`]}</option>)}
+        {rarity.options.map(value => <option key={value} value={value}>{editLanguage[state.locale][`tzgq.ui.bounty_rarity_${value}`]}</option>)}
       </select></label>
       <label className="field">{uiText("告示牌材质")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
-        <option value="">{uiText("默认")}</option>{bountyWoods.map(value => <option key={value} value={value}>{woodNames[value][state.siteLocale === "zh_CN" ? 0 : 1]}</option>)}
+        <option value="">{uiText("默认")}</option>{bountyWoods.map(value => <option key={value} value={value}>{woodNames[value][state.locale === "zh_CN" ? 0 : 1]}</option>)}
       </select></label>
       <Numeric label="权重" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
       <Numeric label="领取声望" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />
