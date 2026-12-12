@@ -1,7 +1,7 @@
 import { convertIndexedToRgb, decode, hasPngSignature } from "fast-png";
 import { encodePNG } from "../export/png";
 
-type Pixels = { width: number; height: number; rgba: Uint8Array };
+export type Pixels = { width: number; height: number; rgba: Uint8Array };
 const side = 64;
 
 export function decodeTexture(bytes: Uint8Array): Pixels {
