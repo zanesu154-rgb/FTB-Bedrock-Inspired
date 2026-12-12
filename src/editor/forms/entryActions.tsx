@@ -38,7 +38,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
   /** No hover tooltips (another floating panel is open). */
   quiet?: boolean;
 }) {
-  const { itemNames, lang, siteLocale: locale } = useEditor();
+  const { itemNames, lang, locale } = useEditor();
   const [pending, setPending] = useState<Pending>();
   const [counting, setCounting] = useState<{ group: Group; id: string }>();
   const [family, setFamily] = useState<string>();

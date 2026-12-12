@@ -7,7 +7,7 @@ import { PrerequisiteOptions } from "./Dependencies";
 import { useFieldIssues } from "./FieldIssues";
 
 export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign; chapter: Chapter }) {
-  const { updateChapter, lang, editLocale } = useEditor();
+  const { updateChapter, lang, locale } = useEditor();
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(false);
   const { attributes, feedback } = useFieldIssues("requires");
@@ -17,7 +17,7 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
   const showPicker = Boolean(explicit || picking);
   const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const previous = ordered[ordered.findIndex(value => value.id === chapter.id) - 1];
-  const title = (key: string) => localized(lang, editLocale, key);
+  const title = (key: string) => localized(lang, locale, key);
   const update = (patch: Pick<Chapter, "requires" | "hiddenUntilUnlocked">) =>
     updateChapter(chapter.id, { requires: requirement, hiddenUntilUnlocked: chapter.hiddenUntilUnlocked, ...patch });
   return <section>

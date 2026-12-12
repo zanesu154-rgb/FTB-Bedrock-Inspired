@@ -42,13 +42,13 @@ const RARITY_LABELS: Record<Rarity, readonly [en: string, zh: string]> = {
 
 /** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
 function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
-  const siteLocale = useEditor(state => state.siteLocale);
+  const locale = useEditor(state => state.locale);
   return <select aria-label={uiText("稀有度")} value={value.rarity ?? "common"} onChange={event => {
     const rarity = event.target.value as Rarity;
     const { rarity: _rarity, ...rest } = value;
     onChange((rarity === "common" ? rest : { ...rest, rarity }) as T);
   }}>
-    {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{RARITY_LABELS[entry][siteLocale === "zh_CN" ? 1 : 0]}</option>)}
+    {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{RARITY_LABELS[entry][locale === "zh_CN" ? 1 : 0]}</option>)}
   </select>;
 }
 
@@ -143,7 +143,7 @@ export function nextEntryId(entries: { id: string }[], prefix: string) {
 }
 
 function useContextForSummary() {
-  const locale = useEditor(state => state.siteLocale);
+  const locale = useEditor(state => state.locale);
   const lang = useEditor(state => state.lang);
   const itemNames = useEditor(state => state.itemNames);
   return { locale, lang, itemNames };
@@ -201,7 +201,6 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const icons = useEditor(state => state.iconUrls);
   const issue = useFieldIssues("conditions");
-  const editLocale = useEditor(state => state.editLocale);
   const setConditionText = useEditor(state => state.setConditionText);
   const initialTargets = useRef(new Map<string, string>());
   const entries = quest.conditions;
@@ -215,7 +214,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       const targetChanged = initialTargets.current.get(trackKey) !== currentTarget;
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
-      const placeholder = conditionPlaceholder(entry, { ...context, locale: editLocale });
+      const placeholder = conditionPlaceholder(entry, context);
       const entityId = entry.type === "kill" ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
       const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
       const target = entryTarget(entry);
@@ -305,7 +304,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
         <Field field={`conditions.${index}.textKey`} label={uiText("显示文字")}
-          value={entry.textKey ? context.lang[editLocale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("留空时使用上面的默认文案。")}
+          value={entry.textKey ? context.lang[context.locale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("留空时使用上面的默认文案。")}
           onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
     })}
@@ -314,16 +313,15 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
   </div>;
 }
 
-function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setLang, onChange }: {
+function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang, onChange }: {
   entry: LeafReward;
   fieldPrefix: string;
   advanced: boolean;
-  editLocale: "en_US" | "zh_CN";
+  locale: "en_US" | "zh_CN";
   lang: { en_US: Record<string, string>; zh_CN: Record<string, string> };
   setLang: (locale: "en_US" | "zh_CN", key: string, value: string | undefined) => void;
   onChange: (next: LeafReward) => void;
 }) {
-  const siteLocale = useEditor(state => state.siteLocale);
   if (entry.type === "item") {
     return <>
       <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count, allowCountRange: true }}
@@ -348,13 +346,13 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
       <Field field={`${fieldPrefix}.command`} label={uiText("命令正文")} value={entry.command} placeholder="effect @s speed 30 1"
         onCommit={value => onChange({ ...entry, command: value })} />
       <Caption text="指令将以领取玩家身份执行（@s 指代领取者），请确认命令安全无副作用。" />
-      <Field field={`${fieldPrefix}.textKey`} label={uiText("显示文字")} value={lang[editLocale][entry.textKey] ?? ""}
+      <Field field={`${fieldPrefix}.textKey`} label={uiText("显示文字")} value={lang[locale][entry.textKey] ?? ""}
         placeholder={entry.textKey}
-        onCommit={value => setLang(editLocale, entry.textKey, value.trim() ? value : undefined)} />
+        onCommit={value => setLang(locale, entry.textKey, value.trim() ? value : undefined)} />
     </>;
   }
   return <>
-    <LootTablePicker value={normalizeLootTable(entry.table)} locale={siteLocale} onChange={table => onChange({ ...entry, table })} />
+    <LootTablePicker value={normalizeLootTable(entry.table)} locale={locale} onChange={table => onChange({ ...entry, table })} />
     <Field field={`${fieldPrefix}.table`} label={uiText("战利品表路径")} value={entry.table} placeholder="chests/simple_dungeon"
       onCommit={value => onChange({ ...entry, table: value.trim() })} />
     <Caption text="支持 chests/x、loot_tables/chests/x 或 chests/x.json，导出时自动规范化。" />
@@ -364,7 +362,6 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, editLocale, lang, setL
 export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }: EntryProps & { namespace?: string }) {
   const context = useContextForSummary();
   const campaignId = useEditor(state => state.campaignId);
-  const editLocale = useEditor(state => state.editLocale);
   const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
   const change = (rewards: Reward[]) => onChange({ rewards });
@@ -420,7 +417,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                 <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}
                   onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: Number(value) }))} />
                 <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
-                  editLocale={editLocale} lang={context.lang} setLang={setLang}
+                  locale={context.locale} lang={context.lang} setLang={setLang}
                   onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />
               </div>;
             })}
@@ -456,7 +453,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                   {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
                 </div>
                 <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
-                  editLocale={editLocale} lang={context.lang} setLang={setLang}
+                  locale={context.locale} lang={context.lang} setLang={setLang}
                   onChange={nextLeaf => replaceOptions(changeAt(entry.options, k, nextLeaf))} />
               </div>;
             })}
@@ -467,7 +464,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         ) : (<>
           <div className="field"><span>{uiText("稀有度")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
-            editLocale={editLocale} lang={context.lang} setLang={setLang}
+            locale={context.locale} lang={context.lang} setLang={setLang}
             onChange={next => replace({ id: entry.id, ...next })} />
         </>)}
       </EntryCard>;

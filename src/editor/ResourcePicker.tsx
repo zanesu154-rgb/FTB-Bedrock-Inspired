@@ -31,7 +31,7 @@ type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id:
 export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const { kind } = target;
   const release = useReleaseArt();
-  const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, siteLocale: locale } = useEditor();
+  const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, locale } = useEditor();
   const [query, setQuery] = useState("");
   const selectionLimit = target.selectionLimit ?? MAX_ALTERNATIVES + 1;
   const { restriction } = target;
@@ -141,7 +141,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
 export function ResourceField({ target, field, advanced, onCommit }: Omit<PickerProps, "onClose"> & { field: string; advanced: boolean }) {
   const [open, setOpen] = useState(false);
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, uploadedIconIds, editLocale: locale } = useEditor();
+  const { lang, itemNames, iconUrls, uploadedIconIds, locale } = useEditor();
   const { attributes, feedback } = useFieldIssues(field);
   const entry = describeResource(target.kind, target.id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const label = uiText(resourceLabels[target.kind]);

@@ -654,7 +654,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const [insertion, setInsertion] = useState<{ key: string; position: "before" | "after" }>();
   const dragged = useRef<{ kind: "campaign" | "chapter" | "page"; parent: string; id: string } | null>(null);
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
-    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = [], renameCaption = caption) => {
+    activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = []) => {
     const key = `${kind}/${parent}/${id}`;
     if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={(event) => setName(event.target.value)}
       onBlur={() => { if (name.trim()) rename(name.trim()); setRenaming(null); }}
@@ -671,7 +671,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       openContextMenu(x, y, [
         { label: uiText("上移"), disabled: index === 0, run: () => { activate(); state.reorder(kind, id, siblings[index - 1].id); } },
         { label: uiText("下移"), disabled: index === siblings.length - 1, run: () => { activate(); state.reorder(kind, id, siblings[index + 1].id); } },
-        { label: uiText("重命名"), run: () => { activate(); setName(renameCaption); setRenaming(key); } },
+        { label: uiText("重命名"), run: () => { activate(); setName(caption); setRenaming(key); } },
         ...(kind === "chapter" ? [{ label: uiText("设置图标"), run: () => {
           activate();
           setIconPicker({ value: chapter.icon, choose: selected => state.setChapterIcon(id, selected) });
@@ -721,14 +721,14 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
         setInsertion(undefined);
       }}
       onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
-      onDoubleClick={() => { setName(renameCaption); setRenaming(key); }}
+      onDoubleClick={() => { setName(caption); setRenaming(key); }}
     >{icon && <img className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("任务数")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const newGroup = (chapterId?: string) => {
-    const id = state.addChapterGroup(uiText("新分组"), chapterId);
+    const id = state.addChapterGroup(uiText("新分组", state.locale), chapterId);
     if (!id) return;
-    setName(uiText("新分组"));
+    setName(uiText("新分组", state.locale));
     setRenaming(`group/${state.campaignId}/${id}`);
   };
   /** Sidebar group header in the tree: folds only here; its menu edits the group (chapter-sidebar.md §4). */
@@ -736,7 +736,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     const key = `group/${campaign.id}/${group.id}`;
     const caption = localized(state.lang, state.locale, group.titleKey);
     if (key === renaming) return <input className="tree-rename" aria-label={uiText("重命名")} autoFocus value={name} onChange={event => setName(event.target.value)}
-      onBlur={() => { if (name.trim()) state.setLang(state.editLocale, group.titleKey, name.trim()); setRenaming(null); }}
+      onBlur={() => { if (name.trim()) state.setLang(state.locale, group.titleKey, name.trim()); setRenaming(null); }}
       onKeyDown={event => {
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") setRenaming(null);
@@ -745,7 +745,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     const index = groups.findIndex(entry => entry.id === group.id);
     const enter = () => { if (state.campaignId !== campaign.id) { const first = [...campaign.chapters].sort((a, b) => a.order - b.order)[0]; state.openPage(campaign.id, first.id, first.pages[0].id); } };
     const menu = (x: number, y: number) => openContextMenu(x, y, [
-      { label: uiText("重命名"), run: () => { enter(); setName(localized(state.lang, state.editLocale, group.titleKey)); setRenaming(key); } },
+      { label: uiText("重命名"), run: () => { enter(); setName(localized(state.lang, state.locale, group.titleKey)); setRenaming(key); } },
       { label: uiText(group.collapsed ? "默认展开" : "默认折叠"), run: () => { enter(); state.updateChapterGroup(group.id, { collapsed: !group.collapsed }); } },
       { label: uiText("上移"), disabled: index === 0, run: () => { enter(); state.moveChapterGroup(group.id, -1); } },
       { label: uiText("下移"), disabled: index === groups.length - 1, run: () => { enter(); state.moveChapterGroup(group.id, 1); } },
@@ -805,9 +805,8 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       const first = chapters[0];
       return <div key={campaign.id} className="tree-campaign">
         {entry("campaign", "", campaign.id, localized(state.lang, state.locale, campaign.titleKey),
-          () => go(campaign.id, first.id, first.pages[0].id, "campaign"), (title) => state.setLang(state.editLocale, campaign.titleKey, title),
-          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, [],
-          localized(state.lang, state.editLocale, campaign.titleKey))}
+          () => go(campaign.id, first.id, first.pages[0].id, "campaign"), (title) => state.setLang(state.locale, campaign.titleKey, title),
+          state.campaignId === campaign.id && state.selection?.kind === "campaign", undefined, undefined, [])}
         <div className="tree-children">
           {sidebarTree(chapters, campaign.chapterGroups).map(part => part.group
             ? <div key={`group/${part.group.id}`} className="tree-group-block">
@@ -820,10 +819,9 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       function chapterNode(chapter: Chapter) {
         return <div key={chapter.id}>
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
-              () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.editLocale, chapter.titleKey, title),
+              () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.locale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id),
-              localized(state.lang, state.editLocale, chapter.titleKey))}
+              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
@@ -912,7 +910,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const page = chapter?.pages.find(({ id }) => id === state.pageId);
   if (!campaign || !chapter || !page) return null;
-  const text = (key: string) => localized(state.lang, state.editLocale, key);
+  const text = (key: string) => localized(state.lang, state.locale, key);
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
@@ -960,7 +958,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   }
   if (selection?.kind === "chapter") return <>
     <p className="pack-label">{uiText("章节")}</p>
-    <Field label={uiText("章节名称")} value={text(chapter.titleKey)} onCommit={(value) => state.setLang(state.editLocale, chapter.titleKey, value)} />
+    <Field label={uiText("章节名称")} value={text(chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
     <label className="field">{uiText("章节图标")}
       <input aria-label={uiText("章节图标")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
       <Caption text="显示在游戏的章节列表。" />
@@ -969,7 +967,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       <select aria-label={uiText("分组")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
         if (value === "+") {
-          const title = window.prompt(uiText("分组名称"), uiText("新分组"));
+          const title = window.prompt(uiText("分组名称"), uiText("新分组", state.locale));
           if (title?.trim()) state.addChapterGroup(title.trim(), chapter.id);
           return;
         }
@@ -1000,7 +998,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("任务系列")}</p>
-    <Field hint={uiText("显示在章节列表的分组标题。")} label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.editLocale, campaign.titleKey, value)} />
+    <Field hint={uiText("显示在章节列表的分组标题。")} label={uiText("标题")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
     {advanced && <details><SectionSummary label="技术" value={campaign.id} /><label className="field">{uiText("系列 ID")}<input aria-label={uiText("系列 ID")} readOnly value={campaign.id} /><Caption text="用于依赖和存档识别。" /></label>
     <label className="field">{uiText("进度模式")}
       <select aria-label={uiText("进度模式")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
@@ -1042,12 +1040,11 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
-  const locale = useEditor((state) => state.editLocale);
+  const locale = useEditor((state) => state.locale);
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
-  const siteLocale = useEditor(state => state.siteLocale);
   const itemNames = useEditor(state => state.itemNames);
-  const summaryContext = { locale: siteLocale, lang, itemNames };
+  const summaryContext = { locale, lang, itemNames };
   const title = localized(lang, locale, quest.titleKey);
   const icon = resourceName(quest.icon, "item", summaryContext);
   const appearance = uiText("{shape} · {icon}图标").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
@@ -1087,8 +1084,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <span>{uiText("自动领奖")}</span></label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
@@ -1173,13 +1170,11 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
 }
 
 function LangEditor() {
-  const { lang, editLocale, setEditLocale, setLang } = useEditor();
+  const { lang, locale, setLang } = useEditor();
   const keys = [...new Set([...Object.keys(lang.en_US), ...Object.keys(lang.zh_CN)])].sort();
   return <div className="space-y-2">
-    <label className="field">{uiText("编辑语言")}<select value={editLocale} onChange={event => setEditLocale(event.target.value as typeof editLocale)}>
-      <option value="zh_CN">中文</option><option value="en_US">English</option>
-    </select><small>{uiText("属性中的标题和说明使用此语言。")}</small></label>
-    {keys.map(key => <Field key={`${editLocale}-${key}`} label={key} value={lang[editLocale][key] ?? ""} onCommit={value => setLang(editLocale, key, value)} />)}
+    <p className="field-hint">{uiText("预览语言")} · {locale === "zh_CN" ? "中文" : "English"}</p>
+    {keys.map(key => <Field key={`${locale}-${key}`} label={key} value={lang[locale][key] ?? ""} onCommit={value => setLang(locale, key, value)} />)}
   </div>;
 }
 

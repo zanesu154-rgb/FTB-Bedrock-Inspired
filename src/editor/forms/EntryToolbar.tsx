@@ -14,7 +14,7 @@ export type { Group } from "./entryActions";
 export function EntryToolbar({ quest, onChange, onOpen }: {
   quest: Quest; onChange: (patch: Partial<Quest>) => void; onOpen?: (group: Group, id: string) => void;
 }) {
-  const { itemNames, iconUrls, uploadedIconIds, lang, siteLocale: locale } = useEditor();
+  const { itemNames, iconUrls, uploadedIconIds, lang, locale } = useEditor();
   const [focusEntry, setFocusEntry] = useState<{ group: Group; id: string }>();
   const release = useReleaseArt();
   const context = { itemNames, lang, locale };

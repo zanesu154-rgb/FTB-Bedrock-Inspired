@@ -46,7 +46,7 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
 }
 
 export function IconGrid({ value, alternatives, close, choose }: { value: string; alternatives?: string[]; close: () => void; choose: (id: string, alternatives?: string[]) => void }) {
-  const { iconUrls, uploadedIconIds, siteLocale, itemNames } = useEditor();
+  const { iconUrls, uploadedIconIds, locale, itemNames } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(60);
@@ -81,7 +81,7 @@ export function IconGrid({ value, alternatives, close, choose }: { value: string
       <button type="button" key={id} title={id} aria-pressed={selection.ids.includes(id)}
         disabled={selection.multiple && selection.ids.length >= MAX_SEQUENCE_FRAMES && !selection.ids.includes(id)}
         onClick={() => selection.multiple ? selection.pick(id) : choose(id)}>
-        <img src={url} alt="" loading="lazy" /><span>{siteLocale === "zh_CN" ? zh : en}</span>
+        <img src={url} alt="" loading="lazy" /><span>{locale === "zh_CN" ? zh : en}</span>
       </button>)}</div>
     {!matches.length && <p>{uiText("没有匹配的图标")}</p>}
     {matches.length > limit && <button type="button" className="ghost" onClick={() => setLimit(limit + 60)}>{uiText("显示更多")}</button>}

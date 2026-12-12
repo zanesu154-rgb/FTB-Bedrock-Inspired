@@ -31,7 +31,7 @@ export function applyFamilyDraft(entry: AnyOfCondition, draft: Draft): AnyOfCond
 export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfCondition; onCommit: (entry: AnyOfCondition) => void; onClose: () => void }) {
   const kind = anyOfKind(entry)!;
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, siteLocale: locale } = useEditor();
+  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, locale } = useEditor();
   const primary = primaryOf(entry);
   const targets = conditionTargets(entry);
   const current = "group" in entry ? itemFamily(entry.group) : undefined;
