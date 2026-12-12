@@ -5,6 +5,8 @@ import { bountyWoods, rarity, type Bounty, type BountyBoard, type BountyCost, ty
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
+import { IconGrid } from "./forms/Appearance";
+import { editLanguage } from "./editLanguage";
 import { Field } from "./forms/Field";
 import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
@@ -15,6 +17,29 @@ const asset = (file: string) => publicUrl(`template/Quests_RP/textures/tzgq/boun
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 const defaultCost = (type: BountyCost["type"]): BountyCost => type === "item" ? { type, itemId: "minecraft:emerald", count: 1 } :
   type === "xp" ? { type, unit: "levels", amount: 1 } : { type, objective: "tzgq_rep", amount: 1 };
+
+const woodNames: Record<typeof bountyWoods[number], [string, string]> = {
+  oak: ["橡木", "Oak"], birch: ["白桦木", "Birch"], bamboo: ["竹子", "Bamboo"],
+  spruce: ["云杉木", "Spruce"], jungle: ["丛林木", "Jungle"], warped: ["诡异木", "Warped"],
+  cherry: ["樱花木", "Cherry"], mangrove: ["红树木", "Mangrove"],
+  dark_oak: ["深色橡木", "Dark Oak"], crimson: ["绯红木", "Crimson"],
+};
+
+function BountyIcon({ value, onCommit }: { value: string; onCommit: (icon: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const { iconUrls, uploadedIconIds } = useEditor();
+  const source = editorArtwork(value, iconUrls, useReleaseArt(), uploadedIconIds);
+  return <div className="bounty-icon-field">
+    <Field label={uiText("图标")} value={value} onCommit={onCommit} />
+    <button type="button" title={uiText("选择图标")} aria-label={uiText("选择图标")} onClick={() => setOpen(true)}>
+      {source ? <img src={source} alt="" width="24" height="24" /> : "…"}
+    </button>
+    {open && <IconGrid value={value} close={() => setOpen(false)} choose={icon => {
+      onCommit(icon);
+      setOpen(false);
+    }} />}
+  </div>;
+}
 
 function newBounty(): Bounty {
   const id = newId("offer");
@@ -88,7 +113,7 @@ export function BountyEditor() {
     <details open><summary>{uiText("榜单设置")}</summary>
       <div className="bounty-fields">
         <Field label={uiText("名称")} value={state.lang[state.editLocale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.editLocale, board.titleKey, value)} />
-        <Field label={uiText("图标")} value={board.icon} onCommit={icon => update({ icon })} />
+        <BountyIcon value={board.icon} onCommit={icon => update({ icon })} />
         <Numeric label="初始槽位" value={board.slots} min={1} max={8}
           onChange={slots => slots && update({ slots, maxActive: Math.min(slots, board.maxActive) })} />
         <Numeric label="同时接取上限" value={board.maxActive} min={1} max={board.slots} onChange={maxActive => maxActive && update({ maxActive })} />
@@ -188,12 +213,12 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
       <Field label={uiText("标题")} value={state.lang[state.editLocale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.editLocale, offer.titleKey, title)} />
       <label className="field">{uiText("说明")}<textarea value={state.lang[state.editLocale][offer.descriptionKey] ?? ""}
         onChange={event => state.setLang(state.editLocale, offer.descriptionKey, event.target.value)} /></label>
-      <Field label={uiText("图标")} value={offer.icon} onCommit={icon => onChange({ icon })} />
+      <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <label className="field">{uiText("稀有度")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
-        {rarity.options.map(value => <option key={value}>{value}</option>)}
+        {rarity.options.map(value => <option key={value} value={value}>{editLanguage[state.siteLocale][`tzgq.ui.bounty_rarity_${value}`]}</option>)}
       </select></label>
       <label className="field">{uiText("告示牌材质")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
-        <option value="">{uiText("默认")}</option>{bountyWoods.map(value => <option key={value}>{value}</option>)}
+        <option value="">{uiText("默认")}</option>{bountyWoods.map(value => <option key={value} value={value}>{woodNames[value][state.siteLocale === "zh_CN" ? 0 : 1]}</option>)}
       </select></label>
       <Numeric label="权重" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
       <Numeric label="领取声望" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />

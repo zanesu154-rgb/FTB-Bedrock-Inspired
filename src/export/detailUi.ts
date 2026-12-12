@@ -5,7 +5,7 @@ import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } f
 import { LOTTERY_RARITIES, lotteryAnimated, rarityCode } from "./lottery";
 import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
 import { isConditionTextKey } from "../schema/conditionText";
-import { whenClause, whenIsActive } from "./whenText";
+import { withWhen } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
@@ -1059,6 +1059,11 @@ export function anyOfName(condition: Condition, locale: "en_US" | "zh_CN", itemN
     : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
 }
 
+export function conditionWithWhen(text: string, entry: Condition, locale: keyof LangPack, itemNames?: ItemNames) {
+  return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>
+    detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
+}
+
 export function defaultConditionText(entry: Condition, locale: keyof LangPack, format: (key: string, args: string[]) => string, itemNames?: ItemNames) {
   const index = locale === "zh_CN" ? 1 : 0;
   const count = String("count" in entry ? entry.count : 1);
@@ -1110,11 +1115,7 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           text = defaultConditionText(entry, locale, format, itemNames);
           if (key) strings[key] = text;
         }
-        if ("when" in entry && whenIsActive(entry.when)) {
-          const clause = whenClause(entry.when, locale, (id, kind) => detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[index] ?? id);
-          if (clause) text = `${text} · ${clause}`;
-        }
-        strings[`${prefix}.condition.${i}`] = text;
+        strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, locale, itemNames);
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any

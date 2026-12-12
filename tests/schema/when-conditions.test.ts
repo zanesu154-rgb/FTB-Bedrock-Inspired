@@ -93,7 +93,7 @@ describe("when schema", () => {
       en_US: { "tzgq.ui.kill": "Defeat %1", "tzgq.custom.kill": "Slay the zombie" },
       zh_CN: { "tzgq.ui.kill": "击败 %1", "tzgq.custom.kill": "击杀僵尸" },
     });
-    expect(lang.zh_CN[`tzgq.detail.${quest.id}.condition.0`]).toBe("击杀僵尸 · 在下界 · 夜晚");
+    expect(lang.zh_CN[`tzgq.detail.${quest.id}.condition.0`]).toBe("夜晚在下界击杀僵尸");
     expect(lang.en_US[`tzgq.detail.${quest.id}.condition.0`]).toBe("Slay the zombie · In the Nether · Night");
     const body = JSON.stringify(questDetailUi(quest, "test", 40));
     expect(body).toContain("textures/tzgq/time_night");

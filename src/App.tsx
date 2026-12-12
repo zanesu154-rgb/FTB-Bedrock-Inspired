@@ -5,7 +5,7 @@ import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
-import { PropertiesModeToggle, setDrawerPinned, useDrawerPinned, usePropertiesMode } from "./editor/propertiesMode";
+import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
 import { CooldownField } from "./editor/forms/CooldownField";
 import { editorArtwork, loadPackReleaseIcons, releaseItemIconIds, useReleaseArt } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
@@ -155,13 +155,12 @@ function Shell() {
   // Drawers only exist in the wide layout; portrait and compact have their own panels (spec mobile §4.1).
   const drawerMode = layout === "wide" && propertiesMode === "drawer";
   const treeDrawer = layout === "wide" && touch;
-  const drawerPinned = useDrawerPinned();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const openDrawer = () => setDrawerOpen(true);
-  // Drawer mode: Esc or a click on the canvas folds an unpinned drawer away again.
+  // Drawer mode: Esc or a click on the canvas folds the drawer away again.
   useEffect(() => {
-    const properties = drawerMode && drawerOpen && !drawerPinned;
+    const properties = drawerMode && drawerOpen;
     const tree = treeDrawer && treeOpen;
     if (!properties && !tree) return;
     const fold = () => {
@@ -183,7 +182,7 @@ function Shell() {
       window.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [drawerMode, drawerOpen, drawerPinned, treeDrawer, treeOpen]);
+  }, [drawerMode, drawerOpen, treeDrawer, treeOpen]);
   useEffect(() => {
     if (navigatingIssue.current) { navigatingIssue.current = false; return; }
     if (display === "graph" && selection?.kind === "quest" && currentLayout() !== "wide") {
@@ -249,13 +248,6 @@ function Shell() {
         </BottomPanel>
         <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          {drawerMode && <div className="drawer-tools">
-            <button type="button" className="ghost" aria-pressed={drawerPinned} title={uiText(drawerPinned ? "取消固定" : "固定面板")}
-              aria-label={uiText(drawerPinned ? "取消固定" : "固定面板")} onClick={() => setDrawerPinned(!drawerPinned)}>
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 1l5 5-2 1-3 3 1 4-1 1-4-4-4 4H1v-1l4-4-4-4 1-1 4 1 3-3z" fill="currentColor" /></svg>
-            </button>
-            <button type="button" className="ghost" aria-label={uiText("收起")} title={uiText("收起")} onClick={() => setDrawerOpen(false)}>»</button>
-          </div>}
           <Aside onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"

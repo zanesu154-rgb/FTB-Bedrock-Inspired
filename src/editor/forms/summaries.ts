@@ -1,6 +1,6 @@
 import { anyOfName, detailName } from "../../export/detailUi";
 import { conditionTargets, groupName } from "../../schema/anyOf";
-import { whenClause, whenIsActive } from "../../export/whenText";
+import { withWhen } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
 import { lootTableName } from "../lootTables";
 import { normalizeLootTable, type Condition, type LeafReward, type Reward } from "../../schema/quest";
@@ -111,9 +111,8 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       break;
   }
   const sentence = uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
-  if (!("when" in condition) || !whenIsActive(condition.when)) return sentence;
-  const clause = whenClause(condition.when, context.locale, (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context));
-  return clause ? `${sentence} · ${clause}` : sentence;
+  return withWhen(sentence, "when" in condition ? condition.when : undefined, context.locale,
+    (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context));
 }
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {

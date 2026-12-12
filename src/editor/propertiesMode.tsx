@@ -6,7 +6,6 @@ import { uiText } from "../ui/siteLanguage";
 export type PropertiesMode = "docked" | "drawer";
 
 const KEY = "tzgq.propertiesMode";
-const PIN_KEY = "tzgq.propertiesDrawerPinned";
 const EVENT = "tzgq:properties-mode";
 const MEDIA = ["(pointer: coarse)", "(orientation: portrait) and (max-width: 1100px)", "(max-width: 900px)"];
 const subscribe = (listener: () => void) => {
@@ -24,24 +23,13 @@ const readMode = (): PropertiesMode => {
   const stored = localStorage.getItem(KEY);
   return stored === "drawer" || stored === "docked" ? stored : deviceDefault();
 };
-const readPinned = () => localStorage.getItem(PIN_KEY) === "true";
 
 export function usePropertiesMode() {
   return useSyncExternalStore(subscribe, readMode, () => "docked" as const);
 }
 
-export function useDrawerPinned() {
-  return useSyncExternalStore(subscribe, readPinned, () => false);
-}
-
 export function setPropertiesMode(mode: PropertiesMode) {
   localStorage.setItem(KEY, mode);
-  window.dispatchEvent(new Event(EVENT));
-}
-
-export function setDrawerPinned(pinned: boolean) {
-  if (pinned) localStorage.setItem(PIN_KEY, "true");
-  else localStorage.removeItem(PIN_KEY);
   window.dispatchEvent(new Event(EVENT));
 }
 
