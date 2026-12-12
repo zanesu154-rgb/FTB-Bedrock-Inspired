@@ -605,6 +605,43 @@ function ListPreview() {
   );
 }
 
+function currentPackName(state: ReturnType<typeof useEditor.getState>) {
+  return state.lang[state.locale]["pack.name"]?.trim() || state.identity?.name.trim() || state.name.trim() || "BTB Quests";
+}
+
+function PackTitle() {
+  const state = useEditor();
+  const title = currentPackName(state);
+  const [draft, setDraft] = useState<string | null>(null);
+  if (draft === null) return <strong tabIndex={0} role="button" title={uiText("双击编辑包名")}
+    onDoubleClick={() => setDraft(title)}
+    onKeyDown={event => {
+      if (event.key === "Enter" || event.key === "F2" || event.key === " ") {
+        event.preventDefault();
+        setDraft(title);
+      }
+    }}>{title}</strong>;
+  return <input autoFocus className="tree-rename" aria-label={uiText("包名")} value={draft}
+    onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)}
+    onKeyDown={event => {
+      event.stopPropagation();
+      if (event.nativeEvent.isComposing) return;
+      if (event.key === "Enter") event.currentTarget.blur();
+      if (event.key === "Escape") setDraft(null);
+    }}
+    onBlur={() => {
+      setDraft(null);
+      const value = draft.trim();
+      if (!value || value === title) return;
+      // Keep the other language stable when export updates the legacy identity name.
+      const other = state.locale === "zh_CN" ? "en_US" : "zh_CN";
+      const lang = state.lang[other]["pack.name"]?.trim() ? state.lang : {
+        ...state.lang, [other]: { ...state.lang[other], "pack.name": currentPackName({ ...state, locale: other }) },
+      };
+      state.setLang(state.locale, "pack.name", value, { config: state.config, lang });
+    }} />;
+}
+
 function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   issues: Issue[]; onNavigate: (inspect: boolean) => void; bountyOpen: boolean; onBounty: () => void;
 }) {
@@ -754,7 +791,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       setIconPicker(undefined);
     }} />}
     <div className="project-card" data-issues={issues.length > 0}>
-      <strong>{state.name}</strong>
+      <PackTitle key={state.projectId + state.locale} />
       <small>{chapters.length} {uiText("章")} · {chapters.flatMap(chapter => chapter.pages).length} {uiText("页")} · {quests.length} {uiText("项任务")}</small>
     </div>
     <div className="tree-tools">
@@ -1218,7 +1255,7 @@ function nextPackVersion(current: [number, number, number] | undefined, publishe
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
-  const [name, setName] = useState(state.identity?.name ?? "BTB Quests");
+  const name = currentPackName(state);
   const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, state.progressModeLocked || Object.keys(state.lockedModes).length > 0).join("."));
   const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
@@ -1248,7 +1285,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
       footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
-      <label className="mb-2 block">{uiText("包名")} <input className="mt-1 w-full px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("皮肤")}
         <select aria-label={uiText("皮肤")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>

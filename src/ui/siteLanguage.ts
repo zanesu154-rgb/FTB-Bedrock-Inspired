@@ -401,6 +401,7 @@ const english: Record<string, string> = {
   "打包中…": "Building…",
   "下载": "Download",
   "包名": "Pack name",
+  "双击编辑包名": "Double-click to edit the pack name",
   "版本": "Version",
   "完成通知": "Completion notice",
   "跟随书本": "Follow the book",
