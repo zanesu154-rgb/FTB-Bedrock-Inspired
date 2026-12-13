@@ -53,17 +53,17 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
         {art?.icon ? <ResourceArt icon={art.icon} entityId={art.id} label={art[locale]} fallback={<EntryTypeIcon source={source} />} />
           : <EntryTypeIcon source={source} />}
         {count !== undefined && <small>{count}</small>}
-        {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
+        {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}
       </button>;
     })}
-    <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
+    <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
       onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         actions.openAddMenu(group, rect.left, rect.bottom + 2);
       }}>+</button></div>
   </div>;
   return <div className="entry-toolbar">
-    {row("conditions", "条件")}{row("rewards", "奖励")}
+    {row("conditions", "ui.conditions")}{row("rewards", "ui.rewards")}
     {actions.dialogs}
   </div>;
 }

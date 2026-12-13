@@ -85,8 +85,14 @@ try {
     if (window === window.top) localStorage.setItem("tzgq.siteLocale", "en_US");
   });
   await manual.goto(url);
+  // A fresh preview inherits the selected site language. Choose a distinct
+  // project language explicitly before checking that the tour preserves it.
+  await manual.getByRole("button", { name: "Skip", exact: true }).click();
+  assert.equal(await manual.locator(".locale-picker").inputValue(), "en_US");
+  await manual.locator(".locale-picker").selectOption("zh_CN");
   await watchTransitions(manual);
-  await manual.getByRole("button", { name: "Start", exact: true }).click();
+  await manual.locator(".file-menu summary").click();
+  await manual.getByRole("button", { name: "Take a tour" }).click();
   await manual.locator(".tour-chapter").nth(1).click();
   await manual.locator('[data-stage="demo"]').waitFor();
   await manual.getByRole("button", { name: "Pause", exact: true }).click();

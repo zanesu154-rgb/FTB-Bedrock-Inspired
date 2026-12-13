@@ -267,14 +267,14 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     const key = `${state.campaignId}/${id}`;
     const targetQuest = state.config.campaigns.find(entry => entry.id === state.campaignId)?.quests.find(entry => entry.id === id);
     const options: readonly (readonly [QuestState | "cooldown", string])[] = [
-      [LOCKED, "锁定"], [ACTIVE, "进行中"], [CLAIMABLE, "可领取"], [COMPLETE, "已完成"],
-      ...(targetQuest?.repeatable ? [["cooldown", "冷却中"] as const] : []),
+      [LOCKED, "ui.locked"], [ACTIVE, "ui.inProgress"], [CLAIMABLE, "ui.claimable"], [COMPLETE, "ui.completed"],
+      ...(targetQuest?.repeatable ? [["cooldown", "ui.cooldown2"] as const] : []),
     ];
     openContextMenu(x, y, [
       ...options.map(([status, label]) => ({
         label: uiText(label), run: () => setOverrides(current => ({ ...current, [key]: status })),
       })),
-      { label: uiText("清除模拟"), disabled: !overrides[key], run: () => setOverrides(current => {
+      { label: uiText("ui.clearSimulation"), disabled: !overrides[key], run: () => setOverrides(current => {
         const next = { ...current };
         delete next[key];
         return next;
@@ -422,7 +422,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let detailEditor: ReactNode;
-  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</p>;
+  let content: ReactNode = <p className="preview-message" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</p>;
 
   if (page && campaign && chapter && (liveShell || artifact) && (!bountyOpen || board)) {
     const liveTextures = new Map(editTextures);
@@ -702,9 +702,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     }
     const firstChoiceIndex = detailEntry?.quest.rewards.findIndex(reward => reward.type === "choice") ?? -1;
     detailToggle = bountyOpen ? <>
-      <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("设为可交付")}</button>
-      {bounty.price !== undefined && <label>{uiText("预览刷新余额")}<input type="number" min={0} step={1}
-        key={bounty.balance ?? "unlimited"} defaultValue={bounty.balance} placeholder={uiText("余额充足")}
+      <button type="button" disabled={!bountyDetail || bountyDetail.status !== "active"} onClick={() => bounty.act(bountyIndex, "ready")}>{uiText("ui.markAsReady")}</button>
+      {bounty.price !== undefined && <label>{uiText("ui.previewRefreshBalance")}<input type="number" min={0} step={1}
+        key={bounty.balance ?? "unlimited"} defaultValue={bounty.balance} placeholder={uiText("ui.enoughToRefresh")}
         onBlur={event => {
           const input = event.currentTarget;
           if (!input.value && input.validity.valid) bounty.setBalance(undefined);
@@ -712,7 +712,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           else input.value = String(bounty.balance ?? "");
         }} /></label>}
       {bounty.timings && ([
-        ["refresh", "预览刷新（游戏分钟）"], ["failed", "预览失败补位（游戏分钟）"], ["abandon", "预览放弃补位（游戏分钟）"],
+        ["refresh", "ui.previewRefreshGameMinutes"], ["failed", "ui.previewFailedBountyRefillGameMinutes"], ["abandon", "ui.previewAbandonedBountyRefillGameMinutes"],
       ] as const).map(([key, label]) => {
         const minutes = bounty.timings![key];
         return <label key={key}>{uiText(label)}<input type="number" min={0} max={1440} step="any" key={minutes} defaultValue={minutes}
@@ -725,9 +725,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       })}
     </> : !editing && <>
       <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
-        setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("详情预览")}</button>
+        setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("ui.questDetails")}</button>
       {detailEntry && firstChoiceIndex >= 0 && <button type="button" aria-pressed={choicePreview !== null}
-        onClick={() => setChoicePreview(current => current === null ? firstChoiceIndex : null)}>{uiText("选项面板预览")}</button>}
+        onClick={() => setChoicePreview(current => current === null ? firstChoiceIndex : null)}>{uiText("ui.previewChoicePanel")}</button>}
     </>;
     const navigatePreviewQuest = (targetQuest: Quest) => {
       const targetChapter = campaign.chapters.find(entry => entry.id === targetQuest.chapterId);
@@ -886,8 +886,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       const offset = pageInset(canvas, page);
-      screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("GUI 单位")}
-        {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
+      screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("ui.guiUnits")}
+        {!gui.fits && <strong role="alert"> · {uiText("ui.thisPageDoesNotFitAtTheCurrent")} ({gui.maxScale ? uiText("ui.maximumN").replace("{n}", String(gui.maxScale)) : uiText("ui.noScaleFits")})</strong>}
       </output>;
       const sceneBase: Scene = {
         // Export can trim unused phone columns. The warning needs the original width.
@@ -949,8 +949,8 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               editor: editing ? <>
                 <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas /></ExportedLayerContext.Provider>
                 {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
-                  <div className="canvas-empty">{uiText("还没有任务，双击画布添加")}</div>}
-              </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("正在生成包内预览…")}</div> : undefined,
+                  <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
+              </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined,
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -965,13 +965,13 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       setProofOpen(open);
       localStorage.setItem("tzgq.proofOpen", String(open));
     }}>
-      <summary>{uiText("校对工具")}</summary>
+      <summary>{uiText("ui.parityTools")}</summary>
       <div className="preview-boundaries simulation-controls">
       {referenceControls}
-      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("显示控件边界")}</label>
+      <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("ui.showControlBounds")}</label>
       {detailToggle}
-      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("素材检视")}</button>
-      <label>{uiText("屏幕模拟")} <select aria-label={uiText("屏幕模拟")} value={preset} onChange={(event) => {
+      <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("ui.textureInspector")}</button>
+      <label>{uiText("ui.screenSimulation")} <select aria-label={uiText("ui.screenSimulation")} value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
         if (value === "phone") {
@@ -986,32 +986,32 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           <option value="2340x1080">2340×1080 · 19.5:9</option>
           <option value="1440x1080">1440×1080 · 4:3</option>
         </>}
-        <option value="phone">{uiText("手机（GUI 约 427×240）")}</option>
-        <option value="custom">{uiText("自定义")}</option>
+        <option value="phone">{uiText("ui.phoneApprox427240GUI")}</option>
+        <option value="custom">{uiText("ui.custom")}</option>
       </select></label>
       {preset === "custom" && (["width", "height"] as const).map((axis) => {
-        const label = uiText(axis === "width" ? "屏幕宽度" : "屏幕高度");
+        const label = uiText(axis === "width" ? "ui.screenWidth" : "ui.screenHeight");
         return <label key={axis}>{label}<input type="number" min={1} max={16384}
           value={resolution[axis]} onChange={(event) => {
             const value = event.target.valueAsNumber;
             if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
           }} /></label>;
       })}
-      <label>{uiText("GUI 缩放")} <select value={guiScale} onChange={(event) => {
+      <label>{uiText("ui.guiScale")} <select value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
-        <option value="auto">{uiText("自动")}</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
+        <option value="auto">{uiText("ui.auto")}</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
       </select></label>
       {overlay && <label><input type="checkbox" checked={overlay.enabled}
-        onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("叠图对比")}</label>}
+        onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("ui.screenshotOverlay")}</label>}
       {overlay?.enabled && <>
-        <label className="ghost">{uiText("游戏截图")}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
+        <label className="ghost">{uiText("ui.gameScreenshot")}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp"
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) comparison.update({ screenshot: file });
           }} /></label>
-        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>{uiText("清除截图")}</button>}
-        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? uiText("截图宽度") : uiText("截图高度")}
+        {overlay.screenshot && <button type="button" onClick={() => comparison.update({ screenshot: undefined })}>{uiText("ui.clearScreenshot")}</button>}
+        {(["width", "height"] as const).map(axis => <label key={axis}>{axis === "width" ? uiText("ui.screenshotWidth") : uiText("ui.screenshotHeight")}
           <input type="number" min={1} max={16384} key={overlay.projectId} defaultValue={overlay[axis]}
             onBlur={event => {
               const value = event.target.valueAsNumber;
@@ -1019,13 +1019,13 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               else event.target.value = String(overlay[axis]);
             }} />
         </label>)}
-        <label>{uiText("截图 GUI 缩放")} <select value={overlay.scale} onChange={event => comparison.update({
+        <label>{uiText("ui.screenshotGUIScale")} <select value={overlay.scale} onChange={event => comparison.update({
           scale: Number(event.target.value) as typeof overlay.scale,
         })}>{GUI_SCALES.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>{uiText("叠图透明度")} <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
+        <label>{uiText("ui.overlayOpacity")} <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
           onChange={event => comparison.update({ opacity: event.target.valueAsNumber })} /></label>
         <label><input type="checkbox" checked={overlay.difference}
-          onChange={event => comparison.update({ difference: event.target.checked })} />{uiText("差异高亮")}</label>
+          onChange={event => comparison.update({ difference: event.target.checked })} />{uiText("ui.highlightDifferences")}</label>
       </>}
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
@@ -1034,19 +1034,19 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     {detailEditor}
     {editing && activeDetail && !detailEditor && !fresh && (
       <div className="detail-preparing" role={error ? "alert" : "status"}>
-        {error || uiText("正在准备") + "…"}
+        {error || uiText("ui.preparing") + "…"}
       </div>
     )}
     <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
-      <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("重新打开任务书")}</button>
+      <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("ui.reopenQuestBook")}</button>
     </div> : content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
         <h3>{name}</h3>
-        <div><img src={texture.url} alt={uiText("原图")} loading="lazy" /><span>{texture.pixels.join("×")}</span>
+        <div><img src={texture.url} alt={uiText("ui.original")} loading="lazy" /><span>{texture.pixels.join("×")}</span>
           {texture.metadata && <UiTexture texture={texture} width={120} height={64} />}</div>
         {texture.metadata && <code>{JSON.stringify(texture.metadata)}</code>}
-      </section>) : <p>{error || uiText("正在读取包内素材…")}</p>}
+      </section>) : <p>{error || uiText("ui.loadingTextures")}</p>}
     </div>}
   </div>;
 }
@@ -1191,7 +1191,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   if (scene.editingLayer && (name === "locked_shade" || (name === "node_status" && slot?.data?.startsWith("l|")))) return null;
   if (name === "drawer_input_blocker") {
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={style} tabIndex={-1} aria-label={uiText("章节抽屉背景")} onContextMenu={event => event.preventDefault()} />;
+      style={style} tabIndex={-1} aria-label={uiText("ui.chapterDrawerBackground")} onContextMenu={event => event.preventDefault()} />;
   }
   if (control.type === "toggle") {
     const closes = name === "btb_drawer_toggle_close";
@@ -1199,7 +1199,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const key = btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open");
     const texture = scene.textures.get(key);
     return <button key={name} type="button" className={`${className} json-ui-button preview-drawer-toggle`} data-ui-control={name} style={style}
-      aria-label={uiText(scene.drawerOpen ? "收起章节抽屉" : "展开章节抽屉")} aria-expanded={scene.drawerOpen}
+      aria-label={uiText(scene.drawerOpen ? "ui.closeChapterDrawer" : "ui.openChapterDrawer")} aria-expanded={scene.drawerOpen}
       onClick={scene.toggleDrawer}>
       {texture && <UiTexture texture={texture} width={rect.width} height={rect.height} />}
     </button>;
@@ -1260,7 +1260,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // The live shell's page and the generated page share one key, so the editing canvas inside
   // keeps its state (scroll, messages) when the first generated preview replaces the live shell.
   const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
-  const element = (port?: React.RefObject<HTMLDivElement | null>) => <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
+  const element = (port?: React.RefObject<HTMLDivElement | null>) => <div key={key} title={excess > 0 ? uiText("ui.nGUIUnitsPastPhoneWidth").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
     ref={port}
     className={className + extra + (port ? " preview-game-port" : "") + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
@@ -1306,7 +1306,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     <div className="phone-preview-overflow" style={{
       left: rect.x + rect.width, top: rect.y, width: scene.pageSize.width - rect.width, height: rect.height,
     }}>
-      <span>{uiText("手机可视宽度 {width}").replace("{width}", String(rect.width))}</span>
+      <span>{uiText("ui.phoneViewWidthWidth").replace("{width}", String(rect.width))}</span>
     </div>
   </Fragment>;
 }

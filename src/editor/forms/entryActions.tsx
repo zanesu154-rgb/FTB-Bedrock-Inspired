@@ -93,26 +93,26 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       onChange(group === "conditions" ? { conditions: copy as Condition[] } : { rewards: copy as Reward[] });
     };
     const menu = (x: number, y: number) => { onMenu?.(); openContextMenu(x, y, [
-      { label: uiText("编辑"), run: () => openEntry(group, item.id) },
-      ...(count !== undefined ? [{ tour: "detail-quantity", label: uiText("数量…"), run: () => setCounting({ group, id: item.id }) }] : []),
-      ...(canFamily ? [{ label: uiText(isAnyOf ? "编辑备选…" : "转为同源家族…"), run: () => setFamily(item.id) }] : []),
-      { label: uiText("用作任务图标"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
-      { label: uiText("上移"), disabled: index === 0, run: () => moveTo(index - 1) },
-      { label: uiText("下移"), disabled: index === list.length - 1, run: () => moveTo(index + 1) },
-      { label: uiText("复制"), run: () => {
+      { label: uiText("ui.edit"), run: () => openEntry(group, item.id) },
+      ...(count !== undefined ? [{ tour: "detail-quantity", label: uiText("ui.count2"), run: () => setCounting({ group, id: item.id }) }] : []),
+      ...(canFamily ? [{ label: uiText(isAnyOf ? "ui.editAlternatives" : "ui.convertToItemFamily"), run: () => setFamily(item.id) }] : []),
+      { label: uiText("ui.useAsQuestIcon"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
+      { label: uiText("ui.moveUp"), disabled: index === 0, run: () => moveTo(index - 1) },
+      { label: uiText("ui.moveDown"), disabled: index === list.length - 1, run: () => moveTo(index + 1) },
+      { label: uiText("ui.copy"), run: () => {
         const id = nextId(group);
         if (condition) append({ group: "conditions", entry: { ...condition, id } });
         else if (reward) append({ group: "rewards", entry: { ...reward, id } });
       } },
-      { label: uiText("删除"), run: () => {
+      { label: uiText("ui.delete"), run: () => {
         if (group === "conditions") onChange({ conditions: quest.conditions.filter(row => row.id !== item.id) });
         else onChange({ rewards: quest.rewards.filter(row => row.id !== item.id) });
       } },
-      { label: uiText("复制 ID"), run: async () => {
+      { label: uiText("ui.copyID"), run: async () => {
         try {
           await navigator.clipboard.writeText(item.id);
-          setStatus(uiText("已复制条目 ID"));
-        } catch { setStatus(uiText("无法访问系统剪贴板")); }
+          setStatus(uiText("ui.entryIDCopied"));
+        } catch { setStatus(uiText("ui.couldNotAccessTheSystemClipboard")); }
       } },
     ]); };
     const firstError = issues.find(issue => issue.severity === "error" &&
@@ -150,14 +150,14 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
       else append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
     }} />}
-    {pending?.entry.type === "xp" && <Modal title={uiText("经验")} onClose={() => setPending(undefined)} onSubmit={event => {
+    {pending?.entry.type === "xp" && <Modal title={uiText("ui.experience")} onClose={() => setPending(undefined)} onSubmit={event => {
       if (pending.group !== "rewards" || pending.entry.type !== "xp") return;
       const form = new FormData(event.currentTarget);
       append({ group: "rewards", entry: { ...pending.entry, amount: Number(form.get("amount")), unit: form.get("unit") === "levels" ? "levels" : "points" } });
       setPending(undefined);
-    }} footer={<button className="primary">{uiText("确认")}</button>}>
-      <label className="field">{uiText("数量")}<input name="amount" type="number" min={1} defaultValue={1} required /></label>
-      <label className="field">{uiText("经验单位")}<select name="unit"><option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option></select></label>
+    }} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
+      <label className="field">{uiText("ui.count")}<input name="amount" type="number" min={1} defaultValue={1} required /></label>
+      <label className="field">{uiText("ui.experienceUnit")}<select name="unit"><option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option></select></label>
     </Modal>}
     {counting && (() => {
       const item = (quest[counting.group] as (Condition | Reward)[]).find(row => row.id === counting.id);
@@ -166,11 +166,11 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       if (!key) return null;
       const value = (item as Record<string, unknown>)[key] as number | string;
       const allowRange = item.type === "item";
-      return <Modal title={uiText("数量")} onClose={() => setCounting(undefined)} onSubmit={event => {
+      return <Modal title={uiText("ui.count")} onClose={() => setCounting(undefined)} onSubmit={event => {
         const input = event.currentTarget.elements.namedItem("count") as HTMLInputElement;
         const next = allowRange ? parseItemRewardCount(input.value) : Number(input.value);
         if (typeof next !== "string" && (next === undefined || !Number.isSafeInteger(next) || next < 1)) {
-          input.setCustomValidity(uiText(allowRange ? "输入固定数量或区间，例如 3 或 2-6。" : "数量必须为正整数。"));
+          input.setCustomValidity(uiText(allowRange ? "ui.enterAFixedQuantityOrARangeFor" : "ui.enterAPositiveWholeNumber"));
           input.reportValidity();
           return;
         }
@@ -179,11 +179,11 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
           ? { conditions: quest.conditions.map(row => row.id === item.id ? patched as Condition : row) }
           : { rewards: quest.rewards.map(row => row.id === item.id ? patched as Reward : row) });
         setCounting(undefined);
-      }} footer={<button data-tour="detail-count-confirm" className="primary">{uiText("确认")}</button>}>
-        <label className="field">{uiText("数量")}
-          <input data-tour="detail-count" name="count" aria-label={uiText("数量")} type={allowRange ? "text" : "number"} min={1} step={1} defaultValue={value} required autoFocus
+      }} footer={<button data-tour="detail-count-confirm" className="primary">{uiText("ui.confirm")}</button>}>
+        <label className="field">{uiText("ui.count")}
+          <input data-tour="detail-count" name="count" aria-label={uiText("ui.count")} type={allowRange ? "text" : "number"} min={1} step={1} defaultValue={value} required autoFocus
             onInput={event => event.currentTarget.setCustomValidity("")} />
-          {allowRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
+          {allowRange && <Caption text="ui.enterAFixedQuantityOrARangeFor" />}
         </label>
       </Modal>;
     })()}

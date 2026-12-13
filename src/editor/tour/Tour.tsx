@@ -37,7 +37,7 @@ export function TourEntry() {
         window.dispatchEvent(new Event(replay));
       }}
     >
-      {uiText("新手引导")}
+      {uiText("ui.takeATour")}
     </button>
   );
 }
@@ -460,23 +460,23 @@ function Guide() {
         outline.dataset.action = action.target;
         setInstruction(
           !demo && action.kind === "type"
-            ? text("按 Tab 填入") + " · " + action.value
+            ? text("ui.pressTabToFillIn") + " · " + action.value
             : action.target === "weight"
-              ? text("输入 2 后按回车确认。")
+              ? text("ui.enter2AndPressEnterToConfirm")
               : action.target === "animation"
-                ? text((target as HTMLInputElement).checked ? "先关闭动画，调整权重。" : "重新开启动画。")
+                ? text((target as HTMLInputElement).checked ? "ui.turnOffTheAnimationBeforeAdjustingTheWeight" : "ui.turnTheAnimationBackOn")
                 : action.target === "icon-search"
-                  ? text("搜索图标") + " · " + action.value
+                  ? text("ui.searchIcons") + " · " + action.value
                   : action.kind === "drag"
-                    ? text("向右拖动 16 格，靠近目标会自动吸附。")
+                    ? text("ui.drag16UnitsRightTheQuestSnapsInto")
                     : action.kind === "context"
-                      ? text(step.id === "d-count" ? "右键点击钻石奖励。" : "右键点击高亮的任务。")
+                      ? text(step.id === "d-count" ? "ui.rightClickTheDiamondReward" : "ui.rightClickTheHighlightedQuest")
                       : action.target === "link-target" && step.id === "link"
-                        ? text("点击后一个任务。")
+                        ? text("ui.clickTheFollowingQuest")
                         : action.target === "bounty-pool" ||
                             action.target === "bounty-settings" ||
                             ["amount", "resource-search", "weight"].includes(action.target)
-                          ? text("示例值") + " · " + action.value
+                          ? text("ui.example") + " · " + action.value
                           : "",
         );
         const scope = action.scope ? api.find(action.scope)! : target;
@@ -656,7 +656,7 @@ function Guide() {
       ref={dialog}
       className="tour-dialog"
       data-running={running}
-      aria-label={text("新手引导")}
+      aria-label={text("ui.takeATour")}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -684,7 +684,7 @@ function Guide() {
             src={location.pathname}
             inert
             tabIndex={-1}
-            title={text("新手引导")}
+            title={text("ui.takeATour")}
           />
           <div className="tour-shade" ref={shade} />
           <div ref={secondary} className="tour-result" hidden />
@@ -703,7 +703,7 @@ function Guide() {
       >
         {screen === "chapters" ? (
           <>
-            <strong>{text("选择章节")}</strong>
+            <strong>{text("ui.chooseAChapter")}</strong>
             {chapters.map((c, n) => (
               <button
                 key={c.title}
@@ -718,7 +718,7 @@ function Guide() {
                   run({ index: 0, demo: true, previous: "", back: false, commit: false });
                 }}
               >
-                {text(c.title)} {c.title === "详情内编辑" && <small>{text("推荐先看")}</small>}{" "}
+                {text(c.title)} {c.title === "tour.editingInDetails" && <small>{text("ui.recommendedFirst")}</small>}{" "}
                 <span>{c.steps.length} ›</span>
               </button>
             ))}
@@ -731,34 +731,34 @@ function Guide() {
             <progress value={index + 1} max={steps.length} />
             <div>
               {stage === "loading"
-                ? text("正在准备") + "…"
-                : text(done ? "完成了！" : demo ? "正在示范" : "换你试试")}
+                ? text("ui.preparing") + "…"
+                : text(done ? "ui.done" : demo ? "ui.demonstrating" : "ui.yourTurn")}
             </div>
             <p>{text(step.text)}</p>
             <label>
-              {text("速度")}{" "}
+              {text("ui.speed")}{" "}
               <select
                 defaultValue={speed.current}
                 onChange={(e) => {
                   speed.current = Number(e.target.value);
                 }}
               >
-                <option value="1.5">{text("慢")}</option>
-                <option value="1">{text("正常")}</option>
-                <option value="0.6">{text("快")}</option>
+                <option value="1.5">{text("ui.slow")}</option>
+                <option value="1">{text("ui.normal")}</option>
+                <option value="0.6">{text("ui.fast")}</option>
               </select>
             </label>
             {instruction && <div className="tour-instruction">{instruction}</div>}
           </div>
         ) : screen === "error" ? (
-          text("示例加载失败，请稍后重试。")
+          text("ui.couldNotLoadTheSampleTryAgainLater")
         ) : (
           <>
-            <strong>{text("要不要看引导？")}</strong>
-            <p>{text("我们会用示例项目演示，你的项目会保持原样。")}</p>
+            <strong>{text("ui.takeAQuickTour")}</strong>
+            <p>{text("ui.weLlUseASampleProjectAndLeave")}</p>
           </>
         )}
-        {skipped && <small>{text("暂时找不到目标，已跳过")}</small>}
+        {skipped && <small>{text("ui.targetUnavailableStepSkipped")}</small>}
         {running && (
           <div className="tour-controls">
             {demo ? (
@@ -775,30 +775,30 @@ function Guide() {
                     setPaused(!paused);
                   }}
                 >
-                  {text(paused ? "继续" : "暂停")}
+                  {text(paused ? "ui.resume" : "ui.pause")}
                 </button>
-                <button onClick={() => visit(index, false)}>{text("跳过示范")}</button>
+                <button onClick={() => visit(index, false)}>{text("ui.skipDemo")}</button>
               </>
             ) : (
               <>
-                <button onClick={() => visit(index)}>{text(done ? "再看一遍" : "提示")}</button>
-                {!done && <button onClick={() => visit(index + 1)}>{text("跳过练习")}</button>}
+                <button onClick={() => visit(index)}>{text(done ? "ui.replay" : "ui.hint")}</button>
+                {!done && <button onClick={() => visit(index + 1)}>{text("ui.skipPractice")}</button>}
               </>
             )}
             <button disabled={!index} onClick={() => visit(index - 1)}>
-              {text("上一步")}
+              {text("ui.previous")}
             </button>
             <button className="primary" disabled={!done} onClick={() => visit(index + 1, true, true)}>
-              {text(index === steps.length - 1 ? "完成" : "下一步")}
+              {text(index === steps.length - 1 ? "ui.complete" : "ui.next")}
             </button>
           </div>
         )}
         <div className="tour-controls">
-          <button onClick={close}>{text(running ? "跳过引导" : "跳过")}</button>
-          {running && <button onClick={chaptersMenu}>{text("返回章节")}</button>}
+          <button onClick={close}>{text(running ? "ui.skipTour" : "ui.skip")}</button>
+          {running && <button onClick={chaptersMenu}>{text("ui.chapters")}</button>}
           {screen === "prompt" && (
             <button className="primary" onClick={chaptersMenu}>
-              {text("开始")}
+              {text("ui.start")}
             </button>
           )}
         </div>

@@ -36,27 +36,27 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
     onChange(withTargets(entry, head, [...family.members], { id: family.id, tag: kind === "item" ? family.tag : undefined }));
   };
   return <div className="field any-of-fields">
-    {families.length > 0 && <label className="field">{uiText("同源家族")}
+    {families.length > 0 && <label className="field">{uiText("ui.itemFamily")}
       <select value={group?.id ?? ""} onChange={event => chooseFamily(event.target.value)}>
-        <option value="">{alternatives.length ? uiText("自定义备选") : uiText("不使用")}</option>
+        <option value="">{alternatives.length ? uiText("ui.customAlternatives") : uiText("ui.none2")}</option>
         {families.map(family => <option key={family.id} value={family.id}>{family.name[locale]}</option>)}
       </select>
     </label>}
-    <span>{uiText("备选目标（任意一种都计入同一进度）")}</span>
+    <span>{uiText("ui.alternativesAnyOfThemCountsTowardTheSame")}</span>
     <div className="any-of-chips">
       {alternatives.map(id => {
         const resource = describe(id);
         return <span key={id} className="any-of-chip" title={id}>
           <ResourceArt icon={resource.icon} entityId={pickerKind === "entity" ? resource.id : undefined} label={resource[locale]} />
           <span>{resource[locale] || id}</span>
-          <button type="button" className="ghost" aria-label={uiText("移除")}
+          <button type="button" className="ghost" aria-label={uiText("ui.remove")}
             onClick={() => onChange(withTargets(entry, primary, alternatives.filter(other => other !== id)))}>×</button>
         </span>;
       })}
       {alternatives.length < MAX_ALTERNATIVES &&
-        <button type="button" className="ghost" onClick={() => setAdding(true)}>+ {uiText("添加备选")}</button>}
+        <button type="button" className="ghost" onClick={() => setAdding(true)}>+ {uiText("ui.addAlternative")}</button>}
     </div>
-    {group?.tag && kind === "item" && <small className="hint">{uiText("游戏内同时按物品标签匹配：")}{group.tag}</small>}
+    {group?.tag && kind === "item" && <small className="hint">{uiText("ui.inGameItemsWithThisTagAlsoCount")}{group.tag}</small>}
     {feedback}
     {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary, alternatives: [], selectionLimit: MAX_ALTERNATIVES - alternatives.length }}
       onClose={() => setAdding(false)} onCommit={(id, _count, selected = []) => {

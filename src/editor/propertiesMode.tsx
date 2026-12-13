@@ -35,11 +35,11 @@ export function setPropertiesMode(mode: PropertiesMode) {
 
 export function PropertiesModeToggle() {
   const mode = usePropertiesMode();
-  return <div className="properties-mode" role="group" aria-label={uiText("属性面板")}>
-    <span>{uiText("属性面板")}</span>
+  return <div className="properties-mode" role="group" aria-label={uiText("ui.propertiesPanel")}>
+    <span>{uiText("ui.propertiesPanel")}</span>
     <div className="segments">
-      <button type="button" aria-pressed={mode === "docked"} onClick={() => setPropertiesMode("docked")}>{uiText("固定栏")}</button>
-      <button type="button" aria-pressed={mode === "drawer"} onClick={() => setPropertiesMode("drawer")}>{uiText("抽屉")}</button>
+      <button type="button" aria-pressed={mode === "docked"} onClick={() => setPropertiesMode("docked")}>{uiText("ui.docked")}</button>
+      <button type="button" aria-pressed={mode === "drawer"} onClick={() => setPropertiesMode("drawer")}>{uiText("ui.drawer")}</button>
     </div>
   </div>;
 }

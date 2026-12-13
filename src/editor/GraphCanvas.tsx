@@ -225,7 +225,7 @@ export function GraphCanvas() {
   const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
-  const phoneLabel = uiText("手机可视宽度 {width}").replace("{width}", String(guide.width));
+  const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
   const updatePhoneLabel = () => {
     const node = viewport.current;
     const label = widthLabel.current;
@@ -272,7 +272,7 @@ export function GraphCanvas() {
     return () => observer.disconnect();
   }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
 
-  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("这一页不存在")}</div>;
+  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
 
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
@@ -347,22 +347,22 @@ export function GraphCanvas() {
       const multi = selectedIds(useEditor.getState().selection).length > 1;
       openContextMenu(x, y, [
         ...multi ? [] : [
-          { label: uiText("打开详情"), run: () => window.dispatchEvent(new Event("tzgq:edit-detail")) },
-          { label: uiText("编辑"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
-          { label: uiText("复制 ID"), run: async () => {
+          { label: uiText("ui.openDetails"), run: () => window.dispatchEvent(new Event("tzgq:edit-detail")) },
+          { label: uiText("ui.edit"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
+          { label: uiText("ui.copyID"), run: async () => {
             try {
               await navigator.clipboard.writeText(id);
-              setClipboardStatus(uiText("已复制任务 ID"));
+              setClipboardStatus(uiText("ui.questIDCopied"));
             } catch {
-              setClipboardStatus(uiText("无法访问系统剪贴板"));
+              setClipboardStatus(uiText("ui.couldNotAccessTheSystemClipboard"));
             }
           } },
-          { label: uiText("添加后继"), run: () => chain(id, "x") },
-          { label: uiText("添加分支"), run: () => chain(id, "y") },
-          { tour: "link", label: uiText("点击以连接任务"), run: () => setLinkFrom(id) },
+          { label: uiText("ui.addSuccessor"), run: () => chain(id, "x") },
+          { label: uiText("ui.addBranch"), run: () => chain(id, "y") },
+          { tour: "link", label: uiText("ui.clickToConnectTasks"), run: () => setLinkFrom(id) },
         ],
-        { label: uiText("复制"), run: store.copyNodes },
-        { label: uiText("删除"), run: store.deleteSelection },
+        { label: uiText("ui.copy"), run: store.copyNodes },
+        { label: uiText("ui.delete"), run: store.deleteSelection },
       ]);
       return;
     }
@@ -370,27 +370,27 @@ export function GraphCanvas() {
       const index = Number(edgeIndex);
       const edge = edges[index];
       if (!edge) return;
-      const routes = [["tree", "树状"], ["orthogonal", "直角"], ["angled", "多角度"], ["diagonal", "斜线"], ["manual", "手动"]] as const;
+      const routes = [["tree", "ui.tree"], ["orthogonal", "ui.orthogonal"], ["angled", "ui.angled"], ["diagonal", "ui.diagonal"], ["manual", "ui.manual"]] as const;
       select({ kind: "edge", index });
       openContextMenu(x, y, [
-        { label: uiText("走线方式"), children: routes.map(([route, label]) => ({ label: uiText(label), run: () => store.setEdgeRoute(index, route) })) },
-        { label: uiText("清除拐点"), disabled: !edge.waypoints?.length, run: () => store.clearWaypoints(index) },
-        { label: uiText("删除这条依赖"), run: () => { store.removeDep(edge.from, edge.to); select(null); } },
+        { label: uiText("ui.connectionStyle"), children: routes.map(([route, label]) => ({ label: uiText(label), run: () => store.setEdgeRoute(index, route) })) },
+        { label: uiText("ui.clearWaypoints"), disabled: !edge.waypoints?.length, run: () => store.clearWaypoints(index) },
+        { label: uiText("ui.removeDependency"), run: () => { store.removeDep(edge.from, edge.to); select(null); } },
       ]);
       return;
     }
     const point = snapToAxes(pointOf({ clientX: x, clientY: y }), quests);
     openContextMenu(x, y, [
-      { label: uiText("新建任务"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
+      { label: uiText("ui.newQuest"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
         label: uiText(conditionChoices[type][1]), icon: <EntryTypeIcon source={conditionChoices[type][0]} />, run: () => {
           const condition = blankCondition("confirm", type);
           const created = addQuest(point.x, point.y, condition);
           if (created) setCreation({ id: created, condition });
         },
       })) },
-      { label: uiText("粘贴"), disabled: !store.clipboard, children: [
-        { label: `${uiText("粘贴节点（保留内部依赖）")} · Ctrl/⌘ V`, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
-        { label: `${uiText("粘贴节点（不带依赖）")} · Ctrl/⌘ Shift V`, run: () => { if (!store.pasteNodes(false)) store.notifyPlacement(); } },
+      { label: uiText("ui.paste"), disabled: !store.clipboard, children: [
+        { label: `${uiText("ui.pasteNodesWithInternalDependencies")} · Ctrl/⌘ V`, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
+        { label: `${uiText("ui.pasteNodesWithoutDependencies")} · Ctrl/⌘ Shift V`, run: () => { if (!store.pasteNodes(false)) store.notifyPlacement(); } },
       ] },
     ]);
   };
@@ -401,7 +401,7 @@ export function GraphCanvas() {
       ref={viewport}
       data-tour="canvas" className="quest-map-stage graph-embedded"
       tabIndex={0}
-      aria-label={uiText("任务画布")}
+      aria-label={uiText("ui.questCanvas")}
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onScroll={() => {
         updatePhoneLabel();
@@ -715,19 +715,19 @@ export function GraphCanvas() {
                   drag.current = { kind: "node", id: quest.id, ids, px: event.clientX, py: event.clientY, ox: quest.x - point.x, oy: quest.y - point.y };
                 }}
               >
-                {overflow > 0 && <title>{uiText("超出可见画布 {n} GUI 单位").replace("{n}", String(overflow))}</title>}
+                {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
                   </text>}
                 {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
-                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="var(--game-text)"><title>{uiText("拖到另一个节点建立依赖")}</title></circle>}
+                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
                 {selected && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
                 }}>
-                  <title>{uiText("添加后继（Tab）")}</title>
+                  <title>{uiText("ui.addSuccessorTab")}</title>
                   <circle cx={NODE_SIZE + 2} cy={NODE_HALF} r="5" fill="var(--game-info)" stroke="var(--game-text)" />
                   <path d={`M${NODE_SIZE - 1} ${NODE_HALF}h6m-3-3v6`} stroke="var(--game-text)" />
                 </g>}
@@ -775,7 +775,7 @@ export function GraphCanvas() {
                 const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(screenToPage);
                 drag.current = { kind: "resize-page", edge, index, screenToPage, px: event.clientX, py: event.clientY,
                   ox: point.x, oy: point.y };
-              }}><title>{uiText("调整页面尺寸")}</title></rect>
+              }}><title>{uiText("ui.resizePage")}</title></rect>
             {(pageSize ? drag.current?.index === index : hoverHandle === index) &&
               <text className={pageSize?.limited ? "canvas-id-label page-size-limited" : "canvas-id-label"} data-page-dimensions="" x={0} y={-9 / 6 * handleSize.y}
                 pointerEvents="none">{draftPage.width}×{draftPage.height}</text>}
@@ -783,10 +783,10 @@ export function GraphCanvas() {
         })}
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
-      {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("点击目标任务建立依赖，Esc 取消")}</div>}
+      {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("ui.clickADestinationToConnectOrPressEsc")}</div>}
     </div>
       {bookTarget.kind === "phone" && <span className="phone-width-label phone-width-header">{phoneLabel}</span>}
-      <button type="button" className="graph-zoom-reset" title={uiText("恢复到 100%")}
+      <button type="button" className="graph-zoom-reset" title={uiText("ui.resetTo100")}
         onClick={() => {
           const node = viewport.current;
           if (!node) return;
@@ -795,11 +795,11 @@ export function GraphCanvas() {
         }}>{Math.round(zoom * 100)}%</button>
       <CanvasStatusBar cursor={cursor} page={page} />
       {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
-        <span>{uiText("滚轮滚动 · Shift 横移或缩放节点 · Ctrl/⌘ 缩放画布")}</span>
+        <span>{uiText("ui.wheelToScrollShiftToPanOrResize")}</span>
         <button type="button" onClick={() => {
           localStorage.setItem("tzgq.hideWheelHint", "true");
           setWheelHint(false);
-        }}>{uiText("不再显示")}</button>
+        }}>{uiText("ui.donTShowAgain")}</button>
       </div>}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}

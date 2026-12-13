@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { languagePaths } from "../../scripts/name-shards";
+import { mkdir, mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
@@ -24,8 +25,7 @@ it("matches reordered and aliased texture keys, shares egg artwork, and reports 
       put("metadata/vanilladata_modules/mojang-items.json", data(itemIds)),
       put("metadata/vanilladata_modules/mojang-blocks.json", data([])),
       put("metadata/vanilladata_modules/mojang-entities.json", data(["pig", "cow", "xp_bottle", "dragon_fireball"])),
-      put("resource_pack/texts/en_US.lang", ""),
-      put("resource_pack/texts/zh_CN.lang", ""),
+      ...languagePaths.map(path => put("resource_pack/" + path, "entity.cow.name=fixture-" + path)),
       put("resource_pack/textures/terrain_texture.json", {}),
       put("resource_pack/blocks.json", {}),
       put("resource_pack/textures/item_texture.json", { texture_data: {
@@ -43,6 +43,9 @@ it("matches reordered and aliased texture keys, shares egg artwork, and reports 
     ]);
     const index = { blocks: [], items: [], entities: [], sources: {}, entityAliases: {} };
     const report = await fillOfficialArt(resourcePack, output, index);
+    const names = JSON.parse(await readFile(join(output, "names/ja_JP.json"), "utf8"));
+    expect(names.names["entity/minecraft:cow"]).toBe("fixture-texts/ja_JP.lang");
+    expect(names.source).toBe("official");
     expect(index.items).toEqual(["cow_spawn_egg", "empty_map", "experience_bottle", "frame", "glow_frame", "magenta_bundle", "pig_spawn_egg"]);
     expect(index.entities).toEqual(["cow", "dragon_fireball", "pig"]);
     expect(index.sources).toHaveProperty(["entities/dragon_fireball"], "official-flat");

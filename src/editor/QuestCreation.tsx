@@ -13,7 +13,7 @@ export function QuestCreation({ initial, onCommit, onClose }: {
     onCommit={(id, count, alternatives) => onCommit(withResource(initial, id, count, alternatives))} />;
   const [, title, help] = conditionChoices[initial.type];
   return <Modal title={uiText(title)} onClose={onClose}
-    onSubmit={() => { onCommit(initial); onClose(); }} footer={<button className="primary">{uiText("确认")}</button>}>
+    onSubmit={() => { onCommit(initial); onClose(); }} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
     <p>{uiText(help)}</p>
   </Modal>;
 }

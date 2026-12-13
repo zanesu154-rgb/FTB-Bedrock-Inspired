@@ -1,3 +1,5 @@
+import { message } from "../i18n/messages";
+import type { SiteLocale } from "../i18n/registry";
 import { pngSize } from "../editor/nineSlice";
 import { isConfigId, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
 import { isPng } from "../skin/uploads";
@@ -96,22 +98,22 @@ export function backgroundTotalBytes(config: QuestConfig, files: Readonly<Record
   return total;
 }
 
-export function backgroundTotalError(bytes: number, en = false): string | undefined {
+export function backgroundTotalError(bytes: number, site: SiteLocale = "zh_CN"): string | undefined {
   if (bytes <= BG_MAX_TOTAL) return undefined;
-  return en ? `Backgrounds total ${Math.ceil(bytes / 1024)} KB. The limit is ${BG_MAX_TOTAL_MB} MB.` : `背景图合计不能超过 ${BG_MAX_TOTAL_MB} MB，当前为 ${Math.ceil(bytes / 1024)} KB`;
+  return message(site, "background.total", { size: Math.ceil(bytes / 1024), limit: BG_MAX_TOTAL_MB });
 }
 
-export function backgroundFileError(bytes: Uint8Array, en = false): string | undefined {
-  if (!isPng(bytes)) return en ? "Background images must be PNG files." : "背景图必须是 PNG";
-  if (bytes.byteLength > BG_MAX_BYTES) return en ? `The background is ${Math.ceil(bytes.byteLength / 1024)} KB. The limit is ${BG_MAX_MB} MB.` : `背景图文件大小不能超过 ${BG_MAX_MB} MB，当前为 ${Math.ceil(bytes.byteLength / 1024)} KB`;
+export function backgroundFileError(bytes: Uint8Array, site: SiteLocale = "zh_CN"): string | undefined {
+  if (!isPng(bytes)) return message(site, "background.png");
+  if (bytes.byteLength > BG_MAX_BYTES) return message(site, "background.file", { size: Math.ceil(bytes.byteLength / 1024), limit: BG_MAX_MB });
   let size: readonly [number, number];
   try {
     size = pngSize(bytes);
   } catch {
-    return en ? "Background images must be PNG files." : "背景图必须是 PNG";
+    return message(site, "background.png");
   }
   if (size[0] > BG_MAX_EDGE || size[1] > BG_MAX_EDGE) {
-    return en ? `The background is ${size[0]}×${size[1]}. The maximum is 1024×1024.` : `背景图尺寸不能超过 1024×1024，当前为 ${size[0]}×${size[1]}`;
+    return message(site, "background.dimensions", { size: size.join("×") });
   }
   return undefined;
 }

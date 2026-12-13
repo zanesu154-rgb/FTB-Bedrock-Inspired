@@ -1,3 +1,4 @@
+import { message } from "../i18n/messages";
 import { z } from "zod";
 import { QUEST_STATES } from "../export/contract";
 import { migrateProject, type StoredProject } from "../schema/migrate";
@@ -116,7 +117,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
   for (const [id, source] of Object.entries(skinOverrides)) {
-    if (!icons.has(id)) throw new Error(siteLocale === "en_US" ? `Skin override ${id} is missing PNG asset ${source}.` : `皮肤覆盖 ${id} 缺少 PNG 素材 ${source}`);
+    if (!icons.has(id)) throw new Error(message(siteLocale, "validation.skin", { id, source }));
   }
 
   const progressModeLocked = full?.progressModeLocked ?? false;

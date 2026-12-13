@@ -13,7 +13,7 @@ export function Workshop() {
           onClick={() => {
             if (i !== order.length) {
               setOrder([]);
-              setMessage(t("顺序不对，请重试"));
+              setMessage(t("ui.tryADifferentOrder"));
               return;
             }
             setOrder([...order, i]);
@@ -21,7 +21,7 @@ export function Workshop() {
           }}
         >
           {order.includes(i) && i + 1 + ". "}
-          {t(["用 Minecraft 打开", "等待导入成功", "在世界中启用包"][i])}
+          {t(["ui.openWithMinecraft", "ui.waitForImport", "ui.enablePacksInTheWorld"][i])}
         </button>
       ))}
       <small>{message}</small>

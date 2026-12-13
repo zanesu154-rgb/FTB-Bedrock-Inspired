@@ -7,9 +7,9 @@ import { uiText } from "../../ui/siteLanguage";
 import { frameSize } from "../geometry";
 
 const builtIn = [
-  { name: "普通", shape: "circle", frameSize: 34 },
-  { name: "里程碑", shape: "diamond", frameSize: 44 },
-  { name: "小", shape: "square", frameSize: 26 },
+  { name: "ui.standard", shape: "circle", frameSize: 34 },
+  { name: "ui.milestone", shape: "diamond", frameSize: 44 },
+  { name: "ui.small", shape: "square", frameSize: 26 },
 ] satisfies AppearancePreset[];
 
 export function AppearancePresets({ quest }: { quest?: Quest }) {
@@ -23,17 +23,17 @@ export function AppearancePresets({ quest }: { quest?: Quest }) {
   const selected = presets[Number(chosen)] ?? builtIn[0];
   const index = Number(chosen) - builtIn.length;
   return <div className="appearance-presets">
-    <label className="field">{uiText("预设")}
+    <label className="field">{uiText("ui.preset")}
       <select value={chosen} onChange={event => { setChosen(event.target.value); setRenaming(null); }}>
         {presets.map((preset, i) => <option key={i} value={i}>{i < builtIn.length ? uiText(preset.name) : preset.name} · {preset.frameSize}</option>)}
       </select>
     </label>
     <div className="quest-actions">
-      <button type="button" className="ghost" onClick={() => apply(selected)}>{uiText("应用预设")}</button>
-      {quest && <button type="button" className="ghost" onClick={() => { setRenaming(-1); setName(""); }}>{uiText("另存为预设")}</button>}
+      <button type="button" className="ghost" onClick={() => apply(selected)}>{uiText("ui.applyPreset")}</button>
+      {quest && <button type="button" className="ghost" onClick={() => { setRenaming(-1); setName(""); }}>{uiText("ui.saveAsPreset")}</button>}
       {index >= 0 && custom[index] && <>
-        <button type="button" className="ghost" onClick={() => { setRenaming(index); setName(custom[index].name); }}>{uiText("重命名")}</button>
-        <button type="button" className="danger" onClick={() => { update(custom.filter((_, i) => i !== index)); setChosen("0"); setRenaming(null); }}>{uiText("删除预设")}</button>
+        <button type="button" className="ghost" onClick={() => { setRenaming(index); setName(custom[index].name); }}>{uiText("ui.rename")}</button>
+        <button type="button" className="danger" onClick={() => { update(custom.filter((_, i) => i !== index)); setChosen("0"); setRenaming(null); }}>{uiText("ui.deletePreset")}</button>
       </>}
     </div>
     {renaming !== null && <form onSubmit={event => {
@@ -44,9 +44,9 @@ export function AppearancePresets({ quest }: { quest?: Quest }) {
         setChosen(String(presets.length));
       } else update(custom.map((preset, i) => i === renaming ? { ...preset, name: name.trim() } : preset));
       setRenaming(null);
-    }}><label className="field">{uiText("预设名称")}<input autoFocus required value={name} onChange={event => setName(event.target.value)} /></label>
-      <button className="ghost">{uiText("确认")}</button>
-      <button type="button" className="ghost" onClick={() => setRenaming(null)}>{uiText("取消")}</button>
+    }}><label className="field">{uiText("ui.presetName")}<input autoFocus required value={name} onChange={event => setName(event.target.value)} /></label>
+      <button className="ghost">{uiText("ui.confirm")}</button>
+      <button type="button" className="ghost" onClick={() => setRenaming(null)}>{uiText("ui.cancel")}</button>
     </form>}
   </div>;
 }

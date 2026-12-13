@@ -42,25 +42,25 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
   const describe = (id: string) => describeResource(pickerKind, id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const self = describe(primary);
   if (!draft) {
-    return <Modal title={uiText("转为同源家族")} onClose={onClose} onSubmit={() => {}} footer={null}>
+    return <Modal title={uiText("ui.convertToItemFamily2")} onClose={onClose} onSubmit={() => {}} footer={null}>
       <div className="family-choices">
         {families.map(family => <button key={family.id} type="button" onClick={() => setDraft({ family, members: [...family.members] })}>
           <ResourceArt icon={describe(family.members[0]).icon} label={family.name[locale]} />
           <span>{family.name[locale]}</span>
-          <small>{uiText("{n} 种").replace("{n}", String(family.members.length))}{family.tag && kind === "item" ? ` · #${family.tag}` : ""}</small>
+          <small>{uiText("ui.nKinds").replace("{n}", String(family.members.length))}{family.tag && kind === "item" ? ` · #${family.tag}` : ""}</small>
         </button>)}
-        {!families.length && <p>{uiText("{name} 不属于任何内置家族。").replace("{name}", self[locale] || primary)}</p>}
-        <button type="button" className="ghost" onClick={() => setDraft({ members: targets })}>{uiText("自定义备选…")}</button>
+        {!families.length && <p>{uiText("ui.nameIsNotInAnyBuiltInFamily").replace("{name}", self[locale] || primary)}</p>}
+        <button type="button" className="ghost" onClick={() => setDraft({ members: targets })}>{uiText("ui.customAlternatives2")}</button>
       </div>
     </Modal>;
   }
-  const title = draft.family ? draft.family.name[locale] : uiText("自定义备选");
+  const title = draft.family ? draft.family.name[locale] : uiText("ui.customAlternatives");
   const remove = (id: string) => setDraft({ members: draft.members.filter(member => member !== id) });
-  return <Modal title={uiText("{name} 适用的物品").replace("{name}", title)} onClose={onClose}
+  return <Modal title={uiText("ui.validItemsForName").replace("{name}", title)} onClose={onClose}
     onSubmit={() => { onCommit(applyFamilyDraft(entry, draft)); onClose(); }}
     footer={<>
-      <button type="button" className="ghost" onClick={() => setDraft(undefined)}>{uiText("返回")}</button>
-      <button className="primary" disabled={draft.members.length < 1}>{uiText("确定")}</button>
+      <button type="button" className="ghost" onClick={() => setDraft(undefined)}>{uiText("ui.back")}</button>
+      <button className="primary" disabled={draft.members.length < 1}>{uiText("ui.ok")}</button>
     </>}>
     <div className="family-preview" role="list">
       {draft.members.map(id => {
@@ -68,13 +68,13 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
         const name = resource[locale] || id;
         return <span key={id} role="listitem" className="family-member" title={`${name}\n${id}`}>
           <ResourceArt icon={resource.icon} entityId={pickerKind === "entity" ? id : undefined} label={name} />
-          {draft.members.length > 1 && <button type="button" aria-label={`${uiText("移除")} ${name}`} onClick={() => remove(id)}>×</button>}
+          {draft.members.length > 1 && <button type="button" aria-label={`${uiText("ui.remove")} ${name}`} onClick={() => remove(id)}>×</button>}
         </span>;
       })}
-      <button type="button" className="family-add" aria-label={uiText("添加备选")} onClick={() => setAdding(true)}>+</button>
+      <button type="button" className="family-add" aria-label={uiText("ui.addAlternative")} onClick={() => setAdding(true)}>+</button>
     </div>
-    {draft.family?.tag && kind === "item" && <small className="hint">{uiText("游戏内同时按物品标签匹配：")}{draft.family.tag}</small>}
-    {draft.family && <small className="hint">{uiText("增删成员会改为自定义备选。")}</small>}
+    {draft.family?.tag && kind === "item" && <small className="hint">{uiText("ui.inGameItemsWithThisTagAlsoCount")}{draft.family.tag}</small>}
+    {draft.family && <small className="hint">{uiText("ui.addingOrRemovingMembersTurnsThisIntoCustom")}</small>}
     {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary }} onClose={() => setAdding(false)} onCommit={id => {
       setAdding(false);
       if (id && !draft.members.includes(id)) setDraft({ members: [...draft.members, id] });

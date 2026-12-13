@@ -57,3 +57,11 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 ### Exported `.mcaddon` Packages
 
 When an exported `.mcaddon` package includes any of the third-party materials listed above (such as Minecraft vanilla textures/rendered icons or other user-imported third-party assets), those materials remain subject to their respective licenses and usage terms rather than this project's MIT License.
+
+### 越南语社区名称候选来源 / Vietnamese community names
+
+[Vietnamese Language Pack](https://www.curseforge.com/minecraft-bedrock/texture-packs/vietnamese-language-pack-viet-hoa) · [All Rights Reserved](https://www.curseforge.com/minecraft-bedrock/texture-packs/vietnamese-language-pack-viet-hoa/license)
+
+此社区项目并非 Mojang 官方来源。尚未取得提取和再分发授权，仓库和发布产物均不包含该语言文件或其提取名称。获授权后须先在此记录许可依据、署名和文件 SHA-256，再启用对应索引。
+
+Neither the community file nor names extracted from it are distributed. Explicit permission, attribution and a verified digest are required before inclusion.

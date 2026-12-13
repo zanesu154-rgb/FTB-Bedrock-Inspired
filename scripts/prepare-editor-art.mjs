@@ -103,9 +103,10 @@ export async function prepareEditorArt(output, archives = [], log = console.log,
   if (official !== false) {
     try {
       const report = await withOfficialPack(typeof official === "string" ? official : undefined,
-        resourcePack => fillOfficialArt(resourcePack, output, index));
+        (resourcePack, origin) => fillOfficialArt(resourcePack, output, index, origin));
       log("Artwork coverage by source:", JSON.stringify(report, null, 2));
     } catch (error) {
+      if (official === true || error.message === "Required name index unavailable" || error.path?.endsWith(".lang")) throw error;
       log("Warning: Mojang artwork fallback unavailable:", error instanceof Error ? error.message : String(error));
     }
   }

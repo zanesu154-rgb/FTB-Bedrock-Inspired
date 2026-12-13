@@ -1,3 +1,4 @@
+import { message } from "../i18n/messages";
 import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
 import { LOTTERY_RARITIES, lotteryAnimated } from "./lottery";
 import { lotteryArtSource } from "./detailUi";
@@ -46,7 +47,7 @@ const EDGE_STATES = [LOCKED, ACTIVE, COMPLETE, "hover"] as const;
 const SHELL = ["shell", "sidebar", "canvas", "hover"] as const;
 
 export type PackInput = {
-  siteLocale?: keyof LangPack;
+  siteLocale?: import("../i18n/registry").SiteLocale;
   config: QuestConfig;
   buildId?: string;
   edgeWidth?: EdgeWidth;
@@ -126,7 +127,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
-      ? `${input.siteLocale === "en_US" ? "Confirm pages over the limit:" : "超限页需要确认："}\n${gate.overLimit.map((issue) => issue.message).join("\n")}`
+      ? `${message(input.siteLocale, "validation.limit")}\n${gate.overLimit.map((issue) => issue.message).join("\n")}`
       : issues.filter((issue) => issue.severity === "error").map((issue) => issue.message).join("\n");
     throw new Error(detail || "校验未通过");
   }

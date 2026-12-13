@@ -20,35 +20,30 @@ import { LOTTERY_RARITIES, type Rarity } from "../../export/lottery";
 import { LOOT_TABLE_GROUPS, OFFICIAL_LOOT_TABLES, lootTableGroup, lootTableName } from "../lootTables";
 
 export const conditionChoices = {
-  collect: ["minecraft:oak_planks", "收集", "检查玩家背包中的指定物品。"],
-  kill: ["minecraft:iron_sword", "击杀", "记录玩家击败指定实体或实体家族的次数。"],
-  break_block: ["minecraft:coal", "破坏方块", "记录玩家破坏指定方块的次数。"],
-  place_block: ["minecraft:grass_block", "放置方块", "记录玩家放置指定方块的次数。"],
-  interact_entity: ["minecraft:emerald", "交互实体", "记录玩家与指定实体交互的次数。"],
-  use_item: ["minecraft:ender_pearl", "使用物品", "记录玩家使用指定物品的次数。"],
-  reach_dimension: ["minecraft:netherrack", "到达维度", "检测玩家是否进入目标维度。"],
-  reach_biome: ["minecraft:grass_block", "到达群系", "检测玩家是否进入目标群系。"],
-  reach_height: ["minecraft:elytra", "到达高度", "检测玩家是否到达指定高度。"],
-  reach_area: ["minecraft:compass", "到达区域", "检测玩家是否进入指定维度中的坐标区域。"],
-  has_tag: ["minecraft:name_tag", "拥有标签", "检测玩家是否拥有指定标签。"],
-  scoreboard: ["minecraft:oak_sign", "计分板分数", "检测玩家在指定计分板目标上的分数是否达标。"],
-  script_event: ["minecraft:command_block", "外部信号", "接收外部附加包或命令以玩家身份发送的信号。"],
-  checkmark: [BTB_CHECK, "手动勾选", "由玩家在任务书中手动完成。"],
+  collect: ["minecraft:oak_planks", "ui.collect", "ui.checksForTheSpecifiedItemsInThePlayer"],
+  kill: ["minecraft:iron_sword", "ui.defeat", "ui.countDefeatingASpecificEntityOrEntityFamily"],
+  break_block: ["minecraft:coal", "ui.breakBlock", "ui.countBreakingASpecificBlock"],
+  place_block: ["minecraft:grass_block", "ui.placeBlock", "ui.countPlacingASpecificBlock"],
+  interact_entity: ["minecraft:emerald", "ui.interactWithEntity", "ui.countInteractingWithASpecificEntity"],
+  use_item: ["minecraft:ender_pearl", "ui.useItem", "ui.countUsingASpecificItem"],
+  reach_dimension: ["minecraft:netherrack", "ui.reachDimension", "ui.checksWhetherThePlayerEntersTheTargetDimension"],
+  reach_biome: ["minecraft:grass_block", "ui.reachBiome", "ui.checksWhetherThePlayerEntersTheTargetBiome"],
+  reach_height: ["minecraft:elytra", "ui.reachHeight", "ui.checkIfThePlayerReachesATargetY"],
+  reach_area: ["minecraft:compass", "ui.reachArea", "ui.checkIfThePlayerEntersACoordinateBox"],
+  has_tag: ["minecraft:name_tag", "ui.hasTag", "ui.checkIfThePlayerHasASpecificTag"],
+  scoreboard: ["minecraft:oak_sign", "ui.scoreboard2", "ui.checkIfThePlayerSScoreOnAn"],
+  script_event: ["minecraft:command_block", "ui.scriptEvent", "ui.receiveASignalSentAsThePlayerFrom"],
+  checkmark: [BTB_CHECK, "ui.manualCheck", "ui.thePlayerChecksOffThisObjectiveInThe"],
 } as const;
-/** Rarity names, lowest first; each has its own frame in the lottery. */
-const RARITY_LABELS: Record<Rarity, readonly [en: string, zh: string]> = {
-  common: ["Common", "普通"], uncommon: ["Uncommon", "优秀"], rare: ["Rare", "稀有"], epic: ["Epic", "史诗"], legend: ["Legendary", "传说"],
-};
-
 /** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
 function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
   const locale = useEditor(state => state.locale);
-  return <select data-tour="rarity" aria-label={uiText("稀有度")} value={value.rarity ?? "common"} onChange={event => {
+  return <select data-tour="rarity" aria-label={uiText("ui.rarity")} value={value.rarity ?? "common"} onChange={event => {
     const rarity = event.target.value as Rarity;
     const { rarity: _rarity, ...rest } = value;
     onChange((rarity === "common" ? rest : { ...rest, rarity }) as T);
   }}>
-    {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{RARITY_LABELS[entry][locale === "zh_CN" ? 1 : 0]}</option>)}
+    {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{uiText("ui.rarity." + entry, locale)}</option>)}
   </select>;
 }
 
@@ -61,12 +56,12 @@ function FamilyPicker({ value, locale, onChange }: { value: string; locale: "en_
   const label = (id: string) => `${ENTITY_FAMILY_ART[id].name[locale]} · ${id}`;
   const common = COMMON_FAMILIES.filter(id => ENTITY_FAMILY_ART[id]);
   const rest = Object.keys(ENTITY_FAMILY_ART).filter(id => !common.includes(id as typeof common[number]))
-    .sort((a, b) => ENTITY_FAMILY_ART[a].name[locale].localeCompare(ENTITY_FAMILY_ART[b].name[locale], locale === "zh_CN" ? "zh" : "en"));
-  return <label className="field">{uiText("实体家族")}
+    .sort((a, b) => ENTITY_FAMILY_ART[a].name[locale].localeCompare(ENTITY_FAMILY_ART[b].name[locale], locale.replace("_", "-")));
+  return <label className="field">{uiText("ui.entityFamily")}
     <select value={ENTITY_FAMILY_ART[value] ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
-      <option value="">{uiText("自定义")}</option>
-      <optgroup label={uiText("常用")}>{common.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
-      <optgroup label={uiText("全部")}>{rest.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
+      <option value="">{uiText("ui.custom")}</option>
+      <optgroup label={uiText("ui.common")}>{common.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
+      <optgroup label={uiText("ui.all")}>{rest.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
     </select>
   </label>;
 }
@@ -74,9 +69,9 @@ function FamilyPicker({ value, locale, onChange }: { value: string; locale: "en_
 /** Vanilla loot tables grouped by where they come from; custom paths stay in the text field below. */
 function LootTablePicker({ value, locale, onChange }: { value: string; locale: "en_US" | "zh_CN"; onChange: (table: string) => void }) {
   const index = locale === "zh_CN" ? 1 : 0;
-  return <label className="field">{uiText("原版战利品表")}
+  return <label className="field">{uiText("ui.vanillaLootTable")}
     <select value={OFFICIAL_LOOT_TABLES.includes(value) ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
-      <option value="">{uiText("自定义")}</option>
+      <option value="">{uiText("ui.custom")}</option>
       {LOOT_TABLE_GROUPS.map(group => <optgroup key={group.id} label={group.name[index]}>
         {OFFICIAL_LOOT_TABLES.filter(path => lootTableGroup(path) === group.id).map(path => <option key={path} value={path}>
           {lootTableName(path, locale) ?? path}
@@ -86,12 +81,12 @@ function LootTablePicker({ value, locale, onChange }: { value: string; locale: "
   </label>;
 }
 export const rewardChoices = {
-  item: ["minecraft:oak_planks", "物品", "发放指定物品。"],
-  xp: ["minecraft:experience_bottle", "经验", "发放经验点数或等级。"],
-  command: ["minecraft:command_block", "命令", "以领取玩家身份执行一条命令。"],
-  loot_table: ["minecraft:chest", "战利品表", "在玩家脚下生成指定战利品表的掉落物。"],
-  random: ["textures/ui/random_dice", "随机奖励", "按权重从候选池中随机抽取 1 项发放。"],
-  choice: ["textures/ui/icon_blackfriday", "自选奖励", "让玩家从 2～4 项奖励中任选 1 项领取。"],
+  item: ["minecraft:oak_planks", "ui.item", "ui.grantsTheSpecifiedItems"],
+  xp: ["minecraft:experience_bottle", "ui.experience", "ui.grantsExperiencePointsOrLevels"],
+  command: ["minecraft:command_block", "ui.command", "ui.runACommandAsTheClaimingPlayer"],
+  loot_table: ["minecraft:chest", "ui.lootTable", "ui.spawnDropsFromABehaviorPackLootTable"],
+  random: ["textures/ui/random_dice", "ui.randomReward", "ui.pickOneRewardFromAWeightedPool"],
+  choice: ["textures/ui/icon_blackfriday", "ui.choiceReward", "ui.letThePlayerChoose1Of24"],
 } as const;
 type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = {
@@ -107,15 +102,15 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
   return <article className="entry-card" data-entry-key={entryKey}
     data-tour={index === count - 1 ? (entryKey.startsWith("conditions/") ? "last-condition" : "last-reward") : undefined} tabIndex={-1}>
     <header><span className="entry-ordinal">{index + 1}</span>{art ?? <EntryTypeIcon source={icon} />}
-      <strong>{uiText(title)}</strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
+      <strong>{uiText(title)}</strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("ui.change")}</button></header>
     <p className="entry-summary">{summary}</p>
     {children}
     <footer>
-      <button type="button" className="ghost" disabled={index === 0} onClick={() => onMove(index - 1)}>{uiText("上移")}</button>
-      <button type="button" className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("下移")}</button>
-      <button type="button" className="danger" onClick={onRemove}>{uiText("删除")}</button>
+      <button type="button" className="ghost" disabled={index === 0} onClick={() => onMove(index - 1)}>{uiText("ui.moveUp")}</button>
+      <button type="button" className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("ui.moveDown")}</button>
+      <button type="button" className="danger" onClick={onRemove}>{uiText("ui.delete")}</button>
     </footer>
-    {picking && <Modal title={uiText("选择类型")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
+    {picking && <Modal title={uiText("ui.chooseType")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
         const [source, label, help] = options[value];
         return <button type="button" key={value} data-tour={"entry-" + value} aria-pressed={value === kind} onClick={() => {
@@ -175,7 +170,7 @@ function CopySnippet({ label, code }: { label: string; code: string }) {
         navigator.clipboard?.writeText(code).catch(() => {});
         setCopied(true);
         setTimeout(() => setCopied(false), 1200);
-      }}>{uiText(copied ? "已复制" : "复制")}</button>
+      }}>{uiText(copied ? "ui.copied" : "ui.copy")}</button>
     </div>
   </div>;
 }
@@ -227,20 +222,20 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           {"when" in entry && entry.when?.time ? <img alt="" width={16} height={16} data-time-icon={entry.when.time} src={timeArt(release, entry.when.time)} /> : null}
         </>} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "kill" && <label className="field">{uiText("匹配方式")}
+        {entry.type === "kill" && <label className="field">{uiText("ui.matchBy")}
           <select value={isKillFamily ? "family" : "entityId"} onChange={event => {
             const base = { id: entry.id, type: "kill" as const, count: entry.count, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
             replace(event.target.value === "family"
               ? { ...base, family: "monster" }
               : { ...base, entityId: "minecraft:zombie" });
           }}>
-            <option value="entityId">{uiText("实体 ID")}</option>
-            <option value="family">{uiText("实体家族")}</option>
+            <option value="entityId">{uiText("ui.entityID")}</option>
+            <option value="family">{uiText("ui.entityFamily")}</option>
           </select>
         </label>}
         {isKillFamily && <>
           <FamilyPicker value={entry.family ?? ""} locale={context.locale} onChange={family => replace({ ...entry, family })} />
-          <Field field={`conditions.${index}.family`} label={uiText("家族 ID")} value={entry.family ?? ""}
+          <Field field={`conditions.${index}.family`} label={uiText("ui.familyID")} value={entry.family ?? ""}
             onCommit={value => replace({ ...entry, family: value.trim() })} />
         </>}
         {target && <ResourceField advanced={advanced} target={target}
@@ -248,18 +243,18 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
         {supportsAnyOf(entry) && <AnyOfFields entry={entry} field={`conditions.${index}.${anyOfField(entry)}`} onChange={replace} />}
         {entry.type === "reach_height" && <>
-          <Field field={`conditions.${index}.y`} label={uiText("目标高度 Y")} value={String(entry.y)}
+          <Field field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
             onCommit={value => replace({ ...entry, y: Number(value) })} />
-          <label className="field">{uiText("方向")}
+          <label className="field">{uiText("ui.direction")}
             <select value={entry.direction} onChange={event => replace({ ...entry, direction: event.target.value as "above" | "below" })}>
-              <option value="above">{uiText("高于或等于 (≥)")}</option>
-              <option value="below">{uiText("低于或等于 (≤)")}</option>
+              <option value="above">{uiText("ui.aboveOrEqual")}</option>
+              <option value="below">{uiText("ui.belowOrEqual")}</option>
             </select>
           </label>
         </>}
         {entry.type === "reach_area" && <>
           <div className="field">
-            <span>{uiText("最小坐标 (min)")}</span>
+            <span>{uiText("ui.minCorner")}</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
               {(["X", "Y", "Z"] as const).map((axis, i) => (
                 <Field key={axis} field={`conditions.${index}.min`} label={axis} value={String(entry.min[i])} placeholder={String([0, 60, 0][i])}
@@ -272,7 +267,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             </div>
           </div>
           <div className="field">
-            <span>{uiText("最大坐标 (max)")}</span>
+            <span>{uiText("ui.maxCorner")}</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
               {(["X", "Y", "Z"] as const).map((axis, i) => (
                 <Field key={axis} field={`conditions.${index}.max`} label={axis} value={String(entry.max[i])} placeholder={String([10, 80, 10][i])}
@@ -285,32 +280,32 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             </div>
           </div>
         </>}
-        {entry.type === "has_tag" && <Field field={`conditions.${index}.tag`} label={uiText("标签")} value={entry.tag}
+        {entry.type === "has_tag" && <Field field={`conditions.${index}.tag`} label={uiText("ui.tag")} value={entry.tag}
           onCommit={value => replace({ ...entry, tag: value })} />}
         {entry.type === "scoreboard" && <>
-          <Field field={`conditions.${index}.objective`} label={uiText("计分板目标")} value={entry.objective}
+          <Field field={`conditions.${index}.objective`} label={uiText("ui.objective")} value={entry.objective}
             onCommit={value => replace({ ...entry, objective: value })} />
-          <Field field={`conditions.${index}.min`} label={uiText("最低分数")} value={String(entry.min)}
+          <Field field={`conditions.${index}.min`} label={uiText("ui.minimumScore")} value={String(entry.min)}
             onCommit={value => replace({ ...entry, min: Number(value) })} />
         </>}
         {entry.type === "script_event" && <>
-          <Field field={`conditions.${index}.eventId`} label={uiText("事件 ID")} value={entry.eventId}
+          <Field field={`conditions.${index}.eventId`} label={uiText("ui.eventID")} value={entry.eventId}
             onCommit={value => replace({ ...entry, eventId: value.trim() })} />
-          <CopySnippet label="示例命令" code={`/execute as <玩家> run scriptevent tzgq:signal ${entry.eventId}`} />
-          <CopySnippet label="示例脚本" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
+          <CopySnippet label="ui.exampleCommand" code={`/execute as <玩家> run scriptevent tzgq:signal ${entry.eventId}`} />
+          <CopySnippet label="ui.exampleScript" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
         </>}
         {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
-        {targetChanged && <Caption text="沿用原条件 ID 会保留原进度。" />}
-        {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("数量")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
+        {targetChanged && <Caption text="ui.keepingTheSameConditionIDPreservesExistingProgress" />}
+        {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
-          onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("消耗")}</label>}
-        <Field field={`conditions.${index}.textKey`} label={uiText("显示文字")}
-          value={entry.textKey ? context.lang[context.locale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("留空时使用上面的默认文案。")}
+          onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
+        <Field field={`conditions.${index}.textKey`} label={uiText("ui.displayText")}
+          value={entry.textKey ? context.lang[context.locale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}
           onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
     })}
     {issue.feedback}
-    {!onlyId && <button data-tour="add-condition" type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
+    {!onlyId && <button data-tour="add-condition" type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("ui.addCondition")}</button>}
   </div>;
 }
 
@@ -327,36 +322,36 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
     return <>
       <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count, allowCountRange: true }}
         field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
-      <Field field={`${fieldPrefix}.count`} label={uiText("数量")} value={String(entry.count)}
-        hint={uiText("输入固定数量或区间，例如 3 或 2-6。")}
+      <Field field={`${fieldPrefix}.count`} label={uiText("ui.count")} value={String(entry.count)}
+        hint={uiText("ui.enterAFixedQuantityOrARangeFor")}
         onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value) ?? value })} />
     </>;
   }
   if (entry.type === "xp") {
     return <>
-      <Field field={`${fieldPrefix}.amount`} label={uiText("数量")} value={String(entry.amount)}
+      <Field field={`${fieldPrefix}.amount`} label={uiText("ui.count")} value={String(entry.amount)}
         onCommit={value => onChange({ ...entry, amount: Number(value) })} />
-      <label className="field">{uiText("经验单位")}
+      <label className="field">{uiText("ui.experienceUnit")}
         <RewardUnit field={`${fieldPrefix}.unit`} value={entry.unit} onChange={unit => onChange({ ...entry, unit })} />
-        <Caption text="经验点数与玩家等级按不同单位计算。" />
+        <Caption text="ui.chooseWhetherTheAmountRepresentsPointsOrPlayer" />
       </label>
     </>;
   }
   if (entry.type === "command") {
     return <>
-      <Field field={`${fieldPrefix}.command`} label={uiText("命令正文")} value={entry.command} placeholder="effect @s speed 30 1"
+      <Field field={`${fieldPrefix}.command`} label={uiText("ui.command2")} value={entry.command} placeholder="effect @s speed 30 1"
         onCommit={value => onChange({ ...entry, command: value })} />
-      <Caption text="指令将以领取玩家身份执行（@s 指代领取者），请确认命令安全无副作用。" />
-      <Field field={`${fieldPrefix}.textKey`} label={uiText("显示文字")} value={lang[locale][entry.textKey] ?? ""}
+      <Caption text="ui.thisCommandRunsAsTheClaimingPlayerS" />
+      <Field field={`${fieldPrefix}.textKey`} label={uiText("ui.displayText")} value={lang[locale][entry.textKey] ?? ""}
         placeholder={entry.textKey}
         onCommit={value => setLang(locale, entry.textKey, value.trim() ? value : undefined)} />
     </>;
   }
   return <>
     <LootTablePicker value={normalizeLootTable(entry.table)} locale={locale} onChange={table => onChange({ ...entry, table })} />
-    <Field field={`${fieldPrefix}.table`} label={uiText("战利品表路径")} value={entry.table} placeholder="chests/simple_dungeon"
+    <Field field={`${fieldPrefix}.table`} label={uiText("ui.lootTablePath")} value={entry.table} placeholder="chests/simple_dungeon"
       onCommit={value => onChange({ ...entry, table: value.trim() })} />
-    <Caption text="支持 chests/x、loot_tables/chests/x 或 chests/x.json，导出时自动规范化。" />
+    <Caption text="ui.acceptsChestsXLootTablesChestsXOr" />
   </>;
 }
 
@@ -389,8 +384,8 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
               onChange={event => {
                 const { animation: _animation, ...rest } = entry;
                 replace(event.target.checked ? rest : { ...rest, animation: false });
-              }} />{uiText("抽奖动画")}</label>
-            <span>{uiText("随机池（最多 8 项）")}</span>
+              }} />{uiText("ui.lotteryAnimation")}</label>
+            <span>{uiText("ui.randomPoolMax8")}</span>
             {entry.pool.map((item, j) => {
               const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
               const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
@@ -406,16 +401,16 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     }
                     replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
                   }}>
-                    <option value="item">{uiText("物品")}</option>
-                    <option value="xp">{uiText("经验")}</option>
-                    <option value="command">{uiText("命令")}</option>
-                    <option value="loot_table">{uiText("战利品表")}</option>
+                    <option value="item">{uiText("ui.item")}</option>
+                    <option value="xp">{uiText("ui.experience")}</option>
+                    <option value="command">{uiText("ui.command")}</option>
+                    <option value="loot_table">{uiText("ui.lootTable")}</option>
                   </select>
-                  <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("概率")}: {pct}%</span>
+                  <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("ui.chance")}: {pct}%</span>
                   <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
-                  {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("删除")}</button>}
+                  {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("ui.delete")}</button>}
                 </div>
-                <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("权重")} value={String(item.weight)}
+                <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
                   onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: Number(value) }))} />
                 <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
                   locale={context.locale} lang={context.lang} setLang={setLang}
@@ -424,11 +419,11 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
             })}
             {entry.pool.length < 8 && <button type="button" className="ghost" onClick={() => replace({
               ...entry, pool: [...entry.pool, { reward: blankLeafReward("item"), weight: 1 }],
-            })}>+ {uiText("添加候选项")}</button>}
+            })}>+ {uiText("ui.addPoolEntry")}</button>}
           </div>
         ) : entry.type === "choice" ? (
           <div className="field">
-            <span>{uiText("可选奖励（2～4 项）")}</span>
+            <span>{uiText("ui.choiceOptions24")}</span>
             {entry.options.map((option, k) => {
               const replaceOptions = (nextOptions: typeof entry.options) => replace({ ...entry, options: nextOptions });
               return <div key={k} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
@@ -443,15 +438,15 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     }
                     replaceOptions(changeAt(entry.options, k, nextLeaf));
                   }}>
-                    <option value="item">{uiText("物品")}</option>
-                    <option value="xp">{uiText("经验")}</option>
-                    <option value="command">{uiText("命令")}</option>
-                    <option value="loot_table">{uiText("战利品表")}</option>
+                    <option value="item">{uiText("ui.item")}</option>
+                    <option value="xp">{uiText("ui.experience")}</option>
+                    <option value="command">{uiText("ui.command")}</option>
+                    <option value="loot_table">{uiText("ui.lootTable")}</option>
                   </select>
                   <RaritySelect value={option} onChange={next => replaceOptions(changeAt(entry.options, k, next))} />
-                  <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("上移")}</button>
-                  <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("下移")}</button>
-                  {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("删除")}</button>}
+                  <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("ui.moveUp")}</button>
+                  <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("ui.moveDown")}</button>
+                  {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("ui.delete")}</button>}
                 </div>
                 <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
                   locale={context.locale} lang={context.lang} setLang={setLang}
@@ -460,24 +455,24 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
             })}
             {entry.options.length < 4 && <button type="button" className="ghost" onClick={() => replace({
               ...entry, options: [...entry.options, blankLeafReward("item")],
-            })}>+ {uiText("添加选项")}</button>}
+            })}>+ {uiText("ui.addOption")}</button>}
           </div>
         ) : (<>
-          <div data-tour="reward-rarity" className="field"><span>{uiText("稀有度")}</span><RaritySelect value={entry} onChange={replace} /></div>
+          <div data-tour="reward-rarity" className="field"><span>{uiText("ui.rarity")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
             locale={context.locale} lang={context.lang} setLang={setLang}
             onChange={next => replace({ id: entry.id, ...next })} />
         </>)}
       </EntryCard>;
     })}
-    {!onlyId && <button data-tour="add-reward" type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
+    {!onlyId && <button data-tour="add-reward" type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("ui.addReward")}</button>}
   </div>;
 }
 
 function RewardUnit({ field, value, onChange }: { field: string; value: "points" | "levels"; onChange: (unit: "points" | "levels") => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   return <><select {...attributes} value={value} onChange={event => onChange(event.target.value as "points" | "levels")}>
-    <option value="points">{uiText("点数")}</option><option value="levels">{uiText("等级")}</option>
+    <option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option>
   </select>{feedback}</>;
 }
 

@@ -22,7 +22,7 @@ export function PrerequisiteOptions({ quests, title, icon, location, onSelect }:
         <span><strong>{title(quest)}</strong><small>{quest.id}</small>{location?.(quest)}</span>
       </button>;
     })}
-    {!quests.length && <small>{uiText("没有匹配的任务")}</small>}
+    {!quests.length && <small>{uiText("ui.noMatchingQuests")}</small>}
   </div>;
 }
 
@@ -60,32 +60,32 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         <span>{label}</span>
         {entry && !local && <button type="button" className="dependency-location"
           title={`${localized(lang, locale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}
-          onClick={() => jumpToQuest(campaignId, entry)}>{uiText(entry.chapterId === quest.chapterId ? "其他页" : "其他章")}</button>}
-        <button type="button" aria-label={uiText("移除依赖 {name}").replace("{name}", () => label)} onClick={() => {
+          onClick={() => jumpToQuest(campaignId, entry)}>{uiText(entry.chapterId === quest.chapterId ? "ui.otherPage" : "ui.otherChapter")}</button>}
+        <button type="button" aria-label={uiText("ui.removePrerequisiteName").replace("{name}", () => label)} onClick={() => {
           highlight(null);
           removeDep(id, quest.id);
         }}>×</button>
       </span>;
     })}</div>
     <div className="dependency-fields">
-      <label className="field">{uiText("前置任务")}
-        <input {...attributes} value={query} placeholder={uiText("搜索标题或 ID")} onChange={event => setQuery(event.target.value)}
+      <label className="field">{uiText("ui.prerequisiteQuests")}
+        <input {...attributes} value={query} placeholder={uiText("ui.searchTitlesOrIDs")} onChange={event => setQuery(event.target.value)}
           onFocus={() => setShow(true)} onKeyDown={event => {
             if (event.key === "Escape") setShow(false);
             if (event.key === "Enter" && show && candidates[0]) { event.preventDefault(); add(candidates[0].id); }
           }} />
         {feedback}
       </label>
-      <label className="field">{uiText("依赖组合")}
-        <select aria-label={uiText("依赖组合")} value={questDepMode(quest)} onChange={event => {
+      <label className="field">{uiText("ui.dependencyMode")}
+        <select aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
           const depMode = event.target.value as Quest["depMode"];
           onChange({ depMode, depCount: depMode === "count" ? quest.depCount ?? 1 : undefined });
         }}>
-          <option value="all">{uiText("全部")}</option><option value="any">{uiText("任一")}</option><option value="count">{uiText("满足 N 个")}</option>
+          <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option><option value="count">{uiText("ui.completeNPrerequisites")}</option>
         </select>
       </label>
     </div>
-    {quest.depMode === "count" && <label className="field">{uiText("所需前置数量")}
+    {quest.depMode === "count" && <label className="field">{uiText("ui.requiredPrerequisiteCount")}
       <input {...countField.attributes} type="number" min={1} value={quest.depCount ?? 1}
         onChange={event => onChange({ depCount: Math.max(1, Math.floor(Number(event.target.value) || 1)) })} />
       {countField.feedback}
@@ -94,7 +94,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
       const otherChapter = entry.chapterId !== quest.chapterId;
       const chapter = campaign?.chapters.find(value => value.id === entry.chapterId);
       return (otherChapter || entry.pageId !== quest.pageId) && <small className="dependency-location">
-        {uiText(otherChapter ? "其他章" : "其他页")} · {chapter ? localized(lang, locale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
+        {uiText(otherChapter ? "ui.otherChapter" : "ui.otherPage")} · {chapter ? localized(lang, locale, chapter.titleKey) || chapter.id : entry.chapterId} / {entry.pageId}
       </small>;
     }} />}
   </div>;

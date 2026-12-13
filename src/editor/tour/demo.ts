@@ -1,3 +1,4 @@
+import { projectLocale } from "../../i18n/registry";
 import { initWorkspace } from "./session";
 import { publicUrl } from "../../publicUrl";
 import { encodePNG } from "../../export/png";
@@ -22,7 +23,7 @@ export async function loadDemo(signal: AbortSignal) {
   const iconUrls = Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
   signal.addEventListener("abort", () => Object.values(iconUrls).forEach(url => URL.revokeObjectURL(url)), { once: true });
   useEditor.setState({
-    locale: useEditor.getState().siteLocale,
+    locale: projectLocale(useEditor.getState().siteLocale),
     config, lang, name, identity, skinId, skinOverrides, lockedModes, progressModeLocked,
     iconUrls, uploadedIconIds: new Set(icons.keys()),
     readUploads: async () => new Map(await Promise.all([...icons].map(async ([id, blob]) =>

@@ -7,10 +7,10 @@ type Color = "text" | "accent";
 type Preferences = { theme: Theme } & Partial<Record<Color, string>>;
 
 const storageKey = "btb.editorTheme";
-const themes = { system: "跟随系统", dark: "深色", light: "浅色" } as const;
+const themes = { system: "ui.system", dark: "ui.dark", light: "ui.light" } as const;
 const colors = [
-  { key: "text", label: "主文字", presets: ["#ffffff", "#e6e8ee", "#122017"] },
-  { key: "accent", label: "强调色", presets: ["#4ade80", "#15803d", "#166534"] },
+  { key: "text", label: "ui.mainText", presets: ["#ffffff", "#e6e8ee", "#122017"] },
+  { key: "accent", label: "ui.accent", presets: ["#4ade80", "#15803d", "#166534"] },
 ] as const;
 
 function readPreferences(): Preferences {
@@ -74,14 +74,14 @@ export function ThemeSettings() {
     }
   }
 
-  return <section className="theme-settings" aria-label={uiText("编辑器主题")}>
-    <label>{uiText("编辑器主题")}
+  return <section className="theme-settings" aria-label={uiText("ui.editorTheme")}>
+    <label>{uiText("ui.editorTheme")}
       <select data-tour="theme" value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
         {Object.entries(themes).map(([key, label]) => <option key={key} value={key}>{uiText(label)}</option>)}
       </select>
     </label>
     <fieldset>
-      <legend>{uiText("自选字色")}</legend>
+      <legend>{uiText("ui.customColors")}</legend>
       {colors.map(({ key, label, presets }) => {
         const value = preferences[key];
         const ratio = value === undefined ? undefined : Math.min(...palette.surfaces.map(surface => contrastRatio(value, surface)));
@@ -91,10 +91,10 @@ export function ThemeSettings() {
             {presets.map(preset => <button key={preset} type="button" aria-label={`${uiText(label)} ${preset}`} title={preset}
               aria-pressed={value === preset} style={{ "--swatch": preset } as React.CSSProperties}
               onClick={() => update({ [key]: preset })} />)}
-            <button type="button" className="ghost" disabled={value === undefined} onClick={() => update({ [key]: undefined })}>{uiText("恢复默认")}</button>
+            <button type="button" className="ghost" disabled={value === undefined} onClick={() => update({ [key]: undefined })}>{uiText("ui.reset")}</button>
           </div>
           {ratio !== undefined && ratio < minimumTextContrast &&
-            <small role="status">{uiText("对比度 {ratio}:1，低于 4.5:1").replace("{ratio}", ratio.toFixed(2))}</small>}
+            <small role="status">{uiText("ui.contrastRatio1IsBelow451").replace("{ratio}", ratio.toFixed(2))}</small>}
         </div>;
       })}
     </fieldset>

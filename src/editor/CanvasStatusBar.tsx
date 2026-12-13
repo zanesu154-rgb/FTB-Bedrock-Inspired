@@ -1,3 +1,4 @@
+import { projectLabels } from "../i18n/registry";
 import { useSyncExternalStore } from "react";
 import { selectedIds, useEditor } from "../store/editorStore";
 import { uiText } from "../ui/siteLanguage";
@@ -20,7 +21,7 @@ export function StatusBarToggle() {
     if (event.target.checked) localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, "hidden");
     window.dispatchEvent(new Event(EVENT));
-  }} /><span>{uiText("状态栏")}</span></label>;
+  }} /><span>{uiText("ui.statusBar")}</span></label>;
 }
 
 /** Bottom line of the canvas: cursor in page units, selection size, page size, preview language. */
@@ -30,10 +31,10 @@ export function CanvasStatusBar({ cursor, page }: { cursor?: { x: number; y: num
   const shown = useStatusBarVisible();
   if (!shown) return null;
   const parts = [
-    `${uiText("光标")} ${cursor ? `${Math.round(cursor.x)}, ${Math.round(cursor.y)}` : "—"}`,
-    `${uiText("已选")} ${selectedIds(selection).length}`,
-    ...(page ? [`${uiText("页面")} ${page.width}×${page.height}`] : []),
-    `${uiText("预览语言")} ${locale === "zh_CN" ? "中文" : "English"}`,
+    `${uiText("ui.cursor")} ${cursor ? `${Math.round(cursor.x)}, ${Math.round(cursor.y)}` : "—"}`,
+    `${uiText("ui.selected")} ${selectedIds(selection).length}`,
+    ...(page ? [`${uiText("ui.page")} ${page.width}×${page.height}`] : []),
+    `${uiText("ui.previewLanguage")} ${projectLabels[locale]}`,
   ];
   return <div className="canvas-status-bar" data-status-bar>{parts.map(part => <span key={part}>{part}</span>)}</div>;
 }
