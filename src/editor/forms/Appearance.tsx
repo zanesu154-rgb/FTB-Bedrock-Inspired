@@ -43,7 +43,7 @@ export function IconField({ value, alternatives, onCommit, onChoose }: {
     <div className="appearance-icon">
       <div className="appearance-thumbnail">{source && <img src={source} alt="" />}</div>
       <div>
-        <button type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("选择…")}</button>
+        <button type="button" data-tour="icon-picker" className="ghost" onClick={() => setPicking(true)}>{uiText("选择…")}</button>
         <IconUpload onSelect={onCommit} />
       </div>
     </div>
@@ -86,13 +86,13 @@ export function IconGrid({ value, alternatives, close, choose }: { value: string
   return <Modal title={uiText("选择图标")} onClose={close} onSubmit={accept}
     footer={selection.multiple || alternatives?.length ? <button type="submit" className="primary" disabled={!selection.ids.length}>{uiText("确认")}</button> : null}>
     <label className="field">{uiText("搜索图标")}
-      <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(60); }} />
+      <input data-tour="icon-search" autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(60); }} />
     </label>
     {alternatives && <label className="modal-check"><input type="checkbox" checked={selection.multiple}
       onChange={event => selection.toggleMultiple(event.target.checked)} />{uiText("多选")}</label>}
     {selection.multiple && <Caption text={uiText("已选 {n} / {max}").replace("{n}", String(selection.ids.length)).replace("{max}", String(MAX_SEQUENCE_FRAMES))} />}
     <div className="icon-grid">{matches.slice(0, limit).map(({ id, url, en, zh }) =>
-      <button type="button" key={id} title={id} aria-pressed={selection.ids.includes(id)}
+      <button type="button" data-tour="icon-result" key={id} title={id} aria-pressed={selection.ids.includes(id)}
         disabled={selection.multiple && selection.ids.length >= MAX_SEQUENCE_FRAMES && !selection.ids.includes(id)}
         onClick={() => selection.multiple ? selection.pick(id) : choose(id)}>
         <img src={url} alt="" loading="lazy" /><span>{locale === "zh_CN" ? zh : en}</span>

@@ -1,3 +1,4 @@
+import { initWorkspace } from "./workshop";
 import { publicUrl } from "../../publicUrl";
 import { encodePNG } from "../../export/png";
 import { resolveIconBlobs } from "../../skin/uploads";
@@ -5,14 +6,14 @@ import { decodeBackup } from "../../store/backup";
 import { useEditor } from "../../store/editorStore";
 
 export const demoFrame = typeof window !== "undefined" && window.parent !== window && window.name === "btb-tour-demo";
-export const stepEvent = "btb:tour-step";
 
 // This frame owns a fresh store. Never boot the user's database or assign a
 // projectId: both session persistence and project autosave require one.
 export async function loadDemo(signal: AbortSignal) {
   const response = await fetch(publicUrl("tour/demo-project.json"), { signal });
   if (!response.ok) throw new Error("Demo unavailable");
-  const data = await decodeBackup(await response.text(), useEditor.getState().siteLocale);
+  const text = await response.text();
+  const data = await decodeBackup(text, useEditor.getState().siteLocale);
   const { config, lang, skinId, identity, name, skinOverrides, lockedModes, progressModeLocked } = data;
   const campaign = config.campaigns[0];
   const quest = campaign.quests[0];
@@ -30,6 +31,8 @@ export async function loadDemo(signal: AbortSignal) {
     selection: { kind: "quest", id: quest.id }, history: [{ config, lang }], historyIndex: 0,
     edgeWidth: data.edgeWidth ?? 6, bookTarget: data.bookTarget ?? useEditor.getState().bookTarget, ready: true,
   });
+  initWorkspace(text, signal);
+  window.tourWorkshop = (await import("./scripts")).workshop;
 }
 
 // A plain Vite build has no Pages release-art download. Keep the sample's

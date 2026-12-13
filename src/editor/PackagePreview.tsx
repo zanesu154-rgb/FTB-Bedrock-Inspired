@@ -299,6 +299,12 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
     }), 50);
     return () => window.clearTimeout(timer);
   }, [lotteryPreview]);
+  useEffect(() => {
+    if (!demoFrame) return;
+    const clear = () => { setDetail(null); setClosed(false); };
+    window.addEventListener("btb:tour-reset", clear);
+    return () => window.removeEventListener("btb:tour-reset", clear);
+  }, []);
   useEffect(() => { setDetail(null); setBountyAbandon(false); setClosed(false); }, [editing, bountyOpen, state.projectId]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
@@ -930,7 +936,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       </div>;
     }
   }
-  return <div className="package-preview">
+  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined}>
     <details className="proof-tools" open={proofOpen} onToggle={event => {
       const open = event.currentTarget.open;
       setProofOpen(open);
@@ -1185,7 +1191,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
+      style={buttonStyle} data-tour={slot?.questId ? "preview-node" : undefined} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
       onContextMenu={slot?.questId && scene.contextQuest ? event => {
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);

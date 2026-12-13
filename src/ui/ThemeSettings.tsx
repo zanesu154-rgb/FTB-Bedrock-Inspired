@@ -60,7 +60,7 @@ export function ThemeSettings() {
     const next = { ...preferences, ...changes };
     setPreferences(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      if (window.name !== "btb-tour-demo") localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       // The in-memory choice still applies when browser storage is unavailable.
     }
@@ -68,7 +68,7 @@ export function ThemeSettings() {
 
   return <section className="theme-settings" aria-label={uiText("编辑器主题")}>
     <label>{uiText("编辑器主题")}
-      <select value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
+      <select data-tour="theme" value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
         {Object.entries(themes).map(([key, label]) => <option key={key} value={key}>{uiText(label)}</option>)}
       </select>
     </label>

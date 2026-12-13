@@ -43,7 +43,8 @@ import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { Tour, TourEntry } from "./editor/tour/Tour";
-import { demoFrame, loadDemo, stepEvent } from "./editor/tour/demo";
+import { Workshop, newPracticeProject, resetEvent } from "./editor/tour/workshop";
+import { demoFrame, loadDemo } from "./editor/tour/demo";
 
 const PREVIEW: { id: PreviewMode; label: string }[] = [
   { id: "derived", label: "按依赖" },
@@ -68,19 +69,14 @@ export function App() {
     return () => { live = false; };
   }, []);
   const [demoStep, setDemoStep] = useState("");
+  const [epoch, setEpoch] = useState(0);
   useEffect(() => {
     if (!demoFrame) { void boot(); return; }
     const controller = new AbortController();
-    window.addEventListener(stepEvent, event => {
+    window.addEventListener(resetEvent, event => {
       closeContextMenu();
       const step = (event as CustomEvent<string>).detail;
-      const { config, display, selection } = useEditor.getState();
-      const nextDisplay = step === "player" ? "package" : "graph";
-      const quest = config.campaigns[0].quests[0];
-      if (display !== nextDisplay) useEditor.setState({ display: nextDisplay });
-      if (selection?.kind !== "quest" || selection.id !== quest.id) {
-        useEditor.setState({ selection: { kind: "quest", id: quest.id } });
-      }
+      setEpoch(n => n + 1);
       setDemoStep(step);
     }, { signal: controller.signal });
     void loadDemo(controller.signal).catch(() => {
@@ -90,6 +86,7 @@ export function App() {
   }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (demoFrame) return;
       if (document.querySelector(".modal-root[open], .editor-context-menu, .tour-dialog[open]")) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
@@ -155,7 +152,8 @@ export function App() {
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
   if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep}>
-    <Shell demoStep={demoStep} />
+    <Shell demoStep={demoStep} epoch={epoch} />
+    {demoStep === "install" && <Workshop key={epoch} id={demoStep} />}
   </div>;
   return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
@@ -163,16 +161,22 @@ export function App() {
 type Panel = "tree" | "details";
 type DetailsTab = "quest" | "issues" | "lang" | "skin";
 
-function Shell({ demoStep }: { demoStep?: string }) {
+function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   const projectId = useEditor(state => state.projectId);
   const [bountyOpen, setBountyOpen] = useState(false);
-  useLayoutEffect(() => setBountyOpen(demoStep === "bounty"), [projectId, demoStep]);
+  useLayoutEffect(() => {
+    setBountyOpen(demoStep === "pool" || demoStep === "refresh");
+    if (!demoStep) return;
+    setTab(["skin","background"].includes(demoStep) ? "skin" : "quest");
+    setAdvanced(demoStep !== "mode");
+  }, [projectId, demoStep, epoch]);
   useLayoutEffect(() => {
     if (!demoStep || bountyOpen) return;
+    const sectionId = demoStep === "collect" ? "conditions" : ["reward","choice","random","rarity"].includes(demoStep) ? "rewards" : ["item","block","icon"].includes(demoStep) ? "appearance" : "";
     for (const section of document.querySelectorAll<HTMLDetailsElement>(
-      'details[data-tour="conditions"], details[data-tour="rewards"]'
-    )) section.open = section.dataset.tour === demoStep;
-  }, [demoStep, bountyOpen]);
+      'details[data-tour="conditions"], details[data-tour="rewards"], details[data-tour="appearance"]'
+    )) section.open = section.dataset.tour === sectionId;
+  }, [demoStep, bountyOpen, epoch]);
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
@@ -260,9 +264,9 @@ function Shell({ demoStep }: { demoStep?: string }) {
   return (
     <div className="shell" data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar key={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
-        localStorage.setItem("tzgq.advanced", String(value));
+        if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
         const first = issues.find(issue => issue.severity === "error") ?? issues[0];
         if (first) jumpToIssue(first);
@@ -280,7 +284,7 @@ function Shell({ demoStep }: { demoStep?: string }) {
         </BottomPanel>
         <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside key={epoch} demoStep={demoStep} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("属性面板")} title={uiText("属性面板")} onClick={() => setDrawerOpen(open => !open)}>
@@ -463,12 +467,12 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
             })}
           </div>
           <div className="menu-group">
-            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setCreating(true); }}>{uiText("新建")}</button>
+            <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setCreating(true); }}>{uiText("新建")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("从示例模板开始")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制当前项目")}</button>
           </div>
-          <div className="menu-group"><Backup /></div>
-          <div className="menu-group"><MainPackImport key={state.projectId} /></div>
+          <div className="menu-group">{demoStep && ["backup","restore"].includes(demoStep) ? <Workshop id={demoStep}/> : <Backup />}</div>
+          <div className="menu-group">{demoStep === "main" || demoStep === "append" ? <Workshop id={demoStep} /> : <MainPackImport key={state.projectId} />}</div>
           <div className="menu-group">
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
           </div>
@@ -484,7 +488,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
   const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
   const editorLevel = <div data-tour="mode" className="segments editor-level" role="group" aria-label={uiText("编辑模式")}>
     <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>{uiText("简易")}</button>
-    <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("高级")}</button>
+    <button data-tour="advanced" aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("高级")}</button>
   </div>;
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("列表")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
@@ -493,15 +497,16 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
     if (!demoStep) return;
     const file = header.current?.querySelector('[data-tour="file"]')?.closest("details");
     header.current?.querySelectorAll("details").forEach(menu => {
-      menu.open = menu === file && demoStep === "file";
+      menu.open = menu === file ? ["create","backup","restore","main","append","addons"].includes(demoStep)
+        : demoStep === "theme" && !!menu.querySelector('[data-tour="theme"]');
     });
   }, [demoStep, header]);
   const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
-    <summary className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
+    <summary data-tour="language-toggle" className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
     <div>{siteLanguages.map(({ id, label }) =>
-      <button key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
+      <button data-tour={id !== state.siteLocale ? "other-language" : undefined} key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
         onClick={event => {
           state.setSiteLocale(id);
           const menu = event.currentTarget.closest("details")!;
@@ -513,13 +518,14 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
   </details>;
   const saveText = uiText(save === "saving" ? "保存中" : save === "failed" ? "保存失败" : "已保存到本浏览器");
   const dialogs = <>
-    {(demoStep ? demoStep === "export" : exporting) && <ExportDialog onClose={() => setExporting(false)} />}
-    {creating && <Modal title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
+    {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    {creating && <Modal tour="project-form" title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
-      void state.createProject(newName.trim() || (template === "sample" ? uiText("实机对照样本", state.locale) : undefined), template);
-    }} footer={<button className="modal-action">{uiText("新建")}</button>}>
-      <label className="field">{uiText("项目名")}<input value={newName} onChange={event => setNewName(event.target.value)} /></label>
-      <label className="field">{uiText("项目模板")}<select value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
+      if (demoFrame) newPracticeProject(newName.trim());
+      else void state.createProject(newName.trim() || (template === "sample" ? uiText("实机对照样本", state.locale) : undefined), template);
+    }} footer={<button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("新建")}</button>}>
+      <label className="field">{uiText("项目名")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
+      <label className="field">{uiText("项目模板")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
         <option value="blank">{uiText("空白")}</option><option value="sample">{uiText("示例模板")}</option>
       </select></label>
       {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("下载实机原包")}</a>}
@@ -569,7 +575,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
     <header ref={header} className="topbar">
       <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
-        <summary>{uiText("文件")}</summary>
+        <summary data-tour="file-toggle">{uiText("文件")}</summary>
         {fileItems}
       </details>
       <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
@@ -621,7 +627,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
       <div className="canvas-tools">
         <div className="segments" role="group" aria-label={uiText("视图")}>
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("编辑")}</button>
-          <button aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("玩家视角")}</button>
+          <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("玩家视角")}</button>
         </div>
         {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("适应")}</option><option value="100">100%</option><option value="200">200%</option>
@@ -714,7 +720,7 @@ function PackTitle() {
   const state = useEditor();
   const title = currentPackName(state);
   const [draft, setDraft] = useState<string | null>(null);
-  if (draft === null) return <strong tabIndex={0} role="button" title={uiText("双击编辑包名")}
+  if (draft === null) return <strong data-tour="project-name" tabIndex={0} role="button" title={uiText("双击编辑包名")}
     onDoubleClick={() => setDraft(title)}
     onKeyDown={event => {
       if (event.key === "Enter" || event.key === "F2" || event.key === " ") {
@@ -722,7 +728,7 @@ function PackTitle() {
         setDraft(title);
       }
     }}>{title}</strong>;
-  return <input autoFocus className="tree-rename" aria-label={uiText("包名")} value={draft}
+  return <input data-tour="name-input" autoFocus className="tree-rename" aria-label={uiText("包名")} value={draft}
     onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)}
     onKeyDown={event => {
       event.stopPropagation();
@@ -833,7 +839,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
         } },
       ]);
     };
-    return <button aria-label={caption} {...dragProps({ kind, parent, id })}
+    return <button data-tour={kind === "page" && !active ? "other-page" : undefined} aria-label={caption} {...dragProps({ kind, parent, id })}
       className={`tree-entry ${active && !bountyOpen ? "active" : ""}`} title={caption}
       onContextMenu={event => { if (kind !== "campaign") { event.preventDefault(); context(event.clientX, event.clientY); } }}
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
@@ -971,7 +977,7 @@ function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolea
   </span>;
 }
 
-function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function Aside({ demoStep, bountyOpen, tab, setTab, advanced, issues, onIssue }: { demoStep?: string; bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
   const projectId = useEditor(state => state.projectId);
   useEffect(() => { prop.current?.scrollTo({ top: 0 }); }, [bountyOpen]);
@@ -992,8 +998,9 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}>{uiText("语言")}</button>
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("皮肤")}</button>
       </div>
-      <div className="prop" ref={prop}>
-        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
+      <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
+        {demoStep && ["background","item","block"].includes(demoStep) && <Workshop id={demoStep} />}
+        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector demoStep={demoStep} advanced={advanced} issues={issues} />)}
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
@@ -1003,7 +1010,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
   );
 }
 
-function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
+function Inspector({ demoStep, advanced, issues }: { demoStep?: string; advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -1015,7 +1022,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
-    <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+    <QuestForm demoStep={demoStep} key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>{uiText("已选中 {n} 个节点").replace("{n}", String(selection.ids.length))}</p>
@@ -1137,7 +1144,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
 }
 
-function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+function QuestForm({ demoStep, quest, campaignId, advanced, onChange }: { demoStep?: string; quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
@@ -1165,7 +1172,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
         <span>{uiText("可选任务")}</span></label>
       <label className="field">{uiText("可见性")}
-        <select aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
+        <select data-tour="visibility" aria-label={uiText("可见性")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
           onChange({ visibility: value === "visible" ? undefined : value });
         }}>
@@ -1185,9 +1192,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <span>{uiText("自动领奖")}</span></label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details data-tour="conditions"><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details data-tour="rewards"><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="外观" value={appearance} />
+      <details data-tour="conditions"><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} />{demoStep === "collect" && <Workshop id={demoStep} />}<Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="rewards"><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} />{demoStep && ["reward","choice","random","rarity"].includes(demoStep) && <Workshop id={demoStep} />}<Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="appearance"><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
         <input type="number" min={16} max={96} step={1} key={quest.frameSize ?? 34} defaultValue={quest.frameSize ?? 34}
@@ -1311,7 +1318,7 @@ function SkinPanel() {
         </select>
       </label>
       <label className="block">{uiText("皮肤")}
-        <select aria-label={uiText("皮肤")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
+        <select data-tour="skin" aria-label={uiText("皮肤")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("默认")}</option>
           <option value="btb">{uiText("BTB 极简")}</option>
         </select>
@@ -1500,11 +1507,11 @@ function MainPackImport() {
         <label className="tree-btn">{uiText("追加附属")}
           <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={event => load(event, true)} />
         </label>
-        <button type="button" aria-label={uiText("已启用的附属包")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <button data-tour="addon-toggle" type="button" aria-label={uiText("已启用的附属包")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {addons.length} {expanded ? "◂" : "▸"}
         </button>
       </div>
-      {expanded && <section className="addon-list">
+      {expanded && <section data-tour="addon-list" className="addon-list">
         <strong>{uiText("已启用的附属包")}</strong>
         {addons.length ? <ul>{addons.map(name => <li key={name}>{name}</li>)}</ul> : <small>{uiText("暂无附属包")}</small>}
       </section>}
