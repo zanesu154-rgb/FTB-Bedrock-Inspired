@@ -19,7 +19,7 @@ try {
     const dialog = page.getByRole("dialog", { name: "导入备份" });
     const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
     const trail = backup.config.campaigns[0];
-    Object.assign(trail.chapters[0].pages[0], { width: 512, height: 520 });
+    Object.assign(trail.chapters[0].pages[0], { width: 560, height: 520 });
     for (const quest of trail.quests) backup.lang.zh_CN[quest.descriptionKey] = "这是需要滚动的描述。".repeat(100);
     await dialog.locator("input[type=file]").setInputFiles({
       name: "scroll.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)),
@@ -30,6 +30,10 @@ try {
     const shell = page.locator(".package-shell");
     const port = shell.locator('[data-ui-control="graph_port"]');
     await port.waitFor();
+    // Unlike a fit-height page this uses the nested scrolling_panel graph_port.
+    assert.deepEqual(await port.evaluate(el => [
+      el.clientWidth, el.clientHeight, el.scrollWidth, el.scrollHeight,
+    ]), [510, 278, 560, 520]);
 
     for (const width of [1540, 390]) {
       await page.setViewportSize({ width, height: 900 });
