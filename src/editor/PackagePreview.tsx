@@ -180,7 +180,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
     if (!page) return undefined;
     let control = expanded.get(name);
     if (!control) {
-      // A page only opens details of its own quests (arrows to another page switch pages first).
+      // Expand local details here. The chapter list can also request a detail from another page.
       const built = result.built.pages.find(entry => `tzgq_page_${entry.layoutId}` === name);
       const own = new Set((built?.details ?? []).map(({ id }) => `tzgq_detail_${id}`));
       control = expandChestControl(chest, { ...root, controls: [...shared, { [name]: page },
@@ -516,10 +516,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}`;
       slots.push({ index: page.actions.length + index, label: "", texture });
     }
+    const detailPage = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId);
     const detailEntry = bountyDetail ? { id: bountyDetailId(bountyDetail.offer.id), quest: bountyQuest(bountyDetail.offer) } :
-      activeDetail && questVis(activeDetail) === "visible" && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
-      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
-      ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
+      activeDetail && questVis(activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
@@ -871,6 +871,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         )])),
         contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
       };
+      // Keep the list's original page and scroll position behind a cross-page detail.
+      const otherPage = detailEntry && detailPage && detailPage.layoutId !== page.layoutId
+        ? artifact?.pageControl(`tzgq_page_${detailPage.layoutId}`) : undefined;
       // The exported nodes and edges, drawn under the editing canvas (pointer events go to the canvas).
       const pageLayer = editing && !liveShell ? findControl(control, "page_layer") : undefined;
       const previewCampaign = previewConfig?.campaigns.find(entry => entry.id === campaign.id);
@@ -909,7 +912,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
-            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id), rect, {
+            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),
@@ -1049,9 +1052,9 @@ function findControl(control: UiControl, name: string): UiControl | undefined {
   return undefined;
 }
 
-function previewDetail(root: UiControl, id?: string): UiControl {
+function previewDetail(root: UiControl, id?: string, otherPage?: UiControl): UiControl {
   if (!id) return root;
-  const entries = root.controls ?? [];
+  const entries = [...(root.controls ?? []), ...(otherPage?.controls?.filter(group => group[`tzgq_detail_${id}`]) ?? [])];
   const underlay = entries.find(group => group[DETAIL_SHARED_UNDERLAY])?.[DETAIL_SHARED_UNDERLAY];
   const overlay = entries.find(group => group[DETAIL_SHARED_OVERLAY])?.[DETAIL_SHARED_OVERLAY];
   const detailName = `tzgq_detail_${id}`;
