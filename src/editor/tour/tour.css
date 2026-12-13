@@ -227,6 +227,3 @@ body:has([data-demo-step]) :is(.modal-body, .resource-options) {
 body:has([data-demo-step]) dialog.modal-root::backdrop {
   background: transparent;
 }
-.tour-shade[data-mode="ring"] {
-  opacity: 0;
-}

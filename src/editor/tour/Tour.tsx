@@ -179,6 +179,7 @@ function Guide() {
     const extra = secondary.current!,
       dim = shade.current!;
     const resultTargets = () => results[step.id].map((id) => iframe.contentWindow?.tourWorkshop?.find(id) ?? null);
+    let modalPanel: Element | null = null;
     function position() {
       if (!focused && !showingResults) return;
       const targets = showingResults ? resultTargets() : [focused];
@@ -226,9 +227,12 @@ function Guide() {
           }
         });
       }
-      const holes = [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
-      // Subtract the union of the visible rectangles. Read the interpolated
-      // outline so the opening and the border move together during a transition.
+      // The dialog spans the viewport. Only its panel stays bright, independently
+      // of the moving outline and the much narrower input allowlist.
+      const opening = visibleRect(iframe, modalPanel);
+      const holes = opening
+        ? [opening]
+        : [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
       const mask = holes.map(
         (r) =>
           r.x + "px " + r.y + "px / " + r.width + "px " + r.height + "px no-repeat linear-gradient(black,black)",
@@ -262,18 +266,18 @@ function Guide() {
       const api = await wait(() => iframe.contentWindow?.tourWorkshop, 15000);
       const doc = iframe.contentDocument!;
       const child = iframe.contentWindow!;
-      // Dialogs are portals. Switch both layers before the next paint, even
-      // while the runner is waiting for a picker to mount.
-      const syncMode = () => {
-        const mode = step.mode === "ring" && doc.querySelector("dialog[open]") ? "ring" : "dim";
-        if (dim.dataset.mode !== mode) dim.dataset.mode = mode;
-      };
       if (step.mode === "ring") {
-        const dialogs = new MutationObserver(syncMode);
+        const syncPanel = () => {
+          const next = [...doc.querySelectorAll("dialog[open] .modal-panel")].at(-1) ?? null;
+          if (modalPanel === next) return;
+          modalPanel = next;
+          position();
+        };
+        const dialogs = new MutationObserver(syncPanel);
         dialogs.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
         signal.addEventListener("abort", () => dialogs.disconnect(), { once: true });
+        syncPanel();
       }
-      syncMode();
       let suggestion: { field: HTMLInputElement; value: string; commit: boolean } | undefined;
       let dragging: number | undefined;
       function guard(event: Event) {
@@ -285,6 +289,11 @@ function Guide() {
           return;
         }
         const target = event.target as Element;
+        if (event.type === "keydown" && key === "Enter" && suggestion?.field.dataset.tour === "create-name") {
+          event.preventDefault();
+          suggestion.field.blur();
+          return;
+        }
         if (event.type === "keydown" && key === "Tab") {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -360,11 +369,7 @@ function Guide() {
       await api.prepare(step.id, session.previous, session.commit, session.back, demo);
       await wait(() => root()?.demoStep === step.id && root()?.tourEpoch !== epoch);
       track();
-      let actions = api.script(step.id);
-      // Keep the text input active while the user types, up to form submission.
-      if (!demo && step.id === "create") {
-        actions = [actions[0], { ...actions[1], until: undefined, scope: "project-form" }];
-      }
+      const actions = api.script(step.id);
       let pendingResponse = false;
       for (let i = 0; i < actions.length; i++) {
         const action = actions[i];
@@ -464,7 +469,11 @@ function Guide() {
           if (target.matches("input,select")) target.focus({ preventScroll: true });
           if (action.kind === "type" && action.value) {
             const field = target as HTMLInputElement;
-            suggestion = { field, value: action.value, commit: ["weight", "name-input"].includes(action.target) };
+            suggestion = {
+              field,
+              value: action.value,
+              commit: ["weight", "name-input", "create-name"].includes(action.target),
+            };
             field.placeholder = action.value;
             field.classList.add("tour-suggestion");
             field.value = "";
@@ -473,6 +482,9 @@ function Guide() {
         const satisfied = action.until ?? (() => api.completed(step.id));
         await wait(
           () => {
+            // Let the user finish typing before moving the ring to Submit.
+            if (suggestion && action.target === "create-name" && doc.activeElement === suggestion.field)
+              return false;
             // Numeric inputs commit each keystroke. Don't lock a partial hint
             // (e.g. "1" while entering "15") before Tab or the next digit.
             if (

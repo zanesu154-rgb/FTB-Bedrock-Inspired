@@ -111,9 +111,28 @@ export async function watchTransitions(page) {
       const mask = getComputedStyle(document.querySelector(".tour-shade"));
       const bubble = document.querySelector(".tour-bubble");
       const modal = target.closest("dialog[open]");
+      let opening = b;
       if (modal) {
+        const panel = modal.querySelector(".modal-panel").getBoundingClientRect();
+        opening = new DOMRect(
+          f.x + panel.x * xScale,
+          f.y + panel.y * yScale,
+          panel.width * xScale,
+          panel.height * yScale,
+        );
+        // A viewport-sized shade with just one non-repeating panel cutout.
+        const shade = document.querySelector(".tour-shade").getBoundingClientRect();
+        if (
+          shade.width !== innerWidth ||
+          shade.height !== innerHeight ||
+          mask.backgroundColor === "rgba(0, 0, 0, 0)" ||
+          mask.visibility !== "visible" ||
+          mask.maskPosition.split(",").length !== 2 ||
+          !mask.maskRepeat.endsWith("no-repeat")
+        )
+          stats.errors.push("missing outside shade " + label);
         const backdrop = frame.contentWindow.getComputedStyle(modal, "::backdrop");
-        if (+mask.opacity !== 0 || backdrop.backgroundColor !== "rgba(0, 0, 0, 0)")
+        if (+mask.opacity !== 1 || backdrop.backgroundColor !== "rgba(0, 0, 0, 0)")
           stats.errors.push("dimmed dialog " + label);
       } else if (+mask.opacity !== 1) stats.errors.push("missing dim " + label);
       if (["collect", "reward", "choice", "random", "rarity", "icon", "visibility"].includes(bubble.dataset.step)) {
@@ -129,15 +148,19 @@ export async function watchTransitions(page) {
           if (gap < 47) stats.errors.push("margin " + label + " " + gap);
         }
       }
-      const i = box.matches(".tour-hole") ? 1 : 2;
+      const i = modal || box.matches(".tour-hole") ? 1 : 2;
       const pair = (s) => s.split(",")[i]?.trim().split(" ").map(parseFloat) ?? [];
       const [mx, my] = pair(mask.maskPosition),
         [mw, mh] = pair(mask.maskSize);
       if (
         !mask.maskComposite.startsWith("subtract") ||
         !(
-          Math.max(Math.abs(mx - b.left), Math.abs(my - b.top), Math.abs(mw - b.width), Math.abs(mh - b.height)) <=
-          2
+          Math.max(
+            Math.abs(mx - opening.left),
+            Math.abs(my - opening.top),
+            Math.abs(mw - opening.width),
+            Math.abs(mh - opening.height),
+          ) <= 2
         )
       )
         stats.errors.push("dimmed " + label);
