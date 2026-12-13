@@ -52,7 +52,7 @@ try {
     };
 
     await shell.locator("[data-preview-quest]").first().waitFor();
-    await footer.getByRole("button", { name: "切换战役" }).click();
+    await footer.getByRole("button", { name: "切换系列" }).click();
     await checkHeading();
     await modal.getByRole("button", { name: /巡林小队/ }).click();
     await modal.getByText("请联系管理员分配队伍。").waitFor();
@@ -60,7 +60,7 @@ try {
     await modal.getByRole("button", { name: /巡林小队/ }).waitFor();
     await modal.getByRole("button", { name: "返回", exact: true }).click();
 
-    await footer.getByRole("button", { name: "使用列表" }).click();
+    await footer.getByRole("button", { name: "任务列表" }).click();
     await checkHeading();
     const rows = modal.locator('[data-ui-control^="modal_button_"]:not([data-ui-control="modal_button_8"]):not([data-ui-control="modal_button_9"]):not([data-ui-control="modal_button_10"])');
     await rows.last().waitFor();
@@ -71,6 +71,7 @@ try {
     await rows.first().getByRole("button").click();
     await modal.waitFor({ state: "hidden" });
     const detail = shell.locator('[data-ui-control^="tzgq_detail_"]');
+    await detail.locator('[data-ui-control="description_scroll"]').waitFor();
     await detail.getByRole("button", { name: "返回", exact: true }).click();
     await modal.getByRole("button", { name: "上一页" }).waitFor();
     await modal.getByRole("button", { name: "返回", exact: true }).click();

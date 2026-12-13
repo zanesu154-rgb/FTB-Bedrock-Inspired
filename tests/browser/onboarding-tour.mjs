@@ -61,6 +61,11 @@ try {
     await dialog.locator(`[data-step="${id}"]`).getByText(`${i+1}/13`, { exact: true }).waitFor();
     const target = demo.locator(`[data-tour="${id}"]`);
     await target.waitFor();
+    if (id === "site-language") {
+      assert.equal(await target.evaluate(el => el.matches("details.language-menu")), true);
+      await target.locator("summary.site-language").waitFor();
+      assert.equal(await target.locator("button[lang][aria-pressed=true]").count(), 1);
+    }
     if (id === "bounty") assert.equal(await target.getAttribute("aria-current"), "true");
     if (id === "player") await demo.locator("[data-preview-quest]").first().waitFor();
     if (id !== "link") assert.equal(await demo.locator('[data-tour="link"]').count(), 0);

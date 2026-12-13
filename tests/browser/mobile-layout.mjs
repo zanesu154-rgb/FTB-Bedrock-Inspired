@@ -33,7 +33,7 @@ try {
     assert.equal(await page.locator(".mobile-panel-tabs").isVisible(), false);
     // The menu holds the file menu, editor level and site language.
     await page.getByRole("button", { name: "导出附加包" }).waitFor();
-    await page.locator(".compact-menu summary").click();
+    await page.locator(".compact-menu > summary").click();
     await page.locator(".compact-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
     await page.locator(".compact-menu").getByRole("button", { name: "简易" }).waitFor();
     await page.locator(".compact-menu").getByRole("button", { name: "网站语言" }).waitFor();
@@ -43,7 +43,7 @@ try {
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     }));
-    await page.locator(".compact-menu summary").click();
+    await page.locator(".compact-menu > summary").click();
     // Dragging the divider grows the preview, and the split survives a reload.
     const before = (await page.locator(".canvas-col").boundingBox()).height;
     const divider = await page.locator(".portrait-divider-row").boundingBox();

@@ -15,6 +15,7 @@ try {
   const font = selector => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily);
   await locale.selectOption("zh_CN");
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   await page.locator(".view-menu summary").click();
   const panel = page.getByRole("group", { name: "Properties panel" });
   await panel.getByText("Docked").waitFor();
@@ -46,6 +47,7 @@ try {
   await page.getByRole("button", { name: "Upload PNG icon" }).waitFor();
   assert.doesNotMatch(await page.locator(".prop").innerText(), /\p{Script=Han}/u);
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   await locale.selectOption("en_US");
   assert.match(await font("body"), /^Mojangles, Unifont/);
   await page.evaluate(async () => {

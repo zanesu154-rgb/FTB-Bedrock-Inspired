@@ -371,6 +371,54 @@ function shortcut(keys: string) {
   return [modifier, ...keys.split(" ")].join(" + ");
 }
 
+const siteLanguages = [
+  { id: "zh_CN", label: "简体中文" },
+  { id: "en_US", label: "English" },
+] as const;
+
+function useTopbarMenus() {
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = header.current!;
+    const opened = () => Array.from(bar.querySelectorAll<HTMLDetailsElement>("details.project-picker[open]"));
+    const closeOutside = (target: Node) => {
+      for (const menu of opened()) if (!menu.contains(target)) menu.open = false;
+    };
+    const pointer = (event: PointerEvent) => closeOutside(event.target as Node);
+    // Native summary activation also dispatches click for Enter and Space.
+    // toggle is deferred, so a late open event must not close a newer menu.
+    const activate = (event: MouseEvent) => {
+      const summary = (event.target as Element).closest(".project-picker > summary");
+      if (summary) closeOutside(summary);
+    };
+    const toggle = (event: Event) => {
+      const menu = event.target;
+      if (!(menu instanceof HTMLDetailsElement) || !menu.matches(".project-picker")) return;
+      if (!menu.open) menu.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(child => { child.open = false; });
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      const menu = opened().at(-1);
+      if (!menu) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", pointer, true);
+    document.addEventListener("keydown", key, true);
+    bar.addEventListener("click", activate, true);
+    bar.addEventListener("toggle", toggle, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointer, true);
+      document.removeEventListener("keydown", key, true);
+      bar.removeEventListener("click", activate, true);
+      bar.removeEventListener("toggle", toggle, true);
+    };
+  }, []);
+  return header;
+}
+
 function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
@@ -427,10 +475,22 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   </div>;
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("列表")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
-  const siteLanguage = <button type="button" className="ghost site-language" aria-label={uiText("网站语言")}
-    onClick={() => state.setSiteLocale(state.siteLocale === "zh_CN" ? "en_US" : "zh_CN")}>
-    {state.siteLocale === "zh_CN" ? "English" : "中文"}
-  </button>;
+  const header = useTopbarMenus();
+  const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
+    <summary className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
+      {siteLanguages.find(item => item.id === state.siteLocale)?.label}
+    </summary>
+    <div>{siteLanguages.map(({ id, label }) =>
+      <button key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
+        onClick={event => {
+          state.setSiteLocale(id);
+          const menu = event.currentTarget.closest("details")!;
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+        }}>
+        <span aria-hidden="true">{state.siteLocale === id ? "✓" : ""}</span>{label}
+      </button>)}</div>
+  </details>;
   const saveText = uiText(save === "saving" ? "保存中" : save === "failed" ? "保存失败" : "已保存到本浏览器");
   const dialogs = <>
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
@@ -460,7 +520,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   </>;
   // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
   if (layout !== "wide") return (
-    <header className="topbar topbar-compact">
+    <header ref={header} className="topbar topbar-compact">
       <strong className="wordmark">BTB</strong>
       <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("重做")} icon="redo" onClick={state.redo} />
@@ -486,7 +546,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
     </header>
   );
   return (
-    <header className="topbar">
+    <header ref={header} className="topbar">
       <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
         <summary>{uiText("文件")}</summary>
@@ -507,7 +567,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
           {!issues.length && uiText("无问题")}
         </button>
         <span title={exportLabel}><button data-tour="open-export" className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button></span>
-        <div data-tour="site-language">{siteLanguage}</div>
+        {siteLanguage}
       </div>
       {dialogs}
     </header>
