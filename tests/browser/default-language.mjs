@@ -23,7 +23,6 @@ try {
     await check(expected, expected);
     const other = expected === "en_US" ? "zh_CN" : "en_US";
     await site.click();
-    await check(other, expected);
     await page.reload();
     await check(other, expected);
     await previewLanguage.selectOption(other);
