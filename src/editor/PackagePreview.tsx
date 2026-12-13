@@ -19,6 +19,7 @@ import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start
 import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
 import { editLanguage } from "./editLanguage";
 import { uiText } from "../ui/siteLanguage";
+import { demoClocks, demoFrame } from "./tour/demo";
 import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
@@ -151,6 +152,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
+  if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
     config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
@@ -904,7 +906,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           width: surface.width, height: surface.height, overflow: diagnosticOverflow ? "visible" : undefined, transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
-          <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
+          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
             data-package-scale={gui.scale} style={{
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,

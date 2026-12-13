@@ -1,0 +1,15 @@
+export const steps = [
+  { id: "file", text: "在这里新建项目、导入备份，或导出 JSON 备份留作存档。" },
+  { id: "tree", text: "系列包含章节，章节下是任务页。选择页面切换画布。" },
+  { id: "canvas", text: "在画布空白处添加任务，拖动节点调整位置。" },
+  { id: "link", text: "选择“点击以连接任务”，再点另一个任务建立依赖。" },
+  { id: "conditions", text: "添加条件，设定玩家需要完成的目标和数量。" },
+  { id: "rewards", text: "在这里添加奖励，设置物品数量或经验值。" },
+  { id: "player", text: "从玩家视角查看任务书，检查布局和任务详情。" },
+  { id: "site-language", text: "网站语言决定按钮、菜单和提示的语言。" },
+  { id: "preview-language", text: "预览语言决定你正在编辑和预览的任务文本。" },
+  { id: "validation", text: "点击警告数查看校验结果，导出前先处理错误。" },
+  { id: "mode", text: "简易模式显示常用设置，高级模式提供更多选项。" },
+  { id: "bounty", text: "从这里进入悬赏榜，在属性栏配置悬赏池和刷新规则。" },
+  { id: "export", text: "检查版本和导出设置，生成可在游戏中导入的附加包。" },
+] as const;

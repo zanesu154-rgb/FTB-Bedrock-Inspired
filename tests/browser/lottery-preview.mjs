@@ -43,6 +43,7 @@ try {
   quest.rewards = [{ id: "draw", type: "random", pool: ["apple", "iron_ingot", "diamond"].map(id => ({
     reward: { type: "item", itemId: `minecraft:${id}`, count: "2-6" }, weight: 1,
   })) }];
+  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator(".file-menu > summary").click();
   await page.getByRole("button", { name: "导入备份", exact: true }).click();

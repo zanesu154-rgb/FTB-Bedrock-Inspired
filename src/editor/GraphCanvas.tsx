@@ -323,7 +323,7 @@ export function GraphCanvas() {
           } },
           { label: uiText("添加后继"), run: () => chain(id, "x") },
           { label: uiText("添加分支"), run: () => chain(id, "y") },
-          { label: uiText("点击以连接任务"), run: () => setLinkFrom(id) },
+          { tour: "link", label: uiText("点击以连接任务"), run: () => setLinkFrom(id) },
         ],
         { label: uiText("复制"), run: store.copyNodes },
         { label: uiText("删除"), run: store.deleteSelection },
@@ -363,7 +363,7 @@ export function GraphCanvas() {
     <>
     <div
       ref={viewport}
-      className="quest-map-stage graph-embedded"
+      data-tour="canvas" className="quest-map-stage graph-embedded"
       tabIndex={0}
       aria-label={uiText("任务画布")}
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
@@ -631,7 +631,7 @@ export function GraphCanvas() {
             return (
               <g
                 key={quest.id}
-                data-quest={quest.id}
+                data-tour={quest.id === campaign?.quests[0]?.id ? "link-source" : undefined} data-quest={quest.id}
                 data-dependency-highlight={highlighted === quest.id || undefined}
                 transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
                 onPointerEnter={() => setHoveredQuest(quest.id)}
