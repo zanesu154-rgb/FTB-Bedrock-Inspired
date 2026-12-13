@@ -2191,3 +2191,11 @@ dialog.modal-root[open] {
 .bounty-editor .field select { min-width: 0; max-width: 100%; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }
+
+.topbar .language-menu { flex: none; }
+.language-menu > .site-language { padding: 4px 10px; height: auto; text-align: center; }
+.language-menu > div { left: auto; right: 0; width: max-content; padding: 4px; }
+.language-menu button { display: flex; align-items: center; width: 100%; gap: 6px; padding: 6px 12px; }
+.language-menu button span { width: 1em; color: var(--accent); }
+.language-menu button[aria-pressed="true"] { color: var(--accent); }
+.compact-menu .language-menu > div { position: static; width: 100%; }
