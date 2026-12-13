@@ -122,6 +122,8 @@ try {
           await page.evaluate((a) => window.checkPractice(a, "minecraft:book"), a);
           if (a === "resource-search") {
             const cancel = demo.locator("dialog[open] .modal-footer button.ghost");
+            await page.mouse.click(10, 10);
+            assert.ok(await action(a).isVisible(), "outside panel click closed picker");
             await cancel.click({ force: true });
             assert.ok(await action(a).isVisible(), "outside click must not close the resource picker");
           }
@@ -180,7 +182,6 @@ try {
           }
           await node.fill(hint.slice(0, -1));
           await node.press("Tab");
-          if (a === "create-name") await action("create-submit").click();
         } else if (a === "main-file" || a === "append-file") await action("sample").click();
         else if (a === "project-name") await node.dblclick();
         else if (a === "icon-result")
