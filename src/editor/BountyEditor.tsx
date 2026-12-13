@@ -47,7 +47,7 @@ const offerText = (offer: Bounty) => ({
 function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {
   label: string; value?: number; min?: number; max?: number; step?: number; onChange: (value?: number) => void;
 }) {
-  return <label className="field">{uiText(label)}<input type="number" min={min} max={max} step={step} value={value ?? ""}
+  return <label className="field">{uiText(label)}<input data-tour={label === "池权重" ? "bounty-pool" : label === "刷新（游戏分钟）" ? "bounty-settings" : undefined} type="number" min={min} max={max} step={step} value={value ?? ""}
     onChange={event => {
       const input = event.currentTarget;
       if (!input.value) onChange(undefined);

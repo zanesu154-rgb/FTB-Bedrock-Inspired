@@ -62,6 +62,11 @@ export function GraphCanvas() {
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
+  useEffect(() => {
+    const clear = () => setLinkFrom(undefined);
+    window.addEventListener("btb:tour-reset", clear);
+    return () => window.removeEventListener("btb:tour-reset", clear);
+  }, []);
   const [hoveredQuest, setHoveredQuest] = useState<string | null>(null);
   const [cursor, setCursor] = useState<Point>();
   const [showIds, setShowIds] = useState(false);
@@ -278,6 +283,11 @@ export function GraphCanvas() {
     if (!origin) return;
     const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
     const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
+    // The tour grid is 16 units. Snap near the illustrated destination.
+    if (viewport.current?.closest('[data-demo-step="drag"]') && Math.abs(delta.x - 16) <= 6 && Math.abs(delta.y) <= 6) {
+      delta.x = 16;
+      delta.y = 0;
+    }
     const positions = Object.fromEntries(quests.filter(quest => ids.includes(quest.id))
       .map(quest => [quest.id, { x: quest.x + delta.x, y: quest.y + delta.y }]));
     setDragPreview({ kind: "nodes", positions, delta, pointer: point });
@@ -631,7 +641,7 @@ export function GraphCanvas() {
             return (
               <g
                 key={quest.id}
-                data-tour={quest.id === campaign?.quests[0]?.id ? "link-source" : undefined} data-quest={quest.id}
+                data-tour={quest.id === campaign?.quests[0]?.id ? "link-source" : quest.id === campaign?.quests[1]?.id ? "link-target" : undefined} data-quest={quest.id}
                 data-dependency-highlight={highlighted === quest.id || undefined}
                 transform={`translate(${placed.x - frameSize(quest) / 2} ${placed.y - frameSize(quest) / 2}) scale(${frameSize(quest) / NODE_SIZE})`}
                 onPointerEnter={() => setHoveredQuest(quest.id)}
@@ -659,7 +669,7 @@ export function GraphCanvas() {
                     select(ids.length > 1 ? { kind: "quests", ids } : ids.length === 1 ? { kind: "quest", id: ids[0] } : null);
                     return;
                   }
-                  event.currentTarget.setPointerCapture(event.pointerId);
+                  if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
                   const ids = selected ? selectedIds(selection) : [quest.id];
                   if (ids.length === 1) select({ kind: "quest", id: quest.id });
                   if (target.closest("[data-port]")) {

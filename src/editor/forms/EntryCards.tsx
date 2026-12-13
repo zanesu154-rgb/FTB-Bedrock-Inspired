@@ -43,7 +43,7 @@ const RARITY_LABELS: Record<Rarity, readonly [en: string, zh: string]> = {
 /** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
 function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
   const locale = useEditor(state => state.locale);
-  return <select aria-label={uiText("稀有度")} value={value.rarity ?? "common"} onChange={event => {
+  return <select data-tour="rarity" aria-label={uiText("稀有度")} value={value.rarity ?? "common"} onChange={event => {
     const rarity = event.target.value as Rarity;
     const { rarity: _rarity, ...rest } = value;
     onChange((rarity === "common" ? rest : { ...rest, rarity }) as T);
@@ -106,7 +106,7 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
   const [icon, title] = options[kind];
   return <article className="entry-card" data-entry-key={entryKey} tabIndex={-1}>
     <header><span className="entry-ordinal">{index + 1}</span>{art ?? <EntryTypeIcon source={icon} />}
-      <strong>{uiText(title)}</strong><button type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
+      <strong>{uiText(title)}</strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
     <p className="entry-summary">{summary}</p>
     {children}
     <footer>
@@ -117,7 +117,7 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
     {picking && <Modal title={uiText("选择类型")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
         const [source, label, help] = options[value];
-        return <button type="button" key={value} aria-pressed={value === kind} onClick={() => {
+        return <button type="button" key={value} data-tour={"entry-" + value} aria-pressed={value === kind} onClick={() => {
           if (value !== kind) onType(value);
           setPicking(false);
         }}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(help)}</small></button>;
@@ -309,7 +309,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       </EntryCard>;
     })}
     {issue.feedback}
-    {!onlyId && <button type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
+    {!onlyId && <button data-tour="add-condition" type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("添加条件")}</button>}
   </div>;
 }
 
@@ -384,7 +384,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "random" ? (
           <div className="field">
-            <label className="entry-checkbox"><input type="checkbox" checked={entry.animation !== false}
+            <label className="entry-checkbox"><input data-tour="animation" type="checkbox" checked={entry.animation !== false}
               onChange={event => {
                 const { animation: _animation, ...rest } = entry;
                 replace(event.target.checked ? rest : { ...rest, animation: false });
@@ -469,7 +469,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         </>)}
       </EntryCard>;
     })}
-    {!onlyId && <button type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
+    {!onlyId && <button data-tour="add-reward" type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("添加奖励")}</button>}
   </div>;
 }
 

@@ -28,6 +28,14 @@ function readPreferences(): Preferences {
 
 export function ThemeSettings() {
   const [preferences, setPreferences] = useState(readPreferences);
+  useLayoutEffect(() => {
+    if (window.name !== "btb-tour-demo") return;
+    const reset = (event: Event) => {
+      if ((event as CustomEvent).detail === "theme") setPreferences(readPreferences());
+    };
+    window.addEventListener("btb:tour-reset", reset);
+    return () => window.removeEventListener("btb:tour-reset", reset);
+  }, []);
   const [palette, setPalette] = useState({ text: "#ffffff", accent: "#4ade80", surfaces: ["#0f1115"] });
 
   useLayoutEffect(() => {
@@ -60,7 +68,7 @@ export function ThemeSettings() {
     const next = { ...preferences, ...changes };
     setPreferences(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      if (window.name !== "btb-tour-demo") localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       // The in-memory choice still applies when browser storage is unavailable.
     }
@@ -68,7 +76,7 @@ export function ThemeSettings() {
 
   return <section className="theme-settings" aria-label={uiText("编辑器主题")}>
     <label>{uiText("编辑器主题")}
-      <select value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
+      <select data-tour="theme" value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
         {Object.entries(themes).map(([key, label]) => <option key={key} value={key}>{uiText(label)}</option>)}
       </select>
     </label>

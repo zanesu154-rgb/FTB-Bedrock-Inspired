@@ -1,0 +1,240 @@
+import { EDITOR_SCHEMA_VERSION } from "../../schema/limits";
+import { useEditor, viewFrom } from "../../store/editorStore";
+import { encodeBackup, decodeBackup } from "../../store/backup";
+import { mosaic, readPracticePacks, sampleFiles } from "./samples";
+
+const store = useEditor.getState;
+type Snapshot = ReturnType<typeof store>;
+let initial: Snapshot;
+let base: Snapshot;
+let controller = new AbortController();
+let archive = "";
+let result = "";
+let packs: Promise<File[]> | undefined;
+const history = new Map<string, Snapshot>();
+export const resetEvent = "btb:tour-reset";
+export const status = () => result;
+
+const diamond = { id: "tour_gem", type: "item" as const, itemId: "minecraft:diamond", count: 1 };
+// Track provenance by identity, never by the filename chosen by a visitor.
+const sampleInputs = new WeakSet<File>();
+const sampleCatalogs = new WeakSet<Snapshot["importedResources"]>();
+let demonstrating = false;
+export async function supplyFile(input: HTMLInputElement) {
+  const signal = controller.signal;
+  const files = input.accept.includes("json")
+    ? [new File([archive], "demo-project.json", { type: "application/json" })]
+    : input.accept === "image/png"
+      ? [new File([new Uint8Array(mosaic(1))], "mosaic.png", { type: "image/png" })]
+      : (await (packs ??= sampleFiles())).slice(input.multiple ? 1 : 0, input.multiple ? 3 : 1);
+  if (signal.aborted) return;
+  const transfer = new DataTransfer();
+  files.forEach((f) => {
+    sampleInputs.add(f);
+    transfer.items.add(f);
+  });
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+export function initWorkspace(text: string, signal: AbortSignal, blobs: Parameters<typeof encodeBackup>[2]) {
+  document.addEventListener(
+    "click",
+    (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
+      if (!demonstrating && input.accept.includes("mcaddon")) return;
+      event.preventDefault();
+      void supplyFile(input);
+    },
+    { capture: true, signal },
+  );
+  useEditor.setState({
+    setSiteLocale: (siteLocale) => useEditor.setState({ siteLocale }),
+    async importMainPack(files, append = false) {
+      await loadPacks(append, files);
+      return Object.keys(store().importedResources).length;
+    },
+    async saveBackground(assetId, bytes) {
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+      signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
+      useEditor.setState({
+        backgroundFiles: { ...store().backgroundFiles, [assetId]: bytes },
+        backgroundUrls: { ...store().backgroundUrls, [assetId]: url },
+      });
+      return null;
+    },
+    async backupProject() {
+      const state = store();
+      const current = controller.signal;
+      const json = await encodeBackup(
+        { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
+        viewFrom(state),
+        blobs,
+      );
+      current.throwIfAborted();
+      if (JSON.parse(json).config.campaigns[0].id === state.campaignId) result = "backup";
+      return json;
+    },
+    async restoreProject(text) {
+      const current = controller.signal;
+      const { config, lang, name } = await decodeBackup(text, store().locale);
+      current.throwIfAborted();
+      const c = config.campaigns[0],
+        q = c.quests[0];
+      useEditor.setState({
+        name,
+        config,
+        lang,
+        campaignId: c.id,
+        chapterId: q.chapterId,
+        pageId: q.pageId,
+        selection: { kind: "quest", id: q.id },
+        history: [{ config, lang }],
+        historyIndex: 0,
+      });
+      result = "restore";
+    },
+  });
+  archive = text;
+  initial = store();
+  signal.addEventListener("abort", () => controller.abort(), { once: true });
+}
+
+async function loadPacks(append: boolean, own?: File[]) {
+  const signal = controller.signal;
+  const files = own ?? (await (packs ??= sampleFiles())).slice(append ? 1 : 0, append ? 3 : 1);
+  signal.throwIfAborted();
+  const sample =
+    (!own || files.every((file) => sampleInputs.has(file))) &&
+    (!append || sampleCatalogs.has(store().importedResources));
+  await readPracticePacks(files, append, signal);
+  if (sample && !signal.aborted) sampleCatalogs.add(store().importedResources);
+}
+
+export async function prepare(id: string, previous: string, commit: boolean, back: boolean, demo: boolean) {
+  document
+    .querySelectorAll("dialog[open]")
+    .forEach((dialog) => dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+  controller.abort();
+  controller = new AbortController();
+  const signal = controller.signal;
+  result = "";
+  const saved = back || previous === id ? history.get(id) : undefined;
+  const source = saved ?? (commit ? store() : (base ?? initial));
+  const locale = initial.siteLocale;
+  // A blank practice project has no quests. Later chapters always start
+  // with the full sample. Within a chapter keep edits but reset navigation.
+  const campaign = source.config.campaigns[0];
+  const quest = campaign.quests[0];
+  demonstrating = demo;
+  const current = store();
+  const patch: Partial<Snapshot> = {};
+  if (source !== current) {
+    for (const key of [
+      "name",
+      "config",
+      "lang",
+      "history",
+      "historyIndex",
+      "skinId",
+      "iconUrls",
+      "importedResources",
+      "packFiles",
+      "itemNames",
+      "backgroundUrls",
+      "backgroundFiles",
+      "zoom",
+      "pan",
+    ] as const) {
+      if (source[key] !== current[key]) Object.assign(patch, { [key]: source[key] });
+    }
+  }
+  const navigation: Partial<Snapshot> = {
+    siteLocale: locale,
+    locale,
+    campaignId: campaign.id,
+    chapterId: quest?.chapterId ?? campaign.chapters[0].id,
+    pageId: quest?.pageId ?? campaign.chapters[0].pages[0].id,
+    selection: quest ? { kind: "quest", id: quest.id } : null,
+    display: id === "detail" ? "package" : "graph",
+    dragPreview: null,
+  };
+  if (current.selection?.kind === "quest" && current.selection.id === quest?.id) delete navigation.selection;
+  for (const [key, value] of Object.entries(navigation)) {
+    if (current[key as keyof Snapshot] !== value) Object.assign(patch, { [key]: value });
+  }
+  if (Object.keys(patch).length) useEditor.setState(patch);
+  if (["append", "addons", "item", "block"].includes(id) && !store().packFiles.length) await loadPacks(false);
+  if (id === "addons" && store().packFiles.length < 2) await loadPacks(true);
+  signal.throwIfAborted();
+  if (id === "link" && campaign.quests[1].deps.includes(quest.id))
+    store().removeDep(quest.id, campaign.quests[1].id);
+  if (id === "rarity" && !quest.rewards.some((r) => r.type === "item"))
+    await store().updateQuest(quest.id, { rewards: [...quest.rewards, diamond] });
+  signal.throwIfAborted();
+  base = store();
+  history.set(id, base);
+  // Never use a visitor's files as demonstration material. Practice will
+  // restore the original in-memory catalog from the snapshot above.
+  if (
+    ["append", "addons", "item", "block"].includes(id) &&
+    ((demo && !sampleCatalogs.has(store().importedResources)) ||
+      (["item", "block"].includes(id) &&
+        !Object.values(store().importedResources).some((r) => r.kind === id && r.icon)))
+  ) {
+    useEditor.setState({ iconUrls: initial.iconUrls, packFiles: [], importedResources: {}, itemNames: {} });
+    await loadPacks(false);
+    if (id !== "append") await loadPacks(true);
+    signal.throwIfAborted();
+  }
+  window.dispatchEvent(new CustomEvent(resetEvent, { detail: id }));
+}
+export const baseline = () => base;
+export function cancelStep() {
+  controller.abort();
+  if (store().siteLocale !== initial.siteLocale || store().locale !== initial.siteLocale)
+    useEditor.setState({ siteLocale: initial.siteLocale, locale: initial.siteLocale });
+}
+
+export function newPracticeProject(name: string) {
+  if (!name) return;
+  const id = "practice_" + crypto.randomUUID().slice(0, 8);
+  const titleKey = "tzgq.campaign.main.title";
+  const chapterKey = "tzgq.campaign.main.start";
+  const config = {
+    ...initial.config,
+    bounty: undefined,
+    campaigns: [
+      {
+        id,
+        titleKey,
+        progressMode: "solo" as const,
+        quests: [],
+        chapters: [
+          {
+            id: "start",
+            titleKey: chapterKey,
+            order: 1,
+            icon: "book",
+            pages: [{ id: "page_1", width: 506, height: 274 }],
+          },
+        ],
+      },
+    ],
+  };
+  const lang = {
+    zh_CN: { "pack.name": name, [titleKey]: "任务书", [chapterKey]: "第一章" },
+    en_US: { "pack.name": name, [titleKey]: "Quest book", [chapterKey]: "First chapter" },
+  };
+  useEditor.setState({
+    name,
+    config,
+    lang,
+    campaignId: id,
+    chapterId: "start",
+    pageId: "page_1",
+    selection: null,
+    history: [{ config, lang }],
+    historyIndex: 0,
+  });
+}

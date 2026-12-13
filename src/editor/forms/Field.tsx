@@ -28,6 +28,7 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
   const commonProps = {
     autoFocus,
     ...attributes,
+    "data-tour": field?.endsWith(".pool.0.weight") ? "weight" : undefined,
     "aria-label": label,
     placeholder,
     defaultValue: value,

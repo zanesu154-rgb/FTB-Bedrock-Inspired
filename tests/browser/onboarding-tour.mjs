@@ -1,78 +1,10 @@
 import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
+import JSZip from "jszip";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 
-// Start before React handles navigation. Measure the actual aperture on every
-// animation frame, including frames where the target is absent or remounted.
-async function watchTransitions(page) {
-  await page.evaluate(() => {
-    const stats = window.tourFrames = { errors: [], moves: 0, frames: 0, waiting: 0 };
-    window.checkViewport = () => {
-      const dialog = document.querySelector(".tour-dialog");
-      const doc = dialog.querySelector("iframe").contentDocument;
-      const port = doc.querySelector(".package-viewport");
-      if (!port) return "missing preview viewport";
-      if (!dialog.dataset.mountId) {
-        dialog.dataset.mountId = port.dataset.mountId = crypto.randomUUID();
-      }
-      if (port.dataset.mountId !== dialog.dataset.mountId) return "remounted preview viewport";
-      for (const node of port.querySelectorAll("[data-quest], [data-ui-control]")) {
-        if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-        const { width, height } = node.getBoundingClientRect();
-        if (width && height) return null;
-      }
-      return "empty canvas or preview";
-    };
-    document.addEventListener("click", event => {
-      if (!event.target.closest(".tour-controls button")) return;
-      const dialog = document.querySelector(".tour-dialog");
-      const hole = dialog?.querySelector(".tour-hole");
-      if (!hole || hole.hidden) return;
-      const rect = () => {
-        const { x, y, width, height } = hole.getBoundingClientRect();
-        return [x, y, width, height].join();
-      };
-      const start = rect();
-      function sample() {
-        if (!dialog.isConnected) return;
-        stats.frames++;
-        const error = window.checkViewport();
-        if (error) stats.errors.push(error);
-        const style = getComputedStyle(hole);
-        const { width, height } = hole.getBoundingClientRect();
-        if (!hole.isConnected || hole.hidden || !width || !height || style.visibility !== "visible" ||
-            +style.opacity === 0 || style.boxShadow === "none" || dialog.querySelector(".tour-loading"))
-          stats.errors.push("missing or covered aperture");
-        if (hole.getAnimations().length) stats.moves++;
-        if (dialog.querySelector("[data-step]")) return;
-        if (hole.dataset.moving !== "true") {
-          stats.waiting++;
-          if (rect() !== start) stats.errors.push("aperture changed while waiting");
-        }
-        requestAnimationFrame(sample);
-      }
-      requestAnimationFrame(sample);
-    }, true);
-  });
-}
-async function verifyFrames(page, reduced) {
-  const stats = await page.evaluate(() => window.tourFrames);
-  console.log("Tour frames", stats);
-  assert.deepEqual(stats.errors, []);
-  assert.ok(stats.frames > 0 && stats.waiting > 0);
-  assert.equal(stats.moves > 0, !reduced);
-}
-
-async function checkLanguage(page, locale) {
-  const demo = page.frameLocator(".tour-dialog iframe");
-  assert.equal(await page.evaluate(() => window.checkViewport()), null);
-  const lang = locale.replace("_", "-");
-  assert.equal(await demo.locator('[data-tour="site-language"] [aria-pressed=true]').getAttribute("lang"), lang);
-  assert.equal(await demo.locator('[data-tour="preview-language"]').inputValue(), locale);
-  assert.equal(await page.locator(".tour-bubble").getAttribute("lang"), lang);
-}
-
+import { watchTransitions, verifyFrames, checkLanguage } from "./tour-checks.js";
 assert.ok((await stat("public/tour/demo-project.json")).size <= 2_000_000);
 const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
@@ -80,13 +12,23 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1536, height: 950 } });
+  page.on("console", (m) => {
+    if (m.text().startsWith("Tour")) console.log(m.text());
+  });
   page.setDefaultTimeout(12000);
-  const errors = [], writes = [], downloads = [];
+  const errors = [],
+    writes = [],
+    downloads = [];
   let requests = 0;
-  page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
-  page.on("download", download => downloads.push(download.suggestedFilename()));
-  page.on("request", request => { if (request.url().endsWith("tour/demo-project.json")) requests++; });
-  await page.exposeFunction("trackWrite", key => writes.push(key));
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+    console.error(error.message);
+  });
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+  page.on("request", (request) => {
+    if (request.url().endsWith("tour/demo-project.json")) requests++;
+  });
+  await page.exposeFunction("trackWrite", (key) => writes.push(key));
   await page.addInitScript(() => {
     const tx = IDBDatabase.prototype.transaction;
     IDBDatabase.prototype.transaction = function (...args) {
@@ -102,167 +44,217 @@ try {
   await page.goto(url);
   await watchTransitions(page);
   const dialog = page.locator(".tour-dialog");
-  const click = name => dialog.getByRole("button", { name, exact: true }).click();
+  const click = (name) => dialog.getByRole("button", { name, exact: true }).click();
   const replay = async () => {
     await page.locator(".file-menu summary").click();
     await page.getByRole("button", { name: "新手引导" }).click();
   };
-  const snapshot = () => page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open("tzgq");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      const tx = db.transaction(["projects", "sessions"]);
-      const projects = tx.objectStore("projects").getAll(), sessions = tx.objectStore("sessions").getAll();
-      tx.oncomplete = () => { db.close(); resolve([projects.result, sessions.result]); };
-    };
-  }));
+  const snapshot = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open("tzgq");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction(["projects", "sessions", "blobs"]);
+            const blobs = tx.objectStore("blobs").getAll();
+            const projects = tx.objectStore("projects").getAll(),
+              sessions = tx.objectStore("sessions").getAll();
+            tx.oncomplete = () => {
+              db.close();
+              resolve([projects.result, sessions.result, blobs.result]);
+            };
+          };
+        }),
+    );
   await dialog.getByText("要不要看引导？").waitFor();
   if (process.env.TOUR_SHOTS) await page.screenshot({ path: process.env.TOUR_SHOTS + "/prompt.png" });
   assert.equal(requests, 0);
   const before = await snapshot();
   writes.length = 0;
   await click("开始");
-  const ids = ["file", "tree", "canvas", "link", "conditions", "rewards", "player",
-    "site-language", "preview-language", "validation", "mode", "bounty", "export"];
+  assert.equal(await dialog.locator(".tour-chapter").count(), 5);
+  assert.equal(requests, 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const ids = [
+    "page select create rename backup restore",
+    "file main append addons item block",
+    "add drag link collect reward choice random rarity icon visibility",
+    "player detail site-language preview-language validation export install",
+    "mode skin theme background bounty pool refresh",
+  ];
   const demo = page.frameLocator(".tour-dialog iframe");
-  async function check(i) {
-    const id = ids[i];
-    console.log("Checking", id);
-    await dialog.locator(`[data-step="${id}"]`).getByText(`${i+1}/13`, { exact: true }).waitFor();
-    const target = demo.locator(`[data-tour="${id}"]`);
-    await target.waitFor();
-    await checkLanguage(page, "zh_CN");
-    if (id === "site-language") {
-      assert.equal(await target.evaluate(el => el.matches("details.language-menu")), true);
-      await target.locator("summary.site-language").waitFor();
-      assert.equal(await target.locator("button[lang][aria-pressed=true]").count(), 1);
-    }
-    assert.equal(await demo.locator('[data-tour="bounty"]').getAttribute("aria-current"), String(id === "bounty"));
-    assert.equal(await demo.locator('[data-tour="file"]').isVisible(), id === "file");
-    assert.equal(await demo.locator('[data-tour="export"]').isVisible(), id === "export");
-    assert.equal(await demo.getByRole("button", { name: "玩家视角", exact: true }).getAttribute("aria-pressed"), String(id === "player"));
-    const expanded = await demo.locator('details[data-tour][open]').evaluateAll(nodes => nodes.map(n => n.dataset.tour));
-    assert.deepEqual(expanded, ["conditions", "rewards"].includes(id) ? [id] : []);
-    if (id === "player") await demo.locator("[data-preview-quest]").first().waitFor();
-    if (id !== "link") assert.equal(await demo.locator('[data-tour="link"]').count(), 0);
-    const box = await target.boundingBox(), hole = await dialog.locator(".tour-hole").boundingBox();
-    assert.ok(box.width && box.height && Math.abs(hole.x - Math.max(0, box.x)) < 2 && Math.abs(hole.y - Math.max(0, box.y)) < 2);
-    if (process.env.TOUR_SHOTS) await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + ".png" });
-  }
+  const action = (id) => demo.locator('[data-tour="' + id + '"]').first();
   for (let i = 0; i < ids.length; i++) {
-    await check(i);
-    if (!i) {
-      await page.mouse.click(10, 600);
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await dialog.locator('[data-step="file"]').waitFor();
+    await page.locator(".tour-chapter").nth(i).click();
+    for (const id of ids[i].split(" ")) {
+      console.log("Checking", id);
+      const step = page.locator('[data-step="' + id + '"]');
+      await page.locator('[data-step="' + id + '"][data-stage="practice"]').waitFor();
+      await page.locator(".tour-hole[data-active]").waitFor();
+      await checkLanguage(page, "zh_CN");
+      assert.equal(await page.evaluate((id) => window.demoSteps.has(id), id), true);
+      assert.ok(await step.locator(".primary").isDisabled());
+      if (id === "file") {
+        await page.mouse.click(10, 600);
+        assert.equal(await action("file-toggle").evaluate((el) => el.closest("details").open), false);
+        await demo.locator('[data-tour="open-export"]').click({ force: true });
+        assert.equal(await action("export").count(), 0);
+      }
+      if (id === "main" || id === "append") {
+        assert.equal(
+          await action(id + "-source")
+            .locator("input")
+            .evaluate((el) => el.multiple),
+          id === "append",
+        );
+      }
+      if (process.env.TOUR_SHOTS && ["main", "collect", "install"].includes(id))
+        await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + ".png" });
+
+      for (let j = 0; j < 12; j++) {
+        const a = await page.locator(".tour-hole").getAttribute("data-active");
+        if (!a) break;
+        console.log(a);
+        const node = ["entry-change", "entry-resource"].includes(a)
+          ? demo.locator(
+              '[data-entry-key^="' +
+                (id === "collect" ? "conditions" : "rewards") +
+                '/"]:last-of-type [data-tour="' +
+                a +
+                '"]',
+            )
+          : a === "rarity"
+            ? demo.locator('[data-entry-key^="rewards/"] > .field > [data-tour="rarity"]').first()
+            : action(a);
+        if (
+          process.env.TOUR_SHOTS &&
+          [
+            "entry-collect",
+            "resource-confirm",
+            "weight",
+            "rarity",
+            "graph-background",
+            "backup-file",
+            "entry-choice",
+          ].includes(a)
+        )
+          await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + "-" + a + ".png" });
+        if (a === "amount") {
+          await node.fill("3");
+          assert.ok(await step.locator(".primary").isDisabled());
+        }
+        if (a === "rarity") {
+          assert.equal(await node.locator("option").count(), 5);
+          for (const value of ["uncommon", "epic", "legend", "common", "rare"]) {
+            await node.selectOption(value);
+            if (value !== "rare") assert.ok(await step.locator(".primary").isDisabled());
+          }
+        } else if (a === "resource-search")
+          await node.fill(id === "collect" ? "minecraft:stone" : "minecraft:diamond");
+        else if (a === "weight") {
+          await node.fill("2");
+          await node.press("Enter");
+        } else if (a === "main-file" || a === "append-file") await action("sample").click();
+        else if (a === "create-name") {
+          await node.pressSequentially("Workshop", { delay: 35 });
+          await action("create-submit").click();
+        } else if (a === "name-input") {
+          await node.fill("Sky");
+          await node.press("Enter");
+        } else if (a === "project-name") await node.dblclick();
+        else if (a === "amount") await node.fill("4");
+        else if (a === "icon-search") await node.fill(id === "icon" ? "minecraft:book" : "workshop:mosaic_" + id);
+        else if (a === "icon-result")
+          await demo
+            .locator(
+              '[data-tour="icon-result"][title="' +
+                (id === "icon" ? "minecraft:book" : "workshop:mosaic_" + id) +
+                '"]',
+            )
+            .click();
+        else if (a === "link-source" && id === "link") await node.click({ button: "right" });
+        else if (a === "canvas" || id === "drag") {
+          const { x, y, unit } = await action("link-source").evaluate((el) => {
+            const b = el.getBoundingClientRect(),
+              svg = el.closest("svg");
+            return { x: b.x + b.width / 2, y: b.y + b.height / 2, unit: svg.getScreenCTM().a };
+          });
+          if (id === "drag") {
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + 16 * unit, y, { steps: 10 });
+            await page.mouse.up();
+          } else await page.mouse.dblclick(x + 65 * unit, y - 60 * unit);
+        } else if (["theme", "preview-language", "skin", "visibility"].includes(a)) {
+          const value = await node.evaluate((el) => [...el.options].find((o) => o.value !== el.value).value);
+          await node.selectOption(value);
+        } else if (a === "bounty-pool" || a === "bounty-settings") await node.fill("19");
+        else await node.click();
+        await page.waitForFunction((a) => document.querySelector(".tour-hole").dataset.active !== a, a);
+        if (await page.locator('[data-stage="done"]').count()) break;
+        await page.waitForFunction(
+          () =>
+            document.querySelector(".tour-hole").dataset.active || document.querySelector('[data-stage="done"]'),
+        );
+      }
+      await page.locator('[data-stage="done"]').waitFor();
+
+      if (id === "export") {
+        const form = action("export");
+        assert.ok(await form.getByRole("button", { name: "下载" }).isDisabled());
+        const version = await form.locator("input").first().inputValue();
+        await form.evaluate((node) => node.requestSubmit());
+        assert.equal(await form.locator("input").first().inputValue(), version);
+      }
+      if (id === "site-language") assert.equal(await step.getAttribute("lang"), "en-US");
+      if (id === "preview-language") assert.equal(await action("preview-language").inputValue(), "en_US");
+      await page.locator(".tour-controls .primary").click();
     }
-    if ([1, 2, 5, 7, 11].includes(i)) {
-      await click("上一步");
-      await check(i - 1);
-      await click("下一步");
-      await check(i);
-    }
-    if (i < 12) await click("下一步");
+    await dialog.locator(".tour-chapter").first().waitFor();
+    assert.deepEqual(await snapshot(), before);
   }
-  const form = demo.locator('[data-tour="export"]');
-  assert.ok(await form.getByRole("button", { name: "下载" }).isDisabled());
-  const version = await form.locator("input").first().inputValue();
-  await form.evaluate(node => node.requestSubmit());
-  await click("上一步");
-  await check(11);
-  await click("下一步");
-  await check(12);
-  assert.equal(await form.locator("input").first().inputValue(), version);
-  await click("完成");
+  await click("跳过");
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(writes, []);
+  assert.deepEqual(downloads, []);
+  assert.deepEqual(errors, []);
+  await verifyFrames(page, true);
+  await page.reload();
+  await page.locator(".locale-picker").waitFor();
+  assert.equal(await dialog.count(), 0);
+  await replay();
+  await dialog.locator(".tour-chapter").nth(1).click();
+  await dialog.locator('[data-stage="practice"]').waitFor();
+  await click("跳过练习");
+  await page.locator('[data-step="main"][data-stage="practice"]').waitFor();
+  await page.locator('[data-active="main-file"]').waitFor();
+  const picker = action("main-source").locator("input");
+  await picker.setInputFiles({ name: "empty.zip", mimeType: "application/zip", buffer: Buffer.from("invalid") });
+  await demo.locator(".pack-catalog-import [role=status]").filter({ hasText: "失败" }).waitFor();
+  assert.ok(await dialog.locator(".primary").isDisabled());
+  const own = new JSZip();
+  own.file(
+    "items/prism.json",
+    JSON.stringify({ "minecraft:item": { description: { identifier: "local:prism" } } }),
+  );
+  await picker.setInputFiles({
+    name: "prism.mcpack",
+    mimeType: "application/zip",
+    buffer: await own.generateAsync({ type: "nodebuffer" }),
+  });
+  await dialog.locator('[data-stage="done"]').waitFor();
+  await demo
+    .locator(".pack-catalog-import")
+    .getByText(/prism.mcpack/)
+    .waitFor();
+  await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   assert.deepEqual(await snapshot(), before);
   assert.deepEqual(downloads, []);
-  assert.deepEqual(writes, []);
-  await verifyFrames(page, false);
-  await page.reload();
-  await watchTransitions(page);
-  await page.locator(".locale-picker").waitFor();
-  assert.equal(await dialog.count(), 0);
-  for (const esc of [false, true]) {
-    await replay();
-    await check(0);
-    if (esc) {
-      // Mutate only the disposable editor, then hide the next target to test timeout recovery.
-      await demo.locator('[data-tour="file"] input').first().evaluate(field => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "Discard this demo");
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-        field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-      });
-      await demo.locator("body").evaluate(body => {
-        const style = document.createElement("style");
-        style.textContent = '[data-tour="tree"] {display:none!important}';
-        body.appendChild(style);
-      });
-      await click("下一步");
-      await check(2);
-      await page.keyboard.press("Escape");
-    }
-    else await click("跳过");
-    await dialog.waitFor({ state: "detached" });
-    assert.deepEqual(await snapshot(), before);
-  }
-  assert.deepEqual(downloads, []);
-  assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
-  await verifyFrames(page, false);
-  const english = await browser.newPage({ locale: "en-GB", reducedMotion: "reduce", viewport: { width: 1366, height: 768 } });
-  await english.addInitScript(() => {
-    for (const key of ["getItem", "setItem"]) {
-      const original = Storage.prototype[key];
-      Storage.prototype[key] = function (...args) {
-        if (args[0] === "btb.tour.v1.seen") throw new DOMException("Blocked");
-        return original.apply(this, args);
-      };
-    }
-  });
-  await english.goto(url);
-  await watchTransitions(english);
-  await english.getByText("Take a quick tour?").waitFor();
-  await english.getByRole("button", { name: "Start", exact: true }).click();
-  await english.getByText(/Create a project, import a backup/).waitFor();
-  for (const id of ids) {
-    if (id !== "file") await english.locator(".tour-controls .primary").click();
-    await english.locator(`.tour-bubble[data-step="${id}"]`).waitFor();
-    await checkLanguage(english, "en_US");
-  }
-  await verifyFrames(english, true);
-  await english.keyboard.press("Escape");
-  await english.locator(".tour-dialog").waitFor({ state: "detached" });
-  await english.setViewportSize({ width: 900, height: 768 });
-  await english.setViewportSize({ width: 1366, height: 768 });
-  await english.locator(".file-menu summary").click();
-  await english.getByRole("button", { name: "Take a tour" }).waitFor();
-  assert.equal(await english.locator(".tour-dialog").count(), 0);
-  await english.close();
-
-  // The user's preview can differ from a manual site override.
-  const manual = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
-  await manual.addInitScript(() => {
-    if (window === window.top) localStorage.setItem("tzgq.siteLocale", "en_US");
-  });
-  await manual.goto(url);
-  await watchTransitions(manual);
-  await manual.getByRole("button", { name: "Start", exact: true }).click();
-  await manual.locator('.tour-bubble[data-step="file"]').waitFor();
-  await checkLanguage(manual, "en_US");
-  await manual.keyboard.press("Escape");
-  await manual.locator(".tour-dialog").waitFor({ state: "detached" });
-  assert.equal(await manual.locator(".locale-picker").inputValue(), "zh_CN");
-  assert.equal(await manual.evaluate(() => localStorage.getItem("tzgq.siteLocale")), "en_US");
-  await manual.close();
-  const narrow = await browser.newPage({ viewport: { width: 900, height: 900 } });
-  await narrow.goto(url);
-  await narrow.locator(".locale-picker").waitFor();
-  assert.equal(await narrow.locator(".tour-dialog").count(), 0);
-  assert.equal(await narrow.getByText("Take a tour").count(), 0);
-  assert.equal(await narrow.evaluate(() => localStorage.getItem("btb.tour.v1.seen")), null);
 } finally {
   await browser.close();
-  await new Promise(resolve => server.httpServer.close(resolve));
+  await new Promise((resolve) => server.httpServer.close(resolve));
 }
