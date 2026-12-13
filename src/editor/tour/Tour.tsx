@@ -75,7 +75,12 @@ function Guide() {
   const step = steps[index];
   const text = (key: string) => uiText(key, site);
 
+  // Immediately invalidate the current runner, before React commits a visit.
+  const generation = useRef(0);
+  const missing = useRef(false);
   function leave() {
+    generation.current++;
+    if (frame.current) frame.current.inert = true;
     frame.current?.contentWindow?.tourWorkshop?.cancelStep();
 
     setStage("loading");
@@ -143,6 +148,7 @@ function Guide() {
       outline = hole.current!,
       bubble = panel.current!,
       pointer = cursor.current!;
+    const turn = generation.current;
     const controller = new AbortController();
     const { signal } = controller;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -153,6 +159,7 @@ function Guide() {
       do {
         await tick();
         signal.throwIfAborted();
+        if (turn !== generation.current) throw new DOMException("Obsolete visit", "AbortError");
         const now = performance.now();
         if (!pause.current) elapsed += now - last;
         last = now;
@@ -163,6 +170,7 @@ function Guide() {
       let left = timeout;
       while (true) {
         signal.throwIfAborted();
+        if (turn !== generation.current) throw new DOMException("Obsolete visit", "AbortError");
         const value = get();
         if (value) return value;
         left -= await delay(0);
@@ -283,8 +291,9 @@ function Guide() {
       position();
       tracking = requestAnimationFrame(track);
     }
+    let previewReady = false;
     async function play() {
-      const api = await wait(() => iframe.contentWindow?.tourWorkshop, 15000);
+      const api = await wait(() => iframe.contentWindow?.tourWorkshop, 60000);
       const doc = iframe.contentDocument!;
       const child = iframe.contentWindow!;
       if (step.mode === "ring") {
@@ -302,6 +311,14 @@ function Guide() {
       }
       let suggestion: { field: HTMLInputElement; value: string; commit: boolean } | undefined;
       let dragging: number | undefined;
+      let interacted = false;
+      let activatedAt = Infinity;
+      // Include file and select changes, which need not start with a click.
+      const edited = (event: Event) => {
+        if (event.timeStamp >= activatedAt && allowed?.contains(event.target as Node)) interacted = true;
+      };
+      child.addEventListener("change", edited, { capture: true, signal });
+      child.addEventListener("input", edited, { capture: true, signal });
       function guard(event: Event) {
         const key = (event as KeyboardEvent).key;
         if (event.type === "keydown" && key === "Escape") {
@@ -311,6 +328,17 @@ function Guide() {
           return;
         }
         const target = event.target as Element;
+        if (event.isTrusted && allowed && event.timeStamp < activatedAt) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        if (
+          event.isTrusted &&
+          allowed?.contains(target) &&
+          ["click", "dblclick", "contextmenu", "keydown", "pointerdown"].includes(event.type)
+        )
+          interacted = true;
         // Enter in a picker search would submit the form before the guided
         // selection and confirmation actions, leaving no target for either.
         if (
@@ -403,15 +431,32 @@ function Guide() {
       const epoch = root()?.tourEpoch;
       await api.prepare(step.id, session.previous, session.commit, session.back, demo);
       await wait(() => root()?.demoStep === step.id && root()?.tourEpoch !== epoch);
+      const fresh = () => !!doc.querySelector('[data-tour-fresh="true"]');
+      // The graph shell renders before the detail controls exist. A slow
+      // download must not spend the missing-control timeout on each step.
+      // A newly created blank book has no renderable pages. Its name and
+      // backup controls (and other non-preview tools) work independently.
+      if (!session.previous || step.id.startsWith("d-") || ["player", "detail"].includes(step.id))
+        await wait(fresh, 60000);
+      previewReady = true;
       track();
       const actions = api.script(step.id);
       let pendingResponse = false;
       for (let i = 0; i < actions.length; i++) {
         const action = actions[i];
-        const target = await wait(() => {
-          const el = api.resolve(action);
-          return el?.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length ? el : null;
-        });
+        const target = await wait(
+          () => {
+            const el = api.resolve(action);
+            if (!el || el.matches(":disabled") || (step.id.startsWith("d-") && !fresh())) {
+              setStage("loading");
+              return null;
+            }
+            if (el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length) return el;
+            setStage("loading");
+            return null;
+          },
+          step.id.startsWith("d-") ? 60000 : 3000,
+        );
         outline.dataset.action = action.target;
         setInstruction(
           !demo && action.kind === "type"
@@ -497,6 +542,9 @@ function Guide() {
             api.perform(action, target);
           }
         } else {
+          activatedAt = child.performance.now();
+          interacted = false;
+          missing.current = false;
           allowed = scope;
           active.current = target;
           outline.dataset.active = action.target;
@@ -530,9 +578,11 @@ function Guide() {
               suggestion.value.includes(suggestion.field.value)
             )
               return false;
+            // A result left by a previous visit cannot complete this exercise.
+            if (!demo && !interacted && (step.id.startsWith("d-") || i === actions.length - 1)) return false;
             return satisfied();
           },
-          demo ? 5000 : Infinity,
+          demo ? (step.id.startsWith("d-") ? 60000 : 5000) : Infinity,
         );
         suggestion = undefined;
         allowed = null;
@@ -576,12 +626,13 @@ function Guide() {
       }
     }
     void play().catch((error) => {
-      if (signal.aborted) return;
+      if (signal.aborted || generation.current !== turn) return;
       console.warn("Tour", step.id, outline.dataset.action, String(error));
-      if (!iframe.contentWindow?.tourWorkshop) {
+      if (missing.current || !previewReady || step.id.startsWith("d-") || !iframe.contentWindow?.tourWorkshop) {
         setScreen("error");
         return;
       }
+      missing.current = true;
       setSkipped(true);
       visit(index + (session.back ? -1 : 1));
     });
@@ -635,9 +686,6 @@ function Guide() {
             tabIndex={-1}
             title={text("新手引导")}
           />
-          {stage === "loading" && !hole.current?.style.width && (
-            <span className="tour-preparing">{text("正在准备")}…</span>
-          )}
           <div className="tour-shade" ref={shade} />
           <div ref={secondary} className="tour-result" hidden />
           <div ref={hole} className="tour-hole" hidden />
@@ -650,6 +698,7 @@ function Guide() {
         lang={site.replace("_", "-")}
         data-step={running ? step.id : undefined}
         data-stage={stage}
+        inert={running && stage === "loading"}
         data-waiting={running && stage === "loading"}
       >
         {screen === "chapters" ? (
@@ -662,6 +711,7 @@ function Guide() {
                 disabled={saving}
                 onClick={() => {
                   choose(n);
+                  missing.current = false;
                   setSkipped(false);
 
                   setScreen("running");
@@ -679,7 +729,11 @@ function Guide() {
               {text(title)} · {index + 1}/{steps.length}
             </strong>
             <progress value={index + 1} max={steps.length} />
-            <div>{text(done ? "完成了！" : demo ? "正在示范" : "换你试试")}</div>
+            <div>
+              {stage === "loading"
+                ? text("正在准备") + "…"
+                : text(done ? "完成了！" : demo ? "正在示范" : "换你试试")}
+            </div>
             <p>{text(step.text)}</p>
             <label>
               {text("速度")}{" "}

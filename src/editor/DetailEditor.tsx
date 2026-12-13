@@ -249,17 +249,19 @@ function Popover({ anchor, refObject, label, children }: {
     if (!element) return;
     // Below the anchor (above when there is no room), so the icon row and its "+" stay reachable.
     const place = () => {
+      // onAdded initially only has the plus button. After the commit the row
+      // has re-centred and the new entry is the actual trigger.
+      const trigger = demoFrame && document.querySelector('.detail-editor [data-detail-entry][aria-expanded="true"]');
+      const rect = trigger ? trigger.getBoundingClientRect() : anchor;
+      if (demoFrame) {
+        // Let tall choice cards scroll instead of covering the dismiss target.
+        element.style.maxHeight = Math.floor(Math.max(rect.top, innerHeight - rect.bottom) - 14) + "px";
+      }
       const width = element.offsetWidth;
       const height = element.offsetHeight;
-      // Keep the entry row accessible even if the choice editor fills the viewport.
-      if (demoFrame) {
-        element.style.right = "8px";
-        element.style.top = Math.max(8, (innerHeight - height) / 2) + "px";
-        return;
-      }
-      const x = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), innerWidth - width - 8);
-      const below = anchor.bottom + 6;
-      const y = below + height <= innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);
+      const x = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), innerWidth - width - 8);
+      const below = rect.bottom + 6;
+      const y = below + height <= innerHeight - 8 ? below : Math.max(8, rect.top - height - 6);
       element.style.left = `${Math.max(8, x)}px`;
       element.style.top = `${y}px`;
     };

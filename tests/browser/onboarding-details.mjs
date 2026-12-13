@@ -71,6 +71,7 @@ try {
       const stats = await page.evaluate(() => window.tourFrames);
       assert.deepEqual(stats.errors, []);
       assert.equal(stats.results, 7);
+      assert.equal(stats.popovers, 6, "three adjacent popovers in both demonstration and practice");
       assert.equal(stats.actions, Object.values(steps).join(" ").split(" ").length);
       assert.deepEqual(errors, []);
     } catch (error) {

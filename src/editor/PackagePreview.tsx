@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { questVisibility } from "./visibility";
@@ -32,7 +33,7 @@ import { formatCooldown, simulatedNodeVisual } from "./preview";
 import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
-import { fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
+import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { compactCount } from "../export/compactCount";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
@@ -64,7 +65,17 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   bountyIcons: Map<string, string>;
 };
 type Slot = { tour?: string; index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
-let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
+async function loadPreviewInputs(): Promise<Map<string, Uint8Array>> {
+  if (!import.meta.env.PROD) return loadTemplate();
+  try {
+    const bytes = await fetchAsset("template/preview.zip?v=" + encodeURIComponent(CLIENT_BUILD));
+    return new Map(Object.entries(unzipSync(bytes)));
+  } catch {
+    // Old or partially deployed sites can still serve individual assets.
+    return loadTemplate();
+  }
+}
+let previewTemplate: ReturnType<typeof loadPreviewInputs> | undefined;
 
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
   const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
@@ -152,13 +163,12 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 
 async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs, urls: string[]): Promise<Artifact> {
   if (demoFrame) document.body.dataset.generations = String(Number(document.body.dataset.generations ?? 0) + 1);
-  await verifyBuild();
-  previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
-  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
+  previewTemplate ??= loadPreviewInputs().catch((error: unknown) => { previewTemplate = undefined; throw error; });
+  const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds), verifyBuild()]);
   if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
     tutorialPreview: demoFrame, config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-    template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
+    template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: async path => template.get(path) ?? fetchAsset(path), confirmOverLimit: true,
     // The fixed tour book includes all pages, so validation jumps and page practice can reuse the artifact.
     backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: demoFrame ? undefined : { campaignId, chapterId, pageId },
   }, true);
@@ -1022,6 +1032,11 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       </div>
     </details>
     {detailEditor}
+    {editing && activeDetail && !detailEditor && !fresh && (
+      <div className="detail-preparing" role={error ? "alert" : "status"}>
+        {error || uiText("正在准备") + "…"}
+      </div>
+    )}
     <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("重新打开任务书")}</button>
     </div> : content}</div>
