@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
@@ -125,7 +126,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
   const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
   const modalStart = detailStart + DETAIL_SLOTS;
   const modals = createBookModals(config);
-  if (modalStart + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0) > CONTAINER_SLOTS) throw Error("任务书弹窗超出容器的 500 槽上限");
+  if (modalStart + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;

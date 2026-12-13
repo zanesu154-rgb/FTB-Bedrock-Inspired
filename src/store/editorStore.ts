@@ -1,4 +1,4 @@
-import { message } from "../i18n/messages";
+import { message, bindSiteLocale, defaultText } from "../i18n/messages";
 import { initialSiteLocale, projectLocale, type SiteLocale } from "../i18n/registry";
 import { moveOutline, type TreeItem, type TreePosition } from "./outline";
 import { questIdLimit } from "../schema/propertyKeys";
@@ -293,7 +293,7 @@ export const useEditor = create<EditorState>((set, get) => {
     corrupt: null,
     projects: [],
     projectId: null,
-    name: "远征",
+    name: message(siteLocale, "default.expedition"),
     config: loadSampleConfig(),
     lang: sampleLang,
     skinId: "adrift",
@@ -361,10 +361,10 @@ export const useEditor = create<EditorState>((set, get) => {
         used.add(id);
         const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
         const descriptionKey = `${titleKey}_desc`;
-        lang.en_US[titleKey] = id;
-        lang.zh_CN[titleKey] = `任务 ${id.split("_").at(-1)}`;
-        lang.en_US[descriptionKey] = "Complete the task conditions.";
-        lang.zh_CN[descriptionKey] = "完成任务条件。";
+        lang.en_US[titleKey] = defaultText("quest", "en_US", { n: id.split("_").at(-1) });
+        lang.zh_CN[titleKey] = defaultText("quest", "zh_CN", { n: id.split("_").at(-1) });
+        lang.en_US[descriptionKey] = defaultText("description", "en_US");
+        lang.zh_CN[descriptionKey] = defaultText("description", "zh_CN");
         const node: Quest = {
           id, chapterId: state.chapterId, pageId: state.pageId, x, y, titleKey, descriptionKey,
           icon: "book", shape: "circle", deps: previous ? [previous] : [], depMode: "all",
@@ -578,7 +578,7 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject(name = "未命名项目", template = "sample") {
+    async createProject(name = defaultText("project"), template = "sample") {
       const id = crypto.randomUUID();
       const titleKey = "tzgq.campaign.main.title";
       const chapterKey = "tzgq.campaign.main.start";
@@ -591,8 +591,8 @@ export const useEditor = create<EditorState>((set, get) => {
         }],
       };
       const lang = template === "sample" ? sampleLang : {
-        en_US: { [titleKey]: "Quest Book", [chapterKey]: "First Chapter" },
-        zh_CN: { [titleKey]: "任务书", [chapterKey]: "第一章" },
+        en_US: { [titleKey]: defaultText("book", "en_US"), [chapterKey]: defaultText("chapter", "en_US") },
+        zh_CN: { [titleKey]: defaultText("book", "zh_CN"), [chapterKey]: defaultText("chapter", "zh_CN") },
       };
       await db.projects.add(rowFrom(id, name, config, lang));
       set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
@@ -604,7 +604,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!sourceId) return;
       const id = crypto.randomUUID();
       const copied = duplicateProject(modeOf(current));
-      const name = `${current.name} 副本`;
+      const name = defaultText("copy", undefined, { name: current.name });
       await db.transaction("rw", db.projects, db.blobs, async () => {
         const blobs = await readBlobs(sourceId);
         await db.projects.add({
@@ -790,8 +790,8 @@ export const useEditor = create<EditorState>((set, get) => {
           { ...campaign, quests: [...campaign.quests, { ...quest, x: fit.x, y: fit.y }] } : campaign),
       };
       const lang = {
-        en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: "Complete the task conditions." },
-        zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: "完成任务条件。" },
+        en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: defaultText("description", "en_US") },
+        zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: defaultText("description", "zh_CN") },
       };
       commit(config, lang, { selection: { kind: "quest", id }, automaticQuestIds: followNewQuests(state, [id]),
         questNaming: { ...state.questNaming, [`${state.campaignId}/${id}`]: {} } });
@@ -1205,8 +1205,8 @@ export const useEditor = create<EditorState>((set, get) => {
         chapters: entry.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, group: id } : chapter),
       }));
       commit(config, {
-        zh_CN: { ...state.lang.zh_CN, [titleKey]: state.locale === "zh_CN" ? title : "新分组" },
-        en_US: { ...state.lang.en_US, [titleKey]: state.locale === "en_US" ? title : "New group" },
+        zh_CN: { ...state.lang.zh_CN, [titleKey]: state.locale === "zh_CN" ? title : defaultText("group", "zh_CN") },
+        en_US: { ...state.lang.en_US, [titleKey]: state.locale === "en_US" ? title : defaultText("group", "en_US") },
       });
       return id;
     },
@@ -1514,7 +1514,7 @@ async function openEditor() {
   if (!rows.length) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
-    await db.projects.add(rowFrom(id, "实机对照样本", config, sampleLang));
+    await db.projects.add(rowFrom(id, defaultText("sample"), config, sampleLang));
     rows = await db.projects.toArray();
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt })), publicAssets: true });
@@ -1847,3 +1847,5 @@ function moveLangKey(lang: LangPack, from: string, to: string) {
   }
   return to;
 }
+
+bindSiteLocale(() => useEditor.getState().siteLocale);

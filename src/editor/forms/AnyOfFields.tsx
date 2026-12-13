@@ -17,7 +17,7 @@ function primaryOf(entry: AnyOfCondition): string {
 export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition; field: string; onChange: (entry: AnyOfCondition) => void }) {
   const [adding, setAdding] = useState(false);
   const release = useReleaseArt();
-  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, locale } = useEditor();
+  const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, locale, siteLocale } = useEditor();
   const { feedback } = useFieldIssues(field);
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";
@@ -39,7 +39,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
     {families.length > 0 && <label className="field">{uiText("ui.itemFamily")}
       <select value={group?.id ?? ""} onChange={event => chooseFamily(event.target.value)}>
         <option value="">{alternatives.length ? uiText("ui.customAlternatives") : uiText("ui.none2")}</option>
-        {families.map(family => <option key={family.id} value={family.id}>{family.name[locale]}</option>)}
+        {families.map(family => <option key={family.id} value={family.id}>{family.name[siteLocale] ?? family.name[locale]}</option>)}
       </select>
     </label>}
     <span>{uiText("ui.alternativesAnyOfThemCountsTowardTheSame")}</span>

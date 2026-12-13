@@ -40,7 +40,7 @@ export function initialSiteLocale(): SiteLocale {
 }
 
 // Project menus remain limited to the two writable buckets until phase C.
-export const projectLabels = { en_US: locales.en_US.label, zh_CN: "中文" };
+export const projectLabels = { en_US: locales.en_US.label, zh_CN: locales.zh_CN.short };
 export function isProjectLocale(code: string): code is keyof typeof projectLabels {
   return Object.hasOwn(projectLabels, code);
 }

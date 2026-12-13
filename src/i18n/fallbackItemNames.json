@@ -1,0 +1,50 @@
+{
+  "minecraft:oak_planks": [
+    "Oak Planks",
+    "橡木木板"
+  ],
+  "minecraft:torch": [
+    "Torch",
+    "火把"
+  ],
+  "minecraft:coal": [
+    "Coal",
+    "煤炭"
+  ],
+  "minecraft:netherrack": [
+    "Netherrack",
+    "地狱岩"
+  ],
+  "minecraft:book": [
+    "Book",
+    "书"
+  ],
+  "minecraft:oak_log": [
+    "Oak Log",
+    "橡木原木"
+  ],
+  "minecraft:iron_ingot": [
+    "Iron Ingot",
+    "铁锭"
+  ],
+  "minecraft:netherite_sword": [
+    "Netherite Sword",
+    "下界合金剑"
+  ],
+  "minecraft:diamond": [
+    "Diamond",
+    "钻石"
+  ],
+  "minecraft:enchanted_golden_apple": [
+    "Enchanted Golden Apple",
+    "附魔金苹果"
+  ],
+  "minecraft:dragon_egg": [
+    "Dragon Egg",
+    "龙蛋"
+  ],
+  "minecraft:nether_star": [
+    "Nether Star",
+    "下界之星"
+  ]
+}

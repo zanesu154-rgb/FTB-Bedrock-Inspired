@@ -1,4 +1,11 @@
 import officialFamilies from "./officialFamilies.generated.json";
+import { registered, type SiteLocale } from "../i18n/registry";
+import { message } from "../i18n/messages";
+
+function familyName(id: string, namespace = "family") {
+  return Object.fromEntries(registered.map(({ id: locale }) => [locale, message(locale, namespace + "." + id)])) as Record<SiteLocale, string>;
+}
+
 /**
  * Built-in "same-source" families for any-of conditions.
  *
@@ -11,7 +18,7 @@ export type ItemFamilyKind = "item" | "block";
 
 export type ItemFamily = {
   id: string;
-  name: { en_US: string; zh_CN: string };
+  name: { en_US: string; zh_CN: string } & Partial<Record<SiteLocale, string>>;
   kinds: readonly ItemFamilyKind[];
   tag?: string;
   members: readonly string[];
@@ -27,35 +34,35 @@ const mc = (name: string) => `minecraft:${name}`;
 export const ITEM_FAMILIES: readonly ItemFamily[] = [
   {
     id: "logs",
-    name: { en_US: "Any Log", zh_CN: "任意原木" },
+    name: familyName("logs"),
     kinds: ["item", "block"],
     tag: "minecraft:logs",
     members: [...WOODS.map(wood => mc(`${wood}_log`)), mc("crimson_stem"), mc("warped_stem")],
   },
   {
     id: "planks",
-    name: { en_US: "Any Planks", zh_CN: "任意木板" },
+    name: familyName("planks"),
     kinds: ["item", "block"],
     tag: "minecraft:planks",
     members: [...WOODS.map(wood => mc(`${wood}_planks`)), mc("crimson_planks"), mc("warped_planks"), mc("bamboo_planks")],
   },
   {
     id: "wool",
-    name: { en_US: "Any Wool", zh_CN: "任意羊毛" },
+    name: familyName("wool"),
     kinds: ["item", "block"],
     tag: "minecraft:wool",
     members: COLORS.map(color => mc(`${color}_wool`)),
   },
   {
     id: "stone_materials",
-    name: { en_US: "Any Stone Material", zh_CN: "任意石质材料" },
+    name: familyName("stone_materials"),
     kinds: ["item", "block"],
     tag: "minecraft:stone_crafting_materials",
     members: [mc("cobblestone"), mc("cobbled_deepslate"), mc("blackstone")],
   },
   {
     id: "ores",
-    name: { en_US: "Any Ore", zh_CN: "任意矿石" },
+    name: familyName("ores"),
     kinds: ["block"],
     members: [
       ...["coal", "iron", "copper", "gold", "redstone", "lapis", "diamond", "emerald"].flatMap(ore => [mc(`${ore}_ore`), mc(`deepslate_${ore}_ore`)]),
@@ -64,13 +71,13 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
   },
   {
     id: "saplings",
-    name: { en_US: "Any Sapling", zh_CN: "任意树苗" },
+    name: familyName("saplings"),
     kinds: ["item", "block"],
     members: [...WOODS.filter(wood => wood !== "mangrove").map(wood => mc(`${wood}_sapling`)), mc("mangrove_propagule")],
   },
   {
     id: "flowers",
-    name: { en_US: "Any Flower", zh_CN: "任意花" },
+    name: familyName("flowers"),
     kinds: ["item", "block"],
     members: [
       "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip",
@@ -80,14 +87,17 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
   },
   {
     id: "dyes",
-    name: { en_US: "Any Dye", zh_CN: "任意染料" },
+    name: familyName("dyes"),
     kinds: ["item"],
     members: COLORS.map(color => mc(`${color}_dye`)),
   },
 ];
 
 /** Entity families of the vanilla behavior pack with their living members (scripts/official-families-loot.mjs). */
-export const OFFICIAL_ENTITY_FAMILIES: Record<string, { name: { en_US: string; zh_CN: string }; members: readonly string[] }> = officialFamilies;
+type EntityFamilies = Record<string, { name: Record<SiteLocale, string>; members: readonly string[] }>;
+export const OFFICIAL_ENTITY_FAMILIES: EntityFamilies = Object.fromEntries(
+  Object.entries(officialFamilies).map(([id, { members }]) => [id, { name: familyName(id, "entityFamily"), members }]),
+);
 
 /** Members shown first in a family's carousel, where the alphabetical order would pick obscure ones. */
 const CAROUSEL_LEAD: Record<string, readonly string[]> = {
@@ -103,7 +113,7 @@ const LEGACY = new Set(["villager", "zombie_villager"].map(mc));
 const CAROUSEL_MAX = 8;
 
 /** Entity families with their display name and the entities shown as a carousel for "kill family" conditions. */
-export const ENTITY_FAMILY_ART: Record<string, { name: { en_US: string; zh_CN: string }; members: readonly string[] }> =
+export const ENTITY_FAMILY_ART: EntityFamilies =
   Object.fromEntries(Object.entries(OFFICIAL_ENTITY_FAMILIES).map(([id, { name, members }]) => {
     const current = members.filter(member => !LEGACY.has(member) || !members.includes(`${member}_v2`));
     const lead = (CAROUSEL_LEAD[id] ?? []).filter(member => current.includes(member));

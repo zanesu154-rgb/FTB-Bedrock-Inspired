@@ -1,3 +1,5 @@
+import { parseLang } from "../../src/schema/lang";
+import { siteLanguages } from "../../src/i18n/registry";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { buildPack, buildPackFiles } from "../../src/export/mcaddon";
@@ -60,7 +62,8 @@ it("matches the current quest book export byte for byte", async () => {
   // #134, #135 and #137 updated Chinese counts and wording in zh_CN.lang. #141 centered row_status in chest_screen.json.
   // Bounty caching, detail invalidation and reroll refunds change only bounty/index.js and ui/chest.js in both packs.
   // Sharing snapshots by player ID and evicting them on leave changes only bounty/index.js in both fixtures.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"6987cf536941edbe12815831c822d5a8488381cf4962d75908aa0edb89488372"`);
+  // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"8ccd7ae3c269c694d7f79b5725b8c44641a52afb08cc534df8f1cf5f3e9a6bc3"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -79,9 +82,21 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e07f01ab66d3d638ae1ada3c27bea1abd38477ea46bb272ad68273071a3e40dd"`);
+  // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"350ac0602def94f6dce42cb0f9652d66c244bd311e612f7e8f68dc700b26381c"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
+  const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));
+  const locales = JSON.parse(read("languages.json")) as string[];
+  expect([...locales].sort()).toEqual(siteLanguages.map(row => row.id).sort());
+  expect(files.has("Quests_RP/texts/language_names.json")).toBe(false);
+  const english = parseLang(read("en_US.lang"));
+  for (const id of locales) {
+    const table = parseLang(read(id + ".lang"));
+    expect(Object.keys(table).sort(), id).toEqual(Object.keys(english).sort());
+    expect(Object.keys(english).filter(key => english[key].trim() && (!table[key]?.trim() || table[key] === key)), id).toEqual([]);
+  }
+  expect(read("ja_JP.lang")).toContain("オークの板材");
   const root = "Quests_RP/textures/tzgq/icons/";
   expect(files.get(root + "oak_log.png")).toEqual(icon);
   expect(files.get(root + "torch.png")).toEqual(icon);

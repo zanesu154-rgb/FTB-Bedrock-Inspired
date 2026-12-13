@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { isPng } from "../skin/uploads";
 
 export type Size = readonly [number, number];
@@ -11,28 +12,28 @@ export type TextureMetadata = {
 export type Slice = { source: Rect; destination: Rect; tile: boolean };
 
 export function pngSize(bytes: Uint8Array): Size {
-  if (bytes.length < 24 || !isPng(bytes)) throw new Error("PNG 头无效");
+  if (bytes.length < 24 || !isPng(bytes)) throw new Error(uiText("error.nineSlice.1"));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint32(16);
   const height = view.getUint32(20);
-  if (!width || !height) throw new Error("PNG 尺寸无效");
+  if (!width || !height) throw new Error(uiText("error.nineSlice.2"));
   return [width, height];
 }
 
 export function normalizeNineSlice(metadata: unknown, pixels: Size) {
-  if (!metadata || typeof metadata !== "object") throw new Error("九宫格必须是 JSON 对象");
+  if (!metadata || typeof metadata !== "object") throw new Error(uiText("error.nineSlice.3"));
   const { nineslice_size, base_size = pixels, tiled } = metadata as TextureMetadata;
   const insets = typeof nineslice_size === "number" ? [nineslice_size, nineslice_size, nineslice_size, nineslice_size] : nineslice_size;
   if (!Array.isArray(insets) || insets.length !== 4 || !insets.every((value) => Number.isFinite(value) && value >= 0)) {
-    throw new Error("nineslice_size 必须是非负数字或四元组");
+    throw new Error(uiText("error.nineSlice.4"));
   }
   if (!Array.isArray(base_size) || base_size.length !== 2 || !base_size.every((value) => Number.isFinite(value) && value > 0)) {
-    throw new Error("base_size 必须为正数宽高");
+    throw new Error(uiText("error.nineSlice.5"));
   }
   const [left, top, right, bottom] = insets;
-  if (left + right >= base_size[0] || top + bottom >= base_size[1]) throw new Error("九宫格边缘超出 base_size 或没有中心区");
-  if (base_size[0] * pixels[1] !== base_size[1] * pixels[0]) throw new Error("base_size 与 PNG 宽高比不一致");
-  if (tiled !== undefined && typeof tiled !== "boolean" && tiled !== "center") throw new Error("九宫格 tiled 取值无效");
+  if (left + right >= base_size[0] || top + bottom >= base_size[1]) throw new Error(uiText("error.nineSlice.6"));
+  if (base_size[0] * pixels[1] !== base_size[1] * pixels[0]) throw new Error(uiText("error.nineSlice.7"));
+  if (tiled !== undefined && typeof tiled !== "boolean" && tiled !== "center") throw new Error(uiText("error.nineSlice.8"));
   return { insets: insets as Insets, base: base_size, tile: tiled === true || tiled === "center" };
 }
 

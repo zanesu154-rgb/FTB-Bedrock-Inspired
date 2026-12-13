@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import type { QuestConfig } from "../schema/quest";
 import type { Issue } from "../schema/validate";
 import { UNLOCK_WARNING } from "../export/contract";
@@ -40,7 +41,7 @@ export function trySetProgressMode(state: ModeState, campaignId: string, mode: P
       issue: {
         severity: "error",
         code: "mode.frozen",
-        message: "进度模式已锁定。可以复制为新项目，或在设置里解锁。",
+        message: uiText("error.progressMode.122"),
         loc: { campaignId },
       },
     };

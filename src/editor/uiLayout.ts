@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import type { UiControl } from "../export/jsonUi";
 import type { Rect } from "./nineSlice";
 
@@ -13,7 +14,7 @@ function dimension(value: number | string, available: number) {
   const pixels = /^(-?[\d.]+)px$/.exec(value);
   if (pixels) return Number(pixels[1]);
   const match = /^(-?[\d.]+)%(?:\s*([+-])\s*([\d.]+)px)?$/.exec(value);
-  if (!match) throw new Error(`不支持的 JSON UI 尺寸：${value}`);
+  if (!match) throw new Error(uiText("error.uiLayout.9", { p0: value }));
   return available * Number(match[1]) / 100 + Number(match[3] ?? 0) * (match[2] === "-" ? -1 : 1);
 }
 
@@ -23,7 +24,7 @@ export function controlRect(parent: Rect, control: UiControl, intrinsic?: { widt
   const height = h === "default" ? intrinsic?.height ?? parent.height : dimension(h, parent.height);
   const from = anchors[control.anchor_from ?? "center"];
   const to = anchors[control.anchor_to ?? "center"];
-  if (!from || !to) throw new Error("不支持的 JSON UI 锚点");
+  if (!from || !to) throw new Error(uiText("error.uiLayout.10"));
   const [x, y] = Array.isArray(control.offset) ? control.offset : [0, 0];
   return {
     x: parent.x + parent.width * from[0] - width * to[0] + dimension(x, parent.width),

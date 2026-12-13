@@ -1,3 +1,4 @@
+import { defaultText } from "../../i18n/messages";
 import { projectLocale } from "../../i18n/registry";
 import { EDITOR_SCHEMA_VERSION } from "../../schema/limits";
 import { useEditor, viewFrom } from "../../store/editorStore";
@@ -269,8 +270,8 @@ export function newPracticeProject(name: string) {
     ],
   };
   const lang = {
-    zh_CN: { "pack.name": name, [titleKey]: "任务书", [chapterKey]: "第一章" },
-    en_US: { "pack.name": name, [titleKey]: "Quest book", [chapterKey]: "First chapter" },
+    zh_CN: { "pack.name": name, [titleKey]: defaultText("book", "zh_CN"), [chapterKey]: defaultText("chapter", "zh_CN") },
+    en_US: { "pack.name": name, [titleKey]: defaultText("book", "en_US"), [chapterKey]: defaultText("chapter", "en_US") },
   };
   useEditor.setState({
     name,

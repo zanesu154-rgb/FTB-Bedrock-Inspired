@@ -19,7 +19,7 @@ export function useFieldIssues(field?: string) {
 }
 
 function fieldMessage(issue: Issue) {
-  if (issue.code === "id.syntax" && /^(资源 ID 非法：|Invalid resource ID:)/.test(issue.message)) return uiText("ui.enterAValidResourceIdentifier");
+  if (issue.code === "id.syntax" && /(^|\.)(item|block|entity|dimension|biome)Ids?$/.test(issue.loc?.field ?? "")) return uiText("ui.enterAValidResourceIdentifier");
   if (issue.code === "id.syntax" && issue.loc?.field === "id") return uiText("ui.enterAValidQuestID");
   if (issue.code === "count.invalid" && issue.loc?.field?.endsWith(".unit")) return uiText("ui.chooseAValidExperienceUnit");
   if (issue.code === "count.invalid") return uiText("ui.enterAPositiveWholeNumber");

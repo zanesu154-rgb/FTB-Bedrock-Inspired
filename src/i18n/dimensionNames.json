@@ -1,0 +1,14 @@
+{
+  "minecraft:overworld": [
+    "Overworld",
+    "主世界"
+  ],
+  "minecraft:nether": [
+    "Nether",
+    "下界"
+  ],
+  "minecraft:the_end": [
+    "The End",
+    "末地"
+  ]
+}

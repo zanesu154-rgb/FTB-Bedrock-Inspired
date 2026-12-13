@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { BOUNTY_FAILED_TEXTURE, bountyMetadataStart } from "./bountyUi";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
@@ -25,16 +26,16 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const errors: string[] = [];
   const fail = (message: string) => errors.push(`${path}：${message}`);
   const raw = files.get(path);
-  if (!raw) return [`${path}：未生成容器界面`];
+  if (!raw) return [uiText("error.checkChestUi.13", { p0: path })];
   try {
     const defs = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/_ui_defs.json")));
     if (defs.ui_defs?.filter((entry: unknown) => entry === "ui/chest_screen.json").length !== 1) {
-      fail("ui/chest_screen.json 必须在 _ui_defs.json 登记一次");
+      fail(uiText("error.checkChestUi.14"));
     }
-  } catch { fail("无法解析 _ui_defs.json"); }
+  } catch { fail(uiText("error.checkChestUi.15")); }
   let doc;
   try { doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw))); }
-  catch (error) { return [`${path}：无法解析容器界面（${error instanceof Error ? error.message : error}）`]; }
+  catch (error) { return [uiText("error.checkChestUi.16", { p0: path, p1: error instanceof Error ? error.message : error })]; }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;
@@ -58,7 +59,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   for (const [index, marker] of markers.entries()) {
     for (const other of markers.slice(index + 1)) {
       if (marker.text.includes(other.text) || other.text.includes(marker.text)) {
-        fail(`页签标记存在子串冲突：${marker.name} (${marker.text}) / ${other.name} (${other.text})`);
+        fail(uiText("error.checkChestUi.17", { p0: marker.name, p1: marker.text, p2: other.name, p3: other.text }));
       }
     }
   }
@@ -66,7 +67,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   if (doc.namespace !== "chest" || matches.length !== 1 ||
       matches[0].requires !== `($new_container_title = '${CHEST_TITLE}')` ||
       script.trim() !== `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};` ||
-      shell?.collection_name !== "container_items") fail("任务书标题路由缺失或行为包标题不一致");
+      shell?.collection_name !== "container_items") fail(uiText("error.checkChestUi.18"));
   const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
   const detailStart = Math.max(controls.has("tzgq_bounty_board") ? BOUNTY_ACTION_SLOTS + 1 : 1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
@@ -76,10 +77,10 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       const slot = control.collection_index;
       if ((slot !== undefined || control.type === "button") &&
           (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
-        fail(`${name}/${key} 详情槽 ${slot} 无效`);
+        fail(uiText("error.checkChestUi.19", { p0: name, p1: key, p2: slot }));
       }
       if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
-        fail(`${name}/${key} 缺少贴图 ${control.texture}`);
+        fail(uiText("error.checkChestUi.20", { p0: name, p1: key, p2: control.texture }));
       }
       visitDetail(name, control);
     }
@@ -90,7 +91,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const root = controls.get(name);
     if (root?.collection_index !== 0 || root.collection_name !== "container_items" ||
         !root.bindings?.some(binding => binding.target_property_name === "#visible" &&
-          binding.source_property_name?.includes(`'page:${id}'`))) fail(`${name} 缺少页签绑定`);
+          binding.source_property_name?.includes(`'page:${id}'`))) fail(uiText("error.checkChestUi.21", { p0: name }));
     const graph = new Map(children(root)).get("graph");
     const graphChildren = new Map(children(graph));
     const port = graphChildren.get("graph_port");
@@ -99,7 +100,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
         !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
         [...graph.size, ...layer.size].some(size => !Number.isFinite(Number(size)) || Number(size) <= 0)) {
-      fail(`${name} 的外框尺寸必须与其他页一致，且画布与页面必须有有效尺寸`);
+      fail(uiText("error.checkChestUi.22", { p0: name }));
     }
     const disabled = new Set<number>();
     if (!port && graph?.size && layer?.offset && Array.isArray(layer.offset)) {
@@ -123,9 +124,9 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         expectedSlot = Number(entry[1]) + 1;
         repeat = true;
       }
-      if (control.factory) fail(`${name}/${key} 不应创建控件工厂`);
+      if (control.factory) fail(uiText("error.checkChestUi.23", { p0: name, p1: key }));
       if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
-        fail(`${name}/${key} 缺少贴图 ${control.texture}`);
+        fail(uiText("error.checkChestUi.20", { p0: name, p1: key, p2: control.texture }));
       }
       const slot = Number(control.collection_index);
       if (control.type === "button") {
@@ -133,13 +134,13 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
             !control.bindings?.some(binding => binding.binding_collection_name === "container_items") ||
             !Array.isArray(control.button_mappings) ||
             !control.button_mappings.some(mapping => mapping.to_button_id === "button.container_auto_place")) {
-          fail(`${name}/${key} 的按钮槽 ${slot} 无效`);
+          fail(uiText("error.checkChestUi.24", { p0: name, p1: key, p2: slot }));
         }
         clicks.add(slot);
         if (repeat) sidebarSlots.add(slot);
       }
       if (/^edge_\d+$/.test(key)) {
-        if (slot !== page.actions.length + Number(key.slice(5)) + 1) fail(`${name}/${key} 的连线槽 ${slot} 无效`);
+        if (slot !== page.actions.length + Number(key.slice(5)) + 1) fail(uiText("error.checkChestUi.25", { p0: name, p1: key, p2: slot }));
         edges.add(slot);
       }
       for (const [child, value] of children(control)) visit(child, value, expectedSlot, repeat);
@@ -153,27 +154,27 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       if (drawerPage?.collection_index !== 0 ||
           !drawerPage.bindings?.some(binding => binding.target_property_name === "#visible" &&
             binding.source_property_name?.includes(`'|camp:${page.campaignId}|'`))) {
-        fail(`${name} 缺少章节抽屉绑定`);
+        fail(uiText("error.checkChestUi.26", { p0: name }));
       } else visit(`drawer_campaign_${page.campaignId}`, drawerPage);
     }
-    if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(`${name} 的容器槽与 layout.js 不一致`);
-    if (page.actions.length + page.edges.length + 1 > 500) fail(`${name} 超过 500 个容器槽`);
+    if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(uiText("error.checkChestUi.27", { p0: name }));
+    if (page.actions.length + page.edges.length + 1 > 500) fail(uiText("error.checkChestUi.28", { p0: name }));
     if (!page.details) continue; // Older exports and the standalone prototype.
     if (page.detailStart !== detailStart || (Object.keys(page.details).length && detailStart + DETAIL_SLOTS > 500)) {
-      fail(`${name} 的详情槽与图形槽重叠或超出 500 槽`);
+      fail(uiText("error.checkChestUi.29", { p0: name }));
     }
     const questIds = page.actions.flatMap(action => {
       const entry = action as { kind?: string; id?: string };
       return entry.kind === "quest" && entry.id ? [entry.id] : [];
     });
     if (questIds.length !== Object.keys(page.details).length || questIds.some(id => !Object.hasOwn(page.details!, id))) {
-      fail(`${name} 详情任务与 layout.js 不一致`);
+      fail(uiText("error.checkChestUi.30", { p0: name }));
     }
     for (const id of Object.values(page.details)) {
       const detailName = `tzgq_detail_${id}`;
       const detail = controls.get(detailName);
       if (expectedDetails.has(detailName) || !detail || !markers.some(marker => marker.name === detailName && marker.text === detailMarker(id))) {
-        fail(`${detailName} 详情控件缺失、重复或标记与 layout.js 不一致`);
+        fail(uiText("error.checkChestUi.31", { p0: detailName }));
         continue;
       }
       expectedDetails.add(detailName);
@@ -184,32 +185,32 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const bountyDetails = [...controls].filter(([name]) => name.startsWith("tzgq_bounty_detail_"));
   const bountyScript = files.get("Quests_BP/scripts/generated/bounty.js");
   if (Boolean(bountyBoard) !== Boolean(bountyScript) || Boolean(bountyBoard) !== Boolean(bountyDetails.length)) {
-    fail("悬赏榜、详情和运行时配置必须同时存在");
+    fail(uiText("error.checkChestUi.32"));
   }
   if (bountyBoard) {
     if (bountyBoard.collection_index !== 0 || bountyBoard.collection_name !== "container_items" ||
-        !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(BOUNTY_PAGE))) fail("悬赏榜缺少页签绑定");
+        !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(BOUNTY_PAGE))) fail(uiText("error.checkChestUi.33"));
     const buttonSlots = new Set<number>();
     const metadata = bountyMetadataStart(detailStart);
-    if (metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail("悬赏元数据槽超过容器范围");
+    if (metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.34"));
     function visitBoard(parent: UiControl) {
       for (const [name, control] of children(parent)) {
         const slot = control.collection_index;
         const inRange = typeof slot === "number" && Number.isInteger(slot) &&
           (slot >= 1 && slot <= BOUNTY_ACTION_SLOTS || (control.type === "label" || control.type === "collection_panel") && slot >= metadata && slot < metadata + BOUNTY_METADATA_SLOTS);
         if ((slot !== undefined || control.type === "button") && !inRange) {
-          fail(`悬赏榜/${name} 的槽位 ${slot} 无效`);
+          fail(uiText("error.checkChestUi.35", { p0: name, p1: slot }));
         }
         if (control.bindings?.some(binding => binding.binding_type === "collection") && parent.type !== "collection_panel") {
-          fail(`悬赏榜/${name} 的贴图或文本绑定缺少 collection_panel 父级`);
+          fail(uiText("error.checkChestUi.36", { p0: name }));
         }
         if (control.type === "button" && typeof slot === "number") {
           const interactive = Array.isArray(control.button_mappings) && control.button_mappings.length > 0;
-          if (interactive && buttonSlots.has(slot)) fail(`悬赏榜/${name} 重复使用按钮槽 ${slot}`);
+          if (interactive && buttonSlots.has(slot)) fail(uiText("error.checkChestUi.37", { p0: name, p1: slot }));
           if (interactive) buttonSlots.add(slot);
         }
         if (control.texture && !files.has(`Quests_RP/${control.texture}.png`) && !vanilla.has(control.texture)) {
-          fail(`悬赏榜/${name} 缺少贴图 ${control.texture}`);
+          fail(uiText("error.checkChestUi.38", { p0: name, p1: control.texture }));
         }
         visitBoard(control);
       }
@@ -222,7 +223,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       for (const [key, expected] of [["sign", 20 + slot], ["offer_icon", 8 + slot]] as const) {
         const control = layers.get(key);
         if (control?.collection_index !== expected || !control.bindings?.some(binding => binding.target_property_name === "#texture")) {
-          fail(`${name}/${key} 缺少贴图槽绑定`);
+          fail(uiText("error.checkChestUi.39", { p0: name, p1: key }));
         }
       }
     }
@@ -230,32 +231,32 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       const source = new TextDecoder().decode(bountyScript);
       const generated = JSON.parse(/^export default (.*);$/.exec(source.trim())?.[1] ?? "");
       const expected = new Set<string>();
-      if (generated.detailStart !== detailStart || generated.metadataStart !== metadata) fail("悬赏详情槽与布局不一致");
+      if (generated.detailStart !== detailStart || generated.metadataStart !== metadata) fail(uiText("error.checkChestUi.40"));
       for (const pool of generated.pools) for (const entry of pool.bounties) {
         const name = `tzgq_bounty_detail_${entry.detailId}`;
         if (expected.has(name) || !markers.some(marker => marker.name === name && marker.text === `|detail:${entry.detailId}|bounty_panel|`)) {
-          fail(`${name} 详情控件缺失、重复或页签有误`);
+          fail(uiText("error.checkChestUi.41", { p0: name }));
         }
         expected.add(name);
         const texture = entry.iconTexture;
         if (!vanilla.has(texture) && !externalTextures.has(texture) && !files.has(`Quests_RP/${texture}.png`)) {
-          fail(`${name} 缺少悬赏图标贴图 ${texture}`);
+          fail(uiText("error.checkChestUi.42", { p0: name, p1: texture }));
         }
-        if (!files.has(`Quests_RP/textures/tzgq/bounty/hanging_sign_${entry.wood}_no_chains.png`)) fail(`${name} 缺少告示牌贴图`);
+        if (!files.has(`Quests_RP/textures/tzgq/bounty/hanging_sign_${entry.wood}_no_chains.png`)) fail(uiText("error.checkChestUi.43", { p0: name }));
       }
-      if (expected.size !== bountyDetails.length) fail("悬赏详情数量与运行时配置不一致");
+      if (expected.size !== bountyDetails.length) fail(uiText("error.checkChestUi.44"));
       for (const [name, detail] of bountyDetails) visitDetail(name, detail);
-    } catch { fail("无法解析悬赏榜运行时配置"); }
+    } catch { fail(uiText("error.checkChestUi.45")); }
   }
   const hasDetails = [...controls.keys()].some(name => name.startsWith("tzgq_detail_"));
   for (const name of [DETAIL_SHARED_UNDERLAY, DETAIL_SHARED_OVERLAY]) {
     const layers = children(shell).filter(([key]) => key === name);
-    if (layers.length !== Number(hasDetails)) fail(`${name} 共用详情层数量无效`);
+    if (layers.length !== Number(hasDetails)) fail(uiText("error.checkChestUi.46", { p0: name }));
     for (const [, layer] of layers) {
       const visibility = layer.bindings?.filter(binding => binding.target_property_name === "#visible");
       if (layer.type !== "collection_panel" || layer.collection_name !== "container_items" || layer.collection_index !== 0 ||
           visibility?.length !== 1 || visibility[0].source_property_name !== hasTag(DETAIL_PANEL_MARKER)) {
-        fail(`${name} 缺少共用详情标记`);
+        fail(uiText("error.checkChestUi.47", { p0: name }));
       }
       visitDetail(name, layer);
     }
@@ -265,21 +266,21 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const start = detailStart + DETAIL_SLOTS;
     if (start + MODAL_SLOTS > CONTAINER_SLOTS || modal.collection_index !== 0 ||
         !markers.some(marker => marker.name === name && marker.text.startsWith("|modal:"))) {
-      fail(`${name} 的弹窗标记或槽位范围无效`);
+      fail(uiText("error.checkChestUi.48", { p0: name }));
     }
     const buttons = new Set<number>();
     const visit = (key: string, control: UiControl) => {
       const slot = control.collection_index;
       if ((slot !== undefined || control.type === "button") &&
           (typeof slot !== "number" || !Number.isInteger(slot) || slot < start || slot >= start + MODAL_SLOTS)) {
-        fail(`${name}/${key} 的弹窗槽 ${slot} 无效`);
+        fail(uiText("error.checkChestUi.49", { p0: name, p1: key, p2: slot }));
       }
       if (control.type === "button" && typeof slot === "number") {
-        if (buttons.has(slot)) fail(`${name}/${key} 重复使用按钮槽 ${slot}`);
+        if (buttons.has(slot)) fail(uiText("error.checkChestUi.50", { p0: name, p1: key, p2: slot }));
         buttons.add(slot);
       }
       if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
-        fail(`${name}/${key} 缺少贴图 ${control.texture}`);
+        fail(uiText("error.checkChestUi.20", { p0: name, p1: key, p2: control.texture }));
       }
       for (const [child, value] of children(control)) visit(child, value);
     };
@@ -289,7 +290,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (!file.startsWith("Quests_RP/textures/tzgq/") || !file.endsWith(".json")) continue;
     try {
       const png = files.get(file.replace(/\.json$/, ".png"));
-      if (!png) throw Error("缺少同名 PNG");
+      if (!png) throw Error(uiText("error.checkChestUi.51"));
       normalizeNineSlice(JSON.parse(new TextDecoder().decode(bytes)), pngSize(png));
     } catch (error) { errors.push(`${file}：${error instanceof Error ? error.message : error}`); }
   }
