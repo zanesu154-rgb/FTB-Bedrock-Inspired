@@ -40,7 +40,7 @@ try {
     await node.locator("svg").tap();
     await mobile.locator("#details-panel .inspector-quest").waitFor();
 
-    await mobile.locator(".compact-menu summary").tap();
+    await mobile.locator(".compact-menu > summary").tap();
     await mobile.getByRole("button", { name: "导入备份" }).tap();
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor();
     await mobile.touchscreen.tap(5, 5);
@@ -115,7 +115,7 @@ try {
       releaseTemplate();
     }
     const downloaded = await downloadEvent;
-    assert.equal(downloaded.suggestedFilename(), "BTB Quests.mcaddon");
+    assert.equal(downloaded.suggestedFilename(), "实机对照样本.mcaddon");
     const pack = await JSZip.loadAsync(await readFile(await downloaded.path()));
     assert(pack.file("Quests_BP/manifest.json") && pack.file("Quests_RP/manifest.json"));
     await dialog.getByText(/chest_screen.json 共 .*详情/).waitFor();
@@ -126,12 +126,14 @@ try {
     await desktop.goto(url);
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");
-      return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith("Unifont");
+      return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith("Mojangles, Unifont");
     }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
+    await desktop.locator(".language-menu [lang=en-US]").click();
     await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
     assert.equal(await desktop.title(), "BTB Quest Editor");
     await desktop.getByRole("button", { name: "Site language" }).click();
+    await desktop.locator(".language-menu [lang=zh-CN]").click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     await desktop.locator(".package-shell").waitFor();
     assert(await desktop.locator(".pack-col").isVisible());
@@ -204,7 +206,7 @@ try {
     await desktop.getByRole("button", { name: "玩家视角" }).click();
     const shell = desktop.locator(".package-shell");
     await shell.waitFor();
-    const previewEdges = shell.locator('[data-texture^="textures/tzgq/edge_"]');
+    const previewEdges = shell.locator('[data-ui-control^="edge_"][data-texture^="textures/tzgq/edge_"]');
     await previewEdges.first().waitFor();
     await shell.getByRole("button", { name: "Campaigns", exact: true }).waitFor();
     assert.equal(await previewEdges.count(), editorLines.length);
@@ -255,6 +257,10 @@ try {
           shade.offsetWidth - element.offsetWidth, shade.offsetHeight - element.offsetHeight];
       }), [1, 1, 2, 2]);
       const page = shell.locator("[data-ui-control=page_layer]");
+      await desktop.waitForFunction(([w, h]) => {
+        const layer = document.querySelector(".package-shell [data-ui-control=page_layer]");
+        return layer?.offsetWidth === w && layer.offsetHeight === h;
+      }, [pageWidth, pageHeight]);
       assert.deepEqual(await page.evaluate(element => [element.offsetWidth, element.offsetHeight]), [pageWidth, pageHeight]);
       assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [510, 278]);
       assert.deepEqual(await canvas.evaluate(element => {
@@ -283,7 +289,7 @@ try {
     });
     await desktop.setViewportSize({ width: 1440, height: 900 });
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("zh_CN");
-    await shell.getByRole("button", { name: "切换战役", exact: true }).waitFor();
+    await shell.getByRole("button", { name: "切换系列", exact: true }).waitFor();
     const chapterNames = shell.locator(".package-chapter span");
     assert(await chapterNames.evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth)));
     const sidebar = shell.locator(".tzgq-sidebar");
@@ -331,7 +337,7 @@ try {
       await shell.screenshot({ path: `${process.env.SCREENSHOT_DIR}/layout-demo-package.png` });
     }
 
-    const selectedChapter = shell.locator(".package-chapter:has(.tzgq-chapter-selected)");
+    const selectedChapter = shell.locator(".package-chapter:has([data-ui-control=current])");
     await selectedChapter.getByRole("button", { name: "Overworld Preparations", exact: true }).waitFor();
     await shell.getByRole("button", { name: "Through the Portal" }).click();
     await selectedChapter.getByRole("button", { name: "Through the Portal", exact: true }).waitFor();
@@ -364,8 +370,10 @@ try {
     await detail.locator('img[src*="experience_bottle.png"]').waitFor();
     const rewardIcon = await reward.boundingBox();
     const rewardTooltip = await reward.locator('[data-ui-control="reward-tooltip"]').boundingBox();
-    assert(Math.abs(rewardIcon.x + rewardIcon.width / 2 - rewardTooltip.x - rewardTooltip.width / 2) <= 1);
-    assert(rewardTooltip.y >= rewardIcon.y + rewardIcon.height);
+    // Exported tooltipBounds places this tooltip two GUI units to the right and eight up.
+    const scale = rewardIcon.width / 20;
+    assert(Math.abs(rewardTooltip.x - rewardIcon.x - rewardIcon.width - 2 * scale) <= 1);
+    assert(Math.abs(rewardTooltip.y - rewardIcon.y + 8 * scale) <= 1);
     await detail.getByRole("button", { name: "返回" }).click();
     await shell.getByRole("button", { name: "关闭", exact: true }).click();
     await desktop.getByRole("button", { name: "重新打开任务书" }).waitFor();
@@ -388,8 +396,9 @@ try {
     assert.equal(await desktop.locator("[data-quest]").count(), 10);
     const status = desktop.locator(".save-status");
     await status.filter({ hasText: "已保存到本浏览器" }).waitFor();
-    await desktop.getByRole("button", { name: "无问题", exact: true }).click();
-    await desktop.getByText("没有问题。").waitFor();
+    await desktop.locator(".issue-count").click();
+    assert.equal(await desktop.locator(".issue-count").innerText(), "2 条警告");
+    assert.equal(await desktop.locator(".prop").getByText(/章节名在游戏侧栏里放不下/).count(), 2);
 
     await desktop.getByRole("button", { name: "语言", exact: true }).click();
     await desktop.getByLabel("预览语言").selectOption("en_US");
@@ -447,6 +456,7 @@ try {
     const readyNode = graph.locator('[data-quest="ready"]');
     await readyNode.waitFor();
     const original = await readyNode.boundingBox();
+    const originalPosition = await readyNode.getAttribute("transform");
     const full = await graph.boundingBox();
     await desktop.mouse.move(original.x + original.width / 2, original.y + original.height / 2);
     await desktop.mouse.down();
@@ -455,11 +465,13 @@ try {
       images.some(image => Number(image.getAttribute("x")) < -50))));
     await graph.dispatchEvent("pointercancel");
     await desktop.mouse.up();
+    assert.equal(await readyNode.getAttribute("transform"), originalPosition);
     await desktop.mouse.dblclick(full.x + full.width * .12, full.y + full.height * .24);
     assert.equal(await graph.locator("[data-quest]").count(), 4);
-    const after = await readyNode.boundingBox();
-    assert(Math.abs(original.x - after.x) < 1 && Math.abs(original.y - after.y) < 1);
-    assert.equal(await desktop.locator("[data-ui-control=page_layer]").evaluate(layer => layer.offsetWidth), 510);
+    // Growing a centred page to 510 × 278 shifts all existing nodes by half the size delta.
+    const [x0, y0] = originalPosition.match(/-?\d+/g).map(Number);
+    assert.equal(await readyNode.getAttribute("transform"), `translate(${x0 + (510 - 158) / 2} ${y0 + (278 - 120) / 2}) scale(1)`);
+    await assertPageRatio(510, 278);
     const mainPack = new JSZip();
     mainPack.file("test_BP/items/token.json", JSON.stringify({ "minecraft:item": {
       description: { identifier: "demo:token" },
@@ -479,7 +491,7 @@ try {
     const rewardPicker = rewardCard.locator(".resource-trigger");
     await rewardPicker.click();
     const resourceDialog = desktop.getByRole("dialog", { name: /选择资源/ });
-    await resourceDialog.getByRole("textbox").fill("Trial Token");
+    await resourceDialog.getByRole("textbox", { name: "搜索中文名、英文名或 ID" }).fill("Trial Token");
     await resourceDialog.getByRole("button", { name: /demo:token/ }).click();
     await resourceDialog.getByRole("button", { name: "确认" }).click();
     assert.match(await rewardPicker.textContent(), /Trial Token|试炼令/);
