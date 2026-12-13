@@ -20,11 +20,12 @@ import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start
 import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
 import { editLanguage } from "./editLanguage";
 import { uiText } from "../ui/siteLanguage";
+import { demoClocks, demoFrame } from "./tour/demo";
 import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { formatCooldown, simulatedNodeVisual } from "./preview";
@@ -153,6 +154,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
+  if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
     config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
@@ -859,8 +861,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
       </output>;
       const sceneBase: Scene = {
-        // Export can trim unused phone columns. Keep the authored page
-        // scrollable in the preview without enlarging the exported viewport.
+        // Export can trim unused phone columns. The warning needs the original width.
         pageSize: authoredPage ?? page,
         scrollThumb: artifact?.scrollThumb,
         textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
@@ -905,7 +906,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
-          <div className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
+          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
             data-package-scale={gui.scale} style={{
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
@@ -1214,6 +1215,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const descScroll = name === "description_scroll" || name === "chapter_port";
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
+  const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
@@ -1236,7 +1238,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       height: name === "description" ? "auto" : style.height,
       pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
-      overflow: canScroll ? "auto" : descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
@@ -1249,19 +1251,30 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label && <McText text={label} />}</div>}
     {canScroll ? <div className="preview-scroll-extent" style={{
-      position: "relative", width: scene.pageSize.width, height: scene.pageSize.height, pointerEvents: "none",
+      position: "relative", height: scene.pageSize.height, pointerEvents: "none",
+      width: horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
+      overflow: scene.phoneTarget && scene.pageSize.width > rect.width ? "clip" : undefined,
     }}>
       {drawChildren(control, rect, scene, slot)}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
-  if (!canScroll && !descScroll) return element();
-  return <PreviewScroll key={key} style={style}
-    horizontal={canScroll} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+  const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
+    horizontal={horizontal} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
     {element}
   </PreviewScroll>;
+  // Keep diagnostics outside both graph and graph_port, including on tall pages.
+  if (!previewGraph || !scene.phoneTarget || scene.pageSize.width <= rect.width) return rendered;
+  return <Fragment key={key}>
+    {rendered}
+    <div className="phone-preview-overflow" style={{
+      left: rect.x + rect.width, top: rect.y, width: scene.pageSize.width - rect.width, height: rect.height,
+    }}>
+      <span>{uiText("手机可视宽度 {width}").replace("{width}", String(rect.width))}</span>
+    </div>
+  </Fragment>;
 }
 
 /**

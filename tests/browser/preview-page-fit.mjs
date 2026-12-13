@@ -18,13 +18,15 @@ try {
     page.setDefaultTimeout(10000);
     await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-    for (const extra of [0, 50]) {
+    const cases = [[0, 0], [50, 0]];
+    if (phone) cases.push([50, 60]);
+    for (const [extra, tall] of cases) {
       const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
       backup.skinId = skin;
       backup.bookTarget = { kind };
       const trail = backup.config.campaigns[0];
       const layout = trail.chapters[0].pages[1];
-      Object.assign(layout, { width: width + extra, height });
+      Object.assign(layout, { width: width + extra, height: height + tall });
       backup.view.pageId = layout.id;
       for (const quest of trail.quests.filter(q => q.pageId === layout.id)) {
         quest.x = Math.round(20 + (quest.x - 32) * (width - 40) / 364);
@@ -41,9 +43,9 @@ try {
       await dialog.waitFor({ state: "hidden" });
       await page.getByRole("button", { name: "编辑", exact: true }).click();
       await page.locator(`[data-canvas-x="${width}"]`).waitFor({ state: "attached" });
-      await page.locator(`.quest-page-boundary[width="${width + extra}"][height="${height}"]`).waitFor({ state: "attached" });
+      await page.locator(`.quest-page-boundary[width="${width + extra}"][height="${height + tall}"]`).waitFor({ state: "attached" });
       await page.getByRole("button", { name: "玩家视角", exact: true }).click();
-      const port = page.locator(".tzgq-canvas.preview-game-port");
+      const port = page.locator(tall ? ".tzgq-canvas .graph-port" : ".tzgq-canvas.preview-game-port");
       await port.locator('[data-preview-quest="demo_1_1"]').waitFor();
       await page.mouse.move(2, 2);
       const measure = () => port.evaluate(el => {
@@ -56,30 +58,46 @@ try {
           left: content.left - box.left, top: content.top - box.top, scale: box.width / el.clientWidth };
       });
       const initial = await measure();
-      const label = `${skin} ${kind} +${extra}`;
-      const bars = page.locator(".tzgq-canvas + .preview-scroll-frame");
-      const thumbs = bars.locator(".game-thumb");
-      if (extra) await thumbs.waitFor();
+      const label = `${skin} ${kind} +${extra}×${tall}`;
+      const dx = phone ? 0 : extra;
+      const bars = port.locator("+ .preview-scroll-frame");
+      if (dx || tall) await bars.locator(".game-thumb").waitFor();
       assert.deepEqual([initial.width, initial.height], [width, height], label);
-      assert.deepEqual([initial.pageWidth, initial.pageHeight], [width + extra, height], label);
-      assert.equal(initial.scrollWidth, initial.pageWidth, label);
-      assert.equal(initial.scrollHeight, height, label);
+      assert.deepEqual([initial.pageWidth, initial.pageHeight], [width + extra, height + tall], label);
+      assert.equal(initial.scrollWidth, width + dx, label);
+      assert.equal(initial.scrollHeight, height + tall, label);
       assert.deepEqual([initial.x, initial.y, initial.left, initial.top], [0, 0, 0, 0], label);
-      assert.equal(await thumbs.count(), extra ? 1 : 0, label);
-      assert.equal(await bars.locator('[data-axis="y"]').count(), 0, label);
-      if (!extra && process.env.FIT_SHOTS) {
-        await page.screenshot({ path: `${process.env.FIT_SHOTS}/${skin}${kind}-after.png` });
+      assert.equal(await bars.locator('[data-axis="x"]').count(), dx ? 1 : 0, label);
+      assert.equal(await bars.locator('[data-axis="y"]').count(), tall ? 1 : 0, label);
+
+      const warning = page.locator(".tzgq-canvas ~ .phone-preview-overflow");
+      if (phone && extra) {
+        await warning.getByText(`手机可视宽度 ${width}`, { exact: true }).waitFor();
+        const style = await warning.evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.borderLeftStyle, css.backgroundImage, css.pointerEvents];
+        });
+        assert.equal(style[0], "dashed");
+        assert.match(style[1], /repeating-linear-gradient/);
+        assert.equal(style[2], "none");
+        const box = await port.boundingBox(), overlay = await warning.boundingBox();
+        assert.ok(Math.abs(overlay.x - box.x - box.width) < 0.01, label);
+        await port.evaluate(el => { el.scrollLeft = 50; });
+        assert.equal((await measure()).x, 0, label);
+      } else assert.equal(await warning.count(), 0, label);
+      if (!tall && process.env.FIT_SHOTS) {
+        await page.screenshot({ path: `${process.env.FIT_SHOTS}/${skin}${kind}${extra ? "-wide" : ""}-after.png` });
       }
       await port.hover();
-      await page.mouse.wheel(600, 0);
-      await page.mouse.wheel(0, 600);
-      if (extra) await page.waitForFunction(distance =>
-        document.querySelector(".tzgq-canvas").scrollLeft === distance, extra);
+      if (!tall) await page.mouse.wheel(600, 0);
+      if (!dx) await page.mouse.wheel(0, 600);
+      if (dx || tall) await page.waitForFunction(([el, x, y]) =>
+        el.scrollLeft === x && el.scrollTop === y, [await port.elementHandle(), dx, tall]);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const end = await measure();
-      assert.deepEqual([end.x, end.y], [extra, 0], label);
-      assert.ok(Math.abs(end.left + extra * initial.scale) < 0.01, label);
-      assert.equal(end.top, 0, label);
+      assert.deepEqual([end.x, end.y], [dx, tall], label);
+      assert.ok(Math.abs(end.left + dx * initial.scale) < 0.01, label);
+      assert.ok(Math.abs(end.top + tall * initial.scale) < 0.01, label);
       console.log(label, initial.width, initial.height, "range", end.x, end.y);
     }
     await page.close();

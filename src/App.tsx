@@ -11,7 +11,7 @@ import { editorArtwork, loadPackReleaseIcons, releaseItemIconIds, useReleaseArt 
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
-import { ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
+import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
@@ -42,6 +42,8 @@ import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
+import { Tour, TourEntry } from "./editor/tour/Tour";
+import { demoFrame, loadDemo, stepEvent } from "./editor/tour/demo";
 
 const PREVIEW: { id: PreviewMode; label: string }[] = [
   { id: "derived", label: "按依赖" },
@@ -65,10 +67,24 @@ export function App() {
     else void document.fonts?.ready.then(mark);
     return () => { live = false; };
   }, []);
-  useEffect(() => { void boot(); }, [boot]);
+  const [demoStep, setDemoStep] = useState("");
+  useEffect(() => {
+    if (!demoFrame) { void boot(); return; }
+    const controller = new AbortController();
+    window.addEventListener(stepEvent, event => {
+      closeContextMenu();
+      const step = (event as CustomEvent<string>).detail;
+      useEditor.setState({ display: step === "player" ? "package" : "graph" });
+      setDemoStep(step);
+    }, { signal: controller.signal });
+    void loadDemo(controller.signal).catch(() => {
+      if (!controller.signal.aborted) document.body.dataset.tourError = "true";
+    });
+    return () => controller.abort();
+  }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector(".modal-root[open], .editor-context-menu")) return;
+      if (document.querySelector(".modal-root[open], .editor-context-menu, .tour-dialog[open]")) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         setSearching(true);
@@ -132,16 +148,19 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
-  return <><Shell />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
+  if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep}>
+    <Shell key={demoStep} demoStep={demoStep} />
+  </div>;
+  return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
 
 type Panel = "tree" | "details";
 type DetailsTab = "quest" | "issues" | "lang" | "skin";
 
-function Shell() {
+function Shell({ demoStep }: { demoStep?: string }) {
   const projectId = useEditor(state => state.projectId);
   const [bountyOpen, setBountyOpen] = useState(false);
-  useEffect(() => setBountyOpen(false), [projectId]);
+  useEffect(() => setBountyOpen(demoStep === "bounty"), [projectId, demoStep]);
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
@@ -154,7 +173,7 @@ function Shell() {
   const touch = useTouch();
   const propertiesMode = usePropertiesMode();
   // Drawers only exist in the wide layout; portrait and compact have their own panels (spec mobile §4.1).
-  const drawerMode = layout === "wide" && propertiesMode === "drawer";
+  const drawerMode = !demoFrame && layout === "wide" && propertiesMode === "drawer";
   const treeDrawer = layout === "wide" && touch;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
@@ -416,7 +435,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const save = state.saveStates[state.projectId ?? ""];
   const exportLabel = blocking.length ? blocking[0].message : uiText("导出附加包");
   const fileItems = (
-        <div className="file-menu-items">
+        <div className="file-menu-items" data-tour="file">
           <div className="menu-group">
             <p className="menu-label">{uiText("我的项目")}</p>
             <Field label={uiText("重命名项目")} value={state.name} onCommit={state.setName} />
@@ -441,6 +460,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
           </div>
           <div className="menu-group">
+            <TourEntry />
             <button onClick={() => setShortcuts(true)}>{uiText("快捷键说明")}</button>
           </div>
           <div className="menu-group">
@@ -449,14 +469,14 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
         </div>
   );
   const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
-  const editorLevel = <div className="segments editor-level" role="group" aria-label={uiText("编辑模式")}>
+  const editorLevel = <div data-tour="mode" className="segments editor-level" role="group" aria-label={uiText("编辑模式")}>
     <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>{uiText("简易")}</button>
     <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("高级")}</button>
   </div>;
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("列表")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
   const header = useTopbarMenus();
-  const siteLanguage = <details className="language-menu project-picker">
+  const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
     <summary className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
@@ -540,13 +560,13 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
         <details className="view-menu project-picker"><summary>{uiText("视图")}</summary>
           <div>{viewItems}</div>
         </details>
-        <button className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
+        <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("{n} 个待修复").replace("{n}", String(blocking.length))}
           {blocking.length > 0 && warningCount > 0 && " · "}
           {warningCount > 0 && uiText("{n} 条警告").replace("{n}", String(warningCount))}
           {!issues.length && uiText("无问题")}
         </button>
-        <span title={exportLabel}><button className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button></span>
+        <span title={exportLabel}><button data-tour="open-export" className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button></span>
         {siteLanguage}
       </div>
       {dialogs}
@@ -586,7 +606,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
         {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("缩放")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("适应")}</option><option value="100">100%</option><option value="200">200%</option>
         </select>}
-        <label className="preview-locale"><span>{uiText("预览语言")}</span><select className="locale-picker" aria-label={uiText("预览语言")} title={uiText("预览语言")} value={state.locale} onChange={(event) => state.setLocale(event.target.value as "en_US" | "zh_CN")}>
+        <label className="preview-locale"><span>{uiText("预览语言")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("预览语言")} title={uiText("预览语言")} value={state.locale} onChange={(event) => state.setLocale(event.target.value as "en_US" | "zh_CN")}>
           <option value="en_US">English</option><option value="zh_CN">中文</option>
         </select></label>
       </div>
@@ -842,7 +862,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const quests = state.config.campaigns.flatMap(campaign => campaign.quests);
   const current = state.config.campaigns.find(campaign => campaign.id === state.campaignId)?.quests.filter(
     quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? [];
-  return <aside className="pack-col editor-tree">
+  return <aside data-tour="tree" className="pack-col editor-tree">
     {iconPicker && <IconGrid value={iconPicker.value} close={() => setIconPicker(undefined)} choose={icon => {
       iconPicker.choose(icon);
       setIconPicker(undefined);
@@ -891,7 +911,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       }
     })}
     {renaming === "bounty" ? renameInput(title => state.setLang(state.locale, boardKey, title)) :
-      <button type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}
+      <button data-tour="bounty" type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}
         onDoubleClick={() => { setName(boardTitle); setRenaming("bounty"); }}>
         <span>{boardTitle}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
       </button>}
@@ -1145,8 +1165,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <span>{uiText("自动领奖")}</span></label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="conditions"><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="rewards"><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
@@ -1337,9 +1357,9 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
-    <Modal title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
-      footer={<button className="modal-action" disabled={!gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
+    <Modal tour="export" title={uiText("导出 .mcaddon")} onClose={onClose} busy={busy}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
+      footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("打包中…") : uiText("下载")}</button>}
     >
       <label className="mb-2 block">{uiText("版本")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("皮肤")}

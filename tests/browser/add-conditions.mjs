@@ -39,6 +39,7 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
     page.setDefaultTimeout(10000);
+    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.evaluate(() => document.fonts.ready);
 

@@ -10,6 +10,7 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1500, height: 980 } });
     page.setDefaultTimeout(10000);
+    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(`http://127.0.0.1:${port}${base}`);
     const hotspot = page.locator('[data-quest="ready"] svg').first();
     await hotspot.click();

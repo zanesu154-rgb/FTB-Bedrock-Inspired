@@ -10,6 +10,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(12000);
+  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const title = page.locator(".project-card strong");
   const locale = page.locator(".locale-picker");

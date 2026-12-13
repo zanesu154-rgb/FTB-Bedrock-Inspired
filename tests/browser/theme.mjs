@@ -8,6 +8,7 @@ try {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   try {
     const page = await browser.newPage({ locale: "zh-CN", colorScheme: "dark", viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     const open = () => page.locator(".view-menu summary").click();
     const root = () => page.evaluate(() => {
@@ -20,7 +21,7 @@ try {
     const dark = await root();
     assert.match(dark[1], /^#(?:fff|ffffff)$/i);
     assert.equal(await page.getByLabel("主文字", { exact: true }).getAttribute("value"), "#ffffff");
-    const scene = page.locator(".json-ui-scene");
+    const scene = page.locator(".package-shell.json-ui-scene");
     const simulatedColor = () => scene.evaluate(node => getComputedStyle(node).color);
     const game = await simulatedColor();
     await page.emulateMedia({ colorScheme: "light" });

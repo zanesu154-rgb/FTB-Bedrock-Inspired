@@ -9,6 +9,7 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
+  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
   await page.getByText("文件", { exact: true }).click();
@@ -34,7 +35,7 @@ try {
   const lockedQuestIcon = page.locator('[data-ui-control="node_status"][data-texture="textures/tzgq/status_badge_l"]');
   await lockedQuestIcon.first().waitFor();
   assert.ok(await page.locator('[data-ui-control="locked_shade"]').count() > 0);
-  assert.ok(await page.locator('[data-preview-quest="ready"] [data-ui-control^="hover_edge_"]').count() > 0);
+  assert.ok(await page.locator('[data-ui-control^="preview_edges_"]:has(+ * [data-preview-quest="ready"]) [data-ui-control^="hover_edge_"]').count() > 0);
   const lockedCountBefore = await lockedQuestIcon.count();
   assert.equal(await page.locator(".package-shell").getByRole("button", { name: "穿过传送门", exact: true }).count(), 0);
   await page.locator('[data-preview-quest="ready"]').click({ button: "right" });

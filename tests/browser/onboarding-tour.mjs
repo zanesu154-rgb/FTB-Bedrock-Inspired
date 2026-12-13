@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { stat } from "node:fs/promises";
+import { chromium } from "playwright-core";
+import { preview, resolveConfig } from "vite";
+
+assert.ok((await stat("public/tour/demo-project.json")).size <= 2_000_000);
+const { base } = await resolveConfig({}, "build");
+const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
+try {
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1536, height: 950 } });
+  page.setDefaultTimeout(12000);
+  const errors = [], writes = [], downloads = [];
+  let requests = 0;
+  page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
+  page.on("download", download => downloads.push(download.suggestedFilename()));
+  page.on("request", request => { if (request.url().endsWith("tour/demo-project.json")) requests++; });
+  await page.exposeFunction("trackWrite", key => writes.push(key));
+  await page.addInitScript(() => {
+    const tx = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (args[1] === "readwrite") window.trackWrite(String(args[0]));
+      return tx.apply(this, args);
+    };
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== "btb.tour.v1.seen") window.trackWrite(key);
+      return set.call(this, key, value);
+    };
+  });
+  await page.goto(url);
+  const dialog = page.locator(".tour-dialog");
+  const click = name => dialog.getByRole("button", { name, exact: true }).click();
+  const replay = async () => {
+    await page.locator(".file-menu summary").click();
+    await page.getByRole("button", { name: "新手引导" }).click();
+  };
+  const snapshot = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("tzgq");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction(["projects", "sessions"]);
+      const projects = tx.objectStore("projects").getAll(), sessions = tx.objectStore("sessions").getAll();
+      tx.oncomplete = () => { db.close(); resolve([projects.result, sessions.result]); };
+    };
+  }));
+  await dialog.getByText("要不要看引导？").waitFor();
+  if (process.env.TOUR_SHOTS) await page.screenshot({ path: process.env.TOUR_SHOTS + "/prompt.png" });
+  assert.equal(requests, 0);
+  const before = await snapshot();
+  writes.length = 0;
+  await click("开始");
+  const ids = ["file", "tree", "canvas", "link", "conditions", "rewards", "player",
+    "site-language", "preview-language", "validation", "mode", "bounty", "export"];
+  const demo = page.frameLocator(".tour-dialog iframe");
+  async function check(i) {
+    const id = ids[i];
+    console.log("Checking", id);
+    await dialog.locator(`[data-step="${id}"]`).getByText(`${i+1}/13`, { exact: true }).waitFor();
+    const target = demo.locator(`[data-tour="${id}"]`);
+    await target.waitFor();
+    if (id === "site-language") {
+      assert.equal(await target.evaluate(el => el.matches("details.language-menu")), true);
+      await target.locator("summary.site-language").waitFor();
+      assert.equal(await target.locator("button[lang][aria-pressed=true]").count(), 1);
+    }
+    if (id === "bounty") assert.equal(await target.getAttribute("aria-current"), "true");
+    if (id === "player") await demo.locator("[data-preview-quest]").first().waitFor();
+    if (id !== "link") assert.equal(await demo.locator('[data-tour="link"]').count(), 0);
+    const box = await target.boundingBox(), hole = await dialog.locator(".tour-hole").boundingBox();
+    assert.ok(box.width && box.height && Math.abs(hole.x - Math.max(0, box.x)) < 2 && Math.abs(hole.y - Math.max(0, box.y)) < 2);
+    if (process.env.TOUR_SHOTS) await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + ".png" });
+  }
+  for (let i = 0; i < ids.length; i++) {
+    await check(i);
+    if (!i) {
+      await page.mouse.click(10, 600);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await dialog.locator('[data-step="file"]').waitFor();
+    }
+    if (i === 2) { await click("上一步"); await check(1); await click("下一步"); await check(i); }
+    if (i < 12) await click("下一步");
+  }
+  const form = demo.locator('[data-tour="export"]');
+  assert.ok(await form.getByRole("button", { name: "下载" }).isDisabled());
+  const version = await form.locator("input").first().inputValue();
+  await form.evaluate(node => node.requestSubmit());
+  await click("上一步");
+  await check(11);
+  await click("下一步");
+  await check(12);
+  assert.equal(await form.locator("input").first().inputValue(), version);
+  await click("完成");
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(await snapshot(), before);
+  assert.deepEqual(downloads, []);
+  assert.deepEqual(writes, []);
+  await page.reload();
+  await page.locator(".locale-picker").waitFor();
+  assert.equal(await dialog.count(), 0);
+  for (const esc of [false, true]) {
+    await replay();
+    await check(0);
+    if (esc) {
+      // Mutate only the disposable editor, then hide the next target to test timeout recovery.
+      await demo.locator('[data-tour="file"] input').first().evaluate(field => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "Discard this demo");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      await demo.locator("body").evaluate(body => {
+        const style = document.createElement("style");
+        style.textContent = '[data-tour="tree"] {display:none!important}';
+        body.appendChild(style);
+      });
+      await click("下一步");
+      await check(2);
+      await page.keyboard.press("Escape");
+    }
+    else await click("跳过");
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual(await snapshot(), before);
+  }
+  assert.deepEqual(downloads, []);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(errors, []);
+  const english = await browser.newPage({ locale: "en-GB", viewport: { width: 1366, height: 768 } });
+  await english.addInitScript(() => {
+    for (const key of ["getItem", "setItem"]) {
+      const original = Storage.prototype[key];
+      Storage.prototype[key] = function (...args) {
+        if (args[0] === "btb.tour.v1.seen") throw new DOMException("Blocked");
+        return original.apply(this, args);
+      };
+    }
+  });
+  await english.goto(url);
+  await english.getByText("Take a quick tour?").waitFor();
+  await english.getByRole("button", { name: "Start", exact: true }).click();
+  await english.getByText(/Create a project, import a backup/).waitFor();
+  await english.keyboard.press("Escape");
+  await english.locator(".tour-dialog").waitFor({ state: "detached" });
+  await english.setViewportSize({ width: 900, height: 768 });
+  await english.setViewportSize({ width: 1366, height: 768 });
+  await english.locator(".file-menu summary").click();
+  await english.getByRole("button", { name: "Take a tour" }).waitFor();
+  assert.equal(await english.locator(".tour-dialog").count(), 0);
+  await english.close();
+  const narrow = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  await narrow.goto(url);
+  await narrow.locator(".locale-picker").waitFor();
+  assert.equal(await narrow.locator(".tour-dialog").count(), 0);
+  assert.equal(await narrow.getByText("Take a tour").count(), 0);
+  assert.equal(await narrow.evaluate(() => localStorage.getItem("btb.tour.v1.seen")), null);
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.httpServer.close(resolve));
+}
