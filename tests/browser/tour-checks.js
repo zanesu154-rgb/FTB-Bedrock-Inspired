@@ -110,6 +110,25 @@ export async function watchTransitions(page) {
       if (delta > 2 || !b.width || !b.height) stats.errors.push(label + " alignment " + delta);
       const mask = getComputedStyle(document.querySelector(".tour-shade"));
       const bubble = document.querySelector(".tour-bubble");
+      if (
+        ["detail-stone", "detail-diamond", "detail-options"].includes(target.dataset.tour) &&
+        target.getAttribute("aria-expanded") === "true"
+      ) {
+        const pop = target.ownerDocument.querySelector(".detail-popover").getBoundingClientRect();
+        const dx = Math.max(0, r.left - pop.right, pop.left - r.right);
+        const dy = Math.max(0, r.top - pop.bottom, pop.top - r.bottom);
+        if (Math.hypot(dx, dy) > 16 || (dx === 0 && dy === 0))
+          stats.errors.push("entry obscured or too far " + label);
+        const tip = bubble.getBoundingClientRect();
+        if (
+          tip.left < f.left + pop.right * xScale &&
+          tip.right > f.left + pop.left * xScale &&
+          tip.top < f.top + pop.bottom * yScale &&
+          tip.bottom > f.top + pop.top * yScale
+        )
+          stats.errors.push("bubble overlaps entry popover " + label);
+        stats.popovers = (stats.popovers || 0) + 1;
+      }
       const modal = target.closest("dialog[open]");
       let opening = b;
       if (modal) {

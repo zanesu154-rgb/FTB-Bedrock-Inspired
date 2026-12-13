@@ -1039,6 +1039,7 @@ dialog.modal-root[open] {
 }
 
 .package-preview {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -2220,3 +2221,16 @@ dialog.modal-root[open] {
 .language-menu button span { width: 1em; color: var(--accent); }
 .language-menu button[aria-pressed="true"] { color: var(--accent); }
 .compact-menu .language-menu > div { position: static; width: 100%; }
+
+.detail-preparing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  z-index: 96;
+  background: var(--panel);
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}

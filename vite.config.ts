@@ -1,3 +1,4 @@
+import { zipSync } from "fflate";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -28,6 +29,21 @@ function templateBuildInfo(buildId: string): Plugin {
     },
     configureServer() {
       writePublic();
+    },
+    // Serve preview inputs in one round trip. Keep the original files and
+    // manifest untouched for real exports, including the build identity check.
+    generateBundle() {
+      const files: Record<string, Uint8Array> = {};
+      const manifest: string[] = JSON.parse(fs.readFileSync("public/template/manifest.json", "utf8"));
+      for (const file of manifest) files[file] = fs.readFileSync(path.join("public/template", file));
+      for (const dir of ["skin/btb", "skin/quests"]) {
+        for (const name of fs.readdirSync(path.join("public", dir))) {
+          if (dir === "skin/quests" && !/^background_.*\.png$/.test(name)) continue;
+          const file = dir + "/" + name;
+          files[file] = fs.readFileSync(path.join("public", file));
+        }
+      }
+      this.emitFile({ type: "asset", fileName: "template/preview.zip", source: zipSync(files) });
     },
     closeBundle() {
       const distTarget = path.resolve("dist/template/build.json");
