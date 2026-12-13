@@ -57,7 +57,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Item reward ranges change only Quests_BP/scripts/rewards/index.js in both fixed-count fixtures.
   // Mutually exclusive normal and hover node frames change only Quests_RP/ui/chest_screen.json in both fixtures.
   // The active series arrow updates chest_screen.json and adds localized captions to both .lang files.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"47f5db838ed31f1a8cd14634ac4a06002a3b869192fa3d745bb4d0b18e820c47"`);
+  // #134, #135 and #137 updated Chinese counts and wording in zh_CN.lang. #141 centered row_status in chest_screen.json.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"5c02c1362cfdfac7c97c0c064c5235e1ae0edabe43e0ea73c6f96e9093df5e00"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -76,7 +77,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"d8550dc96d29c578a68203af28226b90758fcfcf72bc0fc7ce50f0a3ff39f3b7"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"9f096dc067b316ad5a7016e91bfd1e59638871b534b618bacc69082ccb28c311"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";
