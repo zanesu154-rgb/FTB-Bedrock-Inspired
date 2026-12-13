@@ -1,3 +1,4 @@
+import { demoFrame } from "./tour/demo";
 import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
@@ -140,6 +141,7 @@ export function GraphCanvas() {
     setPageSize(null);
   }
   useEffect(() => {
+    if (!demoFrame) return releaseNode;
     const leave = () => { if (capture.current) cancelPointer(); };
     window.addEventListener("blur", leave);
     document.documentElement.addEventListener("pointerleave", leave);
@@ -446,8 +448,9 @@ export function GraphCanvas() {
         if (event.pointerType !== "touch" && viewport.current?.querySelector(".quest-map-svg")) setCursor(pointOf(event));
         if (capture.current) {
           if (capture.current.id !== event.pointerId) return;
-          if (!event.buttons || event.clientX < 0 || event.clientY < 0 ||
-              event.clientX >= innerWidth || event.clientY >= innerHeight) {
+          const leftDemo = demoFrame && (event.clientX < 0 || event.clientY < 0 ||
+            event.clientX >= innerWidth || event.clientY >= innerHeight);
+          if (event.buttons === 0 || leftDemo) {
             cancelPointer();
             return;
           }
