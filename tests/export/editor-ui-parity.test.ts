@@ -59,7 +59,8 @@ it("matches the current quest book export byte for byte", async () => {
   // The active series arrow updates chest_screen.json and adds localized captions to both .lang files.
   // #134, #135 and #137 updated Chinese counts and wording in zh_CN.lang. #141 centered row_status in chest_screen.json.
   // Bounty caching, detail invalidation and reroll refunds change only bounty/index.js and ui/chest.js in both packs.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"04d6de1205b61d4a615e479b26b174333f4ab9747065623699738e58bb07116b"`);
+  // Sharing snapshots by player ID and evicting them on leave changes only bounty/index.js in both fixtures.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"6987cf536941edbe12815831c822d5a8488381cf4962d75908aa0edb89488372"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -78,7 +79,7 @@ it("matches the export with Release art and packs only referenced icons", async 
     releaseIcons: new Map(["minecraft:oak_log", "minecraft:torch", "minecraft:oak_planks", "entity:minecraft:zombie", "minecraft:unused_test_icon"].map(key => [key, icon])),
   };
   const result = await buildPack(input);
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e63200a3d656b806256107c30d61bf22dcf16bdb9c61b8694ca9d68cdbc95777"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e07f01ab66d3d638ae1ada3c27bea1abd38477ea46bb272ad68273071a3e40dd"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const root = "Quests_RP/textures/tzgq/icons/";

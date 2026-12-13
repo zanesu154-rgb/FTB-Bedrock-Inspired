@@ -70,7 +70,9 @@ function game(definition: BountyBoard = board) {
   const bag = mockContainer(10);
   const scores = new Map<string, number>();
   const score = { getScore: (target: typeof player) => scores.get(target.id), setScore: (target: typeof player, value: number) => scores.set(target.id, value) };
+  let leave: (event: { playerId: string }) => void;
   const world = { ...properties(), getAbsoluteTime: () => tick,
+    afterEvents: { playerLeave: { subscribe(callback: typeof leave) { leave = callback; } } },
     scoreboard: { getObjective: () => score, addObjective: () => score } };
   const config = loadRuntime<Record<string, unknown>>("config/index.js", ["campaigns", "indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
   const indexEvents = vi.fn(config.indexCampaignEvents as (...args: unknown[]) => unknown);
@@ -92,7 +94,7 @@ function game(definition: BountyBoard = board) {
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
   }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
     { ...pure, world, bountyDefinition: definition, ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
-  return { runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
+  return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
 
 it("keeps the editor board mirror identical to the packaged rules after erasing types", () => {
@@ -482,4 +484,24 @@ it("does not save a reroll if the second inventory deduction fails", () => {
   expect(write).not.toHaveBeenCalled();
   expect(JSON.stringify(runtime.readBountyBoard(player).state)).toBe(before);
   expect([bag.getItem(0)?.amount, bag.getItem(1)?.amount]).toEqual([2, 4]);
+});
+
+it("shares same-tick writes across player wrappers and drops the snapshot on leave", () => {
+  const { runtime, player, leave } = game();
+  const other = { ...player }; // Same id and property store, distinct Bedrock wrapper.
+  const [first, second] = runtime.readBountyBoard(player).state.slots;
+  expect(runtime.acceptBounty(other, 0, first.instance)).toBe(true);
+  expect(runtime.readBountyBoard(player).state.slots[0].state).toBe("active");
+  expect(runtime.acceptBounty(player, 1, second.instance)).toBe(true);
+  const saved = JSON.parse(other.getDynamicProperty("tzgq:bounty")!);
+  expect(saved.slots.slice(0, 2)).toMatchObject([
+    { instance: first.instance, state: "active" },
+    { instance: second.instance, state: "active" },
+  ]);
+  const read = vi.spyOn(other, "getDynamicProperty");
+  expect(runtime.readBountyBoard(other).state).toEqual(saved);
+  expect(read).not.toHaveBeenCalled();
+  leave();
+  expect(runtime.readBountyBoard(other).state).toEqual(saved);
+  expect(read).toHaveBeenCalledExactlyOnceWith("tzgq:bounty");
 });

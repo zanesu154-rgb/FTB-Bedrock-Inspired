@@ -62,15 +62,17 @@ function validSlot(slot) {
 
 // The serialized property is the version token. Only the tick-local board
 // expires with time. Campaign scopes stay attached to the same parsed slots.
-const snapshots = new WeakMap();
+// Bedrock can supply distinct wrappers for the same player within one tick.
+const snapshots = new Map();
+world.afterEvents.playerLeave.subscribe(({ playerId }) => snapshots.delete(playerId));
 
 function snapshot(player, tick) {
-  const last = snapshots.get(player);
+  const last = snapshots.get(player.id);
   if (last?.tick === tick) return last;
   let raw;
   try { raw = player.getDynamicProperty(BOUNTY_PROPERTY); }
   catch (error) {
-    snapshots.delete(player);
+    snapshots.delete(player.id);
     throw error; // Never overwrite a board we could not read.
   }
   if (last && last.raw === raw) {
@@ -79,7 +81,7 @@ function snapshot(player, tick) {
     return last;
   }
   const current = { tick, raw, state: load(raw, tick), contexts: new Map() };
-  snapshots.set(player, current);
+  snapshots.set(player.id, current);
   return current;
 }
 
@@ -102,9 +104,9 @@ function load(raw, tick) {
 function save(player, state, raw = JSON.stringify(state)) {
   // Never retain a mutated snapshot after a failed write.
   const next = { tick: now(), raw, state: JSON.parse(raw), contexts: new Map() };
-  snapshots.delete(player);
+  snapshots.delete(player.id);
   player.setDynamicProperty(BOUNTY_PROPERTY, raw);
-  snapshots.set(player, next);
+  snapshots.set(player.id, next);
 }
 
 export function validBountyMinutes(key, minutes) {
@@ -167,7 +169,7 @@ export function readBountyBoard(player, tick = now()) {
   if (current.raw !== raw) save(player, state, raw);
   for (const bounty of failed) noticeFailure(player, bounty);
   if (failed.length) {
-    const saved = snapshots.get(player).state;
+    const saved = snapshots.get(player.id).state;
     reputation = getScore(player, objective());
     benefits = boardBenefits(definition, reputation);
     // Penalties can lock offered slots. Do not draw a second set of offers.
@@ -179,7 +181,7 @@ export function readBountyBoard(player, tick = now()) {
     }
     if (changed) save(player, saved);
   }
-  const latest = snapshots.get(player);
+  const latest = snapshots.get(player.id);
   latest.board = { state: latest.state, tick, reputation, benefits, qualifies };
   return latest.board;
 }
@@ -189,7 +191,7 @@ export function activeBountyCampaign(player, includeReady = false) {
   const tick = now(), saved = snapshot(player, tick).state;
   if (!saved.slots.some(slot => slot.state === "active" || includeReady && slot.state === "ready")) return undefined;
   const board = readBountyBoard(player, tick);
-  const contexts = snapshots.get(player).contexts;
+  const contexts = snapshots.get(player.id).contexts;
   const ready = includeReady && board.state.slots.some(slot => slot.state === "ready");
   if (contexts.has(ready)) return contexts.get(ready);
   const quests = board.state.slots.flatMap(slot => {
