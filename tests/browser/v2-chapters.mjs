@@ -9,6 +9,7 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
+  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
   await page.getByText("文件", { exact: true }).click();

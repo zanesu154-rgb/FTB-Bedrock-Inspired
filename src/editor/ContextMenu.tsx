@@ -3,9 +3,13 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { uiText } from "../ui/siteLanguage";
 
-export type MenuItem = { label: string; icon?: ReactNode; disabled?: boolean; run?: () => void; children?: MenuItem[] };
+export type MenuItem = { tour?: string; label: string; icon?: ReactNode; disabled?: boolean; run?: () => void; children?: MenuItem[] };
 type Menu = { x: number; y: number; items: MenuItem[]; previous: HTMLElement | null };
 const useMenu = create<{ menu?: Menu }>(() => ({}));
+
+export function closeContextMenu() {
+  useMenu.setState({ menu: undefined });
+}
 
 export function openContextMenu(x: number, y: number, items: MenuItem[]) {
   useMenu.setState({ menu: { x, y, items, previous: document.activeElement instanceof HTMLElement ? document.activeElement : null } });
@@ -43,7 +47,7 @@ export function ContextMenu() {
   const [child, setChild] = useState<MenuItem>();
   const list = useRef<HTMLDivElement>(null);
   const close = (restore = true) => {
-    useMenu.setState({ menu: undefined });
+    closeContextMenu();
     if (restore) menu?.previous?.focus({ preventScroll: true });
   };
   useLayoutEffect(() => { setChild(undefined); }, [menu]);
@@ -91,7 +95,7 @@ export function ContextMenu() {
         buttons[next]?.focus();
       }
     }}>
-    {items.map(item => <button type="button" role="menuitem" disabled={item.disabled} key={item.label}
+    {items.map(item => <button type="button" role="menuitem" data-tour={item.tour} disabled={item.disabled} key={item.label}
       aria-haspopup={item.children ? "menu" : undefined} onClick={() => {
         if (item.children) setChild(item);
         else { if (!child || item !== items[0]) close(); item.run?.(); }

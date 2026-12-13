@@ -22,6 +22,7 @@ try {
       if (getComputedStyle(image).imageRendering !== "pixelated") throw Error("Expected pixelated icons");
     })));
   };
+  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator('[data-quest="ready"] svg').click();
   const toolbar = page.locator(".entry-toolbar");

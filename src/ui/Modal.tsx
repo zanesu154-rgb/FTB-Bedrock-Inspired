@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type FormEventHandler, type ReactNode } from 
 import { createPortal } from "react-dom";
 
 type ModalProps = {
+  tour?: string;
   title: string;
   onClose: () => void;
   busy?: boolean;
@@ -11,7 +12,7 @@ type ModalProps = {
   footer: ReactNode;
 };
 
-export function Modal({ title, onClose, busy = false, onSubmit, children, footer }: ModalProps) {
+export function Modal({ tour, title, onClose, busy = false, onSubmit, children, footer }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -40,7 +41,7 @@ export function Modal({ title, onClose, busy = false, onSubmit, children, footer
         if (event.target === event.currentTarget && !busy) onClose();
       }}
     >
-      <form className="modal-panel" aria-busy={busy} onSubmit={(event) => {
+      <form data-tour={tour} className="modal-panel" aria-busy={busy} onSubmit={(event) => {
         event.preventDefault();
         if (!busy) onSubmit(event);
       }}>

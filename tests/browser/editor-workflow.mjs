@@ -15,6 +15,7 @@ try {
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 }, permissions: ["clipboard-read", "clipboard-write"] });
     page.setDefaultTimeout(8000);
     const address = `http://127.0.0.1:${port}${base}`;
+    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(address);
     await page.evaluate(() => document.fonts.ready);
     const canvas = page.locator(".graph-embedded");

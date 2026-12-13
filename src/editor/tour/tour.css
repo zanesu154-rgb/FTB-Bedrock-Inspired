@@ -1,0 +1,18 @@
+.tour-dialog { margin: auto; padding: 0; color: var(--text); background: transparent; border: 0; }
+.tour-dialog::backdrop { background: #0009; }
+.tour-dialog[data-running=true], .tour-dialog iframe {
+  position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; max-height: none;
+  overflow: hidden; border: 0; margin: 0;
+}
+.tour-dialog iframe { pointer-events: none; }
+.tour-hole { position: fixed; box-shadow: 0 0 0 3px #56df85, 0 0 0 200vmax #020509ba; border-radius: 5px; }
+.tour-bubble {
+  width: 360px; max-height: calc(100vh - 24px); overflow: auto; border-radius: 12px;
+  padding: 20px; border: 1px solid #648174; background: var(--panel, #171d26); box-shadow: 0 8px 32px #0007;
+}
+.tour-dialog[data-running=true] .tour-bubble { position: fixed; }
+.tour-bubble strong { color: var(--accent, #54df86); }
+.tour-bubble p { margin: 10px 0; line-height: 1.6; }
+.tour-controls { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.tour-controls button:first-child { margin-right: auto; }
+.tour-loading { position: fixed; inset: 0; background: #020509ba; }

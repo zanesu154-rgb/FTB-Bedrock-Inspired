@@ -19,6 +19,7 @@ try {
         path: "public/template/Quests_RP/textures/tzgq/icons/magma_block.png",
       }));
     }
+    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.locator('[data-quest="supplies"] svg').click();
     const form = page.locator(".inspector-quest");
