@@ -70,6 +70,26 @@ export const chapters = [
     ],
   },
   {
+    title: "详情内编辑",
+    steps: [
+      { id: "d-open", mode: "dim", text: "双击任务节点，就能在详情里直接编辑。" },
+      { id: "d-stone", mode: "ring", text: "点条件旁的加号，选“收集”，再选石头。查看浮窗，再点石头收起。" },
+      { id: "d-diamond", mode: "ring", text: "点奖励旁的加号，选“物品”，添加一颗钻石，再点钻石收起浮窗。" },
+      { id: "d-count", mode: "ring", text: "右键点钻石，选“数量”，填 4 并确认。" },
+      {
+        id: "d-choice",
+        mode: "ring",
+        text: "从奖励加号选“自选”。在浮窗里查看两个选项，玩家只能领其中一个。再点自选图标收起。",
+      },
+      { id: "d-icon", mode: "ring", text: "点“编辑”，打开图标库，选钻石。再点“编辑”收起浮窗。" },
+      {
+        id: "d-player",
+        mode: "dim",
+        text: "关闭编辑详情，切到玩家视角，打开刚改的任务。更多设置在编辑视图的右侧属性栏。",
+      },
+    ],
+  },
+  {
     title: "做任务",
     steps: [
       {

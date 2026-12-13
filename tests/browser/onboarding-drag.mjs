@@ -16,7 +16,7 @@ try {
   await page.goto(url);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Start").click();
-  await page.locator(".tour-chapter").nth(2).click();
+  await page.locator(".tour-chapter").nth(3).click();
   await button("Skip practice").click();
   const frame = page.locator(".tour-dialog iframe");
   const child = page.frameLocator(".tour-dialog iframe");

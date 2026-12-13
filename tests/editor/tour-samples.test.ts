@@ -5,8 +5,8 @@ import { chapters } from "../../src/editor/tour/steps";
 import { uiText } from "../../src/ui/siteLanguage";
 
 describe("guided practice", () => {
-  it("keeps five independently replayable chapters and translates every instruction", () => {
-    expect(chapters.map((c) => c.steps.length)).toEqual([6, 6, 10, 7, 7]);
+  it("keeps six independently replayable chapters and translates every instruction", () => {
+    expect(chapters.map((c) => c.steps.length)).toEqual([6, 6, 7, 10, 7, 7]);
     const ids = new Set<string>();
     for (const chapter of chapters) {
       expect(uiText(chapter.title, "en_US")).not.toBe(chapter.title);

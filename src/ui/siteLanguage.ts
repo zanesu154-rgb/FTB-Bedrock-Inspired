@@ -1,6 +1,16 @@
 import { useEditor } from "../store/editorStore";
 
 const english: Record<string, string> = {
+  "详情内编辑": "Editing in details",
+  "推荐先看": "Recommended first",
+  "右键点击钻石奖励。": "Right-click the diamond reward.",
+  "双击任务节点，就能在详情里直接编辑。": "Double-click the quest node to edit it in the details view.",
+  "点条件旁的加号，选“收集”，再选石头。查看浮窗，再点石头收起。": "Click + next to Conditions, choose Collect, then select Stone. Review the pop-up, then click Stone again to close it.",
+  "点奖励旁的加号，选“物品”，添加一颗钻石，再点钻石收起浮窗。": "Click + next to Rewards, choose Item and add one diamond. Click the diamond again to close the pop-up.",
+  "右键点钻石，选“数量”，填 4 并确认。": "Right-click the diamond, choose Quantity, enter 4 and confirm.",
+  "从奖励加号选“自选”。在浮窗里查看两个选项，玩家只能领其中一个。再点自选图标收起。": "Choose Choice from the Rewards + menu. Review the two options in the pop-up. Players can claim one of them. Click the choice icon again to close it.",
+  "点“编辑”，打开图标库，选钻石。再点“编辑”收起浮窗。": "Click Edit, open the icon library and select Diamond. Click Edit again to close the pop-up.",
+  "关闭编辑详情，切到玩家视角，打开刚改的任务。更多设置在编辑视图的右侧属性栏。": "Close details, switch to Player view and open the quest you edited. For more settings, use the right-hand Properties panel in Edit view.",
   "向右拖动 16 格，靠近目标会自动吸附。": "Drag 16 units right. The quest snaps into place near the target.",
   "右键点击高亮的任务。": "Right-click the highlighted quest.",
   "点击后一个任务。": "Click the following quest.",

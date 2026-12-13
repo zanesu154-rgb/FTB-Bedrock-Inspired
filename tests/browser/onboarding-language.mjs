@@ -13,6 +13,7 @@ try {
   const ids = [
     "page select create rename backup restore",
     "file main append addons item block",
+    "d-open d-stone d-diamond d-count d-choice d-icon d-player",
     "add drag link collect reward choice random rarity icon visibility",
     "player detail site-language preview-language validation export install",
     "mode skin theme background bounty pool refresh",

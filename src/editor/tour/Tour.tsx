@@ -188,7 +188,12 @@ function Guide() {
         return rect && el ? [{ rect, el }] : [];
       });
       const rects = regions.map((r) => r.rect);
+      const opening = visibleRect(iframe, modalPanel);
       const key = [
+        opening?.left,
+        opening?.top,
+        opening?.width,
+        opening?.height,
         ...rects.flatMap((r) => [r.left, r.top, r.width, r.height]),
         bubble.offsetWidth,
         bubble.offsetHeight,
@@ -201,7 +206,11 @@ function Guide() {
           const sidebar =
             regions.find(({ el }) => el.closest(".prop"))?.el.closest(".prop-col") ??
             regions[0].el.closest(".modal-panel");
-          placeBubble(bubble, rects, visibleRect(iframe, sidebar ?? null));
+          placeBubble(
+            bubble,
+            opening && modalPanel?.matches(".detail-popover") ? [...rects, opening] : rects,
+            visibleRect(iframe, sidebar ?? null),
+          );
         }
         [outline, extra].forEach((node, i) => {
           if (!i) {
@@ -229,10 +238,12 @@ function Guide() {
       }
       // The dialog spans the viewport. Only its panel stays bright, independently
       // of the moving outline and the much narrower input allowlist.
-      const opening = visibleRect(iframe, modalPanel);
-      const holes = opening
-        ? [opening]
-        : [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
+      const holes =
+        opening && !modalPanel?.matches(".detail-popover")
+          ? [opening]
+          : [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
+      // Floating entry editors are dismissed via the adjacent entry icon.
+      if (opening && modalPanel?.matches(".detail-popover")) holes.push(opening);
       const mask = holes.map(
         (r) =>
           r.x + "px " + r.y + "px / " + r.width + "px " + r.height + "px no-repeat linear-gradient(black,black)",
@@ -248,7 +259,17 @@ function Guide() {
       await wait(() => {
         position();
         const current = outline.getBoundingClientRect();
-        const key = [current.x, current.y, current.width, current.height].join();
+        const opening = visibleRect(iframe, modalPanel);
+        const key = [
+          opening?.left,
+          opening?.top,
+          opening?.width,
+          opening?.height,
+          current.x,
+          current.y,
+          current.width,
+          current.height,
+        ].join();
         const stable =
           key === previous &&
           !outline.getAnimations().length &&
@@ -268,7 +289,8 @@ function Guide() {
       const child = iframe.contentWindow!;
       if (step.mode === "ring") {
         const syncPanel = () => {
-          const next = [...doc.querySelectorAll("dialog[open] .modal-panel")].at(-1) ?? null;
+          const next =
+            [...doc.querySelectorAll("dialog[open] .modal-panel")].at(-1) ?? doc.querySelector(".detail-popover");
           if (modalPanel === next) return;
           modalPanel = next;
           position();
@@ -289,6 +311,19 @@ function Guide() {
           return;
         }
         const target = event.target as Element;
+        // Enter in a picker search would submit the form before the guided
+        // selection and confirmation actions, leaving no target for either.
+        if (
+          step.id.startsWith("d-") &&
+          event.type === "keydown" &&
+          key === "Enter" &&
+          suggestion &&
+          !(event as KeyboardEvent).isComposing
+        ) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
         if (event.type === "keydown" && key === "Enter" && suggestion?.field.dataset.tour === "create-name") {
           event.preventDefault();
           suggestion.field.blur();
@@ -336,7 +371,7 @@ function Guide() {
         if (
           !allowed?.contains(target) ||
           forbidden ||
-          (event.type === "contextmenu" && step.id !== "link") ||
+          (event.type === "contextmenu" && step.id !== "link" && step.id !== "d-count") ||
           (step.id === "add" && target.closest?.("[data-quest]"))
         ) {
           event.stopImmediatePropagation();
@@ -390,7 +425,7 @@ function Guide() {
                   : action.kind === "drag"
                     ? text("向右拖动 16 格，靠近目标会自动吸附。")
                     : action.kind === "context"
-                      ? text("右键点击高亮的任务。")
+                      ? text(step.id === "d-count" ? "右键点击钻石奖励。" : "右键点击高亮的任务。")
                       : action.target === "link-target" && step.id === "link"
                         ? text("点击后一个任务。")
                         : action.target === "bounty-pool" ||
@@ -633,7 +668,8 @@ function Guide() {
                   run({ index: 0, demo: true, previous: "", back: false, commit: false });
                 }}
               >
-                {text(c.title)} <span>{c.steps.length} ›</span>
+                {text(c.title)} {c.title === "详情内编辑" && <small>{text("推荐先看")}</small>}{" "}
+                <span>{c.steps.length} ›</span>
               </button>
             ))}
           </>

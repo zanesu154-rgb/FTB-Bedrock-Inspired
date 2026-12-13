@@ -7,7 +7,7 @@ import { CooldownField } from "./CooldownField";
 export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
   const [pickingIcon, setPickingIcon] = useState(false);
   return <>
-    <button type="button" className="ghost" onClick={() => setPickingIcon(true)}>{uiText("选择图标")}</button>
+    <button type="button" className="ghost" data-tour="detail-icon" onClick={() => setPickingIcon(true)}>{uiText("选择图标")}</button>
     {pickingIcon && <IconGrid value={quest.icon} alternatives={quest.iconIds ?? []} close={() => setPickingIcon(false)}
       choose={(icon, alternatives) => {
         onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined });

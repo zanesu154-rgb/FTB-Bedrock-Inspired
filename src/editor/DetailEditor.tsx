@@ -1,3 +1,4 @@
+import { demoFrame } from "./tour/demo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DETAIL_LIMIT, detailHeading, iconX } from "../export/detailUi";
@@ -67,6 +68,13 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   });
 
   useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id, coveredByModal]);
+
+  useEffect(() => {
+    if (!demoFrame) return;
+    const reset = () => { setPopover(undefined); setEditing(undefined); };
+    window.addEventListener("btb:tour-reset", reset);
+    return () => window.removeEventListener("btb:tour-reset", reset);
+  }, []);
 
   // Follow the detail body drawn by the preview (it moves with zoom, resize and page changes).
   useLayoutEffect(() => {
@@ -139,13 +147,14 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
       {shown.map((entry, i) => {
         const { summary, hasError, handlers } = actions.entry(group, i);
         return <button key={entry.id} type="button" className="detail-hotspot detail-entry" aria-label={summary}
+          data-tour={!demoFrame ? undefined : group === "conditions" ? "detail-stone" : entry.type === "choice" ? "detail-options" : "detail-diamond"}
           data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
           aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
           style={at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
           {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
         </button>;
       })}
-      {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-detail-add={group}
+      {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-tour={group === "conditions" ? "detail-add-condition" : "detail-add-reward"} data-detail-add={group}
         aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
         style={at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
         onClick={event => {
@@ -174,9 +183,9 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   const content = popoverBody();
 
   return <FieldIssues.Provider value={issues}>
-    {createPortal(<div ref={layer} className="detail-editor" data-detail-editor={quest.id}
+    {createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
-      <button type="button" className="detail-edit-menu" aria-label={uiText("编辑")} aria-haspopup="dialog"
+      <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("编辑")} aria-haspopup="dialog"
         aria-expanded={popover?.kind === "props"} style={at(6, 4, 20, 14)}
         onClick={event => {
           const anchor = event.currentTarget.getBoundingClientRect();
@@ -242,6 +251,12 @@ function Popover({ anchor, refObject, label, children }: {
     const place = () => {
       const width = element.offsetWidth;
       const height = element.offsetHeight;
+      // Keep the entry row accessible even if the choice editor fills the viewport.
+      if (demoFrame) {
+        element.style.right = "8px";
+        element.style.top = Math.max(8, (innerHeight - height) / 2) + "px";
+        return;
+      }
       const x = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), innerWidth - width - 8);
       const below = anchor.bottom + 6;
       const y = below + height <= innerHeight - 8 ? below : Math.max(8, anchor.top - height - 6);

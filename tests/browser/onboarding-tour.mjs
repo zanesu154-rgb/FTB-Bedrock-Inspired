@@ -74,7 +74,7 @@ try {
   const before = await snapshot();
   writes.length = 0;
   await click("开始");
-  assert.equal(await dialog.locator(".tour-chapter").count(), 5);
+  assert.equal(await dialog.locator(".tour-chapter").count(), 6);
   assert.equal(requests, 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const ids = [
@@ -87,7 +87,7 @@ try {
   const demo = page.frameLocator(".tour-dialog iframe");
   const action = (id) => demo.locator('[data-tour="' + id + '"]').first();
   for (let i = 0; i < ids.length; i++) {
-    await page.locator(".tour-chapter").nth(i).click();
+    await page.locator(".tour-chapter").nth(i >= 2 ? i + 1 : i).click();
     for (const id of ids[i].split(" ")) {
       console.log("Checking", id);
       const step = page.locator('[data-step="' + id + '"]');

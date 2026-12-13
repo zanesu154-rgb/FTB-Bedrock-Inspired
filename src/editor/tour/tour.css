@@ -97,7 +97,10 @@
   flex-wrap: wrap;
   margin-top: 12px;
 }
+.tour-chapter small { color: var(--accent, #56df85); }
 .tour-chapter {
+  align-items: center;
+  gap: 8px;
   display: flex;
   width: 100%;
   justify-content: space-between;

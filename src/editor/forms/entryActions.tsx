@@ -68,7 +68,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     onMenu?.();
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
     openContextMenu(x, y, Object.entries(choices).map(([type, [source, title]]) => ({
-      label: uiText(title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
+      tour: "detail-" + type, label: uiText(title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
     })));
   };
   const hideTip = () => { clearTimeout(tipTimer.current); setTip(undefined); };
@@ -94,7 +94,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     };
     const menu = (x: number, y: number) => { onMenu?.(); openContextMenu(x, y, [
       { label: uiText("编辑"), run: () => openEntry(group, item.id) },
-      ...(count !== undefined ? [{ label: uiText("数量…"), run: () => setCounting({ group, id: item.id }) }] : []),
+      ...(count !== undefined ? [{ tour: "detail-quantity", label: uiText("数量…"), run: () => setCounting({ group, id: item.id }) }] : []),
       ...(canFamily ? [{ label: uiText(isAnyOf ? "编辑备选…" : "转为同源家族…"), run: () => setFamily(item.id) }] : []),
       { label: uiText("用作任务图标"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
       { label: uiText("上移"), disabled: index === 0, run: () => moveTo(index - 1) },
@@ -179,9 +179,9 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
           ? { conditions: quest.conditions.map(row => row.id === item.id ? patched as Condition : row) }
           : { rewards: quest.rewards.map(row => row.id === item.id ? patched as Reward : row) });
         setCounting(undefined);
-      }} footer={<button className="primary">{uiText("确认")}</button>}>
+      }} footer={<button data-tour="detail-count-confirm" className="primary">{uiText("确认")}</button>}>
         <label className="field">{uiText("数量")}
-          <input name="count" aria-label={uiText("数量")} type={allowRange ? "text" : "number"} min={1} step={1} defaultValue={value} required autoFocus
+          <input data-tour="detail-count" name="count" aria-label={uiText("数量")} type={allowRange ? "text" : "number"} min={1} step={1} defaultValue={value} required autoFocus
             onInput={event => event.currentTarget.setCustomValidity("")} />
           {allowRange && <Caption text="输入固定数量或区间，例如 3 或 2-6。" />}
         </label>
