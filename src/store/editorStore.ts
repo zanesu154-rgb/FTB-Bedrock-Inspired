@@ -1,3 +1,5 @@
+import { message } from "../i18n/messages";
+import { initialSiteLocale, projectLocale, type SiteLocale } from "../i18n/registry";
 import { moveOutline, type TreeItem, type TreePosition } from "./outline";
 import { questIdLimit } from "../schema/propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
@@ -93,8 +95,8 @@ type EditorState = {
   setQuestTitle: (questId: string, locale: keyof LangPack, title: string, automatic?: boolean) => Promise<void>;
   saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
-  siteLocale: keyof LangPack;
-  setSiteLocale: (locale: keyof LangPack) => void;
+  siteLocale: SiteLocale;
+  setSiteLocale: (locale: SiteLocale) => void;
   setLocale: (locale: keyof LangPack) => void;
   tightenPage: () => void;
   resizePage: (width: number, height: number, shift?: Point) => void;
@@ -235,20 +237,8 @@ function treeState(state: EditorState, config: QuestConfig, transfer?: HistoryEn
 
 export const NODE_RESIZE_GAP_MS = 400;
 
-function browserLocale(): keyof LangPack {
-  if (typeof window === "undefined") return "zh_CN";
-  const { languages, language } = window.navigator;
-  for (const tag of languages?.length ? languages : [language]) {
-    const primary = tag.toLowerCase().split(/[-_]/)[0];
-    if (primary === "zh") return "zh_CN";
-    if (primary === "en") return "en_US";
-  }
-  return "en_US";
-}
-
 export const useEditor = create<EditorState>((set, get) => {
-  const defaultLocale = browserLocale();
-  const savedSiteLocale = typeof localStorage !== "undefined" && localStorage.getItem("tzgq.siteLocale");
+  const siteLocale = initialSiteLocale();
   let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
@@ -316,14 +306,14 @@ export const useEditor = create<EditorState>((set, get) => {
     ...firstLocation(loadSampleConfig()),
     selection: null,
     placementMessage: "",
-    notifyPlacement() { set({ placementMessage: "当前位置没有足够空间。可移动节点或在页面属性中扩大页面。" }); },
-    notifyTooWide(width) { set({ placementMessage: get().siteLocale === "en_US" ? `The node was moved back because it exceeded the visible width of ${width} GUI units.` : `超出目标设备的可见宽度（${width} GUI 单位），节点已退回原处。` }); },
-    locale: defaultLocale,
+    notifyPlacement() { set({ placementMessage: message(get().siteLocale, "ui.notEnoughSpaceHereMoveTheNodesOr") }); },
+    notifyTooWide(width) { set({ placementMessage: message(get().siteLocale, "ui.nodeWidth", { width }) }); },
+    locale: projectLocale(siteLocale),
     saveStates: {},
-    siteLocale: savedSiteLocale === "en_US" || savedSiteLocale === "zh_CN" ? savedSiteLocale : defaultLocale,
+    siteLocale,
     setSiteLocale(locale) {
       set({ siteLocale: locale });
-      if (typeof localStorage !== "undefined") localStorage.setItem("tzgq.siteLocale", locale);
+      try { localStorage.setItem("tzgq.siteLocale", locale); } catch { /* Session only. */ }
       void persistSession(get());
     },
     clipboard: null,
@@ -1133,12 +1123,12 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
     async saveBackground(assetId, bytes) {
-      const problem = backgroundFileError(bytes, get().siteLocale === "en_US");
+      const problem = backgroundFileError(bytes, get().siteLocale);
       if (problem) return problem;
       const { projectId, config, backgroundFiles } = get();
-      if (!projectId) return "没有打开的项目";
+      if (!projectId) return message(get().siteLocale, "ui.noProjectIsOpen");
       const total = backgroundTotalBytes(config, backgroundFiles, assetId, bytes);
-      const totalError = backgroundTotalError(total, get().siteLocale === "en_US");
+      const totalError = backgroundTotalError(total, get().siteLocale);
       if (totalError) return totalError;
       await db.blobs.put({
         id: `${projectId}:bg:${assetId}`, projectId, logicalId: `bg:${assetId}`,
@@ -1344,23 +1334,23 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async importMainPack(files, append = false) {
       const projectId = get().projectId;
-      if (!projectId) throw new Error("没有打开的项目");
+      if (!projectId) throw new Error(message(get().siteLocale, "ui.noProjectIsOpen"));
       const folder = files[0]?.webkitRelativePath?.split("/")[0];
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
-      if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error("只能选择一个主包");
+      if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error(message(get().siteLocale, "ui.selectOnlyOneMainPack"));
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
       const { catalog: imported, usedArchives } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
       const count = Object.keys(imported).length;
-      if (!count || !names.length) throw new Error("没有找到物品、方块或实体定义，请导入带有行为包的主包。");
+      if (!count || !names.length) throw new Error(message(get().siteLocale, "ui.noItemBlockOrEntityDefinitionsFoundImport"));
       let packFiles: string[] = [];
       let merged: ImportedResources = {};
       await db.transaction("rw", db.blobs, async () => {
         const id = `${projectId}:${MAIN_PACK_CATALOG}`;
         const existing = await db.blobs.get(id);
         const current = await Dexie.waitFor(readStoredCatalog(existing?.blob));
-        if (append && !current.packFiles.length) throw new Error("请先导入主包");
+        if (append && !current.packFiles.length) throw new Error(message(get().siteLocale, "ui.importTheMainPackFirst"));
         packFiles = append ? [...new Set([...current.packFiles, ...names])] : names;
         const previous = append ? current.resources : {};
         merged = { ...previous };
@@ -1400,7 +1390,7 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async backupProject() {
       const state = get();
-      if (!state.projectId) throw new Error("没有打开的项目");
+      if (!state.projectId) throw new Error(message(get().siteLocale, "ui.noProjectIsOpen"));
       return encodeBackup(
         { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
         viewFrom(state),

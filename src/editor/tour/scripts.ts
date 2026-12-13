@@ -1,3 +1,5 @@
+import { message } from "../../i18n/messages";
+import { isProjectLocale, siteLanguages } from "../../i18n/registry";
 import { useEditor } from "../../store/editorStore";
 import { baseline, cancelStep, prepare, status } from "./session";
 
@@ -31,7 +33,7 @@ function script(id: string): Action[] {
     until,
   });
   const select = (target: string, value: string): Action => ({ target, kind: "select", value });
-  const other = state().siteLocale === "zh_CN" ? "en_US" : "zh_CN";
+  const other = siteLanguages.find(row => isProjectLocale(row.id) && row.id !== state().locale)!.id;
   switch (id) {
     case "d-open":
       return [{ target: "link-source", kind: "double" }];
@@ -88,13 +90,13 @@ function script(id: string): Action[] {
     case "create":
       return [
         click("new-project", () => ready("create-name")),
-        type("create-name", "Mosaic", () => !!input("create-name")?.value.trim()),
+        type("create-name", message(state().siteLocale, "tour.createName"), () => !!input("create-name")?.value.trim()),
         click("create-submit"),
       ];
     case "rename":
       return [
         { target: "project-name", kind: "double", until: () => ready("name-input") },
-        type("name-input", "Sky Garden"),
+        type("name-input", message(state().siteLocale, "tour.renameSample")),
       ];
     case "backup":
       return [click("backup-export")];

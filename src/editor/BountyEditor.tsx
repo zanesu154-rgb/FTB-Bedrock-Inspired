@@ -18,12 +18,6 @@ const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().slice(0, 8)}`
 const defaultCost = (type: BountyCost["type"]): BountyCost => type === "item" ? { type, itemId: "minecraft:emerald", count: 1 } :
   type === "xp" ? { type, unit: "levels", amount: 1 } : { type, objective: "tzgq_rep", amount: 1 };
 
-const woodNames: Record<typeof bountyWoods[number], [string, string]> = {
-  oak: ["橡木", "Oak"], birch: ["白桦木", "Birch"], bamboo: ["竹子", "Bamboo"],
-  spruce: ["云杉木", "Spruce"], jungle: ["丛林木", "Jungle"], warped: ["诡异木", "Warped"],
-  cherry: ["樱花木", "Cherry"], mangrove: ["红树木", "Mangrove"],
-  dark_oak: ["深色橡木", "Dark Oak"], crimson: ["绯红木", "Crimson"],
-};
 
 function BountyIcon({ value, onCommit }: { value: string; onCommit: (icon: string) => void }) {
   return <div className="bounty-icon-field">
@@ -47,7 +41,7 @@ const offerText = (offer: Bounty) => ({
 function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {
   label: string; value?: number; min?: number; max?: number; step?: number; onChange: (value?: number) => void;
 }) {
-  return <label className="field">{uiText(label)}<input data-tour={label === "池权重" ? "bounty-pool" : label === "刷新（游戏分钟）" ? "bounty-settings" : undefined} type="number" min={min} max={max} step={step} value={value ?? ""}
+  return <label className="field">{uiText(label)}<input data-tour={label === "ui.poolWeight" ? "bounty-pool" : label === "ui.refreshGameMinutes" ? "bounty-settings" : undefined} type="number" min={min} max={max} step={step} value={value ?? ""}
     onChange={event => {
       const input = event.currentTarget;
       if (!input.value) onChange(undefined);
@@ -83,8 +77,8 @@ export function BountyEditor() {
       pools: [{ id: newId("pool"), weight: 1, bounties: [offer] }] },
     { en_US: { ...text.en_US, [titleKey]: state.lang.en_US[titleKey] || "Bounty board" }, zh_CN: { ...text.zh_CN, [titleKey]: state.lang.zh_CN[titleKey] || "悬赏榜" } });
   };
-  if (!board) return <section className="bounty-editor"><h2>{uiText("悬赏榜")}</h2>
-    <button type="button" onClick={enable}>{uiText("启用悬赏榜")}</button></section>;
+  if (!board) return <section className="bounty-editor"><h2>{uiText("ui.bountyBoard")}</h2>
+    <button type="button" onClick={enable}>{uiText("ui.enableBountyBoard")}</button></section>;
   const questIds = [...new Set(state.config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.id)))];
   const chapterIds = [...new Set(state.config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => chapter.id)))];
   const updatePool = (id: string, patch: Partial<BountyPool>) => update({ pools: board.pools.map(pool => pool.id === id ? { ...pool, ...patch } : pool) });
@@ -100,66 +94,66 @@ export function BountyEditor() {
   const count = board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
   const reputation = board.reputation;
   return <section className="bounty-editor">
-    <h2>{uiText("悬赏榜")}</h2>
-    <details open><summary>{uiText("榜单设置")}</summary>
+    <h2>{uiText("ui.bountyBoard")}</h2>
+    <details open><summary>{uiText("ui.boardSettings")}</summary>
       <div className="bounty-fields">
-        <Field label={uiText("名称")} value={state.lang[state.locale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.locale, board.titleKey, value)} />
+        <Field label={uiText("ui.name")} value={state.lang[state.locale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.locale, board.titleKey, value)} />
         <BountyIcon value={board.icon} onCommit={icon => update({ icon })} />
-        <Numeric label="初始槽位" value={board.slots} min={1} max={8}
+        <Numeric label="ui.startingSlots" value={board.slots} min={1} max={8}
           onChange={slots => slots && update({ slots, maxActive: Math.min(slots, board.maxActive) })} />
-        <Numeric label="同时接取上限" value={board.maxActive} min={1} max={board.slots} onChange={maxActive => maxActive && update({ maxActive })} />
-        <Numeric label="刷新（游戏分钟）" value={board.refreshMinutes} min={0.1} max={1440} step={0.1} onChange={refreshMinutes => refreshMinutes && update({ refreshMinutes })} />
-        <Numeric label="交付补位（游戏分钟）" value={board.cooldownMinutes} max={1440} step={0.1} onChange={cooldownMinutes => cooldownMinutes !== undefined && update({ cooldownMinutes })} />
-        <Numeric label="失败补位（游戏分钟）" value={board.failedCooldownMinutes} max={1440} step={0.1} onChange={failedCooldownMinutes => failedCooldownMinutes !== undefined && update({ failedCooldownMinutes })} />
-        <Numeric label="放弃补位（游戏分钟）" value={board.abandonCooldownMinutes} max={1440} step={0.1} onChange={abandonCooldownMinutes => abandonCooldownMinutes !== undefined && update({ abandonCooldownMinutes })} />
-        <label className="field">{uiText("榜单解锁")}<select value={board.unlock ? "questId" in board.unlock ? `q:${board.unlock.questId}` : `c:${board.unlock.chapterId}` : ""}
+        <Numeric label="ui.maximumActiveBounties" value={board.maxActive} min={1} max={board.slots} onChange={maxActive => maxActive && update({ maxActive })} />
+        <Numeric label="ui.refreshGameMinutes" value={board.refreshMinutes} min={0.1} max={1440} step={0.1} onChange={refreshMinutes => refreshMinutes && update({ refreshMinutes })} />
+        <Numeric label="ui.turnInRefillGameMinutes" value={board.cooldownMinutes} max={1440} step={0.1} onChange={cooldownMinutes => cooldownMinutes !== undefined && update({ cooldownMinutes })} />
+        <Numeric label="ui.failedBountyRefillGameMinutes" value={board.failedCooldownMinutes} max={1440} step={0.1} onChange={failedCooldownMinutes => failedCooldownMinutes !== undefined && update({ failedCooldownMinutes })} />
+        <Numeric label="ui.abandonedBountyRefillGameMinutes" value={board.abandonCooldownMinutes} max={1440} step={0.1} onChange={abandonCooldownMinutes => abandonCooldownMinutes !== undefined && update({ abandonCooldownMinutes })} />
+        <label className="field">{uiText("ui.unlockBoard")}<select value={board.unlock ? "questId" in board.unlock ? `q:${board.unlock.questId}` : `c:${board.unlock.chapterId}` : ""}
           onChange={event => { const value = event.target.value; update({ unlock: value ? value.startsWith("q:") ? { questId: value.slice(2) } : { chapterId: value.slice(2) } : undefined }); }}>
-          <option value="">{uiText("无要求")}</option>
-          {questIds.map(id => <option key={`q:${id}`} value={`q:${id}`}>{uiText("任务")} · {id}</option>)}
-          {chapterIds.map(id => <option key={`c:${id}`} value={`c:${id}`}>{uiText("章")} · {id}</option>)}
+          <option value="">{uiText("ui.noRequirements")}</option>
+          {questIds.map(id => <option key={`q:${id}`} value={`q:${id}`}>{uiText("ui.quest")} · {id}</option>)}
+          {chapterIds.map(id => <option key={`c:${id}`} value={`c:${id}`}>{uiText("ui.chapters2")} · {id}</option>)}
         </select></label>
-        <label className="field">{uiText("刷新悬赏花费")}<select value={board.reroll?.cost.type ?? ""}
+        <label className="field">{uiText("ui.bountyRefreshCost")}<select value={board.reroll?.cost.type ?? ""}
           onChange={event => update({ reroll: event.target.value ? { cost: defaultCost(event.target.value as BountyCost["type"]) } : undefined })}>
-          <option value="">{uiText("禁用")}</option>
-          <option value="item">{uiText("物品")}</option><option value="xp">{uiText("经验")}</option><option value="scoreboard">{uiText("记分板")}</option>
+          <option value="">{uiText("ui.disabled")}</option>
+          <option value="item">{uiText("ui.item")}</option><option value="xp">{uiText("ui.experience")}</option><option value="scoreboard">{uiText("ui.scoreboard")}</option>
         </select></label>
         {board.reroll && <CostFields cost={board.reroll.cost} onChange={cost => update({ reroll: { cost } })} />}
       </div>
-      <label><input type="checkbox" checked={!!reputation} onChange={event => update({ reputation: event.target.checked ? { objective: "tzgq_rep", unlocks: [] } : undefined })} /> {uiText("配置声望解锁")}</label>
+      <label><input type="checkbox" checked={!!reputation} onChange={event => update({ reputation: event.target.checked ? { objective: "tzgq_rep", unlocks: [] } : undefined })} /> {uiText("ui.configureReputationUnlocks")}</label>
       {reputation && <>
-        <Field label={uiText("声望记分板")} value={reputation.objective} onCommit={objective => update({ reputation: { ...reputation, objective } })} />
+        <Field label={uiText("ui.reputationObjective")} value={reputation.objective} onCommit={objective => update({ reputation: { ...reputation, objective } })} />
         {reputation.unlocks.map((entry, index) => {
           const change = (patch: Partial<typeof entry>) => update({ reputation: { ...reputation, unlocks: reputation.unlocks.map((item, i) => i === index ? { ...item, ...patch } : item) } });
           return <div className="bounty-fields" key={index}>
-            <Numeric label="声望阈值" value={entry.at} onChange={at => at !== undefined && change({ at })} />
-            <Numeric label="增加槽位" value={entry.slots} min={1} max={8} onChange={slots => change({ slots })} />
-            <Numeric label="刷新悬赏折扣 (%)" value={entry.rerollDiscount} max={100} onChange={rerollDiscount => change({ rerollDiscount })} />
-            <button onClick={() => update({ reputation: { ...reputation, unlocks: reputation.unlocks.filter((_, i) => i !== index) } })}>{uiText("删除")}</button>
+            <Numeric label="ui.reputationThreshold" value={entry.at} onChange={at => at !== undefined && change({ at })} />
+            <Numeric label="ui.extraSlots" value={entry.slots} min={1} max={8} onChange={slots => change({ slots })} />
+            <Numeric label="ui.bountyRefreshDiscount" value={entry.rerollDiscount} max={100} onChange={rerollDiscount => change({ rerollDiscount })} />
+            <button onClick={() => update({ reputation: { ...reputation, unlocks: reputation.unlocks.filter((_, i) => i !== index) } })}>{uiText("ui.delete")}</button>
           </div>;
         })}
-        <button onClick={() => update({ reputation: { ...reputation, unlocks: [...reputation.unlocks, { at: 10, slots: 1 }] } })}>+ {uiText("声望阈值")}</button>
+        <button onClick={() => update({ reputation: { ...reputation, unlocks: [...reputation.unlocks, { at: 10, slots: 1 }] } })}>+ {uiText("ui.reputationThreshold")}</button>
       </>}
     </details>
-    <h3>{uiText("悬赏池")}</h3>
+    <h3>{uiText("ui.bountyPools")}</h3>
     {board.pools.map(pool => <details open key={pool.id}>
       <summary>{pool.id} · {pool.bounties.length}</summary>
       <div className="bounty-fields">
-        <Numeric label="池权重" value={pool.weight} min={1} onChange={weight => weight && updatePool(pool.id, { weight })} />
-        <Numeric label="最低声望" value={pool.requires?.reputation} onChange={reputation => updatePool(pool.id, { requires: { ...pool.requires, reputation } })} />
-        <label className="field">{uiText("前置任务")}<select value={pool.requires?.questId ?? ""}
+        <Numeric label="ui.poolWeight" value={pool.weight} min={1} onChange={weight => weight && updatePool(pool.id, { weight })} />
+        <Numeric label="ui.minimumReputation" value={pool.requires?.reputation} onChange={reputation => updatePool(pool.id, { requires: { ...pool.requires, reputation } })} />
+        <label className="field">{uiText("ui.prerequisiteQuests")}<select value={pool.requires?.questId ?? ""}
           onChange={event => updatePool(pool.id, { requires: { ...pool.requires, questId: event.target.value || undefined } })}>
-          <option value="">{uiText("无要求")}</option>{questIds.map(id => <option key={id}>{id}</option>)}
+          <option value="">{uiText("ui.noRequirements")}</option>{questIds.map(id => <option key={id}>{id}</option>)}
         </select></label>
-        <button disabled={board.pools.length <= 1} onClick={() => update({ pools: board.pools.filter(entry => entry !== pool) })}>{uiText("删除池")}</button>
+        <button disabled={board.pools.length <= 1} onClick={() => update({ pools: board.pools.filter(entry => entry !== pool) })}>{uiText("ui.removePool")}</button>
       </div>
       <div className="bounty-cards">{pool.bounties.map(offer => <button key={offer.id} onClick={() => select(offer.id)}>
         <Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span>
       </button>)}</div>
-      <button disabled={count >= 64 || pool.bounties.length >= 16} onClick={() => append(pool)}>+ {uiText("悬赏")}</button>
+      <button disabled={count >= 64 || pool.bounties.length >= 16} onClick={() => append(pool)}>+ {uiText("ui.bounty")}</button>
     </details>)}
     <div className="bounty-actions">
-      <button className="ghost" disabled={count >= 64} onClick={() => append()}>+ {uiText("悬赏池")}</button>
-      <button className="danger" onClick={() => set(undefined)}>{uiText("停用悬赏榜")}</button>
+      <button className="ghost" disabled={count >= 64} onClick={() => append()}>+ {uiText("ui.bountyPools")}</button>
+      <button className="danger" onClick={() => set(undefined)}>{uiText("ui.disableBountyBoard")}</button>
     </div>
     {selection && <OfferEditor offer={selection.offer} onClose={() => select(undefined)}
       onChange={patch => updateOffer(selection.pool, selection.offer.id, patch)}
@@ -172,12 +166,12 @@ export function BountyEditor() {
 
 function CostFields({ cost, onChange }: { cost: BountyCost; onChange: (cost: BountyCost) => void }) {
   return <>
-    {cost.type === "item" && <Field label={uiText("物品 ID")} value={cost.itemId} onCommit={itemId => onChange({ ...cost, itemId })} />}
-    {cost.type === "scoreboard" && <Field label={uiText("记分板")} value={cost.objective} onCommit={objective => onChange({ ...cost, objective })} />}
-    {cost.type === "xp" && <label className="field">{uiText("单位")}<select value={cost.unit} onChange={event => onChange({ ...cost, unit: event.target.value as "points" | "levels" })}>
-      <option value="levels">{uiText("等级")}</option><option value="points">{uiText("经验点")}</option>
+    {cost.type === "item" && <Field label={uiText("ui.itemID")} value={cost.itemId} onCommit={itemId => onChange({ ...cost, itemId })} />}
+    {cost.type === "scoreboard" && <Field label={uiText("ui.scoreboard")} value={cost.objective} onCommit={objective => onChange({ ...cost, objective })} />}
+    {cost.type === "xp" && <label className="field">{uiText("ui.unit")}<select value={cost.unit} onChange={event => onChange({ ...cost, unit: event.target.value as "points" | "levels" })}>
+      <option value="levels">{uiText("ui.levels")}</option><option value="points">{uiText("ui.xpPoints")}</option>
     </select></label>}
-    <Numeric label="花费" value={cost.type === "item" ? cost.count : cost.amount} onChange={value => {
+    <Numeric label="ui.cost" value={cost.type === "item" ? cost.count : cost.amount} onChange={value => {
       if (value !== undefined) onChange(cost.type === "item" ? { ...cost, count: value } : { ...cost, amount: value });
     }} />
   </>;
@@ -200,31 +194,31 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
     if (patch.conditions) onChange({ conditions: patch.conditions });
     if (patch.rewards) onChange({ rewards: patch.rewards });
   };
-  return <Modal title={uiText("悬赏详情")} onClose={onClose} onSubmit={() => {}} footer={null}>
+  return <Modal title={uiText("ui.bountyDetails")} onClose={onClose} onSubmit={() => {}} footer={null}>
     <Sign offer={offer} hanging={false} />
     <div className="bounty-fields">
-      <Field label={uiText("标题")} value={state.lang[state.locale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
-      <label className="field">{uiText("说明")}<textarea value={state.lang[state.locale][offer.descriptionKey] ?? ""}
+      <Field label={uiText("ui.title")} value={state.lang[state.locale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
+      <label className="field">{uiText("ui.description")}<textarea value={state.lang[state.locale][offer.descriptionKey] ?? ""}
         onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} /></label>
       <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
-      <label className="field">{uiText("稀有度")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
+      <label className="field">{uiText("ui.rarity")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
         {rarity.options.map(value => <option key={value} value={value}>{editLanguage[state.locale][`tzgq.ui.bounty_rarity_${value}`]}</option>)}
       </select></label>
-      <label className="field">{uiText("告示牌材质")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
-        <option value="">{uiText("默认")}</option>{bountyWoods.map(value => <option key={value} value={value}>{woodNames[value][state.locale === "zh_CN" ? 0 : 1]}</option>)}
+      <label className="field">{uiText("ui.signMaterial")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
+        <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value, state.locale)}</option>)}
       </select></label>
-      <Numeric label="权重" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
-      <Numeric label="领取声望" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />
-      <Numeric label="失败扣除声望" value={offer.failReputation} onChange={failReputation => onChange({ failReputation })} />
-      <Numeric label="放弃扣除声望" value={offer.abandonReputation} onChange={abandonReputation => onChange({ abandonReputation })} />
-      <Numeric label="限时（游戏分钟）" value={offer.timeLimitMinutes} min={0.1} step={0.1} max={1440} onChange={timeLimitMinutes => onChange({ timeLimitMinutes })} />
-      <label><input type="checkbox" checked={!!offer.noDeath} onChange={e => onChange({ noDeath: e.target.checked })} /> {uiText("不可死亡")}</label>
-      <label><input type="checkbox" checked={!!offer.wanted} onChange={e => onChange({ wanted: e.target.checked })} /> {uiText("通缉")}</label>
+      <Numeric label="ui.weight" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
+      <Numeric label="ui.reputationEarned" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />
+      <Numeric label="ui.reputationLostOnFailure" value={offer.failReputation} onChange={failReputation => onChange({ failReputation })} />
+      <Numeric label="ui.reputationLostOnAbandonment" value={offer.abandonReputation} onChange={abandonReputation => onChange({ abandonReputation })} />
+      <Numeric label="ui.timeLimitGameMinutes" value={offer.timeLimitMinutes} min={0.1} step={0.1} max={1440} onChange={timeLimitMinutes => onChange({ timeLimitMinutes })} />
+      <label><input type="checkbox" checked={!!offer.noDeath} onChange={e => onChange({ noDeath: e.target.checked })} /> {uiText("ui.noDeaths")}</label>
+      <label><input type="checkbox" checked={!!offer.wanted} onChange={e => onChange({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>
     </div>
-    <h3>{uiText("条件")}</h3>
+    <h3>{uiText("ui.conditions")}</h3>
     <Conditions quest={quest} advanced onChange={entries} onConditionText={text} limit={6} />
-    <h3>{uiText("奖励")}</h3>
+    <h3>{uiText("ui.rewards")}</h3>
     <Rewards quest={quest} advanced onChange={entries} namespace={`tzgq.bounty.${offer.id}`} limit={6} />
-    {onDelete && <button type="button" onClick={onDelete}>{uiText("删除悬赏")}</button>}
+    {onDelete && <button type="button" onClick={onDelete}>{uiText("ui.removeBounty")}</button>}
   </Modal>;
 }

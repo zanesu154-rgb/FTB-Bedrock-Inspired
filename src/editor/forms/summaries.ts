@@ -40,74 +40,74 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   let count = 0;
   switch (condition.type) {
     case "collect":
-      label = condition.consume ? "提交 {count} x {name}（会被消耗）" : "收集 {count} x {name}";
+      label = condition.consume ? "ui.submitCountNameConsumed" : "ui.collectCountName";
       target = name(condition.itemId);
       count = condition.count;
       break;
     case "kill":
       if (condition.family) {
-        label = "击杀 {count} x {name} 家族实体";
+        label = "ui.defeatCountNameFamilyEntities";
         target = groupName(condition)?.[context.locale] ?? condition.family;
       } else {
-        label = "击杀 {count} x {name}";
+        label = "ui.defeatCountName";
         target = name(condition.entityId ?? "");
       }
       count = condition.count;
       break;
     case "break_block":
-      label = "破坏 {count} x {name}";
+      label = "ui.breakCountName";
       target = name(condition.blockId);
       count = condition.count;
       break;
     case "place_block":
-      label = "放置 {count} x {name}";
+      label = "ui.placeCountName";
       target = name(condition.blockId);
       count = condition.count;
       break;
     case "interact_entity":
-      label = "与 {name} 交互 {count} 次";
+      label = "ui.interactWithNameCountTimes";
       target = name(condition.entityId);
       count = condition.count;
       break;
     case "use_item":
-      label = "使用 {count} 次{name}";
+      label = "ui.useNameCountTimes";
       target = name(condition.itemId);
       count = condition.count;
       break;
     case "reach_dimension":
-      label = "到达 {name}";
+      label = "ui.reachName";
       target = name(condition.dimensionId);
       break;
     case "reach_biome":
-      label = "到达 {name} 群系";
+      label = "ui.reachTheNameBiome";
       target = name(condition.biomeId);
       break;
     case "reach_height":
-      label = condition.direction === "above" ? "到达 Y ≥ {count}" : "到达 Y ≤ {count}";
+      label = condition.direction === "above" ? "ui.reachYCount" : "ui.reachYCount2";
       count = condition.y;
       break;
     case "reach_area": {
       const dim = resourceName(condition.dimensionId, "reach_dimension", context);
-      return uiText("到达 {name} 的 ({min}) 至 ({max})", context.locale)
+      return uiText("ui.reachNameMinToMax", context.locale)
         .replace("{name}", () => dim)
         .replace("{min}", () => condition.min.join(", "))
         .replace("{max}", () => condition.max.join(", "));
     }
     case "has_tag":
-      label = "拥有标签 {name}";
+      label = "ui.haveTagName";
       target = condition.tag;
       break;
     case "scoreboard":
-      label = "{name} 分数达到 {count}";
+      label = "ui.nameScoreCount";
       target = condition.objective;
       count = condition.min;
       break;
     case "script_event":
-      label = "接收信号 {name}";
+      label = "ui.receiveSignalName";
       target = condition.eventId;
       break;
     case "checkmark":
-      label = "手动勾选完成";
+      label = "ui.checkOffManually";
       break;
   }
   const sentence = uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
@@ -117,18 +117,18 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {
   if (reward.type === "item") {
-    return uiText("{count} x {name}", context.locale).replace("{count}", String(reward.count))
+    return uiText("ui.countName", context.locale).replace("{count}", String(reward.count))
       .replace("{name}", () => resourceName(reward.itemId, "item", context));
   }
   if (reward.type === "xp") {
-    return uiText(reward.unit === "points" ? "{count} 点经验" : "{count} 级经验", context.locale)
+    return uiText(reward.unit === "points" ? "ui.countXPPoints" : "ui.countXPLevels", context.locale)
       .replace("{count}", String(reward.amount));
   }
   if (reward.type === "command") {
     const label = context.lang?.[context.locale]?.[reward.textKey]?.trim();
-    return label || reward.command || uiText("命令奖励", context.locale);
+    return label || reward.command || uiText("ui.commandReward", context.locale);
   }
-  return uiText("战利品表 {name}", context.locale).replace("{name}", () => {
+  return uiText("ui.lootTableName", context.locale).replace("{name}", () => {
     const path = normalizeLootTable(reward.table);
     return lootTableName(path, context.locale) ?? path;
   });
@@ -136,17 +136,17 @@ export function leafRewardSummary(reward: LeafReward, context: SummaryContext): 
 
 export function rewardSummary(reward: Reward, context: SummaryContext): string {
   if (reward.type === "random") {
-    return uiText("随机奖励（{count} 选 1）", context.locale).replace("{count}", String(reward.pool.length));
+    return uiText("ui.randomReward1OfCount", context.locale).replace("{count}", String(reward.pool.length));
   }
   if (reward.type === "choice") {
-    return uiText("自选奖励（{count} 选 1）", context.locale).replace("{count}", String(reward.options.length));
+    return uiText("ui.choose1OfCount", context.locale).replace("{count}", String(reward.options.length));
   }
   return leafRewardSummary(reward, context);
 }
 
 export function listSummary<T>(entries: readonly T[], describe: (entry: T) => string, locale: Locale) {
-  if (!entries.length) return uiText("无", locale);
+  if (!entries.length) return uiText("ui.none", locale);
   const first = describe(entries[0]);
   return entries.length === 1 ? first :
-    uiText("{first} 等 {count} 项", locale).replace("{count}", String(entries.length)).replace("{first}", () => first);
+    uiText("ui.firstCountTotal", locale).replace("{count}", String(entries.length)).replace("{first}", () => first);
 }

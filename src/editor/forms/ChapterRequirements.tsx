@@ -21,30 +21,30 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
   const update = (patch: Pick<Chapter, "requires" | "hiddenUntilUnlocked">) =>
     updateChapter(chapter.id, { requires: requirement, hiddenUntilUnlocked: chapter.hiddenUntilUnlocked, ...patch });
   return <section>
-    <p>{uiText("必做任务")} · {campaign.quests.filter(quest => quest.chapterId === chapter.id).length || uiText("无必做任务")}</p>
-    <label className="field">{uiText("章节解锁")}
+    <p>{uiText("ui.requiredQuests")} · {campaign.quests.filter(quest => quest.chapterId === chapter.id).length || uiText("ui.noRequiredQuests")}</p>
+    <label className="field">{uiText("ui.chapterUnlock")}
       <select {...attributes} value={showPicker ? "quests" : requirement ? "previous" : "none"} onChange={event => {
         const mode = event.target.value;
         setPicking(mode === "quests");
         setQuery("");
         if (mode !== "quests") update({ requires: mode === "previous" ? { previousChapter: true } : undefined });
       }}>
-        <option value="none">{uiText("无要求")}</option>
-        <option value="quests">{uiText("指定任务")}</option>
-        <option value="previous">{uiText("上一章")}{previous ? ` · ${title(previous.titleKey)}` : ""}</option>
+        <option value="none">{uiText("ui.noRequirements")}</option>
+        <option value="quests">{uiText("ui.specificQuests")}</option>
+        <option value="previous">{uiText("ui.previousChapter")}{previous ? ` · ${title(previous.titleKey)}` : ""}</option>
       </select>
       {feedback}
     </label>
     {showPicker && <>
-      <label className="field">{uiText("依赖组合")}
+      <label className="field">{uiText("ui.dependencyMode")}
         <select disabled={!explicit} value={selection.mode} onChange={event => update({ requires: { ...selection, mode: event.target.value as "all" | "any" } })}>
-          <option value="all">{uiText("全部")}</option><option value="any">{uiText("任一")}</option>
+          <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option>
         </select>
       </label>
       <div className="dependency-tags">{selection.quests.map(id => {
         const quest = campaign.quests.find(value => value.id === id);
         return <span className="dependency-tag" key={id}>{quest ? title(quest.titleKey) : id}
-          <button type="button" aria-label={uiText("移除依赖 {name}").replace("{name}", id)}
+          <button type="button" aria-label={uiText("ui.removePrerequisiteName").replace("{name}", id)}
             onClick={() => {
               const quests = selection.quests.filter(value => value !== id);
               setPicking(!quests.length);
@@ -52,8 +52,8 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
             }}>×</button>
         </span>;
       })}</div>
-      <label className="field">{uiText("前置任务")}
-        <input value={query} placeholder={uiText("搜索标题或 ID")} onChange={event => setQuery(event.target.value)} />
+      <label className="field">{uiText("ui.prerequisiteQuests")}
+        <input value={query} placeholder={uiText("ui.searchTitlesOrIDs")} onChange={event => setQuery(event.target.value)} />
       </label>
       {query.trim() && <PrerequisiteOptions quests={campaign.quests.filter(quest => quest.chapterId !== chapter.id &&
         !selection.quests.includes(quest.id) && [quest.id, title(quest.titleKey)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))}
@@ -63,6 +63,6 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
         }} />}
     </>}
     <label className="field-check"><input type="checkbox" checked={chapter.hiddenUntilUnlocked ?? false}
-      onChange={event => update({ hiddenUntilUnlocked: event.target.checked })} />{uiText("未解锁时隐藏章节")}</label>
+      onChange={event => update({ hiddenUntilUnlocked: event.target.checked })} />{uiText("ui.hideChapterUntilUnlocked")}</label>
   </section>;
 }

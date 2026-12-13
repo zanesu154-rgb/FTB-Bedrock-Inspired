@@ -151,11 +151,11 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
           data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
           aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
           style={at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
-          {hasError && <span className="entry-error-dot" aria-label={uiText("校验错误")} />}
+          {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}
         </button>;
       })}
       {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-tour={group === "conditions" ? "detail-add-condition" : "detail-add-reward"} data-detail-add={group}
-        aria-label={uiText(group === "conditions" ? "添加条件" : "添加奖励")}
+        aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
         style={at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
@@ -172,7 +172,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
         setPopover(undefined);
         onClose();
         window.dispatchEvent(new Event("tzgq:inspect-quest"));
-      }}>{uiText("在属性面板中打开")}</button>
+      }}>{uiText("ui.openInProperties")}</button>
     </>;
     const exists = quest[popover.group].some(entry => entry.id === popover.id);
     if (!exists) return null;
@@ -185,7 +185,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   return <FieldIssues.Provider value={issues}>
     {createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
-      <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("编辑")} aria-haspopup="dialog"
+      <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("ui.edit")} aria-haspopup="dialog"
         aria-expanded={popover?.kind === "props"} style={at(6, 4, 20, 14)}
         onClick={event => {
           const anchor = event.currentTarget.getBoundingClientRect();
@@ -196,7 +196,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
         </svg>
       </button>
       {editing === "title"
-        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("标题")} defaultValue={title}
+        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} defaultValue={title}
           style={at(headingMargin, 4, headingWidth, 13)}
           onBlur={event => {
             const value = event.currentTarget.value;
@@ -207,10 +207,10 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
             if (event.key === "Enter") event.currentTarget.blur();
             if (event.key === "Escape") { event.currentTarget.value = title; event.currentTarget.blur(); }
           }} />
-        : <button type="button" className="detail-hotspot" aria-label={uiText("编辑标题")} title={uiText("编辑标题")}
+        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editTitle")} title={uiText("ui.editTitle")}
           style={at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />}
       {editing === "description"
-        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("说明")} defaultValue={description}
+        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} defaultValue={description}
           style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
           onBlur={event => {
             const value = event.currentTarget.value;
@@ -221,7 +221,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
             if (event.key === "Escape") { event.currentTarget.value = description; event.currentTarget.blur(); }
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
           }} />
-        : <button type="button" className="detail-hotspot" aria-label={uiText("编辑说明")} title={uiText("编辑说明")}
+        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editDescription")} title={uiText("ui.editDescription")}
           style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
           onClick={() => setEditing("description")}
           onWheel={event => {
@@ -234,7 +234,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
       {row("rewards", 259)}
     </div>, document.body)}
     {popover && content && createPortal(<Popover anchor={popover.anchor} refObject={popoverRef}
-      label={uiText(popover.kind === "props" ? "任务属性" : popover.group === "conditions" ? "编辑条件" : "编辑奖励")}>
+      label={uiText(popover.kind === "props" ? "ui.questProperties" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
       {content}
     </Popover>, document.body)}
     {actions.dialogs}

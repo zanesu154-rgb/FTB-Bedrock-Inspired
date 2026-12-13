@@ -17,8 +17,8 @@ export function QuestSearch({ close }: { close: () => void }) {
     const quest = results[index];
     if (quest) { close(); jumpToQuest(campaignId, quest); }
   };
-  return <Modal title={uiText("查找任务")} onClose={close} onSubmit={() => choose(active)} footer={null}>
-    <label className="field">{uiText("搜索标题、ID、物品或实体")}
+  return <Modal title={uiText("ui.findQuests")} onClose={close} onSubmit={() => choose(active)} footer={null}>
+    <label className="field">{uiText("ui.searchTitlesIDsItemsOrEntities")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
         onKeyDown={event => {
           if (!results.length || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
@@ -38,6 +38,6 @@ export function QuestSearch({ close }: { close: () => void }) {
         </span><code>{quest.id}</code>
       </button>;
     })}</div>
-    {!results.length && <p>{uiText("没有匹配的任务")}</p>}
+    {!results.length && <p>{uiText("ui.noMatchingQuests")}</p>}
   </Modal>;
 }

@@ -79,8 +79,8 @@ export function ContextMenu() {
     };
   }, [menu]);
   if (!menu) return null;
-  const items = child ? [{ label: uiText("返回"), run: () => setChild(undefined) }, ...child.children!] : menu.items;
-  return createPortal(<div className="editor-context-menu" ref={list} role="menu" aria-label={uiText("编辑菜单")}
+  const items = child ? [{ label: uiText("ui.back"), run: () => setChild(undefined) }, ...child.children!] : menu.items;
+  return createPortal(<div className="editor-context-menu" ref={list} role="menu" aria-label={uiText("ui.editMenu")}
     onContextMenu={event => event.preventDefault()} onKeyDown={event => {
       event.stopPropagation();
       const buttons = Array.from(list.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));

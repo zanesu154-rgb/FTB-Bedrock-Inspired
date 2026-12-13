@@ -27,18 +27,18 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
     onChange(whenFieldCount(next) ? next : undefined);
   };
   return <details className="when-fields">
-    <summary>{uiText("发生条件")}{count > 0 ? ` ${count}` : ""}</summary>
+    <summary>{uiText("ui.whereAndWhen")}{count > 0 ? ` ${count}` : ""}</summary>
     <ResourceField advanced={false} field="when.dimension" target={{ kind: "dimension", id: current.dimension ?? "" }}
       onCommit={id => write({ dimension: id || undefined })} />
     <ResourceField advanced={false} field="when.biome" target={{ kind: "biome", id: current.biome?.[0] ?? "" }}
       onCommit={id => write({ biome: [...new Set([...(current.biome ?? []), id])].slice(0, 8) })} />
     {current.biome?.map(id => <button type="button" className="ghost" key={id} onClick={() => write({ biome: current.biome?.filter(entry => entry !== id) })}>{id} ×</button>)}
     <div className="field">
-      <span>{uiText("高度")}</span>
+      <span>{uiText("ui.height")}</span>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-        <Field label={uiText("最低")} value={current.height?.min === undefined ? "" : String(current.height.min)}
+        <Field label={uiText("ui.minimum")} value={current.height?.min === undefined ? "" : String(current.height.min)}
           onCommit={value => write({ height: { ...current.height, min: value.trim() === "" ? undefined : Number(value) } })} />
-        <Field label={uiText("最高")} value={current.height?.max === undefined ? "" : String(current.height.max)}
+        <Field label={uiText("ui.maximum")} value={current.height?.max === undefined ? "" : String(current.height.max)}
           onCommit={value => write({ height: { ...current.height, max: value.trim() === "" ? undefined : Number(value) } })} />
       </div>
     </div>
@@ -49,7 +49,7 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
       })} />
     {current.area && <>
       {(["min", "max"] as const).map(edge => <div className="field" key={edge}>
-        <span>{uiText(edge === "min" ? "最小坐标 (min)" : "最大坐标 (max)")}</span>
+        <span>{uiText(edge === "min" ? "ui.minCorner" : "ui.maxCorner")}</span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
           {(["X", "Y", "Z"] as const).map((axis, index) => <Field key={axis} label={axis} value={String(current.area![edge][index])}
             onCommit={value => {
@@ -59,11 +59,11 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
             }} />)}
         </div>
       </div>)}
-      <button type="button" className="ghost" onClick={() => write({ area: undefined })}>{uiText("清除区域")}</button>
+      <button type="button" className="ghost" onClick={() => write({ area: undefined })}>{uiText("ui.clearArea")}</button>
     </>}
     {issues.feedback}
-    <div className="segments" role="group" aria-label={uiText("时间")}>
-      {([[undefined, "不限"], ["day", "白天"], ["night", "夜晚"]] as const).map(([id, label]) => (
+    <div className="segments" role="group" aria-label={uiText("ui.time")}>
+      {([[undefined, "ui.anyTime"], ["day", "ui.day2"], ["night", "ui.night"]] as const).map(([id, label]) => (
         <button type="button" key={label} aria-pressed={(current.time ?? undefined) === id} onClick={() => write({ time: id })}>
           {id && <TimeMark time={id} src={timeArt(release, id)} />}
           {uiText(label)}

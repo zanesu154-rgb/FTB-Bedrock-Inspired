@@ -48,7 +48,7 @@ export function Modal({ tour, title, onClose, busy = false, onSubmit, children, 
         <h2 className="modal-title" id={titleId}>{title}</h2>
         <div className="modal-body">{children}</div>
         <div className="modal-footer">
-          <button type="button" className="ghost" disabled={busy} onClick={onClose}>{uiText("取消")}</button>
+          <button type="button" className="ghost" disabled={busy} onClick={onClose}>{uiText("ui.cancel")}</button>
           {footer}
         </div>
       </form>

@@ -23,7 +23,7 @@ export type ResourceTarget = {
   selectionLimit?: number;
   restriction?: "place_block" | "interact_entity";
 };
-export const resourceLabels = { item: "物品", entity: "实体", dimension: "维度", biome: "群系" };
+export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
 const builtIn: Record<"dimension" | "biome", string[]> = {
   dimension: ["overworld", "nether", "the_end"],

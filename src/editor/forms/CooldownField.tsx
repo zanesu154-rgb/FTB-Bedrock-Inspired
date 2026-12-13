@@ -4,10 +4,10 @@ import { MAX_COOLDOWN_SEC } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
 
 const COOLDOWN_UNITS = [
-  { id: "s", label: "秒", factor: 1 },
-  { id: "m", label: "分", factor: 60 },
-  { id: "h", label: "时", factor: 3600 },
-  { id: "d", label: "天", factor: 86400 },
+  { id: "s", label: "ui.sec", factor: 1 },
+  { id: "m", label: "ui.min", factor: 60 },
+  { id: "h", label: "ui.hr", factor: 3600 },
+  { id: "d", label: "ui.day", factor: 86400 },
 ] as const;
 
 function pickCooldownUnit(seconds: number) {
@@ -35,14 +35,14 @@ export function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; 
     setDraft(String(Math.max(1, Math.round(seconds / nextFactor))));
   };
   return (
-    <label className="field"><span><img className="inline-block h-3.5 w-3.5 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/time.png")} alt="" />{uiText("冷却时间")}</span>
+    <label className="field"><span><img className="inline-block h-3.5 w-3.5 align-text-bottom mr-1" style={{ imageRendering: "pixelated" }} src={publicUrl("skin/vanilla/time.png")} alt="" />{uiText("ui.cooldown")}</span>
       <div className="flex gap-1">
         <input type="number" min={1} max={Math.floor(MAX_COOLDOWN_SEC / unit.factor)} step={1}
-          aria-label={uiText("冷却时间")} value={draft}
+          aria-label={uiText("ui.cooldown")} value={draft}
           onChange={event => setDraft(event.target.value)}
           onBlur={event => commit(event.target.value, unit.factor)}
           onKeyDown={event => { if (event.key === "Enter") commit(event.currentTarget.value, unit.factor); }} />
-        <select aria-label={uiText("冷却时间")} value={unitId} onChange={event => {
+        <select aria-label={uiText("ui.cooldown")} value={unitId} onChange={event => {
           const next = COOLDOWN_UNITS.find(entry => entry.id === event.target.value) ?? COOLDOWN_UNITS[0];
           setUnitId(next.id);
           commit(draft, next.factor);

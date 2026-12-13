@@ -1,3 +1,4 @@
+import { projectLocale } from "../../i18n/registry";
 import { EDITOR_SCHEMA_VERSION } from "../../schema/limits";
 import { useEditor, viewFrom } from "../../store/editorStore";
 import { encodeBackup, decodeBackup } from "../../store/backup";
@@ -158,7 +159,7 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
   }
   const navigation: Partial<Snapshot> = {
     siteLocale: locale,
-    locale,
+    locale: projectLocale(locale),
     campaignId: campaign.id,
     chapterId: quest?.chapterId ?? campaign.chapters[0].id,
     pageId: quest?.pageId ?? campaign.chapters[0].pages[0].id,
@@ -237,8 +238,8 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
 export const baseline = () => base;
 export function cancelStep() {
   controller.abort();
-  if (store().siteLocale !== initial.siteLocale || store().locale !== initial.siteLocale)
-    useEditor.setState({ siteLocale: initial.siteLocale, locale: initial.siteLocale });
+  if (store().siteLocale !== initial.siteLocale || store().locale !== projectLocale(initial.siteLocale))
+    useEditor.setState({ siteLocale: initial.siteLocale, locale: projectLocale(initial.siteLocale) });
 }
 
 export function newPracticeProject(name: string) {

@@ -8,10 +8,12 @@ import { readOfficialCatalog } from "./official-catalog.ts";
 import { atlasTexture, blockFaces, isPartialBlock, resourceJson } from "../src/editor/textureAtlas.ts";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "../src/editor/textureAsset.ts";
 
+import { languagePaths, revision, writeNames } from "./name-shards.ts";
+
 const official = "https://github.com/Mojang/bedrock-samples.git";
 const paths = [
   "textures/blocks/", "textures/items/", "textures/entity/", "textures/terrain_texture.json",
-  "textures/item_texture.json", "blocks.json", "entity/*.json", "texts/en_US.lang", "texts/zh_CN.lang",
+  "textures/item_texture.json", "blocks.json", "entity/*.json", ...languagePaths,
 ];
 // models/entity will be fetched by the separate entity geometry renderer.
 function git(args) {
@@ -23,18 +25,27 @@ export async function withOfficialPack(local, usePack) {
   if (local) return usePack(local);
   const root = await mkdtemp(join(tmpdir(), "btb-official-"));
   try {
-    git(["clone", "--depth", "1", "--filter=blob:none", "--no-checkout", official, root]);
+    git(["init", root]);
+    git(["-C", root, "remote", "add", "origin", official]);
+    git(["-C", root, "config", "remote.origin.promisor", "true"]);
+    git(["-C", root, "config", "remote.origin.partialclonefilter", "blob:none"]);
+    git(["-C", root, "fetch", "--depth=1", "--filter=blob:none", "origin", revision]);
     git(["-C", root, "sparse-checkout", "set", "--no-cone", ...paths.map(path => "/resource_pack/" + path), "/behavior_pack/entities/",
       ...["items", "blocks", "entities"].map(kind => `/metadata/vanilladata_modules/mojang-${kind}.json`)]);
-    git(["-C", root, "checkout", "HEAD"]);
-    return await usePack(join(root, "resource_pack"));
+    git(["-C", root, "checkout", "--detach", revision]);
+    return await usePack(join(root, "resource_pack"), official.slice(0, -4) + "/tree/" + revision + "/resource_pack");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 }
 
-export async function fillOfficialArt(root, output, index) {
+export async function fillOfficialArt(root, output, index, origin = "local/resource_pack") {
   const { catalog, duplicates, discarded, textureAliases } = await readOfficialCatalog(root);
+  try {
+    await writeNames(root, output, catalog, origin);
+  } catch (cause) {
+    throw new Error("Required name index unavailable", { cause });
+  }
   index.catalog = catalog;
   const names = [
     ...Object.entries(catalog.items).map(([id, entry]) => [`item/${id}`, entry]),

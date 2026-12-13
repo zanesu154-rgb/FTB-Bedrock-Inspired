@@ -3,15 +3,15 @@ import { useFieldIssues } from "./FieldIssues";
 import { uiText } from "../../ui/siteLanguage";
 
 const fieldHelp: Record<string, string> = {
-  ID: "用于依赖和存档识别。", X: "节点中心的横向 GUI 坐标。", Y: "节点中心的纵向 GUI 坐标。",
-  "物品": "填写物品标识符，例如 minecraft:torch。",
-  "实体": "填写需要击败的实体标识符。",
-  "维度": "填写目标维度的标识符。",
-  "群系": "填写目标生物群系的标识符。",
-  "数量": "填写目标数量或奖励数量。",
-  "页面 ID": "用于识别此页及其依赖。",
-  "章节名称": "显示在游戏的章节列表。",
-  "重命名项目": "只用于本浏览器的项目列表。",
+  ID: "ui.usedForDependenciesAndSavedProgress", X: "ui.horizontalGUICoordinateOfTheNodeCenter", Y: "ui.verticalGUICoordinateOfTheNodeCenter",
+  "ui.item": "ui.enterAnItemIdentifierSuchAsMinecraftTorch",
+  "ui.entity": "ui.enterTheIdentifierOfTheEntityToDefeat",
+  "ui.dimension": "ui.enterTheTargetDimensionIdentifier",
+  "ui.biome": "ui.enterTheTargetBiomeIdentifier",
+  "ui.count": "ui.enterTheTargetOrRewardQuantity",
+  "ui.pageID": "ui.identifiesThisPageAndItsDependencies",
+  "ui.chapterName": "ui.shownInTheInGameChapterList",
+  "ui.renameProject": "ui.usedInThisBrowserSProjectList",
 };
 
 export function Caption({ text }: { text: string }) {
