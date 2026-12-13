@@ -129,9 +129,11 @@ try {
       return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith("Mojangles, Unifont");
     }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
+    await desktop.locator(".language-menu [lang=en-US]").click();
     await desktop.getByRole("button", { name: "Player view", exact: true }).waitFor();
     assert.equal(await desktop.title(), "BTB Quest Editor");
     await desktop.getByRole("button", { name: "Site language" }).click();
+    await desktop.locator(".language-menu [lang=zh-CN]").click();
     await desktop.getByRole("combobox", { name: "预览语言" }).selectOption("en_US");
     await desktop.locator(".package-shell").waitFor();
     assert(await desktop.locator(".pack-col").isVisible());

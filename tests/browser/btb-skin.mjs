@@ -40,6 +40,7 @@ try {
     const graph = control("graph");
     const footer = control("footer");
     const rail = control("btb_drawer_rail");
+    await graph.locator('[data-preview-quest="ready"]').waitFor();
     await toggle.waitFor();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} ≠ ${b}`);

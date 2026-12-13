@@ -16,6 +16,7 @@ try {
   const title = page.locator(".prop").getByLabel("标题", { exact: true }).first();
   assert.equal(await title.inputValue(), "远征补给");
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   const englishTitle = page.locator(".prop").getByLabel("Title", { exact: true }).first();
   assert.equal(await englishTitle.inputValue(), "远征补给");
   await englishTitle.fill("新补给");
@@ -23,12 +24,14 @@ try {
   await locale.selectOption("en_US");
   assert.equal(await englishTitle.inputValue(), "Field Supplies");
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   assert.equal(await title.inputValue(), "Field Supplies");
   await title.fill("New Supplies");
   await title.press("Enter");
   await locale.selectOption("zh_CN");
   assert.equal(await title.inputValue(), "新补给");
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   await page.locator(".tree-tools").getByText("+ New group").click();
   const group = page.locator(".tree-rename");
   assert.equal(await group.inputValue(), "新分组");
@@ -51,6 +54,7 @@ try {
   await tree.getByText("Bounty board").waitFor();
   await locale.selectOption("zh_CN");
   await site.click();
+  await page.locator('.language-menu button[aria-pressed="false"]').click();
   await page.getByRole("button", { name: "启用悬赏榜" }).click();
   await tree.getByText("冒险委托").waitFor();
   const pageRow = tree.getByRole("button", { name: "layout_demo", exact: true });

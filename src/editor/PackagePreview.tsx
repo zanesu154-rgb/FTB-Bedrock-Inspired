@@ -1,3 +1,4 @@
+import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
@@ -54,6 +55,7 @@ const isControl = (value: UiControl | string | undefined): value is UiControl =>
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   /** The expanded root control that shows one page (with every detail), built on first use. */
   pageControl: (name: string) => UiControl | undefined;
+  scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   language: LangPack;
   /** Rolling-cell texts per lottery reward (generated/lottery.js). */
@@ -210,7 +212,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
     { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
   const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
-  return { built: result.built, pageControl, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
 export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
@@ -864,6 +866,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
       </output>;
       const sceneBase: Scene = {
+        scrollThumb: artifact?.scrollThumb,
         textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
@@ -1019,6 +1022,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 }
 
 type Scene = {
+  scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   editor?: ReactNode;
   slots: Slot[];
@@ -1225,15 +1229,16 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // The live shell's page and the generated page share one key, so the editing canvas inside
   // keeps its state (scroll, messages) when the first generated preview replaces the live shell.
   const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
-  return <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
+  const element = (port?: React.RefObject<HTMLDivElement | null>) => <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
-    ref={canScroll ? node => {
-      if (!node || node.dataset.initialScroll) return;
+    ref={port ? node => {
+      port.current = node;
+      if (!canScroll || !node || node.dataset.initialScroll) return;
       node.dataset.initialScroll = "true";
       node.scrollLeft = shiftX;
       node.scrollTop = shiftY;
     } : undefined}
-    className={className + extra + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
+    className={className + extra + (port ? " preview-game-port" : "") + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style, ...slideAnimation(control),
       ...(maskReel ? { "--lottery-fade-width": `${fadeWidth}px` } : {}),
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
@@ -1243,7 +1248,6 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       height: name === "description" ? "auto" : style.height,
       pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
-      scrollbarWidth: scrollPort ? "none" : descScroll ? "thin" : undefined,
       overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
@@ -1271,6 +1275,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+  if (!canScroll && !descScroll) return element();
+  return <PreviewScroll key={key} style={{ ...style, width: phoneOverflow ? scene.contentBounds.right : style.width }}
+    horizontal={canScroll && !scene.phoneTarget} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+    texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
+    {element}
+  </PreviewScroll>;
 }
 
 /**

@@ -1889,20 +1889,27 @@ dialog.modal-root[open] {
   white-space: nowrap;
 }
 
-.graph-embedded::-webkit-scrollbar-corner,
-.package-viewport::-webkit-scrollbar-corner,
-.json-ui-scene [data-ui-control="graph"]::-webkit-scrollbar-corner,
-.json-ui-scene [data-ui-control="graph_port"]::-webkit-scrollbar-corner {
-  background: transparent;
-}
+.graph-embedded::-webkit-scrollbar-corner { background: transparent; }
 
-@supports not selector(::-webkit-scrollbar) {
-  .package-viewport,
-  .json-ui-scene [data-ui-control="graph"],
-  .json-ui-scene [data-ui-control="graph_port"] {
-    scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent;
-  }
+.preview-scroll-frame { position: absolute; pointer-events: none; }
+.preview-game-port { scrollbar-width: none; }
+.preview-game-port::-webkit-scrollbar,
+.package-viewport::-webkit-scrollbar { display: none; }
+.package-viewport { scrollbar-width: none; }
+.game-scrollbar {
+  position: absolute; right: 0; bottom: 0; z-index: 100;
+  background: #292929cc; color: #ccc; pointer-events: auto; touch-action: none;
 }
+.game-scrollbar button, .game-thumb {
+  position: absolute; padding: 0; min-width: 0; min-height: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; cursor: pointer;
+}
+.game-scrollbar button svg { display: block; width: 100%; height: 100%; }
+.game-thumb { cursor: grab; background: #999; }
+.game-thumb:active { cursor: grabbing; }
+.game-thumb:hover, .game-scrollbar button:hover { filter: brightness(1.25); }
+/* Match the five-unit description thumb and its two-unit left padding. */
+.description-scroll.preview-game-port > .description { max-width: calc(100% - 7px); }
 
 .theme-settings {
   display: grid;
@@ -2191,3 +2198,11 @@ dialog.modal-root[open] {
 .bounty-editor .field select { min-width: 0; max-width: 100%; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }
+
+.topbar .language-menu { flex: none; }
+.language-menu > .site-language { padding: 4px 10px; height: auto; text-align: center; }
+.language-menu > div { left: auto; right: 0; width: max-content; padding: 4px; }
+.language-menu button { display: flex; align-items: center; width: 100%; gap: 6px; padding: 6px 12px; }
+.language-menu button span { width: 1em; color: var(--accent); }
+.language-menu button[aria-pressed="true"] { color: var(--accent); }
+.compact-menu .language-menu > div { position: static; width: 100%; }
