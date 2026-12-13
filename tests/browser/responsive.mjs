@@ -250,23 +250,24 @@ try {
     assert.equal(await shell.locator(".preview-safe-area").count(), 0);
     assert.equal(await shell.getAttribute("data-package-scale"), "3");
     const assertCanvasFillsBook = async (pageWidth, pageHeight) => {
-      const canvas = shell.locator(".tzgq-canvas");
-      assert.deepEqual(await canvas.evaluate(element => {
-        const shade = element.parentElement.querySelector("[data-ui-control=canvas_shade]");
-        return [element.offsetLeft - shade.offsetLeft, element.offsetTop - shade.offsetTop,
-          shade.offsetWidth - element.offsetWidth, shade.offsetHeight - element.offsetHeight];
-      }), [1, 1, 2, 2]);
-      const page = shell.locator("[data-ui-control=page_layer]");
-      await desktop.waitForFunction(([w, h]) => {
+      // Page navigation can replace the preview between locator calls. Measure a single live frame.
+      const geometry = await desktop.waitForFunction(([w, h]) => {
         const layer = document.querySelector(".package-shell [data-ui-control=page_layer]");
-        return layer?.offsetWidth === w && layer.offsetHeight === h;
+        if (layer?.offsetWidth !== w || layer.offsetHeight !== h) return false;
+        const canvas = layer.closest(".tzgq-canvas");
+        const shade = canvas.parentElement.querySelector("[data-ui-control=canvas_shade]");
+        const footer = canvas.parentElement.querySelector("[data-ui-control=footer]");
+        return {
+          page: [layer.offsetWidth, layer.offsetHeight],
+          canvas: [canvas.offsetWidth, canvas.offsetHeight],
+          inset: [canvas.offsetLeft - shade.offsetLeft, canvas.offsetTop - shade.offsetTop,
+            shade.offsetWidth - canvas.offsetWidth, shade.offsetHeight - canvas.offsetHeight],
+          footer: [footer.offsetLeft - canvas.offsetLeft, footer.offsetTop - canvas.offsetTop - canvas.offsetHeight],
+        };
       }, [pageWidth, pageHeight]);
-      assert.deepEqual(await page.evaluate(element => [element.offsetWidth, element.offsetHeight]), [pageWidth, pageHeight]);
-      assert.deepEqual(await canvas.evaluate(element => [element.offsetWidth, element.offsetHeight]), [510, 278]);
-      assert.deepEqual(await canvas.evaluate(element => {
-        const footer = element.parentElement.querySelector("[data-ui-control=footer]");
-        return [footer.offsetLeft - element.offsetLeft, footer.offsetTop - element.offsetTop - element.offsetHeight];
-      }), [-1, 1]);
+      assert.deepEqual(await geometry.jsonValue(), {
+        page: [pageWidth, pageHeight], canvas: [510, 278], inset: [1, 1, 2, 2], footer: [-1, 1],
+      });
     };
     await assertCanvasFillsBook(512, 200);
     await desktop.getByRole("button", { name: "route", exact: true }).click();
