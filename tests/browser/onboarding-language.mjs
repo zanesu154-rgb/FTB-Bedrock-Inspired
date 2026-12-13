@@ -31,6 +31,9 @@ try {
       };
     }
   });
+  english.on("console", message => {
+    if (message.text().startsWith("Tour")) console.log(message.text());
+  });
   await english.goto(url);
   await watchTransitions(english);
   await english.getByText("Take a quick tour?").waitFor();
@@ -50,12 +53,17 @@ try {
         await english.locator(".tour-hole[data-active]").waitFor();
       }
       if (id === "site-language" || id === "preview-language") {
+        const bubble = english.locator(".tour-bubble");
+        const copy = await bubble.locator("p").textContent();
         const frame = english.frameLocator(".tour-dialog iframe");
         if (id === "site-language") {
           await frame.locator('[data-tour="language-toggle"]').click();
           await english.locator('[data-active="other-language"]').waitFor();
           await frame.locator('[data-tour="other-language"]').click();
         } else await frame.locator('[data-tour="preview-language"]').selectOption("zh_CN");
+        await english.locator('[data-stage="done"]').waitFor();
+        assert.equal(await bubble.getAttribute("lang"), "en-US");
+        assert.equal(await bubble.locator("p").textContent(), copy);
         await english.locator('[data-stage="done"] .primary').click();
       } else await english.getByRole("button", { name: "Skip practice", exact: true }).click();
     }
@@ -90,11 +98,14 @@ try {
   await manual.getByRole("button", { name: "Previous", exact: true }).click();
   await manual.locator('[data-step="file"][data-stage="practice"]').waitFor();
   // Skip a missing pack selector without losing the last aperture or viewport.
-  await manual.frameLocator(".tour-dialog iframe").locator("body").evaluate(body => {
-    const style = document.createElement("style");
-    style.textContent = '[data-demo-step="main"] [data-tour="main-file"] { display:none!important }';
-    body.appendChild(style);
-  });
+  await manual
+    .frameLocator(".tour-dialog iframe")
+    .locator("body")
+    .evaluate((body) => {
+      const style = document.createElement("style");
+      style.textContent = '[data-demo-step="main"] [data-tour="main-file"] { display:none!important }';
+      body.appendChild(style);
+    });
   await manual.getByRole("button", { name: "Skip practice", exact: true }).click();
   await manual.locator('[data-step="append"][data-stage="practice"]').waitFor();
   await verifyFrames(manual, false);

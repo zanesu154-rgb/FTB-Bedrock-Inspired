@@ -462,7 +462,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
             })}>+ {uiText("添加选项")}</button>}
           </div>
         ) : (<>
-          <div className="field"><span>{uiText("稀有度")}</span><RaritySelect value={entry} onChange={replace} /></div>
+          <div data-tour="reward-rarity" className="field"><span>{uiText("稀有度")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
             locale={context.locale} lang={context.lang} setLang={setLang}
             onChange={next => replace({ id: entry.id, ...next })} />

@@ -4,6 +4,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { demoFrame } from "./demo";
 import { chapters } from "./steps";
 import "./tour.css";
+import { results, frameTransform, visibleRect, place, placeBubble } from "./spotlight";
 
 const seenKey = "btb.tour.v1.seen";
 const replay = "btb:tour";
@@ -49,7 +50,9 @@ export function Tour() {
 
 function Guide() {
   const site = useEditor((s) => s.siteLocale);
-  const [locale, setLocale] = useState(site);
+  const speed = useRef(1);
+  const shade = useRef<HTMLDivElement>(null);
+  const secondary = useRef<HTMLDivElement>(null);
   const saving = useEditor((s) => Object.values(s.saveStates).includes("saving"));
   const [screen, setScreen] = useState<"closed" | "prompt" | "chapters" | "running" | "error">("closed");
   const [chapter, choose] = useState(0);
@@ -70,11 +73,11 @@ function Guide() {
   const { steps, title } = chapters[chapter];
   const { index, demo } = session;
   const step = steps[index];
-  const text = (key: string) => uiText(key, running ? locale : site);
+  const text = (key: string) => uiText(key, site);
 
   function leave() {
     frame.current?.contentWindow?.tourWorkshop?.cancelStep();
-    setLocale(site);
+
     setStage("loading");
     setInstruction("");
     pause.current = false;
@@ -145,14 +148,16 @@ function Guide() {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const delay = async (ms: number) => {
+      let elapsed = 0;
       let last = performance.now();
       do {
         await tick();
         signal.throwIfAborted();
         const now = performance.now();
-        if (!pause.current) ms -= now - last;
+        if (!pause.current) elapsed += now - last;
         last = now;
-      } while (pause.current || ms > 0);
+      } while (pause.current || elapsed < ms);
+      return elapsed;
     };
     async function wait<T>(get: () => T, timeout = 3000) {
       let left = timeout;
@@ -160,39 +165,90 @@ function Guide() {
         signal.throwIfAborted();
         const value = get();
         if (value) return value;
-        const start = performance.now();
-        await delay(0);
-        left -= performance.now() - start;
+        left -= await delay(0);
         if (left <= 0) throw Error("Target timeout: " + step.id);
       }
     }
     let allowed: HTMLElement | null = null;
     let focused: HTMLElement | null = null;
     let tracking = 0;
-    let geometry = "";
+    let showingResults = false;
+    let geometry = "",
+      lastMask = "";
+    let fading: Animation | undefined;
+    const extra = secondary.current!,
+      dim = shade.current!;
     function position() {
-      if (!focused?.isConnected) return;
-      const rect = focused.getBoundingClientRect();
-      const left = Math.max(3, rect.left),
-        top = Math.max(3, rect.top);
-      const right = Math.min(innerWidth - 3, rect.right),
-        bottom = Math.min(innerHeight - 3, rect.bottom);
-      if (right <= left || bottom <= top) return;
-      const w = bubble.offsetWidth,
-        h = bubble.offsetHeight;
-      const key = [left, top, right, bottom, w, h, innerHeight, innerWidth].join();
-      if (key === geometry) return;
-      geometry = key;
-      const x = right + w + 22 < innerWidth ? right + 14 : left > w + 22 ? left - w - 14 : (innerWidth - w) / 2;
-      const y = top > h + 22 ? top - h - 12 : bottom + h + 22 < innerHeight ? bottom + 12 : top;
-      Object.assign(bubble.style, { left: x + "px", top: Math.max(8, Math.min(innerHeight - h - 8, y)) + "px" });
-      Object.assign(outline.style, {
-        left: left + "px",
-        top: top + "px",
-        width: right - left + "px",
-        height: bottom - top + "px",
+      if (!focused && !showingResults) return;
+      const targets = showingResults
+        ? results[step.id].map((id) => iframe.contentWindow?.tourWorkshop?.find(id) ?? null)
+        : [focused];
+      const regions = targets.flatMap((el) => {
+        const rect = visibleRect(iframe, el);
+        return rect && el ? [{ rect, el }] : [];
       });
-      outline.hidden = false;
+      const rects = regions.map((r) => r.rect);
+      const key = [
+        ...rects.flatMap((r) => [r.left, r.top, r.width, r.height]),
+        bubble.offsetWidth,
+        bubble.offsetHeight,
+        innerWidth,
+        innerHeight,
+      ].join();
+      if (key !== geometry) {
+        geometry = key;
+        if (rects.length) placeBubble(bubble, rects);
+        [outline, extra].forEach((node, i) => {
+          if (!i) {
+            if (rects[i]) {
+              fading?.cancel();
+              fading = undefined;
+            } else if (!node.hidden) {
+              if (!fading) {
+                fading = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+                fading.onfinish = () => {
+                  node.hidden = true;
+                  fading?.cancel();
+                  fading = undefined;
+                };
+              }
+              return;
+            }
+          }
+          node.hidden = !rects[i];
+          if (rects[i]) {
+            place(node, rects[i]);
+            node.dataset.region = regions[i].el.dataset.tour;
+          }
+        });
+      }
+      const holes = [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
+      // Subtract the union of the visible rectangles. Read the interpolated
+      // outline so the opening and the border move together during a transition.
+      const mask = holes.map(
+        (r) =>
+          r.x + "px " + r.y + "px / " + r.width + "px " + r.height + "px no-repeat linear-gradient(black,black)",
+      );
+      const css = ["linear-gradient(black,black) subtract", ...mask].join(",");
+      if (lastMask !== css) {
+        lastMask = css;
+        dim.style.mask = css;
+      }
+    }
+    async function settled() {
+      let previous = "";
+      await wait(() => {
+        position();
+        const current = outline.getBoundingClientRect();
+        const key = [current.x, current.y, current.width, current.height].join();
+        const stable =
+          key === previous &&
+          !outline.getAnimations().length &&
+          !bubble.getAnimations().length &&
+          +getComputedStyle(bubble).opacity === 1;
+        previous = key;
+        return stable && (showingResults || !outline.hidden);
+      });
     }
     function track() {
       position();
@@ -202,6 +258,8 @@ function Guide() {
       const api = await wait(() => iframe.contentWindow?.tourWorkshop, 15000);
       const doc = iframe.contentDocument!;
       const child = iframe.contentWindow!;
+      let suggestion: { field: HTMLInputElement; value: string; commit: boolean } | undefined;
+      let dragging: number | undefined;
       function guard(event: Event) {
         const key = (event as KeyboardEvent).key;
         if (event.type === "keydown" && key === "Escape") {
@@ -214,10 +272,36 @@ function Guide() {
         if (event.type === "keydown" && key === "Tab") {
           event.preventDefault();
           event.stopImmediatePropagation();
-          bubble.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+          if (
+            suggestion &&
+            target === suggestion.field &&
+            !(event as KeyboardEvent).shiftKey &&
+            suggestion.value.includes(suggestion.field.value)
+          ) {
+            api.perform({ target: "suggestion" }, suggestion.field, suggestion.value);
+            if (suggestion.commit) suggestion.field.blur();
+            return;
+          }
+          const buttons = bubble.querySelectorAll<HTMLButtonElement>("button:enabled");
+          const backwards = (event as KeyboardEvent).shiftKey;
+          const controls = [
+            ...(allowed?.querySelectorAll<HTMLElement>("input:not(:disabled),button:enabled,select:enabled") ?? []),
+          ].filter((el) => el.getClientRects().length);
+          const next = controls[controls.indexOf(target as HTMLElement) + (backwards ? -1 : 1)];
+          (next ?? buttons[backwards ? buttons.length - 1 : 0])?.focus();
           return;
         }
         if (!event.isTrusted) return;
+        const pointerEvent = event as PointerEvent;
+        if (step.id === "drag" && event.type === "pointerdown" && allowed?.contains(target))
+          dragging = pointerEvent.pointerId;
+        if (dragging !== undefined) {
+          if (event.type === "focusin") return;
+          if (pointerEvent.pointerId === dragging) {
+            if (["pointerup", "pointercancel", "lostpointercapture"].includes(event.type)) dragging = undefined;
+            return;
+          }
+        }
         if (event.type === "focusin" && allowed?.isConnected && !allowed.contains(target)) {
           bubble.querySelector("button")?.focus({ preventScroll: true });
         }
@@ -237,6 +321,8 @@ function Guide() {
       for (const type of [
         "pointerdown",
         "pointerup",
+        "pointercancel",
+        "lostpointercapture",
         "mousedown",
         "touchstart",
         "click",
@@ -251,15 +337,19 @@ function Guide() {
         "focusin",
       ])
         child.addEventListener(type, guard, { capture: true, passive: false, signal });
+      // Demo and practice share a step id. Wait for the reset render before
+      // reading form defaults, especially the theme select and numeric inputs.
+      const root = () => doc.querySelector<HTMLElement>("[data-demo-step]")?.dataset;
+      const epoch = root()?.tourEpoch;
       await api.prepare(step.id, session.previous, session.commit, session.back, demo);
-      await delay(0);
-      await wait(() => doc.querySelector("[data-demo-step]")?.getAttribute("data-demo-step") === step.id);
+      await wait(() => root()?.demoStep === step.id && root()?.tourEpoch !== epoch);
       track();
       let actions = api.script(step.id);
       // Keep the text input active while the user types, up to form submission.
       if (!demo && step.id === "create") {
-        actions = [actions[0], { target: "create-name", scope: "project-form" }];
+        actions = [actions[0], { ...actions[1], until: undefined, scope: "project-form" }];
       }
+      let pendingResponse = false;
       for (let i = 0; i < actions.length; i++) {
         const action = actions[i];
         const target = await wait(() => {
@@ -268,23 +358,25 @@ function Guide() {
         });
         outline.dataset.action = action.target;
         setInstruction(
-          action.target === "weight"
-            ? text("输入 2 后按回车确认。")
-            : action.target === "animation"
-              ? text((target as HTMLInputElement).checked ? "先关闭动画，调整权重。" : "重新开启动画。")
-              : action.target === "icon-search"
-                ? text("搜索图标") + " · " + action.value
-                : action.kind === "drag"
-                  ? text("向右拖动 16 格，靠近目标会自动吸附。")
-                  : action.kind === "context"
-                    ? text("右键点击高亮的任务。")
-                    : action.target === "link-target" && step.id === "link"
-                      ? text("点击后一个任务。")
-                      : action.target === "bounty-pool" ||
-                          action.target === "bounty-settings" ||
-                          ["amount", "resource-search", "weight"].includes(action.target)
-                        ? text("示例值") + " · " + action.value
-                        : "",
+          !demo && action.kind === "type"
+            ? text("按 Tab 填入") + " · " + action.value
+            : action.target === "weight"
+              ? text("输入 2 后按回车确认。")
+              : action.target === "animation"
+                ? text((target as HTMLInputElement).checked ? "先关闭动画，调整权重。" : "重新开启动画。")
+                : action.target === "icon-search"
+                  ? text("搜索图标") + " · " + action.value
+                  : action.kind === "drag"
+                    ? text("向右拖动 16 格，靠近目标会自动吸附。")
+                    : action.kind === "context"
+                      ? text("右键点击高亮的任务。")
+                      : action.target === "link-target" && step.id === "link"
+                        ? text("点击后一个任务。")
+                        : action.target === "bounty-pool" ||
+                            action.target === "bounty-settings" ||
+                            ["amount", "resource-search", "weight"].includes(action.target)
+                          ? text("示例值") + " · " + action.value
+                          : "",
         );
         const scope = action.scope ? api.find(action.scope)! : target;
         scope.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -294,16 +386,27 @@ function Guide() {
         focused = scope;
         position();
         setStage(demo ? "demo" : "practice");
-        const point = api.point(action, target);
-        if (demo) {
-          pointer.classList.remove("tap");
-          pointer.hidden = false;
-          pointer.getBoundingClientRect();
-          pointer.style.left = point.x + "px";
-          pointer.style.top = point.y + "px";
-        }
-        await delay(reduced.matches ? 30 : 360);
+        await settled();
         outline.dataset.moving = "false";
+        const point = api.point(action, target);
+        const transform = frameTransform(iframe);
+        const x = transform.x + point.x * transform.sx,
+          y = transform.y + point.y * transform.sy;
+        const moveMs = Math.max(600, 600 * speed.current);
+        if (demo) {
+          if (pendingResponse && !reduced.matches) await delay(500 * speed.current);
+          pointer.classList.remove("tap");
+          pointer.hidden = reduced.matches;
+          pointer.style.transitionDuration = moveMs + "ms";
+          pointer.getBoundingClientRect();
+          pointer.style.left = x + "px";
+          pointer.style.top = y + "px";
+        }
+        if (demo && !reduced.matches) {
+          await delay(moveMs);
+          await delay(300 * speed.current);
+          await settled();
+        }
         if (demo) {
           pointer.classList.remove("tap");
           pointer.getBoundingClientRect();
@@ -314,7 +417,7 @@ function Guide() {
             if (action.kind === "type" && !reduced.matches)
               for (let n = 1; n < value.length; n++) {
                 api.perform(action, target, value.slice(0, n));
-                await delay(55);
+                await delay(70 * speed.current);
               }
             api.perform(action, target, value);
             if (action.target === "name-input" || action.target === "weight") {
@@ -323,36 +426,65 @@ function Guide() {
             }
           } else {
             if (action.kind === "drag") {
-              pointer.style.left = point.x + point.dx + "px";
-              await delay(reduced.matches ? 10 : 320);
+              pointer.style.left = x + point.dx * transform.sx + "px";
+              if (!reduced.matches) await delay(moveMs);
             }
             api.perform(action, target);
           }
-          await delay(reduced.matches ? 50 : 370);
         } else {
           allowed = scope;
           active.current = target;
           outline.dataset.active = action.target;
           iframe.inert = false;
           if (target.matches("input,select")) target.focus({ preventScroll: true });
-          if (target.matches('input[type="number"]')) (target as HTMLInputElement).select();
+          if (action.kind === "type" && action.value) {
+            const field = target as HTMLInputElement;
+            suggestion = { field, value: action.value, commit: ["weight", "name-input"].includes(action.target) };
+            field.placeholder = action.value;
+            field.classList.add("tour-suggestion");
+            field.value = "";
+          }
         }
         const satisfied = action.until ?? (() => api.completed(step.id));
         await wait(
           () => {
-            setLocale(api.locale());
+            // Numeric inputs commit each keystroke. Don't lock a partial hint
+            // (e.g. "1" while entering "15") before Tab or the next digit.
+            if (
+              suggestion &&
+              action.target.startsWith("bounty-") &&
+              doc.activeElement === suggestion.field &&
+              suggestion.field.value !== suggestion.value &&
+              suggestion.value.includes(suggestion.field.value)
+            )
+              return false;
             return satisfied();
           },
           demo ? 5000 : Infinity,
         );
+        suggestion = undefined;
+        if (demo && !reduced.matches && i + 1 < actions.length) {
+          pendingResponse = !visibleRect(iframe, scope);
+          if (!pendingResponse) await delay(500 * speed.current);
+        }
         allowed = null;
         active.current = null;
         delete outline.dataset.active;
       }
       await wait(() => api.completed(step.id));
-      setLocale(api.locale());
+      pointer.hidden = true;
+      showingResults = true;
+      outline.dataset.moving = String(!outline.hidden);
+      geometry = "";
+      position();
+      await settled();
+      outline.dataset.moving = "false";
+
       if (demo) {
-        await delay(reduced.matches ? 100 : 700);
+        if (!reduced.matches) {
+          await delay(500 * speed.current);
+          await delay(800 * speed.current);
+        }
         visit(index, false);
       } else {
         setInstruction("");
@@ -374,6 +506,7 @@ function Guide() {
       controller.abort();
       active.current = null;
       cancelAnimationFrame(tracking);
+      fading?.cancel();
       for (const motion of outline.getAnimations()) motion.finish();
       iframe.inert = true;
       pointer.hidden = true;
@@ -421,6 +554,8 @@ function Guide() {
           {stage === "loading" && !hole.current?.style.width && (
             <span className="tour-preparing">{text("正在准备")}…</span>
           )}
+          <div className="tour-shade" ref={shade} />
+          <div ref={secondary} className="tour-result" hidden />
           <div ref={hole} className="tour-hole" hidden />
           <div ref={cursor} className="tour-cursor" aria-hidden hidden />
         </>
@@ -428,7 +563,7 @@ function Guide() {
       <div
         ref={panel}
         className="tour-bubble"
-        lang={(running ? locale : site).replace("_", "-")}
+        lang={site.replace("_", "-")}
         data-step={running ? step.id : undefined}
         data-stage={stage}
         data-waiting={running && stage === "loading"}
@@ -444,7 +579,7 @@ function Guide() {
                 onClick={() => {
                   choose(n);
                   setSkipped(false);
-                  setLocale(site);
+
                   setScreen("running");
                   run({ index: 0, demo: true, previous: "", back: false, commit: false });
                 }}
@@ -461,6 +596,19 @@ function Guide() {
             <progress value={index + 1} max={steps.length} />
             <div>{text(done ? "完成了！" : demo ? "正在示范" : "换你试试")}</div>
             <p>{text(step.text)}</p>
+            <label>
+              {text("速度")}{" "}
+              <select
+                defaultValue={speed.current}
+                onChange={(e) => {
+                  speed.current = Number(e.target.value);
+                }}
+              >
+                <option value="1.5">{text("慢")}</option>
+                <option value="1">{text("正常")}</option>
+                <option value="0.6">{text("快")}</option>
+              </select>
+            </label>
             {instruction && <div className="tour-instruction">{instruction}</div>}
           </div>
         ) : screen === "error" ? (

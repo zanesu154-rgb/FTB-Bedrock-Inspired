@@ -96,6 +96,7 @@ try {
       await checkLanguage(page, "zh_CN");
       assert.equal(await page.evaluate((id) => window.demoSteps.has(id), id), true);
       assert.ok(await step.locator(".primary").isDisabled());
+      const copy = await step.locator("p").textContent();
       if (id === "file") {
         await page.mouse.click(10, 600);
         assert.equal(await action("file-toggle").evaluate((el) => el.closest("details").open), false);
@@ -151,21 +152,29 @@ try {
             await node.selectOption(value);
             if (value !== "rare") assert.ok(await step.locator(".primary").isDisabled());
           }
-        } else if (a === "resource-search")
-          await node.fill(id === "collect" ? "minecraft:stone" : "minecraft:diamond");
-        else if (a === "weight") {
-          await node.fill("2");
-          await node.press("Enter");
+        } else if (
+          [
+            "resource-search",
+            "weight",
+            "create-name",
+            "name-input",
+            "amount",
+            "icon-search",
+            "bounty-pool",
+            "bounty-settings",
+          ].includes(a)
+        ) {
+          const hint = await node.getAttribute("placeholder");
+          assert.ok(hint);
+          if (a === "amount") {
+            await node.press("Tab");
+            assert.equal(await node.inputValue(), "3");
+          }
+          await node.fill(hint.slice(0, -1));
+          await node.press("Tab");
+          if (a === "create-name") await action("create-submit").click();
         } else if (a === "main-file" || a === "append-file") await action("sample").click();
-        else if (a === "create-name") {
-          await node.pressSequentially("Workshop", { delay: 35 });
-          await action("create-submit").click();
-        } else if (a === "name-input") {
-          await node.fill("Sky");
-          await node.press("Enter");
-        } else if (a === "project-name") await node.dblclick();
-        else if (a === "amount") await node.fill("4");
-        else if (a === "icon-search") await node.fill(id === "icon" ? "minecraft:book" : "workshop:mosaic_" + id);
+        else if (a === "project-name") await node.dblclick();
         else if (a === "icon-result")
           await demo
             .locator(
@@ -186,12 +195,15 @@ try {
             await page.mouse.down();
             await page.mouse.move(x + 16 * unit, y, { steps: 10 });
             await page.mouse.up();
+            const released = await node.boundingBox();
+            await page.mouse.move(x + 100, y + 75, { steps: 5 });
+            assert.deepEqual(await node.boundingBox(), released);
+            assert.equal(await demo.locator(".drag-coordinates").count(), 0);
           } else await page.mouse.dblclick(x + 65 * unit, y - 60 * unit);
         } else if (["theme", "preview-language", "skin", "visibility"].includes(a)) {
           const value = await node.evaluate((el) => [...el.options].find((o) => o.value !== el.value).value);
           await node.selectOption(value);
-        } else if (a === "bounty-pool" || a === "bounty-settings") await node.fill("19");
-        else await node.click();
+        } else await node.click();
         await page.waitForFunction((a) => document.querySelector(".tour-hole").dataset.active !== a, a);
         if (await page.locator('[data-stage="done"]').count()) break;
         await page.waitForFunction(
@@ -199,7 +211,7 @@ try {
             document.querySelector(".tour-hole").dataset.active || document.querySelector('[data-stage="done"]'),
         );
       }
-      await page.locator('[data-stage="done"]').waitFor();
+      await page.locator('[data-stage="done"][data-checked="true"]').waitFor();
 
       if (id === "export") {
         const form = action("export");
@@ -208,7 +220,10 @@ try {
         await form.evaluate((node) => node.requestSubmit());
         assert.equal(await form.locator("input").first().inputValue(), version);
       }
-      if (id === "site-language") assert.equal(await step.getAttribute("lang"), "en-US");
+      if (id.endsWith("language")) {
+        assert.equal(await step.getAttribute("lang"), "zh-CN");
+        assert.equal(await step.locator("p").textContent(), copy);
+      }
       if (id === "preview-language") assert.equal(await action("preview-language").inputValue(), "en_US");
       await page.locator(".tour-controls .primary").click();
     }
