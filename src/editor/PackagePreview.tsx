@@ -94,7 +94,7 @@ function findPreview(inputs: PreviewInputs) {
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
       cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth &&       cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
       cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles &&
-      cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId) return lastPreview;
+      (demoFrame || (cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId))) return lastPreview;
 }
 
 // Object URLs for texture bytes, shared between consecutive previews: most bytes (cached edge
@@ -151,6 +151,7 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 }
 
 async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs, urls: string[]): Promise<Artifact> {
+  if (demoFrame) document.body.dataset.generations = String(Number(document.body.dataset.generations ?? 0) + 1);
   await verifyBuild();
   previewTemplate ??= loadTemplate().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
@@ -158,7 +159,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const result = await buildPackFiles({
     config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
-    backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: { campaignId, chapterId, pageId },
+    // The fixed tour book includes all pages, so validation jumps and page practice can reuse the artifact.
+    backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: demoFrame ? undefined : { campaignId, chapterId, pageId },
   }, true);
   const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;

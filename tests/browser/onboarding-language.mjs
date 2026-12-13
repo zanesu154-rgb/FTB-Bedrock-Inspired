@@ -41,6 +41,14 @@ try {
       await english.locator('[data-step="' + id + '"][data-stage="practice"]').waitFor();
       await english.locator(".tour-hole[data-active]").waitFor();
       await checkLanguage(english, "en_US");
+      if (id === ids[i].split(" ")[1]) {
+        // Cross a step boundary both ways in each chapter, including player → detail.
+        await english.getByRole("button", { name: "Previous", exact: true }).click();
+        await english.locator('[data-step="' + ids[i].split(" ")[0] + '"][data-stage="practice"]').waitFor();
+        await english.getByRole("button", { name: "Skip practice", exact: true }).click();
+        await english.locator('[data-step="' + id + '"][data-stage="practice"]').waitFor();
+        await english.locator(".tour-hole[data-active]").waitFor();
+      }
       if (id === "site-language" || id === "preview-language") {
         const frame = english.frameLocator(".tour-dialog iframe");
         if (id === "site-language") {
@@ -84,7 +92,7 @@ try {
   // Skip a missing pack selector without losing the last aperture or viewport.
   await manual.frameLocator(".tour-dialog iframe").locator("body").evaluate(body => {
     const style = document.createElement("style");
-    style.textContent = '[data-demo-step="main"] [data-tour="sample"] { display:none!important }';
+    style.textContent = '[data-demo-step="main"] [data-tour="main-file"] { display:none!important }';
     body.appendChild(style);
   });
   await manual.getByRole("button", { name: "Skip practice", exact: true }).click();

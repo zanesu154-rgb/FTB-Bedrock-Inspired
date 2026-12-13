@@ -132,7 +132,7 @@ function BackgroundEditor({ title, value, assetId, onChange }: {
     <legend>{uiText(title)}</legend>
     {url && <img src={url} alt="" width={96} height={54} style={{ objectFit: "cover", opacity: resolved?.opacity ?? BG_DEFAULT_OPACITY }} />}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText(value ? "更换 PNG" : "上传 PNG")}</button>
+      <button data-tour={assetId === BOOK_BACKGROUND_ID ? "graph-background" : undefined} type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText(value ? "更换 PNG" : "上传 PNG")}</button>
       {value && <button type="button" className="ghost" onClick={() => { setError(""); onChange(undefined); }}>{uiText("清除")}</button>}
     </div>
     <input ref={picker} hidden type="file" accept="image/png" aria-label={uiText("上传背景 PNG")} onChange={event => {

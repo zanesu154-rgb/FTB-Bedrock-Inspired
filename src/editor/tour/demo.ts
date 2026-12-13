@@ -1,4 +1,4 @@
-import { initWorkspace } from "./workshop";
+import { initWorkspace } from "./session";
 import { publicUrl } from "../../publicUrl";
 import { encodePNG } from "../../export/png";
 import { resolveIconBlobs } from "../../skin/uploads";
@@ -31,7 +31,7 @@ export async function loadDemo(signal: AbortSignal) {
     selection: { kind: "quest", id: quest.id }, history: [{ config, lang }], historyIndex: 0,
     edgeWidth: data.edgeWidth ?? 6, bookTarget: data.bookTarget ?? useEditor.getState().bookTarget, ready: true,
   });
-  initWorkspace(text, signal);
+  initWorkspace(text, signal,data.blobs);
   window.tourWorkshop = (await import("./scripts")).workshop;
 }
 

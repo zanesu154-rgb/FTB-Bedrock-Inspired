@@ -11,10 +11,49 @@ export async function watchTransitions(page) {
       const doc = iframe.contentDocument;
       const port = doc.querySelector(".package-viewport");
       if (!port) return "missing preview viewport";
+      const roots = [
+        port,
+        doc.querySelector(".topbar"),
+        doc.querySelector('[data-tour="properties"]'),
+        doc.querySelector(".package-preview"),
+      ];
+      if (roots.some((r) => !r)) return "missing editor root";
       if (!iframe.dataset.mountId) {
-        iframe.dataset.mountId = port.dataset.mountId = crypto.randomUUID();
+        iframe.dataset.mountId = crypto.randomUUID();
+        for (const root of roots) root.dataset.mountId = iframe.dataset.mountId;
       }
-      if (port.dataset.mountId !== iframe.dataset.mountId) return "remounted preview viewport";
+      for (const root of roots)
+        if (root.dataset.mountId !== iframe.dataset.mountId) return "remounted " + root.className;
+      const step = dialog.querySelector(".tour-bubble").dataset.step;
+      // Import and skin demos change preview inputs twice (demo and restore).
+      // Going back to File or Mode must reuse the restored artifact.
+      if (["main", "skin"].includes(step) && dialog.querySelector(".tour-bubble").dataset.stage === "practice")
+        iframe.dataset.initialGenerations = doc.body.dataset.generations;
+      if (
+        ["player", "file", "page", "mode"].includes(step) &&
+        doc.body.dataset.generations &&
+        !iframe.dataset.initialGenerations
+      )
+        iframe.dataset.initialGenerations = doc.body.dataset.generations;
+      if (
+        [
+          "player",
+          "page",
+          "select",
+          "file",
+          "mode",
+          "detail",
+          "site-language",
+          "preview-language",
+          "validation",
+          "export",
+          "install",
+        ].includes(step) &&
+        iframe.dataset.initialGenerations !== doc.body.dataset.generations
+      ) {
+        return "preview regenerated without data change";
+      }
+
       for (const node of port.querySelectorAll("[data-quest], [data-ui-control]")) {
         if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const { width, height } = node.getBoundingClientRect();

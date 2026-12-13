@@ -43,7 +43,8 @@ import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { Tour, TourEntry } from "./editor/tour/Tour";
-import { Workshop, newPracticeProject, resetEvent } from "./editor/tour/workshop";
+import { Workshop } from "./editor/tour/workshop";
+import { newPracticeProject, resetEvent, supplyFile } from "./editor/tour/session";
 import { demoFrame, loadDemo } from "./editor/tour/demo";
 
 const PREVIEW: { id: PreviewMode; label: string }[] = [
@@ -153,7 +154,7 @@ export function App() {
   if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
   if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep}>
     <Shell demoStep={demoStep} epoch={epoch} />
-    {demoStep === "install" && <Workshop key={epoch} id={demoStep} />}
+    {demoStep === "install" && <Workshop key={epoch} />}
   </div>;
   return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
@@ -264,7 +265,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   return (
     <div className="shell" data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar key={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
@@ -284,7 +285,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         </BottomPanel>
         <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("编辑面板")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside key={epoch} demoStep={demoStep} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("属性面板")} title={uiText("属性面板")} onClick={() => setDrawerOpen(open => !open)}>
@@ -435,7 +436,8 @@ function useTopbarMenus() {
   return header;
 }
 
-function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
+function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: {
+  epoch?: number;
   demoStep?: string;
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
@@ -471,8 +473,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("从示例模板开始")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("复制当前项目")}</button>
           </div>
-          <div className="menu-group">{demoStep && ["backup","restore"].includes(demoStep) ? <Workshop id={demoStep}/> : <Backup />}</div>
-          <div className="menu-group">{demoStep === "main" || demoStep === "append" ? <Workshop id={demoStep} /> : <MainPackImport key={state.projectId} />}</div>
+          <div className="menu-group"><Backup epoch={epoch} /></div>
+          <div className="menu-group"><MainPackImport key={state.projectId} step={demoStep} epoch={epoch} /></div>
           <div className="menu-group">
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("导出附加包")}</button>
           </div>
@@ -495,12 +497,13 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
   const header = useTopbarMenus();
   useLayoutEffect(() => {
     if (!demoStep) return;
+    setCreating(false); setNewName(""); setExporting(false);
     const file = header.current?.querySelector('[data-tour="file"]')?.closest("details");
     header.current?.querySelectorAll("details").forEach(menu => {
       menu.open = menu === file ? ["create","backup","restore","main","append","addons"].includes(demoStep)
         : demoStep === "theme" && !!menu.querySelector('[data-tour="theme"]');
     });
-  }, [demoStep, header]);
+  }, [demoStep, epoch, header]);
   const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
     <summary data-tour="language-toggle" className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
@@ -977,7 +980,7 @@ function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolea
   </span>;
 }
 
-function Aside({ demoStep, bountyOpen, tab, setTab, advanced, issues, onIssue }: { demoStep?: string; bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
   const projectId = useEditor(state => state.projectId);
   useEffect(() => { prop.current?.scrollTo({ top: 0 }); }, [bountyOpen]);
@@ -999,8 +1002,7 @@ function Aside({ demoStep, bountyOpen, tab, setTab, advanced, issues, onIssue }:
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("皮肤")}</button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
-        {demoStep && ["background","item","block"].includes(demoStep) && <Workshop id={demoStep} />}
-        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector demoStep={demoStep} advanced={advanced} issues={issues} />)}
+        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
@@ -1010,7 +1012,7 @@ function Aside({ demoStep, bountyOpen, tab, setTab, advanced, issues, onIssue }:
   );
 }
 
-function Inspector({ demoStep, advanced, issues }: { demoStep?: string; advanced: boolean; issues: Issue[] }) {
+function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -1022,7 +1024,7 @@ function Inspector({ demoStep, advanced, issues }: { demoStep?: string; advanced
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
-    <QuestForm demoStep={demoStep} key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+    <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <p>{uiText("已选中 {n} 个节点").replace("{n}", String(selection.ids.length))}</p>
@@ -1144,7 +1146,7 @@ function Inspector({ demoStep, advanced, issues }: { demoStep?: string; advanced
   </>;
 }
 
-function QuestForm({ demoStep, quest, campaignId, advanced, onChange }: { demoStep?: string; quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
@@ -1192,8 +1194,8 @@ function QuestForm({ demoStep, quest, campaignId, advanced, onChange }: { demoSt
         <span>{uiText("自动领奖")}</span></label>
       </details>
       <details><SectionSummary label="依赖" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details data-tour="conditions"><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} />{demoStep === "collect" && <Workshop id={demoStep} />}<Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details data-tour="rewards"><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} />{demoStep && ["reward","choice","random","rarity"].includes(demoStep) && <Workshop id={demoStep} />}<Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="conditions"><SectionSummary label="条件" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="rewards"><SectionSummary label="奖励" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="appearance"><SectionSummary label="外观" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("底框大小")}
@@ -1470,10 +1472,11 @@ function Corrupt() {
   );
 }
 
-function MainPackImport() {
+function MainPackImport({ step, epoch }: { step?: string; epoch?: number }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => { if (epoch) { setExpanded(false); setStatus(""); } }, [epoch]);
   const [main, ...addons] = useEditor(state => state.packFiles);
   const count = useEditor(state => Object.keys(state.itemNames).length);
   const hasEntities = useEditor(state => Object.keys(state.importedResources).some(key => key.startsWith("entity:")));
@@ -1494,19 +1497,30 @@ function MainPackImport() {
       setStatus(`${uiText(append ? "附属读取失败" : "主包读取失败")} · ${errorMessage(error)}`);
     } finally { setBusy(false); }
   }
+  function packInput(kind: "main" | "append") {
+    const append = kind === "append";
+    const label = <label data-tour={kind + "-file"} className="tree-btn">{uiText(append ? "追加附属" : "导入主包")}
+      <input className="sr-only" type="file" multiple={append} accept=".mcaddon,.mcpack,.zip" disabled={busy}
+        onChange={event => load(event, append)} />
+    </label>;
+    if (step !== kind) return label;
+    return <div data-tour={kind + "-source"} className="flex">
+      {label}
+      <button type="button" className="ghost" data-tour="sample" disabled={busy}
+        onClick={event => void supplyFile(event.currentTarget.parentElement!.querySelector("input")!)}>
+        {uiText("使用示例")}
+      </button>
+    </div>;
+  }
   return <div className="pack-catalog-import">
-    <label className="tree-btn">{uiText("导入主包")}
-      <input className="sr-only" type="file" accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={event => load(event)} />
-    </label>
+    {packInput("main")}
     <label className="tree-btn">{uiText("导入主包文件夹")}
       <input className="sr-only" type="file" {...{ webkitdirectory: "" }} disabled={busy} onChange={event => load(event)} />
     </label>
     {main && <>
       <small>{uiText("主包 · {name}").replace("{name}", () => main)}</small>
       <div className="addon-actions">
-        <label className="tree-btn">{uiText("追加附属")}
-          <input className="sr-only" type="file" multiple accept=".mcaddon,.mcpack,.zip" disabled={busy} onChange={event => load(event, true)} />
-        </label>
+        {packInput("append")}
         <button data-tour="addon-toggle" type="button" aria-label={uiText("已启用的附属包")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {addons.length} {expanded ? "◂" : "▸"}
         </button>
@@ -1520,7 +1534,8 @@ function MainPackImport() {
   </div>;
 }
 
-function Backup() {
+function Backup({ epoch }: { epoch?: number }) {
+  useLayoutEffect(() => { if (epoch) { setFile(null); setImporting(false); setMessage(""); } }, [epoch]);
   const restoreProject = useEditor((state) => state.restoreProject);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1529,7 +1544,7 @@ function Backup() {
 
   return (
     <>
-      <button className="ghost backup-start" disabled={busy} onClick={async event => {
+      <button data-tour="backup-export" className="ghost backup-start" disabled={busy} onClick={async event => {
         event.currentTarget.closest("details")?.removeAttribute("open");
         setBusy(true);
         setMessage("");
@@ -1541,7 +1556,7 @@ function Backup() {
           setBusy(false);
         }
       }}>{uiText("导出备份 JSON")} <kbd>{shortcut("S")}</kbd></button>
-      <button className="ghost backup-import" disabled={busy} onClick={event => {
+      <button data-tour="backup-import" className="ghost backup-import" disabled={busy} onClick={event => {
         event.currentTarget.closest("details")?.removeAttribute("open");
         setMessage("");
         setFile(null);
@@ -1561,9 +1576,9 @@ function Backup() {
             setBusy(false);
           }
         }}
-        footer={<button className="modal-action" disabled={!file || busy}>{busy ? uiText("导入中…") : uiText("导入")}</button>}
+        footer={<button data-tour="backup-confirm" className="modal-action" disabled={!file || busy}>{busy ? uiText("导入中…") : uiText("导入")}</button>}
       >
-        <label className="field">{uiText("备份文件")}
+        <label data-tour="backup-file" className="field">{uiText("备份文件")}
           <span className="ghost">{uiText("选择文件")} · {file?.name || uiText("未选择文件")}</span>
           <input className="sr-only" type="file" accept=".json,application/json" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
@@ -1580,6 +1595,7 @@ async function exportBackup() {
 }
 
 function downloadFile(blob: Blob, filename: string) {
+  if (demoFrame) return;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

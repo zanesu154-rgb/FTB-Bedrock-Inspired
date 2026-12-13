@@ -28,6 +28,14 @@ function readPreferences(): Preferences {
 
 export function ThemeSettings() {
   const [preferences, setPreferences] = useState(readPreferences);
+  useLayoutEffect(() => {
+    if (window.name !== "btb-tour-demo") return;
+    const reset = (event: Event) => {
+      if ((event as CustomEvent).detail === "theme") setPreferences(readPreferences());
+    };
+    window.addEventListener("btb:tour-reset", reset);
+    return () => window.removeEventListener("btb:tour-reset", reset);
+  }, []);
   const [palette, setPalette] = useState({ text: "#ffffff", accent: "#4ade80", surfaces: ["#0f1115"] });
 
   useLayoutEffect(() => {

@@ -12,6 +12,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1536, height: 950 } });
+  page.on("console", (m) => {
+    if (m.text().startsWith("Tour")) console.log(m.text());
+  });
   page.setDefaultTimeout(12000);
   const errors = [],
     writes = [],
@@ -99,13 +102,9 @@ try {
         await demo.locator('[data-tour="open-export"]').click({ force: true });
         assert.equal(await action("export").count(), 0);
       }
-      if (id === "collect") {
-        await action("amount").fill("3");
-        assert.ok(await step.locator(".primary").isDisabled());
-      }
       if (id === "main" || id === "append") {
         assert.equal(
-          await action("pack-source")
+          await action(id + "-source")
             .locator("input")
             .evaluate((el) => el.multiple),
           id === "append",
@@ -114,20 +113,58 @@ try {
       if (process.env.TOUR_SHOTS && ["main", "collect", "install"].includes(id))
         await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + ".png" });
 
-      for (let j = 0; j < 6; j++) {
+      for (let j = 0; j < 12; j++) {
         const a = await page.locator(".tour-hole").getAttribute("data-active");
         if (!a) break;
         console.log(a);
-        const node = action(a);
-        if (a === "create-name") {
-          await node.pressSequentially("Workshop", {delay: 35});
-          await action("create-submit").click();
+        const node = ["entry-change", "entry-resource"].includes(a)
+          ? demo.locator(
+              '[data-entry-key^="' +
+                (id === "collect" ? "conditions" : "rewards") +
+                '/"]:last-of-type [data-tour="' +
+                a +
+                '"]',
+            )
+          : a === "rarity"
+            ? demo.locator('[data-entry-key^="rewards/"] > .field > [data-tour="rarity"]').first()
+            : action(a);
+        if (
+          process.env.TOUR_SHOTS &&
+          [
+            "entry-collect",
+            "resource-confirm",
+            "weight",
+            "rarity",
+            "graph-background",
+            "backup-file",
+            "entry-choice",
+          ].includes(a)
+        )
+          await page.screenshot({ path: process.env.TOUR_SHOTS + "/" + id + "-" + a + ".png" });
+        if (a === "amount") {
+          await node.fill("3");
+          assert.ok(await step.locator(".primary").isDisabled());
         }
-        else if (a === "name-input") {
+        if (a === "rarity") {
+          assert.equal(await node.locator("option").count(), 5);
+          for (const value of ["uncommon", "epic", "legend", "common", "rare"]) {
+            await node.selectOption(value);
+            if (value !== "rare") assert.ok(await step.locator(".primary").isDisabled());
+          }
+        } else if (a === "resource-search")
+          await node.fill(id === "collect" ? "minecraft:stone" : "minecraft:diamond");
+        else if (a === "weight") {
+          await node.fill("2");
+          await node.press("Enter");
+        } else if (a === "main-file" || a === "append-file") await action("sample").click();
+        else if (a === "create-name") {
+          await node.pressSequentially("Workshop", { delay: 35 });
+          await action("create-submit").click();
+        } else if (a === "name-input") {
           await node.fill("Sky");
           await node.press("Enter");
         } else if (a === "project-name") await node.dblclick();
-        else if (a === "amount") await node.fill(id === "random" ? "2" : "4");
+        else if (a === "amount") await node.fill("4");
         else if (a === "icon-search") await node.fill(id === "icon" ? "minecraft:book" : "workshop:mosaic_" + id);
         else if (a === "icon-result")
           await demo
@@ -150,7 +187,7 @@ try {
             await page.mouse.move(x + 16 * unit, y, { steps: 10 });
             await page.mouse.up();
           } else await page.mouse.dblclick(x + 65 * unit, y - 60 * unit);
-        } else if (["theme", "preview-language", "skin", "visibility", "rarity"].includes(a)) {
+        } else if (["theme", "preview-language", "skin", "visibility"].includes(a)) {
           const value = await node.evaluate((el) => [...el.options].find((o) => o.value !== el.value).value);
           await node.selectOption(value);
         } else if (a === "bounty-pool" || a === "bounty-settings") await node.fill("19");
@@ -192,10 +229,10 @@ try {
   await dialog.locator('[data-stage="practice"]').waitFor();
   await click("跳过练习");
   await page.locator('[data-step="main"][data-stage="practice"]').waitFor();
-  await page.locator('[data-active="sample"]').waitFor();
-  const picker = action("pack-source").locator("input");
+  await page.locator('[data-active="main-file"]').waitFor();
+  const picker = action("main-source").locator("input");
   await picker.setInputFiles({ name: "empty.zip", mimeType: "application/zip", buffer: Buffer.from("invalid") });
-  await action("pack-source").getByText("导入失败，请重试").waitFor();
+  await demo.locator(".pack-catalog-import [role=status]").filter({ hasText: "失败" }).waitFor();
   assert.ok(await dialog.locator(".primary").isDisabled());
   const own = new JSZip();
   own.file(
@@ -208,7 +245,10 @@ try {
     buffer: await own.generateAsync({ type: "nodebuffer" }),
   });
   await dialog.locator('[data-stage="done"]').waitFor();
-  await action("pack-source").getByText("prism.mcpack").waitFor();
+  await demo
+    .locator(".pack-catalog-import")
+    .getByText(/prism.mcpack/)
+    .waitFor();
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   assert.deepEqual(await snapshot(), before);

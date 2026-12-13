@@ -1,5 +1,5 @@
 import { useEditor } from "../../store/editorStore";
-import { baseline, cancelStep, prepare, status } from "./workshop";
+import { baseline, cancelStep, prepare, status } from "./session";
 
 export type Action = {
   target: string;
@@ -50,12 +50,16 @@ function script(id: string): Action[] {
     case "backup":
       return [click("backup-export")];
     case "restore":
-      return [click("backup-import")];
+      return [
+        click("backup-import", () => ready("backup-file")),
+        click("backup-file", () => input("backup-confirm")?.disabled === false),
+        click("backup-confirm"),
+      ];
     case "file":
       return [click("file-toggle")];
     case "main":
     case "append":
-      return [{ target: "sample", scope: "pack-source" }];
+      return [{ target: id + "-file", scope: id + "-source" }];
     case "addons":
       return [click("addon-toggle")];
     case "item":
@@ -64,12 +68,6 @@ function script(id: string): Action[] {
       const kind = id;
       const resource = Object.values(state().importedResources).find((r) => r.kind === kind && r.icon);
       const value = id === "icon" ? "minecraft:book" : (resource?.id ?? "");
-      if (!value)
-        return [
-          click("fallback", () =>
-            Object.values(state().importedResources).some((r) => r.kind === kind && !!r.icon),
-          ),
-        ];
       return [
         click("icon-picker", () => ready("icon-search")),
         type("icon-search", value, () => !!input("icon-search")?.value && !!icon(value)),
@@ -87,16 +85,38 @@ function script(id: string): Action[] {
         click("link-target"),
       ];
     case "collect":
-      return [type("amount", "4", () => input("amount")?.value === "4"), click("apply-entry")];
     case "reward":
     case "choice":
-      return [click("apply-entry")];
-    case "random":
-      return [
-        type("amount", "2", () => input("amount")?.value === "2"),
-        click("animation", () => !!input("animation")?.checked),
-        click("apply-entry"),
-      ];
+    case "random": {
+      const condition = id === "collect";
+      const entries = () => (condition ? quests()[0].conditions : quests()[0].rewards);
+      const count = entries().length;
+      const actions = [click(condition ? "add-condition" : "add-reward", () => entries().length === count + 1)];
+      if (id !== "reward")
+        actions.push(
+          click("entry-change", () => ready("entry-" + id)),
+          click("entry-" + id, () => entries().at(-1)?.type === id),
+        );
+      if (id === "choice") return actions;
+      if (id === "random")
+        return [
+          ...actions,
+          click("animation", () => !input("animation")?.checked),
+          type("weight", "2", () => {
+            const r = quests()[0].rewards.at(-1);
+            return r?.type === "random" && r.pool[0].weight === 2;
+          }),
+          click("animation"),
+        ];
+      const item = condition ? "minecraft:stone" : "minecraft:diamond";
+      actions.push(
+        click("entry-resource", () => ready("resource-search")),
+        type("resource-search", item, () => input("resource-search")?.value === item && ready("pick-" + item)),
+        click("pick-" + item, () => pressed("pick-" + item)),
+      );
+      if (condition) actions.push(type("amount", "4", () => input("amount")?.value === "4"));
+      return [...actions, click("resource-confirm")];
+    }
     case "rarity":
       return [select("rarity", "rare")];
     case "visibility":
@@ -144,6 +164,14 @@ function icon(id: string) {
 }
 function resolve(action: Action) {
   if (action.target === "icon-result") return icon(action.value!);
+  if (action.target === "rarity")
+    return document.querySelector<HTMLElement>('[data-entry-key^="rewards/"] > .field > [data-tour="rarity"]');
+  if (["entry-change", "entry-resource"].includes(action.target)) {
+    const collection = document.querySelector('[data-demo-step="collect"]') ? "conditions" : "rewards";
+    return document.querySelector<HTMLElement>(
+      `[data-entry-key^="${collection}/"]:last-of-type [data-tour="${action.target}"]`,
+    );
+  }
   return find(action.target);
 }
 
@@ -165,8 +193,9 @@ function completed(id: string) {
       return !!s.lang[s.locale]["pack.name"] && s.lang[s.locale]["pack.name"] !== old.lang[s.locale]["pack.name"];
     case "backup":
     case "restore":
-    case "install":
       return status() === id;
+    case "install":
+      return [0, 1, 2].every((i) => input("install-" + i)?.disabled);
     case "file":
       return find("file-toggle")?.closest("details")?.open;
     case "main":
@@ -236,7 +265,10 @@ function completed(id: string) {
     case "theme":
       return !!input("theme") && input("theme")?.value !== oldTheme;
     case "background":
-      return s.config.background?.assetId === "mosaic" && !!s.backgroundFiles.mosaic;
+      return (
+        !!s.config.background &&
+        s.backgroundFiles[s.config.background.assetId] !== old.backgroundFiles[s.config.background.assetId]
+      );
     case "bounty":
       return find("bounty")?.getAttribute("aria-current") === "true" && ready("bounty-pool");
     case "pool":

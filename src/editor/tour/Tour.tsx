@@ -50,7 +50,7 @@ export function Tour() {
 function Guide() {
   const site = useEditor((s) => s.siteLocale);
   const [locale, setLocale] = useState(site);
-  const saving = useEditor(s => Object.values(s.saveStates).includes("saving"));
+  const saving = useEditor((s) => Object.values(s.saveStates).includes("saving"));
   const [screen, setScreen] = useState<"closed" | "prompt" | "chapters" | "running" | "error">("closed");
   const [chapter, choose] = useState(0);
   const [session, run] = useState({ index: 0, demo: true, previous: "", commit: false, back: false });
@@ -268,19 +268,23 @@ function Guide() {
         });
         outline.dataset.action = action.target;
         setInstruction(
-          action.target === "icon-search"
-            ? text("搜索图标") + " · " + action.value
-            : action.kind === "drag"
-              ? text("向右拖动 16 格，靠近目标会自动吸附。")
-              : action.kind === "context"
-                ? text("右键点击高亮的任务。")
-                : action.target === "link-target" && step.id === "link"
-                  ? text("点击后一个任务。")
-                  : action.target === "bounty-pool" ||
-                      action.target === "bounty-settings" ||
-                      action.target === "amount"
-                    ? text("示例值") + " · " + action.value
-                    : "",
+          action.target === "weight"
+            ? text("输入 2 后按回车确认。")
+            : action.target === "animation"
+              ? text((target as HTMLInputElement).checked ? "先关闭动画，调整权重。" : "重新开启动画。")
+              : action.target === "icon-search"
+                ? text("搜索图标") + " · " + action.value
+                : action.kind === "drag"
+                  ? text("向右拖动 16 格，靠近目标会自动吸附。")
+                  : action.kind === "context"
+                    ? text("右键点击高亮的任务。")
+                    : action.target === "link-target" && step.id === "link"
+                      ? text("点击后一个任务。")
+                      : action.target === "bounty-pool" ||
+                          action.target === "bounty-settings" ||
+                          ["amount", "resource-search", "weight"].includes(action.target)
+                        ? text("示例值") + " · " + action.value
+                        : "",
         );
         const scope = action.scope ? api.find(action.scope)! : target;
         scope.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -313,7 +317,7 @@ function Guide() {
                 await delay(55);
               }
             api.perform(action, target, value);
-            if (action.target === "name-input") {
+            if (action.target === "name-input" || action.target === "weight") {
               if (doc.activeElement === target) target.blur();
               else target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
             }
@@ -344,10 +348,6 @@ function Guide() {
         allowed = null;
         active.current = null;
         delete outline.dataset.active;
-        if (action.target === "fallback") {
-          actions = api.script(step.id);
-          i = -1;
-        }
       }
       await wait(() => api.completed(step.id));
       setLocale(api.locale());
@@ -439,7 +439,8 @@ function Guide() {
             {chapters.map((c, n) => (
               <button
                 key={c.title}
-                className="tour-chapter" disabled={saving}
+                className="tour-chapter"
+                disabled={saving}
                 onClick={() => {
                   choose(n);
                   setSkipped(false);

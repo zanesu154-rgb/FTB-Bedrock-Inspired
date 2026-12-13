@@ -1576,7 +1576,7 @@ async function persistProject(state: EditorState) {
   });
 }
 
-function viewFrom(state: EditorState) {
+export function viewFrom(state: EditorState) {
   return {
     campaignId: state.campaignId,
     chapterId: state.chapterId,

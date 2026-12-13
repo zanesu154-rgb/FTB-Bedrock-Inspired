@@ -78,7 +78,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     return <div className={`resource-options resource-${kind}`}>
       {entries.slice(0, limit).map(entry => <Fragment key={entry.id}>
         {entry.heading && <h3 className="resource-group-heading">{entry.heading}</h3>}
-        <button type="button" title={entry[locale] + "\n" + entry.id}
+        <button type="button" data-tour={"pick-" + entry.id} title={entry[locale] + "\n" + entry.id}
           aria-label={entry[locale] + " · " + entry.id} aria-pressed={selection.ids.includes(entry.id)}
           disabled={selection.multiple && selection.ids.length >= selectionLimit && !selection.ids.includes(entry.id)}
           onClick={() => selection.pick(entry.id)}>
@@ -90,9 +90,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   }
 
   return <Modal title={uiText("选择资源") + " · " + uiText(resourceLabels[kind])}
-    onClose={onClose} onSubmit={() => submit(value)} footer={<button className="primary" disabled={!valid(value) || !validCount}>{uiText("确认")}</button>}>
+    onClose={onClose} onSubmit={() => submit(value)} footer={<button data-tour="resource-confirm" className="primary" disabled={!valid(value) || !validCount}>{uiText("确认")}</button>}>
     <label className="field">{uiText("搜索中文名、英文名或 ID")}
-      <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(72); }}
+      <input data-tour="resource-search" autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(72); }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.key !== "Enter" || !needle) return;
           event.preventDefault();
@@ -106,7 +106,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     <div className="resource-selected">
       <ResourceArt icon={selected.icon} entityId={selected.id} label={selected[locale]} source={artSource(release, selected.icon)} /><div><strong>{selected[locale]}</strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("数量")}
-        <input aria-label={uiText("数量")} type={target.allowCountRange ? "text" : "number"} min={1} step={1} required
+        <input data-tour="amount" aria-label={uiText("数量")} type={target.allowCountRange ? "text" : "number"} min={1} step={1} required
           title={target.allowCountRange ? uiText("输入固定数量或区间，例如 3 或 2-6。") : undefined}
           placeholder={target.allowCountRange ? "3 / 2-6" : undefined}
           value={count} onChange={event => setCount(event.target.value)} />
@@ -147,7 +147,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
   const entry = describeResource(target.kind, target.id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const label = uiText(resourceLabels[target.kind]);
   return <div className="field">
-    <button type="button" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
+    <button type="button" data-tour="entry-resource" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
       <ResourceArt icon={entry.icon} entityId={entry.id} label={entry[locale]} /><span>{label} · {entry[locale] || uiText("选择…")}</span>
     </button>
     {advanced ? <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
