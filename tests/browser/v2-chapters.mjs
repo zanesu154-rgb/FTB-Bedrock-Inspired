@@ -35,7 +35,7 @@ try {
   const lockedQuestIcon = page.locator('[data-ui-control="node_status"][data-texture="textures/tzgq/status_badge_l"]');
   await lockedQuestIcon.first().waitFor();
   assert.ok(await page.locator('[data-ui-control="locked_shade"]').count() > 0);
-  assert.ok(await page.locator('[data-preview-quest="ready"] [data-ui-control^="hover_edge_"]').count() > 0);
+  assert.ok(await page.locator('[data-ui-control^="preview_edges_"]:has(+ * [data-preview-quest="ready"]) [data-ui-control^="hover_edge_"]').count() > 0);
   const lockedCountBefore = await lockedQuestIcon.count();
   assert.equal(await page.locator(".package-shell").getByRole("button", { name: "穿过传送门", exact: true }).count(), 0);
   await page.locator('[data-preview-quest="ready"]').click({ button: "right" });
