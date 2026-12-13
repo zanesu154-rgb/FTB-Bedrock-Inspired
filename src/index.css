@@ -1889,20 +1889,27 @@ dialog.modal-root[open] {
   white-space: nowrap;
 }
 
-.graph-embedded::-webkit-scrollbar-corner,
-.package-viewport::-webkit-scrollbar-corner,
-.json-ui-scene [data-ui-control="graph"]::-webkit-scrollbar-corner,
-.json-ui-scene [data-ui-control="graph_port"]::-webkit-scrollbar-corner {
-  background: transparent;
-}
+.graph-embedded::-webkit-scrollbar-corner { background: transparent; }
 
-@supports not selector(::-webkit-scrollbar) {
-  .package-viewport,
-  .json-ui-scene [data-ui-control="graph"],
-  .json-ui-scene [data-ui-control="graph_port"] {
-    scrollbar-color: color-mix(in srgb, var(--muted) 58%, transparent) transparent;
-  }
+.preview-scroll-frame { position: absolute; pointer-events: none; }
+.preview-game-port { scrollbar-width: none; }
+.preview-game-port::-webkit-scrollbar,
+.package-viewport::-webkit-scrollbar { display: none; }
+.package-viewport { scrollbar-width: none; }
+.game-scrollbar {
+  position: absolute; right: 0; bottom: 0; z-index: 100;
+  background: #292929cc; color: #ccc; pointer-events: auto; touch-action: none;
 }
+.game-scrollbar button, .game-thumb {
+  position: absolute; padding: 0; min-width: 0; min-height: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; cursor: pointer;
+}
+.game-scrollbar button svg { display: block; width: 100%; height: 100%; }
+.game-thumb { cursor: grab; background: #999; }
+.game-thumb:active { cursor: grabbing; }
+.game-thumb:hover, .game-scrollbar button:hover { filter: brightness(1.25); }
+/* Match the five-unit description thumb and its two-unit left padding. */
+.description-scroll.preview-game-port > .description { max-width: calc(100% - 7px); }
 
 .theme-settings {
   display: grid;

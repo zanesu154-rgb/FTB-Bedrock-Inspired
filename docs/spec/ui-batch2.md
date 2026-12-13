@@ -428,3 +428,7 @@ export type IconSequence = {
 - 每个 PR 在对应功能关闭或未配置时，必须验证 `tests/export/editor-ui-parity.test.ts` 的既有基线包行为不受破坏；若因必要结构升级导致快照变化，须在 PR 描述中逐项说明原因。
 - 所有新增 JSON UI 控件必须通过 `selfCheck` 与「不含 `" or "`」绑定检查。
 - 每次改动涉及层级的 PR，必须用 `cumulativeUiLayer` 断言关键层级不等式并同步更新 `docs/spec/v1-baseline.md`。
+
+### 玩家视角滚动条同步
+
+预览将 common.scrolling_panel 展开为原生可滚动内容和不占布局的控件。图谱按实际溢出展示水平和垂直滑块，手机目标保留原有纵向限制。描述和章节只纵向滚动。隐藏浏览器轨道，使用导出 graph_scroll_thumb 的贴图和透明度。滑块长度按视口占内容的比例，拖动按预览缩放换算，箭头每次移动 15 GUI 单位（原版 ui_common.json 的 scroll_view_control.scroll_speed）。不改导出或编辑画布。

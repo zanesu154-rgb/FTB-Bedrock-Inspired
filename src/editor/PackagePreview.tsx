@@ -1,3 +1,4 @@
+import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
@@ -54,6 +55,7 @@ const isControl = (value: UiControl | string | undefined): value is UiControl =>
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   /** The expanded root control that shows one page (with every detail), built on first use. */
   pageControl: (name: string) => UiControl | undefined;
+  scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   language: LangPack;
   /** Rolling-cell texts per lottery reward (generated/lottery.js). */
@@ -180,7 +182,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
     if (!page) return undefined;
     let control = expanded.get(name);
     if (!control) {
-      // A page only opens details of its own quests (arrows to another page switch pages first).
+      // Expand local details here. The chapter list can also request a detail from another page.
       const built = result.built.pages.find(entry => `tzgq_page_${entry.layoutId}` === name);
       const own = new Set((built?.details ?? []).map(({ id }) => `tzgq_detail_${id}`));
       control = expandChestControl(chest, { ...root, controls: [...shared, { [name]: page },
@@ -210,7 +212,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
     { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
   const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
-  return { built: result.built, pageControl, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
 }
 
 export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
@@ -516,10 +518,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}`;
       slots.push({ index: page.actions.length + index, label: "", texture });
     }
+    const detailPage = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
+      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId);
     const detailEntry = bountyDetail ? { id: bountyDetailId(bountyDetail.offer.id), quest: bountyQuest(bountyDetail.offer) } :
-      activeDetail && questVis(activeDetail) === "visible" && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
-      entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId)
-      ?.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
+      activeDetail && questVis(activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
@@ -864,6 +866,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
       </output>;
       const sceneBase: Scene = {
+        scrollThumb: artifact?.scrollThumb,
         textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
@@ -871,6 +874,9 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         )])),
         contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
       };
+      // Keep the list's original page and scroll position behind a cross-page detail.
+      const otherPage = detailEntry && detailPage && detailPage.layoutId !== page.layoutId
+        ? artifact?.pageControl(`tzgq_page_${detailPage.layoutId}`) : undefined;
       // The exported nodes and edges, drawn under the editing canvas (pointer events go to the canvas).
       const pageLayer = editing && !liveShell ? findControl(control, "page_layer") : undefined;
       const previewCampaign = previewConfig?.campaigns.find(entry => entry.id === campaign.id);
@@ -909,7 +915,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
-            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id), rect, {
+            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),
@@ -1016,6 +1022,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 }
 
 type Scene = {
+  scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   editor?: ReactNode;
   slots: Slot[];
@@ -1049,9 +1056,9 @@ function findControl(control: UiControl, name: string): UiControl | undefined {
   return undefined;
 }
 
-function previewDetail(root: UiControl, id?: string): UiControl {
+function previewDetail(root: UiControl, id?: string, otherPage?: UiControl): UiControl {
   if (!id) return root;
-  const entries = root.controls ?? [];
+  const entries = [...(root.controls ?? []), ...(otherPage?.controls?.filter(group => group[`tzgq_detail_${id}`]) ?? [])];
   const underlay = entries.find(group => group[DETAIL_SHARED_UNDERLAY])?.[DETAIL_SHARED_UNDERLAY];
   const overlay = entries.find(group => group[DETAIL_SHARED_OVERLAY])?.[DETAIL_SHARED_OVERLAY];
   const detailName = `tzgq_detail_${id}`;
@@ -1222,15 +1229,16 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // The live shell's page and the generated page share one key, so the editing canvas inside
   // keeps its state (scroll, messages) when the first generated preview replaces the live shell.
   const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
-  return <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
+  const element = (port?: React.RefObject<HTMLDivElement | null>) => <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
-    ref={canScroll ? node => {
-      if (!node || node.dataset.initialScroll) return;
+    ref={port ? node => {
+      port.current = node;
+      if (!canScroll || !node || node.dataset.initialScroll) return;
       node.dataset.initialScroll = "true";
       node.scrollLeft = shiftX;
       node.scrollTop = shiftY;
     } : undefined}
-    className={className + extra + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
+    className={className + extra + (port ? " preview-game-port" : "") + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style, ...slideAnimation(control),
       ...(maskReel ? { "--lottery-fade-width": `${fadeWidth}px` } : {}),
       color: control.color && `rgb(${control.color.map((channel) => channel * 255).join(" ")})`,
@@ -1240,7 +1248,6 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       width: phoneOverflow ? scene.contentBounds.right : style.width,
       height: name === "description" ? "auto" : style.height,
       pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
-      scrollbarWidth: scrollPort ? "none" : descScroll ? "thin" : undefined,
       overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
@@ -1268,6 +1275,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+  if (!canScroll && !descScroll) return element();
+  return <PreviewScroll key={key} style={{ ...style, width: phoneOverflow ? scene.contentBounds.right : style.width }}
+    horizontal={canScroll && !scene.phoneTarget} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+    texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
+    {element}
+  </PreviewScroll>;
 }
 
 /**
