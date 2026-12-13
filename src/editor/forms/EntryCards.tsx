@@ -104,7 +104,8 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
 }) {
   const [picking, setPicking] = useState(false);
   const [icon, title] = options[kind];
-  return <article className="entry-card" data-entry-key={entryKey} tabIndex={-1}>
+  return <article className="entry-card" data-entry-key={entryKey}
+    data-tour={index === count - 1 ? (entryKey.startsWith("conditions/") ? "last-condition" : "last-reward") : undefined} tabIndex={-1}>
     <header><span className="entry-ordinal">{index + 1}</span>{art ?? <EntryTypeIcon source={icon} />}
       <strong>{uiText(title)}</strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("更换")}</button></header>
     <p className="entry-summary">{summary}</p>

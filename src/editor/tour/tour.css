@@ -79,7 +79,7 @@
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tour-hole[data-moving="true"] {
+  .tour-hole[data-moving="true"]:not([data-scrolling]) {
     transition:
       left 300ms ease-out,
       top 300ms ease-out,
@@ -215,4 +215,18 @@
   background: var(--accent, #56df85);
   color: #142717;
   text-align: center;
+}
+
+/* Only the disposable editor needs space at scroll boundaries. Dialog
+   portals live under body, outside the demo wrapper. */
+[data-demo-step] :is(.prop, .editor-tree),
+body:has([data-demo-step]) :is(.modal-body, .resource-options) {
+  padding-block: 50px;
+  overflow-anchor: none;
+}
+body:has([data-demo-step]) dialog.modal-root::backdrop {
+  background: transparent;
+}
+.tour-shade[data-mode="ring"] {
+  opacity: 0;
 }

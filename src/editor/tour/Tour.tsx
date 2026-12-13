@@ -4,7 +4,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { demoFrame } from "./demo";
 import { chapters } from "./steps";
 import "./tour.css";
-import { results, frameTransform, visibleRect, place, placeBubble } from "./spotlight";
+import { results, frameTransform, visibleRect, place, placeBubble, reveal } from "./spotlight";
 
 const seenKey = "btb.tour.v1.seen";
 const replay = "btb:tour";
@@ -178,11 +178,10 @@ function Guide() {
     let fading: Animation | undefined;
     const extra = secondary.current!,
       dim = shade.current!;
+    const resultTargets = () => results[step.id].map((id) => iframe.contentWindow?.tourWorkshop?.find(id) ?? null);
     function position() {
       if (!focused && !showingResults) return;
-      const targets = showingResults
-        ? results[step.id].map((id) => iframe.contentWindow?.tourWorkshop?.find(id) ?? null)
-        : [focused];
+      const targets = showingResults ? resultTargets() : [focused];
       const regions = targets.flatMap((el) => {
         const rect = visibleRect(iframe, el);
         return rect && el ? [{ rect, el }] : [];
@@ -197,7 +196,12 @@ function Guide() {
       ].join();
       if (key !== geometry) {
         geometry = key;
-        if (rects.length) placeBubble(bubble, rects);
+        if (rects.length) {
+          const sidebar =
+            regions.find(({ el }) => el.closest(".prop"))?.el.closest(".prop-col") ??
+            regions[0].el.closest(".modal-panel");
+          placeBubble(bubble, rects, visibleRect(iframe, sidebar ?? null));
+        }
         [outline, extra].forEach((node, i) => {
           if (!i) {
             if (rects[i]) {
@@ -258,6 +262,18 @@ function Guide() {
       const api = await wait(() => iframe.contentWindow?.tourWorkshop, 15000);
       const doc = iframe.contentDocument!;
       const child = iframe.contentWindow!;
+      // Dialogs are portals. Switch both layers before the next paint, even
+      // while the runner is waiting for a picker to mount.
+      const syncMode = () => {
+        const mode = step.mode === "ring" && doc.querySelector("dialog[open]") ? "ring" : "dim";
+        if (dim.dataset.mode !== mode) dim.dataset.mode = mode;
+      };
+      if (step.mode === "ring") {
+        const dialogs = new MutationObserver(syncMode);
+        dialogs.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+        signal.addEventListener("abort", () => dialogs.disconnect(), { once: true });
+      }
+      syncMode();
       let suggestion: { field: HTMLInputElement; value: string; commit: boolean } | undefined;
       let dragging: number | undefined;
       function guard(event: Event) {
@@ -379,11 +395,20 @@ function Guide() {
                           : "",
         );
         const scope = action.scope ? api.find(action.scope)! : target;
-        scope.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
         await delay(0);
-        signal.throwIfAborted();
-        outline.dataset.moving = String(!outline.hidden);
         focused = scope;
+        outline.dataset.moving = "true";
+        // Disable geometric transitions while scrolling so the ring never trails the control.
+        await reveal(
+          scope,
+          reduced,
+          () => delay(0),
+          () => {
+            outline.dataset.scrolling = "true";
+            position();
+          },
+        );
+        delete outline.dataset.scrolling;
         position();
         setStage(demo ? "demo" : "practice");
         await settled();
@@ -463,17 +488,28 @@ function Guide() {
           demo ? 5000 : Infinity,
         );
         suggestion = undefined;
+        allowed = null;
+        active.current = null;
+        delete outline.dataset.active;
+        if (action.target === "add-condition" || action.target === "add-reward") {
+          const card = await wait(() =>
+            api.find(action.target === "add-condition" ? "last-condition" : "last-reward"),
+          );
+          focused = card;
+          await reveal(card, reduced, () => delay(0), position);
+          await settled();
+        }
         if (demo && !reduced.matches && i + 1 < actions.length) {
           pendingResponse = !visibleRect(iframe, scope);
           if (!pendingResponse) await delay(500 * speed.current);
         }
-        allowed = null;
-        active.current = null;
-        delete outline.dataset.active;
       }
       await wait(() => api.completed(step.id));
       pointer.hidden = true;
       showingResults = true;
+      for (const result of resultTargets()) {
+        if (result) await reveal(result, reduced, () => delay(0), position);
+      }
       outline.dataset.moving = String(!outline.hidden);
       geometry = "";
       position();
@@ -504,6 +540,7 @@ function Guide() {
     });
     return () => {
       controller.abort();
+      delete outline.dataset.scrolling;
       active.current = null;
       cancelAnimationFrame(tracking);
       fading?.cancel();

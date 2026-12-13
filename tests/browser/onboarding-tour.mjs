@@ -118,6 +118,14 @@ try {
         const a = await page.locator(".tour-hole").getAttribute("data-active");
         if (!a) break;
         console.log(a);
+        if (i === 2 && ids[i].split(" ").indexOf(id) >= 3) {
+          await page.evaluate((a) => window.checkPractice(a, "minecraft:book"), a);
+          if (a === "resource-search") {
+            const cancel = demo.locator("dialog[open] .modal-footer button.ghost");
+            await cancel.click({ force: true });
+            assert.ok(await action(a).isVisible(), "outside click must not close the resource picker");
+          }
+        }
         const node = ["entry-change", "entry-resource"].includes(a)
           ? demo.locator(
               '[data-entry-key^="' +
