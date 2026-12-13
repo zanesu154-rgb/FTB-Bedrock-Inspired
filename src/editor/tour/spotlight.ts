@@ -15,10 +15,10 @@ export const results: Record<string, string[]> = {
   add: ["canvas", "properties"],
   drag: ["link-source"],
   link: ["canvas"],
-  collect: ["conditions"],
-  reward: ["rewards"],
-  choice: ["rewards"],
-  random: ["rewards"],
+  collect: ["last-condition"],
+  reward: ["last-reward"],
+  choice: ["last-reward"],
+  random: ["last-reward"],
   rarity: ["reward-rarity"],
   icon: ["link-source", "appearance"],
   visibility: ["visibility", "link-source"],
@@ -82,7 +82,50 @@ export function place(el: HTMLElement, r: DOMRect) {
   });
 }
 
-export function placeBubble(el: HTMLElement, rects: DOMRect[]) {
+// Work from the innermost list out, measuring again after each scroll.
+// Keep the canvas coordinate system untouched when the target is a graph node.
+export async function reveal(
+  target: HTMLElement,
+  reduced: MediaQueryList,
+  frame: () => Promise<number>,
+  position: () => void,
+) {
+  const win = target.ownerDocument.defaultView!;
+  const card = target.closest<HTMLElement>("[data-entry-key]");
+  for (let p = target.parentElement; p && !p.matches(":modal"); p = p.parentElement) {
+    if (!target.isConnected) return;
+    if (
+      p.scrollHeight <= p.clientHeight ||
+      !/auto|scroll/.test(win.getComputedStyle(p).overflowY) ||
+      p.dataset.tour === "canvas"
+    )
+      continue;
+    const scale = p.getBoundingClientRect().height / p.offsetHeight;
+    if (!scale) continue;
+    const height = p.clientHeight * scale;
+    const region = card && card.getBoundingClientRect().height + 96 <= height ? card : target;
+    const rect = region.getBoundingClientRect();
+    const top = p.getBoundingClientRect().top + p.clientTop * scale;
+    const gap = Math.max(0, Math.min(48, (height - rect.height) / 2));
+    if (rect.top >= top + gap - 1 && rect.bottom <= top + height - gap + 1) continue;
+    const start = p.scrollTop;
+    const delta = (rect.top - top - Math.max(0, (height - rect.height) / 2)) / scale;
+    const end = Math.max(0, Math.min(p.scrollHeight - p.clientHeight, start + delta));
+    if (Math.abs(start - end) < 1) continue;
+    position();
+    let elapsed = 0;
+    while (!reduced.matches && elapsed < 280) {
+      elapsed += await frame();
+      const t = Math.min(1, elapsed / 280);
+      p.scrollTop = start + (end - start) * (1 - (1 - t) ** 3);
+      position();
+    }
+    p.scrollTop = end;
+    position();
+  }
+}
+
+export function placeBubble(el: HTMLElement, rects: DOMRect[], sidebar?: DOMRect) {
   const w = el.offsetWidth,
     h = el.offsetHeight;
   const candidates = rects.flatMap((r) => [
@@ -91,10 +134,14 @@ export function placeBubble(el: HTMLElement, rects: DOMRect[]) {
     [r.left, r.bottom + 12],
     [r.left, r.top - h - 12],
   ]);
+  if (sidebar) candidates.unshift([sidebar.left - w - 14, rects[0].top]);
+  // A corner can be clear even when all four positions beside a target overlap.
+  for (const x of [8, innerWidth - w - 8]) for (const y of [8, innerHeight - h - 8]) candidates.push([x, y]);
   let best = Infinity;
   for (const [x, y] of candidates) {
     const left = Math.max(8, Math.min(innerWidth - w - 8, x)),
       top = Math.max(8, Math.min(innerHeight - h - 8, y));
+    if (sidebar && left + w > sidebar.left && sidebar.left > w + 22) continue;
     const area = rects.reduce(
       (sum, r) =>
         sum +

@@ -109,6 +109,26 @@ export async function watchTransitions(page) {
       );
       if (delta > 2 || !b.width || !b.height) stats.errors.push(label + " alignment " + delta);
       const mask = getComputedStyle(document.querySelector(".tour-shade"));
+      const bubble = document.querySelector(".tour-bubble");
+      const modal = target.closest("dialog[open]");
+      if (modal) {
+        const backdrop = frame.contentWindow.getComputedStyle(modal, "::backdrop");
+        if (+mask.opacity !== 0 || backdrop.backgroundColor !== "rgba(0, 0, 0, 0)")
+          stats.errors.push("dimmed dialog " + label);
+      } else if (+mask.opacity !== 1) stats.errors.push("missing dim " + label);
+      if (["collect", "reward", "choice", "random", "rarity", "icon", "visibility"].includes(bubble.dataset.step)) {
+        const panel = bubble.getBoundingClientRect();
+        if (panel.left < b.right && panel.right > b.left && panel.top < b.bottom && panel.bottom > b.top)
+          stats.errors.push("bubble overlaps " + label);
+        if (!label.startsWith("result ") && (Math.abs(b.height - r.height) > 2 || Math.abs(b.width - r.width) > 2))
+          stats.errors.push("clipped " + label);
+        const scroll = target.parentElement?.closest(".prop,.modal-body,.resource-options");
+        if (scroll && scroll.clientHeight >= r.height + 96) {
+          const sr = scroll.getBoundingClientRect();
+          const gap = Math.min(r.top - sr.top, sr.bottom - r.bottom);
+          if (gap < 47) stats.errors.push("margin " + label + " " + gap);
+        }
+      }
       const i = box.matches(".tour-hole") ? 1 : 2;
       const pair = (s) => s.split(",")[i]?.trim().split(" ").map(parseFloat) ?? [];
       const [mx, my] = pair(mask.maskPosition),
@@ -122,6 +142,11 @@ export async function watchTransitions(page) {
       )
         stats.errors.push("dimmed " + label);
     }
+    window.checkPractice = (id, value) => {
+      const frame = document.querySelector(".tour-dialog iframe");
+      const target = frame.contentWindow.tourWorkshop.resolve({ target: id, value });
+      compare(target, document.querySelector(".tour-hole"), frame, "practice " + id);
+    };
     let last, previous;
     function sample() {
       const dialog = document.querySelector(".tour-dialog[data-running=true]");
