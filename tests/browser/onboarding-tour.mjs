@@ -3,6 +3,57 @@ import { stat } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 
+// Start before React handles navigation. Measure the actual aperture on every
+// animation frame, including frames where the target is absent or remounted.
+async function watchTransitions(page) {
+  await page.evaluate(() => {
+    const stats = window.tourFrames = { errors: [], moves: 0, frames: 0, waiting: 0 };
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".tour-controls button")) return;
+      const dialog = document.querySelector(".tour-dialog");
+      const hole = dialog?.querySelector(".tour-hole");
+      if (!hole || hole.hidden) return;
+      const rect = () => {
+        const { x, y, width, height } = hole.getBoundingClientRect();
+        return [x, y, width, height].join();
+      };
+      const start = rect();
+      function sample() {
+        if (!dialog.isConnected) return;
+        stats.frames++;
+        const style = getComputedStyle(hole);
+        const { width, height } = hole.getBoundingClientRect();
+        if (!hole.isConnected || hole.hidden || !width || !height || style.visibility !== "visible" ||
+            +style.opacity === 0 || style.boxShadow === "none" || dialog.querySelector(".tour-loading"))
+          stats.errors.push("missing or covered aperture");
+        if (hole.getAnimations().length) stats.moves++;
+        if (dialog.querySelector("[data-step]")) return;
+        if (hole.dataset.moving !== "true") {
+          stats.waiting++;
+          if (rect() !== start) stats.errors.push("aperture changed while waiting");
+        }
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    }, true);
+  });
+}
+async function verifyFrames(page, reduced) {
+  const stats = await page.evaluate(() => window.tourFrames);
+  console.log("Tour frames", stats);
+  assert.deepEqual(stats.errors, []);
+  assert.ok(stats.frames > 0 && stats.waiting > 0);
+  assert.equal(stats.moves > 0, !reduced);
+}
+
+async function checkLanguage(page, locale) {
+  const demo = page.frameLocator(".tour-dialog iframe");
+  const lang = locale.replace("_", "-");
+  assert.equal(await demo.locator('[data-tour="site-language"] [aria-pressed=true]').getAttribute("lang"), lang);
+  assert.equal(await demo.locator('[data-tour="preview-language"]').inputValue(), locale);
+  assert.equal(await page.locator(".tour-bubble").getAttribute("lang"), lang);
+}
+
 assert.ok((await stat("public/tour/demo-project.json")).size <= 2_000_000);
 const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
@@ -30,6 +81,7 @@ try {
     };
   });
   await page.goto(url);
+  await watchTransitions(page);
   const dialog = page.locator(".tour-dialog");
   const click = name => dialog.getByRole("button", { name, exact: true }).click();
   const replay = async () => {
@@ -61,6 +113,7 @@ try {
     await dialog.locator(`[data-step="${id}"]`).getByText(`${i+1}/13`, { exact: true }).waitFor();
     const target = demo.locator(`[data-tour="${id}"]`);
     await target.waitFor();
+    await checkLanguage(page, "zh_CN");
     if (id === "site-language") {
       assert.equal(await target.evaluate(el => el.matches("details.language-menu")), true);
       await target.locator("summary.site-language").waitFor();
@@ -97,7 +150,9 @@ try {
   assert.deepEqual(await snapshot(), before);
   assert.deepEqual(downloads, []);
   assert.deepEqual(writes, []);
+  await verifyFrames(page, false);
   await page.reload();
+  await watchTransitions(page);
   await page.locator(".locale-picker").waitFor();
   assert.equal(await dialog.count(), 0);
   for (const esc of [false, true]) {
@@ -126,7 +181,8 @@ try {
   assert.deepEqual(downloads, []);
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
-  const english = await browser.newPage({ locale: "en-GB", viewport: { width: 1366, height: 768 } });
+  await verifyFrames(page, false);
+  const english = await browser.newPage({ locale: "en-GB", reducedMotion: "reduce", viewport: { width: 1366, height: 768 } });
   await english.addInitScript(() => {
     for (const key of ["getItem", "setItem"]) {
       const original = Storage.prototype[key];
@@ -137,9 +193,16 @@ try {
     }
   });
   await english.goto(url);
+  await watchTransitions(english);
   await english.getByText("Take a quick tour?").waitFor();
   await english.getByRole("button", { name: "Start", exact: true }).click();
   await english.getByText(/Create a project, import a backup/).waitFor();
+  for (const id of ids) {
+    if (id !== "file") await english.locator(".tour-controls .primary").click();
+    await english.locator(`.tour-bubble[data-step="${id}"]`).waitFor();
+    await checkLanguage(english, "en_US");
+  }
+  await verifyFrames(english, true);
   await english.keyboard.press("Escape");
   await english.locator(".tour-dialog").waitFor({ state: "detached" });
   await english.setViewportSize({ width: 900, height: 768 });
@@ -148,6 +211,21 @@ try {
   await english.getByRole("button", { name: "Take a tour" }).waitFor();
   assert.equal(await english.locator(".tour-dialog").count(), 0);
   await english.close();
+
+  // The user's preview can differ from a manual site override.
+  const manual = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
+  await manual.addInitScript(() => {
+    if (window === window.top) localStorage.setItem("tzgq.siteLocale", "en_US");
+  });
+  await manual.goto(url);
+  await manual.getByRole("button", { name: "Start", exact: true }).click();
+  await manual.locator('.tour-bubble[data-step="file"]').waitFor();
+  await checkLanguage(manual, "en_US");
+  await manual.keyboard.press("Escape");
+  await manual.locator(".tour-dialog").waitFor({ state: "detached" });
+  assert.equal(await manual.locator(".locale-picker").inputValue(), "zh_CN");
+  assert.equal(await manual.evaluate(() => localStorage.getItem("tzgq.siteLocale")), "en_US");
+  await manual.close();
   const narrow = await browser.newPage({ viewport: { width: 900, height: 900 } });
   await narrow.goto(url);
   await narrow.locator(".locale-picker").waitFor();

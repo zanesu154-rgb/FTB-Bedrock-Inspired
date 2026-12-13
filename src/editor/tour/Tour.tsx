@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
 import { demoFrame, stepEvent } from "./demo";
@@ -43,6 +44,7 @@ function Guide() {
   const bubble = useRef<HTMLDivElement>(null);
   const hole = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState("");
+  const siteLocale = useEditor(state => state.siteLocale);
   const step = steps[index];
   const running = phase === "running";
   const start = () => {
@@ -61,7 +63,6 @@ function Guide() {
   function move(delta: number) {
     direction.current = delta;
     if (!steps[index + delta]) return close();
-    setVisible("");
     setIndex(index + delta);
   }
 
@@ -94,6 +95,9 @@ function Guide() {
     let mounted = false;
     let previous = "";
     let observing = false;
+    let settled = false;
+    // Keep the last aperture intact until the new target is stable.
+    const first = outline.hidden;
     const resize = new ResizeObserver(schedule);
     const child = iframe.contentWindow!;
     function schedule() {
@@ -144,27 +148,38 @@ function Guide() {
           const right = Math.min(innerWidth, box.right), bottom = Math.min(innerHeight, box.bottom);
           const key = [left, top, right, bottom, innerWidth, innerHeight, panel.offsetHeight].join();
           if (right > left && bottom > top) {
-            deadline = performance.now() + 3000;
-            if (key !== previous) {
-              previous = key;
+            const stable = previous === key;
+            previous = key;
+            if (settled && stable) return;
+            // During the handoff both the aperture and the dimming shadow
+            // follow one CSS box. Live resize/scroll corrections are immediate.
+            if (settled || (stable && (first || !panel.getAnimations().length))) {
+              outline.dataset.moving = String(!settled && !first);
               Object.assign(outline.style, { left: left + "px", top: top + "px",
                 width: right - left + "px", height: bottom - top + "px" });
+              outline.hidden = false;
+              if (outline.getAnimations().length) {
+                schedule();
+                return;
+              }
+              outline.dataset.moving = "false";
               const w = panel.offsetWidth, h = panel.offsetHeight;
               const x = right + w + 24 < innerWidth ? right + 12 : left > w + 24 ? left - w - 12 : (innerWidth - w) / 2;
               const y = bottom + h + 24 < innerHeight ? bottom + 12 : top > h + 24 ? top - h - 12 : top;
               panel.style.left = x + "px";
               panel.style.top = Math.max(12, Math.min(innerHeight - h - 12, y)) + "px";
-            } else if (outline.hidden) {
-              outline.hidden = false;
-              setVisible(step.id);
-            } else return;
+              // Commit the new bubble and aperture in one frame, even without motion.
+              if (!settled) flushSync(() => setVisible(step.id));
+              settled = true;
+              return;
+            }
           }
         }
       }
-      if (performance.now() > deadline) { move(direction.current); return; }
+      if (!settled && performance.now() > deadline) { move(direction.current); return; }
       schedule();
     }
-    outline.hidden = true;
+
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     schedule();
@@ -183,25 +198,26 @@ function Guide() {
 
   if (!open) return null;
   const loading = running && visible !== step.id;
+  const displayed = loading && visible ? steps.findIndex(item => item.id === visible) : index;
   return <dialog ref={dialog} className="tour-dialog" data-running={running} aria-label={uiText("新手引导")}
     onCancel={event => { event.preventDefault(); close(); }}
     onKeyDown={event => event.stopPropagation()}>
     {running && <>
       <iframe ref={frame} name="btb-tour-demo" src={location.pathname} inert tabIndex={-1} title={uiText("新手引导")} />
-      {loading && <div className="tour-loading" />}
+      {!visible && <div className="tour-loading" />}
       <div ref={hole} className="tour-hole" hidden />
     </>}
-    <div className="tour-bubble" ref={bubble} data-step={loading ? undefined : visible || undefined}>
+    <div className="tour-bubble" lang={siteLocale.replace("_", "-")} data-waiting={loading && !!visible} ref={bubble} data-step={loading ? undefined : visible || undefined}>
       <div aria-live="polite">
         {phase === "prompt" ? <><strong>{uiText("要不要看引导？")}</strong><p>{uiText("我们会用示例项目演示，你的项目会保持原样。")}</p></>
           : phase === "error" ? uiText("示例加载失败，请稍后重试。")
-          : loading ? uiText("正在载入示例…") : <><strong>{index + 1}/{steps.length}</strong><p>{uiText(step.text)}</p></>}
+          : !visible ? uiText("正在载入示例…") : <><strong>{displayed + 1}/{steps.length}</strong><p>{uiText(steps[displayed].text)}</p></>}
       </div>
       <div className="tour-controls">
         <button onClick={close}>{uiText("跳过")}</button>
         {running && <button disabled={!index || loading} onClick={() => move(-1)}>{uiText("上一步")}</button>}
         <button className="primary" disabled={loading} onClick={() => running ? move(1) : start()}>
-          {uiText(!running ? "开始" : index + 1 === steps.length ? "完成" : "下一步")}
+          {uiText(!running ? "开始" : displayed + 1 === steps.length ? "完成" : "下一步")}
         </button>
       </div>
     </div>
