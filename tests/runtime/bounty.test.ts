@@ -73,6 +73,7 @@ function game(definition: BountyBoard = board) {
   const world = { ...properties(), getAbsoluteTime: () => tick,
     scoreboard: { getObjective: () => score, addObjective: () => score } };
   const config = loadRuntime<Record<string, unknown>>("config/index.js", ["campaigns", "indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+  const indexEvents = vi.fn(config.indexCampaignEvents as (...args: unknown[]) => unknown);
   const progress = loadRuntime<Record<string, unknown>>("progress/store.js", [
     "createProgressSnapshot", "scopeFor", "transact", "recordFor", "conditionState", "markCondition", "rollRepeatable", "unlocked",
   ], { world });
@@ -90,8 +91,8 @@ function game(definition: BountyBoard = board) {
     bountyTimerSettings: (player: unknown, key?: string, minutes?: number) => { refresh: number; failed: number; abandon: number } | undefined;
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
   }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
-    { ...pure, world, bountyDefinition: definition, ...config, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
-  return { runtime, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
+    { ...pure, world, bountyDefinition: definition, ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
+  return { runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
 
 it("keeps the editor board mirror identical to the packaged rules after erasing types", () => {
@@ -395,4 +396,90 @@ it("opens and closes a read-only lottery before accepting a bounty", () => {
   handleBountyDetail(view, { kind: "lottery_back" }, slot);
   expect(detail.lottery).toBeUndefined();
   expect(activeBountyCampaign).not.toHaveBeenCalled();
+});
+
+it("shares one property read per tick and one event index over 20 open detail ticks", () => {
+  const collect = { id: "wood", type: "collect" as const, itemId: "minecraft:oak_log", count: 5 };
+  const entry = { ...first, quest: { ...first.quest, conditions: [collect] }, conditions: [collect] };
+  const definition = { ...board, slots: 1, pools: [{ ...board.pools[0], bounties: [entry] }] };
+  const { runtime, player, time, indexEvents } = game(definition);
+  const { instance } = runtime.readBountyBoard(player).state.slots[0];
+  expect(runtime.acceptBounty(player, 0, instance)).toBe(true);
+  const read = vi.spyOn(player, "getDynamicProperty");
+  let wood = 1;
+  const countInventory = vi.fn(() => new Map([[collect.itemId, wood]]));
+  const detailSlots = vi.fn(() => []);
+  const chest = loadRuntime<{
+    views: Map<string, object>; pollBounty(view: object): void; markBountyInventory(player: object): void;
+  }>("ui/chest.js", ["views", "pollBounty", "markBountyInventory"], {
+    ...runtime, ItemStack, key: () => "", bountyDefinition: definition, bountyOffer: () => entry, countInventory, detailSlots,
+  });
+  const view = { player, container: mockContainer(100), bounty: { detail: { index: 0, instance, slots: [], start: 32 } } };
+  chest.views.set(player.id, view);
+  for (let tick = 0; tick < 20; tick++) {
+    time(tick);
+    chest.pollBounty(view);
+    const event = runtime.activeBountyCampaign(player);
+    expect(event).toBeDefined();
+    expect(runtime.activeBountyCampaign(player, true)).toBe(event);
+  }
+  expect(read.mock.calls.length).toBeLessThanOrEqual(20);
+  expect(indexEvents).toHaveBeenCalledTimes(1);
+  expect(countInventory).toHaveBeenCalledTimes(1);
+  expect(detailSlots).toHaveBeenCalledTimes(1);
+  time(20);
+  chest.pollBounty(view);
+  expect(detailSlots).toHaveBeenCalledTimes(2);
+  chest.markBountyInventory(player);
+  chest.pollBounty(view);
+  expect(detailSlots).toHaveBeenCalledTimes(2);
+  wood++;
+  chest.markBountyInventory(player);
+  chest.pollBounty(view);
+  expect(countInventory).toHaveBeenCalledTimes(3);
+  expect(detailSlots).toHaveBeenCalledTimes(3);
+  const saved = JSON.parse(player.getDynamicProperty("tzgq:bounty")!);
+  saved.slots[0].record.revision++;
+  player.setDynamicProperty("tzgq:bounty", JSON.stringify(saved));
+  time(21);
+  chest.pollBounty(view);
+  expect(detailSlots).toHaveBeenCalledTimes(4);
+  expect(indexEvents).toHaveBeenCalledTimes(2);
+  expect(runtime.abandonBounty(player, 0, instance)).toBe(true);
+  expect(runtime.activeBountyCampaign(player)).toBeUndefined();
+});
+
+it.each(["item", "points", "levels", "scoreboard"] as const)("refunds %s when reroll persistence throws", unit => {
+  const cost = unit === "item" ? board.reroll.cost : unit === "scoreboard"
+    ? { type: unit, objective: "coins", amount: 3 } : { type: "xp" as const, unit, amount: 3 };
+  const { runtime, player, score, bag } = game({ ...board, reroll: { cost } });
+  const before = JSON.stringify(runtime.readBountyBoard(player).state);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 2));
+  bag.setItem(1, new ItemStack("minecraft:emerald", 4));
+  score.setScore(player, 6);
+  let points = 6;
+  Object.assign(player, { level: 6, getTotalXp: () => points,
+    addExperience: (delta: number) => { points += delta; }, addLevels: (delta: number) => { points += delta; } });
+  const write = vi.spyOn(player, "setDynamicProperty").mockImplementation(() => { throw Error("storage full"); });
+  expect(runtime.rerollBounties(player)).toBe(false);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(player.getDynamicProperty("tzgq:bounty")).toBe(before);
+  expect(JSON.stringify(runtime.readBountyBoard(player).state)).toBe(before);
+  expect(points).toBe(6);
+  expect(score.getScore(player)).toBe(6);
+  expect([bag.getItem(0)?.amount, bag.getItem(1)?.amount]).toEqual([2, 4]);
+});
+
+it("does not save a reroll if the second inventory deduction fails", () => {
+  const { runtime, player, bag } = game();
+  const before = JSON.stringify(runtime.readBountyBoard(player).state);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 2));
+  bag.setItem(1, new ItemStack("minecraft:emerald", 4));
+  const set = bag.setItem;
+  vi.spyOn(bag, "setItem").mockImplementationOnce(set).mockImplementationOnce(() => { throw Error("slot unavailable"); });
+  const write = vi.spyOn(player, "setDynamicProperty");
+  expect(runtime.rerollBounties(player)).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+  expect(JSON.stringify(runtime.readBountyBoard(player).state)).toBe(before);
+  expect([bag.getItem(0)?.amount, bag.getItem(1)?.amount]).toEqual([2, 4]);
 });

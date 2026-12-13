@@ -60,9 +60,32 @@ function validSlot(slot) {
     record.conditions && typeof record.conditions === "object" && record.rewards && typeof record.rewards === "object";
 }
 
-function load(player, tick) {
+// The serialized property is the version token. Only the tick-local board
+// expires with time. Campaign scopes stay attached to the same parsed slots.
+const snapshots = new WeakMap();
+
+function snapshot(player, tick) {
+  const last = snapshots.get(player);
+  if (last?.tick === tick) return last;
+  let raw;
+  try { raw = player.getDynamicProperty(BOUNTY_PROPERTY); }
+  catch (error) {
+    snapshots.delete(player);
+    throw error; // Never overwrite a board we could not read.
+  }
+  if (last && last.raw === raw) {
+    last.tick = tick;
+    last.board = undefined;
+    return last;
+  }
+  const current = { tick, raw, state: load(raw, tick), contexts: new Map() };
+  snapshots.set(player, current);
+  return current;
+}
+
+function load(raw, tick) {
   try {
-    const saved = JSON.parse(player.getDynamicProperty(BOUNTY_PROPERTY) ?? "null");
+    const saved = JSON.parse(raw ?? "null");
     if (saved?.v === 1 && Array.isArray(saved.slots) && saved.slots.length <= 8 && Number.isSafeInteger(saved.serial)
         && Number.isFinite(saved.nextRefresh) && saved.slots.every(validSlot)) {
       if (saved.timings !== undefined) {
@@ -76,7 +99,13 @@ function load(player, tick) {
   return newBoard(tick);
 }
 
-const save = (player, state) => player.setDynamicProperty(BOUNTY_PROPERTY, JSON.stringify(state));
+function save(player, state, raw = JSON.stringify(state)) {
+  // Never retain a mutated snapshot after a failed write.
+  const next = { tick: now(), raw, state: JSON.parse(raw), contexts: new Map() };
+  snapshots.delete(player);
+  player.setDynamicProperty(BOUNTY_PROPERTY, raw);
+  snapshots.set(player, next);
+}
 
 export function validBountyMinutes(key, minutes) {
   return (key === "refresh" || key === "failed" || key === "abandon") &&
@@ -115,10 +144,13 @@ function notifyBounty(player, bounty, heading, toastId) {
   }
 }
 
-export function readBountyBoard(player, tick = now(), state = load(player, tick)) {
+export function readBountyBoard(player, tick = now()) {
   if (!bountyEnabled) return undefined;
-  const reputation = getScore(player, objective());
-  const benefits = boardBenefits(definition, reputation);
+  const current = snapshot(player, tick);
+  if (current.board) return current.board;
+  const { state } = current;
+  let reputation = getScore(player, objective());
+  let benefits = boardBenefits(definition, reputation);
   const eligible = new Map();
   const qualifies = pool => {
     const requirement = pool.requires;
@@ -128,20 +160,38 @@ export function readBountyBoard(player, tick = now(), state = load(player, tick)
     if (!eligible.has(requirement.questId)) eligible.set(requirement.questId, completed(player, requirement));
     return eligible.get(requirement.questId);
   };
-  const before = JSON.stringify(state);
+
   const failed = [];
   refreshBoard(state, definition, tick, benefits, offers, qualifies, bounty => failed.push(bounty));
-  if (before !== JSON.stringify(state)) save(player, state);
+  const raw = JSON.stringify(state);
+  if (current.raw !== raw) save(player, state, raw);
   for (const bounty of failed) noticeFailure(player, bounty);
-  if (failed.length) return readBountyBoard(player, tick, state);
-  return { state, tick, reputation, benefits, qualifies };
+  if (failed.length) {
+    const saved = snapshots.get(player).state;
+    reputation = getScore(player, objective());
+    benefits = boardBenefits(definition, reputation);
+    // Penalties can lock offered slots. Do not draw a second set of offers.
+    let changed = false;
+    for (let index = benefits.slots; index < saved.slots.length; index++) {
+      if (saved.slots[index].state !== "offered") continue;
+      cooldown(saved, index, tick, 0);
+      changed = true;
+    }
+    if (changed) save(player, saved);
+  }
+  const latest = snapshots.get(player);
+  latest.board = { state: latest.state, tick, reputation, benefits, qualifies };
+  return latest.board;
 }
 
 export function activeBountyCampaign(player, includeReady = false) {
   if (!bountyEnabled) return undefined;
-  const tick = now(), saved = load(player, tick);
+  const tick = now(), saved = snapshot(player, tick).state;
   if (!saved.slots.some(slot => slot.state === "active" || includeReady && slot.state === "ready")) return undefined;
-  const board = readBountyBoard(player, tick, saved);
+  const board = readBountyBoard(player, tick);
+  const contexts = snapshots.get(player).contexts;
+  const ready = includeReady && board.state.slots.some(slot => slot.state === "ready");
+  if (contexts.has(ready)) return contexts.get(ready);
   const quests = board.state.slots.flatMap(slot => {
     if (slot.state !== "active" && !(includeReady && slot.state === "ready")) return [];
     const entry = offers.get(slot.bountyId);
@@ -178,12 +228,14 @@ export function activeBountyCampaign(player, includeReady = false) {
       }
     },
   };
-  return { campaign, scope };
+  const context = { campaign, scope };
+  contexts.set(ready, context);
+  return context;
 }
 
 export function bountyDeath(player) {
   if (!bountyEnabled || player?.typeId !== "minecraft:player") return;
-  const tick = now(), state = load(player, tick);
+  const { state } = snapshot(player, now());
   const failed = [];
   for (const slot of state.slots) {
     const bounty = offers.get(slot.bountyId);
@@ -197,14 +249,15 @@ export function bountyDeath(player) {
   for (const bounty of failed) noticeFailure(player, bounty);
 }
 
-function pay(player, cost, amount, deduct) {
+function pay(player, cost, amount, undo) {
   if (!amount) return true;
   if (cost.type === "scoreboard") {
     const score = getScore(player, cost.objective);
     if (score < amount) return false;
-    if (deduct) {
+    if (undo) {
       const entry = world.scoreboard.getObjective(cost.objective);
       if (!entry) return false;
+      undo.push(() => entry.setScore(player, score));
       entry.setScore(player, score - amount);
     }
     return true;
@@ -212,7 +265,12 @@ function pay(player, cost, amount, deduct) {
   if (cost.type === "xp") {
     const current = cost.unit === "levels" ? player.level : player.getTotalXp?.();
     if (!Number.isFinite(current) || current < amount) return false;
-    if (deduct) {
+    if (undo) {
+      const total = player.getTotalXp?.();
+      undo.push(() => {
+        if (Number.isFinite(total) && player.addExperience) player.addExperience(total - player.getTotalXp());
+        else player.addLevels(current - player.level);
+      });
       if (cost.unit === "levels") player.addLevels(-amount);
       else player.addExperience(-amount);
     }
@@ -226,12 +284,14 @@ function pay(player, cost, amount, deduct) {
     const stack = bag.getItem(i);
     if (stack?.typeId !== cost.itemId) continue;
     available += stack.amount;
-    if (deduct) matches.push([i, stack]);
+    if (undo) matches.push([i, stack]);
   }
   if (available < amount) return false;
-  if (!deduct) return true;
+  if (!undo) return true;
   for (const [index, stack] of matches) {
-    const take = Math.min(amount, stack.amount);
+    const original = stack.amount;
+    undo.push(() => { stack.amount = original; bag.setItem(index, stack); });
+    const take = Math.min(amount, original);
     if (take === stack.amount) bag.setItem(index);
     else { stack.amount -= take; bag.setItem(index, stack); }
     amount -= take;
@@ -253,10 +313,25 @@ export function rerollBounties(player) {
   const { state, benefits, qualifies } = readBountyBoard(player);
   const slots = state.slots.flatMap((slot, index) => slot.state === "offered" && index < benefits.slots ? [index] : []);
   const { cost } = definition.reroll;
-  if (!slots.length || !pay(player, cost, discountedCost(cost, benefits.discount), true)) return false;
-  fillOffers(state, definition, slots, qualifies);
-  save(player, state);
-  return true;
+  if (!slots.length) return false;
+  const next = { ...state, slots: state.slots.slice() };
+  fillOffers(next, definition, slots, qualifies);
+  const raw = JSON.stringify(next);
+  // Bedrock string dynamic properties are limited to 32767 UTF-8 bytes.
+  if (encodeURIComponent(raw).replace(/%[0-9A-F]{2}/g, "_").length > 32767) return false;
+  const undo = [];
+  try {
+    if (!pay(player, cost, discountedCost(cost, benefits.discount), undo)) return false;
+    save(player, next, raw);
+    return true;
+  } catch (error) {
+    for (const restore of undo.reverse()) {
+      try { restore(); }
+      catch (failure) { console.warn(`[TZGQ] Bounty refund failed: ${failure}`); }
+    }
+    console.warn(`[TZGQ] Bounty reroll failed: ${error}`);
+    return false;
+  }
 }
 
 export function bountyOffer(slot) {
