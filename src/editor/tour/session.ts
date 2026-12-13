@@ -179,6 +179,44 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
   if (id === "rarity" && !quest.rewards.some((r) => r.type === "item"))
     await store().updateQuest(quest.id, { rewards: [...quest.rewards, diamond] });
   signal.throwIfAborted();
+  if (id.startsWith("d-") && !saved) {
+    // A skipped exercise leaves the step's original snapshot. Supply only
+    // missing prerequisites, preserving the IDs created by real practice.
+    const index = ["d-open", "d-stone", "d-diamond", "d-count", "d-choice", "d-icon", "d-player"].indexOf(id);
+    const rewards = index === 0 ? [] : [...quest.rewards];
+    if (index >= 3 && !rewards.length) rewards.push(diamond);
+    if (index >= 4 && rewards[0]?.type === "item" && rewards[0].count !== 4)
+      rewards[0] = { ...rewards[0], count: 4 };
+    if (index >= 5 && rewards.length === 1)
+      rewards.push({
+        id: "tour_choice",
+        type: "choice",
+        options: [
+          { type: "item", itemId: "minecraft:diamond", count: 1 },
+          { type: "item", itemId: "minecraft:emerald", count: 2 },
+        ],
+      });
+    const icon = index === 6 ? "minecraft:diamond" : "minecraft:book";
+    if (
+      !index ||
+      quest.icon !== icon ||
+      (index >= 2 && !quest.conditions.length) ||
+      rewards.length !== quest.rewards.length ||
+      rewards[0] !== quest.rewards[0]
+    )
+      await store().updateQuest(quest.id, {
+        icon,
+        iconIds: undefined,
+        rewards,
+        conditions:
+          index === 0
+            ? []
+            : index >= 2 && !quest.conditions.length
+              ? [{ id: "tour_stone", type: "collect", itemId: "minecraft:stone", count: 1 }]
+              : quest.conditions,
+      });
+    signal.throwIfAborted();
+  }
   base = store();
   history.set(id, base);
   // Never use a visitor's files as demonstration material. Practice will

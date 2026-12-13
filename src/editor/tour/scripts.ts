@@ -13,6 +13,7 @@ const state = useEditor.getState;
 const quests = () => state().config.campaigns[0].quests;
 const original = () => baseline().config.campaigns[0].quests;
 const input = (target: string) => find(target) as HTMLInputElement | null;
+const expanded = (id: string) => find(id)?.getAttribute("aria-expanded") === "true";
 const pressed = (target: string) => find(target)?.getAttribute("aria-pressed") === "true";
 const ready = (target: string) => !!find(target)?.getClientRects().length;
 const board = () => state().config.bounty!;
@@ -32,6 +33,54 @@ function script(id: string): Action[] {
   const select = (target: string, value: string): Action => ({ target, kind: "select", value });
   const other = state().siteLocale === "zh_CN" ? "en_US" : "zh_CN";
   switch (id) {
+    case "d-open":
+      return [{ target: "link-source", kind: "double" }];
+    case "d-stone":
+    case "d-diamond": {
+      const stone = id === "d-stone";
+      const item = stone ? "minecraft:stone" : "minecraft:diamond";
+      const kind = stone ? "detail-collect" : "detail-item";
+      const row = stone ? "detail-stone" : "detail-diamond";
+      return [
+        click(stone ? "detail-add-condition" : "detail-add-reward", () => ready(kind)),
+        click(kind, () => ready("resource-search")),
+        type("resource-search", item, () => input("resource-search")?.value === item && ready("pick-" + item)),
+        click("pick-" + item, () => pressed("pick-" + item)),
+        click("resource-confirm", () => expanded(row)),
+        click(row),
+      ];
+    }
+    case "d-count":
+      return [
+        { target: "detail-diamond", kind: "context", until: () => ready("detail-quantity") },
+        click("detail-quantity", () => ready("detail-count")),
+        type("detail-count", "4", () => input("detail-count")?.value === "4"),
+        click("detail-count-confirm"),
+      ];
+    case "d-choice":
+      return [
+        click("detail-add-reward", () => ready("detail-choice")),
+        click("detail-choice", () => expanded("detail-options")),
+        click("detail-options"),
+      ];
+    case "d-icon":
+      return [
+        click("detail-edit", () => ready("detail-icon")),
+        click("detail-icon", () => ready("icon-search")),
+        type(
+          "icon-search",
+          "minecraft:diamond",
+          () => input("icon-search")?.value === "minecraft:diamond" && !!icon("minecraft:diamond"),
+        ),
+        { target: "icon-result", value: "minecraft:diamond", until: () => !ready("icon-search") },
+        click("detail-edit"),
+      ];
+    case "d-player":
+      return [
+        click("detail-close", () => !ready("detail-editor")),
+        click("player-toggle", () => ready("player") && ready("preview-node")),
+        click("preview-node"),
+      ];
     case "page":
       return [click("other-page")];
     case "select":
@@ -163,6 +212,8 @@ function icon(id: string) {
   return [...document.querySelectorAll<HTMLElement>('[data-tour="icon-result"]')].find((el) => el.title === id);
 }
 function resolve(action: Action) {
+  if (action.target === "preview-node" && document.querySelector('[data-demo-step="d-player"]'))
+    return document.querySelector<HTMLElement>(`[data-preview-quest="${CSS.escape(quests()[0].id)}"]`);
   if (action.target === "icon-result") return icon(action.value!);
   if (action.target === "rarity")
     return document.querySelector<HTMLElement>('[data-entry-key^="rewards/"] > .field > [data-tour="rarity"]');
@@ -180,6 +231,8 @@ function completed(id: string) {
     old = baseline(),
     q = quests()[0],
     before = original()[0];
+  const detailReady = () =>
+    document.querySelector('[data-tour-fresh="true"][data-tour-detail]')?.getAttribute("data-tour-detail") === q.id;
   const reward = q?.rewards.at(-1),
     condition = q?.conditions.at(-1);
   switch (id) {
@@ -271,6 +324,70 @@ function completed(id: string) {
       );
     case "bounty":
       return find("bounty")?.getAttribute("aria-current") === "true" && ready("bounty-pool");
+    case "d-open":
+      return find("detail-editor")?.dataset.detailEditor === q.id && ready("detail-editor");
+    case "d-stone":
+      return (
+        detailReady() &&
+        condition?.type === "collect" &&
+        condition.itemId === "minecraft:stone" &&
+        condition.count === 1 &&
+        q.conditions.length === before.conditions.length + 1 &&
+        ready("detail-stone") &&
+        !expanded("detail-stone")
+      );
+    case "d-diamond":
+      return (
+        detailReady() &&
+        reward?.type === "item" &&
+        reward.itemId === "minecraft:diamond" &&
+        reward.count === 1 &&
+        q.rewards.length === before.rewards.length + 1 &&
+        ready("detail-diamond") &&
+        !expanded("detail-diamond")
+      );
+    case "d-count":
+      return (
+        detailReady() &&
+        reward?.type === "item" &&
+        reward.id === before.rewards[0].id &&
+        reward.count === 4 &&
+        reward.itemId === "minecraft:diamond" &&
+        q.rewards.length === before.rewards.length &&
+        !ready("detail-count")
+      );
+    case "d-choice":
+      return (
+        detailReady() &&
+        reward?.type === "choice" &&
+        reward.options.length === 2 &&
+        q.rewards.length === before.rewards.length + 1 &&
+        JSON.stringify(q.rewards[0]) === JSON.stringify(before.rewards[0]) &&
+        ready("detail-options") &&
+        !expanded("detail-options")
+      );
+    case "d-icon":
+      return (
+        detailReady() &&
+        q.icon === "minecraft:diamond" &&
+        !ready("detail-icon") &&
+        JSON.stringify(q.rewards) === JSON.stringify(before.rewards)
+      );
+    case "d-player":
+      return (
+        s.display === "package" &&
+        detailReady() &&
+        q.icon === "minecraft:diamond" &&
+        condition?.type === "collect" &&
+        condition.itemId === "minecraft:stone" &&
+        condition.count === 1 &&
+        q.rewards[0]?.type === "item" &&
+        q.rewards[0].itemId === "minecraft:diamond" &&
+        q.rewards[0].count === 4 &&
+        reward?.type === "choice" &&
+        reward.options.length === 2 &&
+        !!find("player")?.querySelector('[data-ui-control="body"]')
+      );
     case "pool":
       return (board().pools[0].weight ?? 1) > (old.config.bounty!.pools[0].weight ?? 1);
     case "refresh":

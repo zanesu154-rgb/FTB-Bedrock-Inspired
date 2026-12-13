@@ -63,7 +63,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   lotteryArt: Record<string, string[]>;
   bountyIcons: Map<string, string>;
 };
-type Slot = { index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
+type Slot = { tour?: string; index: number; questId?: string; label: string; texture?: string; icon?: string; data?: string };
 let previewTemplate: ReturnType<typeof loadTemplate> | undefined;
 
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
@@ -157,7 +157,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds)]);
   if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
-    config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
+    tutorialPreview: demoFrame, config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: fetchAsset, confirmOverLimit: true,
     // The fixed tour book includes all pages, so validation jumps and page practice can reuse the artifact.
     backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: demoFrame ? undefined : { campaignId, chapterId, pageId },
@@ -303,11 +303,21 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
   }, [lotteryPreview]);
   useEffect(() => {
     if (!demoFrame) return;
-    const clear = () => { setDetail(null); setClosed(false); };
+    const clear = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      setDetail(id.startsWith("d-") && id !== "d-open" ? useEditor.getState().config.campaigns[0].quests[0].id : null);
+      setClosed(false);
+    };
     window.addEventListener("btb:tour-reset", clear);
     return () => window.removeEventListener("btb:tour-reset", clear);
   }, []);
-  useEffect(() => { setDetail(null); setBountyAbandon(false); setClosed(false); }, [editing, bountyOpen, state.projectId]);
+  useEffect(() => {
+    // Restoring the graph after the final demonstration also reopens the
+    // practice detail. Do not undo that reset when the display effect runs.
+    if (!demoFrame || !editing) setDetail(null);
+    setBountyAbandon(false);
+    setClosed(false);
+  }, [editing, bountyOpen, state.projectId]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
     if (!editing) return;
@@ -630,6 +640,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         const { prev, next } = detailNav(quest);
         const navTags = `${prev.length ? "|nav_prev|" : "|no_prev|"}${next.length ? "|nav_next|" : "|no_next|"}`;
         addData(d, "|enabled|", text("tzgq.ui.back"));
+        if (demoFrame) slots[d - 1].tour = "detail-close";
         if (bountyDetail) {
           const state = bountyRemaining > 0 ? "time" : bountyDetail.status;
           const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bountyDetail.status];
@@ -938,7 +949,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       </div>;
     }
   }
-  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined}>
+  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
     <details className="proof-tools" open={proofOpen} onToggle={event => {
       const open = event.currentTarget.open;
       setProofOpen(open);
@@ -1193,7 +1204,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
-      style={buttonStyle} data-tour={slot?.questId ? "preview-node" : undefined} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
+      style={buttonStyle} data-tour={slot?.tour ?? (slot?.questId ? "preview-node" : undefined)} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
       onContextMenu={slot?.questId && scene.contextQuest ? event => {
         event.preventDefault();
         scene.contextQuest?.(slot.questId!, event.clientX, event.clientY);

@@ -22,7 +22,7 @@
 
 ## 章节和导航
 
-开始和重看都先显示“选择章节 / Choose a chapter”。现有五章。待确认的“详情内编辑”加入后为六章。各章独立，任选一章从头播放，无前置进度。显示章名、章内进度条及序号（如“资源 2/6 / Resources 2/6”）。首步禁用“上一步 / Previous”，末步“完成 / Complete”清理示例后回到选章，可重看或退出。随时可“返回章节 / Chapters”丢弃本章更改。“跳过引导 / Skip tour”和 Esc 退出整个引导，优先于编辑器快捷键和弹窗默认行为。原生文件框由系统先处理 Esc。点击遮罩不关闭。
+开始和重看都先显示“选择章节 / Choose a chapter”。共六章。各章独立，任选一章从头播放，无前置进度。显示章名、章内进度条及序号（如“资源 2/6 / Resources 2/6”）。首步禁用“上一步 / Previous”，末步“完成 / Complete”清理示例后回到选章，可重看或退出。随时可“返回章节 / Chapters”丢弃本章更改。“跳过引导 / Skip tour”和 Esc 退出整个引导，优先于编辑器快捷键和弹窗默认行为。原生文件框由系统先处理 Esc。点击遮罩不关闭。
 
 实现放在 `src/editor/tour/`。每步保存独立的准备函数、目标序列、示范脚本、双语文案和完成谓词。前进、后退及单章重看均能独立准备所需项目和界面。沿用本章已完成的有效操作；缺少前置数据时从示例补齐（如跳过主包后追加附属）。记录每步开始时的项目、资源和界面快照，回退时丢弃后续步骤的改动。
 
@@ -80,21 +80,21 @@
 
 若自选包缺少所需种类，提示“切换到示例包 / Switch to sample packs”，由用户确认后在临时目录补齐该步前提，也可跳过。
 
-### 详情内编辑 / Editing in details（待作者确认，暂不实现）
+### 详情内编辑 / Editing in details
 
 选章页在“资源”之后、“做任务”之前插入本章，卡片标注“推荐先看 / Recommended first”。章内进度为 1/7 至 7/7。推荐不限制顺序。本章和“做任务”各自从独立样例开始，可单独重看。“做任务”的属性栏流程、十步内容和进度不变。
 
-在示例项目当前页准备一个图标为书、无条件和奖励的练习任务。始终按任务 ID 和条目 ID 追踪本次修改。示范、练习分别从步首快照开始，练习成功后沿用其结果。跳过时在示例中补齐下一步所需的基线。下表箭头依次列出真实控件的 `data-tour`。普通详情、加号菜单和右键菜单用 dim。进入原生对话框时切到 ring，整块面板明亮，操作权限只给当前控件。对话框关闭后回到 dim 并照亮结果。
+在示例项目当前页准备一个图标为书、无条件和奖励的练习任务。始终按任务 ID 和条目 ID 追踪本次修改。示范、练习分别从步首快照开始，练习成功后沿用其结果。跳过时在示例中补齐下一步所需的基线。仅引导预览允许练习任务暂时没有条件，正式导出仍拦截空条件。条目浮窗在右侧亮起，同时保留可操作的条目亮区，点同一条目图标收起。图标库单选时点击即确认。下表箭头依次列出真实控件的 `data-tour`。普通详情、加号菜单和右键菜单用 dim。进入原生对话框时切到 ring，整块面板明亮，操作权限只给当前控件。对话框关闭后回到 dim 并照亮结果。
 
 |步与目标|准备状态与模式|中文气泡|English|完成条件与结果亮区|
 |---|---|---|---|---|
-|1 打开 · `detail-node` → `detail-editor`|编辑视图，练习节点可见，详情关闭。dim|双击任务节点，就能在详情里直接编辑。|Double-click the quest node to edit it in the details view.|编辑器已就绪，打开的任务 ID 与练习任务一致。照亮详情。|
-|2 条件 · `detail-add-condition` → `detail-collect` → `resource-search` → `pick-minecraft:stone` → `resource-confirm` → `detail-condition-card`|详情条件区为空。dim → ring（资源选择器、条件浮窗）→ dim|点条件旁的加号，选“收集”，再选石头。检查浮窗，返回详情。|Click + next to Conditions, choose Collect, then select Stone. Check the pop-up and return to details.|条件净增一条，新增收集目标为 `minecraft:stone`、数量 1。照亮详情里的石头。|
-|3 物品奖励 · `detail-add-reward` → `detail-item` → `resource-search` → `pick-minecraft:diamond` → `resource-confirm` → `detail-reward-card`|详情奖励区为空。dim → ring（资源选择器、奖励浮窗）→ dim|点奖励旁的加号，选“物品”，添加一颗钻石，再回到详情。|Click + next to Rewards, choose Item and add one diamond. Return to details.|奖励净增一条，新增物品为 `minecraft:diamond`、数量 1。照亮钻石奖励。|
+|1 打开 · `link-source` → `detail-editor`|编辑视图，练习节点可见，详情关闭。dim|双击任务节点，就能在详情里直接编辑。|Double-click the quest node to edit it in the details view.|编辑器已就绪，打开的任务 ID 与练习任务一致。照亮详情。|
+|2 条件 · `detail-add-condition` → `detail-collect` → `resource-search` → `pick-minecraft:stone` → `resource-confirm` → `detail-stone`|详情条件区为空。dim → ring（资源选择器、条件浮窗）→ dim|点条件旁的加号，选“收集”，再选石头。查看浮窗，再点石头收起。|Click + next to Conditions, choose Collect, then select Stone. Review the pop-up, then click Stone again to close it.|条件净增一条，新增收集目标为 `minecraft:stone`、数量 1。照亮详情里的石头。|
+|3 物品奖励 · `detail-add-reward` → `detail-item` → `resource-search` → `pick-minecraft:diamond` → `resource-confirm` → `detail-diamond`|详情奖励区为空。dim → ring（资源选择器、奖励浮窗）→ dim|点奖励旁的加号，选“物品”，添加一颗钻石，再点钻石收起浮窗。|Click + next to Rewards, choose Item and add one diamond. Click the diamond again to close the pop-up.|奖励净增一条，新增物品为 `minecraft:diamond`、数量 1。照亮钻石奖励。|
 |4 快改数量 · `detail-diamond` → `detail-quantity` → `detail-count` → `detail-count-confirm`|详情显示上一步的钻石。dim → ring（数量对话框）→ dim|右键点钻石，选“数量”，填 4 并确认。|Right-click the diamond, choose Quantity, enter 4 and confirm.|同一条钻石奖励数量变为 4，奖励总数不变。照亮更新后的数量。|
-|5 自选 · `detail-add-reward` → `detail-choice` → `detail-options` → `detail-choice-close`|详情已有钻石奖励，尚无自选。dim → ring（奖励浮窗）→ dim|从奖励加号选“自选”。在浮窗里查看两个选项，玩家只能领其中一个。关闭浮窗。|Choose Choice from the Rewards + menu. Review the two options in the pop-up. Players can claim one of them. Close the pop-up.|新增一条 `choice`，含两个有效选项，原钻石奖励不变，浮窗已关闭。照亮自选奖励。|
-|6 图标 · `detail-edit` → `detail-icon` → `icon-search` → `icon-result` → `detail-icon-confirm`|详情显示书图标，编辑菜单关闭。dim → ring（图标库）→ dim|在详情里点“编辑”，打开图标库，选钻石并确认。|Click Edit in details, open the icon library, select Diamond and confirm.|任务图标已从书变为钻石，奖励未变。照亮详情图标。|
-|7 查看 · `detail-close` → `player-toggle` → `detail-player-node` → `detail-player-view`|编辑详情打开，前六步结果齐备。dim|关闭编辑详情，切到玩家视角，打开刚改的任务。更多设置在编辑视图的右侧属性栏。|Close details, switch to Player view and open the quest you edited. For more settings, use the right-hand Properties panel in Edit view.|玩家预览打开同一任务，图标、收集条件、4 颗钻石和自选奖励与当前项目一致。照亮玩家详情。|
+|5 自选 · `detail-add-reward` → `detail-choice` → `detail-options`|详情已有钻石奖励，尚无自选。dim → ring（奖励浮窗）→ dim|从奖励加号选“自选”。在浮窗里查看两个选项，玩家只能领其中一个。再点自选图标收起。|Choose Choice from the Rewards + menu. Review the two options in the pop-up. Players can claim one of them. Click the choice icon again to close it.|新增一条 `choice`，含两个有效选项，原钻石奖励不变，浮窗已关闭。照亮自选奖励。|
+|6 图标 · `detail-edit` → `detail-icon` → `icon-search` → `icon-result` → `detail-edit`|详情显示书图标，编辑菜单关闭。dim → ring（图标库）→ dim|点“编辑”，打开图标库，选钻石。再点“编辑”收起浮窗。|Click Edit, open the icon library and select Diamond. Click Edit again to close the pop-up.|任务图标已从书变为钻石，奖励未变。照亮详情图标。|
+|7 查看 · `detail-close` → `player-toggle` → `preview-node` → `player`|编辑详情打开，前六步结果齐备。dim|关闭编辑详情，切到玩家视角，打开刚改的任务。更多设置在编辑视图的右侧属性栏。|Close details, switch to Player view and open the quest you edited. For more settings, use the right-hand Properties panel in Edit view.|玩家预览打开同一任务，图标、收集条件、4 颗钻石和自选奖励与当前项目一致。照亮玩家详情。|
 
 验收时在中文、英文浏览器各自独立启动本章，跑完七步示范和七步真实练习。逐步核对项目数据、目标高亮、结果和输入限制。取消选择、改错条目、数量不符或仅打开菜单不得通过。检查从两章任一章进入另一章及单章重看时数据与进度互不污染，退出后用户项目和偏好不变。
 
@@ -160,7 +160,7 @@
 |---|---|
 |入门|1 画布 + 侧栏；2 选中节点 + 属性；3 新项目标题；4 新标题；5 备份菜单关闭后淡出；6 恢复的标题 + 画布|
 |资源|1 文件菜单；2 主包目录；3 主包及附属目录；4 附属列表；5 物品节点 + 外观；6 方块节点 + 外观|
-|详情内编辑（待确认）|1 编辑详情；2 石头条件；3 钻石奖励；4 数量；5 自选奖励；6 详情图标；7 玩家详情|
+|详情内编辑|1 编辑详情；2 石头条件；3 钻石奖励；4 数量；5 自选奖励；6 详情图标；7 玩家详情|
 |做任务|1 画布 + 属性；2 拖动后的节点；3 连线所在画布；4 条件区；5 物品奖励区；6 自选奖励区；7 随机奖励区；8 稀有度；9 节点 + 外观；10 可见性 + 节点|
 |预览与导出|1 玩家预览；2 玩家详情；3 网站顶栏 + 任务树；4 预览语言 + 任务树；5 校验面板；6 导出对话框；7 安装排序卡|
 |进阶|1 模式 + 属性；2 皮肤 + 画布；3 主题 + 画布；4 背景设置 + 画布；5 悬赏属性；6 池权重；7 刷新间隔|
@@ -175,7 +175,7 @@
 |---|---|
 |入门|3 新建项目、6 导入备份|
 |资源|5 物品图标、6 方块图标的图标库|
-|详情内编辑（待确认）|2–3 资源选择器和条目浮窗、4 数量对话框、5 自选奖励浮窗、6 图标库|
+|详情内编辑|2–3 资源选择器和条目浮窗、4 数量对话框、5 自选奖励浮窗、6 图标库|
 |做任务|4 收集条件的类型和资源选择器、5 物品奖励的资源选择器、6 自选和 7 随机的奖励类型选择器、9 外观的图标库|
 |预览与导出|6 导出附加包对话框|
 |进阶|无。普通下拉菜单保持 dim|

@@ -1,5 +1,12 @@
 // Ordered by priority. Results are visual only, never part of the input allowlist.
 export const results: Record<string, string[]> = {
+  "d-open":["detail-editor"],
+  "d-stone":["detail-stone"],
+  "d-diamond":["detail-diamond"],
+  "d-count":["detail-diamond"],
+  "d-choice":["detail-options"],
+  "d-icon":["detail-editor"],
+  "d-player":["player"],
   page: ["canvas", "tree"],
   select: ["link-target", "properties"],
   create: ["project-name"],

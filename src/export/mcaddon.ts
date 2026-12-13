@@ -74,6 +74,8 @@ export type PackInput = {
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
+  /** The isolated tutorial starts with an empty condition row. */
+  tutorialPreview?: boolean;
   /** Preview only: the page on screen; other pages skip their edge images. */
   focusPage?: { campaignId: string; chapterId: string; pageId: string };
 };
@@ -118,7 +120,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
     },
   } satisfies ValidateContext;
-  const issues = validate(input.config, context).filter((issue) => !forPreview || !["layout.margin", "layout.phoneWidth"].includes(issue.code));
+  const issues = validate(input.config, context).filter((issue) => !forPreview || (
+    !["layout.margin", "layout.phoneWidth"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
+  ));
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
     const detail = gate.reason === "confirm"
