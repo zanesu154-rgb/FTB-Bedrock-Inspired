@@ -628,24 +628,48 @@ function bountyScores(player, id) {
   catch { return undefined; }
 }
 
-function drawBountyDetail(view, board, slot, offer) {
+function markBountyInventory(player) {
+  const detail = views.get(player.id)?.bounty?.detail;
+  if (detail) detail.inventoryDirty = true;
+}
+
+function drawBountyDetail(view, board, slot, offer, force = false) {
   const detail = view.bounty.detail;
   const { player, container } = view;
   const record = slot.record ?? { revision: 0, conditions: {}, rewards: {} };
   const activeCount = board.state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
+  const remainingMs = slot.state === "active" && slot.deadline ? Math.max(0, slot.deadline - board.tick) * 50 : 0;
+  const canAccept = activeCount < bountyDefinition.maxActive && detail.index < board.benefits.slots;
+  const conditions = offer.quest.conditions;
+  if (!detail.collected || detail.inventoryDirty) {
+    const collect = conditions.filter(entry => entry.type === "collect");
+    const counts = collect.length ? countInventory(player) : undefined;
+    detail.collected = new Map(collect.map(entry => [entry.id, collectCount(counts, entry)]));
+    detail.inventoryDirty = false;
+  }
+  const scores = new Map();
+  const values = [slot.state, record.revision, canAccept, Math.ceil(remainingMs / 1000)];
+  for (const entry of conditions) {
+    if (entry.type === "collect") values.push(detail.collected.get(entry.id));
+    if (entry.type === "scoreboard") {
+      const score = bountyScores(player, entry.objective);
+      scores.set(entry.objective, score);
+      values.push(score);
+    }
+  }
+  if (!force && detail.rendered && values.every((value, i) => value === detail.rendered[i])) return;
   const ctx = activeBountyCampaign(player, true);
   const quest = ctx?.campaign.questsById.get(`bounty:${slot.instance}`) ?? offer.quest;
-  const counts = quest.conditions.some(entry => entry.type === "collect") ? countInventory(player) : new Map();
   detail.quest = quest;
   const state = slot.state === "failed" || slot.state === "offered" ? "locked" : slot.state === "ready" ? "claimable" : "active";
   if (slot.state === "failed") detail.pending = undefined;
-  detail.slots = detailSlots(quest, record, state, detail.pending, (_, entry) => collectCount(counts, entry), 0,
-    id => bountyScores(player, id), detail.choice, undefined, detail.lottery, {
-      state: slot.state, canAccept: activeCount < bountyDefinition.maxActive && detail.index < board.benefits.slots,
-      remainingMs: slot.state === "active" && slot.deadline ? Math.max(0, slot.deadline - board.tick) * 50 : 0,
+  detail.slots = detailSlots(quest, record, state, detail.pending, (_, entry) => detail.collected.get(entry.id), 0,
+    id => scores.get(id), detail.choice, undefined, detail.lottery, {
+      state: slot.state, canAccept, remainingMs,
     });
   detail.slots.forEach((entry, index) => syncSlot(container, detail.start + index, entry));
   syncSlot(container, 0, { text: `${BOUNTY_PAGE}|detail:${offer.detailId}|bounty_panel||overlay|` });
+  detail.rendered = values;
 }
 
 function closeBountyDetail(view) {
@@ -739,16 +763,17 @@ function pollBounty(view) {
     if (!offer || slot.instance !== detail.instance) {
       closeBountyDetail(view);
     } else {
+      let frameChanged = false;
       const pressed = pressedSlot(container, detail.slots, detail.start);
       if (pressed >= 0) {
         clearButtons(player);
         handleBountyDetail(view, detail.slots[pressed].action, slot);
-      } else if (detail.lottery?.phase === "spin") lotteryTick({ ...view, detail });
+      } else if (detail.lottery?.phase === "spin") frameChanged = lotteryTick({ ...view, detail });
       if (bounty.detail) {
-        const latest = readBountyBoard(player);
+        const latest = pressed >= 0 || frameChanged ? readBountyBoard(player) : board;
         const current = latest.state.slots[detail.index];
         if (current?.instance === detail.instance) {
-          drawBountyDetail(view, latest, current, offer);
+          drawBountyDetail(view, latest, current, offer, pressed >= 0 || frameChanged);
           return;
         }
         closeBountyDetail(view);
@@ -923,6 +948,7 @@ function bookTarget(player) {
 }
 
 export function trackQuestBooks() {
+  world.afterEvents.playerInventoryItemChange?.subscribe(({ player }) => markBountyInventory(player));
   const { entityContainerOpened, entityContainerClosed } = world.afterEvents;
   const tracksContainers = Boolean(entityContainerOpened?.subscribe && entityContainerClosed?.subscribe);
   world.afterEvents.playerLeave.subscribe(({ playerId }) => {
