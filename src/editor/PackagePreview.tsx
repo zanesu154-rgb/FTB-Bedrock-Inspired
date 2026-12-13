@@ -2,7 +2,7 @@ import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
-import { canvasContentBounds, frameSize } from "./geometry";
+import { frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -25,7 +25,7 @@ import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { formatCooldown, simulatedNodeVisual } from "./preview";
@@ -856,25 +856,20 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       const fitScale = Math.min(space.width / surface.width, space.height / surface.height, 1);
       const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
-      const authoredBounds = canvasContentBounds(authored ?? page, [...quests.values()].filter(quest =>
-        quest.chapterId === chapter.id && quest.pageId === page.pageId));
       const offset = pageInset(canvas, page);
-      const contentBounds = {
-        left: authoredBounds.left + offset.x, top: authoredBounds.top + offset.y,
-        right: authoredBounds.right + offset.x, bottom: authoredBounds.bottom + offset.y,
-      };
-      const diagnosticOverflow = !editing && bookTarget.kind === "phone" ? Math.max(0, contentBounds.right - 24 - canvas.width) : 0;
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("GUI 单位")}
         {!gui.fits && <strong role="alert"> · {uiText("当前分辨率与 GUI 缩放下该页放不下")} ({gui.maxScale ? uiText("最大 ×{n}").replace("{n}", String(gui.maxScale)) : uiText("无可用倍率")})</strong>}
       </output>;
       const sceneBase: Scene = {
+        // Export can trim unused phone columns. The warning needs the original width.
+        pageSize: authoredPage ?? page,
         scrollThumb: artifact?.scrollThumb,
         textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
         )])),
-        contentBounds, visibleWidth: canvas.width, drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
+        drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
       };
       // Keep the list's original page and scroll position behind a cross-page detail.
       const otherPage = detailEntry && detailPage && detailPage.layoutId !== page.layoutId
@@ -905,11 +900,10 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
         page: previewCampaign.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId),
       } : undefined;
       if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
-        width: (surface.width + diagnosticOverflow * gui.scale) * displayScale, height: surface.height * displayScale,
-        overflow: diagnosticOverflow ? "visible" : undefined,
+        width: surface.width * displayScale, height: surface.height * displayScale,
       }}>
         <div className="simulated-screen" style={{
-          width: surface.width, height: surface.height, overflow: diagnosticOverflow ? "visible" : undefined, transform: `scale(${displayScale})`,
+          width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
           <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
@@ -1024,6 +1018,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
 }
 
 type Scene = {
+  pageSize: { width: number; height: number };
   scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   editor?: ReactNode;
@@ -1032,9 +1027,7 @@ type Scene = {
   bounty: boolean;
   phone: boolean;
   phoneTarget: boolean;
-  visibleWidth: number;
   phoneOverflowNodes: Map<string, number>;
-  contentBounds: ReturnType<typeof canvasContentBounds>;
   drawerOpen: boolean;
   toggleDrawer: () => void;
   page: Artifact["built"]["pages"][number];
@@ -1146,6 +1139,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     return size ? { width: size[0], height: size[1] } : undefined;
   })());
   const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?\d+(?:_[a-z]+)?$/.exec(name)?.[1] as "condition" | "reward" | undefined;
+  // Export centers desktop pages, even when wider than the graph. The
+  // browser needs a nonnegative origin to make the entire page reachable.
+  if (name === "page_layer" && !scene.editor) {
+    placed.x = Math.max(0, placed.x);
+    placed.width = scene.pageSize.width;
+  }
   const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
@@ -1214,13 +1213,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
   const descScroll = name === "description_scroll" || name === "chapter_port";
-  const phoneOverflow = scene.phoneTarget && !scene.editor && (previewGraph || scrollPort) && scene.contentBounds.right - 24 > rect.width;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
-  const shiftX = scene.phoneTarget ? 0 : -Math.min(0, scene.contentBounds.left);
-  const shiftY = -Math.min(0, scene.contentBounds.top);
-  const contentWidth = Math.max(rect.width, scene.contentBounds.right) + shiftX;
-  const contentHeight = Math.max(rect.height, scene.contentBounds.bottom) + shiftY;
+  const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
@@ -1233,13 +1228,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
   const element = (port?: React.RefObject<HTMLDivElement | null>) => <div key={key} title={excess > 0 ? uiText("超出手机宽度 {n} GUI 单位").replace("{n}", String(excess)) : undefined}
     onContextMenu={control.type === "input_panel" ? event => event.preventDefault() : undefined}
-    ref={port ? node => {
-      port.current = node;
-      if (!canScroll || !node || node.dataset.initialScroll) return;
-      node.dataset.initialScroll = "true";
-      node.scrollLeft = shiftX;
-      node.scrollTop = shiftY;
-    } : undefined}
+    ref={port}
     className={className + extra + (port ? " preview-game-port" : "") + (isLabel ? " json-ui-label" : "") + (maskReel ? " preview-lottery-reel" : "")} data-ui-control={name} data-texture={textureKey}
     style={{ ...style, ...slideAnimation(control),
       ...(maskReel ? { "--lottery-fade-width": `${fadeWidth}px` } : {}),
@@ -1247,10 +1236,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textAlign: control.text_alignment === "center" || control.text_alignment === "right" ? control.text_alignment : undefined,
       textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
-      width: phoneOverflow ? scene.contentBounds.right : style.width,
       height: name === "description" ? "auto" : style.height,
       pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
-      overflow: canScroll ? (scene.phoneTarget ? "hidden auto" : "auto") : descScroll ? "hidden auto" : phoneOverflow || name === "page_layer" && !scene.editor ? "visible" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
+      overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
@@ -1262,27 +1250,31 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
     }}>{label && <McText text={label} />}</div>}
-    {canScroll && phoneOverflow && <div className="phone-width-sticky">
-      <span style={{ left: rect.width }}>{uiText("手机可视宽度 {width}").replace("{width}", String(scene.visibleWidth))}</span>
-    </div>}
-    {canScroll ? <div className="preview-scroll-extent" style={{ position: "relative", width: contentWidth, height: contentHeight, pointerEvents: "none" }}>
-      <div style={{ position: "absolute", left: shiftX, top: shiftY, width: rect.width, height: rect.height }}>
-        {drawChildren(control, rect, scene, slot)}
-      </div>
-      {phoneOverflow && <div aria-hidden="true" className="phone-preview-overflow" style={{
-        position: "absolute", left: rect.width, top: 0, height: contentHeight,
-        width: scene.contentBounds.right - rect.width, borderLeft: "2px dashed var(--game-guide)", zIndex: 5, pointerEvents: "none",
-      }} />}
+    {canScroll ? <div className="preview-scroll-extent" style={{
+      position: "relative", height: scene.pageSize.height, pointerEvents: "none",
+      width: horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
+      overflow: scene.phoneTarget && scene.pageSize.width > rect.width ? "clip" : undefined,
+    }}>
+      {drawChildren(control, rect, scene, slot)}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
-  if (!canScroll && !descScroll) return element();
-  return <PreviewScroll key={key} style={{ ...style, width: phoneOverflow ? scene.contentBounds.right : style.width }}
-    horizontal={canScroll && !scene.phoneTarget} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+  const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
+    horizontal={horizontal} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
     {element}
   </PreviewScroll>;
+  // Keep diagnostics outside both graph and graph_port, including on tall pages.
+  if (!previewGraph || !scene.phoneTarget || scene.pageSize.width <= rect.width) return rendered;
+  return <Fragment key={key}>
+    {rendered}
+    <div className="phone-preview-overflow" style={{
+      left: rect.x + rect.width, top: rect.y, width: scene.pageSize.width - rect.width, height: rect.height,
+    }}>
+      <span>{uiText("手机可视宽度 {width}").replace("{width}", String(rect.width))}</span>
+    </div>
+  </Fragment>;
 }
 
 /**
