@@ -120,9 +120,6 @@ function Guide() {
       if (shell?.dataset.demoStep === step.id && doc) {
         const find = (id: string) => doc.querySelector<HTMLElement>('[data-tour="' + id + '"]');
         if (!prepared) {
-          if (step.id === "file") find("file")?.closest("details")?.setAttribute("open", "");
-          if (step.id === "export") find("open-export")?.click();
-          if (step.id === "conditions" || step.id === "rewards") find(step.id)?.setAttribute("open", "");
           if (step.id === "link") {
             const source = find("link-source");
             if (source) {

@@ -74,7 +74,13 @@ export function App() {
     window.addEventListener(stepEvent, event => {
       closeContextMenu();
       const step = (event as CustomEvent<string>).detail;
-      useEditor.setState({ display: step === "player" ? "package" : "graph" });
+      const { config, display, selection } = useEditor.getState();
+      const nextDisplay = step === "player" ? "package" : "graph";
+      const quest = config.campaigns[0].quests[0];
+      if (display !== nextDisplay) useEditor.setState({ display: nextDisplay });
+      if (selection?.kind !== "quest" || selection.id !== quest.id) {
+        useEditor.setState({ selection: { kind: "quest", id: quest.id } });
+      }
       setDemoStep(step);
     }, { signal: controller.signal });
     void loadDemo(controller.signal).catch(() => {
@@ -149,7 +155,7 @@ export function App() {
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
   if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep}>
-    <Shell key={demoStep} demoStep={demoStep} />
+    <Shell demoStep={demoStep} />
   </div>;
   return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
 }
@@ -160,7 +166,13 @@ type DetailsTab = "quest" | "issues" | "lang" | "skin";
 function Shell({ demoStep }: { demoStep?: string }) {
   const projectId = useEditor(state => state.projectId);
   const [bountyOpen, setBountyOpen] = useState(false);
-  useEffect(() => setBountyOpen(demoStep === "bounty"), [projectId, demoStep]);
+  useLayoutEffect(() => setBountyOpen(demoStep === "bounty"), [projectId, demoStep]);
+  useLayoutEffect(() => {
+    if (!demoStep || bountyOpen) return;
+    for (const section of document.querySelectorAll<HTMLDetailsElement>(
+      'details[data-tour="conditions"], details[data-tour="rewards"]'
+    )) section.open = section.dataset.tour === demoStep;
+  }, [demoStep, bountyOpen]);
   const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
@@ -248,7 +260,7 @@ function Shell({ demoStep }: { demoStep?: string }) {
   return (
     <div className="shell" data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
@@ -419,7 +431,8 @@ function useTopbarMenus() {
   return header;
 }
 
-function TopBar({ issues, advanced, setAdvanced, showIssues }: {
+function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep }: {
+  demoStep?: string;
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
   const state = useEditor();
@@ -476,6 +489,13 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("列表")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
   const header = useTopbarMenus();
+  useLayoutEffect(() => {
+    if (!demoStep) return;
+    const file = header.current?.querySelector('[data-tour="file"]')?.closest("details");
+    header.current?.querySelectorAll("details").forEach(menu => {
+      menu.open = menu === file && demoStep === "file";
+    });
+  }, [demoStep, header]);
   const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
     <summary className="site-language" title={uiText("选择网站语言")} role="button" aria-label={uiText("网站语言")}>
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
@@ -493,7 +513,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues }: {
   </details>;
   const saveText = uiText(save === "saving" ? "保存中" : save === "failed" ? "保存失败" : "已保存到本浏览器");
   const dialogs = <>
-    {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    {(demoStep ? demoStep === "export" : exporting) && <ExportDialog onClose={() => setExporting(false)} />}
     {creating && <Modal title={uiText("新建项目")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
       void state.createProject(newName.trim() || (template === "sample" ? uiText("实机对照样本", state.locale) : undefined), template);

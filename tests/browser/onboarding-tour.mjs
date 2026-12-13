@@ -8,6 +8,22 @@ import { preview, resolveConfig } from "vite";
 async function watchTransitions(page) {
   await page.evaluate(() => {
     const stats = window.tourFrames = { errors: [], moves: 0, frames: 0, waiting: 0 };
+    window.checkViewport = () => {
+      const dialog = document.querySelector(".tour-dialog");
+      const doc = dialog.querySelector("iframe").contentDocument;
+      const port = doc.querySelector(".package-viewport");
+      if (!port) return "missing preview viewport";
+      if (!dialog.dataset.mountId) {
+        dialog.dataset.mountId = port.dataset.mountId = crypto.randomUUID();
+      }
+      if (port.dataset.mountId !== dialog.dataset.mountId) return "remounted preview viewport";
+      for (const node of port.querySelectorAll("[data-quest], [data-ui-control]")) {
+        if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const { width, height } = node.getBoundingClientRect();
+        if (width && height) return null;
+      }
+      return "empty canvas or preview";
+    };
     document.addEventListener("click", event => {
       if (!event.target.closest(".tour-controls button")) return;
       const dialog = document.querySelector(".tour-dialog");
@@ -21,6 +37,8 @@ async function watchTransitions(page) {
       function sample() {
         if (!dialog.isConnected) return;
         stats.frames++;
+        const error = window.checkViewport();
+        if (error) stats.errors.push(error);
         const style = getComputedStyle(hole);
         const { width, height } = hole.getBoundingClientRect();
         if (!hole.isConnected || hole.hidden || !width || !height || style.visibility !== "visible" ||
@@ -48,6 +66,7 @@ async function verifyFrames(page, reduced) {
 
 async function checkLanguage(page, locale) {
   const demo = page.frameLocator(".tour-dialog iframe");
+  assert.equal(await page.evaluate(() => window.checkViewport()), null);
   const lang = locale.replace("_", "-");
   assert.equal(await demo.locator('[data-tour="site-language"] [aria-pressed=true]').getAttribute("lang"), lang);
   assert.equal(await demo.locator('[data-tour="preview-language"]').inputValue(), locale);
@@ -119,7 +138,12 @@ try {
       await target.locator("summary.site-language").waitFor();
       assert.equal(await target.locator("button[lang][aria-pressed=true]").count(), 1);
     }
-    if (id === "bounty") assert.equal(await target.getAttribute("aria-current"), "true");
+    assert.equal(await demo.locator('[data-tour="bounty"]').getAttribute("aria-current"), String(id === "bounty"));
+    assert.equal(await demo.locator('[data-tour="file"]').isVisible(), id === "file");
+    assert.equal(await demo.locator('[data-tour="export"]').isVisible(), id === "export");
+    assert.equal(await demo.getByRole("button", { name: "玩家视角", exact: true }).getAttribute("aria-pressed"), String(id === "player"));
+    const expanded = await demo.locator('details[data-tour][open]').evaluateAll(nodes => nodes.map(n => n.dataset.tour));
+    assert.deepEqual(expanded, ["conditions", "rewards"].includes(id) ? [id] : []);
     if (id === "player") await demo.locator("[data-preview-quest]").first().waitFor();
     if (id !== "link") assert.equal(await demo.locator('[data-tour="link"]').count(), 0);
     const box = await target.boundingBox(), hole = await dialog.locator(".tour-hole").boundingBox();
@@ -133,7 +157,12 @@ try {
       await page.setViewportSize({ width: 1440, height: 900 });
       await dialog.locator('[data-step="file"]').waitFor();
     }
-    if (i === 2) { await click("上一步"); await check(1); await click("下一步"); await check(i); }
+    if ([1, 2, 5, 7, 11].includes(i)) {
+      await click("上一步");
+      await check(i - 1);
+      await click("下一步");
+      await check(i);
+    }
     if (i < 12) await click("下一步");
   }
   const form = demo.locator('[data-tour="export"]');
@@ -218,6 +247,7 @@ try {
     if (window === window.top) localStorage.setItem("tzgq.siteLocale", "en_US");
   });
   await manual.goto(url);
+  await watchTransitions(manual);
   await manual.getByRole("button", { name: "Start", exact: true }).click();
   await manual.locator('.tour-bubble[data-step="file"]').waitFor();
   await checkLanguage(manual, "en_US");
