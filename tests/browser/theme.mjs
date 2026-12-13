@@ -20,7 +20,7 @@ try {
     const dark = await root();
     assert.match(dark[1], /^#(?:fff|ffffff)$/i);
     assert.equal(await page.getByLabel("主文字", { exact: true }).getAttribute("value"), "#ffffff");
-    const scene = page.locator(".json-ui-scene");
+    const scene = page.locator(".package-shell.json-ui-scene");
     const simulatedColor = () => scene.evaluate(node => getComputedStyle(node).color);
     const game = await simulatedColor();
     await page.emulateMedia({ colorScheme: "light" });
