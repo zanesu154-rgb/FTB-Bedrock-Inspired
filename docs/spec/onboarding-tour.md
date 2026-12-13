@@ -2,40 +2,118 @@
 
 ## 范围与入口
 
-仅在编辑器使用 wide 布局、视口宽度至少 1101 CSS 像素且主指针精细时启用。窄屏、手机和触屏模式不显示提示或入口，也不写看过标记。手机版另行设计。本期不做交互式练习、视频或手机版。
+仅在编辑器使用 wide 布局、视口宽度至少 1101 CSS 像素且主指针精细时启用。窄屏、手机和触屏模式不显示提示或入口，也不写看过标记。手机版另行设计。本期包含分章示范与交互式练习，不做视频或手机版。
 
 首次加载用户项目成功并且没有其他对话框时，询问“要不要看引导？我们会用示例项目演示，你的项目会保持原样。” / “Take a quick tour? We’ll use a sample project and leave yours untouched.” 提供“开始 / Start”和“跳过 / Skip”。在“文件 → 新手引导 / File → Take a tour”可随时重看。完成、跳过、拒绝提示或按 Esc 时记录 localStorage 的 btb.tour.v1.seen；读取与写入分别使用 try/catch，存储不可用时退回当前会话内存标记，禁止反复弹窗。界面文案跟随网站语言，统一放入 siteLanguage 翻译表。
 
 ## 演示隔离
 
-确认开始后才加载内置备份 `public/tour/demo-project.json`（作者本次上传，SHA-256 为 `0748e0a1d11c1b132efda23d7f308ca1289130ce8cc0c4d07f5abc1146adcc89`，系列 beat_the_bedrock，84 个任务，含悬赏）。按需载入。文件上限 2 MB（2,000,000 字节），超出就去掉背景图。用正常备份解析和校验流程创建独立的内存项目和独立撤销栈，禁止调用会写项目列表或切换持久项目的导入操作。用户工作区保留原项目、未保存编辑、选中项、缩放、模式、偏好和历史。演示不注册自动保存、不写 IndexedDB、不改变用户备份或偏好，不执行真实导出。
+选定章节后才加载内置备份 `public/tour/demo-project.json`（作者本次上传，SHA-256 为 `0748e0a1d11c1b132efda23d7f308ca1289130ce8cc0c4d07f5abc1146adcc89`，系列 beat_the_bedrock，84 个任务，含悬赏）。按需载入。文件上限 2 MB（2,000,000 字节），超出就去掉背景图。用正常备份解析和校验流程创建独立的内存项目和独立撤销栈，禁止调用会写项目列表或切换持久项目的导入操作。用户工作区保留原项目、未保存编辑、选中项、缩放、模式、偏好和历史。演示不注册自动保存、不写 IndexedDB、不改变用户备份或偏好，不执行真实导出。
 
 结束、跳过、切换为不支持的布局、示例解析失败和组件卸载统一取消异步步骤、关闭演示对话框、回收临时资源并恢复原工作区和焦点。丢弃所有示例更改。异常退出不标记完成。刷新时只加载真实项目。
 
-## 呈现与导航
+练习也在同一隔离环境内运行。进入前等待用户工作区待写操作完成；引导中的新建、切换、自动保存、资源目录、网站语言和主题均使用独立内存适配器，不向父工作区发送写入。备份只在内存生成 JSON 并验证可读，导入仅使用示例备份。导出附加包只打开对话框，禁止提交、下载、修改版本号或启动游戏。
 
-实现放在 src/editor/tour/。目标仅用下表的 data-tour 属性值定位，禁止依赖文字或类名。以当前可见目标的 getBoundingClientRect 为准，固定遮罩挖空并高亮边缘，其他区域压暗。引导为只读，阻止点击穿透。点击遮罩不关闭。气泡优先在目标旁留白处展示，必要时翻转并限制在视口内。监听窗口缩放、捕获阶段滚动和目标 ResizeObserver，逐帧合并重定位，处理动画和对话框顶层。气泡可键盘操作，焦点限制在引导内，读屏可获知进度。
+### 资源样例
 
-显示“上一步 / Previous”“下一步 / Next”“跳过 / Skip”和进度（如 3/13）。首步禁用上一步，末步改为“完成 / Complete”。Esc 始终等同跳过，优先于编辑器快捷键和对话框默认行为。前进和后退均先还原该步所需状态，滚动目标到可见区域，等布局稳定且矩形非空后再显示。最多等 3 秒，超时沿当前方向跳过，抵达边界时返回可用步骤或安全退出；异步回调不能覆盖更新步骤。
+资源章按需加载项目自制的微型主包和两个可批量追加的附属样例，三个文件合计不超过 200 KB（200,000 字节）。使用原创标识、贴图和定义，合计几个物品和方块，记录来源与大小。不含第三方包、脚本或外部下载。示范从内置文件走真实导入解析、索引及图标选择流程，不唤起系统文件框。练习可选“使用示例 / Use sample”或“选择自己的包 / Choose your own pack”。后者仅响应本人点击，文件不上传、不执行脚本。取消或解析失败保留上次有效目录，可重试或改用示例。
 
-## 步骤
+示例项目的资源库、缓存和启用列表与用户完全隔离。只在本次练习中持有文件、贴图 URL 和索引。退出或重置时取消读取，撤销对象 URL，清空临时引用；丢弃迟到结果。不得更新用户项目、资源库或最近使用记录。
 
-| 进度 | data-tour | 自动准备 | 简体中文 | English |
-| --- | --- | --- | --- | --- |
-| 1/13 | file | 打开文件菜单 | 在这里新建项目、导入备份，或导出 JSON 备份留作存档。 | Create a project, import a backup, or export a JSON backup for safekeeping. |
-| 2/13 | tree | 关闭菜单，展开左栏第一章 | 系列包含章节，章节下是任务页。选择页面切换画布。 | A campaign contains chapters and pages. Select a page to change the canvas. |
-| 3/13 | canvas | 编辑模式，显示首个非空页 | 在画布空白处添加任务，拖动节点调整位置。 | Add quests in an empty space and drag nodes to arrange them. |
-| 4/13 | link | 选中有后继的节点，打开右键菜单 | 选择“点击以连接任务”，再点另一个任务建立依赖。 | Start a connection here, then select another quest to set a dependency. |
-| 5/13 | conditions | 关闭菜单，展开属性栏条件区 | 添加条件，设定玩家需要完成的目标和数量。 | Add conditions and set the targets and counts players must reach. |
-| 6/13 | rewards | 切换到奖励区 | 在这里添加奖励，设置物品数量或经验值。 | Add rewards here and set item counts or experience. |
-| 7/13 | player | 切到玩家视角，等预览生成 | 从玩家视角查看任务书，检查布局和任务详情。 | Preview the quest book as a player to check the layout and quest details. |
-| 8/13 | site-language | 显示顶栏语言入口 | 网站语言决定按钮、菜单和提示的语言。 | Site language sets the language of buttons, menus and hints. |
-| 9/13 | preview-language | 显示画布工具栏 | 预览语言决定你正在编辑和预览的任务文本。 | Preview language selects the quest text you edit and preview. |
-| 10/13 | validation | 回到编辑模式，显示顶栏校验入口 | 点击警告数查看校验结果，导出前先处理错误。 | Select the warning count to review issues. Fix errors before exporting. |
-| 11/13 | mode | 显示顶栏简易和高级切换 | 简易模式显示常用设置，高级模式提供更多选项。 | Simple mode shows common settings. Advanced mode offers more options. |
-| 12/13 | bounty | 回编辑模式，打开悬赏榜，高亮左侧入口 | 从这里进入悬赏榜，在属性栏配置悬赏池和刷新规则。 | Open the bounty board here and configure pools and refresh rules in Properties. |
-| 13/13 | export | 打开导出对话框，不提交 | 检查版本和导出设置，生成可在游戏中导入的附加包。 | Check the version and export settings to create an add-on for the game. |
+## 章节和导航
 
-## 验收
+开始和重看都先显示“选择章节 / Choose a chapter”。五章独立，任选一章从头播放，无前置进度。显示章名、章内进度条及序号（如“资源 2/6 / Resources 2/6”）。首步禁用“上一步 / Previous”，末步“完成 / Complete”清理示例后回到选章，可重看或退出。随时可“返回章节 / Chapters”丢弃本章更改。“跳过引导 / Skip tour”和 Esc 退出整个引导，优先于编辑器快捷键和弹窗默认行为。原生文件框由系统先处理 Esc。点击遮罩不关闭。
 
-浏览器覆盖首次提示、十三步前进及返回、目标存在可见、缩放和滚动后对齐、遮罩点击、缺失目标超时、跳过、Esc、完成、二次加载不自动弹出、文件菜单重开、窄屏无入口和存储异常。完成和提前退出都要比对原项目及持久记录，确认修改示例后也无残留。导出步骤仅展示对话框，禁用提交。验证退出后没有下载、项目写入或版本号变化。
+实现放在 `src/editor/tour/`。每步保存独立的准备函数、目标序列、示范脚本、双语文案和完成谓词。前进、后退及单章重看均能独立准备所需项目和界面。沿用本章已完成的有效操作；缺少前置数据时从示例补齐（如跳过主包后追加附属）。记录每步开始时的项目、资源和界面快照，回退时丢弃后续步骤的改动。
+
+## 换步和动效
+
+现有 Tour.tsx 在每次换步时先执行 `outline.hidden = true`，等新目标连续两帧几何位置相同才恢复。菜单切换和预览生成会延长空窗，出现只有压暗层的闪帧。
+
+1. 首次加载显示选章或加载卡，首个目标就绪后一起显示框和遮罩。此后始终复用同一高亮框和挖空遮罩。切步时立即锁定内容输入，保留最后有效矩形，旧元素卸载也不清空。等待期间不隐藏框、不重绘或重新挂载压暗层。
+2. 只用 `data-tour` 定位，不依赖文案和类名。自动切换页面、展开菜单或对话框，滚入可见范围。计入示例 iframe 偏移和裁切，取可见元素的 getBoundingClientRect，连续两帧非空且稳定再交接。目标最多等 3 秒，超时沿当前方向跳过，边界无可用目标则回选章并提示；保留旧框到交接完成。取消过期步骤的回调和计时器。
+3. 用同一插值矩形驱动开孔和边框，约 300 ms ease-out 平移和缩放。气泡原位淡出，到新位置淡入，避开目标、翻转防越界。监听窗口缩放、捕获阶段滚动及 ResizeObserver，每帧合并校正。中途改向从当前显示矩形继续。原生对话框在示例内，引导控件始终在其上方。
+4. `prefers-reduced-motion: reduce`（含运行时切换）只保留淡入淡出。框和开孔同帧直接切换，指针直接定位，无移动、缩放、扩散波纹、平滑滚动或逐字动画。点击用静态光点淡出，输入一次填入，操作效果相同。
+
+## 示范和练习
+
+- 准备完成后播放示范。假指针绘在最上层，`pointer-events: none`，对读屏隐藏。动作包括 move(目标)、click(目标，支持右键和双击，显示波纹)、type(目标，逐字输入)、drag(起点，终点或相对位移)、wait(状态，超时)。目标均为下表的 data-tour 值。动作走示例真实控件事件和编辑器命令，等待界面与数据反馈，禁止直接注入完成结果。例如添加任务后，move(canvas) → drag(canvas 内选中节点，向右一格) → wait(坐标改变)。
+- “暂停 / Pause”冻结指针、输入和脚本时钟，“继续 / Resume”从断点继续。“跳过示范 / Skip demo”直接进入练习。“再看一遍 / Replay”和“提示 / Hint”从步首快照重播，取消旧脚本。示范结束或跳过均先恢复步首快照，清除示范产生的事件，再显示“换你试试 / Your turn”。重放不重复创建对象。
+- 示范时仅引导控件可操作。练习时只开放当前高亮目标及其必要子控件。多目标依次转移高亮和权限，包括弹窗、选择器及拖动终点。隔离其余区域的指针、滚轮、键盘、焦点、快捷键及拖放。遮罩开孔也须按目标校验事件路径。Tab 只在获准区域和引导控件间循环，读屏播报章节、步骤、状态和完成。
+- 每次真实操作后比较步首基线和当前示例状态。项目操作检查数据及对象 ID，界面操作检查选中项、菜单、预览或对话框状态，不能只计点击次数。示范、自动准备和旧异步结果不能达标。达标时提示“完成了！ / Done!”并启用“下一步 / Next”或末步完成。撤销后重新判断。“跳过练习 / Skip practice”恢复步首状态后前进，末步回选章。
+
+## 分章脚本
+
+表内箭头表示依次高亮的 data-tour 值。每步先按准备栏进入界面，再由指针演示文案中的操作，练习复用相同目标与完成条件。新增定位属性留到实现阶段。
+
+### 入门 / Getting started
+
+| 步 | data-tour | 准备 | 简体中文 | English | 练习完成条件 |
+|---|---|---|---|---|---|
+| 1 | tree | 展开首章 | 左栏按系列、章节和页面组织任务。选另一页看看中间的画布。 | The sidebar groups quests by campaign, chapter and page. Select another page to update the canvas. | 当前页 ID 改变且画布已切页 |
+| 2 | canvas → properties | 显示非空页 | 点一个任务，右栏会显示它的属性。 | Select a quest to see its properties on the right. | 右栏绑定新选中任务 |
+| 3 | file → new-project | 打开文件菜单 | 选“新建”，给空白项目起名，再确认。 | Choose New, name a blank project and confirm. | 内存中新项目 ID 生效且名称非空 |
+| 4 | project-name → save-status | 展示项目名 | 双击改名，按回车。平时会自动保存在本浏览器，练习只存到内存。 | Double-click to rename and press Enter. Normally this saves in your browser. Practice stays in memory. | 名称改变且临时保存完成 |
+| 5 | file → backup-export | 打开文件菜单 | 换设备前先导出 JSON 备份。这里试一次，不会下载文件。 | Export a JSON backup before switching devices. Try it here without downloading a file. | 内存备份可解析且项目内容一致 |
+| 6 | file → backup-import | 备好内置 JSON | 选择导入备份，用示例文件恢复任务书。 | Choose Import backup and restore the quest book from the sample file. | 示例系列及任务已从备份载入 |
+
+### 资源 / Resources
+
+| 步 | data-tour | 准备 | 简体中文 | English | 练习完成条件 |
+|---|---|---|---|---|---|
+| 1 | file-toggle → file | 收起菜单 | 打开“文件”，找到导入主包和主包文件夹的入口。 | Open File to find the main pack and folder import options. | 菜单已展开且两个入口可见 |
+| 2 | main-pack → pack-source | 无主包 | 选一个主包。可以用示例，也可以选自己的 .mcaddon、.mcpack 或 .zip。 | Choose one main pack. Use the sample or your own .mcaddon, .mcpack or .zip file. | 仅一个主包解析成功，目录就绪，追加入口出现 |
+| 3 | append-addons → pack-source | 已有主包 | 点击“追加附属”，一次选两个附属包。 | Select Append add-ons and choose two add-ons together. | 同批新增至少两个不同附属，主包 ID 不变 |
+| 4 | addon-toggle → addon-list | 折叠已启用列表 | 点右箭头，看看启用了哪些附属包。 | Select the right arrow to see which add-ons are enabled. | 列表展开且名称与启用记录一致 |
+| 5 | appearance → icon-picker | 选中任务 | 从外观打开图标库，搜索包里的物品并选作图标。 | Open the icon library under Appearance. Find an imported item and use it as the icon. | 任务图标变为此次导入的物品 ID |
+| 6 | appearance → icon-picker | 预备另一图标 | 包里的方块也能当图标。选一个方块，看看节点怎么变。 | Imported blocks work too. Pick a block to change the quest node. | 图标为导入的方块 ID 且节点显示匹配贴图 |
+
+若自选包缺少所需种类，提示“切换到示例包 / Switch to sample packs”，由用户确认后在临时目录补齐该步前提，也可跳过。
+
+### 做任务 / Building quests
+
+| 步 | data-tour | 准备 | 简体中文 | English | 练习完成条件 |
+|---|---|---|---|---|---|
+| 1 | canvas | 定位空白处 | 双击画布空白处，添加一个任务。 | Double-click an empty spot on the canvas to add a quest. | 当前页任务数加一且有新 ID |
+| 2 | canvas | 选中可移动节点 | 把选中的任务拖到右边一格。 | Drag the selected quest one grid space to the right. | 同一节点横坐标加一格，纵坐标不变 |
+| 3 | link → link-target | 打开起点右键菜单 | 选“点击以连接任务”，再点后一个任务，让它依赖前一个。 | Start a connection, then select the next quest to make it depend on the first. | 终点前置集合新增起点 ID |
+| 4 | conditions → condition-picker → conditions | 展开条件 | 添加收集条件，把目标设为 4 个石头。 | Add a collection condition for four stone blocks. | 新条件为收集，目标石头，数量 4 |
+| 5 | rewards → reward-picker → rewards | 展开奖励 | 添加物品奖励，送给玩家一颗钻石。 | Add an item reward of one diamond. | 新奖励为钻石且数量 1 |
+| 6 | rewards → choice-options | 备好两种物品 | 添加自选奖励，让玩家从两项里选一项。 | Add a choice reward so players can pick one of two options. | 新自选组有两个不同有效选项 |
+| 7 | rewards → random-pool | 备好两个候选 | 添加随机奖励，给第一项两倍权重，开启抽奖动画。 | Add a random reward. Give the first entry twice the weight and enable the draw animation. | 两项正权重比为 2∶1 且动画开启 |
+| 8 | rarity | 选中普通物品奖励 | 把奖励的稀有度调为稀有。抽取概率仍由权重决定。 | Set the reward to Rare. Weights still determine the odds. | 目标稀有度为 rare，权重未变 |
+| 9 | appearance → icon-picker | 展开外观 | 选择一本书作为任务图标。 | Choose a book as the quest icon. | 节点图标已改为书 |
+| 10 | visibility | 展开内容 | 换一种可见性规则，控制玩家何时看到任务。 | Change the visibility rule to control when players see this quest. | 任务可见性变为另一有效值 |
+
+### 预览与导出 / Preview and export
+
+| 步 | data-tour | 准备 | 简体中文 | English | 练习完成条件 |
+|---|---|---|---|---|---|
+| 1 | player-toggle → player | 编辑模式 | 切到玩家视角，看看游戏里的任务书布局。 | Switch to Player view to check the quest book layout. | 已进入玩家视角且预览生成成功 |
+| 2 | player → quest-detail | 展示任务页 | 点一个节点，核对玩家看到的条件和奖励。 | Select a node to check the conditions and rewards players will see. | 详情对应所选任务 ID |
+| 3 | site-language | 关闭详情 | 在顶栏换一种网站语言。菜单会变，任务文本保持原样。 | Change the site language in the top bar. Menus change while quest text stays the same. | 网站语言改变，预览语言不变 |
+| 4 | preview-language | 展示双语任务 | 切换预览语言，查看另一种语言的任务文本。编辑时也使用这个语言。 | Change the preview language to see the quest text you’ll edit in that language. | 预览语言及任务译文改变，网站语言不变 |
+| 5 | validation | 编辑模式，有警告 | 点顶栏警告数查看校验结果。导出前先修复错误。 | Select the warning count in the top bar. Fix errors before exporting. | 校验面板打开并显示当前项目结果 |
+| 6 | open-export → export | 无阻断错误 | 打开导出附加包，核对版本和皮肤。练习到这里就停，不会下载。 | Open Export add-on and check the version and skin. Practice stops before download. | 对话框打开，版本不变，无下载 |
+| 7 | install-order | 关闭导出，显示引导内排序卡 | 排好安装顺序。用 Minecraft 打开 .mcaddon，等导入成功，再到世界设置启用行为包、资源包和所需主包。 | Put the steps in order. Open the .mcaddon with Minecraft, wait for import, then enable the behavior and resource packs and required main packs in world settings. | 卡片顺序为打开、导入成功、启用；不访问游戏或文件系统 |
+
+### 进阶 / Advanced
+
+| 步 | data-tour | 准备 | 简体中文 | English | 练习完成条件 |
+|---|---|---|---|---|---|
+| 1 | mode | 简易模式 | 切到高级模式，展开更多编辑选项。随时可以切回简易模式。 | Switch to Advanced for more options. You can return to Simple anytime. | 编辑级别变为高级 |
+| 2 | skin | 打开皮肤面板 | 换一种任务书皮肤，查看游戏界面的变化。 | Change the quest book skin to see how the game interface changes. | 示例皮肤 ID 改变 |
+| 3 | theme | 打开视图菜单 | 切换编辑器主题。任务书皮肤会保持原样。 | Switch editor themes. The quest book keeps its skin. | 临时主题改变，皮肤 ID 不变 |
+| 4 | graph-background | 打开皮肤面板 | 用示例 PNG 设置任务图背景。 | Use the sample PNG as the quest graph background. | 背景引用更新且图片加载成功 |
+| 5 | bounty | 启用榜单，回到任务页 | 点左栏悬赏榜，在右栏找到悬赏池。 | Select the bounty board on the left and find its pools on the right. | 右栏显示悬赏池且任务属性已关闭 |
+| 6 | bounty-pool | 展开一个池 | 调高悬赏池权重，让这个池更容易被抽到。 | Increase the pool weight to make this pool more likely to be drawn. | 对应池权重高于原值且有效 |
+| 7 | bounty-settings | 展开榜单设置 | 修改刷新间隔，安排下一次定时刷新。 | Change the interval between scheduled board refreshes. | 刷新间隔改变且为有效正值 |
+
+## 分阶段验收
+
+本次仅提交规范，作者确认后分两次实现。两次都运行类型检查、完整单测、构建和浏览器套件，PR 附简体中文说明和录屏或截图。
+
+1. **动效和去闪烁**。保留现有 13 步流程。Chrome 从点击前一帧到交接结束连续逐帧采样并截图，覆盖前进、后退、快速换步、延迟渲染、目标卸载、超时、菜单到预览、原生弹窗和减少动态效果。逐帧检查可见边框、非零开孔及截图中边框像素，不能有一帧全屏压暗无框；等待时矩形不变，过渡后与目标对齐。减少动态效果时无中间位移帧。
+2. **章节、示范和练习**。中英文分别从选章页独立启动五章，自动跑完所有示范。逐步验证恢复基线后不能直接通过，错误操作不放行，正确操作才启用下一步。覆盖暂停、继续、重播、提示、跳过、回退、章节重看、锁区点击和键盘拦截。校验样例来源、大小、单选主包、批量追加、图标映射、自选包取消和失败、导入中退出。通过内置文件测试，不提交第三方包。
+
+两阶段保留首次提示、二次加载、文件菜单重开、窄屏无入口、存储异常、滚动和缩放对齐、遮罩不关闭以及 Esc 退出测试。对完成、跳过、异常退出和刷新，比较用户项目、资源库、启用列表、持久记录及偏好，检查无额外写入（仅允许看过标记）、无下载或版本变化。正常返回还要核对未保存编辑、撤销历史和焦点。
