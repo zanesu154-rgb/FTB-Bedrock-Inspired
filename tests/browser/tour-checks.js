@@ -61,30 +61,143 @@ export async function watchTransitions(page) {
       }
       return "empty canvas or preview";
     };
+    function compare(target, box, frame, label) {
+      if (!target?.isConnected || !target.checkVisibility({ visibilityProperty: true }) || box.hidden) {
+        stats.errors.push("invisible " + label);
+        return;
+      }
+      const r = target.getBoundingClientRect(),
+        f = frame.getBoundingClientRect();
+      const xScale = f.width / frame.offsetWidth,
+        yScale = f.height / frame.offsetHeight;
+      const b = box.getBoundingClientRect();
+      let x = Math.max(0, r.left),
+        y = Math.max(0, r.top),
+        right = Math.min(r.right, frame.clientWidth),
+        bottom = Math.min(r.bottom, frame.clientHeight);
+      for (
+        let ancestor = target.parentElement;
+        ancestor && !ancestor.matches(":modal");
+        ancestor = ancestor.parentElement
+      ) {
+        const css = frame.contentWindow.getComputedStyle(ancestor);
+        const a = ancestor.getBoundingClientRect();
+        if (css.overflowX !== "visible") {
+          x = Math.max(x, a.x + (ancestor.clientLeft * a.width) / (ancestor.offsetWidth || 1));
+          right = Math.min(
+            right,
+            a.right -
+              ((ancestor.offsetWidth - ancestor.clientWidth - ancestor.clientLeft) * a.width) /
+                (ancestor.offsetWidth || 1),
+          );
+        }
+        if (css.overflowY !== "visible") {
+          y = Math.max(y, a.y + (ancestor.clientTop * a.height) / (ancestor.offsetHeight || 1));
+          bottom = Math.min(
+            bottom,
+            a.bottom -
+              ((ancestor.offsetHeight - ancestor.clientHeight - ancestor.clientTop) * a.height) /
+                (ancestor.offsetHeight || 1),
+          );
+        }
+      }
+      const delta = Math.max(
+        Math.abs(b.x - (f.x + x * xScale)),
+        Math.abs(b.y - (f.y + y * yScale)),
+        Math.abs(b.right - (f.x + right * xScale)),
+        Math.abs(b.bottom - (f.y + bottom * yScale)),
+      );
+      if (delta > 2 || !b.width || !b.height) stats.errors.push(label + " alignment " + delta);
+      const mask = getComputedStyle(document.querySelector(".tour-shade"));
+      const i = box.matches(".tour-hole") ? 1 : 2;
+      const pair = (s) => s.split(",")[i]?.trim().split(" ").map(parseFloat) ?? [];
+      const [mx, my] = pair(mask.maskPosition),
+        [mw, mh] = pair(mask.maskSize);
+      if (
+        !mask.maskComposite.startsWith("subtract") ||
+        !(
+          Math.max(Math.abs(mx - b.left), Math.abs(my - b.top), Math.abs(mw - b.width), Math.abs(mh - b.height)) <=
+          2
+        )
+      )
+        stats.errors.push("dimmed " + label);
+    }
     let last, previous;
     function sample() {
       const dialog = document.querySelector(".tour-dialog[data-running=true]");
       const hole = dialog?.querySelector(".tour-hole");
       const bubble = dialog?.querySelector(".tour-bubble");
       if (bubble?.dataset.stage === "demo") window.demoSteps.add(bubble.dataset.step);
+      const frame = dialog?.querySelector("iframe");
+      const api = frame?.contentWindow?.tourWorkshop;
+      if (api && !api.instrumented) {
+        api.instrumented = true;
+        const perform = api.perform;
+        api.perform = (action, el, value) => {
+          if (bubble.dataset.stage === "demo") {
+            const scope = action.scope ? api.find(action.scope) : el;
+            compare(scope, hole, frame, action.target);
+            const r = hole.getBoundingClientRect();
+            if (
+              hole.getAnimations().length ||
+              +getComputedStyle(bubble).opacity !== 1 ||
+              [r.x, r.y, r.width, r.height].join() !== previous
+            )
+              stats.errors.push("early " + action.target);
+            stats.actions = (stats.actions || 0) + 1;
+          }
+          return perform(action, el, value);
+        };
+      }
+      if (bubble?.dataset.stage === "done" && !bubble.dataset.checked) {
+        bubble.dataset.checked = "true";
+        const id = bubble.dataset.step;
+        const boxes = [hole, dialog.querySelector(".tour-result")].filter((b) => !b.hidden);
+        const paired = [
+          "page",
+          "select",
+          "restore",
+          "item",
+          "block",
+          "add",
+          "icon",
+          "visibility",
+          "site-language",
+          "preview-language",
+          "mode",
+          "skin",
+          "theme",
+          "background",
+        ];
+        if (id !== "backup" && boxes.length !== (paired.includes(id) ? 2 : 1))
+          stats.errors.push("missing result " + id);
+        if (id === "backup" && boxes.length) stats.errors.push("stale backup");
+        for (const b of boxes)
+          compare(api.find(b.dataset.region), b, frame, "result " + id + " " + b.dataset.region);
+        stats.results = (stats.results || 0) + 1;
+      } else if (bubble && bubble.dataset.stage !== "done") delete bubble.dataset.checked;
+      if (hole?.hidden && hole === last && bubble.dataset.step !== "backup" && bubble.dataset.stage === "done")
+        stats.errors.push("empty final aperture " + bubble.dataset.step);
       if (hole && (!hole.hidden || hole === last)) {
         stats.frames++;
         const style = getComputedStyle(hole);
         const { x, y, width, height } = hole.getBoundingClientRect();
         const rect = [x, y, width, height].join();
         if (
-          !width ||
-          !height ||
-          hole.hidden ||
-          style.visibility !== "visible" ||
-          +style.opacity === 0 ||
-          style.boxShadow === "none"
+          !hole.hidden &&
+          (!width ||
+            !height ||
+            style.visibility !== "visible" ||
+            +style.opacity === 0 ||
+            style.boxShadow === "none")
         )
-          stats.errors.push("missing aperture");
-        if (hole.getAnimations().length) stats.moves++;
+          stats.errors.push("missing aperture " + bubble.dataset.step);
+        if (hole.getAnimations().some((a) => ["top", "left", "width", "height"].includes(a.transitionProperty)))
+          stats.moves++;
         if (bubble.dataset.stage === "loading" && previous && last === hole && !hole.getAnimations().length) {
           stats.waiting++;
-          if (rect !== previous && hole.dataset.moving !== "true") stats.errors.push("moved before handoff");
+          if (!hole.hidden && rect !== previous && hole.dataset.moving !== "true")
+            stats.errors.push("moved before handoff");
         }
         // A newly created empty book legitimately has no quest nodes.
         const error = window.checkViewport();
@@ -108,6 +221,7 @@ export async function verifyFrames(page, reduced) {
   const stats = await page.evaluate(() => window.tourFrames);
   console.log("Tour frames", stats);
   assert.deepEqual(stats.errors, []);
+  if (reduced) assert.ok(stats.actions >= 60);
   assert.ok(stats.frames > 0 && stats.waiting > 0);
   assert.equal(stats.moves > 0, !reduced);
 }

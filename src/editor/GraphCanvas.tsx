@@ -63,7 +63,7 @@ export function GraphCanvas() {
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
   const [linkFrom, setLinkFrom] = useState<string>();
   useEffect(() => {
-    const clear = () => setLinkFrom(undefined);
+    const clear = () => { cancelPointer(); setLinkFrom(undefined); };
     window.addEventListener("btb:tour-reset", clear);
     return () => window.removeEventListener("btb:tour-reset", clear);
   }, []);
@@ -102,12 +102,7 @@ export function GraphCanvas() {
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      drag.current = null;
-      setDragPreview(null);
-      setDraftLink(null);
-      setMarquee(null);
-      dragPointer.current = null;
-      setPageSize(null);
+      cancelPointer();
       setLinkFrom(undefined);
     };
     window.addEventListener("keydown", cancel);
@@ -124,7 +119,36 @@ export function GraphCanvas() {
   const [handleSize, setHandleSize] = useState({ x: 6, y: 6 });
   const dragPointer = useRef<{ clientX: number; clientY: number } | null>(null);
   const autoScrollFrame = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(autoScrollFrame.current), []);
+  const capture = useRef<{ node: Element; id: number } | null>(null);
+  function releaseNode() {
+    const held = capture.current;
+    capture.current = null;
+    if (held?.node.hasPointerCapture(held.id)) held.node.releasePointerCapture(held.id);
+    cancelAnimationFrame(autoScrollFrame.current);
+    autoScrollFrame.current = 0;
+    dragPointer.current = null;
+  }
+  function cancelPointer() {
+    drag.current = null;
+    releaseNode();
+    press.clear();
+    touches.current.clear();
+    pinching.current = false;
+    if (useEditor.getState().dragPreview) setDragPreview(null);
+    setDraftLink(null);
+    setMarquee(null);
+    setPageSize(null);
+  }
+  useEffect(() => {
+    const leave = () => { if (capture.current) cancelPointer(); };
+    window.addEventListener("blur", leave);
+    document.documentElement.addEventListener("pointerleave", leave);
+    return () => {
+      window.removeEventListener("blur", leave);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      releaseNode();
+    };
+  }, []);
   const [spaceDown, setSpaceDown] = useState(false);
   const [marquee, setMarquee] = useState<{ start: { x: number; y: number }; end: { x: number; y: number } } | null>(null);
   const [draftLink, setDraftLink] = useState<{ source: Point; target: Point } | null>(null);
@@ -396,6 +420,7 @@ export function GraphCanvas() {
         });
         touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touches.current.size < 2) return;
+        releaseNode();
         press.clear();
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -419,6 +444,14 @@ export function GraphCanvas() {
       onPointerLeave={() => setCursor(undefined)}
       onPointerMove={(event) => {
         if (event.pointerType !== "touch" && viewport.current?.querySelector(".quest-map-svg")) setCursor(pointOf(event));
+        if (capture.current) {
+          if (capture.current.id !== event.pointerId) return;
+          if (!event.buttons || event.clientX < 0 || event.clientY < 0 ||
+              event.clientX >= innerWidth || event.clientY >= innerHeight) {
+            cancelPointer();
+            return;
+          }
+        }
         press.move(event);
         if (event.pointerType === "touch" && touches.current.has(event.pointerId)) {
           const [a, b] = touches.current.values();
@@ -458,7 +491,12 @@ export function GraphCanvas() {
             point: { x: Math.round(point.x), y: Math.round(point.y) }, pointer: point });
         }
       }}
+      onLostPointerCapture={event => {
+        if (capture.current?.id === event.pointerId) cancelPointer();
+      }}
       onPointerUp={(event) => {
+        if (capture.current && capture.current.id !== event.pointerId) return;
+        releaseNode();
         press.clear();
         touches.current.delete(event.pointerId);
         if (pinching.current) {
@@ -511,17 +549,7 @@ export function GraphCanvas() {
         setDraftLink(null);
         drag.current = null;
       }}
-      onPointerCancel={(event) => {
-        press.clear();
-        touches.current.delete(event.pointerId);
-        if (!touches.current.size) pinching.current = false;
-        drag.current = null;
-        setDraftLink(null);
-        setDragPreview(null);
-        setMarquee(null);
-        dragPointer.current = null;
-        setPageSize(null);
-      }}
+      onPointerCancel={cancelPointer}
       onDoubleClick={(event) => {
         if ((event.target as Element).closest("[data-page-resize]")) return;
         const id = (event.target as Element).closest("[data-quest]")?.getAttribute("data-quest");
@@ -669,7 +697,10 @@ export function GraphCanvas() {
                     select(ids.length > 1 ? { kind: "quests", ids } : ids.length === 1 ? { kind: "quest", id: ids[0] } : null);
                     return;
                   }
-                  if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
+                  if (event.isTrusted) {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    capture.current = { node: event.currentTarget, id: event.pointerId };
+                  }
                   const ids = selected ? selectedIds(selection) : [quest.id];
                   if (ids.length === 1) select({ kind: "quest", id: quest.id });
                   if (target.closest("[data-port]")) {

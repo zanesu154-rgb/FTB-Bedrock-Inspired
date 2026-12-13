@@ -23,11 +23,17 @@
 .tour-dialog iframe {
   pointer-events: none;
 }
-.tour-hole {
+.tour-shade {
   position: fixed;
-  box-shadow:
-    0 0 0 3px #56df85,
-    0 0 0 200vmax #020509ba;
+  inset: 0;
+  background: #020509ba;
+  pointer-events: none;
+}
+.tour-suggestion::placeholder {color: var(--muted, #999); opacity: 1;}
+.tour-hole, .tour-result {
+  position: fixed;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px #56df85;
   border-radius: 5px;
 }
 .tour-bubble {

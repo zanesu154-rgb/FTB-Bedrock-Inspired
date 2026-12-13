@@ -152,7 +152,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("正在恢复本地项目…")}</div>;
-  if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep}>
+  if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
     <Shell demoStep={demoStep} epoch={epoch} />
     {demoStep === "install" && <Workshop key={epoch} />}
   </div>;
@@ -549,7 +549,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
   </>;
   // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
   if (layout !== "wide") return (
-    <header ref={header} className="topbar topbar-compact">
+    <header data-tour="topbar" ref={header} className="topbar topbar-compact">
       <strong className="wordmark">BTB</strong>
       <ToolIcon label={uiText("撤销")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("重做")} icon="redo" onClick={state.redo} />
@@ -575,7 +575,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
     </header>
   );
   return (
-    <header ref={header} className="topbar">
+    <header data-tour="topbar" ref={header} className="topbar">
       <strong className="wordmark">{uiText("BTB 任务编辑器")}</strong>
       <details className="file-menu project-picker">
         <summary data-tour="file-toggle">{uiText("文件")}</summary>
@@ -1512,7 +1512,7 @@ function MainPackImport({ step, epoch }: { step?: string; epoch?: number }) {
       </button>
     </div>;
   }
-  return <div className="pack-catalog-import">
+  return <div data-tour="catalog" className="pack-catalog-import">
     {packInput("main")}
     <label className="tree-btn">{uiText("导入主包文件夹")}
       <input className="sr-only" type="file" {...{ webkitdirectory: "" }} disabled={busy} onChange={event => load(event)} />
