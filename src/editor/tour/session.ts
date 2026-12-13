@@ -55,8 +55,15 @@ export function initWorkspace(text: string, signal: AbortSignal, blobs: Paramete
       return Object.keys(store().importedResources).length;
     },
     async saveBackground(assetId, bytes) {
+      const step = controller.signal;
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
       signal.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
+      // Resolve the sample's intrinsic aspect ratio before positioning the
+      // result highlight. The thumbnail otherwise grows after the first paint.
+      const thumbnail = new Image();
+      thumbnail.src = url;
+      await thumbnail.decode();
+      step.throwIfAborted();
       useEditor.setState({
         backgroundFiles: { ...store().backgroundFiles, [assetId]: bytes },
         backgroundUrls: { ...store().backgroundUrls, [assetId]: url },
