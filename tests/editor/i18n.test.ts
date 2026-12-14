@@ -12,6 +12,15 @@ it("publishes only reviewed menus and audits keys, controls and repeated paramet
     .toEqual({ missing: ["c"], extra: ["x"], invalid: ["a","b"] });
 });
 
+it("keeps the bounty timer command, minute limit and zero refill option in every language", () => {
+  for (const { id } of siteLanguages) {
+    const usage = dictionaries[id]["tzgq.ui.bounty_timer_usage"];
+    expect(usage, id).toContain("{bountyCommand}");
+    expect(usage, id).toMatch(/(?:^|\D)1440(?!\d)/);
+    expect(usage, id).toMatch(/(?:^|\D)0(?!\d)/);
+  }
+});
+
 it("uses browser preference order, aliases and exact tags before regional defaults", () => {
   expect(matchLocale(["!", "de-DE", "pt_PT", "ja"], registered)).toBe("pt_BR");
   expect(matchLocale(["zh-Hant-TW"], registered)).toBe("zh_CN");
