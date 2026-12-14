@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { parse } from "csv-parse/sync";
-import { checkDictionary, columns, current, dictionary, english, fingerprint, issue, metadata, read, records, statuses, targets, unprotect } from "./i18n-review-data.mjs";
+import { checkDictionary, columns, current, dictionary, english, fingerprint, issue, metadata, read, records, normalizeStatus, targets, unprotect } from "./i18n-review-data.mjs";
 
 function load(path) {
   let text = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path));
@@ -44,7 +44,8 @@ function apply(path, write) {
   const changed = new Set();
   const counts = { 新增: 0, 修改: 0, 未变: 0, 有问题: 0, 跳过: 0 };
   for (const row of rows) {
-    const { key, translation, status, reviewer, notes, source_fingerprint } = row;
+    const { key, translation, reviewer, notes, source_fingerprint } = row;
+    const status = normalizeStatus(row.status);
     const reject = (reason, category = "有问题") => {
       counts[category]++;
       console.log(key, reason);
@@ -55,9 +56,9 @@ function apply(path, write) {
     if (source_fingerprint !== fingerprint(key)) { reject("英文已变更", "跳过"); continue; }
     if (row.english !== english[key]) { reject("英文列被修改"); continue; }
     const problem = issue(key, translation);
-    if (problem || !statuses.includes(status)) { reject(problem ?? "状态无效"); continue; }
+    if (problem || !status) { reject(problem ?? "状态无效"); continue; }
     const previous = reviews[key];
-    if (current(previous, key, table[key]) && previous.status === "已批准" && status === "待校对") {
+    if (current(previous, key, table[key]) && previous.status === "approved" && status === "pending") {
       reject("保留已批准译文", "跳过");
       continue;
     }

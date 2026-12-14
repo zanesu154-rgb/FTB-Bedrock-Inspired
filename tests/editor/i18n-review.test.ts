@@ -66,9 +66,9 @@ it("previews without writing, accepts Excel quoting and reordered parameters, an
   expect(JSON.parse(read(dict))).toEqual({ ...JSON.parse(original), [first.key]: first.translation,
     [second.key]: second.translation, [game.key]: game.translation });
   expect(read(template)).toContain(game.key + "=" + game.translation);
-  expect(JSON.parse(read(state))[first.key].status).toBe("已批准");
+  expect(JSON.parse(read(state))[first.key].status).toBe("approved");
   run("review");
-  expect(rows()[0]).toMatchObject({ status: "已批准", reviewer: "A", notes: "'=1+1" });
+  expect(rows()[0]).toMatchObject({ status: "approved", reviewer: "A", notes: "'=1+1" });
   expect(run("apply", [file, "--write"])).toContain("修改 0");
   expect(JSON.parse(read(state))[first.key].notes).toBe("=1+1");
 });
@@ -99,7 +99,7 @@ it("skips changed English, detects an explicit locale and resets stale approval"
   expect(JSON.parse(read(dict))[a.key]).toBe(a.translation);
   expect(JSON.parse(read(dict))[b.key]).toBe("変更");
   run("review");
-  expect(rows()[0].status).toBe("待校对");
+  expect(rows()[0].status).toBe("pending");
 });
 
 it("repairs a missing translation, protects approved text and rejects mismatched locales", () => {
@@ -114,4 +114,26 @@ it("repairs a missing translation, protects approved text and rejects mismatched
   excel([row]);
   expect(run("apply", [file, "--write"])).toContain("保留已批准译文");
   expect(JSON.parse(read(dict))[row.key]).toBe("確認済み");
+});
+
+it("normalizes mixed English and Chinese statuses in CSV and legacy metadata", () => {
+  const input = ["pending", "approved", "rejected", "待校对", "已批准", "退回"];
+  const expected = ["pending", "approved", "rejected", "pending", "approved", "rejected"];
+  const batch: Row[] = rows().slice(0, input.length).map((row, i) => ({ ...row, status: input[i] }));
+  excel(batch);
+  run("apply", [file, "--write"]);
+  const saved = JSON.parse(read(state));
+  expect(batch.map(row => saved[row.key].status)).toEqual(expected);
+
+  saved[batch[1].key].status = "已批准";
+  saved[batch[2].key].status = "退回";
+  save(state, JSON.stringify(saved));
+  run("review");
+  expect(rows().slice(0, batch.length).map(row => row.status)).toEqual(expected);
+  excel([{ ...batch[1], status: "待校对" }, batch[0]]);
+  expect(run("apply", [file, "--write"])).toContain("保留已批准译文");
+  const updated = JSON.parse(read(state));
+  expect(batch.map(row => updated[row.key].status)).toEqual(expected);
+  excel([{ ...batch[0], status: "unknown" }]);
+  expect(run("apply", [file, "--write"], false)).toContain("状态无效");
 });

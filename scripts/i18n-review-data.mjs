@@ -3,11 +3,24 @@ import { existsSync, readFileSync } from "node:fs";
 
 export const columns = ["key", "context", "english", "translation", "status", "reviewer", "notes",
   "max_width", "term_refs", "chinese", "source_fingerprint"];
-export const statuses = ["待校对", "已批准", "退回"];
+const legacyStatuses = new Map([["待校对", "pending"], ["已批准", "approved"], ["退回", "rejected"]]);
+export const statuses = [...legacyStatuses.values()];
+export function normalizeStatus(value) {
+  const status = value?.trim();
+  return statuses.includes(status) ? status : legacyStatuses.get(status);
+}
 export const read = path => JSON.parse(readFileSync(path, "utf8"));
 export const dictionary = id => `src/i18n/messages/${id}.json`;
 export const metadata = id => `src/i18n/review-status/${id}.json`;
-export const records = id => existsSync(metadata(id)) ? read(metadata(id)) : {};
+export function records(id) {
+  const reviews = existsSync(metadata(id)) ? read(metadata(id)) : {};
+  for (const [key, review] of Object.entries(reviews)) {
+    const status = normalizeStatus(review.status);
+    if (!status) throw Error(key + " 校对记录状态无效");
+    review.status = status;
+  }
+  return reviews;
+}
 export const english = read(dictionary("en_US"));
 export const targets = Object.entries(read("src/i18n/locales.json"))
   .filter(([id, row]) => row.published && !["en_US", "zh_CN"].includes(id))
