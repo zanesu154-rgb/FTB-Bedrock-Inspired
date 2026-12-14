@@ -7,7 +7,14 @@ const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 const sample = "The quick brown fox jumps over the lazy dog";
-const mojangles = execFileSync("git", ["show", "2949c81:src/fonts/Mojangles.ttf"]).toString("base64");
+const mojanglesCommit = "2949c81";
+try {
+  execFileSync("git", ["cat-file", "-e", `${mojanglesCommit}^{commit}`], { stdio: "ignore" });
+} catch {
+  // CI checks out the pull request with depth 1, so the old font commit is absent.
+  execFileSync("git", ["fetch", "--depth=1", "origin", mojanglesCommit], { stdio: "inherit" });
+}
+const mojangles = execFileSync("git", ["show", `${mojanglesCommit}:src/fonts/Mojangles.ttf`]).toString("base64");
 
 try {
   const { port } = server.httpServer.address();
