@@ -122,15 +122,26 @@ export function itemEventKeys(itemId, itemStack) {
 // Called only after a successful incomplete -> complete transaction. A ready
 // item-submission toast is informational and does not count as completion.
 function afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady = false) {
-  const sound = quest.completionSound ?? campaign.sounds?.questComplete;
-  if (sound && !scope.bountyRecord) playQuestSound(player, sound);
-  const chapter = campaign.sounds?.chapterComplete;
-  // Chapter progress counts prior cycles, so only a first completion can fill it.
-  if (chapter?.id && chapter.volume !== 0 && !quest.optional && !snapshot.record(quest.id)?.cycle) {
-    const { done, total } = snapshot.progress(quest.chapterId);
-    if (total > 0 && done === total) playQuestSound(player, chapter);
+  // BEGIN sound policy
+  // Completion sounds are exclusive. A repeat cycle has already contributed
+  // to chapter progress, and optional quests never fill the last required slot.
+  let chapterSound;
+  if (!scope.bountyRecord && !quest.optional && !snapshot.record(quest.id)?.cycle) {
+    const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+    const ref = chapter?.completionSound ?? campaign.sounds?.chapterComplete;
+    if (ref?.id && ref.source !== "silent" && (ref.volume ?? 1) > 0) {
+      const { done, total } = snapshot.progress(quest.chapterId);
+      if (total > 0 && done === total) chapterSound = ref;
+    }
   }
-  if (!notifiedReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
+  const sound = chapterSound ?? quest.completionSound ?? campaign.sounds?.questComplete;
+  if (sound && !scope.bountyRecord) playQuestSound(player, sound);
+  if (!notifiedReady && typeof enqueueQuestToast === "function") {
+    // A legacy project may have only a chapter override. Suppress the
+    // notification adapter's own orb without mutating the stored quest.
+    enqueueQuestToast(player, campaign, chapterSound ? { ...quest, completionSound: chapterSound } : quest, snapshot);
+  }
+  // END sound policy
   autoClaim(player, campaign, scope, quest, snapshot);
 }
 

@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "이 챕터는 자체 레이어를 사용하며 책의 레이어를 상속하지 않습니다.",
   "sound.settings": "효과음",
   "sound.questComplete": "퀘스트 완료",
+  "sound.chapterSound": "이 챕터 완료 효과음",
   "sound.chapterComplete": "챕터 완료",
   "sound.rewardClaimed": "보상 수령",
   "sound.vanilla": "기본 게임",

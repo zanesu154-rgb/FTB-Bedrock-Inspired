@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "此章节已独立设置图层，不再继承整本书的图层。",
   "sound.settings": "音效",
   "sound.questComplete": "任务完成",
+  "sound.chapterSound": "本章完成音效",
   "sound.chapterComplete": "章节完成",
   "sound.rewardClaimed": "领取奖励",
   "sound.vanilla": "原版",

@@ -171,7 +171,7 @@ type EditorState = {
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string) => void;
-  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "background">>) => void;
+  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background">>) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
   activeLayer?: string;
   layerScope?: "book" | "chapter" | "page";

@@ -92,3 +92,22 @@ it("counts built-in audio once at the total byte limit", async () => {
   expect(() => check(0)).not.toThrow();
   expect(() => check(1)).toThrow();
 });
+
+it("restores chapter overrides through history and backups and protects their imports", async () => {
+  await state().createProject();
+  const chapter = () => state().config.campaigns[0].chapters[0];
+  const id = await state().importSound(file());
+  const ref = { source: "imported" as const, id, pitch: 1.25 };
+  state().updateChapter(chapter().id, { completionSound: ref });
+  expect(() => state().removeSound(id)).toThrow();
+  state().undo();
+  expect(chapter().completionSound).toBeUndefined();
+  state().redo();
+  expect(chapter().completionSound).toEqual(ref);
+  const backup = await state().backupProject();
+  state().updateChapter(chapter().id, { completionSound: undefined });
+  state().removeSound(id);
+  await state().restoreProject(backup);
+  expect(chapter().completionSound).toEqual(ref);
+  expect(state().soundFiles[id]).toEqual(bytes);
+});

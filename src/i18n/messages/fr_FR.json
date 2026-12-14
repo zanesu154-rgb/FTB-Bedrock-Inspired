@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "Ce chapitre utilise ses propres calques et n’hérite plus de ceux du livre.",
   "sound.settings": "Effets sonores",
   "sound.questComplete": "Quête terminée",
+  "sound.chapterSound": "Son de fin de ce chapitre",
   "sound.chapterComplete": "Chapitre terminé",
   "sound.rewardClaimed": "Récompense récupérée",
   "sound.vanilla": "Jeu de base",

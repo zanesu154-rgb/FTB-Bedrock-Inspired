@@ -1708,6 +1708,7 @@
 "ui.layers.chapterIndependent","ui","This chapter now has its own layers and no longer inherits the book’s layers.","Chương này đã có lớp riêng và không còn kế thừa các lớp của sách.","pending","","","","","此章节已独立设置图层，不再继承整本书的图层。","sha256:d2a64cc33bac7af6759a5139431b1f5735e87a2da52e3362c26f17e6c980a5f4"
 "sound.settings","sound","Sound effects","Hiệu ứng âm thanh","pending","","","","","音效","sha256:62f0507c683a018d73f6446eff3430e5cf5baecb3a10352613a91fbbb40c4c8a"
 "sound.questComplete","sound","Quest complete","Hoàn thành nhiệm vụ","pending","","","","","任务完成","sha256:34f3c34d33bdab37e49ff44100503feb95207ab3e62c558de62b62142356862b"
+"sound.chapterSound","sound","Chapter completion sound","Âm thanh hoàn thành chương này","pending","","","","","本章完成音效","sha256:a6396fa19c4af4ada5f662c7b5648e77670a2513928956da723bd3452b012f99"
 "sound.chapterComplete","sound","Chapter complete","Hoàn thành chương","pending","","","","","章节完成","sha256:d530a0652ecd23718b495608b56870aab82c5aae2267240ba5894c79fcbda0fe"
 "sound.rewardClaimed","sound","Reward claimed","Nhận phần thưởng","pending","","","","","领取奖励","sha256:f56c28e16b08089187fe6f3a2c7693797129739073b0a06044304f147809b27e"
 "sound.vanilla","sound","Vanilla","Trò chơi gốc","pending","","","","","原版","sha256:ae867976f374db04ff080a284694d5e9738a9e14cf0b26c5bec30b5ddf267dc4"

@@ -41,10 +41,15 @@ export function soundReferences(config: QuestConfig, effective = false) {
   };
   if (!effective) for (const [key, ref] of Object.entries(config.sounds ?? {})) add(ref, key);
   for (const campaign of config.campaigns) {
+    const required = new Set(campaign.quests.filter(q => !q.optional).map(q => q.chapterId));
+    for (const chapter of campaign.chapters) {
+      if (effective && !required.has(chapter.id)) continue;
+      add(chapter.completionSound ?? (effective ? config.sounds?.chapterComplete : undefined),
+        campaign.id + "/chapter/" + chapter.id);
+    }
     for (const quest of campaign.quests) {
       const path = campaign.id + "/" + quest.id;
       add(quest.completionSound ?? (effective ? config.sounds?.questComplete : undefined), path);
-      if (effective && !quest.optional) add(config.sounds?.chapterComplete, path + " · chapterComplete");
       if (effective && quest.rewards.length) add(config.sounds?.rewardClaimed, path + " · rewardClaimed");
     }
   }

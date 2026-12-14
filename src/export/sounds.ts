@@ -1,3 +1,4 @@
+import legacyCompletion from "./legacyCompletion.txt?raw";
 import challengeUrl from "../assets/challenge.ogg?url";
 import { inspectSound } from "../audio/vorbis";
 import { uiText } from "../i18n/messages";
@@ -76,4 +77,17 @@ export function checkSounds(files: Files, config: QuestConfig): string[] {
     if (event.toLowerCase().startsWith(prefix) && !(event.startsWith(prefix) && sounds.has(event.slice(prefix.length)))) errors.add(event);
   }
   return [...errors].map(name => uiText("sound.invalid", { name }));
+}
+
+// Preserve the pre-override runtime bytes for projects without a sound policy.
+// Keep the compatibility fragment limited to the dispatch block, so future
+// fixes elsewhere in conditions/index.js also reach legacy projects.
+export function preserveLegacyCompletion(files: Files, config: QuestConfig) {
+  if (soundReferences(config).length) return;
+  const path = "Quests_BP/scripts/conditions/index.js";
+  const bytes = files.get(path);
+  if (!bytes) return;
+  const source = new TextDecoder().decode(bytes);
+  const legacy = source.replace(/^  \/\/ BEGIN sound policy\n[\s\S]*?^  \/\/ END sound policy\n/m, () => legacyCompletion);
+  if (legacy !== source) files.set(path, new TextEncoder().encode(legacy));
 }

@@ -1,0 +1,9 @@
+  const sound = quest.completionSound ?? campaign.sounds?.questComplete;
+  if (sound && !scope.bountyRecord) playQuestSound(player, sound);
+  const chapter = campaign.sounds?.chapterComplete;
+  // Chapter progress counts prior cycles, so only a first completion can fill it.
+  if (chapter?.id && chapter.volume !== 0 && !quest.optional && !snapshot.record(quest.id)?.cycle) {
+    const { done, total } = snapshot.progress(quest.chapterId);
+    if (total > 0 && done === total) playQuestSound(player, chapter);
+  }
+  if (!notifiedReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);

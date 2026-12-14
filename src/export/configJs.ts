@@ -26,6 +26,7 @@ export function canonicalize(config: QuestConfig): unknown {
           order: chapter.order,
           ...(chapter.requires ? { requires: chapter.requires } : {}),
           ...(chapter.hiddenUntilUnlocked ? { hiddenUntilUnlocked: true } : {}),
+          ...(chapter.completionSound ? { completionSound: chapter.completionSound } : {}),
           ...(chapter.completionToast ? { completionToast: chapter.completionToast } : {}),
           pages: chapter.pages.map((page) => ({
             id: page.id,

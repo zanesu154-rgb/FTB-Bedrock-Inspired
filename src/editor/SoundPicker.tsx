@@ -8,7 +8,8 @@ import { Modal } from "../ui/Modal";
 const projectEvents = ["questComplete", "chapterComplete", "rewardClaimed"] as const;
 const tabs = ["vanilla", "builtin", "imported"] as const;
 type Tab = typeof tabs[number];
-type SoundEvent = typeof projectEvents[number] | "completionSound";
+type SoundEvent = typeof projectEvents[number] | "completionSound" | "chapterSound";
+const canInherit = (event: SoundEvent) => event === "completionSound" || event === "chapterSound";
 
 function useSoundName() {
   const assets = useEditor(state => state.config.soundAssets);
@@ -42,7 +43,7 @@ export function SoundPicker(props: Props) {
   const [openProject, setOpenProject] = useState<string | null>();
   const quest = props.event === "completionSound";
   const title = t(quest ? "sound.questComplete" : "sound." + props.event);
-  const fallback = quest ? "sound.inherit" : props.event === "questComplete" ? "sound.legacy" : "sound.silent";
+  const fallback = canInherit(props.event) ? "sound.inherit" : props.event === "questComplete" ? "sound.legacy" : "sound.silent";
   const label = props.value ? name(props.value) : t(fallback);
   return <>
     <button className="secondary w-full text-left" type="button" data-sound-event={props.event}
@@ -119,7 +120,7 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
   const playable = supportsOgg && (bytes || draft?.source === "builtin") && (draft?.volume ?? 1) > 0;
   const choices = tab === "vanilla" ? vanillaSounds : tab === "builtin" ? [challengeId] : Object.keys(assets);
   const current = draft?.source === tab && id;
-  const canSave = current || draft?.source === "silent" || (!draft && event === "completionSound");
+  const canSave = current || draft?.source === "silent" || (!draft && canInherit(event));
 
   function choose(source?: SoundRef["source"], soundId?: string) {
     preview.stop();
@@ -158,7 +159,7 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
   }} footer={<button type="submit" data-sound="confirm" disabled={busy || !canSave} className="modal-action">{t("ui.confirm")}</button>}>
     <fieldset className="space-y-3" disabled={busy}>
       <div className="flex flex-wrap gap-2">
-        {event === "completionSound" && <button type="button" data-sound-id="inherit" aria-pressed={!draft}
+        {canInherit(event) && <button type="button" data-sound-id="inherit" aria-pressed={!draft}
           className={!draft ? "primary" : "secondary"} onClick={() => choose()}>{t("sound.inherit")}</button>}
         <button type="button" data-sound-id="silent" aria-pressed={draft?.source === "silent"}
           className={draft?.source === "silent" ? "primary" : "secondary"} onClick={() => choose("silent")}>{t("sound.silent")}</button>

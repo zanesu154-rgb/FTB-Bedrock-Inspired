@@ -328,6 +328,7 @@ export type BackgroundScroll = (typeof backgroundScrolls)[number];
 export type BackgroundConfig = z.infer<typeof backgroundConfig>;
 
 const chapterV2 = chapter.extend({
+  completionSound: soundRef.optional(),
   pages: z.array(pageV2).min(1),
   requires: chapterRequirement.optional(),
   hiddenUntilUnlocked: z.boolean().optional(),

@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "This chapter now has its own layers and no longer inherits the book’s layers.",
   "sound.settings": "Sound effects",
   "sound.questComplete": "Quest complete",
+  "sound.chapterSound": "Chapter completion sound",
   "sound.chapterComplete": "Chapter complete",
   "sound.rewardClaimed": "Reward claimed",
   "sound.vanilla": "Vanilla",

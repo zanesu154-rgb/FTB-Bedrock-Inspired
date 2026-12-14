@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "У этой главы свои слои. Слои книги больше не наследуются.",
   "sound.settings": "Звуковые эффекты",
   "sound.questComplete": "Задание выполнено",
+  "sound.chapterSound": "Звук завершения этой главы",
   "sound.chapterComplete": "Глава завершена",
   "sound.rewardClaimed": "Награда получена",
   "sound.vanilla": "Из основной игры",

@@ -106,6 +106,22 @@ try {
   await stopped();
 
   await button("Properties").click();
+  await tour("tree").getByRole("button", { name: "Overworld Preparations", exact: true }).click();
+  await event("chapterSound").click();
+  await choice("inherit").waitFor();
+  await choice("silent").click();
+  await save();
+  await event("chapterSound").click();
+  assert.equal(await choice("silent").getAttribute("aria-pressed"), "true");
+  await choice("inherit").click();
+  await save();
+  await event("chapterSound").click();
+  assert.equal(await choice("inherit").getAttribute("aria-pressed"), "true");
+  await tab("builtin").click();
+  await choice(id).click();
+  await field("pitch").fill("1.4");
+  await capture("chapter");
+  await save();
   await page.locator('[data-quest="ready"] svg').first().click();
   await event("completionSound").click();
   await choice("inherit").waitFor();
@@ -117,6 +133,7 @@ try {
   const override = project => project.config.campaigns[0].quests.find(q => q.id === "ready").completionSound;
   assert.equal(original.config.sounds.questComplete.id, "note.pling");
   assert.equal(original.config.sounds.chapterComplete.source, "builtin");
+  assert.equal(original.config.campaigns[0].chapters[0].completionSound.pitch, 1.4);
   assert.equal(original.config.sounds.rewardClaimed.source, "imported");
   assert.equal(original.config.sounds.rewardClaimed.id, id);
   assert.equal(override(original).source, "silent");

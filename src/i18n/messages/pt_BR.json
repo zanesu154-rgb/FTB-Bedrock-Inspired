@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "Este capítulo usa suas próprias camadas e não herda mais as do livro.",
   "sound.settings": "Efeitos sonoros",
   "sound.questComplete": "Missão concluída",
+  "sound.chapterSound": "Som de conclusão deste capítulo",
   "sound.chapterComplete": "Capítulo concluído",
   "sound.rewardClaimed": "Recompensa resgatada",
   "sound.vanilla": "Jogo base",

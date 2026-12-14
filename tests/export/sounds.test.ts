@@ -82,3 +82,23 @@ it("checks the 5 MiB boundary after resolving references and identifies the file
   soundFiles.set(quests[10].completionSound!.id!, new Uint8Array(120 * 1024 + 1));
   await expect(buildPackFiles({ ...options, soundFiles })).rejects.toThrow("10.ogg · " + config.campaigns[0].id + "/" + quests[10].id);
 });
+
+it("resolves chapter overrides before packing, sharing challenge.ogg and dropping unused defaults", async () => {
+  const options = input();
+  const chapters = options.config.campaigns.flatMap(c => c.chapters);
+  options.config.sounds = { chapterComplete: { source: "imported", id: "b".repeat(64) } };
+  for (const chapter of chapters) chapter.completionSound = builtin;
+  const fetch = vi.fn(async () => new Response(ogg));
+  vi.stubGlobal("fetch", fetch);
+  const { files } = await buildPackFiles(options);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect([...files.keys()].filter(k => k.endsWith(".ogg"))).toEqual([path]);
+  const script = decode(files, "Quests_BP/scripts/config/quests_config.js");
+  expect(script.match(/"completionSound":/g)).toHaveLength(chapters.length);
+  expect(decode(files, "Quests_BP/scripts/conditions/index.js")).toContain("chapter?.completionSound");
+  for (const chapter of chapters) chapter.completionSound = { source: "silent" };
+  options.config.sounds.chapterComplete = builtin;
+  const muted = await buildPackFiles(options);
+  expect(muted.files.has(definitions)).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

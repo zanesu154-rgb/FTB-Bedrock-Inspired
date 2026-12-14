@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "この章では独自のレイヤーを使い、本のレイヤーは継承しません。",
   "sound.settings": "効果音",
   "sound.questComplete": "クエスト達成",
+  "sound.chapterSound": "この章のクリア音",
   "sound.chapterComplete": "章のクリア",
   "sound.rewardClaimed": "報酬の受け取り",
   "sound.vanilla": "バニラ",

@@ -1,4 +1,4 @@
-import { writeSounds, checkSounds } from "./sounds";
+import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
 import { gameLocales, languageTemplate, translatedNames, writeLanguages } from "./gameLanguages";
 import { uiText } from "../i18n/messages";
@@ -154,7 +154,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (!replaced(path)) files.set(path, bytes);
     }
   }
-  if (!forPreview) await writeSounds(files, input.config, input.soundFiles);
+  if (!forPreview) {
+    preserveLegacyCompletion(files, input.config);
+    await writeSounds(files, input.config, input.soundFiles);
+  }
   const built = await buildLayouts(input.config, input.lang);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);

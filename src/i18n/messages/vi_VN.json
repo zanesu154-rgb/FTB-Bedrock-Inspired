@@ -1708,6 +1708,7 @@
   "ui.layers.chapterIndependent": "Chương này đã có lớp riêng và không còn kế thừa các lớp của sách.",
   "sound.settings": "Hiệu ứng âm thanh",
   "sound.questComplete": "Hoàn thành nhiệm vụ",
+  "sound.chapterSound": "Âm thanh hoàn thành chương này",
   "sound.chapterComplete": "Hoàn thành chương",
   "sound.rewardClaimed": "Nhận phần thưởng",
   "sound.vanilla": "Trò chơi gốc",

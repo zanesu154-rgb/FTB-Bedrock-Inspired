@@ -73,7 +73,7 @@ it("plays once per repeat cycle, but only the first cycle can complete a chapter
   h.submit();
   h.claim();
   expect(h.player.playSound.mock.calls.map(call => call[0])).toEqual([
-    "random.orb", "tzgq.sound." + chapter.id, "note.pling", "random.orb", "note.pling",
+    "tzgq.sound." + chapter.id, "note.pling", "random.orb", "note.pling",
   ]);
   expect(h.player.addExperience).toHaveBeenCalledTimes(4);
 });
@@ -154,5 +154,38 @@ it("plays on the initial automatic transition only, including polling and inspec
   Object.assign(h.player.dimension, { id: "minecraft:overworld" });
   for (let i = 0; i < 2; i++) h.conditions.inspect(h.player, h.campaign, h.scope, false, h.first, h.snapshot);
   for (let i = 0; i < 2; i++) h.conditions.completeCondition(h.player, h.campaign, h.scope, h.second, h.second.conditions[0], h.snapshot);
-  expect(h.player.playSound.mock.calls.map(call => call[0])).toEqual(["random.orb", "random.orb", "tzgq.sound." + chapter.id]);
+  expect(h.player.playSound.mock.calls.map(call => call[0])).toEqual(["random.orb", "tzgq.sound." + chapter.id]);
+});
+
+it("plays only the chapter override on the last required quest, even with legacy toast audio", () => {
+  for (const policy of [null, sounds]) {
+    const h = setup(policy);
+    h.campaign.chapters[0].completionSound = { source: "vanilla", id: "random.toast" };
+    h.submit();
+    h.player.playSound.mockClear();
+    h.teammate.playSound.mockClear();
+    h.submit(h.second);
+    expect(h.player.playSound.mock.calls).toEqual([["random.toast", { pitch: 1, volume: 1 }]]);
+    expect(h.teammate.playSound).not.toHaveBeenCalled();
+  }
+});
+
+it("plays the inherited chapter sound once instead of the last quest sound", () => {
+  const h = setup();
+  h.submit();
+  h.player.playSound.mockClear();
+  h.submit(h.second);
+  expect(h.player.playSound.mock.calls).toEqual([["tzgq.sound." + chapter.id, { pitch: 1.6, volume: 0.25 }]]);
+});
+
+it.each([{ source: "silent" }, { ...orb, volume: 0 }])("blocks chapter inheritance but retains quest policy for %o", ref => {
+  for (const silent of [true, false]) {
+    const h = setup();
+    h.campaign.chapters[0].completionSound = ref;
+    h.submit();
+    h.player.playSound.mockClear();
+    if (silent) h.second.completionSound = { source: "silent" };
+    h.submit(h.second);
+    expect(h.player.playSound.mock.calls).toEqual(silent ? [] : [["random.orb", { pitch: 1, volume: 1 }]]);
+  }
 });

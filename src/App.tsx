@@ -1135,6 +1135,8 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       </select>
       <Caption text="ui.followTheBookUsesTheCompletionNoticeSwitch" />
     </label>
+    <SoundPicker key={"sound/" + chapter.id} event="chapterSound" value={chapter.completionSound}
+      onChange={completionSound => state.updateChapter(chapter.id, { completionSound })} />
     <ChapterBackgroundCard key={chapter.id} chapterId={chapter.id} value={chapter.background} />
     <IconOptions />
   </>;
