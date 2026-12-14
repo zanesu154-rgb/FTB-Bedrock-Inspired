@@ -1,5 +1,7 @@
 # BTB（Beat The Bedrock）
 
+[English](README.en.md) · 简体中文
+
 BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java 版 FTB Quests。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。无需安装，打开网页即可使用。
 
 **[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/) · [更新日志](CHANGELOG.md)
@@ -38,7 +40,7 @@ BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java
 ## 主包、素材和备份
 
 - **主包物品**　在「文件」菜单中选择「导入主包」，选择 `.mcaddon`、`.mcpack` 或 `.zip`。物品选择器会显示识别到的物品或方块名称，选中后在下方显示标识符。进游戏测试时，仍需启用提供这些物品的主包。
-- **皮肤和素材**　可直接使用「默认」皮肤，也可在「皮肤」面板导入自己有权使用的素材。编辑器界面及浏览器内的玩家预览使用 Unifont 16.0.04。
+- **皮肤和素材**　可直接使用「默认」皮肤，也可在「皮肤」面板导入自己有权使用的素材。编辑器界面的西文使用 mac's Minecraft，其他文字及浏览器内的玩家预览使用 Unifont 16.0.04，两者均为 SIL OFL 1.1。
 - **本地保存**　项目保存在当前浏览器中。通过「文件 → 导出备份 JSON」保存可迁移的副本，通过「导入备份」将它恢复为一个独立的本地项目。复制项目会生成新的附加包 UUID。
 
 ## 示例下载
@@ -69,6 +71,7 @@ npm run test:browser
 - 附加包模板位于 `public/template/`。容器界面和预览实现见 [任务书容器界面](docs/chest-screen.md)及 [UI 对照记录](docs/ui-parity.md)。
 - 授权允许的本地素材可放入 `public/assets/quests/` 或 `public/assets/vanilla/`，分别用 `npm run assets` 和 `npm run vanilla-icons` 生成索引。生产构建默认从 `dist` 排除 `public/assets/`，仅在明确需要发布这些素材时设置 `COPY_PUBLIC_ASSETS=1`。
 - 正式站由 [GitHub Actions](.github/workflows/pages.yml) 构建 `dist` 并发布到 GitHub Pages。构建路径为 `/FTB-Bedrock-Inspired/`，仓库的 Pages Source 设为 GitHub Actions。
+- 各语言的人工校对表在 `docs/i18n/review/`。用 `node scripts/i18n-apply.mjs <文件>` 预览导回（加 `--write` 写入），再运行 `node scripts/i18n-review.mjs`。
 
 ### 更新原版中英文名称
 
@@ -92,5 +95,5 @@ npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/
 
 ## 许可证
 
-本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、Unifont 字体、WUPO 音效等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
+本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、mac's Minecraft 与 Unifont 字体、WUPO 音效等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
 
