@@ -503,6 +503,7 @@
   "ui.renameProject": "Renommer le projet",
   "ui.new": "Nouveau",
   "ui.copy": "Copier",
+  "ui.copyKey": "Copier la clé de langue",
   "ui.delete": "Supprimer",
   "ui.undo": "Annuler",
   "ui.redo": "Rétablir",

@@ -25,8 +25,12 @@ try {
     assert.equal(await button.innerText(), row.label);
     if (row.notice) {
       await button.click();
-      assert.ok((await option.innerText()).includes(dictionary[row.notice]));
+      const label = (await option.innerText()).replace(/✓/g, "").replace(/\s+/g, " ").trim();
+      assert.equal(label, row.label);
+      assert.equal(label.includes(dictionary[row.notice]), false);
       await button.click();
+      const preview = await page.locator(".locale-picker option[value='" + id + "']").innerText();
+      assert.ok(preview.includes(dictionary[row.notice]));
     }
     assert.equal(await page.locator(".locale-picker").inputValue(), "pt_BR");
     assert.ok(await page.locator(".file-menu summary:visible").first().innerText().then(label => label.includes(dictionary["ui.file"])));

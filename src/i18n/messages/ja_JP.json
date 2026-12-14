@@ -503,6 +503,7 @@
   "ui.renameProject": "プロジェクト名を変更",
   "ui.new": "新規",
   "ui.copy": "コピー",
+  "ui.copyKey": "言語キーをコピー",
   "ui.delete": "削除",
   "ui.undo": "元に戻す",
   "ui.redo": "やり直す",

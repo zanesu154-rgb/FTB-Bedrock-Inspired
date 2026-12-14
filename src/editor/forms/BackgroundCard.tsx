@@ -199,7 +199,7 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
     </select>}
     {layers.map((layer, i) => <div key={layer.id} draggable onDragStart={e => e.dataTransfer.setData("application/x-layer", String(i))}
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(parseInt(e.dataTransfer.getData("application/x-layer")), i); }}
-      className="flex items-center gap-1 rounded border"
+      className="flex min-w-0 items-center gap-1 rounded border"
       style={layer === selected ? { borderColor: "var(--accent)", background: "var(--accent-2)" } : { borderColor: "transparent" }}>
       <button className="ghost flex min-w-0 flex-1 items-center gap-2" aria-pressed={layer === selected} onClick={() => select(layer.id)}>
         <img src={state.backgroundUrls[layer.assetId]} alt="" width={32} style={{ maxHeight: 40, objectFit: "contain" }} />

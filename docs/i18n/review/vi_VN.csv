@@ -503,6 +503,7 @@
 "ui.renameProject","ui","Rename project","Đổi tên dự án","pending","","","","","重命名项目","sha256:0ebf7326f2c2bd6e14f3a8ece997072fcf116045bf206ae8315fe9b455b54ced"
 "ui.new","ui","New","Tạo mới","pending","","","","","新建","sha256:38797d5693defa12b4a638a120b18d3bf7e40d787a4792be3b03d81504fccaaa"
 "ui.copy","ui","Copy","Sao chép","pending","","","","","复制","sha256:2f945124d8a44be848ff42c1502f3d6c0c9b9c50c59dcbff20775b4bc8bd689e"
+"ui.copyKey","ui","Copy language key","Sao chép khóa ngôn ngữ","pending","","","","","复制语言键","sha256:47afef1ad7bccd86f649799b6f02a614194921dce1d1b9ef1260b471c670c813"
 "ui.delete","ui","Delete","Xóa","pending","","","","","删除","sha256:ed384de5371e59fcebce9678f6cf8be8e0378739455fa8d4645b5bafdd32bfd4"
 "ui.undo","ui","Undo","Hoàn tác","pending","","","","","撤销","sha256:a981e5acc4f34a22b3672e4eb843645df14d30ad9e0acbb9cc600be6ff7f9bf8"
 "ui.redo","ui","Redo","Làm lại","pending","","","","","重做","sha256:0912547d79a1868bf702cc2089e9d04736e83a72e0fa97987add61efd915301e"

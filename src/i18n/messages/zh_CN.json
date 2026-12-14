@@ -503,6 +503,7 @@
   "ui.renameProject": "重命名项目",
   "ui.new": "新建",
   "ui.copy": "复制",
+  "ui.copyKey": "复制语言键",
   "ui.delete": "删除",
   "ui.undo": "撤销",
   "ui.redo": "重做",

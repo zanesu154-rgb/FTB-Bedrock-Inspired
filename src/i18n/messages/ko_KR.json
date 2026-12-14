@@ -503,6 +503,7 @@
   "ui.renameProject": "프로젝트 이름 바꾸기",
   "ui.new": "새로 만들기",
   "ui.copy": "복사",
+  "ui.copyKey": "언어 키 복사",
   "ui.delete": "삭제",
   "ui.undo": "실행 취소",
   "ui.redo": "다시 실행",
