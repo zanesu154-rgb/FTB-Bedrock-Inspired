@@ -1,3 +1,4 @@
+import { defaultText } from "../i18n/messages";
 import { useState } from "react";
 import { publicUrl } from "../publicUrl";
 import { bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
@@ -34,8 +35,8 @@ function newBounty(): Bounty {
   };
 }
 const offerText = (offer: Bounty) => ({
-  en_US: { [offer.titleKey]: "New bounty", [offer.descriptionKey]: "Complete this task to claim your reward." },
-  zh_CN: { [offer.titleKey]: "新悬赏", [offer.descriptionKey]: "完成任务后可领取悬赏奖励。" },
+  en_US: { [offer.titleKey]: defaultText("bounty", "en_US"), [offer.descriptionKey]: defaultText("offer", "en_US") },
+  zh_CN: { [offer.titleKey]: defaultText("bounty", "zh_CN"), [offer.descriptionKey]: defaultText("offer", "zh_CN") },
 });
 
 function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {
@@ -75,7 +76,7 @@ export function BountyEditor() {
     set({ titleKey, icon: "book", slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
       failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
       pools: [{ id: newId("pool"), weight: 1, bounties: [offer] }] },
-    { en_US: { ...text.en_US, [titleKey]: state.lang.en_US[titleKey] || "Bounty board" }, zh_CN: { ...text.zh_CN, [titleKey]: state.lang.zh_CN[titleKey] || "悬赏榜" } });
+    { en_US: { ...text.en_US, [titleKey]: state.lang.en_US[titleKey] || defaultText("board", "en_US") }, zh_CN: { ...text.zh_CN, [titleKey]: state.lang.zh_CN[titleKey] || defaultText("board", "zh_CN") } });
   };
   if (!board) return <section className="bounty-editor"><h2>{uiText("ui.bountyBoard")}</h2>
     <button type="button" onClick={enable}>{uiText("ui.enableBountyBoard")}</button></section>;

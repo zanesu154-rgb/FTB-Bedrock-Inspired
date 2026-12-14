@@ -1,3 +1,10 @@
+import type { SiteLocale } from "../i18n/registry";
+import { message } from "../i18n/messages";
+import baseline from "../i18n/legacyNames.json";
+import dimensionNamesData from "../i18n/dimensionNames.json";
+import fallbackItemNamesData from "../i18n/fallbackItemNames.json";
+import biomeNamesData from "../i18n/biomeNames.json";
+import entityNamesData from "../i18n/entityNames.json";
 import { conditionIconItem, representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
@@ -895,130 +902,11 @@ export function bountyDetailUi(bounty: Bounty, d: number, language: LangPack | u
   return gate(`|detail:${id}|bounty_panel|`, 0, root);
 }
 
-const entityNames: Record<string, [string, string]> = {
-  "minecraft:zombie": ["Zombie", "僵尸"],
-  "minecraft:skeleton": ["Skeleton", "骷髅"],
-  "minecraft:creeper": ["Creeper", "苦力怕"],
-  "minecraft:warden": ["Warden", "监守者"],
-};
+const entityNames = entityNamesData as Record<string, string[]>;
 // Bedrock biome registry IDs and existing aliases accepted by the editor.
-const biomeNames: Record<string, [string, string]> = {
-  "minecraft:badlands": ["Badlands", "恶地"],
-  "minecraft:bamboo_jungle": ["Bamboo Jungle", "竹林"],
-  "minecraft:bamboo_jungle_hills": ["Bamboo Jungle Hills", "竹林丘陵"],
-  "minecraft:basalt_deltas": ["Basalt Deltas", "玄武岩三角洲"],
-  "minecraft:beach": ["Beach", "沙滩"],
-  "minecraft:birch_forest": ["Birch Forest", "桦木森林"],
-  "minecraft:birch_forest_hills": ["Birch Forest Hills", "桦木森林丘陵"],
-  "minecraft:birch_forest_hills_mutated": ["Tall Birch Hills", "高大桦木丘陵"],
-  "minecraft:birch_forest_mutated": ["Tall Birch Forest", "高大桦木森林"],
-  "minecraft:cherry_grove": ["Cherry Grove", "樱花树林"],
-  "minecraft:cold_beach": ["Snowy Beach", "积雪沙滩"],
-  "minecraft:cold_ocean": ["Cold Ocean", "冷水海洋"],
-  "minecraft:cold_taiga": ["Snowy Taiga", "积雪针叶林"],
-  "minecraft:cold_taiga_hills": ["Snowy Taiga Hills", "积雪针叶林丘陵"],
-  "minecraft:cold_taiga_mutated": ["Snowy Taiga Mountains", "积雪针叶林山地"],
-  "minecraft:crimson_forest": ["Crimson Forest", "绯红森林"],
-  "minecraft:dappled_forest": ["Dappled Forest", "斑驳森林"],
-  "minecraft:dark_forest": ["Dark Forest", "黑森林"],
-  "minecraft:deep_cold_ocean": ["Deep Cold Ocean", "冷水深海"],
-  "minecraft:deep_dark": ["Deep Dark", "深暗之域"],
-  "minecraft:deep_frozen_ocean": ["Deep Frozen Ocean", "冰冻深海"],
-  "minecraft:deep_lukewarm_ocean": ["Deep Lukewarm Ocean", "温水深海"],
-  "minecraft:deep_ocean": ["Deep Ocean", "深海"],
-  "minecraft:deep_warm_ocean": ["Deep Warm Ocean", "暖水深海"],
-  "minecraft:desert": ["Desert", "沙漠"],
-  "minecraft:desert_hills": ["Desert Hills", "沙漠丘陵"],
-  "minecraft:desert_mutated": ["Desert Lakes", "沙漠湖泊"],
-  "minecraft:dripstone_caves": ["Dripstone Caves", "溶洞"],
-  "minecraft:extreme_hills": ["Windswept Hills", "风袭丘陵"],
-  "minecraft:extreme_hills_edge": ["Mountain Edge", "山地边缘"],
-  "minecraft:extreme_hills_mutated": ["Windswept Gravelly Hills", "风袭沙砾丘陵"],
-  "minecraft:extreme_hills_plus_trees": ["Windswept Forest", "风袭森林"],
-  "minecraft:extreme_hills_plus_trees_mutated": ["Gravelly Mountains+", "沙砾山地+"],
-  "minecraft:flower_forest": ["Flower Forest", "繁花森林"],
-  "minecraft:forest": ["Forest", "森林"],
-  "minecraft:forest_hills": ["Wooded Hills", "繁茂丘陵"],
-  "minecraft:frozen_ocean": ["Frozen Ocean", "冰冻海洋"],
-  "minecraft:frozen_peaks": ["Frozen Peaks", "冰封山峰"],
-  "minecraft:frozen_river": ["Frozen River", "冻河"],
-  "minecraft:grove": ["Grove", "雪林"],
-  "minecraft:hell": ["Nether Wastes", "下界荒地"],
-  "minecraft:ice_caves": ["Ice Caves", "寒冰洞穴"],
-  "minecraft:ice_mountains": ["Snowy Mountains", "雪山"],
-  "minecraft:ice_plains": ["Snowy Plains", "雪原"],
-  "minecraft:ice_plains_spikes": ["Ice Spikes", "冰刺之地"],
-  "minecraft:jagged_peaks": ["Jagged Peaks", "尖峭山峰"],
-  "minecraft:jungle": ["Jungle", "丛林"],
-  "minecraft:jungle_edge": ["Sparse Jungle", "稀疏丛林"],
-  "minecraft:jungle_edge_mutated": ["Modified Jungle Edge", "变异丛林边缘"],
-  "minecraft:jungle_hills": ["Jungle Hills", "丛林丘陵"],
-  "minecraft:jungle_mutated": ["Modified Jungle", "变异丛林"],
-  "minecraft:legacy_frozen_ocean": ["Legacy Frozen Ocean", "旧版冰冻海洋"],
-  "minecraft:lukewarm_ocean": ["Lukewarm Ocean", "温水海洋"],
-  "minecraft:lush_caves": ["Lush Caves", "繁茂洞穴"],
-  "minecraft:mangrove_swamp": ["Mangrove Swamp", "红树林沼泽"],
-  "minecraft:meadow": ["Meadow", "草甸"],
-  "minecraft:mega_taiga": ["Old Growth Pine Taiga", "原始松木针叶林"],
-  "minecraft:mega_taiga_hills": ["Giant Tree Taiga Hills", "巨型针叶林丘陵"],
-  "minecraft:mesa": ["Badlands", "恶地"],
-  "minecraft:mesa_bryce": ["Eroded Badlands", "风蚀恶地"],
-  "minecraft:mesa_plateau": ["Badlands Plateau", "恶地高原"],
-  "minecraft:mesa_plateau_mutated": ["Modified Badlands Plateau", "变异恶地高原"],
-  "minecraft:mesa_plateau_stone": ["Wooded Badlands", "疏林恶地"],
-  "minecraft:mesa_plateau_stone_mutated": ["Modified Wooded Badlands Plateau", "变异疏林恶地高原"],
-  "minecraft:mushroom_island": ["Mushroom Fields", "蘑菇岛"],
-  "minecraft:mushroom_island_shore": ["Mushroom Field Shore", "蘑菇岛岸"],
-  "minecraft:nether_wastes": ["Nether Wastes", "下界荒地"],
-  "minecraft:ocean": ["Ocean", "海洋"],
-  "minecraft:pale_garden": ["Pale Garden", "苍白之园"],
-  "minecraft:plains": ["Plains", "平原"],
-  "minecraft:redwood_taiga_hills_mutated": ["Giant Spruce Taiga Hills", "巨型云杉针叶林丘陵"],
-  "minecraft:redwood_taiga_mutated": ["Old Growth Spruce Taiga", "原始云杉针叶林"],
-  "minecraft:river": ["River", "河流"],
-  "minecraft:roofed_forest": ["Dark Forest", "黑森林"],
-  "minecraft:roofed_forest_mutated": ["Dark Forest Hills", "黑森林丘陵"],
-  "minecraft:savanna": ["Savanna", "热带草原"],
-  "minecraft:savanna_mutated": ["Windswept Savanna", "风袭热带草原"],
-  "minecraft:savanna_plateau": ["Savanna Plateau", "热带高原"],
-  "minecraft:savanna_plateau_mutated": ["Shattered Savanna Plateau", "破碎热带高原"],
-  "minecraft:snowy_plains": ["Snowy Plains", "雪原"],
-  "minecraft:snowy_slopes": ["Snowy Slopes", "积雪山坡"],
-  "minecraft:soul_sand_valley": ["Soul Sand Valley", "灵魂沙峡谷"],
-  "minecraft:soulsand_valley": ["Soul Sand Valley", "灵魂沙峡谷"],
-  "minecraft:stone_beach": ["Stony Shore", "石岸"],
-  "minecraft:stony_peaks": ["Stony Peaks", "裸岩山峰"],
-  "minecraft:sulfur_caves": ["Sulfur Caves", "硫磺洞穴"],
-  "minecraft:sunflower_plains": ["Sunflower Plains", "向日葵平原"],
-  "minecraft:swamp": ["Swamp", "沼泽"],
-  "minecraft:swampland": ["Swamp", "沼泽"],
-  "minecraft:swampland_mutated": ["Swamp Hills", "沼泽丘陵"],
-  "minecraft:taiga": ["Taiga", "针叶林"],
-  "minecraft:taiga_hills": ["Taiga Hills", "针叶林丘陵"],
-  "minecraft:taiga_mutated": ["Taiga Mountains", "针叶林山地"],
-  "minecraft:the_end": ["The End", "末地"],
-  "minecraft:warm_ocean": ["Warm Ocean", "暖水海洋"],
-  "minecraft:warped_forest": ["Warped Forest", "诡异森林"],
-};
-const fallbackItemNames: Record<string, [string, string]> = {
-  "minecraft:oak_planks": ["Oak Planks", "橡木木板"],
-  "minecraft:torch": ["Torch", "火把"],
-  "minecraft:coal": ["Coal", "煤炭"],
-  "minecraft:netherrack": ["Netherrack", "地狱岩"],
-  "minecraft:book": ["Book", "书"],
-  "minecraft:oak_log": ["Oak Log", "橡木原木"],
-  "minecraft:iron_ingot": ["Iron Ingot", "铁锭"],
-  "minecraft:netherite_sword": ["Netherite Sword", "下界合金剑"],
-  "minecraft:diamond": ["Diamond", "钻石"],
-  "minecraft:enchanted_golden_apple": ["Enchanted Golden Apple", "附魔金苹果"],
-  "minecraft:dragon_egg": ["Dragon Egg", "龙蛋"],
-  "minecraft:nether_star": ["Nether Star", "下界之星"],
-};
-const dimensionNames: Record<string, [string, string]> = {
-  "minecraft:overworld": ["Overworld", "主世界"],
-  "minecraft:nether": ["Nether", "下界"],
-  "minecraft:the_end": ["The End", "末地"],
-};
+const biomeNames = biomeNamesData as Record<string, string[]>;
+const fallbackItemNames = fallbackItemNamesData as Record<string, string[]>;
+const dimensionNames = dimensionNamesData as Record<string, string[]>;
 
 export const vanillaItemNameIds = [...new Set([
   ...Object.keys(fallbackItemNames),
@@ -1030,7 +918,8 @@ const isEntityType = (type: string) => type === "kill" || type === "interact_ent
 const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
-  const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] : undefined;
+  const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] :
+    itemNames?.[(type === "reach_biome" ? "biome:" : "dimension:") + id];
   if (imported?.en_US || imported?.zh_CN) return [imported.en_US ?? imported.zh_CN!, imported.zh_CN ?? imported.en_US!];
   if (isItemType(type) && id === "minecraft:netherrack") return fallbackItemNames[id];
   if (isEntityType(type) && ENTITY_NAME_OVERRIDES[id]) {
@@ -1055,22 +944,24 @@ export function anyOfName(condition: Condition, locale: "en_US" | "zh_CN", itemN
   const separator = locale === "zh_CN" ? "/" : " / ";
   if (names.length <= 3) return names.join(separator);
   return locale === "zh_CN"
-    ? `${names.slice(0, 2).join(separator)} 等 ${names.length} 种`
+    ? `${names.slice(0, 2).join(separator)}${baseline.more}${names.length}${baseline.kinds}`
     : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
 }
 
-export function conditionWithWhen(text: string, entry: Condition, locale: keyof LangPack, itemNames?: ItemNames) {
+export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames) {
   return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>
     detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
 }
 
-export function defaultConditionText(entry: Condition, locale: keyof LangPack, format: (key: string, args: string[]) => string, itemNames?: ItemNames) {
+export function defaultConditionText(entry: Condition, locale: keyof LangPack, format: (key: string, args: string[]) => string, itemNames?: ItemNames, targetLocale?: SiteLocale) {
   const index = locale === "zh_CN" ? 1 : 0;
   const count = String("count" in entry ? entry.count : 1);
+  const group = groupName(entry) as Partial<Record<SiteLocale, string>> | undefined;
+  const localizedGroup = group?.[targetLocale ?? locale];
   if (entry.type === "kill" && entry.family) {
-    return format("tzgq.ui.kill_family", [groupName(entry)?.[locale] ?? entry.family, count]);
+    return format("tzgq.ui.kill_family", [localizedGroup ?? group?.[locale] ?? entry.family, count]);
   } else if (conditionTargets(entry).length > 1 || groupName(entry)) {
-    return format(`tzgq.ui.${entry.type}`, [anyOfName(entry, locale, itemNames), count]);
+    return format(`tzgq.ui.${entry.type}`, [localizedGroup ?? anyOfName(entry, locale, itemNames), count]);
   } else if (entry.type === "reach_height") {
     return format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
   } else if (entry.type === "reach_area") {
@@ -1090,9 +981,10 @@ export function defaultConditionText(entry: Condition, locale: keyof LangPack, f
   }
 }
 
-export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames): LangPack {
+export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
+    if (target && index !== 0) continue;
     const strings = result[locale];
     function format(key: string, args: string[]) {
       return (strings[key] ?? result.en_US[key] ?? key).replace(/%(\d+)/g, (match, n) => args[Number(n) - 1] ?? match);
@@ -1102,8 +994,8 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
       if (quest.repeatable) {
         const duration = formatCooldown(quest.repeatable.cooldownSec * 1000);
         strings[`${prefix}.repeatable`] = locale === "zh_CN"
-          ? `可重复 · 冷却 ${duration}`
-          : `Repeatable · Cooldown ${duration}`;
+          ? `${baseline.cooldown}${duration}`
+          : message(target ?? locale, "game.cooldown", { duration });
       }
       quest.conditions.forEach((entry, i) => {
         const count = String("count" in entry ? entry.count : 1);
@@ -1112,10 +1004,10 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
           text = format(key, [count]);
         } else {
-          text = defaultConditionText(entry, locale, format, itemNames);
+          text = defaultConditionText(entry, locale, format, itemNames, target);
           if (key) strings[key] = text;
         }
-        strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, locale, itemNames);
+        strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames);
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any
@@ -1134,7 +1026,7 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             : format(`tzgq.ui.${entry.unit}`, ["", key(String(entry.amount))]);
         }
         if (entry.type === "command") return own(format(entry.textKey, []));
-        return entry.textKey ? own(format(entry.textKey, [])) : format("tzgq.ui.loot_table", [key(lootTableName(normalizeLootTable(entry.table), locale) ?? normalizeLootTable(entry.table))]);
+        return entry.textKey ? own(format(entry.textKey, [])) : format("tzgq.ui.loot_table", [key(lootTableName(normalizeLootTable(entry.table), target ?? locale) ?? normalizeLootTable(entry.table))]);
       };
       quest.rewards.forEach((entry, i) => {
         if (entry.type === "random") {

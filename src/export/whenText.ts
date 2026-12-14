@@ -1,3 +1,6 @@
+import { message } from "../i18n/messages";
+import type { SiteLocale } from "../i18n/registry";
+import baseline from "../i18n/legacyNames.json";
 import type { EventWhen } from "../schema/quest";
 
 export function whenIsActive(when: EventWhen | undefined): boolean {
@@ -9,20 +12,21 @@ export function whenFieldCount(when: EventWhen | undefined): number {
   return [when.dimension, when.biome?.length, when.height, when.area, when.time].filter(Boolean).length;
 }
 
-export function withWhen(text: string, when: EventWhen | undefined, locale: "en_US" | "zh_CN", name: (id: string, kind: "dimension" | "biome") => string): string {
+export function withWhen(text: string, when: EventWhen | undefined, locale: SiteLocale, name: (id: string, kind: "dimension" | "biome") => string): string {
   if (!whenIsActive(when) || !when) return text;
+  const labelFor = (key: string) => message(locale, "game.when." + key);
   const zh = locale === "zh_CN";
   const parts: string[] = [];
   const dimension = when.dimension ?? when.area?.dimensionId;
   if (dimension && (zh || dimension !== when.area?.dimensionId)) {
     const label = name(dimension, "dimension");
-    parts.push(zh ? label : `In the ${label}`);
+    parts.push(zh ? label : message(locale, "game.when.in", { label }));
   }
   if (when.biome?.length) {
     const labels = when.biome.map(id => name(id, "biome"));
-    parts.push(labels.join(zh ? "或" : " or "));
+    parts.push(labels.join(labelFor("or")));
   }
-  const location = parts.join("的");
+  const location = parts.join(baseline.possessive);
   const bounds: string[] = [];
   if (when.height) {
     const { min, max } = when.height;
@@ -33,15 +37,15 @@ export function withWhen(text: string, when: EventWhen | undefined, locale: "en_
   if (when.area) {
     const min = when.area.min.join(", ");
     const max = when.area.max.join(", ");
-    bounds.push(zh ? `坐标 (${min}) 至 (${max})` : `${name(when.area.dimensionId, "dimension")} ${min} to ${max}`);
+    bounds.push(zh ? `${baseline.coordinates}(${min})${baseline.to}(${max})` : `${name(when.area.dimensionId, "dimension")} ${min}${labelFor("to")}${max}`);
   }
   if (!zh) {
-    if (when.time) bounds.push(when.time === "day" ? "Day" : "Night");
+    if (when.time) bounds.push(labelFor(when.time));
     return [text, ...parts, ...bounds].join(" · ");
   }
-  const time = when.time === "day" ? "白天" : when.time === "night" ? "夜晚" : "";
-  const region = bounds.length ? `${bounds.join(" 且 ")} 区域内` : "";
-  const place = [location, region].filter(Boolean).join("的 ");
-  if (place) return `${time}在${place}${text}`;
-  return time ? `在${time}${text}` : text;
+  const time = when.time ? labelFor(when.time) : "";
+  const region = bounds.length ? `${bounds.join(baseline.and)}${baseline.area}` : "";
+  const place = [location, region].filter(Boolean).join(baseline.regionJoin);
+  if (place) return `${time}${baseline.at}${place}${text}`;
+  return time ? `${baseline.at}${time}${text}` : text;
 }

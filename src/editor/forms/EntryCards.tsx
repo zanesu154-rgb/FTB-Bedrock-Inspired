@@ -1,3 +1,5 @@
+import { defaultText, uiText as dictionaryText } from "../../i18n/messages";
+import { message } from "../../i18n/messages";
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
@@ -52,7 +54,8 @@ const COMMON_FAMILIES = [
 ] as const;
 
 /** Vanilla entity families, common ones first (official names from the behavior pack). */
-function FamilyPicker({ value, locale, onChange }: { value: string; locale: "en_US" | "zh_CN"; onChange: (family: string) => void }) {
+function FamilyPicker({ value, onChange }: { value: string; onChange: (family: string) => void }) {
+  const locale = useEditor(state => state.siteLocale);
   const label = (id: string) => `${ENTITY_FAMILY_ART[id].name[locale]} · ${id}`;
   const common = COMMON_FAMILIES.filter(id => ENTITY_FAMILY_ART[id]);
   const rest = Object.keys(ENTITY_FAMILY_ART).filter(id => !common.includes(id as typeof common[number]))
@@ -67,12 +70,13 @@ function FamilyPicker({ value, locale, onChange }: { value: string; locale: "en_
 }
 
 /** Vanilla loot tables grouped by where they come from; custom paths stay in the text field below. */
-function LootTablePicker({ value, locale, onChange }: { value: string; locale: "en_US" | "zh_CN"; onChange: (table: string) => void }) {
-  const index = locale === "zh_CN" ? 1 : 0;
+function LootTablePicker({ value, onChange }: { value: string; onChange: (table: string) => void }) {
+  const locale = useEditor(state => state.siteLocale);
+
   return <label className="field">{uiText("ui.vanillaLootTable")}
     <select value={OFFICIAL_LOOT_TABLES.includes(value) ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
       <option value="">{uiText("ui.custom")}</option>
-      {LOOT_TABLE_GROUPS.map(group => <optgroup key={group.id} label={group.name[index]}>
+      {LOOT_TABLE_GROUPS.map(group => <optgroup key={group.id} label={message(locale, group.name)}>
         {OFFICIAL_LOOT_TABLES.filter(path => lootTableGroup(path) === group.id).map(path => <option key={path} value={path}>
           {lootTableName(path, locale) ?? path}
         </option>)}
@@ -234,7 +238,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           </select>
         </label>}
         {isKillFamily && <>
-          <FamilyPicker value={entry.family ?? ""} locale={context.locale} onChange={family => replace({ ...entry, family })} />
+          <FamilyPicker value={entry.family ?? ""} onChange={family => replace({ ...entry, family })} />
           <Field field={`conditions.${index}.family`} label={uiText("ui.familyID")} value={entry.family ?? ""}
             onCommit={value => replace({ ...entry, family: value.trim() })} />
         </>}
@@ -291,7 +295,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "script_event" && <>
           <Field field={`conditions.${index}.eventId`} label={uiText("ui.eventID")} value={entry.eventId}
             onCommit={value => replace({ ...entry, eventId: value.trim() })} />
-          <CopySnippet label="ui.exampleCommand" code={`/execute as <玩家> run scriptevent tzgq:signal ${entry.eventId}`} />
+          <CopySnippet label="ui.exampleCommand" code={`/execute as <${dictionaryText("default.player")}> run scriptevent tzgq:signal ${entry.eventId}`} />
           <CopySnippet label="ui.exampleScript" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
         </>}
         {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
@@ -348,7 +352,7 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
     </>;
   }
   return <>
-    <LootTablePicker value={normalizeLootTable(entry.table)} locale={locale} onChange={table => onChange({ ...entry, table })} />
+    <LootTablePicker value={normalizeLootTable(entry.table)} onChange={table => onChange({ ...entry, table })} />
     <Field field={`${fieldPrefix}.table`} label={uiText("ui.lootTablePath")} value={entry.table} placeholder="chests/simple_dungeon"
       onCommit={value => onChange({ ...entry, table: value.trim() })} />
     <Caption text="ui.acceptsChestsXLootTablesChestsXOr" />
@@ -372,8 +376,8 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         onType={kind => {
           const next = blankReward(entry.id, kind, commandTextKey(entry.id));
           if (kind === "command") {
-            setLang("en_US", next.textKey!, context.lang.en_US[next.textKey!] || "Speed boost");
-            setLang("zh_CN", next.textKey!, context.lang.zh_CN[next.textKey!] || "获得速度效果");
+            setLang("en_US", next.textKey!, context.lang.en_US[next.textKey!] || defaultText("speed", "en_US"));
+            setLang("zh_CN", next.textKey!, context.lang.zh_CN[next.textKey!] || defaultText("speed", "zh_CN"));
           }
           replace(next);
         }}
@@ -396,8 +400,8 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     const key = commandTextKey(entry.id, `_p${j}`);
                     const nextLeaf = blankLeafReward(nextType, key);
                     if (nextType === "command") {
-                      setLang("en_US", key, context.lang.en_US[key] || "Speed boost");
-                      setLang("zh_CN", key, context.lang.zh_CN[key] || "获得速度效果");
+                      setLang("en_US", key, context.lang.en_US[key] || defaultText("speed", "en_US"));
+                      setLang("zh_CN", key, context.lang.zh_CN[key] || defaultText("speed", "zh_CN"));
                     }
                     replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
                   }}>
@@ -433,8 +437,8 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     const key = commandTextKey(entry.id, `_o${k}`);
                     const nextLeaf = blankLeafReward(nextType, key);
                     if (nextType === "command") {
-                      setLang("en_US", key, context.lang.en_US[key] || "Speed boost");
-                      setLang("zh_CN", key, context.lang.zh_CN[key] || "获得速度效果");
+                      setLang("en_US", key, context.lang.en_US[key] || defaultText("speed", "en_US"));
+                      setLang("zh_CN", key, context.lang.zh_CN[key] || defaultText("speed", "zh_CN"));
                     }
                     replaceOptions(changeAt(entry.options, k, nextLeaf));
                   }}>

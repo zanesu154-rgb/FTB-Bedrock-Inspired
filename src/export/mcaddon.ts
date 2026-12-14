@@ -1,3 +1,5 @@
+import { translatedNames, writeLanguages } from "./gameLanguages";
+import { uiText } from "../i18n/messages";
 import { message } from "../i18n/messages";
 import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
 import { LOTTERY_RARITIES, lotteryAnimated } from "./lottery";
@@ -16,7 +18,7 @@ import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { spawnEggTextures } from "../schema/conditionArt";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
-import { parseLang, renderLang, type LangPack } from "../schema/lang";
+import { parseLang, type LangPack } from "../schema/lang";
 import { pageEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
@@ -31,6 +33,7 @@ import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
 import { effectiveBackground, toPageBackground } from "./background";
+import { withUiLocale } from "../i18n/messages";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
@@ -129,7 +132,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const detail = gate.reason === "confirm"
       ? `${message(input.siteLocale, "validation.limit")}\n${gate.overLimit.map((issue) => issue.message).join("\n")}`
       : issues.filter((issue) => issue.severity === "error").map((issue) => issue.message).join("\n");
-    throw new Error(detail || "校验未通过");
+    throw new Error(detail || uiText("error.mcaddon.81"));
   }
   const availableIcons = new Set([...iconsForValidation].filter((id) =>
     importedIcons.has(id) || uploads.has(id) || STATES.every((state) => input.template.has(resolveStateIcon(id, state).local.slice("template/".length))),
@@ -167,7 +170,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
   const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(entry => ({ id: bountyDetailId(entry.id), quest: bountyQuest(entry) }))) ?? [];
-  const detailLang = detailLanguage([...built.pages.flatMap(page => page.details ?? []), ...bountyDetails], {
+  const details = [...built.pages.flatMap(page => page.details ?? []), ...bountyDetails];
+  const detailLang = detailLanguage(details, {
     en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
     zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
   }, input.itemNames);
@@ -290,7 +294,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
     const path = `Quests_RP/${btbTexture(part)}`;
     const png = await input.loadFrame?.(`${btbFile(part)}.png`);
-    if (!png || !isPng(png)) throw Error(`缺少素材 ${btbFile(part)}.png`);
+    if (!png || !isPng(png)) throw Error(uiText("error.mcaddon.82", { p0: btbFile(part) }));
     put(`${path}.png`, png);
     const metadata = btbMetadata(part);
     const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
@@ -390,16 +394,20 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const manifestIdentity = { ...input.identity };
   if (input.lang.zh_CN["pack.name"]?.trim() || input.lang.en_US["pack.name"]?.trim()) {
     manifestIdentity.name = "pack.name";
-    putText(files, "Quests_BP/texts/languages.json", JSON.stringify(["en_US", "zh_CN"]));
     for (const locale of ["en_US", "zh_CN"] as const) {
       const name = input.lang[locale]["pack.name"]?.trim() || input.identity.name;
       detailLang[locale]["pack.name"] = name;
-      putText(files, `Quests_BP/texts/${locale}.lang`, renderLang("", { "pack.name": name }));
     }
   }
-  putText(files, "Quests_RP/texts/languages.json", `${JSON.stringify(["en_US", "zh_CN"])}\n`);
-  putText(files, "Quests_RP/texts/en_US.lang", renderLang(enTemplate, detailLang.en_US));
-  putText(files, "Quests_RP/texts/zh_CN.lang", renderLang(zhTemplate, detailLang.zh_CN));
+  // Reuse the English grammar slot for derived text without mutating the two project buckets.
+  writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", (locale, strings) => {
+    const names = translatedNames(locale, input.itemNames);
+    const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
+    addSidebarLanguage(translated, built.pages);
+    addSelectedSeriesLanguage(translated, input.config);
+    if (bounty) addBountyLanguage(bounty, translated, names);
+    return translated.en_US;
+  });
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
@@ -417,16 +425,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const shape of shapes) {
     const hover = resolveNodeHover(input.skin.id, shape).slice("template/".length);
     const hoverBytes = input.template.get(hover);
-    if (!hoverBytes) throw Error(`缺少节点悬停素材 ${hover}`);
+    if (!hoverBytes) throw Error(uiText("error.mcaddon.83", { p0: hover }));
     put(`Quests_RP/textures/tzgq/start_hover_${shape}.png`, hoverBytes);
     for (const state of STATES) {
       const source = resolveFrame(input.skin.id, shape, state);
-      if (!source) throw new Error(`形状 ${shape} 缺少 ${state} 底框`);
+      if (!source) throw new Error(uiText("error.mcaddon.84", { p0: shape, p1: state }));
       let bytes = frames.get(source);
       if (!bytes) {
         bytes = source.startsWith("template/") ? input.template.get(source.slice("template/".length)) : undefined;
         bytes ??= await input.loadFrame?.(source);
-        if (!bytes || !isPng(bytes)) throw new Error(`缺少可用的 PNG 底框素材 ${source}`);
+        if (!bytes || !isPng(bytes)) throw new Error(uiText("error.mcaddon.85", { p0: source }));
         frames.set(source, bytes);
       }
       put(`Quests_RP/textures/tzgq/${FRAME_PREFIX}${shape}_${state}.png`, bytes);
@@ -449,7 +457,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const part of [...SHELL, "claimable", "complete", "close"] as const) {
     const source = resolvePanelTexture(part);
     const bytes = input.template.get(source.slice("template/".length));
-    if (!bytes) throw new Error(`缺少素材 ${source}`);
+    if (!bytes) throw new Error(uiText("error.mcaddon.86", { p0: source }));
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
@@ -475,7 +483,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
   // The preview skips the structural self-check; every real export still runs it.
-  const problems = forPreview ? [] : selfCheck(files, required, externalTextures);
+  const problems = forPreview ? [] : withUiLocale(input.siteLocale, () => selfCheck(files, required, externalTextures));
   if (problems.length) throw new Error(problems.join("\n"));
   return { files, built, chestUi, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
@@ -520,7 +528,7 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
   const bytes = input.template.get(`Quests_RP/textures/tzgq/${name}`);
-  if (!bytes) throw new Error(`缺少素材 ${name}`);
+  if (!bytes) throw new Error(uiText("error.mcaddon.86", { p0: name }));
   put(`Quests_RP/textures/tzgq/${name}`, bytes);
 }
 
@@ -535,8 +543,7 @@ function replaced(path: string): boolean {
     || path === "Quests_RP/ui/tzgq/layouts.json"
     || path === "Quests_RP/ui/server_form.json"
     || path === "Quests_RP/ui/_ui_defs.json"
-    || path === "Quests_RP/texts/en_US.lang"
-    || path === "Quests_RP/texts/zh_CN.lang"
+    || (path.startsWith("Quests_RP/texts/") && path.endsWith(".lang"))
     || path === "Quests_RP/texts/languages.json"
     || path === "Quests_RP/textures/item_texture.json";
 }

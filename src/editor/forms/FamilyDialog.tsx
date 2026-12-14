@@ -31,6 +31,7 @@ export function applyFamilyDraft(entry: AnyOfCondition, draft: Draft): AnyOfCond
 export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfCondition; onCommit: (entry: AnyOfCondition) => void; onClose: () => void }) {
   const kind = anyOfKind(entry)!;
   const release = useReleaseArt();
+  const site = useEditor(state => state.siteLocale);
   const { lang, itemNames, iconUrls, importedResources, uploadedIconIds, locale } = useEditor();
   const primary = primaryOf(entry);
   const targets = conditionTargets(entry);
@@ -45,8 +46,8 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
     return <Modal title={uiText("ui.convertToItemFamily2")} onClose={onClose} onSubmit={() => {}} footer={null}>
       <div className="family-choices">
         {families.map(family => <button key={family.id} type="button" onClick={() => setDraft({ family, members: [...family.members] })}>
-          <ResourceArt icon={describe(family.members[0]).icon} label={family.name[locale]} />
-          <span>{family.name[locale]}</span>
+          <ResourceArt icon={describe(family.members[0]).icon} label={family.name[site] ?? family.name[locale]} />
+          <span>{family.name[site] ?? family.name[locale]}</span>
           <small>{uiText("ui.nKinds").replace("{n}", String(family.members.length))}{family.tag && kind === "item" ? ` · #${family.tag}` : ""}</small>
         </button>)}
         {!families.length && <p>{uiText("ui.nameIsNotInAnyBuiltInFamily").replace("{name}", self[locale] || primary)}</p>}
@@ -54,7 +55,7 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
       </div>
     </Modal>;
   }
-  const title = draft.family ? draft.family.name[locale] : uiText("ui.customAlternatives");
+  const title = draft.family ? draft.family.name[site] ?? draft.family.name[locale] : uiText("ui.customAlternatives");
   const remove = (id: string) => setDraft({ members: draft.members.filter(member => member !== id) });
   return <Modal title={uiText("ui.validItemsForName").replace("{name}", title)} onClose={onClose}
     onSubmit={() => { onCommit(applyFamilyDraft(entry, draft)); onClose(); }}

@@ -1,3 +1,4 @@
+import { uiText, withUiLocale } from "../i18n/messages";
 import { message } from "../i18n/messages";
 import { z } from "zod";
 import { QUEST_STATES } from "../export/contract";
@@ -18,7 +19,7 @@ const identity = z.object({
   bpScript: uuid,
   rpHeader: uuid,
   rpModule: uuid,
-}).strict().refine((value) => new Set([value.bpHeader, value.bpData, value.bpScript, value.rpHeader, value.rpModule]).size === 5, "导出 UUID 重复");
+}).strict().refine((value) => new Set([value.bpHeader, value.bpData, value.bpScript, value.rpHeader, value.rpModule]).size === 5, () => ({ message: uiText("error.backup.117") }));
 
 const selection = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("quest"), id: z.string() }).strict(),
@@ -60,7 +61,7 @@ const current = legacy.extend({
   edgeWidth: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
   entityVisibility: z.record(z.boolean()).optional(),
   skinId: z.enum(["prototype", "adrift", "btb"]),
-  skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), "皮肤覆盖图标 ID 非法"),
+  skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), () => ({ message: uiText("error.backup.118") })),
   view,
   blobs: z.array(z.object({
     logicalId: z.string().min(1),
@@ -101,18 +102,22 @@ export async function encodeBackup(
   }, null, 2);
 }
 
-export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"]) {
-  const raw: unknown = JSON.parse(text);
-  const document = migrateProject(raw);
-  const full = raw && typeof raw === "object" && "backupVersion" in raw ? current.parse(raw) : null;
-  if (!full) legacy.parse(raw);
+export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"], projectLanguage: "zh_CN" | "en_US" = "zh_CN") {
+  const { document, full } = withUiLocale(siteLocale, () => {
+    let raw: unknown;
+    try { raw = JSON.parse(text); } catch { throw Error(uiText("error.backup.invalidJson")); }
+    const document = migrateProject(raw);
+    const full = raw && typeof raw === "object" && "backupVersion" in raw ? current.parse(raw) : null;
+    if (!full) legacy.parse(raw);
+    return { document, full };
+  });
 
   const blobs = full?.blobs.map(({ logicalId, type, base64 }) => ({
     logicalId,
-    blob: new Blob([decodeBytes(base64)], { type }),
+    blob: new Blob([decodeBytes(base64, siteLocale)], { type }),
   })) ?? [];
   const blobIds = new Set(blobs.map(({ logicalId }) => logicalId));
-  if (blobIds.size !== blobs.length) throw new Error("备份含有重复的素材 ID");
+  if (blobIds.size !== blobs.length) throw new Error(uiText("error.backup.119", {}, siteLocale));
   const skinId: ProjectRow["skinId"] = full?.skinId === "btb" ? "btb" : "adrift";
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
@@ -136,7 +141,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
 
   return {
     ...document,
-    name: full?.name ?? "导入的项目",
+    name: full?.name ?? uiText("error.backup.120", {}, projectLanguage),
     identity: full?.exportIdentity ?? null,
     progressModeLocked,
     lockedModes,
@@ -160,8 +165,9 @@ function encodeBytes(bytes: Uint8Array): string {
   return chunks.join("");
 }
 
-function decodeBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(base64);
-  if (btoa(binary) !== base64) throw new Error("素材 base64 编码损坏");
+function decodeBytes(base64: string, locale?: ValidateContext["siteLocale"]): Uint8Array<ArrayBuffer> {
+  let binary: string;
+  try { binary = atob(base64); } catch { throw Error(uiText("error.backup.121", {}, locale)); }
+  if (btoa(binary) !== base64) throw Error(uiText("error.backup.121", {}, locale));
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }

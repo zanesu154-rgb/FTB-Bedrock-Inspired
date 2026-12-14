@@ -6,7 +6,7 @@ import { indexNames, resolveName } from "../../src/i18n/names";
 import { languagePaths } from "../../scripts/name-shards";
 
 it("publishes only reviewed menus and audits keys, controls and repeated parameters", () => {
-  expect(siteLanguages.map(row => row.id)).toEqual(["zh_CN", "en_US"]);
+  expect(siteLanguages.map(row => row.id)).toEqual(Object.keys(locales));
   for (const row of siteLanguages) expect(audit(dictionaries[row.id])).toEqual({ missing: [], extra: [], invalid: [] });
   expect(audit({ a: "{n}", b: "a\nb", c: "  ", x: "?" }, { a: "{n} {n}", b: "b", c: "c" }))
     .toEqual({ missing: ["c"], extra: ["x"], invalid: ["a","b"] });
@@ -15,7 +15,7 @@ it("publishes only reviewed menus and audits keys, controls and repeated paramet
 it("uses browser preference order, aliases and exact tags before regional defaults", () => {
   expect(matchLocale(["!", "de-DE", "pt_PT", "ja"], registered)).toBe("pt_BR");
   expect(matchLocale(["zh-Hant-TW"], registered)).toBe("zh_CN");
-  expect(matchLocale(["fr-FR"], siteLanguages)).toBe("en_US");
+  expect(matchLocale(["fr-FR"], siteLanguages)).toBe("fr_FR");
   expect(matchLocale(["ja-JP-u-ca-japanese"], registered)).toBe("ja_JP");
   expect(initialSiteLocale()).toBe("zh_CN");
   const rows = languages({ ...locales, pt_PT: { ...locales.pt_BR, tag: "pt-PT", primary: "", aliases: [], published: true } });
@@ -50,11 +50,70 @@ it("honours explicit choices and handles inaccessible storage or unpublished lan
   try {
     vi.stubGlobal("localStorage", { getItem: () => "en_US" });
     expect(initialSiteLocale()).toBe("en_US");
-    vi.stubGlobal("localStorage", { getItem: () => "vi_VN" });
+    vi.stubGlobal("localStorage", { getItem: () => "xx_YY" });
     expect(initialSiteLocale()).toBe("zh_CN");
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); } });
     expect(initialSiteLocale()).toBe("zh_CN");
   } finally {
     vi.unstubAllGlobals();
+  }
+});
+
+it("protects generated game strings and refuses to export a missing required key", async () => {
+  const { fillLanguage } = await import("../../src/export/gameLanguages");
+  expect(fillLanguage({ a: " " }, { a: "English" }, { a: "一", b: "二" }, ["a","b"])).toEqual({ a: "English", b: "二" });
+  expect(() => fillLanguage({}, {}, {}, ["tzgq.ui.missing"])).toThrow("tzgq.ui.missing");
+});
+
+it("checks untranslated files before fallback, including key uniqueness, formatting and controls", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { parseLang } = await import("../../src/schema/lang");
+  const base = dictionaries.zh_CN;
+  const keys = Object.keys(base).filter(key => /^(tzgq\.ui\.|ba\.)/.test(key));
+  for (const row of siteLanguages) {
+    const raw = readFileSync("src/i18n/messages/" + row.id + ".json", "utf8");
+    expect(raw.match(/^\s*"[\w./-]+":/gm)?.length, row.id).toBe(Object.keys(base).length);
+    const text = readFileSync("public/template/Quests_RP/texts/" + row.id + ".lang","utf8");
+    const table = parseLang(text);
+    const lines = text.split(/\r?\n/).filter(line => line && !line.startsWith("#"));
+    expect(lines.length).toBe(Object.keys(table).length);
+    for (const key of keys) {
+      expect(table[key], row.id + " " + key).toBe(dictionaries[row.id][key]);
+      // English highlights overflow counts, Chinese highlights scoreboard objectives. New dictionaries follow English.
+      const source = row.id === "zh_CN" ? base : dictionaries.en_US;
+      expect(table[key].match(/§./g) ?? []).toEqual(source[key].match(/§./g) ?? []);
+      expect(table[key]).not.toMatch(/[\x00-\x1f\ufffd]/);
+    }
+  }
+});
+
+it("keeps defaults in their own language buckets while localizing import errors", async () => {
+  const { useEditor } = await import("../../src/store/editorStore");
+  const { decodeBackup } = await import("../../src/store/backup");
+  const { defaultText } = await import("../../src/i18n/messages");
+  const original = useEditor.getState().siteLocale;
+  try {
+    for (const { id } of siteLanguages) {
+      useEditor.setState({ siteLocale: id });
+      for (const key of ["project", "book", "chapter", "description", "speed"]) {
+        for (const bucket of ["zh_CN", "en_US"] as const) {
+          expect(defaultText(key, bucket)).toBe(dictionaries[bucket]["default." + key]);
+        }
+      }
+      await expect(decodeBackup("{")).rejects.toThrow(dictionaries[id]["error.backup.invalidJson"]);
+      await expect(decodeBackup("{", "ja_JP")).rejects.toThrow(dictionaries.ja_JP["error.backup.invalidJson"]);
+      expect(defaultText("book", "en_US")).toBe("Quest Book");
+    }
+  } finally {
+    useEditor.setState({ siteLocale: original });
+  }
+});
+
+it("provides a dictionary label for every generated entity family", async () => {
+  const { OFFICIAL_ENTITY_FAMILIES } = await import("../../src/skin/itemFamilies");
+  for (const { id } of siteLanguages) {
+    for (const [family, { name }] of Object.entries(OFFICIAL_ENTITY_FAMILIES)) {
+      expect(name[id]).toBe(dictionaries[id]["entityFamily." + family]);
+    }
   }
 });

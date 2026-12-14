@@ -42,7 +42,9 @@ import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFI
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
 import { vanillaTextureUrl } from "../skin/itemArt";
-import { parseLang, type LangPack } from "../schema/lang";
+import type { SiteLocale } from "../i18n/registry";
+import { gameLocales } from "../export/gameLanguages";
+import { parseLang } from "../schema/lang";
 import { McText, stripFormatting } from "./mcText";
 import { useEditor } from "../store/editorStore";
 import { DetailEditor, editorRowShift } from "./DetailEditor";
@@ -59,7 +61,7 @@ type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   pageControl: (name: string) => UiControl | undefined;
   scrollThumb?: UiControl;
   textures: Map<string, Texture>;
-  language: LangPack;
+  language: Record<SiteLocale, Record<string, string>>;
   /** Rolling-cell texts per lottery reward (generated/lottery.js). */
   lotteryArt: Record<string, string[]>;
   bountyIcons: Map<string, string>;
@@ -217,7 +219,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
       url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
     });
   }
-  const languageFor = (locale: keyof LangPack) => parseLang(
+  const languageFor = (locale: SiteLocale) => parseLang(
     new TextDecoder().decode(result.files.get(`Quests_RP/texts/${locale}.lang`)),
   );
   const lotterySource = new TextDecoder().decode(result.files.get("Quests_BP/scripts/generated/lottery.js") ?? new Uint8Array());
@@ -226,10 +228,11 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
     { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
   const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
-  return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: { en_US: languageFor("en_US"), zh_CN: languageFor("zh_CN") } };
+  return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+export function PackagePreview({ previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  previewLocale: SiteLocale;
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
 }) {
@@ -453,7 +456,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
       ],
     } : artifact?.pageControl(bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
     const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
-      artifact?.language[state.locale][key] ?? artifact?.language.en_US[key]) ?? key;
+      artifact?.language[previewLocale][key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
       const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
       return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);
@@ -935,7 +938,7 @@ export function PackagePreview({ reference, referenceControls, simulation, setSi
           width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
-          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={state.locale}
+          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={previewLocale}
             data-package-scale={gui.scale} style={{
               width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
               transform: `scale(${gui.scale})`,

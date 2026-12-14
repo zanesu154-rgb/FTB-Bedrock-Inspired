@@ -1,10 +1,10 @@
 {
-  "zh_CN": {"label":"简体中文","tag":"zh-CN","html":"zh-CN","aliases":["zh-TW","zh-Hant","zh-HK"],"primary":"zh","published":true,"source":"official"},
+  "zh_CN": {"label":"简体中文","short":"中文","tag":"zh-CN","html":"zh-CN","aliases":["zh-TW","zh-Hant","zh-HK"],"primary":"zh","published":true,"source":"official"},
   "en_US": {"label":"English","tag":"en-US","html":"en","aliases":[],"primary":"en","published":true,"source":"official"},
-  "vi_VN": {"label":"Tiếng Việt","tag":"vi-VN","html":"vi-VN","aliases":[],"primary":"vi","published":false,"source":"community","notice":"locale.globalPack"},
-  "ja_JP": {"label":"日本語","tag":"ja-JP","html":"ja-JP","aliases":[],"primary":"ja","published":false,"source":"official"},
-  "ru_RU": {"label":"Русский","tag":"ru-RU","html":"ru-RU","aliases":[],"primary":"ru","published":false,"source":"official"},
-  "fr_FR": {"label":"Français","tag":"fr-FR","html":"fr-FR","aliases":[],"primary":"fr","published":false,"source":"official"},
-  "pt_BR": {"label":"Português (Brasil)","tag":"pt-BR","html":"pt-BR","aliases":["pt-PT"],"primary":"pt","published":false,"source":"official"},
-  "ko_KR": {"label":"한국어","tag":"ko-KR","html":"ko-KR","aliases":[],"primary":"ko","published":false,"source":"official"}
+  "vi_VN": {"label":"Tiếng Việt","tag":"vi-VN","html":"vi-VN","aliases":[],"primary":"vi","published":true,"source":"community","notice":"locale.globalPack"},
+  "ja_JP": {"label":"日本語","tag":"ja-JP","html":"ja-JP","aliases":[],"primary":"ja","published":true,"source":"official"},
+  "ru_RU": {"label":"Русский","tag":"ru-RU","html":"ru-RU","aliases":[],"primary":"ru","published":true,"source":"official"},
+  "fr_FR": {"label":"Français","tag":"fr-FR","html":"fr-FR","aliases":[],"primary":"fr","published":true,"source":"official"},
+  "pt_BR": {"label":"Português (Brasil)","tag":"pt-BR","html":"pt-BR","aliases":["pt-PT"],"primary":"pt","published":true,"source":"official"},
+  "ko_KR": {"label":"한국어","tag":"ko-KR","html":"ko-KR","aliases":[],"primary":"ko","published":true,"source":"official"}
 }

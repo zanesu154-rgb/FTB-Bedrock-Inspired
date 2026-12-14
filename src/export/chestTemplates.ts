@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import type { UiControl } from "./jsonUi";
 
 type Group = Record<string, UiControl>;
@@ -91,7 +92,7 @@ export function expandChestControl<T>(document: Record<string, unknown>, value: 
 function expandWith(document: Record<string, unknown>, value: unknown): unknown {
   function expand(value: unknown, variables: Record<string, unknown>, stack: string[]): unknown {
     if (typeof value === "string" && (/^\$q\d+_\d+$/.test(value) || value === "$desc_text")) {
-      if (!Object.hasOwn(variables, value)) throw Error(`缺少模板变量 ${value}`);
+      if (!Object.hasOwn(variables, value)) throw Error(uiText("error.chestTemplates.71", { p0: value }));
       return variables[value];
     }
     if (Array.isArray(value)) return value.map(item => expand(item, variables, stack));
@@ -113,7 +114,7 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
         }
         const name = typeof target === "string" && /^chest\.(graph|sidebar)_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
         const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer || group.chapter_rows);
-        if (!layer) throw Error(`缺少滚动内容 ${String(target)}`);
+        if (!layer) throw Error(uiText("error.chestTemplates.72", { p0: String(target) }));
         Object.assign(output, expand(layer, variables, stack));
         continue;
       }
@@ -123,8 +124,8 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
         continue;
       }
       const [, name, template] = reference;
-      if (stack.includes(template)) throw Error(`循环模板引用 ${template}`);
-      if (!Object.hasOwn(document, template)) throw Error(`缺少模板 ${template}`);
+      if (stack.includes(template)) throw Error(uiText("error.chestTemplates.73", { p0: template }));
+      if (!Object.hasOwn(document, template)) throw Error(uiText("error.chestTemplates.74", { p0: template }));
       const args = Object.fromEntries(Object.entries(child as object).map(([arg, item]) => [arg, expand(item, variables, stack)]));
       // `$name` arguments are template variables; other keys override the template's own properties.
       const vars = Object.fromEntries(Object.entries(args).filter(([arg]) => arg.startsWith("$")));

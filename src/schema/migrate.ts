@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { z } from "zod";
 import { EDITOR_SCHEMA_VERSION } from "./limits";
 import type { LangPack } from "./lang";
@@ -43,10 +44,10 @@ export function migrateProject(raw: unknown): StoredProject {
 }
 
 function readProject(raw: unknown, parse: typeof parseConfig): StoredProject {
-  if (!raw || typeof raw !== "object") throw new Error("项目数据损坏");
+  if (!raw || typeof raw !== "object") throw new Error(uiText("error.migrate.105"));
   const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: unknown };
   if (record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
-    throw new Error(`无法迁移的编辑器版本：${String(record.editorSchemaVersion)}`);
+    throw new Error(uiText("error.migrate.106", { p0: String(record.editorSchemaVersion) }));
   }
   return {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,

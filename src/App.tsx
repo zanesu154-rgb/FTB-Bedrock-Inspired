@@ -1,6 +1,6 @@
 import locales from "./i18n/locales.json";
-import { message } from "./i18n/messages";
-import { isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
+import { defaultText, message } from "./i18n/messages";
+import { type SiteLocale, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
@@ -36,7 +36,7 @@ import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
-import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, UNLOCK_WARNING, type ToastStyle } from "./export/contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
 import { buildPack } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
@@ -508,7 +508,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
     <div>{siteLanguages.map(({ id, label, notice }) =>
-      <button data-tour={id !== state.siteLocale ? "other-language" : undefined} key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
+      <button data-tour={id === siteLanguages.find(row => row.id !== state.siteLocale)?.id ? "other-language" : undefined} key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
         onClick={event => {
           state.setSiteLocale(id);
           const menu = event.currentTarget.closest("details")!;
@@ -524,7 +524,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
     {creating && <Modal tour="project-form" title={uiText("ui.newProject")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
       if (demoFrame) newPracticeProject(newName.trim());
-      else void state.createProject(newName.trim() || (template === "sample" ? uiText("ui.paritySample", state.locale) : undefined), template);
+      else void state.createProject(newName.trim() || undefined, template);
     }} footer={<button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("ui.new")}</button>}>
       <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
@@ -620,6 +620,9 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
 
 function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
+  // Phase B can read all exported languages. Editing still targets a project bucket.
+  const [readLocale, setReadLocale] = useState<SiteLocale>();
+  const previewLocale = state.display === "package" ? readLocale ?? state.locale : state.locale;
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
   const [reference, setReference] = useState<string | null>(null);
@@ -634,8 +637,15 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
         {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
           <option value="fit">{uiText("ui.fit")}</option><option value="100">100%</option><option value="200">200%</option>
         </select>}
-        <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={state.locale} onChange={(event) => isProjectLocale(event.target.value) && state.setLocale(event.target.value)}>
+        <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
+          if (isProjectLocale(value)) {
+            setReadLocale(undefined);
+            state.setLocale(value);
+          } else setReadLocale(siteLanguages.find(row => row.id === value)?.id);
+        }}>
           {Object.entries(projectLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {state.display === "package" && siteLanguages.filter(row => !isProjectLocale(row.id)).map(row =>
+            <option key={row.id} value={row.id}>{row.label}{row.notice && " · " + uiText(row.notice)}</option>)}
         </select></label>
       </div>
       {!bountyOpen && state.display === "package" && <div className="canvas-secondary"><label>{uiText("ui.simulateProgress")} <select value={state.preview}
@@ -645,7 +655,7 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
       <div className="canvas-content">
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
-          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
+          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -850,9 +860,10 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const newGroup = (chapterId?: string) => {
-    const id = state.addChapterGroup(uiText("ui.newGroup", state.locale), chapterId);
+    const title = defaultText("group", state.locale);
+    const id = state.addChapterGroup(title, chapterId);
     if (!id) return;
-    setName(uiText("ui.newGroup", state.locale));
+    setName(title);
     setRenaming(`group/${state.campaignId}/${id}`);
   };
   /** Sidebar group header in the tree: folds only here; its menu edits the group (chapter-sidebar.md §4). */
@@ -1076,7 +1087,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       <select aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
         if (value === "+") {
-          const title = window.prompt(uiText("ui.groupName"), uiText("ui.newGroup", state.locale));
+          const title = window.prompt(uiText("ui.groupName"), defaultText("group", state.locale));
           if (title?.trim()) state.addChapterGroup(title.trim(), chapter.id);
           return;
         }
@@ -1453,7 +1464,7 @@ function Unlock({ onClose }: { onClose: () => void }) {
       onSubmit={() => { if (armed) { unlockModes(); onClose(); } }}
       footer={<button className="modal-action" disabled={!armed}>{uiText("ui.unlockAnyway")}</button>}
     >
-      <p className="mb-3">{UNLOCK_WARNING}</p>
+      <p className="mb-3">{message(useEditor.getState().siteLocale, "ui.unlockWarning", { reason: PROGRESS_MODE_MIGRATION })}</p>
       <label className="modal-check"><input type="checkbox" checked={armed} onChange={(event) => setArmed(event.target.checked)} />{uiText("ui.iUnderstandUnlockProgressMode")}</label>
     </Modal>
   );

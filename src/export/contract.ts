@@ -1,3 +1,4 @@
+import { message } from "../i18n/messages";
 /**
  * Template literals the generator must stay aligned with.
  * Schema, preview, and export import these. Do not copy the words elsewhere.
@@ -15,8 +16,7 @@ export type EdgeState = typeof LOCKED | typeof ACTIVE | typeof COMPLETE;
 export const FRAME_PREFIX = "start_frame_";
 export const PROGRESS_MODE_MIGRATION = "Progress mode migration required";
 
-export const UNLOCK_WARNING =
-  `Existing saves may hit "${PROGRESS_MODE_MIGRATION}". 已有世界里的进度可能因此读不了。解锁不会更换附加包 UUID。`;
+export const UNLOCK_WARNING = message("zh_CN", "ui.unlockWarning", { reason: PROGRESS_MODE_MIGRATION });
 
 export const DETAIL_TOKEN = "TZGQ/v1/starter_detail";
 

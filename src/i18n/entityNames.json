@@ -1,0 +1,18 @@
+{
+  "minecraft:zombie": [
+    "Zombie",
+    "僵尸"
+  ],
+  "minecraft:skeleton": [
+    "Skeleton",
+    "骷髅"
+  ],
+  "minecraft:creeper": [
+    "Creeper",
+    "苦力怕"
+  ],
+  "minecraft:warden": [
+    "Warden",
+    "监守者"
+  ]
+}

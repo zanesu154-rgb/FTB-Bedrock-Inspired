@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { z } from "zod";
 import { CONFIG_ID_MAX, RESOURCE_ID_MAX } from "./limits";
 
@@ -121,11 +122,11 @@ const conditionV2 = z.discriminatedUnion("type", [
       ctx.addIssue({
         code: "custom",
         path: [hasEntity ? "family" : "entityId"],
-        message: hasEntity ? "击杀条件不能同时填写实体 ID 和家族" : "击杀条件必须填写实体 ID 或家族之一",
+        message: hasEntity ? uiText("error.quest.107") : uiText("error.quest.108"),
       });
     }
     if (hasFamily && value.entityIds?.length) {
-      ctx.addIssue({ code: "custom", path: ["entityIds"], message: "按家族击杀时不能再填写备选实体" });
+      ctx.addIssue({ code: "custom", path: ["entityIds"], message: uiText("error.quest.109") });
     }
   } else if (value.type === "reach_area") {
     for (let axis = 0; axis < 3; axis++) {
@@ -133,7 +134,7 @@ const conditionV2 = z.discriminatedUnion("type", [
         ctx.addIssue({
           code: "custom",
           path: ["max", axis],
-          message: "区域坐标要求每个轴都满足 min ≤ max",
+          message: uiText("error.quest.110"),
         });
       }
     }
@@ -143,23 +144,23 @@ const conditionV2 = z.discriminatedUnion("type", [
 
 function refineWhen(when: z.infer<typeof eventWhen>, ctx: z.RefinementCtx) {
   if (when.biome && new Set(when.biome).size !== when.biome.length) {
-    ctx.addIssue({ code: "custom", path: ["when", "biome"], message: "群系不能重复" });
+    ctx.addIssue({ code: "custom", path: ["when", "biome"], message: uiText("error.quest.111") });
   }
   if (when.height && when.height.min === undefined && when.height.max === undefined) {
-    ctx.addIssue({ code: "custom", path: ["when", "height"], message: "高度至少填写最低或最高" });
+    ctx.addIssue({ code: "custom", path: ["when", "height"], message: uiText("error.quest.112") });
   }
   if (when.height?.min !== undefined && when.height.max !== undefined && when.height.min > when.height.max) {
-    ctx.addIssue({ code: "custom", path: ["when", "height", "max"], message: "高度要求 min ≤ max" });
+    ctx.addIssue({ code: "custom", path: ["when", "height", "max"], message: uiText("error.quest.113") });
   }
   if (when.area) {
     for (let axis = 0; axis < 3; axis++) {
       if (when.area.min[axis] > when.area.max[axis]) {
-        ctx.addIssue({ code: "custom", path: ["when", "area", "max", axis], message: "区域坐标要求每个轴都满足 min ≤ max" });
+        ctx.addIssue({ code: "custom", path: ["when", "area", "max", axis], message: uiText("error.quest.110") });
       }
     }
   }
   if (when.dimension && when.area && when.dimension !== when.area.dimensionId) {
-    ctx.addIssue({ code: "custom", path: ["when", "dimension"], message: "维度必须与区域维度一致" });
+    ctx.addIssue({ code: "custom", path: ["when", "dimension"], message: uiText("error.quest.114") });
   }
 }
 
@@ -221,7 +222,7 @@ const rewardV2 = z.discriminatedUnion("type", [
     for (const entry of value.pool) {
       total += entry.weight;
       if (!Number.isSafeInteger(total)) {
-        ctx.addIssue({ code: "custom", path: ["pool"], message: "随机池权重总和超出安全整数范围" });
+        ctx.addIssue({ code: "custom", path: ["pool"], message: uiText("error.quest.115") });
         break;
       }
     }
@@ -347,7 +348,7 @@ const questV2 = quest.extend({
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {
-      ctx.addIssue({ code: "custom", path: ["depCount"], message: "仅计数依赖需要填写前置数量" });
+      ctx.addIssue({ code: "custom", path: ["depCount"], message: uiText("error.quest.116") });
     }
   });
 export const bountyWoods = ["oak", "birch", "bamboo", "spruce", "jungle", "warped", "cherry", "mangrove", "dark_oak", "crimson"] as const;

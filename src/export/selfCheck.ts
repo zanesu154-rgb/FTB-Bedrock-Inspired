@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { checkChestUi } from "./checkChestUi";
 import { type LayoutIndex } from "./checkJsonUi";
 
@@ -21,24 +22,24 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
       try {
         JSON.parse(body);
       } catch (error) {
-        errors.push(`${path} 不是合法 JSON：${error instanceof Error ? error.message : error}`);
+        errors.push(uiText("error.selfCheck.87", { p0: path, p1: error instanceof Error ? error.message : error }));
       }
     }
-    for (const rule of forbidden(body)) errors.push(`${path} 含有禁止字样 ${rule}`);
-    for (const uuid of TEMPLATE_UUIDS) if (body.includes(uuid)) errors.push(`${path} 仍使用模板 UUID ${uuid}`);
+    for (const rule of forbidden(body)) errors.push(uiText("error.selfCheck.88", { p0: path, p1: rule }));
+    for (const uuid of TEMPLATE_UUIDS) if (body.includes(uuid)) errors.push(uiText("error.selfCheck.89", { p0: path, p1: uuid }));
   }
   const bp = readJson(files, "Quests_BP/manifest.json", errors) as Manifest | undefined;
   const rp = readJson(files, "Quests_RP/manifest.json", errors) as Manifest | undefined;
   if (bp && rp) {
     const dep = bp.dependencies?.find((entry) => entry.uuid);
-    if (!dep || dep.uuid !== rp.header?.uuid) errors.push("BP 依赖的 UUID 不是 RP header");
-    if (JSON.stringify(dep?.version) !== JSON.stringify(rp.header?.version)) errors.push("BP 依赖版本与 RP header 不一致");
-    if (JSON.stringify(bp.header?.version) !== JSON.stringify(rp.header?.version)) errors.push("BP/RP 版本不一致");
+    if (!dep || dep.uuid !== rp.header?.uuid) errors.push(uiText("error.selfCheck.90"));
+    if (JSON.stringify(dep?.version) !== JSON.stringify(rp.header?.version)) errors.push(uiText("error.selfCheck.91"));
+    if (JSON.stringify(bp.header?.version) !== JSON.stringify(rp.header?.version)) errors.push(uiText("error.selfCheck.92"));
     const script = bp.modules?.find((entry) => entry.type === "script");
-    if (script?.entry !== "scripts/main.js") errors.push("脚本入口不是 scripts/main.js");
+    if (script?.entry !== "scripts/main.js") errors.push(uiText("error.selfCheck.93"));
     const uuids = [bp.header?.uuid, ...(bp.modules ?? []).map((entry) => entry.uuid), rp.header?.uuid, ...(rp.modules ?? []).map((entry) => entry.uuid)];
-    if (new Set(uuids).size !== uuids.length) errors.push("manifest UUID 有重复");
-    if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push("最低引擎版本被改掉了");
+    if (new Set(uuids).size !== uuids.length) errors.push(uiText("error.selfCheck.94"));
+    if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push(uiText("error.selfCheck.95"));
   }
   const entityPath = "Quests_BP/entities/quest_book_view.json";
   const entityFile = readJson(files, entityPath, errors) as {
@@ -46,33 +47,33 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
   } | undefined;
   const entity = entityFile?.["minecraft:entity"]?.description;
   if (entity?.identifier !== "tzgq:quest_book_view" || entity.is_summonable !== true || entity.is_spawnable !== false) {
-    errors.push(`${entityPath}：任务书实体必须允许脚本召唤，且不能生成刷怪蛋`);
+    errors.push(uiText("error.selfCheck.96", { p0: entityPath }));
   }
   const layouts = readLayouts(text("Quests_BP/scripts/generated/layout.js"), errors);
   errors.push(...checkChestUi(files, layouts, externalTextures));
   const have = new Set([...files.keys()].filter((path) => path.startsWith("Quests_RP/textures/tzgq/")));
   for (const texture of requiredPng) {
-    if (!have.has(`Quests_RP/${texture}`)) errors.push(`缺少素材 ${texture}`);
+    if (!have.has(`Quests_RP/${texture}`)) errors.push(uiText("error.mcaddon.86", { p0: texture }));
   }
   for (const path of have) {
     const rel = path.slice("Quests_RP/".length);
     if (rel.endsWith(".json")) {
       const png = `${rel.slice(0, -5)}.png`;
-      if (!requiredPng.includes(png)) errors.push(`多余的九宫格 ${rel}`);
-    } else if (!requiredPng.includes(rel)) errors.push(`多余素材 ${rel}`);
+      if (!requiredPng.includes(png)) errors.push(uiText("error.selfCheck.97", { p0: rel }));
+    } else if (!requiredPng.includes(rel)) errors.push(uiText("error.selfCheck.98", { p0: rel }));
   }
   const referenced = new Set<string>();
   const itemTexture = readJson(files, "Quests_RP/textures/item_texture.json", errors);
   if (itemTexture) collectTextures(itemTexture, referenced);
   for (const texture of referenced) {
     if (!texture.startsWith("textures/tzgq/")) continue;
-    if (!files.has(`Quests_RP/${texture}.png`)) errors.push(`JSON 引用了缺失贴图 ${texture}`);
+    if (!files.has(`Quests_RP/${texture}.png`)) errors.push(uiText("error.selfCheck.99", { p0: texture }));
   }
   for (const name of ["time_day", "time_night"] as const) {
     const texture = `textures/tzgq/${name}`;
     const referenced = [...files.entries()].some(([path, bytes]) =>
       /\.(json|js|lang)$/i.test(path) && new TextDecoder().decode(bytes).includes(texture));
-    if (referenced && !files.has(`Quests_RP/${texture}.png`)) errors.push(`缺少昼夜图标 ${texture}.png`);
+    if (referenced && !files.has(`Quests_RP/${texture}.png`)) errors.push(uiText("error.selfCheck.100", { p0: texture }));
   }
   errors.push(...missingScriptImports(files));
   return errors;
@@ -91,7 +92,7 @@ export function missingScriptImports(files: Map<string, Uint8Array>): string[] {
       const key = `${spec} -> ${resolved}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!files.has(resolved)) errors.push(`${path} 引用了缺失脚本 ${spec}`);
+      if (!files.has(resolved)) errors.push(uiText("error.selfCheck.101", { p0: path, p1: spec }));
     }
   }
   return errors;
@@ -137,7 +138,7 @@ type Manifest = {
 function readJson(files: Map<string, Uint8Array>, path: string, errors: string[]): unknown {
   const bytes = files.get(path);
   if (!bytes) {
-    errors.push(`缺少 ${path}`);
+    errors.push(uiText("error.selfCheck.102", { p0: path }));
     return undefined;
   }
   try {
@@ -151,14 +152,14 @@ function readLayouts(source: string, errors: string[]): LayoutIndex | undefined 
   const marker = "JSON.parse(";
   const start = source.indexOf(marker);
   if (start < 0) {
-    errors.push("layout.js 没有 JSON.parse");
+    errors.push(uiText("error.selfCheck.103"));
     return undefined;
   }
   const arg = source.slice(start + marker.length, source.lastIndexOf(")"));
   try {
     return JSON.parse(JSON.parse(arg)) as LayoutIndex;
   } catch (error) {
-    errors.push(`layout.js 无法解析：${error instanceof Error ? error.message : error}`);
+    errors.push(uiText("error.selfCheck.104", { p0: error instanceof Error ? error.message : error }));
     return undefined;
   }
 }

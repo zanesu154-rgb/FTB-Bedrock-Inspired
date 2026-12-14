@@ -1,3 +1,4 @@
+import baseline from "../i18n/legacyNames.json";
 /** Bedrock language keys whose legacy identifiers differ from current resource IDs. */
 export const vanillaNameOverrides: Readonly<Record<string, string>> = {
   oak_log: "tile.log.oak.name", spruce_log: "tile.log.spruce.name", birch_log: "tile.log.birch.name",
@@ -56,13 +57,13 @@ export function vanillaNameVariant(id: string): { id?: string; key?: string } {
 
 // Preserve the editor's established Chinese naming and auto-generated quest ID for oak.
 export const vanillaChineseOverrides: Readonly<Record<string, string>> = {
-  oak_log: "橡木原木",
-  oak_planks: "橡木木板",
+  oak_log: baseline.oakLog,
+  oak_planks: baseline.oakPlanks,
 };
 
 /** Official Bedrock zh_CN mistranslations overridden across picker, summaries, and in-game details. */
 export const ENTITY_NAME_OVERRIDES: Readonly<Record<string, { en_US: string; zh_CN: string }>> = {
-  "minecraft:wither_skeleton": { en_US: "Wither Skeleton", zh_CN: "凋零骷髅" },
-  "minecraft:zombie_villager_v2": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
-  "minecraft:zombie_villager": { en_US: "Zombie Villager", zh_CN: "僵尸村民" },
+  "minecraft:wither_skeleton": { en_US: "Wither Skeleton", zh_CN: baseline.witherSkeleton },
+  "minecraft:zombie_villager_v2": { en_US: "Zombie Villager", zh_CN: baseline.zombieVillager },
+  "minecraft:zombie_villager": { en_US: "Zombie Villager", zh_CN: baseline.zombieVillager },
 };

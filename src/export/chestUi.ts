@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
 import { coverCrop, defaultScrollPlacement, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
@@ -479,7 +480,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     controls: [
       ...(background?.scroll === "scroll" ? [{ custom_bg: backgroundControl(background, canvas) }] : []),
       ...page.edges.map((edge, index) => {
-        if (!edge.rect) throw Error(`缺少连线贴图尺寸 ${edge.texture}`);
+        if (!edge.rect) throw Error(uiText("error.chestUi.75", { p0: edge.texture }));
         const { x, y, width, height } = edge.rect;
         return { [`edge_${index}`]: {
           ...image(`textures/tzgq/${edge.texture}_${LOCKED}`, [x, y], [width, height], 1),

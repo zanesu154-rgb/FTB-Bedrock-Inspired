@@ -9,7 +9,7 @@ import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import { shownIcon } from "../skin/itemArt";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
-import { pickerNames } from "./resourceNames";
+import { pickerName } from "./resourceNames";
 import { resourceName, type SummaryContext } from "./forms/summaries";
 import { conditionTargets, supportsAnyOf, withTargets } from "../schema/anyOf";
 
@@ -114,14 +114,14 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
     kind === "entity" ? (uploadedIds?.has(id) ? icons[id] : icons["entity:" + id]) ?? releaseEntityIcon(release, id) ?? shownIcon(id) ?? icons[egg] ?? releaseIcon(release, egg, true) ?? shownIcon(egg) ??
       (vanilla && art(`items/spawn_eggs/spawn_egg_${vanilla}`)) :
     representativeIcon(kind, id, release);
-  const names = vanilla ? pickerNames[`${kind}/${vanilla}`] : undefined;
+  const path = kind + "/" + vanilla;
   const directory = release?.catalog ?? official;
   const entityOverride = kind === "entity" ? ENTITY_NAME_OVERRIDES[id] : undefined;
   const officialName = kind === "entity" ? directory.entities[id] : kind === "item" ? directory.items[id] : undefined;
   const imported = context.itemNames?.[importedResourceKey(id, kind === "entity")];
   const en = imported?.en_US ?? imported?.zh_CN ?? entityOverride?.en_US ?? officialName?.en_US ?? resourceName(id, types[kind], { ...context, locale: "en_US" });
   const zh = imported?.zh_CN ?? imported?.en_US ?? entityOverride?.zh_CN ?? officialName?.zh_CN ?? resourceName(id, types[kind], { ...context, locale: "zh_CN" });
-  return { id, icon, en_US: en === id ? names?.[0] ?? en : en, zh_CN: zh === id ? names?.[1] ?? zh : zh };
+  return { id, icon, en_US: en === id ? pickerName(path, "en_US") ?? en : en, zh_CN: zh === id ? pickerName(path, "zh_CN") ?? zh : zh };
 }
 
 export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTarget | undefined {

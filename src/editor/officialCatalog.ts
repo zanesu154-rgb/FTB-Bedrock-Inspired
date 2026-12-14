@@ -1,3 +1,4 @@
+import baseline from "../i18n/legacyNames.json";
 export type OfficialEntry = { key?: string; en_US?: string; zh_CN?: string; block?: boolean; technical?: boolean };
 export type OfficialCatalog = { items: Record<string, OfficialEntry>; entities: Record<string, OfficialEntry> };
 
@@ -20,9 +21,9 @@ export function isTechnicalItem(id: string) {
 export const vanillaEntityOverrides: Record<string, OfficialEntry> = {
   "minecraft:villager": { technical: true },
   "minecraft:zombie_villager": { technical: true },
-  "minecraft:villager_v2": { technical: false, en_US: "Villager", zh_CN: "村民" },
-  "minecraft:zombie_villager_v2": { technical: false, en_US: "Zombie Villager", zh_CN: "僵尸村民" },
-  "minecraft:frostbite": { en_US: "Frostbite", zh_CN: "极寒之噬" },
+  "minecraft:villager_v2": { technical: false, en_US: "Villager", zh_CN: baseline.villager },
+  "minecraft:zombie_villager_v2": { technical: false, en_US: "Zombie Villager", zh_CN: baseline.zombieVillager },
+  "minecraft:frostbite": { en_US: "Frostbite", zh_CN: baseline.frostbite },
   "minecraft:agent": { technical: true },
   "minecraft:npc": { technical: true },
 };
