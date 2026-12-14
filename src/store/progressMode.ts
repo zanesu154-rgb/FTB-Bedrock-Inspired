@@ -13,7 +13,9 @@ export type ExportIdentity = {
   bpScript: string;
   rpHeader: string;
   rpModule: string;
-  /** Quest-content hash from the last export. Target device is not part of it. */
+  /** Which target the saved resource-pack UUIDs were exported for. */
+  rpTarget?: "desktop" | "phone" | "custom";
+  /** Hash of the last export, ignoring files that exist only for the target device. */
   contentHash?: string;
 };
 

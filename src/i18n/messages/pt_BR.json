@@ -509,6 +509,7 @@
   "ui.redo": "Refazer",
   "ui.exportAddOn": "Exportar complemento",
   "ui.exportDesktopAndPhone": "Exportar computador e celular juntos",
+  "ui.ifTheBrowserBlockedADownload": "Se o navegador bloqueou um download, use estes links.",
   "ui.deleteProject": "Excluir projeto",
   "ui.deleteThisProjectThisCannotBeUndone": "Excluir este projeto? Esta ação não pode ser desfeita.",
   "ui.view": "Exibir",

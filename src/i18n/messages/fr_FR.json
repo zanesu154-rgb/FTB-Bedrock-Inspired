@@ -509,6 +509,7 @@
   "ui.redo": "Rétablir",
   "ui.exportAddOn": "Exporter l’extension",
   "ui.exportDesktopAndPhone": "Exporter ordinateur et téléphone ensemble",
+  "ui.ifTheBrowserBlockedADownload": "Si le navigateur a bloqué un téléchargement, utilisez ces liens.",
   "ui.deleteProject": "Supprimer le projet",
   "ui.deleteThisProjectThisCannotBeUndone": "Supprimer ce projet ? Cette action est irréversible.",
   "ui.view": "Affichage",

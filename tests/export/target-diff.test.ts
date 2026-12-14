@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
+import { isTargetSpecificRp } from "../../src/export/packIdentity";
 import { newIdentity } from "../../src/store/progressMode";
 import { context, minimal, loadTemplate, loadPublicFrame } from "../helpers";
 
@@ -32,4 +33,5 @@ it("lists files that differ between desktop and phone exports", async () => {
   expect(onlyDesktop.every(name => name.startsWith("Quests_RP/"))).toBe(true);
   expect(onlyPhone.every(name => name.startsWith("Quests_RP/"))).toBe(true);
   expect(changed).toContain("Quests_RP/ui/chest_screen.json");
+  for (const name of [...changed, ...onlyDesktop, ...onlyPhone]) expect(isTargetSpecificRp(name)).toBe(true);
 });
