@@ -34,7 +34,7 @@ import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FeedbackDialog, SponsorDialog, useSponsorMenu } from "./site/SiteExtras";
+import { FeedbackDialog, SponsorDialog, VercountHost, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
@@ -163,12 +163,15 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>;
-  if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
-    <Shell demoStep={demoStep} epoch={epoch} />
-    {demoStep === "install" && <Workshop key={epoch} />}
-  </div>;
-  return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
+  const screen = !ready
+    ? <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>
+    : demoFrame
+      ? <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
+          <Shell demoStep={demoStep} epoch={epoch} />
+          {demoStep === "install" && <Workshop key={epoch} />}
+        </div>
+      : <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
+  return <><VercountHost />{screen}</>;
 }
 
 type Panel = "tree" | "details";

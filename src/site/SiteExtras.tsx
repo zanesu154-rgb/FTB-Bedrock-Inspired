@@ -6,7 +6,7 @@ import { publicUrl } from "../publicUrl";
 import { useEditor } from "../store/editorStore";
 import packageJson from "../../package.json";
 import {
-  DISCORD_INVITE, diagnosticLines, issueLink, sponsorOrder, vercountEnabled, vercountScript, visitLabel,
+  DISCORD_INVITE, diagnosticLines, ensureVercount, issueLink, sponsorOrder, vercountEnabled, visitLabel,
   type SponsorId,
 } from "./siteLinks";
 
@@ -76,30 +76,28 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   </Modal>;
 }
 
-export function VisitCount() {
-  const [label, setLabel] = useState("");
-  useEffect(() => {
-    if (!vercountEnabled()) return;
-    const script = document.createElement("script");
-    script.src = vercountScript;
-    script.defer = true;
-    script.dataset.vercount = "1";
-    document.body.append(script);
-    const read = () => visitLabel(
-      document.getElementById("vercount_value_site_pv")?.textContent,
-      document.getElementById("vercount_value_site_uv")?.textContent,
-    );
-    const timer = window.setInterval(() => {
-      const next = read();
-      if (next) { setLabel(next); window.clearInterval(timer); }
-    }, 400);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 8000);
-    return () => { window.clearInterval(timer); window.clearTimeout(stop); script.remove(); };
-  }, []);
+/** Hidden counters the production script fills once, at startup. The feedback dialog only reads them. */
+export function VercountHost() {
+  useEffect(() => { ensureVercount(document); }, []);
+  if (!vercountEnabled()) return null;
   return <>
     <span id="vercount_value_site_pv" hidden />
     <span id="vercount_value_site_uv" hidden />
-    {label && <p className="visit-count">{label}</p>}
   </>;
+}
+
+export function VisitCount() {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    const read = () => setLabel(visitLabel(
+      document.getElementById("vercount_value_site_pv")?.textContent,
+      document.getElementById("vercount_value_site_uv")?.textContent,
+    ));
+    read();
+    const timer = window.setInterval(read, 400);
+    const stop = window.setTimeout(() => window.clearInterval(timer), 8000);
+    return () => { window.clearInterval(timer); window.clearTimeout(stop); };
+  }, []);
+  return label ? <p className="visit-count">{label}</p> : null;
 }
 

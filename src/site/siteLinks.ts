@@ -13,6 +13,22 @@ export function vercountEnabled(flag = import.meta.env.VITE_ENABLE_VERCOUNT) {
   return flag === "1";
 }
 
+type VercountDocument = {
+  querySelector(selector: string): unknown;
+  createElement(tag: "script"): { src: string; defer: boolean; dataset: { vercount?: string } };
+  body: { append(node: unknown): void };
+};
+
+/** Insert the visit counter once per page. Later calls, including opening the feedback dialog, do not add another copy. */
+export function ensureVercount(doc: VercountDocument = document, enabled = vercountEnabled()) {
+  if (!enabled || doc.querySelector("script[data-vercount]")) return;
+  const script = doc.createElement("script");
+  script.src = vercountScript;
+  script.defer = true;
+  script.dataset.vercount = "1";
+  doc.body.append(script);
+}
+
 export function visitLabel(pv: string | null | undefined, uv: string | null | undefined) {
   if (!pv || !uv || !/^[1-9]\d*$/.test(pv) || !/^[1-9]\d*$/.test(uv)) return "";
   return text("ui.visits", { pv, uv });
