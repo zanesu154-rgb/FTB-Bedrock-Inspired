@@ -1,3 +1,4 @@
+import { expandTechnical } from "./i18n-quality.mjs";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { parse } from "csv-parse/sync";
@@ -55,7 +56,7 @@ function apply(path, write) {
     if (!Object.hasOwn(english, key)) { reject("未知键"); continue; }
     if (source_fingerprint !== fingerprint(key)) { reject("英文已变更", "跳过"); continue; }
     if (row.english !== english[key]) { reject("英文列被修改"); continue; }
-    const problem = issue(key, translation);
+    const problem = issue(key, translation, id);
     if (problem || !status) { reject(problem ?? "状态无效"); continue; }
     const previous = reviews[key];
     if (current(previous, key, table[key]) && previous.status === "approved" && status === "pending") {
@@ -75,18 +76,18 @@ function apply(path, write) {
   if (counts.有问题) throw Error("请修复有问题的行，未写入");
   if (!write || counts.跳过 === rows.length) return;
 
-  checkDictionary(table);
+  checkDictionary(table, id);
   // Fixed game strings are also checked against their resource-pack copies.
   const template = `public/template/Quests_RP/texts/${id}.lang`;
   if (existsSync(template)) {
     const original = readFileSync(template, "utf8");
     const updated = original.replace(/^([^=\r\n]+)=.*$/gm, (line, key) =>
-      changed.has(key) ? key + "=" + table[key] : line);
+      changed.has(key) ? key + "=" + expandTechnical(table[key]) : line);
     if (original !== updated) save(template, updated);
   }
   if (changed.size) save(dictionary(id), JSON.stringify(table, null, 2) + "\n");
   save(metadata(id), JSON.stringify(reviews, null, 2) + "\n");
-  checkDictionary(read(dictionary(id)));
+  checkDictionary(read(dictionary(id)), id);
   console.log("已写入，词典完整性检查通过");
 }
 

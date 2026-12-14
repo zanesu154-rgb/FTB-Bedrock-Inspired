@@ -1,3 +1,4 @@
+import { qualityIssue } from "./i18n-quality.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -46,18 +47,19 @@ export function unprotect(column, text) {
 
 const params = text => (text.match(/\{\w+\}|%\d+/g) ?? []).sort().join(",");
 const codes = text => (text.match(/§.?/gu) ?? []).join("");
-export function issue(key, value) {
+export function issue(key, value, locale) {
   if (!Object.hasOwn(english, key)) return "未知键";
   if (typeof value !== "string" || !value.trim()) return "空译文";
   if (/[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff\ufffd]/u.test(value)) return "非法字符或换行";
   if (/^(tzgq\.ui|ba)\./.test(key) && value.includes("\\n")) return "多余换行";
   if (/[{}]/.test(value.replace(/\{\w+\}/g, "")) || params(value) !== params(english[key])) return "占位符不一致";
   if (codes(value) !== codes(english[key])) return "§ 格式码不一致";
+  return qualityIssue(locale, english[key], value);
 }
 
-export function checkDictionary(table) {
+export function checkDictionary(table, locale) {
   for (const key of new Set([...Object.keys(english), ...Object.keys(table)])) {
-    const problem = issue(key, table[key]);
+    const problem = issue(key, table[key], locale);
     if (problem) throw Error(key + " " + problem);
   }
 }

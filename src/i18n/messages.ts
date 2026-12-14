@@ -1,3 +1,4 @@
+import technical from "./technical.json";
 import { fallback, siteLanguages, type SiteLocale } from "./registry";
 import zh from "./messages/zh_CN.json";
 import en from "./messages/en_US.json";
@@ -31,7 +32,8 @@ export function resolveMessage(key: string, locale: string, tables = dictionarie
 
 export function message(locale: SiteLocale = "zh_CN", key: string, args: Record<string, unknown> = {}) {
   return resolveMessage(key, locale).value.replace(/\{(\w+)\}/g, (token, name) =>
-    Object.hasOwn(args, name) ? String(args[name]) : token);
+    Object.hasOwn(technical, name) ? technical[name as keyof typeof technical] :
+      Object.hasOwn(args, name) ? String(args[name]) : token);
 }
 
 // Synchronous schema callbacks run outside React. Read the current selection

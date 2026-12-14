@@ -3,22 +3,22 @@
 ## For reviewers
 
 1. Download your language file below and open it as UTF-8 CSV. Keep its filename and header.
-2. Compare **english** with **translation**. Edit **translation** directly. Use **context** and **term_refs** for guidance. **chinese** is optional reference. Keep placeholders such as %1 and {name}, § formatting codes and spacing intact. Use a single line per translation.
+2. Compare **english** with **translation**. Edit **translation** directly. Use **context** and **term_refs** for guidance. **chinese** is optional reference. Keep placeholders such as %1, {name} and {dayClock} (fixed technical values), § formatting codes and spacing intact. Use a single line per translation.
 3. Set **status** to **pending** (待校对), **approved** (已批准) or **rejected** (退回). Add your name in **reviewer** and explain any concerns in **notes**. To request a revision without replacing the current wording, keep the translation unchanged.
 4. Save as UTF-8 CSV and send the file back to the author. Leave all other columns unchanged.
 
 ## 给校对者
 
-下载下表中自己语言的文件，按 UTF-8 CSV 打开。对照 **english** 直接修改 **translation**，中文仅供参考。保留占位符、§ 格式码和空格，不在译文中换行。**status** 填 pending（待校对）、approved（已批准）或 rejected（退回）。导回时也接受中文状态，保存时统一转为英文。请在 **reviewer** 署名，在 **notes** 说明退回原因。只提意见时保留原译文。其他列、表头和文件名请保持不变，保存为 UTF-8 CSV 后交回作者。
+下载下表中自己语言的文件，按 UTF-8 CSV 打开。对照 **english** 直接修改 **translation**，中文仅供参考。路径、命令等由程序填入，请保留 {dayClock} 等占位符、§ 格式码和空格，不在译文中换行。**status** 填 pending（待校对）、approved（已批准）或 rejected（退回）。导回时也接受中文状态，保存时统一转为英文。请在 **reviewer** 署名，在 **notes** 说明退回原因。只提意见时保留原译文。其他列、表头和文件名请保持不变，保存为 UTF-8 CSV 后交回作者。
 
 | File / 文件 | Keys / 总数 | Pending / 待校对 | Approved / 已批准 | Rejected / 退回 | Missing / 缺失或空值 | Extra / 多余 | Same as English / 英文同文 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | [Tiếng Việt (vi_VN)](review/vi_VN.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 280 |
-| [日本語 (ja_JP)](review/ja_JP.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 41 |
+| [日本語 (ja_JP)](review/ja_JP.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 30 |
 | [Русский (ru_RU)](review/ru_RU.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 32 |
-| [Français (fr_FR)](review/fr_FR.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 111 |
+| [Français (fr_FR)](review/fr_FR.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 112 |
 | [Português (Brasil) (pt_BR)](review/pt_BR.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 90 |
-| [한국어 (ko_KR)](review/ko_KR.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 62 |
+| [한국어 (ko_KR)](review/ko_KR.csv) | 1652 | 1652 | 0 | 0 | 0 | 0 | 61 |
 
 ## Author workflow / 作者导回
 
