@@ -508,6 +508,7 @@
   "ui.undo": "Annuler",
   "ui.redo": "Rétablir",
   "ui.exportAddOn": "Exporter l’extension",
+  "ui.exportDesktopAndPhone": "Exporter ordinateur et téléphone ensemble",
   "ui.deleteProject": "Supprimer le projet",
   "ui.deleteThisProjectThisCannotBeUndone": "Supprimer ce projet ? Cette action est irréversible.",
   "ui.view": "Affichage",

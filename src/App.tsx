@@ -44,6 +44,7 @@ import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
 import { buildPack, controlsWarning, estimateBookControls } from "./export/mcaddon";
+import { identityForTarget, nextPackVersion, questContentHash } from "./export/packIdentity";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
@@ -1025,6 +1026,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
   }, [tab, selectedQuest]);
   const version = useEditor(state => state.identity?.version);
   const versionLocked = useEditor(state => state.progressModeLocked || Object.keys(state.lockedModes).length > 0);
+  const sameContent = useEditor(state => state.identity?.contentHash === questContentHash(state.config, state.lang));
   const errors = issues.filter((issue) => issue.severity === "error").length;
   return (
     <aside className="prop-col">
@@ -1039,7 +1041,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
-        <p className="next-version">{uiText("ui.nextExportVersion")} {nextPackVersion(version, versionLocked).join(".")}</p>
+        <p className="next-version">{uiText("ui.nextExportVersion")} {nextPackVersion(version, versionLocked, sameContent).join(".")}</p>
       </div>
     </aside>
   );
@@ -1400,15 +1402,13 @@ function IconOptions() {
   );
 }
 
-function nextPackVersion(current: [number, number, number] | undefined, published: boolean) {
-  if (!current) return [1, 0, 0];
-  return published ? [current[0], current[1], current[2] + 1] : current;
-}
-
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const state = useEditor();
   const name = currentPackName(state);
-  const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, state.progressModeLocked || Object.keys(state.lockedModes).length > 0).join("."));
+  const published = state.progressModeLocked || Object.keys(state.lockedModes).length > 0;
+  const sameContent = state.identity?.contentHash === questContentHash(state.config, state.lang);
+  const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, published, sameContent).join("."));
+  const [bothTargets, setBothTargets] = useState(false);
   const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
@@ -1443,11 +1443,12 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
       {siteLanguages.filter(row => row.notice).map(row => <p key={row.id}>{row.label} · {uiText(row.notice!)}</p>)}
+      <label className="modal-check"><input type="checkbox" checked={bothTargets} onChange={event => setBothTargets(event.target.checked)} />{uiText("ui.exportDesktopAndPhone")}</label>
       <label className="mb-2 block">{uiText("ui.version")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("ui.skin")}
         <select aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
@@ -1678,34 +1679,39 @@ function iconPackSummary(count: number, bytes: number) {
   return uiText("ui.count3DIconsBytesBytes").replace("{count}", String(count)).replace("{bytes}", String(bytes));
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }, bothTargets = false) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
     setMessage(uiText("ui.enterThreeVersionNumbersEG10"));
     return;
   }
+  const contentHash = questContentHash(state.config, state.lang);
   if (state.identity && (state.progressModeLocked || Object.keys(state.lockedModes).length)) {
+    const same = state.identity.contentHash === contentHash;
     const index = parts.findIndex((part, i) => part !== state.identity!.version[i]);
-    if (index < 0 || parts[index] < state.identity.version[index]) {
+    if ((!same && index < 0) || (index >= 0 && parts[index] < state.identity.version[index])) {
       setMessage(uiText("ui.theExportVersionMustBeNewerThanThe"));
       return;
     }
   }
   setBusy(true);
   try {
-    const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number] };
+    const identity = { ...(state.identity ?? newIdentity(name)), name, version: parts as [number, number, number], contentHash };
     const [template, uploads, art] = await Promise.all([loadTemplate(), state.readUploads(), release]);
-    const result = await buildPack({
+    const jobs = bothTargets ? (["desktop", "phone"] as const) : [state.bookTarget.kind === "phone" ? "phone" as const : state.bookTarget.kind === "custom" ? "custom" as const : "desktop" as const];
+    const packs = [];
+    for (const target of jobs) {
+      packs.push({ target, result: await buildPack({
       siteLocale: state.siteLocale,
       config: state.config,
       edgeWidth: state.edgeWidth,
-      bookTarget: state.bookTarget,
+      bookTarget: target === "custom" ? state.bookTarget : { kind: target },
+      identity: target === "phone" || target === "desktop" ? identityForTarget(identity, target) : identity,
       lang: state.lang,
       itemNames: state.itemNames,
       importedResources: state.importedResources,
       ...importOptions,
-      identity,
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
       uploads,
@@ -1721,12 +1727,17 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       toastMaxVisible,
       progressModeLocked: state.progressModeLocked,
       lockedModes: state.lockedModes,
-    });
+    }) });
+    }
+    const result = packs[0].result;
     if (useEditor.getState().projectId === state.projectId) {
       state.noteIdentity(identity);
       state.noteExported();
     }
-    downloadFile(new Blob([result.bytes], { type: "application/octet-stream" }), `${name}.mcaddon`);
+    for (const pack of packs) {
+      const file = bothTargets ? `${name}_${pack.target}_${parts.join(".")}.mcaddon` : `${name}.mcaddon`;
+      downloadFile(new Blob([pack.result.bytes], { type: "application/octet-stream" }), file);
+    }
     const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
     const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
       `${campaignId}/${chapterId}/${pageId} · ${questId}`);

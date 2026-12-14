@@ -508,6 +508,7 @@
   "ui.undo": "撤销",
   "ui.redo": "重做",
   "ui.exportAddOn": "导出附加包",
+  "ui.exportDesktopAndPhone": "同时导出电脑版和手机版",
   "ui.deleteProject": "删除项目",
   "ui.deleteThisProjectThisCannotBeUndone": "确定删除这个项目？此操作不能撤销。",
   "ui.view": "视图",

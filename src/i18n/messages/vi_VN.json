@@ -508,6 +508,7 @@
   "ui.undo": "Hoàn tác",
   "ui.redo": "Làm lại",
   "ui.exportAddOn": "Xuất gói tiện ích",
+  "ui.exportDesktopAndPhone": "Xuất cả bản máy tính và điện thoại",
   "ui.deleteProject": "Xóa dự án",
   "ui.deleteThisProjectThisCannotBeUndone": "Xóa dự án này? Không thể hoàn tác thao tác này.",
   "ui.view": "Hiển thị",

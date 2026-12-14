@@ -13,6 +13,8 @@ export type ExportIdentity = {
   bpScript: string;
   rpHeader: string;
   rpModule: string;
+  /** Quest-content hash from the last export. Target device is not part of it. */
+  contentHash?: string;
 };
 
 export type ModeState = {

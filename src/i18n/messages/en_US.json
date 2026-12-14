@@ -508,6 +508,7 @@
   "ui.undo": "Undo",
   "ui.redo": "Redo",
   "ui.exportAddOn": "Export add-on",
+  "ui.exportDesktopAndPhone": "Export desktop and phone together",
   "ui.deleteProject": "Delete project",
   "ui.deleteThisProjectThisCannotBeUndone": "Delete this project? This cannot be undone.",
   "ui.view": "View",

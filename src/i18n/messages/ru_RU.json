@@ -508,6 +508,7 @@
   "ui.undo": "Отменить",
   "ui.redo": "Повторить",
   "ui.exportAddOn": "Экспорт дополнения",
+  "ui.exportDesktopAndPhone": "Экспортировать компьютер и телефон вместе",
   "ui.deleteProject": "Удалить проект",
   "ui.deleteThisProjectThisCannotBeUndone": "Удалить проект? Это действие нельзя отменить.",
   "ui.view": "Вид",

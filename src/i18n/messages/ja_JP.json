@@ -508,6 +508,7 @@
   "ui.undo": "元に戻す",
   "ui.redo": "やり直す",
   "ui.exportAddOn": "アドオンをエクスポート",
+  "ui.exportDesktopAndPhone": "PC版とスマホ版を同時に書き出す",
   "ui.deleteProject": "プロジェクトを削除",
   "ui.deleteThisProjectThisCannotBeUndone": "このプロジェクトを削除しますか？この操作は元に戻せません。",
   "ui.view": "表示",
