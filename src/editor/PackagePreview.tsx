@@ -444,7 +444,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       return key;
     };
     const authoredPage = chapter.pages.find(entry => entry.id === state.pageId);
-    if (liveShell) (page as BuiltPage).backgroundLayers = effectiveLayers(config.background, chapter, authoredPage).flatMap(layer => {
+    if (liveShell) (page as BuiltPage).backgroundLayers = effectiveLayers(config, chapter, authoredPage).flatMap(layer => {
       const pixels = backgroundSizes[layer.assetId];
       const url = backgroundUrls[layer.assetId];
       if (!layer.visible || !pixels || !url) return [];

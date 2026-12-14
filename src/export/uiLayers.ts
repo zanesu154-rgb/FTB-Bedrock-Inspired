@@ -1,6 +1,9 @@
 import type { UiControl } from "./jsonUi";
 
-const NATIVE_SCROLL_LAYER = 50;
+// Mojang/bedrock-samples 8f675ac, ui_common.json:4335–4355.
+// Both mouse and touch use scroll_background_and_viewport. Its viewport
+// and the scrolling_content instance each explicitly add one layer.
+const NATIVE_SCROLL_LAYER = 1 + 1;
 
 /** Relative layer of the page panel inside the viewport, including the scrolling template. */
 export function pagePanelLayer(scrolling: boolean, native = true) {

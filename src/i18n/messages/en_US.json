@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "Reuse image",
   "ui.layers.aboveGraph": "Above nodes and connections",
   "ui.layers.lockAspect": "Lock aspect ratio",
-  "ui.layers.original": "Original size"
+  "ui.layers.original": "Original size",
+  "ui.layers.source": "Active layers from: ",
+  "ui.layers.scale": "Scale (%)",
+  "ui.layers.resetSize": "Reset to original size",
+  "ui.layers.chapterIndependent": "This chapter now has its own layers and no longer inherits the book’s layers."
 }

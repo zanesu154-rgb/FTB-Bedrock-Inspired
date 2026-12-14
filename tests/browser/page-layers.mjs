@@ -31,6 +31,32 @@ try {
     await page.waitForFunction(n => document.querySelectorAll('.quest-map-svg image[href^="blob:"]').length >= n, i+1);
   }
   await panel.locator('input[type="checkbox"]').nth(1).check();
+  const field = key => panel.locator(`[data-layer-field="${key}"]`);
+  const setField = async (key, value) => {
+    await field(key).fill(String(value));
+    await field(key).press("Enter");
+  };
+  const readFields = async (...keys) => Promise.all(keys.map(async key => Number(await field(key).inputValue())));
+  assert.equal(await panel.locator("[data-layer-source]").getAttribute("data-layer-source"), "page");
+  const initial = await readFields("x", "y");
+  assert.deepEqual(await readFields("scale", "width", "height"), [100, 160, 96]);
+  await setField("x", -12.5);
+  await setField("scale", 125);
+  assert.deepEqual(await readFields("x", "width", "height"), [-12.5, 200, 120]);
+  await setField("height", 48);
+  assert.deepEqual(await readFields("width", "scale"), [80, 50]);
+  await setField("width", 240);
+  assert.deepEqual(await readFields("height", "scale"), [144, 150]);
+  await setField("scale", 0);
+  assert.deepEqual(await readFields("width", "height", "scale"), [240, 144, 150]);
+  const aspect = panel.locator('input[type="checkbox"]').nth(2);
+  await aspect.uncheck();
+  await setField("height", 120);
+  assert.deepEqual(await readFields("width", "height"), [240, 120]);
+  await panel.locator("[data-layer-reset-size]").click();
+  assert.deepEqual(await readFields("x", "y", "width", "height", "scale"), [-12.5, initial[1], 160, 96, 100]);
+  await aspect.check();
+  await setField("x", initial[0]);
   await panel.getByRole("button", { name: "解锁调整" }).click();
   const handles = page.locator(".background-handles");
   const imageNode = page.locator("[data-layer] image").last();
@@ -89,10 +115,15 @@ try {
     const layout = backup.config.campaigns[0].chapters[0].pages[0];
     backup.view.pageId = layout.id;
     layout.height = 500;
+    layout.width = 350;
     const layer = { visible: true, aboveGraph: false, fit: "original", opacity: 1, scroll: "scroll",
       placement: { x: 0, y: 15, width: 160, height: 96 }, assetId: "sky" };
     layout.backgroundLayers = [
       { ...layer, id: "bottom" },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        ...layer, id: "strip" + i, scroll: i % 2 ? "fixed" : "scroll", fit: "stretch",
+        opacity: 0.8, placement: { x: i * 48 - 12, y: 0, width: 50, height: 210 },
+      })),
       { ...layer, id: "pin", scroll: "fixed", assetId: "diamond" },
       { ...layer, id: "top", aboveGraph: true, placement: { ...layer.placement, y: 490 } },
     ];
@@ -112,6 +143,9 @@ try {
     const pin = port.locator('[data-ui-control="custom_bg_pin"]');
     const bottom = port.locator('[data-ui-control="custom_bg_bottom"]');
     await pin.waitFor();
+    assert.equal(await port.locator('[data-ui-control^="custom_bg_"]').count(), 10);
+    assert.equal(await port.locator('[data-ui-control="custom_bg_top"]').evaluate(el => el.style.height), "10px");
+    if (process.env.SHOT) await page.screenshot({ path: `/tmp/ten-${kind}.png` });
     const before = await pin.boundingBox();
     const moving = await bottom.boundingBox();
     assert.equal(await port.evaluate(el => el.scrollHeight), 500);

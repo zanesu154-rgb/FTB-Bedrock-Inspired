@@ -8,7 +8,7 @@ import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
-import { backgroundSource, layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlacement } from "../export/background";
+import { layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlacement } from "../export/background";
 import { canvasViewport, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
@@ -60,6 +60,8 @@ export function GraphCanvas() {
   const backgroundUrls = useEditor(state => state.backgroundUrls);
   const backgroundSizes = useEditor(state => state.backgroundSizes);
   const activeLayer = useEditor(state => state.activeLayer);
+  const layerScope = useEditor(state => state.backgroundUnlocked ? state.layerScope ?? "page" : "page");
+  const layerMask = useId();
   const [layerPreview, setLayerPreview] = useState<BackgroundPlacement>();
   const backgroundUnlocked = useEditor(state => state.backgroundUnlocked);
   const press = useMenuLongPress();
@@ -215,7 +217,30 @@ export function GraphCanvas() {
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   if (bookTarget.kind === "phone") inset.x = 0;
+  const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
+  const layers = useMemo(() => effectiveLayers(config, layerScope === "book" ? undefined : chapter,
+    layerScope === "page" ? page : undefined), [config, chapter, page, layerScope]);
+  const pictures = useMemo(() => {
+    if (!chapter || !page) return [];
+    return layers.flatMap(layer => {
+      const chosen = resolveBackground(layer);
+      const url = backgroundUrls[layer.assetId];
+      const pixels = backgroundSizes[layer.assetId];
+      if (!url || !pixels || !layer.visible) return [];
+      const box = layerPlacement(chosen, pixels, book);
+      return [{ ...layer, ...chosen, url, pixels, box }];
+    });
+  }, [chapter, page, layers, backgroundUrls, backgroundSizes, book.width, book.height]);
   const bounds = canvasContentBounds(authored, quests);
+  // Off-page stickers need room in the editor only. Keep the actual page,
+  // guide and export bounds independent of their placement.
+  for (const { scroll, box } of pictures) {
+    if (scroll === "fixed") continue;
+    bounds.left = Math.min(bounds.left, box.x);
+    bounds.top = Math.min(bounds.top, box.y);
+    bounds.right = Math.max(bounds.right, box.x + box.width);
+    bounds.bottom = Math.max(bounds.bottom, box.y + box.height);
+  }
   const startX = Math.min(bounds.left, -book.width / 2);
   const startY = Math.min(bounds.top, -book.height / 2);
   const left = startX - book.width / zoom;
@@ -283,30 +308,19 @@ export function GraphCanvas() {
     return () => observer.disconnect();
   }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
 
-  const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
-  const pictures = useMemo(() => {
-    if (!chapter || !page) return [];
-    return effectiveLayers(config.background, chapter, page).flatMap(layer => {
-      const chosen = resolveBackground(layer);
-      const url = backgroundUrls[layer.assetId];
-      const pixels = backgroundSizes[layer.assetId];
-      if (!url || !pixels || !layer.visible) return [];
-      const box = layerPlacement(chosen, pixels, book);
-      return [{ ...layer, ...chosen, url, pixels, box }];
-    });
-  }, [chapter, page, config.background, backgroundUrls, backgroundSizes, book.width, book.height]);
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
-  const selected = page.backgroundLayers?.find(l => l.id === activeLayer)
-    ?? page.backgroundLayers?.filter(l => l.aboveGraph).at(-1) ?? page.backgroundLayers?.at(-1);
-  const scrollBackground = selected ? pictures.find(l => l.id === selected.id) : pictures.at(-1);
+  const selected = layers.find(l => l.id === activeLayer) ?? layers.filter(l => l.aboveGraph).at(-1) ?? layers.at(-1);
+  const scrollBackground = pictures.find(l => l.id === selected?.id);
   const origin = (scroll?: string) => scroll === "fixed" ? fixedOrigin : draftPage;
   const handleOrigin = origin(scrollBackground?.scroll);
   const paintLayers = (above: boolean) => <g pointerEvents="none">
     {pictures.filter(l => l.aboveGraph === above).map(l => {
       const box = l === scrollBackground && layerPreview ? layerPreview : l.box;
       const offset = origin(l.scroll);
-      return <g key={l.id} data-layer={l.id} clipPath={l.scroll === "fixed" ? undefined : "url(#layer-bounds)"}>
+      const limit = l.scroll === "fixed" ? book : draftPage;
+      const overflow = box.x < 0 || box.y < 0 || box.x + box.width > limit.width || box.y + box.height > limit.height;
+      return <g key={l.id} data-layer={l.id} mask={overflow ? `url(#${layerMask}-${l.scroll})` : undefined}>
         <ScrollBackground background={l} url={l.url} x={offset.x + box.x} y={offset.y + box.y} width={box.width} height={box.height} />
       </g>;
     })}
@@ -595,7 +609,14 @@ export function GraphCanvas() {
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
-          <defs><clipPath id="layer-bounds"><rect x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height}/></clipPath></defs>
+          <defs>{(["scroll", "fixed"] as const).map(mode => {
+            const area = mode === "fixed" ? book : draftPage;
+            return <mask key={mode} id={`${layerMask}-${mode}`} maskUnits="userSpaceOnUse"
+              x={left} y={top} width={editingWidth} height={editingHeight}>
+              <rect x={left} y={top} width={editingWidth} height={editingHeight} fill="white" opacity={0.35} />
+              <rect x={origin(mode).x} y={origin(mode).y} width={area.width} height={area.height} fill="white" />
+            </mask>;
+          })}</defs>
           {paintLayers(false)}
           {exported && <foreignObject className="exported-page-layer exported-edge-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">
@@ -792,20 +813,12 @@ export function GraphCanvas() {
           </g>;
         })}
         {scrollBackground && backgroundUnlocked && <BackgroundHandles
-          key={scrollBackground.id} origin={handleOrigin} locked={scrollBackground.lockAspect !== false}
+          key={`${layerScope}:${scrollBackground.id}`} origin={handleOrigin} locked={scrollBackground.lockAspect !== false}
           initial={scrollBackground.box} pixels={scrollBackground.pixels} preview={layerPreview} setPreview={setLayerPreview}
+          handleSize={handleSize}
           onChange={placement => {
             const editor = useEditor.getState();
-            if (page.backgroundLayers) {
-              editor.setLayers(page.backgroundLayers.map(l => l === selected ? { ...l, placement } : l));
-              return;
-            }
-            const source = backgroundSource(config.background, chapter!, page);
-            if (!source.config) return;
-            const updated = { ...source.config, placement };
-            if (source.level === "book") editor.setBookBackground(updated);
-            else if (source.level === "chapter") editor.updateChapter(chapter!.id, { background: updated });
-            else editor.setPageBackground(updated);
+            editor.setLayers(layers.map(l => l === selected ? { ...l, placement } : l), editor.layerScope ?? "page");
           }} />}
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
@@ -852,7 +865,8 @@ function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from
   node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
 }
 
-function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onChange, locked }: {
+function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onChange, locked, handleSize }: {
+  handleSize: Point;
   origin: Point;
   locked: boolean;
   initial: BackgroundPlacement;
@@ -862,13 +876,16 @@ function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onCha
   onChange: (placement: BackgroundPlacement) => void;
 }) {
   const box = preview ?? initial;
-  const drag = useRef<{ node: SVGRectElement; id: number; start: Point; resize: boolean } | null>(null);
+  const pointers = useRef(new Map<number, { node: SVGRectElement; start: Point; at: Point; resize: boolean }>());
+  const pinchStart = useRef<BackgroundPlacement>(initial);
 
   function cancel() {
-    const held = drag.current;
-    if (!held) return;
-    drag.current = null;
-    if (held.node.hasPointerCapture(held.id)) held.node.releasePointerCapture(held.id);
+    const held = pointers.current;
+    if (!held.size) return;
+    pointers.current = new Map();
+    for (const [id, { node }] of held) {
+      if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
+    }
     setPreview(undefined);
   }
   useLayoutEffect(() => {
@@ -888,14 +905,28 @@ function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onCha
     return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
   }
   function placement(event: ReactPointerEvent<SVGRectElement>) {
-    const held = drag.current;
+    const held = pointers.current.get(event.pointerId);
     const at = point(event);
     if (!held || !at) return;
+    held.at = at;
+    const step = event.altKey ? 1 : 16;
+    const snap = (n: number) => Math.round(n / step) * step;
+    const [a, b] = pointers.current.values();
+    if (b) {
+      // Pinch around the point under the two fingers, not the page origin.
+      const base = pinchStart.current;
+      const startDistance = Math.hypot(a.start.x - b.start.x, a.start.y - b.start.y);
+      if (startDistance < 0.5) return base;
+      const scale = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y) / startDistance;
+      const width = Math.max(step, snap(base.width * scale));
+      const height = width * (locked ? pixels[1] / pixels[0] : base.height / base.width);
+      const x = (a.at.x + b.at.x) / 2 - ((a.start.x + b.start.x) / 2 - base.x) * width / base.width;
+      const y = (a.at.y + b.at.y) / 2 - ((a.start.y + b.start.y) / 2 - base.y) * height / base.height;
+      return { x, y, width, height };
+    }
     const dx = at.x - held.start.x;
     const dy = at.y - held.start.y;
     if (Math.hypot(dx, dy) < 0.5) return;
-    const step = event.altKey ? 1 : 16;
-    const snap = (n: number) => Math.round(n / step) * step;
     if (!held.resize) {
       return { ...initial, x: snap(initial.x + dx), y: snap(initial.y + dy) };
     }
@@ -913,36 +944,46 @@ function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onCha
         if (event.button !== 0 || event.ctrlKey || event.metaKey) return;
         event.stopPropagation();
         const start = point(event);
-        if (!start || drag.current) return;
+        if (!start || pointers.current.size >= 2) return;
+        if (pointers.current.size) {
+          if (event.pointerType !== "touch") return;
+          pinchStart.current = box;
+          for (const first of pointers.current.values()) first.start = first.at;
+        }
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { node: event.currentTarget, id: event.pointerId, start, resize };
+        pointers.current.set(event.pointerId, { node: event.currentTarget, start, at: start, resize });
       },
       onPointerMove(event: ReactPointerEvent<SVGRectElement>) {
-        if (drag.current?.id !== event.pointerId) return;
+        if (!pointers.current.has(event.pointerId)) return;
         if (!event.buttons) cancel();
         else setPreview(placement(event));
       },
       onPointerUp(event: ReactPointerEvent<SVGRectElement>) {
-        if (drag.current?.id !== event.pointerId) return;
+        if (!pointers.current.has(event.pointerId)) return;
         const next = placement(event);
         cancel();
         if (next && (next.x !== initial.x || next.y !== initial.y ||
           next.width !== initial.width || next.height !== initial.height)) onChange(next);
       },
       onPointerCancel(event: ReactPointerEvent<SVGRectElement>) {
-        if (drag.current?.id === event.pointerId) cancel();
+        if (pointers.current.has(event.pointerId)) cancel();
       },
       onLostPointerCapture(event: ReactPointerEvent<SVGRectElement>) {
-        if (drag.current?.id === event.pointerId) cancel();
+        if (pointers.current.has(event.pointerId)) cancel();
       },
     };
   }
+  // Match the hit area to the physical screen, even with a zoomed-out graph.
+  const hitX = Math.max(6, handleSize.x * 3);
+  const hitY = Math.max(6, handleSize.y * 3);
   return <g data-layer-handles="" transform={`translate(${origin.x} ${origin.y})`}
     onDoubleClick={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}>
     <rect className="background-handles" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent"
       stroke="var(--accent)" strokeDasharray="4 3" style={{ cursor: "move" }} {...handlers(false)} />
-    <rect data-layer-resize="" x={box.x + box.width - 6} y={box.y + box.height - 6} width={12} height={12}
-      fill="var(--accent)" style={{ cursor: "nwse-resize" }} {...handlers(true)} />
+    <rect x={box.x + box.width - 6} y={box.y + box.height - 6} width={12} height={12}
+      fill="var(--accent)" pointerEvents="none" />
+    <rect data-layer-resize="" x={box.x + box.width - hitX} y={box.y + box.height - hitY} width={hitX * 2} height={hitY * 2}
+      fill="transparent" style={{ cursor: "nwse-resize" }} {...handlers(true)} />
   </g>;
 }
 

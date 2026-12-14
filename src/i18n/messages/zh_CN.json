@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "复用图片",
   "ui.layers.aboveGraph": "置于节点和连线上方",
   "ui.layers.lockAspect": "锁定宽高比",
-  "ui.layers.original": "原始尺寸"
+  "ui.layers.original": "原始尺寸",
+  "ui.layers.source": "当前生效的图层来自：",
+  "ui.layers.scale": "缩放 (%)",
+  "ui.layers.resetSize": "重置为原始大小",
+  "ui.layers.chapterIndependent": "此章节已独立设置图层，不再继承整本书的图层。"
 }

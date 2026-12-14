@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "画像を再利用",
   "ui.layers.aboveGraph": "ノードと接続線の上に表示",
   "ui.layers.lockAspect": "縦横比を固定",
-  "ui.layers.original": "元のサイズ"
+  "ui.layers.original": "元のサイズ",
+  "ui.layers.source": "適用中のレイヤーの設定元：",
+  "ui.layers.scale": "拡大率（%）",
+  "ui.layers.resetSize": "元のサイズに戻す",
+  "ui.layers.chapterIndependent": "この章では独自のレイヤーを使い、本のレイヤーは継承しません。"
 }

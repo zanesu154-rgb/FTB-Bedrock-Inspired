@@ -314,8 +314,10 @@ const backgroundLayer = backgroundConfig.extend({
 });
 export type BackgroundLayer = z.infer<typeof backgroundLayer>;
 
+const backgroundLayers = z.array(backgroundLayer).refine(list => new Set(list.map(layer => layer.id)).size === list.length).optional();
+
 const pageV2 = page.extend({
-  backgroundLayers: z.array(backgroundLayer).refine(list => new Set(list.map(layer => layer.id)).size === list.length).optional(),
+  backgroundLayers,
   visibilityMode: z.enum(["all", "lookahead"]).optional(),
   /** undefined follows the chapter, null clears this page, an object overrides it. */
   background: backgroundConfig.nullable().optional(),
@@ -330,6 +332,7 @@ const chapterV2 = chapter.extend({
   hiddenUntilUnlocked: z.boolean().optional(),
   /** Chapter completion toast. Omitted means follow the book export switch. */
   completionToast: z.enum(["on", "off"]).optional(),
+  backgroundLayers,
   /** undefined follows the book, null clears this chapter, an object overrides the book. */
   background: backgroundConfig.nullable().optional(),
   /** Sidebar group (campaign.chapterGroups[].id); omitted means ungrouped, listed before the groups. */
@@ -410,6 +413,7 @@ export const questConfigSchema = questConfigV1Schema.extend({
   schemaVersion: z.literal(2),
   campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2),
     chapterGroups: z.array(chapterGroup).optional() })).min(1),
+  backgroundLayers,
   background: backgroundConfig.optional(),
   bounty: bountyBoardSchema.optional(),
 });

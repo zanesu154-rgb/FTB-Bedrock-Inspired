@@ -110,8 +110,8 @@ it("exports the book background, a chapter override, and skips a chapter set to 
     expect(bg).toMatchObject({ type: "image", texture: "textures/tzgq/bg/ch_start", tiled: true, alpha: 0.8 });
     expect(JSON.stringify(bg)).not.toContain(" or ");
     expect(cumulativeUiLayer([start!, shade])).toBe(3);
-    expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, bg])).toBe(56);
-    expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, edge])).toBe(57);
+    expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, bg])).toBe(8);
+    expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, edge])).toBe(9);
     expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, bg])).toBeLessThan(
       cumulativeUiLayer([start!, graph, port, scroll, content, layer, edge]));
     expect(cumulativeUiLayer([start!, graph, port, scroll, content, layer, edge])).toBeLessThan(
@@ -181,6 +181,8 @@ it("lets a page override a chapter, and sizes an unplaced scrolling image from t
   });
   const view = canvasViewport(projectBook(config.campaigns), "prototype");
   const expected = defaultScrollPlacement([8, 4], view.width);
+  expected.width = Math.min(expected.width, authored.width);
+  expected.height = Math.min(expected.height, authored.height);
   const text = new TextDecoder().decode(scrolled.files.get("Quests_RP/ui/chest_screen.json")!);
   expect(text).toContain(`"size":[${expected.width},${expected.height}]`);
   expect(text).toContain("textures/tzgq/bg/pg_route");
@@ -209,7 +211,7 @@ it("preserves PNG alpha, exports visible instances in layer order and deduplicat
   expect(source).toContain("custom_bg_fixed");
   expect(source).not.toContain("custom_bg_hidden");
   expect(source.indexOf("custom_bg_lower")).toBeLessThan(source.indexOf("custom_bg_upper"));
-  expect(source).toContain('"offset":[-2,3]');
+  expect(source).toContain('"offset":[0,3]');
 });
 
 it("migrates legacy images once and distinguishes empty from inherited", async () => {

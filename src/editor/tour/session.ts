@@ -67,6 +67,7 @@ export function initWorkspace(text: string, signal: AbortSignal, blobs: Paramete
       await thumbnail.decode();
       step.throwIfAborted();
       useEditor.setState({
+        backgroundSizes: { ...store().backgroundSizes, [assetId]: [thumbnail.naturalWidth, thumbnail.naturalHeight] },
         backgroundFiles: { ...store().backgroundFiles, [assetId]: bytes },
         backgroundUrls: { ...store().backgroundUrls, [assetId]: url },
       });
@@ -152,6 +153,7 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
       "itemNames",
       "backgroundUrls",
       "backgroundFiles",
+      "backgroundSizes",
       "zoom",
       "pan",
     ] as const) {

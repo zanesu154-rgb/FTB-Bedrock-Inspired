@@ -122,7 +122,7 @@ describe("ui-batch2 §1 detail description vertical scroll", () => {
         expect(scrollCtrl.$desc_text).toBe(firstQuest.descriptionKey);
       }
 
-      // Layer ordering with cumulativeUiLayer (+50 conservative scroll template estimate)
+      // Layer ordering with cumulativeUiLayer (+2 explicit scroll template layers)
       const expanded = expandChestTemplates(rawUi);
       const expRoot = (expanded.tzgq_quest_book as UiControl).controls![0].tzgq_data;
       const expDetail = expRoot.controls!.find(group => group[`tzgq_detail_${detailId}`])![`tzgq_detail_${detailId}`];

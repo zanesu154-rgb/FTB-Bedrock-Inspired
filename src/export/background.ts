@@ -56,7 +56,30 @@ export function resolveBackground(config: BackgroundConfig): ResolvedBackground 
   };
 }
 
-export type BackgroundOwner = { background?: BackgroundConfig | null };
+export type BackgroundOwner = { background?: BackgroundConfig | null; backgroundLayers?: BackgroundLayer[] };
+
+/** An explicit empty list (or legacy null) stops inheritance, even with no visible image. */
+export function localLayers(owner?: BackgroundOwner): BackgroundLayer[] | undefined {
+  if (owner?.backgroundLayers !== undefined) return owner.backgroundLayers;
+  if (owner?.background === undefined) return undefined;
+  return owner.background === null ? [] : [
+    { ...resolveBackground(owner.background), id: "legacy", visible: true, aboveGraph: false },
+  ];
+}
+
+function layerOwner(book: BackgroundOwner, chapter?: BackgroundOwner, page?: BackgroundOwner) {
+  if (page && (page.backgroundLayers !== undefined || page.background !== undefined)) return { level: "page", owner: page } as const;
+  if (chapter && (chapter.backgroundLayers !== undefined || chapter.background !== undefined)) return { level: "chapter", owner: chapter } as const;
+  return { level: "book", owner: book } as const;
+}
+
+export function layerSource(book: BackgroundOwner, chapter?: BackgroundOwner, page?: BackgroundOwner): BackgroundLevel {
+  return layerOwner(book, chapter, page).level;
+}
+
+export function effectiveLayers(book: BackgroundOwner, chapter?: BackgroundOwner, page?: BackgroundOwner): BackgroundLayer[] {
+  return localLayers(layerOwner(book, chapter, page).owner) ?? [];
+}
 
 /** Page beats chapter beats book. null at the winning level means no image. */
 export function backgroundSource(book: BackgroundConfig | undefined, chapter: BackgroundOwner, page?: BackgroundOwner): {
@@ -88,18 +111,26 @@ export function layerPlacement(layer: BackgroundConfig, pixels: readonly [number
   return { x: 0, y: 0, width: view.width, height: view.height };
 }
 
-export function usedBackgroundIds(config: QuestConfig) {
-  const ids = new Set<string>();
-  if (config.background) ids.add(config.background.assetId);
+/** Visit each stored reference once. Hidden and overridden layers must remain valid for editing. */
+export function* backgroundReferences(config: QuestConfig): Generator<{
+  layer: BackgroundLayer;
+  location: { campaignId?: string; chapterId?: string; pageId?: string };
+}> {
+  for (const layer of localLayers(config) ?? []) yield { layer, location: {} };
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) {
-      if (chapter.background) ids.add(chapter.background.assetId);
+      const location = { campaignId: campaign.id, chapterId: chapter.id };
+      for (const layer of localLayers(chapter) ?? []) yield { layer, location };
       for (const page of chapter.pages) {
-        if (page.backgroundLayers) for (const layer of page.backgroundLayers) ids.add(layer.assetId);
-        else if (page.background) ids.add(page.background.assetId);
+        for (const layer of localLayers(page) ?? []) yield { layer, location: { ...location, pageId: page.id } };
       }
     }
   }
+}
+
+export function usedBackgroundIds(config: QuestConfig) {
+  const ids = new Set<string>();
+  for (const { layer } of backgroundReferences(config)) ids.add(layer.assetId);
   return [...ids];
 }
 
@@ -174,11 +205,4 @@ export function canonicalBytes(files: Iterable<Uint8Array>, bytes: Uint8Array) {
 export async function backgroundDigest(bytes: Uint8Array) {
   const hash = await crypto.subtle.digest("SHA-256", bytes.slice());
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-export function effectiveLayers(book: BackgroundConfig | undefined, chapter: BackgroundOwner,
-  page?: BackgroundOwner & { backgroundLayers?: BackgroundLayer[] }): BackgroundLayer[] {
-  if (page?.backgroundLayers) return page.backgroundLayers;
-  const chosen = effectiveBackground(book, chapter, page);
-  return chosen ? [{ ...chosen, id: "legacy", visible: true, aboveGraph: false }] : [];
 }
