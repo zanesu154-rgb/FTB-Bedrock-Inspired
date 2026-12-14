@@ -34,7 +34,7 @@ import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FeedbackDialog, SiteVisits, SponsorDialog, useSponsorMenu } from "./site/SiteExtras";
+import { FeedbackDialog, SponsorDialog, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
@@ -309,7 +309,6 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         </button>}
         {layout === "portrait" && <PortraitSplit />}
       </div>
-      <SiteVisits />
     </div>
   );
 }

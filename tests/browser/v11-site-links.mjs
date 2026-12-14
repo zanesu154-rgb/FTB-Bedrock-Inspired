@@ -29,7 +29,7 @@ try {
   const diagnostics = await page.locator("[data-diagnostics]").innerText();
   assert.match(diagnostics, /1\.0\.0/);
   assert.doesNotMatch(diagnostics, /tzgq\.campaign/);
-  assert.equal(await page.getByRole("link", { name: "加入 Discord" }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: "加入 Discord" }).getAttribute("href"), "https://discord.gg/dN8xkz7Quu");
   await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
 
   await page.evaluate(() => localStorage.setItem("tzgq.siteLocale", "en_US"));

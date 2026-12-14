@@ -63,7 +63,10 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   };
   const bug = issueLink("bug.yml", { version: info.version, browser: info.browser, language: info.language, target: info.target });
   const lines = diagnosticLines(info);
-  return <Modal title={uiText("ui.feedback")} onClose={onClose} onSubmit={event => event.preventDefault()} footer={<button type="button" onClick={onClose}>{uiText("ui.close")}</button>}>
+  return <Modal title={uiText("ui.feedback")} onClose={onClose} onSubmit={event => event.preventDefault()} footer={<>
+    <VisitCount />
+    <button type="button" onClick={onClose}>{uiText("ui.close")}</button>
+  </>}>
     <p><a href={bug} target="_blank" rel="noreferrer">{uiText("ui.reportAProblem")}</a></p>
     <p><a href={issueLink("feature.yml")} target="_blank" rel="noreferrer">{uiText("ui.suggestAChange")}</a></p>
     {DISCORD_INVITE.startsWith("https://") && <p><a href={DISCORD_INVITE} target="_blank" rel="noreferrer">{uiText("ui.joinDiscord")}</a></p>}
@@ -100,7 +103,3 @@ export function VisitCount() {
   </>;
 }
 
-export function SiteVisits() {
-  if (!vercountEnabled()) return null;
-  return <div className="site-visits"><VisitCount /></div>;
-}

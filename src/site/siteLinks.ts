@@ -6,8 +6,7 @@ function text(key: string, args: Record<string, unknown> = {}) {
 }
 
 export const REPOSITORY = "https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired";
-/** Empty until the author provides a permanent invite. The menu hides the button. */
-export const DISCORD_INVITE = "";
+export const DISCORD_INVITE = "https://discord.gg/dN8xkz7Quu";
 export const vercountScript = "https://cn.vercount.one/js";
 
 export function vercountEnabled(flag = import.meta.env.VITE_ENABLE_VERCOUNT) {

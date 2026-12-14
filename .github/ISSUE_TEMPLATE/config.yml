@@ -1,2 +1,5 @@
 blank_issues_enabled: false
-# Discord 永久邀请链接由作者提供后再加入 contact_links。链接为空时网站不显示入口。
+contact_links:
+  - name: Discord
+    url: https://discord.gg/dN8xkz7Quu
+    about: 加入 Discord 讨论 / Join the Discord discussion
