@@ -486,6 +486,8 @@
   "ui.newGroup2": "Novo grupo…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "Grupos de capítulos recolhíveis na barra lateral do jogo. Capítulos sem grupo aparecem primeiro.",
   "ui.nextExportVersion": "Versão da próxima exportação",
+  "ui.versionDecidedAtExport": "Versão atual; a exportação decide se soma 1",
+  "ui.calculating": "Calculando",
   "ui.confirmExportWithWarnings": "Confirmar exportação com avisos",
   "ui.exportJSONBackup": "Exportar backup em JSON",
   "ui.usedForDependenciesAndSavedProgress": "Usado para dependências e progresso salvo.",

@@ -44,6 +44,7 @@ import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
 import { buildPack, controlsWarning, estimateBookControls } from "./export/mcaddon";
+import { exportPreviewKey, useDebouncedPreview, useDownloadLinks } from "./editor/exportPreview";
 import { exportContentHash, identityForTarget, nextPackVersion, type PackKind } from "./export/packIdentity";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
@@ -1024,9 +1025,6 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
       prop.current?.scrollTo({ top: 0 });
     }
   }, [tab, selectedQuest]);
-  const version = useEditor(state => state.identity?.version);
-  const versionLocked = useEditor(state => state.progressModeLocked || Object.keys(state.lockedModes).length > 0);
-  const sameContent = useEditor(state => Boolean(state.identity?.contentHash));
   const errors = issues.filter((issue) => issue.severity === "error").length;
   return (
     <aside className="prop-col">
@@ -1041,7 +1039,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
-        <p className="next-version">{uiText("ui.nextExportVersion")} {nextPackVersion(version, versionLocked, sameContent).join(".")}</p>
+        <p className="next-version">{uiText("ui.nextExportVersion")} {uiText("ui.versionDecidedAtExport")}</p>
       </div>
     </aside>
   );
@@ -1409,7 +1407,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [version, setVersion] = useState(() => nextPackVersion(state.identity?.version, published, Boolean(state.identity?.contentHash)).join("."));
   const [versionEdited, setVersionEdited] = useState(false);
   const [bothTargets, setBothTargets] = useState(false);
-  const [downloads, setDownloads] = useState<{ name: string; url: string }[]>([]);
+  const [downloads, replaceDownloads] = useDownloadLinks();
   const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
@@ -1423,38 +1421,38 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [art, setArt] = useState<Awaited<typeof release>>();
   useEffect(() => {
     let canceled = false;
-    setArt(undefined);
     void release.then(result => { if (!canceled) setArt(result); });
     return () => { canceled = true; };
   }, [release]);
   const releaseIndex = useReleaseArt();
-  const skin = skinView(state.skinId, Object.keys(state.iconUrls), releaseItemIconIds(releaseIndex));
-  useEffect(() => {
+  const releaseIds = useMemo(() => releaseItemIconIds(releaseIndex), [releaseIndex]);
+  const iconKey = Object.keys(state.iconUrls).sort().join("\0");
+  const skin = useMemo(() => skinView(state.skinId, iconKey ? iconKey.split("\0") : [], releaseIds), [state.skinId, iconKey, releaseIds]);
+  const previewKey = exportPreviewKey({
+    skin: state.skinId, toastStyle, toastMaxVisible, grantStarterBook, animateIconSequences, copyImportedTextures, includeMainPackDependencies,
+  });
+  const previewing = useDebouncedPreview(previewKey, Boolean(art), async () => {
     if (!art) return;
-    let live = true;
     const savedFor: PackKind = state.identity?.rpTarget ?? state.bookTarget.kind;
     const target: PackKind = state.bookTarget.kind;
-    void (async () => {
-      const template = await loadTemplate();
-      const uploads = await state.readUploads();
-      const base = { ...(state.identity ?? newIdentity(name)), name, rpTarget: savedFor };
-      const built = await buildPack({
-        siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
-        bookTarget: state.bookTarget, lang: state.lang, itemNames: state.itemNames,
-        importedResources: state.importedResources, copyImportedTextures, includeMainPackDependencies,
-        identity: identityForTarget(base, target, savedFor),
-        skin, template, uploads, releaseIcons: art.icons, releaseIconSequences: art.iconSequences,
-        animateIconSequences, uploadedIconIds: state.uploadedIconIds, loadFrame: fetchAsset,
-        confirmOverLimit: true, grantStarterBook, soundFiles: new Map(Object.entries(state.soundFiles)),
-        backgrounds: new Map(Object.entries(state.backgroundFiles)), toastStyle, toastMaxVisible,
-        progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes,
-      });
-      if (!live || versionEdited) return;
-      const same = state.identity?.contentHash === exportContentHash(built.files);
-      setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
-    })().catch(() => undefined);
-    return () => { live = false; };
-  }, [art, state.skinId, state.config, state.lang, state.edgeWidth, state.bookTarget, toastStyle, toastMaxVisible, grantStarterBook, animateIconSequences, copyImportedTextures, includeMainPackDependencies, versionEdited, published, name, skin]);
+    const template = await loadTemplate();
+    const uploads = await state.readUploads();
+    const base = { ...(state.identity ?? newIdentity(name)), name, rpTarget: savedFor };
+    const built = await buildPack({
+      siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
+      bookTarget: state.bookTarget, lang: state.lang, itemNames: state.itemNames,
+      importedResources: state.importedResources, copyImportedTextures, includeMainPackDependencies,
+      identity: identityForTarget(base, target, savedFor),
+      skin, template, uploads, releaseIcons: art.icons, releaseIconSequences: art.iconSequences,
+      animateIconSequences, uploadedIconIds: state.uploadedIconIds, loadFrame: fetchAsset,
+      confirmOverLimit: true, grantStarterBook, soundFiles: new Map(Object.entries(state.soundFiles)),
+      backgrounds: new Map(Object.entries(state.backgroundFiles)), toastStyle, toastMaxVisible,
+      progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes,
+    });
+    if (versionEdited) return;
+    const same = state.identity?.contentHash === exportContentHash(built.files);
+    setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
+  });
   const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
@@ -1470,13 +1468,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, setDownloads); }}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
       {siteLanguages.filter(row => row.notice).map(row => <p key={row.id}>{row.label} · {uiText(row.notice!)}</p>)}
       <label className="modal-check"><input type="checkbox" checked={bothTargets} onChange={event => setBothTargets(event.target.checked)} />{uiText("ui.exportDesktopAndPhone")}</label>
-      <label className="mb-2 block">{uiText("ui.version")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => { setVersionEdited(true); setVersion(event.target.value); }} /></label>
+      <label className="mb-2 block">{uiText("ui.version")} {previewing && <span role="status">{uiText("ui.calculating")}</span>} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => { setVersionEdited(true); setVersion(event.target.value); }} /></label>
       <label className="mb-2 block">{uiText("ui.skin")}
         <select aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>

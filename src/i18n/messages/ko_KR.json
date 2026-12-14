@@ -486,6 +486,8 @@
   "ui.newGroup2": "새 그룹…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "게임 사이드바에서 접거나 펼칠 수 있는 챕터 그룹입니다. 그룹에 속하지 않은 챕터가 맨 위에 표시됩니다.",
   "ui.nextExportVersion": "다음 내보내기 버전",
+  "ui.versionDecidedAtExport": "현재 버전이며, 내보낼 때 1을 더할지 자동으로 판단합니다",
+  "ui.calculating": "계산 중",
   "ui.confirmExportWithWarnings": "경고가 있어도 내보내기 확인",
   "ui.exportJSONBackup": "JSON 백업 내보내기",
   "ui.usedForDependenciesAndSavedProgress": "의존 관계와 저장된 진행 상황을 식별하는 데 사용됩니다.",

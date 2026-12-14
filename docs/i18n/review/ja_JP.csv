@@ -486,6 +486,8 @@
 "ui.newGroup2","ui","New group…","新しいグループ…","pending","","","","","新建分组…","sha256:9b6aca63b67c970b93a48c3716a7e8177b3e76988cdd79039642e0dabdb00ebc"
 "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped","ui","Collapsible chapter groups in the game sidebar. Ungrouped chapters appear first.","ゲーム内のサイドバーで折りたためる章グループです。グループに属さない章が先に表示されます。","pending","","","","","游戏侧栏里可折叠的章节组；未分组的章节排在最上面。","sha256:5a4aa8a40e0c1ef8542ec60a16a09a412f76a4210b252cd6993cff5b39e70f43"
 "ui.nextExportVersion","ui","Next export version","次回のエクスポートバージョン","pending","","","","","下次导出版本号","sha256:efe7c363905acbed00e67d31cb117f04f9654b482bcfb693ccdd7a92b5899bd7"
+"ui.versionDecidedAtExport","ui","Current version; export decides whether to add 1","現在のバージョン。書き出し時に 1 を足すか自動で判断します","pending","","","","","当前版本，导出时自动判断是否加 1","sha256:e54b6101f55bc44fe90f0b987350c529eff70a4875bc44dbb31123529bc54c86"
+"ui.calculating","ui","Calculating","計算中","pending","","","","","计算中","sha256:859189f92087bce584c616447dd1df198b03ed9123bc85ab70dbbf1880aa85d8"
 "ui.confirmExportWithWarnings","ui","Confirm export with warnings","警告を確認してエクスポート","pending","","","","","确认带警告导出","sha256:b98041374acfa2cdc8c4c331480fded3ead271c200f0fbced75cbaea4ce6668c"
 "ui.exportJSONBackup","ui","Export JSON backup","JSONバックアップをエクスポート","pending","","","","","导出备份 JSON","sha256:678d86cfaa4a9f961b5b565449b79e3542e5a48307d90d66acdcc75a0c2f3a77"
 "ui.usedForDependenciesAndSavedProgress","ui","Used for dependencies and saved progress.","依存関係と進行状況の保存に使用します。","pending","","","","","用于依赖和存档识别。","sha256:3704e7f1fd14758ebb407f30e8041b790c1e76a8dce1cf37376850e81735219a"

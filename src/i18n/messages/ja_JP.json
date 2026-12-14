@@ -486,6 +486,8 @@
   "ui.newGroup2": "新しいグループ…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "ゲーム内のサイドバーで折りたためる章グループです。グループに属さない章が先に表示されます。",
   "ui.nextExportVersion": "次回のエクスポートバージョン",
+  "ui.versionDecidedAtExport": "現在のバージョン。書き出し時に 1 を足すか自動で判断します",
+  "ui.calculating": "計算中",
   "ui.confirmExportWithWarnings": "警告を確認してエクスポート",
   "ui.exportJSONBackup": "JSONバックアップをエクスポート",
   "ui.usedForDependenciesAndSavedProgress": "依存関係と進行状況の保存に使用します。",

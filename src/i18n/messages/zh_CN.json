@@ -486,6 +486,8 @@
   "ui.newGroup2": "新建分组…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "游戏侧栏里可折叠的章节组；未分组的章节排在最上面。",
   "ui.nextExportVersion": "下次导出版本号",
+  "ui.versionDecidedAtExport": "当前版本，导出时自动判断是否加 1",
+  "ui.calculating": "计算中",
   "ui.confirmExportWithWarnings": "确认带警告导出",
   "ui.exportJSONBackup": "导出备份 JSON",
   "ui.usedForDependenciesAndSavedProgress": "用于依赖和存档识别。",

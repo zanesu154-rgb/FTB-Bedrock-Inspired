@@ -486,6 +486,8 @@
   "ui.newGroup2": "Новая группа…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "Сворачиваемые группы глав на боковой панели игры. Сначала показаны главы без группы.",
   "ui.nextExportVersion": "Версия следующего экспорта",
+  "ui.versionDecidedAtExport": "Текущая версия; при экспорте будет решено, прибавлять ли 1",
+  "ui.calculating": "Вычисление",
   "ui.confirmExportWithWarnings": "Подтвердить экспорт с предупреждениями",
   "ui.exportJSONBackup": "Экспорт резервной копии в JSON",
   "ui.usedForDependenciesAndSavedProgress": "Используется для зависимостей и сохранённого прогресса.",

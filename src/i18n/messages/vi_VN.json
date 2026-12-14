@@ -486,6 +486,8 @@
   "ui.newGroup2": "Nhóm mới…",
   "ui.collapsibleChapterGroupsInTheGameSidebarUngrouped": "Các nhóm chương có thể thu gọn ở thanh bên trong trò chơi. Chương chưa phân nhóm xuất hiện trước.",
   "ui.nextExportVersion": "Phiên bản xuất tiếp theo",
+  "ui.versionDecidedAtExport": "Phiên bản hiện tại; lúc xuất sẽ tự quyết định có cộng 1 hay không",
+  "ui.calculating": "Đang tính",
   "ui.confirmExportWithWarnings": "Xác nhận xuất dù có cảnh báo",
   "ui.exportJSONBackup": "Xuất bản sao lưu JSON",
   "ui.usedForDependenciesAndSavedProgress": "Dùng cho quan hệ phụ thuộc và tiến độ đã lưu.",
