@@ -7,14 +7,18 @@ const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 const sample = "The quick brown fox jumps over the lazy dog";
-const mojanglesCommit = "2949c81";
-try {
-  execFileSync("git", ["cat-file", "-e", `${mojanglesCommit}^{commit}`], { stdio: "ignore" });
-} catch {
-  // CI checks out the pull request with depth 1, so the old font commit is absent.
-  execFileSync("git", ["fetch", "--depth=1", "origin", mojanglesCommit], { stdio: "inherit" });
+const mojanglesCommit = "2949c81c02491bfe2e0d21ad964ce75d110f693e";
+function mojanglesBytes() {
+  try {
+    return execFileSync("git", ["show", `${mojanglesCommit}:src/fonts/Mojangles.ttf`]);
+  } catch {
+    // A depth-1 checkout has no local object, and GitHub will not fetch a raw SHA as a ref.
+    return execFileSync("curl", ["-fsSL",
+      `https://raw.githubusercontent.com/zanesu154-rgb/FTB-Bedrock-Inspired/${mojanglesCommit}/src/fonts/Mojangles.ttf`],
+    { maxBuffer: 2_000_000 });
+  }
 }
-const mojangles = execFileSync("git", ["show", `${mojanglesCommit}:src/fonts/Mojangles.ttf`]).toString("base64");
+const mojangles = mojanglesBytes().toString("base64");
 
 try {
   const { port } = server.httpServer.address();
