@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "가져온 오디오 파일이 없거나 해시값이 일치하지 않습니다.",
   "error.sound.invalid": "Ogg Vorbis 파일이 잘못되었거나 손상되었습니다: {name}",
   "error.sound.tooLarge": "{name}의 크기가 500 KiB 한도를 {excess}바이트 초과했습니다",
-  "error.sound.unsupported": "이 브라우저에서는 Ogg Vorbis를 디코딩할 수 없습니다: {name}"
+  "error.sound.unsupported": "이 브라우저에서는 Ogg Vorbis를 디코딩할 수 없습니다: {name}",
+  "ui.supportTheAuthor": "제작자 지원",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "의견",
+  "ui.reportAProblem": "문제 신고",
+  "ui.suggestAChange": "제안하기",
+  "ui.joinDiscord": "Discord 참여",
+  "ui.copyDiagnostics": "진단 정보 복사",
+  "ui.visits": "방문 {pv} · 방문자 {uv}",
+  "ui.siteVersion": "사이트 버전 {version}",
+  "ui.diagnosticVersion": "버전 {version}",
+  "ui.diagnosticBrowser": "브라우저 {browser}",
+  "ui.diagnosticLanguage": "언어 {language}",
+  "ui.diagnosticTarget": "대상 {target}"
 }

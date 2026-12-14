@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "导入的音频文件缺失或哈希值不匹配。",
   "error.sound.invalid": "Ogg Vorbis 文件无效或已损坏：{name}",
   "error.sound.tooLarge": "{name} 超出 500 KiB 上限 {excess} 字节",
-  "error.sound.unsupported": "当前浏览器无法解码 Ogg Vorbis：{name}"
+  "error.sound.unsupported": "当前浏览器无法解码 Ogg Vorbis：{name}",
+  "ui.supportTheAuthor": "支持作者",
+  "ui.wechat": "微信",
+  "ui.alipay": "支付宝",
+  "ui.feedback": "反馈与建议",
+  "ui.reportAProblem": "报告问题",
+  "ui.suggestAChange": "提建议",
+  "ui.joinDiscord": "加入 Discord",
+  "ui.copyDiagnostics": "复制诊断信息",
+  "ui.visits": "访问 {pv} · 访客 {uv}",
+  "ui.siteVersion": "网站版本 {version}",
+  "ui.diagnosticVersion": "版本 {version}",
+  "ui.diagnosticBrowser": "浏览器 {browser}",
+  "ui.diagnosticLanguage": "语言 {language}",
+  "ui.diagnosticTarget": "目标 {target}"
 }

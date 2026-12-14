@@ -34,6 +34,7 @@ import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FeedbackDialog, SponsorDialog, VercountHost, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
@@ -162,12 +163,15 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  if (!ready) return <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>;
-  if (demoFrame) return <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
-    <Shell demoStep={demoStep} epoch={epoch} />
-    {demoStep === "install" && <Workshop key={epoch} />}
-  </div>;
-  return <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
+  const screen = !ready
+    ? <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>
+    : demoFrame
+      ? <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
+          <Shell demoStep={demoStep} epoch={epoch} />
+          {demoStep === "install" && <Workshop key={epoch} />}
+        </div>
+      : <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
+  return <><VercountHost />{screen}</>;
 }
 
 type Panel = "tree" | "details";
@@ -455,6 +459,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
   const [creating, setCreating] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [extra, setExtra] = useState<"sponsor" | "feedback" | null>(null);
+  const sponsors = useSponsorMenu();
   const [newName, setNewName] = useState("");
   const [template, setTemplate] = useState<"blank" | "sample">("blank");
   const blocking = issues.filter(issue => issue.severity === "error");
@@ -493,6 +499,10 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
           <div className="menu-group">
             <button className="danger" onClick={() => setDeleting(true)}>{uiText("ui.deleteThisProject")}</button>
           </div>
+          <div className="menu-group">
+            {sponsors.length > 0 && <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setExtra("sponsor"); }}>{uiText("ui.supportTheAuthor")}</button>}
+            <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setExtra("feedback"); }}>{uiText("ui.feedback")}</button>
+          </div>
         </div>
   );
   const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
@@ -530,6 +540,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
   const saveText = uiText(save === "saving" ? "ui.saving" : save === "failed" ? "ui.saveFailed" : "ui.savedInThisBrowser");
   const dialogs = <>
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
+    {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}
     {creating && <Modal tour="project-form" title={uiText("ui.newProject")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
       if (demoFrame) newPracticeProject(newName.trim());

@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "インポートした音声ファイルが見つからないか、ハッシュ値が一致しません。",
   "error.sound.invalid": "Ogg Vorbis ファイルが無効か破損しています：{name}",
   "error.sound.tooLarge": "{name} は上限の 500 KiB を {excess} バイト超えています",
-  "error.sound.unsupported": "このブラウザーでは Ogg Vorbis をデコードできません：{name}"
+  "error.sound.unsupported": "このブラウザーでは Ogg Vorbis をデコードできません：{name}",
+  "ui.supportTheAuthor": "作者を支援",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "フィードバック",
+  "ui.reportAProblem": "不具合を報告",
+  "ui.suggestAChange": "提案する",
+  "ui.joinDiscord": "Discord に参加",
+  "ui.copyDiagnostics": "診断情報をコピー",
+  "ui.visits": "アクセス {pv} · 訪問者 {uv}",
+  "ui.siteVersion": "サイトのバージョン {version}",
+  "ui.diagnosticVersion": "バージョン {version}",
+  "ui.diagnosticBrowser": "ブラウザー {browser}",
+  "ui.diagnosticLanguage": "言語 {language}",
+  "ui.diagnosticTarget": "対象 {target}"
 }

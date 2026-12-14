@@ -2255,6 +2255,9 @@ dialog.modal-root[open] {
 .bounty-icon-field { grid-column: 1 / -1; min-width: 0; }
 .bounty-editor .bounty-fields { grid-template-columns: minmax(0, 1fr); }
 .bounty-editor summary, .bounty-cards button { overflow-wrap: anywhere; }
+.sponsor-code { display: block; max-width: min(100%, 280px); height: auto; margin: 12px auto; }
+.diagnostics { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px var(--fallback-font); }
+.visit-count { color: var(--faint); font-size: 11px; margin: 0 0 8px; }
 .bounty-editor .field select { min-width: 0; max-width: 100%; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }

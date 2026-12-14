@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "Un fichier audio importé est manquant ou son empreinte ne correspond pas.",
   "error.sound.invalid": "Fichier Ogg Vorbis invalide ou endommagé : {name}",
   "error.sound.tooLarge": "La taille de {name} dépasse la limite de 500 Kio de {excess} octets",
-  "error.sound.unsupported": "Ce navigateur ne peut pas décoder le format Ogg Vorbis : {name}"
+  "error.sound.unsupported": "Ce navigateur ne peut pas décoder le format Ogg Vorbis : {name}",
+  "ui.supportTheAuthor": "Soutenir l'auteur",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "Retour",
+  "ui.reportAProblem": "Signaler un problème",
+  "ui.suggestAChange": "Proposer un changement",
+  "ui.joinDiscord": "Rejoindre Discord",
+  "ui.copyDiagnostics": "Copier le diagnostic",
+  "ui.visits": "Visites {pv} · visiteurs {uv}",
+  "ui.siteVersion": "Version du site {version}",
+  "ui.diagnosticVersion": "Version {version}",
+  "ui.diagnosticBrowser": "Navigateur {browser}",
+  "ui.diagnosticLanguage": "Langue {language}",
+  "ui.diagnosticTarget": "Cible {target}"
 }

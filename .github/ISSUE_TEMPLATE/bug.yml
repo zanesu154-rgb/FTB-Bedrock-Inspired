@@ -1,0 +1,52 @@
+name: 报告问题 / Report a problem
+description: 网站、导出或游戏内表现不符合预期 / The site, an export, or the in-game result is wrong
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 网站版本 / Site version
+      description: 编辑器反馈弹窗底部显示的版本号。 / The version shown at the bottom of the feedback dialog.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器 / Browser
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: 网站语言 / Site language
+  - type: dropdown
+    id: target
+    attributes:
+      label: 导出目标 / Export target
+      options:
+        - desktop
+        - phone
+        - custom
+        - not exported
+  - type: input
+    id: game
+    attributes:
+      label: 游戏版本和平台 / Game version and platform
+      description: 例如 1.21.50，Windows 或 Android。 / For example 1.21.50, Windows or Android.
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: shots
+    attributes:
+      label: 截图 / Screenshots
+      description: 把图片拖进这个框。 / Drop images into this box.
+  - type: textarea
+    id: backup
+    attributes:
+      label: 备份 JSON（可选） / Backup JSON (optional)
+      description: 不要贴存档或账号信息。 / Do not paste a world save or account details.

@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "An imported audio file is missing or its hash does not match.",
   "error.sound.invalid": "Invalid or damaged Ogg Vorbis file: {name}",
   "error.sound.tooLarge": "{name} exceeds 500 KiB by {excess} bytes",
-  "error.sound.unsupported": "This browser cannot decode Ogg Vorbis: {name}"
+  "error.sound.unsupported": "This browser cannot decode Ogg Vorbis: {name}",
+  "ui.supportTheAuthor": "Support the author",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "Feedback",
+  "ui.reportAProblem": "Report a problem",
+  "ui.suggestAChange": "Suggest a change",
+  "ui.joinDiscord": "Join Discord",
+  "ui.copyDiagnostics": "Copy diagnostics",
+  "ui.visits": "Visits {pv} · visitors {uv}",
+  "ui.siteVersion": "Site version {version}",
+  "ui.diagnosticVersion": "Version {version}",
+  "ui.diagnosticBrowser": "Browser {browser}",
+  "ui.diagnosticLanguage": "Language {language}",
+  "ui.diagnosticTarget": "Target {target}"
 }
