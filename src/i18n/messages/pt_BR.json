@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "Um arquivo de áudio importado está ausente ou seu hash não confere.",
   "error.sound.invalid": "Arquivo Ogg Vorbis inválido ou danificado: {name}",
   "error.sound.tooLarge": "{name} excede o limite de 500 KiB em {excess} bytes",
-  "error.sound.unsupported": "Este navegador não consegue decodificar Ogg Vorbis: {name}"
+  "error.sound.unsupported": "Este navegador não consegue decodificar Ogg Vorbis: {name}",
+  "ui.supportTheAuthor": "Apoiar o autor",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "Comentários",
+  "ui.reportAProblem": "Relatar um problema",
+  "ui.suggestAChange": "Sugerir uma mudança",
+  "ui.joinDiscord": "Entrar no Discord",
+  "ui.copyDiagnostics": "Copiar diagnóstico",
+  "ui.visits": "Visitas {pv} · visitantes {uv}",
+  "ui.siteVersion": "Versão do site {version}",
+  "ui.diagnosticVersion": "Versão {version}",
+  "ui.diagnosticBrowser": "Navegador {browser}",
+  "ui.diagnosticLanguage": "Idioma {language}",
+  "ui.diagnosticTarget": "Alvo {target}"
 }

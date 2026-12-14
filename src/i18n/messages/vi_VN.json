@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "Thiếu tệp âm thanh đã nhập hoặc giá trị băm không khớp.",
   "error.sound.invalid": "Tệp Ogg Vorbis không hợp lệ hoặc bị hỏng: {name}",
   "error.sound.tooLarge": "{name} vượt giới hạn 500 KiB thêm {excess} byte",
-  "error.sound.unsupported": "Trình duyệt này không thể giải mã Ogg Vorbis: {name}"
+  "error.sound.unsupported": "Trình duyệt này không thể giải mã Ogg Vorbis: {name}",
+  "ui.supportTheAuthor": "Ủng hộ tác giả",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "Góp ý",
+  "ui.reportAProblem": "Báo lỗi",
+  "ui.suggestAChange": "Đề xuất",
+  "ui.joinDiscord": "Vào Discord",
+  "ui.copyDiagnostics": "Sao chép chẩn đoán",
+  "ui.visits": "Lượt xem {pv} · khách {uv}",
+  "ui.siteVersion": "Phiên bản trang {version}",
+  "ui.diagnosticVersion": "Phiên bản {version}",
+  "ui.diagnosticBrowser": "Trình duyệt {browser}",
+  "ui.diagnosticLanguage": "Ngôn ngữ {language}",
+  "ui.diagnosticTarget": "Mục tiêu {target}"
 }

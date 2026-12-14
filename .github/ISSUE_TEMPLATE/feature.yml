@@ -1,0 +1,12 @@
+name: 提建议
+description: 希望编辑器或游戏内任务书增加或调整的功能
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议
+      description: 你想完成什么，现在哪里不方便。
+    validations:
+      required: true

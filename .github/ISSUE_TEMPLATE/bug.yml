@@ -1,0 +1,52 @@
+name: 报告问题
+description: 网站、导出或游戏内表现不符合预期
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 网站版本
+      description: 编辑器反馈弹窗底部显示的版本号。
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: 网站语言
+  - type: dropdown
+    id: target
+    attributes:
+      label: 导出目标
+      options:
+        - 电脑
+        - 手机
+        - 自定义
+        - 未导出
+  - type: input
+    id: game
+    attributes:
+      label: 游戏版本和平台
+      description: 例如 1.21.50，Windows 或 Android。
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+    validations:
+      required: true
+  - type: textarea
+    id: shots
+    attributes:
+      label: 截图
+      description: 把图片拖进这个框。
+  - type: textarea
+    id: backup
+    attributes:
+      label: 备份 JSON（可选）
+      description: 不要贴存档或账号信息。

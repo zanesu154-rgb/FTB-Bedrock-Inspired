@@ -1738,5 +1738,19 @@
   "sound.invalidAsset": "Импортированный аудиофайл отсутствует или его хеш не совпадает.",
   "error.sound.invalid": "Недопустимый или повреждённый файл Ogg Vorbis: {name}",
   "error.sound.tooLarge": "Размер {name} превышает лимит в 500 КиБ на {excess} байт",
-  "error.sound.unsupported": "Этот браузер не может декодировать Ogg Vorbis: {name}"
+  "error.sound.unsupported": "Этот браузер не может декодировать Ogg Vorbis: {name}",
+  "ui.supportTheAuthor": "Поддержать автора",
+  "ui.wechat": "WeChat",
+  "ui.alipay": "Alipay",
+  "ui.feedback": "Отзыв",
+  "ui.reportAProblem": "Сообщить о проблеме",
+  "ui.suggestAChange": "Предложить изменение",
+  "ui.joinDiscord": "Войти в Discord",
+  "ui.copyDiagnostics": "Копировать диагностику",
+  "ui.visits": "Визиты {pv} · гости {uv}",
+  "ui.siteVersion": "Версия сайта {version}",
+  "ui.diagnosticVersion": "Версия {version}",
+  "ui.diagnosticBrowser": "Браузер {browser}",
+  "ui.diagnosticLanguage": "Язык {language}",
+  "ui.diagnosticTarget": "Цель {target}"
 }
