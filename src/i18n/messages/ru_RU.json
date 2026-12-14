@@ -885,8 +885,8 @@
   "validation.right": "справа",
   "validation.bottom": "снизу",
   "validation.p0OverlapsP1": "{p0} перекрывает {p1}.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "На странице {p0} узлов: {p1}, лимит: {p2}. Попробуйте разделить страницу.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "На странице {p0} связей: {p1}, лимит: {p2}. Попробуйте разделить страницу.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "Страница {p0} содержит {p1} узл. (больше {p2}). Может быть тесно, а на телефоне может потребоваться прокрутка. Разделите страницу.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "Страница {p0} содержит {p1} связ. (больше {p2}). Может быть тесно, а на телефоне может потребоваться прокрутка. Разделите страницу.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "Глава {p0}, страница {p1}: с учётом сведений и диалогов требуется ячеек контейнера: {p2}. Лимит: 500.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "На странице {p0} много кнопок. Проверьте лимит на целевом устройстве.",
   "validation.anEdgeConnectsANodeToItself": "Связь соединяет узел с самим собой.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "Полнота перевода",
   "project.direct": "Прямой перевод",
   "project.copy": "Копировать в {language}",
-  "project.confirm": "Использовать этот текст как основной для языка {language}?"
+  "project.confirm": "Использовать этот текст как основной для языка {language}?",
+  "ui.layers.controls": "В книге около {n} элементов интерфейса. Это может замедлить открытие.",
+  "ui.layers.independent": "Эта страница больше не наследует фон главы.",
+  "ui.layers.reuse": "Использовать изображение повторно",
+  "ui.layers.aboveGraph": "Поверх узлов и связей",
+  "ui.layers.lockAspect": "Сохранить пропорции",
+  "ui.layers.original": "Исходный размер"
 }

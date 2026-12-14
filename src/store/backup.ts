@@ -1,3 +1,4 @@
+import { usedBackgroundIds } from "../export/background";
 import { message, uiText, withUiLocale } from "../i18n/messages";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { z } from "zod";
@@ -51,7 +52,7 @@ const documentFields = {
 
 const legacy = z.object(documentFields).strict();
 const current = legacy.extend({
-  backupVersion: z.union([z.literal(1), z.literal(2)]),
+  backupVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   name: z.string(),
   exportIdentity: identity.nullable(),
   progressModeLocked: z.boolean(),
@@ -81,8 +82,9 @@ export async function encodeBackup(
   view: BackupView,
   blobs: BackupBlob[],
 ): Promise<string> {
+  const used = new Set(usedBackgroundIds(project.config));
   return JSON.stringify({
-    backupVersion: 2,
+    backupVersion: EDITOR_SCHEMA_VERSION,
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     name: project.name,
     config: project.config,
@@ -96,7 +98,7 @@ export async function encodeBackup(
     entityVisibility: project.entityVisibility && Object.keys(project.entityVisibility).length ? project.entityVisibility : undefined,
     skinOverrides: project.skinOverrides ?? {},
     view,
-    blobs: await Promise.all(blobs.map(async ({ logicalId, blob }) => ({
+    blobs: await Promise.all(blobs.filter(b => !b.logicalId.startsWith("bg:") || used.has(b.logicalId.slice(3))).map(async ({ logicalId, blob }) => ({
       logicalId, type: blob.type, base64: encodeBytes(new Uint8Array(await blob.arrayBuffer())),
     }))),
   }, null, 2);

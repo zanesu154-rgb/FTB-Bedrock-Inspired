@@ -41,7 +41,7 @@ import { PackagePreview } from "./editor/PackagePreview";
 import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
-import { buildPack } from "./export/mcaddon";
+import { buildPack, controlsWarning, estimateBookControls } from "./export/mcaddon";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
@@ -1154,7 +1154,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   return <>
     <p className="pack-label">{uiText("ui.page")}</p>
-    <PageBackgroundCard pageId={page.id} value={page.background} />
+    <PageBackgroundCard />
     <label className="field">{uiText("ui.pageVisibility")}
       <select aria-label={uiText("ui.pageVisibility")} value={page.visibilityMode ?? "all"} onChange={event => {
         state.setPageVisibilityMode(event.target.value as "all" | "lookahead");
@@ -1414,6 +1414,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const releaseIndex = useReleaseArt();
   const skin = skinView(state.skinId, Object.keys(state.iconUrls), releaseItemIconIds(releaseIndex));
   const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const [estimate, setEstimate] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setEstimate(0);
+    void estimateBookControls(state.config, state.lang, state.skinId, state.bookTarget).then(count => {
+      if (current) setEstimate(count);
+    }).catch(() => { /* Invalid layouts are reported by the validation gate. */ });
+    return () => { current = false; };
+  }, [state.config, state.lang, state.skinId, state.bookTarget]);
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
   const warnings = issues.filter((issue) => issue.severity === "warning");
@@ -1422,6 +1431,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
+      {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
       {siteLanguages.filter(row => row.notice).map(row => <p key={row.id}>{row.label} · {uiText(row.notice!)}</p>)}
       <label className="mb-2 block">{uiText("ui.version")} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => setVersion(event.target.value)} /></label>
       <label className="mb-2 block">{uiText("ui.skin")}
@@ -1710,7 +1720,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
     const stats = message(state.siteLocale, "ui.exportStats", { total, shared, graph, detail, averageDetail, maxDetail });
     const componentText = message(state.siteLocale, "ui.components", { breakdown });
-    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`);
+    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${controlsWarning(result.uiStats.controls, state.siteLocale)}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`);
   } catch (error) {
     setMessage(errorMessage(error));
   } finally {

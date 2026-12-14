@@ -885,8 +885,8 @@
   "validation.right": "droite",
   "validation.bottom": "bas",
   "validation.p0OverlapsP1": "{p0} chevauche {p1}.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "La page {p0} compte {p1} nœuds, au-delà de la limite de {p2}. Envisagez de la diviser.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "La page {p0} compte {p1} liaisons, au-delà de la limite de {p2}. Envisagez de la diviser.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "La page {p0} contient {p1} nœuds (plus de {p2}). Elle risque d’être encombrée et de nécessiter un défilement sur mobile. Pensez à la diviser.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "La page {p0} contient {p1} liens (plus de {p2}). Elle risque d’être encombrée et de nécessiter un défilement sur mobile. Pensez à la diviser.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "Chapitre {p0}, page {p1} : {p2} emplacements de conteneur requis, détails et dialogues compris. La limite est de 500.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "La page {p0} contient de nombreux boutons. Vérifiez la limite sur l’appareil cible.",
   "validation.anEdgeConnectsANodeToItself": "Une liaison relie un nœud à lui-même.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "Couverture des traductions",
   "project.direct": "Traduction directe",
   "project.copy": "Copier vers {language}",
-  "project.confirm": "Utiliser ce texte comme référence pour {language} ?"
+  "project.confirm": "Utiliser ce texte comme référence pour {language} ?",
+  "ui.layers.controls": "Ce livre contient environ {n} contrôles et risque de s’ouvrir plus lentement.",
+  "ui.layers.independent": "Cette page n’hérite plus du fond du chapitre.",
+  "ui.layers.reuse": "Réutiliser une image",
+  "ui.layers.aboveGraph": "Au-dessus des nœuds et liens",
+  "ui.layers.lockAspect": "Conserver les proportions",
+  "ui.layers.original": "Taille d’origine"
 }

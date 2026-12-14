@@ -1,3 +1,4 @@
+import { containerSlots } from "./layout";
 import { uiText } from "../i18n/messages";
 import { BOUNTY_FAILED_TEXTURE, bountyMetadataStart } from "./bountyUi";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
@@ -158,7 +159,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       } else visit(`drawer_campaign_${page.campaignId}`, drawerPage);
     }
     if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(uiText("error.checkChestUi.27", { p0: name }));
-    if (page.actions.length + page.edges.length + 1 > 500) fail(uiText("error.checkChestUi.28", { p0: name }));
+    if (containerSlots(page.actions.length + page.edges.length, controls.has("tzgq_bounty_board")) > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.28", { p0: name }));
     if (!page.details) continue; // Older exports and the standalone prototype.
     if (page.detailStart !== detailStart || (Object.keys(page.details).length && detailStart + DETAIL_SLOTS > 500)) {
       fail(uiText("error.checkChestUi.29", { p0: name }));

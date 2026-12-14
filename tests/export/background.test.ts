@@ -14,6 +14,7 @@ const ONE_MB = 1024 * 1024;
 
 function fakePng(width: number, height: number, extra = 0) {
   const bytes = new Uint8Array(24 + extra);
+  if (extra) { bytes.set(encodePNG(new Uint8Array(width * height * 4), width, height)); return bytes; }
   bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
   new DataView(bytes.buffer).setUint32(16, width);
   new DataView(bytes.buffer).setUint32(20, height);
@@ -26,6 +27,9 @@ function named(controls: Record<string, UiControl>[] | undefined, name: string) 
 
 it("rejects oversized, non-png, and missing background files", () => {
   expect(backgroundFileError(new Uint8Array([1, 2, 3]))).toBe("背景图必须是 PNG");
+  expect(backgroundFileError(fakePng(8, 8))).toBe("背景图必须是 PNG");
+  expect(backgroundFileError(fakePng(1025, 1024))).toContain("1025×1024");
+  expect(backgroundFileError(new Uint8Array(encodePNG(new Uint8Array(1024 * 1024 * 4), 1024, 1024)))).toBeUndefined();
   expect(backgroundFileError(fakePng(1920, 1080))).toBe("背景图尺寸不能超过 1024×1024，当前为 1920×1080");
   expect(backgroundFileError(fakePng(8, 8, ONE_MB - 24))).toBeUndefined();
   expect(backgroundFileError(fakePng(8, 8, ONE_MB - 23))).toBe("背景图文件大小不能超过 1 MB，当前为 1025 KB");
@@ -46,13 +50,15 @@ it("accepts 20 MB of referenced backgrounds and rejects one byte more", () => {
   for (let index = 0; index < 21; index++) {
     const id = `test_bg_${index}`;
     chapter.pages.push({ id, width: 158, height: 120, background: { assetId: id } });
-    files.set(id, index < 19 ? fullSizeImage : fakePng(8, 8, ONE_MB / 2 - 24));
+    const image = index < 19 ? fullSizeImage.slice() : fakePng(8, 8, ONE_MB / 2 - 24);
+    image[image.length - 1] = index;
+    files.set(id, image);
   }
   expect(backgroundIssues()).toEqual([]);
 
   files.set("test_bg_20", fakePng(8, 8, ONE_MB / 2 - 23));
   expect(backgroundIssues()).toEqual([
-    expect.objectContaining({ code: "background.total", message: "背景图合计不能超过 20 MB，当前为 20481 KB" }),
+    expect.objectContaining({ code: "background.total", message: expect.stringMatching(/20481 KB.*test_bg_20/) }),
   ]);
 });
 
@@ -178,4 +184,45 @@ it("lets a page override a chapter, and sizes an unplaced scrolling image from t
   const text = new TextDecoder().decode(scrolled.files.get("Quests_RP/ui/chest_screen.json")!);
   expect(text).toContain(`"size":[${expected.width},${expected.height}]`);
   expect(text).toContain("textures/tzgq/bg/pg_route");
+});
+
+it("preserves PNG alpha, exports visible instances in layer order and deduplicates across IDs", async () => {
+  const config = loadSampleConfig();
+  const page = config.campaigns[0].chapters[0].pages[0];
+  const placement = { x: -2, y: 3, width: 3, height: 1 };
+  const layer = { id: "lower", assetId: "a", visible: true, aboveGraph: false, placement, fit: "original" as const, scroll: "scroll" as const, opacity: 1 };
+  page.backgroundLayers = [layer, { ...layer, id: "fixed", scroll: "fixed" },
+    { ...layer, id: "upper", assetId: "b", aboveGraph: true }, { ...layer, id: "hidden", assetId: "c", visible: false }];
+  const rgba = new Uint8Array([1,2,3,0, 4,5,6,127, 7,8,9,255]);
+  const bytes = new Uint8Array(encodePNG(rgba, 3, 1));
+  const backgrounds = new Map([["a", bytes], ["b", bytes.slice()], ["c", new Uint8Array(encodePNG(rgba.slice(4), 2, 1))]]);
+  const { files, chestUi } = await buildPackFiles({
+    config, ...context(), backgrounds, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame,
+  });
+  const images = [...files.keys()].filter(path => path.includes("/textures/tzgq/bg/"));
+  expect(images).toHaveLength(1);
+  const file = files.get(images[0])!;
+  expect(file).toEqual(bytes);
+  const { decode } = await import("fast-png");
+  expect([...decode(file).data]).toEqual([...rgba]);
+  const source = JSON.stringify(chestUi);
+  expect(source).toContain("custom_bg_fixed");
+  expect(source).not.toContain("custom_bg_hidden");
+  expect(source.indexOf("custom_bg_lower")).toBeLessThan(source.indexOf("custom_bg_upper"));
+  expect(source).toContain('"offset":[-2,3]');
+});
+
+it("migrates legacy images once and distinguishes empty from inherited", async () => {
+  const { migrateProject } = await import("../../src/schema/migrate");
+  const config = loadSampleConfig();
+  const chapter = config.campaigns[0].chapters[0];
+  const base = { width: 100, height: 100 };
+  chapter.pages = [{ ...base, id: "a", background: { assetId: "bg" } }, { ...base, id: "b", background: null }, { ...base, id: "c" }];
+  const migrated = migrateProject({ editorSchemaVersion: 2, config, lang: context().lang });
+  const pages = migrated.config.campaigns[0].chapters[0].pages;
+  expect(pages[0].backgroundLayers).toMatchObject([{ assetId: "bg", opacity: 0.6, fit: "cover", scroll: "fixed" }]);
+  expect(pages[1].backgroundLayers).toEqual([]);
+  expect(pages[2].backgroundLayers).toBeUndefined();
+  expect(migrateProject(migrated)).toEqual(migrated);
+  expect(chapter.pages[0].background).toEqual({ assetId: "bg" });
 });

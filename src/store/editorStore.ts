@@ -166,9 +166,11 @@ type EditorState = {
   setName: (name: string) => void;
   updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "background">>) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
+  activeLayer?: string;
+  setLayers: (layers: Chapter["pages"][number]["backgroundLayers"]) => void;
   setPageBackground: (background: Chapter["pages"][number]["background"]) => void;
   setBackgroundUnlocked: (unlocked: boolean) => void;
-  saveBackground: (assetId: string, bytes: Uint8Array) => Promise<string | null>;
+  saveBackground: (assetId: string, bytes: Uint8Array, prospective?: QuestConfig) => Promise<string | null>;
   setChapterIcon: (chapterId: string, icon: string) => void;
   setProgress: (mode: ProgressMode) => string | null;
   unlockModes: () => void;
@@ -542,7 +544,7 @@ export const useEditor = create<EditorState>((set, get) => {
         set({ corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
       }
-      if (row.editorSchemaVersion === 1) pendingMigration.add(id);
+      if (row.editorSchemaVersion < EDITOR_SCHEMA_VERSION) pendingMigration.add(id);
       else pendingMigration.delete(id);
       const config = history?.[session?.historyIndex ?? 0]?.config ?? loaded.project.config;
       const lang = history?.[session?.historyIndex ?? 0]?.lang ?? loaded.project.lang;
@@ -1156,11 +1158,21 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(next, lang);
       if (!background) void dropUnusedBackgrounds(next);
     },
+    setLayers(backgroundLayers) {
+      const state = get();
+      commit(mapPages(state.config, state.campaignId, state.chapterId, page => {
+        if (page.id !== state.pageId) return page;
+        const copy = { ...page, backgroundLayers };
+        delete copy.background;
+        return copy;
+      }), state.lang);
+    },
     setPageBackground(background) {
       const state = get();
       const next = mapPages(state.config, state.campaignId, state.chapterId, page => {
         if (page.id !== state.pageId) return page;
         const copy = { ...page };
+        delete copy.backgroundLayers;
         if (background === undefined) delete copy.background;
         else copy.background = background;
         return copy;
@@ -1169,18 +1181,19 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!background) void dropUnusedBackgrounds(next);
     },
     setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
-    async saveBackground(assetId, bytes) {
+    async saveBackground(assetId, bytes, prospective) {
       const problem = backgroundFileError(bytes, get().siteLocale);
       if (problem) return problem;
       const { projectId, config, backgroundFiles } = get();
       if (!projectId) return message(get().siteLocale, "ui.noProjectIsOpen");
-      const total = backgroundTotalBytes(config, backgroundFiles, assetId, bytes);
+      const total = backgroundTotalBytes(prospective ?? config, backgroundFiles, assetId, bytes);
       const totalError = backgroundTotalError(total, get().siteLocale);
       if (totalError) return totalError;
       await db.blobs.put({
         id: `${projectId}:bg:${assetId}`, projectId, logicalId: `bg:${assetId}`,
         blob: new Blob([bytes], { type: "image/png" }),
       });
+      if (get().projectId !== projectId) return message(get().siteLocale, "ui.noProjectIsOpen");
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
       const previous = get().backgroundUrls[assetId];
       if (previous) URL.revokeObjectURL(previous);
@@ -1540,6 +1553,7 @@ async function dropUnusedBackgrounds(config: QuestConfig) {
   const { projectId, backgroundFiles, backgroundUrls } = useEditor.getState();
   if (!projectId) return;
   const used = new Set(usedBackgroundIds(config));
+  for (const entry of useEditor.getState().history) for (const id of usedBackgroundIds(entry.config)) used.add(id);
   const files = { ...backgroundFiles };
   const urls = { ...backgroundUrls };
   const sizes = { ...useEditor.getState().backgroundSizes };
@@ -1553,7 +1567,7 @@ async function dropUnusedBackgrounds(config: QuestConfig) {
     delete sizes[id];
     changed = true;
   }
-  if (changed) useEditor.setState({ backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes });
+  if (changed && useEditor.getState().backgroundFiles === backgroundFiles) useEditor.setState({ backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes });
 }
 
 async function openEditor() {

@@ -8,7 +8,7 @@ import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
-import { backgroundSource, defaultScrollPlacement, effectiveBackground } from "../export/background";
+import { backgroundSource, layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlacement } from "../export/background";
 import { canvasViewport, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
@@ -59,6 +59,8 @@ export function GraphCanvas() {
   const iconUrls = useEditor((state) => state.iconUrls);
   const backgroundUrls = useEditor(state => state.backgroundUrls);
   const backgroundSizes = useEditor(state => state.backgroundSizes);
+  const activeLayer = useEditor(state => state.activeLayer);
+  const [layerPreview, setLayerPreview] = useState<BackgroundPlacement>();
   const backgroundUnlocked = useEditor(state => state.backgroundUnlocked);
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
@@ -236,6 +238,14 @@ export function GraphCanvas() {
     node.toggleAttribute("data-width-label-in-header", x + label.offsetWidth + 4 > node.clientWidth);
   };
 
+  const [fixedOrigin, setFixedOrigin] = useState({ x: 0, y: 0 });
+  const updateFixed = () => {
+    const el = viewport.current;
+    if (!el || !el.clientWidth || !el.clientHeight) return;
+    const x = left + el.scrollLeft * book.width / (zoom * el.clientWidth);
+    const y = top + el.scrollTop * book.height / (zoom * el.clientHeight);
+    setFixedOrigin(old => old.x === x && old.y === y ? old : { x, y });
+  };
   const viewportOrigin = useRef<{ key: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const node = viewport.current;
@@ -251,6 +261,7 @@ export function GraphCanvas() {
       node.scrollLeft = (x * zoom + book.width) * node.clientWidth / book.width;
       node.scrollTop = (y * zoom + book.height) * node.clientHeight / book.height;
     }
+    updateFixed();
     viewportOrigin.current = { key, x: -startX, y: -startY };
   }, [campaignId, chapterId, pageId, bookTarget, skinId, inset.x, inset.y, startX, startY, book.width, book.height, zoom]);
 
@@ -272,22 +283,34 @@ export function GraphCanvas() {
     return () => observer.disconnect();
   }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
 
-  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
-
-  const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
-  const scrollBackground = useMemo(() => {
-    if (!chapter || !page) return undefined;
-    const chosen = effectiveBackground(config.background, chapter, page);
-    if (!chosen) return undefined;
-    const url = backgroundUrls[chosen.assetId];
-    const pixels = backgroundSizes[chosen.assetId];
-    if (!url || !pixels) return undefined;
-    const box = chosen.placement ?? (chosen.scroll === "scroll"
-      ? defaultScrollPlacement(pixels, book.width)
-      : { x: 0, y: 0, width: book.width, height: book.height });
-    return { ...chosen, url, pixels, box };
+  const pictures = useMemo(() => {
+    if (!chapter || !page) return [];
+    return effectiveLayers(config.background, chapter, page).flatMap(layer => {
+      const chosen = resolveBackground(layer);
+      const url = backgroundUrls[layer.assetId];
+      const pixels = backgroundSizes[layer.assetId];
+      if (!url || !pixels || !layer.visible) return [];
+      const box = layerPlacement(chosen, pixels, book);
+      return [{ ...layer, ...chosen, url, pixels, box }];
+    });
   }, [chapter, page, config.background, backgroundUrls, backgroundSizes, book.width, book.height]);
+  if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
+  const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
+  const selected = page.backgroundLayers?.find(l => l.id === activeLayer)
+    ?? page.backgroundLayers?.filter(l => l.aboveGraph).at(-1) ?? page.backgroundLayers?.at(-1);
+  const scrollBackground = selected ? pictures.find(l => l.id === selected.id) : pictures.at(-1);
+  const origin = (scroll?: string) => scroll === "fixed" ? fixedOrigin : draftPage;
+  const handleOrigin = origin(scrollBackground?.scroll);
+  const paintLayers = (above: boolean) => <g pointerEvents="none">
+    {pictures.filter(l => l.aboveGraph === above).map(l => {
+      const box = l === scrollBackground && layerPreview ? layerPreview : l.box;
+      const offset = origin(l.scroll);
+      return <g key={l.id} data-layer={l.id} clipPath={l.scroll === "fixed" ? undefined : "url(#layer-bounds)"}>
+        <ScrollBackground background={l} url={l.url} x={offset.x + box.x} y={offset.y + box.y} width={box.width} height={box.height} />
+      </g>;
+    })}
+  </g>;
   const pointOf = (event: { clientX: number; clientY: number }) => {
     const rect = viewport.current!.querySelector(".quest-map-svg")!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * editingWidth / rect.width + left, y: (event.clientY - rect.top) * editingHeight / rect.height + top };
@@ -404,6 +427,7 @@ export function GraphCanvas() {
       aria-label={uiText("ui.questCanvas")}
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onScroll={() => {
+        if (pictures.some(l => l.scroll === "fixed")) updateFixed();
         updatePhoneLabel();
         if (dragPointer.current) updatePageDrag(dragPointer.current);
       }}
@@ -412,7 +436,7 @@ export function GraphCanvas() {
       }}
       onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY, event.target as Element); }}
       onPointerDownCapture={(event) => {
-        if (event.pointerType !== "touch") return;
+        if (event.pointerType !== "touch" || (event.target as Element).closest("[data-layer-handles]")) return;
         const target = event.target as Element;
         press.begin(event, (x, y) => {
           drag.current = null;
@@ -571,9 +595,8 @@ export function GraphCanvas() {
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg">
         <g>
           <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
-          {scrollBackground && <ScrollBackground background={scrollBackground} url={scrollBackground.url}
-            x={draftPage.x + scrollBackground.box.x} y={draftPage.y + scrollBackground.box.y}
-            width={scrollBackground.box.width} height={scrollBackground.box.height} />}
+          <defs><clipPath id="layer-bounds"><rect x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height}/></clipPath></defs>
+          {paintLayers(false)}
           {exported && <foreignObject className="exported-page-layer exported-edge-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.edges}</div>
@@ -647,20 +670,6 @@ export function GraphCanvas() {
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
           </foreignObject>}
-          {scrollBackground && backgroundUnlocked && <BackgroundHandles box={{
-            x: draftPage.x + scrollBackground.box.x, y: draftPage.y + scrollBackground.box.y,
-            width: scrollBackground.box.width, height: scrollBackground.box.height,
-          }} pixels={scrollBackground.pixels} onChange={next => {
-            const source = backgroundSource(config.background, chapter!, page);
-            if (!source.config) return;
-            const updated = { ...source.config, placement: {
-              x: Math.round(next.x - draftPage.x), y: Math.round(next.y - draftPage.y),
-              width: Math.round(next.width), height: Math.round(next.height),
-            } };
-            if (source.level === "book") useEditor.getState().setBookBackground(updated);
-            else if (source.level === "chapter") useEditor.getState().updateChapter(chapter!.id, { background: updated });
-            else useEditor.getState().setPageBackground(updated);
-          }} />}
           {quests.map((quest) => {
             const placed = dragPreview?.kind === "nodes" ? { ...quest, ...dragPreview.positions[quest.id] } : quest;
             const state = nodeVisual(preview, quest.deps);
@@ -744,6 +753,7 @@ export function GraphCanvas() {
           {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="color-mix(in srgb, var(--accent) 20%, transparent)" stroke="var(--accent)" vectorEffect="non-scaling-stroke" />}
+          {paintLayers(true)}
           <g pointerEvents="none" data-page-warnings="">
             <defs><pattern id="page-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
@@ -781,6 +791,22 @@ export function GraphCanvas() {
                 pointerEvents="none">{draftPage.width}×{draftPage.height}</text>}
           </g>;
         })}
+        {scrollBackground && backgroundUnlocked && <BackgroundHandles
+          key={scrollBackground.id} origin={handleOrigin} locked={scrollBackground.lockAspect !== false}
+          initial={scrollBackground.box} pixels={scrollBackground.pixels} preview={layerPreview} setPreview={setLayerPreview}
+          onChange={placement => {
+            const editor = useEditor.getState();
+            if (page.backgroundLayers) {
+              editor.setLayers(page.backgroundLayers.map(l => l === selected ? { ...l, placement } : l));
+              return;
+            }
+            const source = backgroundSource(config.background, chapter!, page);
+            if (!source.config) return;
+            const updated = { ...source.config, placement };
+            if (source.level === "book") editor.setBookBackground(updated);
+            else if (source.level === "chapter") editor.updateChapter(chapter!.id, { background: updated });
+            else editor.setPageBackground(updated);
+          }} />}
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
       {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("ui.clickADestinationToConnectOrPressEsc")}</div>}
@@ -826,67 +852,109 @@ function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from
   node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
 }
 
-function BackgroundHandles({ box, pixels, onChange }: {
-  box: { x: number; y: number; width: number; height: number };
+function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onChange, locked }: {
+  origin: Point;
+  locked: boolean;
+  initial: BackgroundPlacement;
+  preview?: BackgroundPlacement;
+  setPreview: (value?: BackgroundPlacement) => void;
   pixels: readonly [number, number];
-  onChange: (placement: { x: number; y: number; width: number; height: number }) => void;
+  onChange: (placement: BackgroundPlacement) => void;
 }) {
-  const drag = useRef<{ mode: "move" | "resize"; x: number; y: number; box: typeof box } | null>(null);
-  const pagePoint = (event: ReactPointerEvent) => {
-    const svg = (event.currentTarget as SVGElement).ownerSVGElement;
-    const matrix = svg?.getScreenCTM()?.inverse();
-    if (!matrix) return { x: event.clientX, y: event.clientY };
-    const mapped = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
-    return { x: mapped.x, y: mapped.y };
-  };
-  const move = (event: ReactPointerEvent) => {
-    const current = drag.current;
-    if (!current) return;
-    const point = pagePoint(event);
-    const dx = point.x - current.x;
-    const dy = point.y - current.y;
-    if (current.mode === "move") {
-      onChange({ ...current.box, x: current.box.x + dx, y: current.box.y + dy });
-      return;
+  const box = preview ?? initial;
+  const drag = useRef<{ node: SVGRectElement; id: number; start: Point; resize: boolean } | null>(null);
+
+  function cancel() {
+    const held = drag.current;
+    if (!held) return;
+    drag.current = null;
+    if (held.node.hasPointerCapture(held.id)) held.node.releasePointerCapture(held.id);
+    setPreview(undefined);
+  }
+  useLayoutEffect(() => {
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") cancel(); };
+    window.addEventListener("keydown", escape);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("blur", cancel);
+      cancel();
+    };
+  }, [initial, setPreview]);
+
+  // The translated group is in layer space, even after scrolling or zooming.
+  function point(event: ReactPointerEvent<SVGRectElement>) {
+    const matrix = event.currentTarget.getScreenCTM();
+    return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  }
+  function placement(event: ReactPointerEvent<SVGRectElement>) {
+    const held = drag.current;
+    const at = point(event);
+    if (!held || !at) return;
+    const dx = at.x - held.start.x;
+    const dy = at.y - held.start.y;
+    if (Math.hypot(dx, dy) < 0.5) return;
+    const step = event.altKey ? 1 : 16;
+    const snap = (n: number) => Math.round(n / step) * step;
+    if (!held.resize) {
+      return { ...initial, x: snap(initial.x + dx), y: snap(initial.y + dy) };
     }
-    let width = Math.max(8, current.box.width + dx);
-    let height = Math.max(8, current.box.height + dy);
-    if (event.shiftKey) height = Math.max(8, width * pixels[1] / Math.max(1, pixels[0]));
-    onChange({ x: current.box.x, y: current.box.y, width, height });
-  };
-  return <g>
-    <rect className="background-handles" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent" stroke="var(--accent)" strokeDasharray="4 3"
-      style={{ cursor: "move" }}
-      onPointerDown={event => {
+    let width = Math.max(step, snap(initial.width + dx));
+    let height = Math.max(step, snap(initial.height + dy));
+    if (locked || event.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) height = width * pixels[1] / pixels[0];
+      else width = height * pixels[0] / pixels[1];
+    }
+    return { ...initial, width, height };
+  }
+  function handlers(resize: boolean) {
+    return {
+      onPointerDown(event: ReactPointerEvent<SVGRectElement>) {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey) return;
         event.stopPropagation();
-        const start = pagePoint(event);
-        drag.current = { mode: "move", x: start.x, y: start.y, box };
+        const start = point(event);
+        if (!start || drag.current) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={move}
-      onPointerUp={() => { drag.current = null; }} />
-    <rect x={box.x + box.width - 6} y={box.y + box.height - 6} width={12} height={12} fill="var(--accent)"
-      style={{ cursor: "nwse-resize" }}
-      onPointerDown={event => {
-        event.stopPropagation();
-        const start = pagePoint(event);
-        drag.current = { mode: "resize", x: start.x, y: start.y, box };
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={move}
-      onPointerUp={() => { drag.current = null; }} />
+        drag.current = { node: event.currentTarget, id: event.pointerId, start, resize };
+      },
+      onPointerMove(event: ReactPointerEvent<SVGRectElement>) {
+        if (drag.current?.id !== event.pointerId) return;
+        if (!event.buttons) cancel();
+        else setPreview(placement(event));
+      },
+      onPointerUp(event: ReactPointerEvent<SVGRectElement>) {
+        if (drag.current?.id !== event.pointerId) return;
+        const next = placement(event);
+        cancel();
+        if (next && (next.x !== initial.x || next.y !== initial.y ||
+          next.width !== initial.width || next.height !== initial.height)) onChange(next);
+      },
+      onPointerCancel(event: ReactPointerEvent<SVGRectElement>) {
+        if (drag.current?.id === event.pointerId) cancel();
+      },
+      onLostPointerCapture(event: ReactPointerEvent<SVGRectElement>) {
+        if (drag.current?.id === event.pointerId) cancel();
+      },
+    };
+  }
+  return <g data-layer-handles="" transform={`translate(${origin.x} ${origin.y})`}
+    onDoubleClick={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}>
+    <rect className="background-handles" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent"
+      stroke="var(--accent)" strokeDasharray="4 3" style={{ cursor: "move" }} {...handlers(false)} />
+    <rect data-layer-resize="" x={box.x + box.width - 6} y={box.y + box.height - 6} width={12} height={12}
+      fill="var(--accent)" style={{ cursor: "nwse-resize" }} {...handlers(true)} />
   </g>;
 }
 
 function ScrollBackground({ background, url, x, y, width, height }: {
-  background: { fit: "stretch" | "cover" | "tile"; opacity: number; pixels: readonly [number, number] };
+  background: { fit: "stretch" | "cover" | "tile" | "original"; opacity: number; pixels: readonly [number, number] };
   url: string; x: number; y: number; width: number; height: number;
 }) {
   const id = useId();
   if (background.fit === "tile") {
     const [tileWidth, tileHeight] = background.pixels;
     return <g pointerEvents="none" opacity={background.opacity}>
-      <defs><pattern id={id} patternUnits="userSpaceOnUse" width={tileWidth} height={tileHeight}>
+      <defs><pattern id={id} patternUnits="userSpaceOnUse" x={x} y={y} width={tileWidth} height={tileHeight}>
         <image href={url} width={tileWidth} height={tileHeight} />
       </pattern></defs>
       <rect x={x} y={y} width={width} height={height} fill={`url(#${id})`} />

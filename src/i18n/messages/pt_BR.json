@@ -885,8 +885,8 @@
   "validation.right": "direita",
   "validation.bottom": "base",
   "validation.p0OverlapsP1": "{p0} se sobrepõe a {p1}.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "A página {p0} tem {p1} nós e excede o limite de {p2}. Considere dividi-la.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "A página {p0} tem {p1} conexões e excede o limite de {p2}. Considere dividi-la.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "A página {p0} tem {p1} nós (mais de {p2}). Pode ficar cheia e exigir rolagem no celular. Considere dividi-la.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "A página {p0} tem {p1} conexões (mais de {p2}). Pode ficar cheia e exigir rolagem no celular. Considere dividi-la.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "O capítulo {p0}, página {p1}, exige {p2} espaços de contêiner, incluindo detalhes e caixas de diálogo. O limite é 500.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "A página {p0} tem muitos botões. Confira o limite no dispositivo de destino.",
   "validation.anEdgeConnectsANodeToItself": "Uma conexão liga um nó a ele mesmo.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "Cobertura das traduções",
   "project.direct": "Tradução direta",
   "project.copy": "Copiar para {language}",
-  "project.confirm": "Usar este texto como referência para {language}?"
+  "project.confirm": "Usar este texto como referência para {language}?",
+  "ui.layers.controls": "Este livro tem cerca de {n} controles e pode demorar para abrir.",
+  "ui.layers.independent": "Esta página não herda mais o fundo do capítulo.",
+  "ui.layers.reuse": "Reutilizar imagem",
+  "ui.layers.aboveGraph": "Acima dos nós e conexões",
+  "ui.layers.lockAspect": "Manter proporção",
+  "ui.layers.original": "Tamanho original"
 }

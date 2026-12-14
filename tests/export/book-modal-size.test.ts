@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { CHEST_UI_WARNING_BYTES } from "../../src/export/detailUi";
-import { buildPackFiles } from "../../src/export/mcaddon";
+import { buildPackFiles, controlsWarning, countControls } from "../../src/export/mcaddon";
 import { newIdentity } from "../../src/store/progressMode";
 import { loadPublicFrame, loadTemplate, minimal, node, withLang } from "../helpers";
 
@@ -33,4 +33,27 @@ it("includes paginated modal controls in the 200-quest export size and warning",
   expect(large.uiStats.total).toBe(bytes.length);
   expect(large.uiStats.total).toBeGreaterThanOrEqual(CHEST_UI_WARNING_BYTES);
   expect(large.uiStats.warning).toBe(true);
+});
+
+it("exports 64 nodes without confirming a density warning and counts nested controls", async () => {
+  const config = minimal();
+  const campaign = config.campaigns[0];
+  Object.assign(campaign.chapters[0].pages[0], { width: 340, height: 340 });
+  campaign.quests = Array.from({ length: 64 }, (_, i) => node("quest_" + i, {
+    x: 30 + (i % 8) * 40, y: 30 + Math.floor(i / 8) * 40,
+  }));
+  const { lang, skin } = withLang(config);
+  const result = await buildPackFiles({ config, lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate() });
+  const { estimateBookControls } = await import("../../src/export/mcaddon");
+  expect(await estimateBookControls(config, lang, skin.id)).toBe(result.uiStats.controls);
+  expect(result.uiStats.controls).toBeGreaterThan(2000);
+});
+
+it("counts nested controls but not bindings and warns only above 2750", () => {
+  const panel = { controls: Array(2749).fill({}), bindings: [{}, {}] };
+  const root = { controls: [{ panel }] };
+  expect(countControls(root)).toBe(2750);
+  expect(controlsWarning(countControls(root), "zh_CN")).toBe("");
+  panel.controls.push({});
+  expect(controlsWarning(countControls(root), "zh_CN")).toMatch(/2751.*可能影响开书速度/);
 });

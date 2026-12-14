@@ -885,8 +885,8 @@
   "validation.right": "phải",
   "validation.bottom": "dưới",
   "validation.p0OverlapsP1": "{p0} chồng lên {p1}.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "Trang {p0} có {p1} nút, vượt giới hạn {p2}. Hãy cân nhắc chia nhỏ trang.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "Trang {p0} có {p1} đường nối, vượt giới hạn {p2}. Hãy cân nhắc chia nhỏ trang.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "Trang {p0} có {p1} nút (hơn {p2}). Màn hình có thể chật và cần cuộn trên điện thoại. Hãy cân nhắc chia trang.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "Trang {p0} có {p1} đường nối (hơn {p2}). Màn hình có thể chật và cần cuộn trên điện thoại. Hãy cân nhắc chia trang.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "Chương {p0}, trang {p1} cần {p2} ô chứa, kể cả phần chi tiết và hộp thoại. Giới hạn là 500.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "Trang {p0} có nhiều nút bấm. Hãy kiểm tra giới hạn trên thiết bị đích.",
   "validation.anEdgeConnectsANodeToItself": "Một đường nối liên kết nút với chính nó.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "Tình trạng bản dịch",
   "project.direct": "Bản dịch trực tiếp",
   "project.copy": "Sao chép sang {language}",
-  "project.confirm": "Dùng văn bản sau làm bản dịch gốc cho {language}?"
+  "project.confirm": "Dùng văn bản sau làm bản dịch gốc cho {language}?",
+  "ui.layers.controls": "Sách có khoảng {n} thành phần giao diện và có thể mở chậm hơn.",
+  "ui.layers.independent": "Trang này không còn kế thừa nền của chương.",
+  "ui.layers.reuse": "Dùng lại hình ảnh",
+  "ui.layers.aboveGraph": "Trên các nút và đường nối",
+  "ui.layers.lockAspect": "Khóa tỷ lệ",
+  "ui.layers.original": "Kích thước gốc"
 }
