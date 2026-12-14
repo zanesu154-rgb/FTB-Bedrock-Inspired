@@ -20,8 +20,8 @@ try {
   const panel = page.getByRole("group", { name: "Properties panel" });
   await panel.getByText("Docked").waitFor();
   await panel.getByText("Drawer").waitFor();
-  assert.equal(await page.evaluate(async () => (await document.fonts.load("16px Mojangles", "Properties")).length), 1);
-  assert.match(await font(".properties-mode button"), /^Mojangles/);
+  assert.equal(await page.evaluate(async () => (await document.fonts.load(`16px "mac's Minecraft"`, "Properties")).length), 1);
+  assert.match(await font(".properties-mode button"), /^"mac's Minecraft"/);
   assert.match(await font(".package-shell"), /^Unifont/);
   await page.locator(".view-menu summary").click();
   await page.locator('[data-quest="ready"] svg').first().click();
@@ -49,7 +49,7 @@ try {
   await site.click();
   await page.locator('.language-menu button[lang="zh-CN"]').click();
   await locale.selectOption("en_US");
-  assert.match(await font("body"), /^Mojangles, Unifont/);
+  assert.match(await font("body"), /^"mac's Minecraft", Unifont/);
   await page.evaluate(async () => {
     const sample = document.createElement("span");
     sample.id = "mixed-font";
@@ -63,8 +63,8 @@ try {
   const { root } = await session.send("DOM.getDocument");
   const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#mixed-font" });
   const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
-  assert.deepEqual(Object.fromEntries(fonts.map(f => [f.familyName, f.glyphCount])), { Unifont: 2, Mojangles: 5 });
-  assert.match(await font(".package-shell"), /^Mojangles/);
+  assert.deepEqual(Object.fromEntries(fonts.map(f => [f.familyName, f.glyphCount])), { Unifont: 2, "mac's Minecraft": 5 });
+  assert.match(await font(".package-shell"), /^"mac's Minecraft"/);
 } finally {
   await browser.close();
   await new Promise(resolve => server.httpServer.close(resolve));

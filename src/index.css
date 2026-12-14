@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: "Mojangles";
-  src: url("./fonts/Mojangles.ttf") format("truetype");
+  font-family: "mac's Minecraft";
+  src: url("./fonts/macsMinecraft-Regular.woff2") format("woff2");
   font-display: swap;
   unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027;
 }
@@ -56,7 +56,7 @@
   --text: var(--custom-text, var(--default-text));
   --accent: var(--custom-accent, var(--default-accent));
   --fallback-font: "Unifont", "Noto Sans SC", sans-serif;
-  --editor-font: "Mojangles", var(--fallback-font);
+  --editor-font: "mac's Minecraft", var(--fallback-font);
   font-family: var(--editor-font);
 }
 

@@ -128,7 +128,7 @@ try {
     await desktop.goto(url);
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");
-      return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith("Mojangles, Unifont");
+      return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith(`"mac's Minecraft", Unifont`);
     }));
     await desktop.getByRole("button", { name: "网站语言" }).click();
     await desktop.locator(".language-menu [lang=en-US]").click();

@@ -1,8 +1,23 @@
 # BTB（Beat The Bedrock）
 
-BTB 是面向 Minecraft 基岩版的浏览器任务编辑器。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。
+[English](README.en.md) · 简体中文
 
-**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/)
+BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java 版 FTB Quests。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。无需安装，打开网页即可使用。
+
+**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/) · [更新日志](CHANGELOG.md)
+
+当前版本 **v1.0.0**。游戏内编辑计划在 v2.0.0 推出。
+
+## 功能一览
+
+- **任务图**　拖动排版、连线依赖、计数依赖、章节解锁、可选、隐藏、可重复和组队任务。
+- **条件**　收集、提交、击杀、破坏和放置方块、使用物品、与实体互动、到达区域、群系、维度或高度、标签、计分板、脚本事件和手动勾选，可按地点和昼夜过滤，支持多选一。
+- **奖励**　物品、经验、命令、战利品表、随机奖励（带抽奖动画）和自选奖励，可设置自动领取。
+- **悬赏榜**　单人悬赏，可配置悬赏池和刷新规则。
+- **游戏内界面**　仿 FTB 的箱子界面任务书，自动适配 WUPO、BedrockAdvancements 或自带的完成通知。
+- **底图与音效**　全书、章节、页面三级多层底图；任务完成、章节完成和领奖音效可用原版、内置或导入的 OGG。
+- **8 种语言**　编辑器和游戏包支持简中、英、越、日、韩、俄、法、葡（巴西）；项目内容可多语言编写，并通过 CSV 交给译者。
+- **新手引导**　电脑端首次打开会询问是否开始，有示范光标和动手练习；也可以从菜单重新开始。
 
 ## 从编辑到进游戏
 
@@ -13,12 +28,19 @@ BTB 是面向 Minecraft 基岩版的浏览器任务编辑器。可以制作章�
 
 节点底框支持圆形、方形和菱形，旧备份中的星形会按菱形显示和导出。选中节点后按 `Tab` 可添加后继任务。更多按键见「文件 → 快捷键说明」。
 
-顶栏的「English / 中文」只切换界面语言。画布工具栏中的「预览语言」决定当前查看和编辑的项目语言。要分别填写中英文文案，请切换预览语言后再编辑。
+顶栏的语言下拉框只切换网站界面语言，默认跟随浏览器。画布工具栏中的「预览语言」决定当前查看和编辑的项目语言，切换后再编辑即可填写对应语言的文案。也可以在右侧「语言」面板导出 CSV，交给译者填写 translation 列后导入。
+
+越南语需要玩家先在全局资源中启用越南语资源包，再在游戏语言设置中手动选择 vi_VN。
+
+## 底图与音效
+
+- **底图**　全书、章节、页面都可以放多张图层，下级未设置时继承上级。每层可选「固定」或「随画布滚动」，放在节点下方或上方，支持透明 PNG 和等比缩放。超出页面的部分在编辑器中会标出，导出时裁切。单张不超过 1024×1024、1 MiB，全书合计不超过 20 MiB。
+- **音效**　在「皮肤」面板的「音效」中设置任务完成、章节完成和领取奖励的音效，章节和单个任务可以覆盖或静音。可选原版音效、内置的 WUPO `challenge.ogg`，或导入 Ogg Vorbis 文件（单个不超过 500 KiB，合计不超过 5 MiB）。只有触发的玩家能听到。
 
 ## 主包、素材和备份
 
 - **主包物品**　在「文件」菜单中选择「导入主包」，选择 `.mcaddon`、`.mcpack` 或 `.zip`。物品选择器会显示识别到的物品或方块名称，选中后在下方显示标识符。进游戏测试时，仍需启用提供这些物品的主包。
-- **皮肤和素材**　可直接使用「默认」皮肤，也可在「皮肤」面板导入自己有权使用的素材。编辑器界面及浏览器内的玩家预览使用 Unifont 16.0.04。
+- **皮肤和素材**　可直接使用「默认」皮肤，也可在「皮肤」面板导入自己有权使用的素材。编辑器界面的西文使用 mac's Minecraft，其他文字及浏览器内的玩家预览使用 Unifont 16.0.04，两者均为 SIL OFL 1.1。
 - **本地保存**　项目保存在当前浏览器中。通过「文件 → 导出备份 JSON」保存可迁移的副本，通过「导入备份」将它恢复为一个独立的本地项目。复制项目会生成新的附加包 UUID。
 
 ## 示例下载
@@ -49,6 +71,7 @@ npm run test:browser
 - 附加包模板位于 `public/template/`。容器界面和预览实现见 [任务书容器界面](docs/chest-screen.md)及 [UI 对照记录](docs/ui-parity.md)。
 - 授权允许的本地素材可放入 `public/assets/quests/` 或 `public/assets/vanilla/`，分别用 `npm run assets` 和 `npm run vanilla-icons` 生成索引。生产构建默认从 `dist` 排除 `public/assets/`，仅在明确需要发布这些素材时设置 `COPY_PUBLIC_ASSETS=1`。
 - 正式站由 [GitHub Actions](.github/workflows/pages.yml) 构建 `dist` 并发布到 GitHub Pages。构建路径为 `/FTB-Bedrock-Inspired/`，仓库的 Pages Source 设为 GitHub Actions。
+- 各语言的人工校对表在 `docs/i18n/review/`。用 `node scripts/i18n-apply.mjs <文件>` 预览导回（加 `--write` 写入），再运行 `node scripts/i18n-review.mjs`。
 
 ### 更新原版中英文名称
 
@@ -66,7 +89,11 @@ npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/
 
 需要在其他基岩版附加包中联动 BTB 任务进度或共存任务系统，请参见 [外部附加包接入指南](docs/integration.md)。
 
+## 版本与更新日志
+
+版本号遵循语义化版本，变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 许可证
 
-本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、Unifont 字体等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
+本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、mac's Minecraft 与 Unifont 字体、WUPO 音效等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
 
