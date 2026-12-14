@@ -62,5 +62,5 @@ report.push(`
 
 第一条只预览。第二条写入所有通过检查且未跳过的译文和校对状态。退回时如不希望替换译文，请只改备注和状态。游戏固定文字会同步到对应的 .lang 文件，提交前须逐文件比对导出包并按项目规则处理 parity 快照。英文已变更的行跳过。旧的待校对记录不会覆盖已批准译文。有问题时整批不写入。最后一条按最新词典和 src/i18n/review-status 下的校对记录重新生成表格。请先保留校对者交回的原文件。可用 node scripts/i18n-review.mjs /tmp/review 另存新批次。
 
-原始初稿使用 NLLB-200 distilled 600M 生成，参见[术语约定和来源](../spec/i18n.md#6-术语和校对)。原版名称引用 Mojang bedrock-samples，键映射见 src/i18n/official-keys.json。越南语原版名称回退英文。英文同文统计包括缩写、标识符和英文回填，不能直接当作漏译数。`);
+六种语言的项目文案由大语言模型按英文原文重译，中文用于辅助消歧。未经人工批准的译文仍需校对，参见[术语约定和来源](../spec/i18n.md#6-术语和校对)。原版名称引用 Mojang bedrock-samples，键映射见 src/i18n/official-keys.json。越南语原版名称回退英文。英文同文统计包括缩写、标识符和英文回填，不能直接当作漏译数。`);
 writeFileSync(directory + "/report.md", report.join("\n") + "\n");

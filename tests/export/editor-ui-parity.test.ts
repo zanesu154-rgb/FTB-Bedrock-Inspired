@@ -64,7 +64,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Sharing snapshots by player ID and evicting them on leave changes only bounty/index.js in both fixtures.
   // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
   // Compared both exports file by file: only 21 intended wording and punctuation fixes in six RP .lang files.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"e4ce730f6d6f00159990ff2be83a5081fa774bbf45624905cdb43228c1eca990"`);
+  // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"149de27e642641602c53f0f196ea137e0bdd64e63e1aa505dbb3e7def3475654"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -85,7 +86,8 @@ it("matches the export with Release art and packs only referenced icons", async 
   const result = await buildPack(input);
   // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
   // Compared both exports file by file: only 21 intended wording and punctuation fixes in six RP .lang files.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"edef69087615795ff5a54895e1188cb133180c9a816eb1476faede284858b9fc"`);
+  // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"68c1b0f1cd48e310a5a229d18d9654f862ee5130058601685afc8c743d0c18f4"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));
