@@ -293,7 +293,7 @@ export const useEditor = create<EditorState>((set, get) => {
     corrupt: null,
     projects: [],
     projectId: null,
-    name: message(siteLocale, "default.expedition"),
+    name: defaultText("expedition", projectLocale(siteLocale)),
     config: loadSampleConfig(),
     lang: sampleLang,
     skinId: "adrift",
@@ -578,7 +578,8 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject(name = defaultText("project"), template = "sample") {
+    async createProject(name, template = "sample") {
+      name ??= defaultText(template === "sample" ? "sample" : "project", get().locale);
       const id = crypto.randomUUID();
       const titleKey = "tzgq.campaign.main.title";
       const chapterKey = "tzgq.campaign.main.start";
@@ -604,7 +605,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!sourceId) return;
       const id = crypto.randomUUID();
       const copied = duplicateProject(modeOf(current));
-      const name = defaultText("copy", undefined, { name: current.name });
+      const name = defaultText("copy", current.locale, { name: current.name });
       await db.transaction("rw", db.projects, db.blobs, async () => {
         const blobs = await readBlobs(sourceId);
         await db.projects.add({
@@ -1398,7 +1399,7 @@ export const useEditor = create<EditorState>((set, get) => {
       );
     },
     async restoreProject(text) {
-      const restored = await decodeBackup(text, get().siteLocale);
+      const restored = await decodeBackup(text, get().siteLocale, get().locale);
       const { view, blobs, ...project } = restored;
       const id = crypto.randomUUID();
       await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
@@ -1514,7 +1515,7 @@ async function openEditor() {
   if (!rows.length) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
-    await db.projects.add(rowFrom(id, defaultText("sample"), config, sampleLang));
+    await db.projects.add(rowFrom(id, defaultText("sample", boot.locale), config, sampleLang));
     rows = await db.projects.toArray();
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt })), publicAssets: true });

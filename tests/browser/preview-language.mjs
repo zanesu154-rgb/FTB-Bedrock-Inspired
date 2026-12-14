@@ -35,8 +35,7 @@ try {
   await page.locator('.language-menu button[lang="en-US"]').click();
   await page.locator(".tree-tools").getByText("+ New group").click();
   const group = page.locator(".tree-rename");
-  // New defaults follow the site. Subsequent edits still target the selected project language.
-  assert.equal(await group.inputValue(), "New group");
+  assert.equal(await group.inputValue(), "新分组");
   await group.fill("分组甲");
   await group.press("Enter");
   await locale.selectOption("en_US");

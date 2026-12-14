@@ -1,4 +1,4 @@
-import { defaultText } from "../../i18n/messages";
+import { defaultText, uiText as dictionaryText } from "../../i18n/messages";
 import { message } from "../../i18n/messages";
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
@@ -295,7 +295,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "script_event" && <>
           <Field field={`conditions.${index}.eventId`} label={uiText("ui.eventID")} value={entry.eventId}
             onCommit={value => replace({ ...entry, eventId: value.trim() })} />
-          <CopySnippet label="ui.exampleCommand" code={`/execute as <${defaultText("player")}> run scriptevent tzgq:signal ${entry.eventId}`} />
+          <CopySnippet label="ui.exampleCommand" code={`/execute as <${dictionaryText("default.player")}> run scriptevent tzgq:signal ${entry.eventId}`} />
           <CopySnippet label="ui.exampleScript" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
         </>}
         {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}

@@ -1,4 +1,4 @@
-import { projectLocale, fallback, siteLanguages, type SiteLocale } from "./registry";
+import { fallback, siteLanguages, type SiteLocale } from "./registry";
 import zh from "./messages/zh_CN.json";
 import en from "./messages/en_US.json";
 
@@ -50,7 +50,6 @@ export function uiText(key: string, args?: Record<string, unknown>, locale = sel
   return message(locale, key, args);
 }
 
-export function defaultText(key: string, bucket?: "zh_CN" | "en_US", args?: Record<string, unknown>) {
-  const site = current();
-  return message(!bucket || projectLocale(site) === bucket ? site : bucket, "default." + key, args);
+export function defaultText(key: string, bucket: "zh_CN" | "en_US", args?: Record<string, unknown>) {
+  return message(bucket, "default." + key, args);
 }

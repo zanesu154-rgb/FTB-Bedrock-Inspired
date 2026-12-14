@@ -102,7 +102,7 @@ export async function encodeBackup(
   }, null, 2);
 }
 
-export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"]) {
+export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"], projectLanguage: "zh_CN" | "en_US" = "zh_CN") {
   const { document, full } = withUiLocale(siteLocale, () => {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { throw Error(uiText("error.backup.invalidJson")); }
@@ -141,7 +141,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
 
   return {
     ...document,
-    name: full?.name ?? uiText("error.backup.120", {}, siteLocale),
+    name: full?.name ?? uiText("error.backup.120", {}, projectLanguage),
     identity: full?.exportIdentity ?? null,
     progressModeLocked,
     lockedModes,

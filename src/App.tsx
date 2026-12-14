@@ -1,5 +1,5 @@
 import locales from "./i18n/locales.json";
-import { message } from "./i18n/messages";
+import { defaultText, message } from "./i18n/messages";
 import { type SiteLocale, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
@@ -524,7 +524,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
     {creating && <Modal tour="project-form" title={uiText("ui.newProject")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
       if (demoFrame) newPracticeProject(newName.trim());
-      else void state.createProject(newName.trim() || (template === "sample" ? uiText("ui.paritySample") : undefined), template);
+      else void state.createProject(newName.trim() || undefined, template);
     }} footer={<button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("ui.new")}</button>}>
       <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
@@ -860,9 +860,10 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const newGroup = (chapterId?: string) => {
-    const id = state.addChapterGroup(uiText("ui.newGroup"), chapterId);
+    const title = defaultText("group", state.locale);
+    const id = state.addChapterGroup(title, chapterId);
     if (!id) return;
-    setName(uiText("ui.newGroup"));
+    setName(title);
     setRenaming(`group/${state.campaignId}/${id}`);
   };
   /** Sidebar group header in the tree: folds only here; its menu edits the group (chapter-sidebar.md §4). */
@@ -1086,7 +1087,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       <select aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
         if (value === "+") {
-          const title = window.prompt(uiText("ui.groupName"), uiText("ui.newGroup"));
+          const title = window.prompt(uiText("ui.groupName"), defaultText("group", state.locale));
           if (title?.trim()) state.addChapterGroup(title.trim(), chapter.id);
           return;
         }

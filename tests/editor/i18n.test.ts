@@ -87,7 +87,7 @@ it("checks untranslated files before fallback, including key uniqueness, formatt
   }
 });
 
-it("reads defaults at creation time and localizes import errors independently of the site", async () => {
+it("keeps defaults in their own language buckets while localizing import errors", async () => {
   const { useEditor } = await import("../../src/store/editorStore");
   const { decodeBackup } = await import("../../src/store/backup");
   const { defaultText } = await import("../../src/i18n/messages");
@@ -96,11 +96,13 @@ it("reads defaults at creation time and localizes import errors independently of
     for (const { id } of siteLanguages) {
       useEditor.setState({ siteLocale: id });
       for (const key of ["project", "book", "chapter", "description", "speed"]) {
-        expect(defaultText(key)).toBe(dictionaries[id]["default." + key]);
+        for (const bucket of ["zh_CN", "en_US"] as const) {
+          expect(defaultText(key, bucket)).toBe(dictionaries[bucket]["default." + key]);
+        }
       }
       await expect(decodeBackup("{")).rejects.toThrow(dictionaries[id]["error.backup.invalidJson"]);
       await expect(decodeBackup("{", "ja_JP")).rejects.toThrow(dictionaries.ja_JP["error.backup.invalidJson"]);
-      expect(defaultText("book")).toBe(dictionaries[id]["default.book"]);
+      expect(defaultText("book", "en_US")).toBe("Quest Book");
     }
   } finally {
     useEditor.setState({ siteLocale: original });
