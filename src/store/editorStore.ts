@@ -1,3 +1,6 @@
+import { inspectSound } from "../audio/vorbis";
+import { soundLimit, soundReferences, type SoundRef } from "../schema/sounds";
+import { checkSoundBudget, currentSound } from "./soundFiles";
 import { message, bindSiteLocale, defaultText } from "../i18n/messages";
 import { baseLocales, initialSiteLocale, type SiteLocale } from "../i18n/registry";
 import { moveOutline, type TreeItem, type TreePosition } from "./outline";
@@ -119,6 +122,10 @@ type EditorState = {
   publicAssets: boolean;
   blobCount: number;
   iconUrls: Record<string, string>;
+  soundFiles: Record<string, Uint8Array>;
+  importSound: (file: File) => Promise<string>;
+  removeSound: (id: string) => void;
+  setSound: (event: keyof NonNullable<QuestConfig["sounds"]>, value: SoundRef) => void;
   backgroundFiles: Record<string, Uint8Array>;
   backgroundUrls: Record<string, string>;
   backgroundSizes: Record<string, readonly [number, number]>;
@@ -402,6 +409,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const clip = state.clipboard;
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       if (!clip || !page) return false;
+      if (clip.nodes.some(({ completionSound: ref }) => ref?.source === "imported" &&
+        (!ref.id || !state.config.soundAssets?.[ref.id]))) return false;
       const points = pastePoints(clip.nodes, pageQuests(state), page);
       if (!points) return false;
       const used = reservedQuestIds(state);
@@ -504,6 +513,7 @@ export const useEditor = create<EditorState>((set, get) => {
     publicAssets: false,
     blobCount: 0,
     iconUrls: {},
+    soundFiles: {},
     backgroundFiles: {},
     backgroundUrls: {},
     backgroundSizes: {},
@@ -525,13 +535,13 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!row) return;
       const loaded = loadOrKeep(row, null);
       if (loaded.corrupt || !loaded.project) {
-        set({ corrupt: loaded.corrupt ?? JSON.stringify(row), corruptReason: loaded.error, projectId: id, name: row.name });
+        set({ soundFiles: {}, corrupt: loaded.corrupt ?? JSON.stringify(row), corruptReason: loaded.error, projectId: id, name: row.name });
         return;
       }
       const session = await db.sessions.get(id);
       const { resources: importedResources, packFiles } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
-      const backgrounds = await readBackgroundState(id);
+      const backgrounds = await readMediaState(id);
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const itemNames = { ...legacyNames, ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
@@ -542,7 +552,7 @@ export const useEditor = create<EditorState>((set, get) => {
           ...entry, config: parseLocalDraft(entry.config), lang: migrateLang(entry.lang, row.editorSchemaVersion),
         }));
       } catch (error) {
-        set({ corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
+        set({ soundFiles: {}, corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
       }
       if (row.editorSchemaVersion < EDITOR_SCHEMA_VERSION) pendingMigration.add(id);
@@ -606,6 +616,7 @@ export const useEditor = create<EditorState>((set, get) => {
             pages: [{ id: "page_1", ...defaultPageSize() }] }],
         }],
       };
+      config.sounds = { questComplete: { source: "vanilla", id: "random.orb" } };
       const lang = template === "sample" ? sampleLang : Object.fromEntries(defaultLocales(sourceLocale).map(locale => [
         locale, { [titleKey]: defaultText("book", locale), [chapterKey]: defaultText("chapter", locale) },
       ]));
@@ -622,7 +633,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const copied = duplicateProject(modeOf(current));
       const name = defaultText("copy", current.siteLocale, { name: current.name });
       await db.transaction("rw", db.projects, db.blobs, async () => {
-        const blobs = await readBlobs(sourceId);
+        const blobs = (await readBlobs(sourceId)).filter(b => currentSound(copied.config, b.logicalId));
         await db.projects.add({
           ...rowFrom(id, name, copied.config, current.lang),
           identity: copied.identity,
@@ -1183,6 +1194,47 @@ export const useEditor = create<EditorState>((set, get) => {
       get().setLayers(legacyLayers(background));
     },
     setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
+    setSound(event, value) {
+      const { config, lang } = get();
+      commit({ ...config, sounds: { ...config.sounds, [event]: value } }, lang);
+    },
+    async importSound(file) {
+      const { projectId, siteLocale } = get();
+      if (!projectId) throw Error(message(siteLocale, "ui.noProjectIsOpen"));
+      if (file.size > soundLimit) throw Error(message(siteLocale, "error.sound.tooLarge", {
+        name: file.name, excess: file.size - soundLimit,
+      }));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { id, duration } = await inspectSound(bytes, file.name);
+      const current = () => {
+        const state = get();
+        if (state.projectId !== projectId || state.corrupt) throw Error(message(siteLocale, "ui.noProjectIsOpen"));
+        const sizes = new Map(Object.keys(state.config.soundAssets ?? {}).map(key => [key, state.soundFiles[key]?.length ?? 0]));
+        sizes.set(id, bytes.length);
+        checkSoundBudget(state.config, sizes, file.name, siteLocale);
+        return state;
+      };
+      const before = current();
+      if (before.config.soundAssets?.[id] && before.soundFiles[id]) return id;
+      const logicalId = "sound:" + id;
+      await db.blobs.put({ id: projectId + ":" + logicalId, projectId, logicalId, blob: new Blob([bytes], { type: "audio/ogg" }) });
+      // File reads and decoding can overlap a project switch or another import.
+      const { config, lang, soundFiles } = current();
+      const metadata = config.soundAssets?.[id] ?? { name: file.name, duration };
+      commit({ ...config, soundAssets: { ...config.soundAssets, [id]: metadata } }, lang,
+        { soundFiles: { ...soundFiles, [id]: bytes } });
+      return id;
+    },
+    removeSound(id) {
+      const { config, lang, siteLocale } = get();
+      if (!config.soundAssets || !Object.hasOwn(config.soundAssets, id)) return;
+      if (soundReferences(config).some(({ ref }) => ref.source === "imported" && ref.id === id)) {
+        throw Error(message(siteLocale, "sound.inUse"));
+      }
+      const soundAssets = { ...config.soundAssets };
+      delete soundAssets[id];
+      commit({ ...config, soundAssets }, lang);
+    },
     async saveBackground(assetId, bytes, prospective) {
       const problem = backgroundFileError(bytes, get().siteLocale);
       if (problem) return problem;
@@ -1437,6 +1489,7 @@ export const useEditor = create<EditorState>((set, get) => {
     async importBlobs(files) {
       const projectId = get().projectId;
       if (!projectId) return;
+      if (files.some(file => file.logicalId.startsWith("sound:"))) throw Error(message(get().siteLocale, "sound.invalidAsset"));
       await db.blobs.bulkPut(files.map((file) => ({ id: `${projectId}:${file.logicalId}`, projectId, logicalId: file.logicalId, blob: file.blob })));
       const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides, get().importedResources);
       if (get().projectId !== projectId) {
@@ -1530,11 +1583,15 @@ function replaceIconUrls(previous: Record<string, string>, next: Record<string, 
   return next;
 }
 
-async function readBackgroundState(projectId: string) {
+async function readMediaState(projectId: string) {
+  const soundFiles: Record<string, Uint8Array> = {};
   const files: Record<string, Uint8Array> = {};
   const urls: Record<string, string> = {};
   const sizes: Record<string, readonly [number, number]> = {};
   for (const row of await readBlobs(projectId)) {
+    if (/^sound:[0-9a-f]{64}$/.test(row.logicalId)) {
+      soundFiles[row.logicalId.slice(6)] = new Uint8Array(await row.blob.arrayBuffer());
+    }
     if (!row.logicalId.startsWith("bg:")) continue;
     const bytes = new Uint8Array(await row.blob.arrayBuffer());
     if (!isPng(bytes)) continue;
@@ -1543,10 +1600,10 @@ async function readBackgroundState(projectId: string) {
     urls[id] = URL.createObjectURL(row.blob);
     try { sizes[id] = pngSize(bytes); } catch { /* header-only read; skip a corrupt file */ }
   }
-  return { backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes };
+  return { soundFiles, backgroundFiles: files, backgroundUrls: urls, backgroundSizes: sizes };
 }
 
-function replaceBackgrounds(previous: Record<string, string>, next: { backgroundFiles: Record<string, Uint8Array>; backgroundUrls: Record<string, string> }) {
+function replaceBackgrounds(previous: Record<string, string>, next: Awaited<ReturnType<typeof readMediaState>>) {
   for (const url of Object.values(previous)) URL.revokeObjectURL(url);
   return next;
 }
@@ -1578,6 +1635,7 @@ async function openEditor() {
   if (!rows.length) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
+    config.sounds = { questComplete: { source: "vanilla", id: "random.orb" } };
     await db.projects.add(rowFrom(id, defaultText("sample", boot.locale), config, sampleLang));
     rows = await db.projects.toArray();
   }

@@ -8,6 +8,12 @@ The source code and original assets of BTB (Beat The Bedrock) are licensed under
 
 ## 中文
 
+### 作者自有音效
+
+`src/assets/challenge.ogg` 来自项目作者本人制作的武破包（WUPO）`sounds/challenge.ogg`，原文件用于章节完成或困难任务等提示，只有实际引用时才随附加包导出。
+
+The project author provided the original WUPO `sounds/challenge.ogg` for chapter and quest completion cues. It is included in exported add-ons only when used.
+
 ### 不在 MIT 授权范围内的第三方内容
 
 1. **Minecraft 原版贴图与衍生图标**

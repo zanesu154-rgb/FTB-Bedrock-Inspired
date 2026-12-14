@@ -1,7 +1,7 @@
 import { world } from "@minecraft/server";
 import { createProgressSnapshot, conditionState, markCondition, rollRepeatable, transact, unlocked } from "../progress/store.js";
 import { autoClaim } from "../rewards/index.js";
-import { enqueueQuestToast } from "../ui/toast.js";
+import { enqueueQuestToast, playQuestSound } from "../ui/toast.js";
 
 export function eventPlace(dimension, location) {
   const dimensionId = dimension?.id;
@@ -119,6 +119,21 @@ export function itemEventKeys(itemId, itemStack) {
   return [itemId, ...tags.map(tag => `#${tag}`)];
 }
 
+// Called only after a successful incomplete -> complete transaction. A ready
+// item-submission toast is informational and does not count as completion.
+function afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady = false) {
+  const sound = quest.completionSound ?? campaign.sounds?.questComplete;
+  if (sound && !scope.bountyRecord) playQuestSound(player, sound);
+  const chapter = campaign.sounds?.chapterComplete;
+  // Chapter progress counts prior cycles, so only a first completion can fill it.
+  if (chapter?.id && chapter.volume !== 0 && !quest.optional && !snapshot.record(quest.id)?.cycle) {
+    const { done, total } = snapshot.progress(quest.chapterId);
+    if (total > 0 && done === total) playQuestSound(player, chapter);
+  }
+  if (!notifiedReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
+  autoClaim(player, campaign, scope, quest, snapshot);
+}
+
 export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
   const collectOnly = dimensionsOnly === "collect";
   const dimsOnly = dimensionsOnly === true || dimensionsOnly === "dimensions";
@@ -176,8 +191,7 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
     // Quests finished by submitting items notify once their items are ready, not after the submit.
     if (becameReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
     if (completed) {
-      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
-      autoClaim(player, campaign, scope, quest, snapshot);
+      afterCompletion(player, campaign, scope, quest, snapshot);
       queue.push(...(campaign.successors.get(quest.id) ?? []));
     }
   }
@@ -215,8 +229,7 @@ export function completeCondition(player, campaign, scope, quest, condition, sna
     return record.complete;
   }, snapshot);
   if (completed && player) {
-    if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
-    autoClaim(player, campaign, scope, quest, snapshot);
+    afterCompletion(player, campaign, scope, quest, snapshot);
   }
   return changed;
 }
@@ -288,8 +301,7 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
       return record.complete;
     }, snapshot);
     if (completed && player) {
-      if (typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
-      autoClaim(player, campaign, scope, quest, snapshot);
+      afterCompletion(player, campaign, scope, quest, snapshot);
     }
   }
   return credited;
@@ -410,8 +422,7 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
   }, snapshot);
   if (result === "success" && becameComplete) {
     // The ready toast already announced this quest; submitting it is the player's own action.
-    if (!notifiedReady && typeof enqueueQuestToast === "function") enqueueQuestToast(player, campaign, quest, snapshot);
-    autoClaim(player, campaign, scope, quest, snapshot);
+    afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady);
   }
   return result;
 }

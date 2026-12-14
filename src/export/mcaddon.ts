@@ -1,3 +1,4 @@
+import { writeSounds, checkSounds } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
 import { gameLocales, languageTemplate, translatedNames, writeLanguages } from "./gameLanguages";
 import { uiText } from "../i18n/messages";
@@ -79,6 +80,7 @@ export type PackInput = {
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
+  soundFiles?: ReadonlyMap<string, Uint8Array>;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
   /** The isolated tutorial starts with an empty condition row. */
   tutorialPreview?: boolean;
@@ -121,6 +123,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     lockedModes: input.lockedModes,
     iconSequenceCounts,
     backgrounds: input.backgrounds,
+    soundFiles: input.soundFiles,
     timeIcons: {
       day: Boolean(input.releaseIcons?.has("minecraft:clock")),
       night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
@@ -151,6 +154,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (!replaced(path)) files.set(path, bytes);
     }
   }
+  if (!forPreview) await writeSounds(files, input.config, input.soundFiles);
   const built = await buildLayouts(input.config, input.lang);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);
@@ -515,7 +519,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
   // The preview skips the structural self-check; every real export still runs it.
-  const problems = forPreview ? [] : withUiLocale(input.siteLocale, () => selfCheck(files, required, externalTextures));
+  const problems = forPreview ? [] : withUiLocale(input.siteLocale, () => [...selfCheck(files, required, externalTextures), ...checkSounds(files, input.config)]);
   if (problems.length) throw new Error(problems.join("\n"));
   return { files, built, chestUi, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }

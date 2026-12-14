@@ -12,6 +12,7 @@ export function configSource(config: QuestConfig): string {
 export function canonicalize(config: QuestConfig): unknown {
   return {
     schemaVersion: 2,
+    ...(config.sounds ? { sounds: config.sounds } : {}),
     campaigns: config.campaigns.map((campaign) => ({
       id: campaign.id,
       titleKey: campaign.titleKey,
@@ -46,6 +47,7 @@ export function canonicalize(config: QuestConfig): unknown {
 export function canonQuest(quest: Quest): unknown {
   return {
     id: quest.id,
+    ...(quest.completionSound ? { completionSound: quest.completionSound } : {}),
     chapterId: quest.chapterId,
     pageId: quest.pageId,
     x: quest.x,

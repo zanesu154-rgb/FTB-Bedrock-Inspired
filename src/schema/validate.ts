@@ -1,3 +1,4 @@
+import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
 import { multilineKeys, resolveProjectText } from "./projectText";
 import { type SiteLocale } from "../i18n/registry";
@@ -54,6 +55,7 @@ export type ValidateContext = {
   progressModeLocked?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   iconSequenceCounts?: ReadonlyMap<string, number>;
+  soundFiles?: ReadonlyMap<string, Uint8Array>;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
   /** Release clock frames used by when.time. Missing entries fail export when a condition needs them. */
   timeIcons?: { day?: boolean; night?: boolean };
@@ -91,6 +93,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       overflows.map(({ width, height, scale, canvas }) =>
         `${width}×${height} / GUI ${scale}${message(site, "validation.openParenthesis")}${Math.floor(canvas.width)}×${Math.floor(canvas.height)}${message(site, "validation.closeParenthesis")}`).join(message(site, "validation.separator")),
   });
+  if (!bountyDetails) for (const issue of soundIssues(config, ctx)) push(issue);
   for (const issue of backgroundIssues(config, ctx.backgrounds, site)) push(issue);
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
@@ -741,4 +744,35 @@ export function exportGate(issues: Issue[], confirmOverLimit: boolean): { ok: bo
   if (errors.length) return { ok: false, reason: "error", ignored, overLimit };
   if (overLimit.length && !confirmOverLimit) return { ok: false, reason: "confirm", ignored, overLimit };
   return { ok: true, ignored, overLimit };
+}
+
+export function soundIssues(config: QuestConfig, ctx: Pick<ValidateContext, "siteLocale" | "soundFiles">): Issue[] {
+  const issues: Issue[] = [];
+  const add = (code: string, args: Record<string, unknown>, severity: Issue["severity"] = "error") =>
+    issues.push({ severity, code, message: message(ctx.siteLocale, code, args) });
+  const seen = new Set<string>();
+  let total = 0;
+  for (const { ref, location } of soundReferences(config, true)) {
+    if (!soundRef.safeParse(ref).success) {
+      add("sound.invalid", { name: location });
+      continue;
+    }
+    if (ref.source === "vanilla" || !ref.id) continue;
+    const id = ref.id;
+    const asset = ref.source === "builtin" ? { name: "challenge.ogg", duration: 6.809 } : config.soundAssets?.[id];
+    const name = (asset?.name ?? id) + " · " + location;
+    const size = ref.source === "builtin" ? challengeSize : ctx.soundFiles?.get(id)?.length;
+    if (!asset || (ctx.soundFiles && !size)) {
+      add("sound.invalid", { name });
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (asset.duration > 3) add("sound.long", { name, duration: asset.duration.toFixed(2) }, "warning");
+    if (!size) continue;
+    if (size > soundLimit) add("error.sound.tooLarge", { name, excess: size - soundLimit });
+    total += size;
+    if (total > soundBudget) add("sound.total", { name, bytes: total - soundBudget });
+  }
+  return issues;
 }

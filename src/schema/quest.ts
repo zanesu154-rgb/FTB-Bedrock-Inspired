@@ -1,3 +1,4 @@
+import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
 import { z } from "zod";
 import { CONFIG_ID_MAX, RESOURCE_ID_MAX } from "./limits";
@@ -346,6 +347,7 @@ const chapterGroup = z.object({
 }).strict();
 export type ChapterGroup = z.infer<typeof chapterGroup>;
 const questV2 = quest.extend({
+  completionSound: soundRef.optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),
@@ -410,6 +412,8 @@ export type BountyBoard = z.infer<typeof bountyBoardSchema>;
 export type BountyCost = z.infer<typeof bountyCostSchema>;
 
 export const questConfigSchema = questConfigV1Schema.extend({
+  sounds: projectSounds.optional(),
+  soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),
   campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2),
     chapterGroups: z.array(chapterGroup).optional() })).min(1),

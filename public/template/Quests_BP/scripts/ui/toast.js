@@ -180,6 +180,18 @@ export function resolveToastAdapter() {
   return detectToastAdapter();
 }
 
+// Configured sounds belong to the player who committed the transition, never
+// the toast queue (which can fan out to teammates or retry much later).
+export function playQuestSound(player, ref) {
+  if (!ref?.id || ref.source === "silent") return;
+  const { volume = 1, pitch = 1 } = ref;
+  if (!Number.isFinite(volume) || volume <= 0 || !Number.isFinite(pitch) || pitch <= 0) return;
+  try {
+    const event = ref.source === "vanilla" ? ref.id : `tzgq.sound.${ref.id}`;
+    if (player?.isValid) player.playSound(event, { volume, pitch });
+  } catch { /* Disconnection and client audio errors must not interrupt progress. */ }
+}
+
 function playToastSound(player) {
   try {
     player.playSound?.(TOAST_SOUND);
@@ -201,7 +213,7 @@ function sendWupoToast(player, entry) {
   if (typeof player.sendMessage !== "function") return false;
   try {
     player.sendMessage(buildWupoMessage(entry.icon, entry.titleKey, entry.headingKey));
-    playToastSound(player);
+    if (!entry.muteSound) playToastSound(player);
     return true;
   } catch (error) {
     console.warn(`[TZGQ] WUPO toast adapter failed: ${error}`);
@@ -224,7 +236,7 @@ function runBaNext(player, state) {
       stayDuration: BA_STAY_TICKS + BA_OUT_TICKS + 10,
       fadeOutDuration: 0,
     });
-    playToastSound(player);
+    if (!entry.muteSound) playToastSound(player);
   } catch (error) {
     console.warn(`[TZGQ] BedrockAdvancements toast adapter failed: ${error}`);
     state.active = false;
@@ -391,7 +403,7 @@ function scheduleBtbExpiry(player, state) {
       while (state.active.length < resolveBtbMaxSlots() && state.queue.length > 0) {
         const next = state.queue.shift();
         state.active.push({ ...next, addedTick: tick, expireAt: tick + BTB_TOAST_DURATION_TICKS, letter: BTB_STATE_IN });
-        promoted = true;
+        if (!next.muteSound) promoted = true;
       }
       try {
         dispatchBtbTitle(player, state, promoted);
@@ -447,7 +459,7 @@ function sendBtbToast(player, entry) {
   }
   state.active.push({ ...entry, addedTick: nowTick, expireAt: nowTick + BTB_TOAST_DURATION_TICKS, letter: BTB_STATE_IN });
   try {
-    dispatchBtbTitle(player, state, true);
+    dispatchBtbTitle(player, state, !entry.muteSound);
   } catch (error) {
     state.active.pop();
     console.warn(`[TZGQ] BTB toast adapter failed: ${error}`);
@@ -457,12 +469,12 @@ function sendBtbToast(player, entry) {
   return true;
 }
 
-export function notify(player, { icon, titleKey, toastId, headingKey }) {
+export function notify(player, { icon, titleKey, toastId, headingKey, muteSound = false }) {
   if (!player?.isValid || !titleKey) return false;
   const entry = {
     icon: icon || TOAST_DEFAULT_ICON,
     titleKey,
-    headingKey,
+    headingKey, muteSound,
     toastId: typeof toastId === "string" && toastId.length ? toastId : "q0001",
   };
   const adapter = resolveToastAdapter();
@@ -521,7 +533,7 @@ function deliverQuestToast(player, campaign, quest) {
   map[key] = now;
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
   const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "q0001";
-  return notify(player, { icon, titleKey: quest.titleKey, toastId });
+  return notify(player, { icon, titleKey: quest.titleKey, toastId, muteSound: !!(campaign.sounds?.questComplete || quest.completionSound) });
 }
 
 function teamRecipients(player, campaign, quest, snapshot) {
