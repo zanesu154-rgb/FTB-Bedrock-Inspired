@@ -245,7 +245,7 @@ function completed(id: string) {
     case "create":
       return !!s.name && s.campaignId !== old.campaignId && !quests().length;
     case "rename":
-      return !!s.lang[s.locale]["pack.name"] && s.lang[s.locale]["pack.name"] !== old.lang[s.locale]["pack.name"];
+      return !!s.lang[s.locale]?.["pack.name"] && s.lang[s.locale]?.["pack.name"] !== old.lang[s.locale]?.["pack.name"];
     case "backup":
     case "restore":
       return status() === id;

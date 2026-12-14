@@ -1,8 +1,8 @@
-import { uiText, withUiLocale } from "../i18n/messages";
-import { message } from "../i18n/messages";
+import { message, uiText, withUiLocale } from "../i18n/messages";
+import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { z } from "zod";
 import { QUEST_STATES } from "../export/contract";
-import { migrateProject, type StoredProject } from "../schema/migrate";
+import { projectLanguage, migrateProject, type StoredProject } from "../schema/migrate";
 import { validate, type ValidateContext } from "../schema/validate";
 import { isPng, isUploadIconId, resolveIconBlobs } from "../skin/uploads";
 import { skinView } from "../skin/vanilla-icons";
@@ -40,7 +40,7 @@ const view = z.object({
   preview: z.enum(["derived", ...QUEST_STATES]),
   display: z.enum(["graph", "list", "package"]),
   selection: selection.nullable(),
-  locale: z.enum(["en_US", "zh_CN"]).optional(),
+  locale: projectLanguage.optional(),
 }).strict();
 
 const documentFields = {
@@ -51,7 +51,7 @@ const documentFields = {
 
 const legacy = z.object(documentFields).strict();
 const current = legacy.extend({
-  backupVersion: z.literal(1),
+  backupVersion: z.union([z.literal(1), z.literal(2)]),
   name: z.string(),
   exportIdentity: identity.nullable(),
   progressModeLocked: z.boolean(),
@@ -82,8 +82,8 @@ export async function encodeBackup(
   blobs: BackupBlob[],
 ): Promise<string> {
   return JSON.stringify({
-    backupVersion: 1,
-    editorSchemaVersion: project.editorSchemaVersion,
+    backupVersion: 2,
+    editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     name: project.name,
     config: project.config,
     lang: project.lang,
@@ -102,13 +102,14 @@ export async function encodeBackup(
   }, null, 2);
 }
 
-export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"], projectLanguage: "zh_CN" | "en_US" = "zh_CN") {
+export async function decodeBackup(text: string, siteLocale?: ValidateContext["siteLocale"], language: import("../i18n/registry").SiteLocale = "zh_CN") {
   const { document, full } = withUiLocale(siteLocale, () => {
     let raw: unknown;
     try { raw = JSON.parse(text); } catch { throw Error(uiText("error.backup.invalidJson")); }
     const document = migrateProject(raw);
     const full = raw && typeof raw === "object" && "backupVersion" in raw ? current.parse(raw) : null;
     if (!full) legacy.parse(raw);
+    else if (full.backupVersion !== full.editorSchemaVersion) throw Error(uiText("error.backup.invalidJson"));
     return { document, full };
   });
 
@@ -141,7 +142,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
 
   return {
     ...document,
-    name: full?.name ?? uiText("error.backup.120", {}, projectLanguage),
+    name: full?.name ?? uiText("error.backup.120", {}, language),
     identity: full?.exportIdentity ?? null,
     progressModeLocked,
     lockedModes,

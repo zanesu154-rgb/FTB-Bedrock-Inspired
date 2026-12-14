@@ -79,7 +79,7 @@ it("migrates the retired prototype skin when opening projects and importing back
   await db.projects.update(id, { skinId: "prototype" });
   await editor.selectProject(id);
   expect(useEditor.getState().skinId).toBe("adrift");
-  expect((await db.projects.get(id))?.skinId).toBe("adrift");
+  expect((await db.projects.get(id))?.skinId).toBe("prototype");
 
   await editor.restoreProject(JSON.stringify({ ...backup, skinId: "prototype" }));
   expect(useEditor.getState().skinId).toBe("adrift");

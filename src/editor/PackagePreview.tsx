@@ -1,3 +1,4 @@
+import { resolveProjectText } from "../schema/projectText";
 import { unzipSync } from "fflate";
 import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
@@ -455,8 +456,8 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined, liveBackground) },
       ],
     } : artifact?.pageControl(bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
-    const localized = (key: string) => (liveShell ? lang[state.locale][key] ?? editLanguage[state.locale][key] ?? lang.en_US[key] ?? editLanguage.en_US[key] :
-      artifact?.language[previewLocale][key] ?? artifact?.language.en_US[key]) ?? key;
+    const localized = (key: string) => (liveShell ? resolveProjectText(lang, state.locale, key).value || editLanguage[state.locale]?.[key] || editLanguage.en_US[key] :
+      artifact?.language[previewLocale]?.[key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
       const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
       return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);

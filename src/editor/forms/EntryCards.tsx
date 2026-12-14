@@ -1,5 +1,6 @@
-import { defaultText, uiText as dictionaryText } from "../../i18n/messages";
-import { message } from "../../i18n/messages";
+import { defaultText, message, uiText as dictionaryText } from "../../i18n/messages";
+import { catalogLocale, fallback, type SiteLocale } from "../../i18n/registry";
+import type { LangPack } from "../../schema/lang";
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
@@ -13,7 +14,7 @@ import { describeResource, entryTarget, withResource } from "../resourceCatalog"
 import { supportsWhen, WhenFields } from "./WhenFields";
 import { AnyOfFields } from "./AnyOfFields";
 import { supportsAnyOf } from "../../schema/anyOf";
-import { Caption, Field } from "./Field";
+import { Caption, Field, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -219,7 +220,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
       const target = entryTarget(entry);
       const isKillFamily = entry.type === "kill" && entry.family !== undefined;
-      return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[context.locale]} />}
+      return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[catalogLocale(context.locale)]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={<>
           {summary}
@@ -304,7 +305,8 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
         <Field field={`conditions.${index}.textKey`} label={uiText("ui.displayText")}
-          value={entry.textKey ? context.lang[context.locale][entry.textKey] ?? "" : ""} placeholder={placeholder} hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}
+          {...projectField(context.lang, context.locale, entry.textKey, placeholder)}
+          hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}
           onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
     })}
@@ -317,9 +319,9 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
   entry: LeafReward;
   fieldPrefix: string;
   advanced: boolean;
-  locale: "en_US" | "zh_CN";
-  lang: { en_US: Record<string, string>; zh_CN: Record<string, string> };
-  setLang: (locale: "en_US" | "zh_CN", key: string, value: string | undefined) => void;
+  locale: SiteLocale;
+  lang: LangPack;
+  setLang: (locale: SiteLocale, key: string, value: string | undefined) => void;
   onChange: (next: LeafReward) => void;
 }) {
   if (entry.type === "item") {
@@ -346,8 +348,8 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
       <Field field={`${fieldPrefix}.command`} label={uiText("ui.command2")} value={entry.command} placeholder="effect @s speed 30 1"
         onCommit={value => onChange({ ...entry, command: value })} />
       <Caption text="ui.thisCommandRunsAsTheClaimingPlayerS" />
-      <Field field={`${fieldPrefix}.textKey`} label={uiText("ui.displayText")} value={lang[locale][entry.textKey] ?? ""}
-        placeholder={entry.textKey}
+      <Field field={`${fieldPrefix}.textKey`} label={uiText("ui.displayText")}
+        {...projectField(lang, locale, entry.textKey, entry.textKey)}
         onCommit={value => setLang(locale, entry.textKey, value.trim() ? value : undefined)} />
     </>;
   }
@@ -364,6 +366,11 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
   const campaignId = useEditor(state => state.campaignId);
   const setLang = useEditor(state => state.setLang);
   const entries = quest.rewards;
+  const initializeCommandText = (key: string) => {
+    for (const locale of fallback(useEditor.getState().siteLocale)) {
+      if (context.lang[locale]?.[key] === undefined) setLang(locale, key, defaultText("speed", locale));
+    }
+  };
   const change = (rewards: Reward[]) => onChange({ rewards });
   const commandTextKey = (rewardId: string, suffix = "") => `${namespace ?? `tzgq.campaign.${campaignId}.${quest.id}`}.reward.${rewardId}${suffix}`;
   return <div>
@@ -375,10 +382,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         summary={rewardSummary(entry, context)}
         onType={kind => {
           const next = blankReward(entry.id, kind, commandTextKey(entry.id));
-          if (kind === "command") {
-            setLang("en_US", next.textKey!, context.lang.en_US[next.textKey!] || defaultText("speed", "en_US"));
-            setLang("zh_CN", next.textKey!, context.lang.zh_CN[next.textKey!] || defaultText("speed", "zh_CN"));
-          }
+          if (kind === "command") initializeCommandText(next.textKey!);
           replace(next);
         }}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
@@ -399,10 +403,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     const nextType = event.target.value as LeafReward["type"];
                     const key = commandTextKey(entry.id, `_p${j}`);
                     const nextLeaf = blankLeafReward(nextType, key);
-                    if (nextType === "command") {
-                      setLang("en_US", key, context.lang.en_US[key] || defaultText("speed", "en_US"));
-                      setLang("zh_CN", key, context.lang.zh_CN[key] || defaultText("speed", "zh_CN"));
-                    }
+                    if (nextType === "command") initializeCommandText(key);
                     replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
                   }}>
                     <option value="item">{uiText("ui.item")}</option>
@@ -436,10 +437,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     const nextType = event.target.value as LeafReward["type"];
                     const key = commandTextKey(entry.id, `_o${k}`);
                     const nextLeaf = blankLeafReward(nextType, key);
-                    if (nextType === "command") {
-                      setLang("en_US", key, context.lang.en_US[key] || defaultText("speed", "en_US"));
-                      setLang("zh_CN", key, context.lang.zh_CN[key] || defaultText("speed", "zh_CN"));
-                    }
+                    if (nextType === "command") initializeCommandText(key);
                     replaceOptions(changeAt(entry.options, k, nextLeaf));
                   }}>
                     <option value="item">{uiText("ui.item")}</option>

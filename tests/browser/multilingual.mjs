@@ -28,7 +28,7 @@ try {
       assert.ok((await option.innerText()).includes(dictionary[row.notice]));
       await button.click();
     }
-    assert.equal(await page.locator(".locale-picker").inputValue(), "en_US");
+    assert.equal(await page.locator(".locale-picker").inputValue(), "pt_BR");
     assert.ok(await page.locator(".file-menu summary:visible").first().innerText().then(label => label.includes(dictionary["ui.file"])));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (process.env.LANGUAGE_SHOTS) {

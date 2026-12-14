@@ -1,5 +1,6 @@
 import { message } from "../i18n/messages";
-import { projectLocale, type SiteLocale } from "../i18n/registry";
+import { multilineKeys, resolveProjectText } from "./projectText";
+import { type SiteLocale } from "../i18n/registry";
 import { itemFamily } from "../skin/itemFamilies";
 import { deadlockPath } from "./dependencies";
 import { questKeyBudget } from "./propertyKeys";
@@ -128,7 +129,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     }
     for (const group of groups) {
       if (!campaign.chapters.some(chapter => chapter.group === group.id)) {
-        push({ severity: "warning", code: "campaign.group.empty", message: message(site, "validation.groupEmpty", { title: ctx.lang?.[projectLocale(site)]?.[group.titleKey] || group.id }), loc });
+        push({ severity: "warning", code: "campaign.group.empty", message: message(site, "validation.groupEmpty", { title: resolveProjectText(ctx.lang, site, group.titleKey).value || group.id }), loc });
       }
     }
     if (campaign.chapters.length + groups.length > 99) {
@@ -557,22 +558,27 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   }
 
   const keys = referencedKeys(config);
-  const descriptionKeys = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.descriptionKey)));
-  config.bounty?.pools.forEach(pool => pool.bounties.forEach(bounty => descriptionKeys.add(bounty.descriptionKey)));
+  if (!bountyDetails && Object.values(ctx.lang).some(strings => strings["pack.name"]?.trim())) keys.push("pack.name");
+  const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
-    if (!(key in ctx.lang.en_US) || ctx.lang.en_US[key] === "") {
-      push({ severity: "error", code: "lang.missing", message: message(site, "validation.missingEnUSTranslationP0", { p0: key }) });
-    } else if (key in ctx.lang.zh_CN && !samePlaceholders(ctx.lang.en_US[key], ctx.lang.zh_CN[key])) {
-      push({ severity: "error", code: "lang.placeholder", message: message(site, "validation.theEnglishAndChinesePlaceholdersForP0Do", { p0: key }) });
-    } else if (!(key in ctx.lang.zh_CN)) {
+    const base = resolveProjectText(ctx.lang, "en_US", key);
+    // An empty generated condition label uses the game's default text.
+    if (isConditionTextKey(key) && !Object.values(ctx.lang).some(strings => strings[key]?.trim())) continue;
+    if (!base.source) {
+      push({ severity: "error", code: "lang.missing", message: message(site, "validation.baseline", { key }) });
+    } else if (key !== "pack.name" && !isConditionTextKey(key) && !ctx.lang.zh_CN[key]?.trim()) {
       push({ severity: "warning", code: "lang.optional", message: message(site, "validation.missingZhCNTranslationP0", { p0: key }) });
     }
-  }
-  // The bounty pass shares the language pack with the main quests. Only validate fields used here.
-  for (const key of keys) {
-    if (descriptionKeys.has(key)) continue;
     for (const [locale, strings] of Object.entries(ctx.lang)) {
-      if (/[\r\n]/.test(strings[key] ?? "")) {
+      const value = strings[key];
+      if (!value) continue;
+      if (value.trim() && base.source && !samePlaceholders(base.value, value)) {
+        push({ severity: "error", code: "lang.placeholder", message: message(site, "validation.placeholderLocale", { key, locale }) });
+      }
+      if (value.includes("\\n")) {
+        push({ severity: "error", code: "lang.escape", message: message(site, "validation.literalEscape", { key, locale }) });
+      }
+      if (!descriptionKeys.has(key) && /[\r\n]/.test(value)) {
         push({ severity: "error", code: "lang.newline", message: message(site, "validation.theP0TextForP1CannotContainLine", { p0: locale, p1: key }) });
       }
     }
@@ -674,7 +680,7 @@ function referencedKeys(config: QuestConfig): string[] {
     for (const group of campaign.chapterGroups ?? []) keys.push(group.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
-      for (const condition of quest.conditions) if (condition.textKey && !isConditionTextKey(condition.textKey)) keys.push(condition.textKey);
+      for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
       for (const reward of quest.rewards) {
         if (reward.textKey) keys.push(reward.textKey);
         if (reward.type === "random") {

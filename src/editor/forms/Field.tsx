@@ -1,5 +1,9 @@
+import { resolveProjectText } from "../../schema/projectText";
+import type { LangPack } from "../../schema/lang";
+import { projectLabels, type SiteLocale } from "../../i18n/registry";
 import { useEffect, useRef } from "react";
 import { useFieldIssues } from "./FieldIssues";
+import { uiText as dictionaryText } from "../../i18n/messages";
 import { uiText } from "../../ui/siteLanguage";
 
 const fieldHelp: Record<string, string> = {
@@ -18,7 +22,18 @@ export function Caption({ text }: { text: string }) {
   return <small className="field-hint">{uiText(text)}</small>;
 }
 
-export function Field({ label, value, onCommit, hint, placeholder, field, debounce, autoFocus, multiline }: { label: string; value: string; hint?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
+export function projectField(lang: LangPack, locale: SiteLocale, key?: string, defaultPlaceholder?: string) {
+  if (!key) return { value: "", placeholder: defaultPlaceholder, fallbackLabel: undefined };
+  const { source, value } = resolveProjectText(lang, locale, key);
+  return {
+    value: lang[locale]?.[key] ?? "",
+    placeholder: source && source !== locale ? value : defaultPlaceholder,
+    fallbackLabel: source && !resolveProjectText(lang, "en_US", key).source
+      ? dictionaryText("project.missingBase") : source && source !== locale ? dictionaryText("project.fallback", { language: projectLabels[source] }) : undefined,
+  };
+}
+
+export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline }: { label: string; value: string; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -32,7 +47,6 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
     "aria-label": label,
     placeholder,
     defaultValue: value,
-    key: debounce === undefined ? value : undefined,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if (debounce === undefined) return;
       const next = event.currentTarget.value;
@@ -47,10 +61,10 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
   return (
     <label className="field">{label}
       {multiline ? (
-        <textarea rows={4} {...commonProps}
+        <textarea key={debounce === undefined ? value : undefined} rows={4} {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }} />
       ) : (
-        <input {...commonProps}
+        <input key={debounce === undefined ? value : undefined} {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -59,6 +73,7 @@ export function Field({ label, value, onCommit, hint, placeholder, field, deboun
             event.currentTarget.blur();
           }} />
       )}
+      {fallbackLabel && <small className="field-hint" data-project-fallback>{fallbackLabel}</small>}
       {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>

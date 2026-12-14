@@ -1,4 +1,5 @@
-import { translatedNames, writeLanguages } from "./gameLanguages";
+import { projectKeys, resolveProjectText } from "../schema/projectText";
+import { gameLocales, languageTemplate, translatedNames, writeLanguages } from "./gameLanguages";
 import { uiText } from "../i18n/messages";
 import { message } from "../i18n/messages";
 import { importedIconBytes, importedIconTexture, requiredMainPacks, usedImportedResources } from "./importedIcons";
@@ -125,7 +126,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     },
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || (
-    !["layout.margin", "layout.phoneWidth"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
+    !["layout.margin", "layout.phoneWidth", "lang.missing", "bounty.lang.missing", "lang.escape", "bounty.lang.escape"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
   ));
   const gate = exportGate(issues, input.confirmOverLimit === true);
   if (!gate.ok) {
@@ -171,9 +172,20 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
   const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(entry => ({ id: bountyDetailId(entry.id), quest: bountyQuest(entry) }))) ?? [];
   const details = [...built.pages.flatMap(page => page.details ?? []), ...bountyDetails];
+  // Resolve sparse author text before building any derived label. Never materialize
+  // fallbacks in the editable project or mix generated English text into other locales.
+  const keys = projectKeys(input.config, input.lang);
+  const authored = (locale: string) => {
+    const table = { ...input.lang[locale] };
+    for (const key of keys) {
+      const resolved = resolveProjectText(input.lang, locale, key);
+      if (resolved.source) table[key] = resolved.value;
+    }
+    return table;
+  };
   const detailLang = detailLanguage(details, {
-    en_US: { ...parseLang(enTemplate), ...input.lang.en_US },
-    zh_CN: { ...parseLang(zhTemplate), ...input.lang.zh_CN },
+    en_US: { ...parseLang(enTemplate), ...authored("en_US") },
+    zh_CN: { ...parseLang(zhTemplate), ...authored("zh_CN") },
   }, input.itemNames);
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config);
@@ -323,6 +335,22 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(bounty, detailLang, input.itemNames);
   }
+  // The generator uses the first slot for the target's names and grammar.
+  const derive = (locale: typeof gameLocales[number], strings: Record<string, string>) => {
+    const names = translatedNames(locale, input.itemNames);
+    const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
+    addSidebarLanguage(translated, built.pages);
+    addSelectedSeriesLanguage(translated, input.config);
+    if (bounty) addBountyLanguage(bounty, translated, names);
+    return translated.en_US;
+  };
+  // Include authored locales in tooltip sizing and wrapping. Languages with no
+  // project bucket are generated after layout as in pre-migration exports.
+  for (const locale of gameLocales) {
+    if (!detailLang[locale] && input.lang[locale]) {
+      detailLang[locale] = derive(locale, { ...languageTemplate(input.template, locale, detailLang), ...authored(locale) });
+    }
+  }
   const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, bounty);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
@@ -337,10 +365,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const questKey = `${campaign.id}/${quest.id}`;
       toastIds[questKey] = shortId;
 
-      const enTitle = detailLang.en_US[quest.titleKey] ?? input.lang.en_US[quest.titleKey] ?? parseLang(enTemplate)[quest.titleKey] ?? quest.titleKey;
-      const zhTitle = detailLang.zh_CN[quest.titleKey] ?? input.lang.zh_CN[quest.titleKey] ?? parseLang(zhTemplate)[quest.titleKey] ?? quest.titleKey;
-      detailLang.en_US[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = enTitle;
-      detailLang.zh_CN[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = zhTitle;
+      for (const strings of Object.values(detailLang)) {
+        strings[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = strings[quest.titleKey] ?? quest.titleKey;
+      }
 
       const iconId = quest.icon;
       let resolved: string | undefined;
@@ -394,20 +421,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const manifestIdentity = { ...input.identity };
   if (input.lang.zh_CN["pack.name"]?.trim() || input.lang.en_US["pack.name"]?.trim()) {
     manifestIdentity.name = "pack.name";
-    for (const locale of ["en_US", "zh_CN"] as const) {
-      const name = input.lang[locale]["pack.name"]?.trim() || input.identity.name;
-      detailLang[locale]["pack.name"] = name;
+    for (const strings of Object.values(detailLang)) {
+      strings["pack.name"] = strings["pack.name"]?.trim() || input.identity.name;
     }
   }
-  // Reuse the English grammar slot for derived text without mutating the two project buckets.
-  writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", (locale, strings) => {
-    const names = translatedNames(locale, input.itemNames);
-    const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
-    addSidebarLanguage(translated, built.pages);
-    addSelectedSeriesLanguage(translated, input.config);
-    if (bounty) addBountyLanguage(bounty, translated, names);
-    return translated.en_US;
-  });
+  writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);

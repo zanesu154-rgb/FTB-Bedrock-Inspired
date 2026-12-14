@@ -12,9 +12,12 @@ export function languages<K extends string>(data: Record<K, Entry>) {
 
 export const registered = languages(locales);
 export const siteLanguages = registered.filter(r => r.published);
-export const fallback = (id: string) => [...new Set([id, "en_US", "zh_CN"])];
-// Until project migration, only these two buckets are writable.
-export const projectLocale = (id: string) => id === "zh_CN" ? "zh_CN" : "en_US";
+export function fallback(id: SiteLocale): SiteLocale[];
+export function fallback(id: string): string[];
+export function fallback(id: string) { return [...new Set([id, "en_US", "zh_CN"])]; }
+export const projectLocale = (id: string): SiteLocale => isProjectLocale(id) ? id : "en_US";
+export const baseLocales = ["en_US", "zh_CN"] as const;
+export const catalogLocale = (id: string) => baseLocales.find(code => code === id) ?? baseLocales[0];
 
 export function matchLocale<K extends string>(tags: readonly string[], rows: (Entry & { id: K })[]) {
   for (const raw of tags) {
@@ -39,8 +42,8 @@ export function initialSiteLocale(): SiteLocale {
   return matchLocale(languages?.length ? languages : [language], siteLanguages);
 }
 
-// Project menus remain limited to the two writable buckets until phase C.
-export const projectLabels = { en_US: locales.en_US.label, zh_CN: locales.zh_CN.short };
+export const projectLabels = Object.fromEntries(registered.map(({ id, label }) =>
+  [id, "short" in locales[id] ? locales[id].short : label])) as Record<SiteLocale, string>;
 export function isProjectLocale(code: string): code is keyof typeof projectLabels {
   return Object.hasOwn(projectLabels, code);
 }

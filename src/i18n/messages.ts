@@ -52,6 +52,6 @@ export function uiText(key: string, args?: Record<string, unknown>, locale = sel
   return message(locale, key, args);
 }
 
-export function defaultText(key: string, bucket: "zh_CN" | "en_US", args?: Record<string, unknown>) {
+export function defaultText(key: string, bucket: SiteLocale, args?: Record<string, unknown>) {
   return message(bucket, "default." + key, args);
 }
