@@ -90,11 +90,11 @@ export type PackInput = {
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
 
-export type PackResult = { packDependencies: PackReference[]; bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { controls: number; total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+export type PackResult = { packDependencies: PackReference[]; bytes: Uint8Array; files: Map<string, Uint8Array>; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { controls: number; total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
   const { files, ignoredWarnings, overLimit, uiStats, iconStats, omittedQuestButtons, packDependencies } = await buildPackFiles(input);
-  return { bytes: await zipBytes(files), packDependencies, omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
+  return { bytes: await zipBytes(files), files, packDependencies, omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
 }
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {

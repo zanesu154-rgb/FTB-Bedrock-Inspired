@@ -1,0 +1,96 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { exportPreviewKey, useDebouncedPreview, useDownloadLinks, type ExportPreviewOptions } from "../../src/editor/exportPreview";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const options: ExportPreviewOptions = {
+  skin: "adrift", toastStyle: "auto", toastMaxVisible: 3, grantStarterBook: true,
+  animateIconSequences: true, copyImportedTextures: false, includeMainPackDependencies: false,
+};
+
+function Preview({ token, build }: { token: string; build: () => void }) {
+  useDebouncedPreview(token, true, build);
+  return null;
+}
+
+function mount() {
+  const el = document.createElement("div");
+  document.body.append(el);
+  return { el, root: createRoot(el) };
+}
+
+const roots: Root[] = [];
+afterEach(() => {
+  vi.useRealTimers();
+  for (const root of roots) root.unmount();
+  roots.length = 0;
+  document.body.replaceChildren();
+});
+
+it("builds once when the dialog renders repeatedly with the same options", async () => {
+  vi.useFakeTimers();
+  const token = exportPreviewKey(options);
+  const builds: string[] = [];
+  const { root } = mount();
+  roots.push(root);
+  for (let i = 0; i < 5; i++) {
+    const build = () => { builds.push(token); };
+    await act(async () => { root.render(createElement(Preview, { token, build })); });
+  }
+  await act(async () => { await vi.advanceTimersByTimeAsync(299); });
+  expect(builds).toEqual([]);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.resolve();
+  });
+  expect(builds).toEqual([token]);
+  await act(async () => { root.render(createElement(Preview, { token, build: () => { builds.push(token); } })); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  expect(builds).toEqual([token]);
+});
+
+it("builds again after an export option changes", async () => {
+  vi.useFakeTimers();
+  const first = exportPreviewKey(options);
+  const second = exportPreviewKey({ ...options, toastStyle: "btb" });
+  const builds: string[] = [];
+  const { root } = mount();
+  roots.push(root);
+  await act(async () => { root.render(createElement(Preview, { token: first, build: () => { builds.push(first); } })); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+  });
+  await act(async () => { root.render(createElement(Preview, { token: second, build: () => { builds.push(second); } })); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+  });
+  expect(builds).toEqual([first, second]);
+  expect(exportPreviewKey({ ...options })).toBe(first);
+});
+
+it("revokes fallback download urls when the dialog closes", async () => {
+  const revoked: string[] = [];
+  const original = URL.revokeObjectURL;
+  URL.revokeObjectURL = (url => { revoked.push(String(url)); }) as typeof URL.revokeObjectURL;
+  function Links() {
+    const [, replace] = useDownloadLinks();
+    return createElement("button", {
+      onClick: () => replace([{ name: "desktop.mcaddon", url: "blob:desktop" }, { name: "phone.mcaddon", url: "blob:phone" }]),
+    }, "export");
+  }
+  const { el, root } = mount();
+  try {
+    await act(async () => { root.render(createElement(Links)); });
+    await act(async () => { el.querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(revoked).toEqual([]);
+    await act(async () => { root.unmount(); });
+    expect(revoked).toEqual(["blob:desktop", "blob:phone"]);
+  } finally {
+    URL.revokeObjectURL = original;
+  }
+});

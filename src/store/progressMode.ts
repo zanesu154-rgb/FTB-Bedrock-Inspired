@@ -13,6 +13,10 @@ export type ExportIdentity = {
   bpScript: string;
   rpHeader: string;
   rpModule: string;
+  /** Which target the saved resource-pack UUIDs were exported for. */
+  rpTarget?: "desktop" | "phone" | "custom";
+  /** Hash of the last export, ignoring files that exist only for the target device. */
+  contentHash?: string;
 };
 
 export type ModeState = {
