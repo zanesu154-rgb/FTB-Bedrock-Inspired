@@ -70,7 +70,7 @@ for (const campaign of config.campaigns) {
   }
   const { events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit } = indexCampaignEvents(campaign.quests);
   campaigns.set(campaign.id, {
-    ...campaign, questsById, events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit, successors,
+    ...campaign, sounds: config.sounds, questsById, events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit, successors,
     chapters: [...campaign.chapters].sort((left, right) => left.order - right.order)
   });
 }

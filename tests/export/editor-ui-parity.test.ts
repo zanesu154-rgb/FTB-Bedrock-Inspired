@@ -65,7 +65,9 @@ it("matches the current quest book export byte for byte", async () => {
   // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
   // Compared both exports file by file: only 21 intended wording and punctuation fixes in six RP .lang files.
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"149de27e642641602c53f0f196ea137e0bdd64e63e1aa505dbb3e7def3475654"`);
+  // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
+  // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"e1317f172879d2ff566c126118895d2b82177951604dacf20009c3b74c868d62"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -87,7 +89,9 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Phase B: file-by-file ZIP comparison verified only six added RP .lang files and the RP languages.json update.
   // Compared both exports file by file: only 21 intended wording and punctuation fixes in six RP .lang files.
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"68c1b0f1cd48e310a5a229d18d9654f862ee5130058601685afc8c743d0c18f4"`);
+  // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
+  // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"156066b6fab0dd24cd0445ecd82a799dcf074c2ff4f070b705b47fbfee98e0ad"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

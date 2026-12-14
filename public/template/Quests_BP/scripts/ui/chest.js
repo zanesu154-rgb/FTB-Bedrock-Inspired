@@ -5,7 +5,7 @@ import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { lotteryArt } from "../generated/lottery.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { collectCount, countInventory, inspect, submit } from "../conditions/index.js";
-import { claim, claimChoice } from "../rewards/index.js";
+import { claim, claimChoice, finishRewardBatch } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, formatCooldown, resetDetail } from "./chestDetail.js";
 import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
@@ -888,6 +888,7 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
   const live = scopeFor(player, campaign);
   if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view, chapter, snapshot)) return;
   let hasUnclaimedChoice = false;
+  const batch = campaign.sounds?.rewardClaimed ? { attempted: 0, granted: 0 } : undefined;
   for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
     rollRepeatable(scope, campaign, quest, snapshot);
     if (visibilityFor(view, quest, snapshot) !== "visible") continue;
@@ -899,10 +900,12 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
         hasUnclaimedChoice = true;
         continue;
       }
-      const result = claim(player, campaign, scope, quest, reward, snapshot);
+      const result = batch ? claim(player, campaign, scope, quest, reward, snapshot, batch)
+        : claim(player, campaign, scope, quest, reward, snapshot);
       if (result && result !== "success") player.sendMessage(ui(result));
     }
   }
+  if (batch) finishRewardBatch(player, campaign, batch);
   if (hasUnclaimedChoice) player.sendMessage(ui("choice_pending"));
   return true;
 }

@@ -23,6 +23,7 @@ import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { ProjectSounds, SoundPicker } from "./editor/SoundPicker";
 import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
 import { Caption, Field, projectField } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
@@ -1134,6 +1135,8 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       </select>
       <Caption text="ui.followTheBookUsesTheCompletionNoticeSwitch" />
     </label>
+    <SoundPicker key={"sound/" + chapter.id} event="chapterSound" value={chapter.completionSound}
+      onChange={completionSound => state.updateChapter(chapter.id, { completionSound })} />
     <ChapterBackgroundCard key={chapter.id} chapterId={chapter.id} value={chapter.background} />
     <IconOptions />
   </>;
@@ -1223,6 +1226,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
         onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />
         <span>{uiText("ui.autoClaim")}</span></label>
+      <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
@@ -1359,6 +1363,7 @@ function SkinPanel() {
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       <BookBackgroundCard />
+      <ProjectSounds />
       <div className="flex flex-wrap gap-2">
         <label className="ghost">{uiText("ui.importZIP")}
           <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
@@ -1413,7 +1418,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   }, [release]);
   const releaseIndex = useReleaseArt();
   const skin = skinView(state.skinId, Object.keys(state.iconUrls), releaseItemIconIds(releaseIndex));
-  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
     let current = true;
@@ -1653,9 +1658,10 @@ function useIssues(): Issue[] {
   const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const backgroundFiles = useEditor(state => state.backgroundFiles);
+  const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, backgrounds: new Map(Object.entries(backgroundFiles)) }),
-    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, release]);
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)) }),
+    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release]);
 }
 
 function iconPackSummary(count: number, bytes: number) {
@@ -1700,7 +1706,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       loadFrame: fetchAsset,
       confirmOverLimit,
       grantStarterBook,
-      backgrounds: new Map(Object.entries(state.backgroundFiles)),
+      soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)),
       toastStyle,
       toastMaxVisible,
       progressModeLocked: state.progressModeLocked,

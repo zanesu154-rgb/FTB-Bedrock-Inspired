@@ -1,3 +1,4 @@
+import { currentSound, validateSoundFiles } from "./soundFiles";
 import { usedBackgroundIds } from "../export/background";
 import { message, uiText, withUiLocale } from "../i18n/messages";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -83,6 +84,9 @@ export async function encodeBackup(
   blobs: BackupBlob[],
 ): Promise<string> {
   const used = new Set(usedBackgroundIds(project.config));
+  const included = blobs.filter(b => currentSound(project.config, b.logicalId)
+    && (!b.logicalId.startsWith("bg:") || used.has(b.logicalId.slice(3))));
+  await validateSoundFiles(project.config, included);
   return JSON.stringify({
     backupVersion: EDITOR_SCHEMA_VERSION,
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
@@ -98,7 +102,7 @@ export async function encodeBackup(
     entityVisibility: project.entityVisibility && Object.keys(project.entityVisibility).length ? project.entityVisibility : undefined,
     skinOverrides: project.skinOverrides ?? {},
     view,
-    blobs: await Promise.all(blobs.filter(b => !b.logicalId.startsWith("bg:") || used.has(b.logicalId.slice(3))).map(async ({ logicalId, blob }) => ({
+    blobs: await Promise.all(included.map(async ({ logicalId, blob }) => ({
       logicalId, type: blob.type, base64: encodeBytes(new Uint8Array(await blob.arrayBuffer())),
     }))),
   }, null, 2);
@@ -121,6 +125,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   })) ?? [];
   const blobIds = new Set(blobs.map(({ logicalId }) => logicalId));
   if (blobIds.size !== blobs.length) throw new Error(uiText("error.backup.119", {}, siteLocale));
+  await validateSoundFiles(document.config, blobs, siteLocale);
   const skinId: ProjectRow["skinId"] = full?.skinId === "btb" ? "btb" : "adrift";
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);

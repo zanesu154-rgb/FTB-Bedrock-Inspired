@@ -1,3 +1,4 @@
+import { playQuestSound } from "../ui/toast.js";
 import { ItemStack } from "@minecraft/server";
 import { inventory } from "../conditions/index.js";
 import { layouts } from "../generated/layout.js";
@@ -77,13 +78,13 @@ function grantLeaf(player, reward) {
     const cmd = reward.command.replace(/^\//, "");
     player.addTag(tag);
     try {
-      player.dimension.runCommand(`execute as @a[tag=${tag}] at @s run ${cmd}`);
+      return player.dimension.runCommand(`execute as @a[tag=${tag}] at @s run ${cmd}`);
     } finally {
       try { player.removeTag(tag); } catch {}
     }
   } else if (reward.type === "loot_table") {
     const loc = player.location;
-    player.dimension.runCommand(`loot spawn ${loc.x} ${loc.y} ${loc.z} loot "${reward.table}"`);
+    return player.dimension.runCommand(`loot spawn ${loc.x} ${loc.y} ${loc.z} loot "${reward.table}"`);
   } else throw Error(`Unknown reward: ${reward.type}`);
 }
 
@@ -107,11 +108,23 @@ function notifyGot(player, campaign, quest, reward, subIndex, subKind, actualCou
   });
 }
 
-export function claim(player, campaign, scope, quest, reward, snapshot) {
+// Commands commit before execution to prevent replay. A failed command must
+// keep that receipt without emitting a success sound.
+function rewardGranted(player, campaign, batch) {
+  if (batch) batch.granted++;
+  else if (campaign.sounds?.rewardClaimed) playQuestSound(player, campaign.sounds.rewardClaimed);
+}
+
+export function finishRewardBatch(player, campaign, batch) {
+  if (batch.attempted && batch.attempted === batch.granted) rewardGranted(player, campaign);
+}
+
+export function claim(player, campaign, scope, quest, reward, snapshot, batch) {
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
     if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
     if (reward.type === "choice") return "unavailable";
+    if (batch) batch.attempted++;
 
     const recipient = { player: player.id, at: Date.now() };
     const logError = error => console.warn(`[TZGQ] Reward ${campaign.id}/${scope.id}/${quest.id}/${reward.id} for ${player.id}: ${error}`);
@@ -121,7 +134,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
       markClaimedAt(quest, record);
       save();
       try {
-        grantLeaf(player, reward);
+        if (grantLeaf(player, reward)?.successCount !== 0) rewardGranted(player, campaign, batch);
       } catch (error) {
         logError(error);
       }
@@ -139,7 +152,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
         markClaimedAt(quest, record);
         save();
         try {
-          grantLeaf(player, sub);
+          if (grantLeaf(player, sub)?.successCount !== 0) rewardGranted(player, campaign, batch);
         } catch (error) {
           logError(error);
         }
@@ -153,6 +166,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
         record.rewards[reward.id] = { state: "claimed", ...recipient, pick };
         markClaimedAt(quest, record);
         save();
+        rewardGranted(player, campaign, batch);
       }
       notifyGot(player, campaign, quest, reward, pick, "pool", actualCount);
       return "success";
@@ -173,6 +187,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot) {
     record.rewards[reward.id] = { state: "claimed", ...recipient };
     markClaimedAt(quest, record);
     save();
+    rewardGranted(player, campaign, batch);
     return "success";
   }, snapshot);
 }
@@ -197,7 +212,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
       markClaimedAt(quest, record);
       save();
       try {
-        grantLeaf(player, sub);
+        if (grantLeaf(player, sub)?.successCount !== 0) rewardGranted(player, campaign);
       } catch (error) {
         logError(error);
       }
@@ -211,6 +226,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
       record.rewards[reward.id] = { state: "claimed", ...recipient, choice: optionIndex };
       markClaimedAt(quest, record);
       save();
+      rewardGranted(player, campaign);
     }
     notifyGot(player, campaign, quest, reward, optionIndex, "option", actualCount);
     return "success";
@@ -220,6 +236,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
 export function autoClaim(player, campaign, scope, quest, snapshot) {
   if (!quest?.autoClaim || !quest.rewards?.length || !player?.isValid) return 0;
   let claimed = 0;
+  const batch = { attempted: 0, granted: 0 };
   for (const reward of quest.rewards) {
     if (!player.isValid) break;
     if (reward.type === "choice") continue;
@@ -227,7 +244,7 @@ export function autoClaim(player, campaign, scope, quest, snapshot) {
     if (Object.hasOwn(record.rewards, reward.id)) continue;
     let result;
     try {
-      result = claim(player, campaign, scope, quest, reward, snapshot);
+      result = claim(player, campaign, scope, quest, reward, snapshot, batch);
     } catch (error) {
       console.warn(`[TZGQ] Auto-claim ${campaign.id}/${scope.id}/${quest.id}/${reward.id} for ${player.id}: ${error}`);
       break;
@@ -235,6 +252,7 @@ export function autoClaim(player, campaign, scope, quest, snapshot) {
     if (result === "success") claimed++;
     else break;
   }
+  finishRewardBatch(player, campaign, batch);
   if (claimed > 0 && player.isValid) {
     player.sendMessage({ translate: "tzgq.ui.auto_claimed", with: { rawtext: [{ translate: quest.titleKey }] } });
   }
