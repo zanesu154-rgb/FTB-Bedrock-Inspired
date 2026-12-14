@@ -32,7 +32,7 @@ export function migrateLang(raw: unknown, version: number): LangPack {
 // Import and export must continue using the strict validators.
 export function parseLocalDraft(raw: unknown): QuestConfig {
   try {
-    return parseConfig(raw);
+    return migratePages(parseConfig(raw));
   } catch (error) {
     if (!(error instanceof z.ZodError) || !error.issues.length ||
         !error.issues.every(issue => issue.code === "custom" && issue.path.at(-1) === "command")) throw error;
@@ -47,7 +47,7 @@ export function parseLocalDraft(raw: unknown): QuestConfig {
     });
     const parsed = parseConfig(copy);
     for (const putBack of restore) putBack(parsed);
-    return parsed;
+    return migratePages(parsed);
   }
 }
 
@@ -58,12 +58,12 @@ export function migrateProject(raw: unknown): StoredProject {
 function readProject(raw: unknown, parse: typeof parseConfig): StoredProject {
   if (!raw || typeof raw !== "object") throw new Error(uiText("error.migrate.105"));
   const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: unknown };
-  if (record.editorSchemaVersion !== 1 && record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
+  if (record.editorSchemaVersion !== 1 && record.editorSchemaVersion !== 2 && record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
     throw new Error(uiText("error.migrate.106", { p0: String(record.editorSchemaVersion) }));
   }
   return {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
-    config: parse(record.config),
+    config: migratePages(parse(record.config)),
     lang: migrateLang(record.lang, record.editorSchemaVersion),
   };
 }
@@ -75,4 +75,18 @@ export function loadOrKeep(raw: unknown, previous: StoredProject | null): { proj
   } catch (error) {
     return { project: previous, corrupt: JSON.stringify(raw), error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+// parseConfig returns a fresh tree, never mutate the stored record.
+function migratePages(config: QuestConfig) {
+  for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
+    if (page.background === undefined) continue;
+    const bg = page.background;
+    page.backgroundLayers ??= bg ? [{
+      ...bg, id: "legacy", visible: true, aboveGraph: false,
+      opacity: bg.opacity ?? 0.6, fit: bg.fit ?? "cover", scroll: bg.scroll ?? "fixed",
+    }] : [];
+    delete page.background;
+  }
+  return config;
 }

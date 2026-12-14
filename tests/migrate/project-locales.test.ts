@@ -29,7 +29,7 @@ it("reads old drafts, empty strings and undo history without upgrading either In
   expect(await db.projects.get(id)).toEqual(old);
   expect(await db.sessions.get(id)).toEqual(session);
   state().setLang("ja_JP", "empty", "test");
-  await vi.waitFor(async () => expect((await db.projects.get(id))?.editorSchemaVersion).toBe(2));
+  await vi.waitFor(async () => expect((await db.projects.get(id))?.editorSchemaVersion).toBe(3));
   await state().selectProject(id);
   expect(state().lang.ja_JP.empty).toBe("test");
   state().undo();
@@ -42,7 +42,7 @@ it("imports both kinds of v1 backup, preserves sparse v2 languages and refuses f
   for (const raw of [legacy, backup]) {
     await state().restoreProject(JSON.stringify(raw));
     expect(state().lang).toEqual(backup.lang);
-    expect((await db.projects.get(state().projectId!))?.editorSchemaVersion).toBe(2);
+    expect((await db.projects.get(state().projectId!))?.editorSchemaVersion).toBe(3);
   }
   const key = state().config.campaigns[0].titleKey;
   state().setLocale("vi_VN");
@@ -51,12 +51,12 @@ it("imports both kinds of v1 backup, preserves sparse v2 languages and refuses f
   expect(before).not.toHaveProperty("vi_VN");
   state().setLang("vi_VN", key, "Chiến dịch");
   const v2 = JSON.parse(await state().backupProject());
-  expect(v2).toMatchObject({ backupVersion: 2, editorSchemaVersion: 2, view: { locale: "vi_VN" } });
+  expect(v2).toMatchObject({ backupVersion: 3, editorSchemaVersion: 3, view: { locale: "vi_VN" } });
   await state().restoreProject(JSON.stringify(v2));
   expect(state().lang.vi_VN).toEqual({ [key]: "Chiến dịch" });
   expect(state().locale).toBe("vi_VN");
   const count = await db.projects.count();
-  for (const patch of [{ backupVersion: 1 }, { backupVersion: 3 }, { editorSchemaVersion: 3 }, { lang: { zz_ZZ: {} } }]) {
+  for (const patch of [{ backupVersion: 1 }, { backupVersion: 4 }, { editorSchemaVersion: 4 }, { lang: { zz_ZZ: {} } }]) {
     await expect(state().restoreProject(JSON.stringify({ ...v2, ...patch }))).rejects.toThrow();
   }
   expect(await db.projects.count()).toBe(count);

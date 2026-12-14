@@ -293,7 +293,7 @@ const chapterRequirement = z.union([
 
 export const MAX_COOLDOWN_SEC = 31_536_000;
 
-export const backgroundFits = ["stretch", "cover", "tile"] as const;
+export const backgroundFits = ["stretch", "cover", "tile", "original"] as const;
 export const backgroundScrolls = ["fixed", "scroll"] as const;
 const backgroundPlacement = z.object({
   x: finiteNumber,
@@ -308,7 +308,14 @@ const backgroundConfig = z.object({
   scroll: z.enum(backgroundScrolls).optional(),
   placement: backgroundPlacement.optional(),
 }).strict();
+const backgroundLayer = backgroundConfig.extend({
+  id: configId, visible: z.boolean().default(true), aboveGraph: z.boolean().default(false),
+  fileName: z.string().optional(), lockAspect: z.boolean().optional(),
+});
+export type BackgroundLayer = z.infer<typeof backgroundLayer>;
+
 const pageV2 = page.extend({
+  backgroundLayers: z.array(backgroundLayer).refine(list => new Set(list.map(layer => layer.id)).size === list.length).optional(),
   visibilityMode: z.enum(["all", "lookahead"]).optional(),
   /** undefined follows the chapter, null clears this page, an object overrides it. */
   background: backgroundConfig.nullable().optional(),

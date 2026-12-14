@@ -885,8 +885,8 @@
   "validation.right": "오른쪽",
   "validation.bottom": "아래쪽",
   "validation.p0OverlapsP1": "{p0} 및 {p1} 항목이 겹칩니다.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "페이지 {p0}의 노드가 {p1}개로 한도인 {p2}개를 초과합니다. 페이지를 나눠 보세요.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "페이지 {p0}의 연결선이 {p1}개로 한도인 {p2}개를 초과합니다. 페이지를 나눠 보세요.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "페이지 {p0}의 노드 수가 {p1}개로 {p2}개를 넘습니다. 화면이 복잡하고 휴대폰에서 스크롤이 필요할 수 있습니다. 페이지를 나눠 보세요.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "페이지 {p0}의 연결선 수가 {p1}개로 {p2}개를 넘습니다. 화면이 복잡하고 휴대폰에서 스크롤이 필요할 수 있습니다. 페이지를 나눠 보세요.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "챕터 {p0}의 페이지 {p1}에는 상세 화면과 대화 상자를 포함해 컨테이너 슬롯이 {p2}개 필요합니다. 한도는 500개입니다.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "페이지 {p0}에 버튼이 많습니다. 대상 기기에서 한도를 확인하세요.",
   "validation.anEdgeConnectsANodeToItself": "노드가 자기 자신에게 연결되어 있습니다.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "번역 현황",
   "project.direct": "직접 번역",
   "project.copy": "{language}에 복사",
-  "project.confirm": "다음 내용을 {language} 기준 번역으로 사용할까요?"
+  "project.confirm": "다음 내용을 {language} 기준 번역으로 사용할까요?",
+  "ui.layers.controls": "책의 컨트롤이 약 {n}개여서 여는 데 시간이 걸릴 수 있습니다.",
+  "ui.layers.independent": "이 페이지는 장의 배경을 상속하지 않습니다.",
+  "ui.layers.reuse": "이미지 재사용",
+  "ui.layers.aboveGraph": "노드와 연결선 위에 표시",
+  "ui.layers.lockAspect": "가로세로 비율 고정",
+  "ui.layers.original": "원본 크기"
 }

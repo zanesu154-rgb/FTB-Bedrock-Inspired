@@ -1,7 +1,8 @@
+import { decode } from "fast-png";
 import { message } from "../i18n/messages";
 import type { SiteLocale } from "../i18n/registry";
 import { pngSize } from "../editor/nineSlice";
-import { isConfigId, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
+import { isConfigId, type BackgroundLayer, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
 import { isPng } from "../skin/uploads";
 
 export const BG_MAX_EDGE = 1024;
@@ -24,6 +25,8 @@ export type ResolvedBackground = {
 };
 
 export type PageBackground = ResolvedBackground & {
+  id?: string;
+  aboveGraph?: boolean;
   texture: string;
   pixels: readonly [number, number];
 };
@@ -78,13 +81,23 @@ export function defaultScrollPlacement(pixels: readonly [number, number], viewpo
   return { x: 0, y: 0, width, height };
 }
 
+export function layerPlacement(layer: BackgroundConfig, pixels: readonly [number, number], view: { width: number; height: number }): BackgroundPlacement {
+  if (layer.placement) return layer.placement;
+  if (layer.fit === "original") return { x: 0, y: 0, width: pixels[0], height: pixels[1] };
+  if (layer.scroll === "scroll") return defaultScrollPlacement(pixels, view.width);
+  return { x: 0, y: 0, width: view.width, height: view.height };
+}
+
 export function usedBackgroundIds(config: QuestConfig) {
   const ids = new Set<string>();
   if (config.background) ids.add(config.background.assetId);
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) {
       if (chapter.background) ids.add(chapter.background.assetId);
-      for (const page of chapter.pages) if (page.background) ids.add(page.background.assetId);
+      for (const page of chapter.pages) {
+        if (page.backgroundLayers) for (const layer of page.backgroundLayers) ids.add(layer.assetId);
+        else if (page.background) ids.add(page.background.assetId);
+      }
     }
   }
   return [...ids];
@@ -94,7 +107,12 @@ export function backgroundTotalBytes(config: QuestConfig, files: Readonly<Record
   const ids = new Set(usedBackgroundIds(config));
   ids.add(assetId);
   let total = 0;
-  for (const id of ids) total += (id === assetId ? bytes : files[id])?.byteLength ?? 0;
+  const unique = new Set<Uint8Array>();
+  for (const id of ids) {
+    const file = id === assetId ? bytes : files[id];
+    if (file) unique.add(canonicalBytes(unique, file));
+  }
+  for (const file of unique) total += file.byteLength;
   return total;
 }
 
@@ -112,8 +130,13 @@ export function backgroundFileError(bytes: Uint8Array, site: SiteLocale = "zh_CN
   } catch {
     return message(site, "background.png");
   }
+  if (!size[0] || !size[1]) return message(site, "background.png");
   if (size[0] > BG_MAX_EDGE || size[1] > BG_MAX_EDGE) {
     return message(site, "background.dimensions", { size: size.join("×") });
+  }
+  if (!decoded.has(bytes)) {
+    try { decode(bytes, { checkCrc: true }); } catch { return message(site, "background.png"); }
+    decoded.add(bytes);
   }
   return undefined;
 }
@@ -136,4 +159,26 @@ export function coverCrop(pixels: readonly [number, number], view: readonly [num
   const width = Math.max(1, Math.min(imageWidth - x, Math.round(visibleWidth)));
   const height = Math.max(1, Math.min(imageHeight - y, Math.round(visibleHeight)));
   return { uv: [x, y] as [number, number], uv_size: [width, height] as [number, number] };
+}
+
+const decoded = new WeakSet<Uint8Array>();
+
+// Synchronous validation uses exact equality. The asynchronous packer indexes by SHA-256.
+export function canonicalBytes(files: Iterable<Uint8Array>, bytes: Uint8Array) {
+  for (const file of files) {
+    if (file === bytes || (file.length === bytes.length && file.at(-1) === bytes.at(-1) && file.every((byte, i) => byte === bytes[i]))) return file;
+  }
+  return bytes;
+}
+
+export async function backgroundDigest(bytes: Uint8Array) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes.slice());
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function effectiveLayers(book: BackgroundConfig | undefined, chapter: BackgroundOwner,
+  page?: BackgroundOwner & { backgroundLayers?: BackgroundLayer[] }): BackgroundLayer[] {
+  if (page?.backgroundLayers) return page.backgroundLayers;
+  const chosen = effectiveBackground(book, chapter, page);
+  return chosen ? [{ ...chosen, id: "legacy", visible: true, aboveGraph: false }] : [];
 }

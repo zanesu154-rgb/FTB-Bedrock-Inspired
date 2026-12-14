@@ -885,8 +885,8 @@
   "validation.right": "右",
   "validation.bottom": "下",
   "validation.p0OverlapsP1": "{p0}が{p1}と重なっています。",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "ページ{p0}のノード数は{p1}件で、上限の{p2}件を超えています。ページの分割をご検討ください。",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "ページ{p0}の接続線は{p1}本で、上限の{p2}本を超えています。ページの分割をご検討ください。",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "ページ{p0}のノードは{p1}件で、{p2}件を超えています。画面が混み合い、スマホではスクロールが必要になる場合があります。分割をご検討ください。",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "ページ{p0}の接続線は{p1}件で、{p2}件を超えています。画面が混み合い、スマホではスクロールが必要になる場合があります。分割をご検討ください。",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "章{p0}のページ{p1}では詳細やダイアログを含めてコンテナのスロットが{p2}個必要です。上限は500個です。",
   "validation.pageP0HasManyButtonsCheckTheLimit": "ページ{p0}に多数のボタンがあります。対象デバイスで上限を確認してください。",
   "validation.anEdgeConnectsANodeToItself": "ノードが自分自身に接続されています。",
@@ -1695,5 +1695,11 @@
   "project.coverage": "翻訳状況",
   "project.direct": "翻訳済み",
   "project.copy": "{language} にコピー",
-  "project.confirm": "次のテキストを {language} の基準訳にしますか？"
+  "project.confirm": "次のテキストを {language} の基準訳にしますか？",
+  "ui.layers.controls": "本全体に約{n}個のコントロールがあり、開くのに時間がかかる場合があります。",
+  "ui.layers.independent": "このページは章の背景を継承しません。",
+  "ui.layers.reuse": "画像を再利用",
+  "ui.layers.aboveGraph": "ノードと接続線の上に表示",
+  "ui.layers.lockAspect": "縦横比を固定",
+  "ui.layers.original": "元のサイズ"
 }

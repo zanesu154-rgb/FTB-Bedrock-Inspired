@@ -885,8 +885,8 @@
   "validation.right": "右",
   "validation.bottom": "下",
   "validation.p0OverlapsP1": "{p0} 与 {p1} 重叠",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "页面 {p0} 有 {p1} 个节点，超过 {p2}，建议拆页",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "页面 {p0} 有 {p1} 条边，超过 {p2}，建议拆页",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "页面 {p0} 有 {p1} 个节点，超过 {p2}，画面可能拥挤，手机上可能需要滚动，建议拆页。",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "页面 {p0} 有 {p1} 个连线，超过 {p2}，画面可能拥挤，手机上可能需要滚动，建议拆页。",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "章节 {p0} 的页面 {p1}（含详情和弹窗）需要 {p2} 个容器槽，超过 500 个槽位上限",
   "validation.pageP0HasManyButtonsCheckTheLimit": "页面 {p0} 的表单按钮较多，需在目标客户端确认上限",
   "validation.anEdgeConnectsANodeToItself": "连线自环",
@@ -1695,5 +1695,11 @@
   "project.coverage": "翻译覆盖情况",
   "project.direct": "直接译文",
   "project.copy": "复制到 {language}",
-  "project.confirm": "确认将下列文字作为 {language} 基准译文？"
+  "project.confirm": "确认将下列文字作为 {language} 基准译文？",
+  "ui.layers.controls": "整本任务书约有 {n} 个界面控件，可能影响开书速度。",
+  "ui.layers.independent": "本页图层已独立，不再继承章节背景。",
+  "ui.layers.reuse": "复用图片",
+  "ui.layers.aboveGraph": "置于节点和连线上方",
+  "ui.layers.lockAspect": "锁定宽高比",
+  "ui.layers.original": "原始尺寸"
 }

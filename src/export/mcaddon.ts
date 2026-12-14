@@ -33,7 +33,7 @@ import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
-import { effectiveBackground, toPageBackground } from "./background";
+import { backgroundDigest, effectiveLayers, toPageBackground } from "./background";
 import { withUiLocale } from "../i18n/messages";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
@@ -87,7 +87,7 @@ export type PackInput = {
 
 type OmittedQuestButton = { campaignId: string; chapterId: string; pageId: string; questId: string };
 
-export type PackResult = { packDependencies: PackReference[]; bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
+export type PackResult = { packDependencies: PackReference[]; bytes: Uint8Array; omittedQuestButtons: OmittedQuestButton[]; ignoredWarnings: number; overLimit: number; iconStats: { count: number; bytes: number }; uiStats: { controls: number; total: number; graph: number; detail: number; modal: number; shared: number; warning: boolean; averageDetail: number; maxDetail: number; components: Record<string, number> } };
 
 export async function buildPack(input: PackInput): Promise<PackResult> {
   const { files, ignoredWarnings, overLimit, uiStats, iconStats, omittedQuestButtons, packDependencies } = await buildPackFiles(input);
@@ -313,16 +313,27 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
+  const paths = new Map<string, string>();
+  const digests = new Map<string, string>();
   const backgroundBytes = input.backgrounds ?? new Map<string, Uint8Array>();
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find(entry => entry.id === page.campaignId);
     const chapter = campaign?.chapters.find(entry => entry.id === page.chapterId);
     const authored = chapter?.pages.find(entry => entry.id === page.pageId);
-    const chosen = chapter ? effectiveBackground(input.config.background, chapter, authored) : undefined;
-    const bytes = chosen ? backgroundBytes.get(chosen.assetId) : undefined;
-    if (!chosen || !bytes) continue;
-    page.background = toPageBackground(chosen, pngSize(bytes));
-    put(`Quests_RP/textures/tzgq/bg/${chosen.assetId}.png`, bytes);
+    if (!chapter) continue;
+    page.backgroundLayers = [];
+    for (const layer of effectiveLayers(input.config.background, chapter, authored)) {
+      const bytes = backgroundBytes.get(layer.assetId);
+      if (!layer.visible || !bytes) continue;
+      const hash = digests.get(layer.assetId) ?? await backgroundDigest(bytes);
+      digests.set(layer.assetId, hash);
+      const assetId = paths.get(hash) ?? layer.assetId;
+      if (!paths.has(hash)) {
+        paths.set(hash, assetId);
+        put(`Quests_RP/textures/tzgq/bg/${assetId}.png`, bytes);
+      }
+      page.backgroundLayers.push({ ...toPageBackground({ ...layer, assetId }, pngSize(bytes)), id: layer.id, aboveGraph: layer.aboveGraph });
+    }
   }
   putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, releaseTextures));
   if (bounty) {
@@ -509,7 +520,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 type ChestUi = ReturnType<typeof buildChestUi>;
 
 function emptyUiStats() {
-  return { total: 0, graph: 0, detail: 0, modal: 0, shared: 0, warning: false, averageDetail: 0, maxDetail: 0, components: {} as Record<string, number> };
+  return { controls: 0, total: 0, graph: 0, detail: 0, modal: 0, shared: 0, warning: false, averageDetail: 0, maxDetail: 0, components: {} as Record<string, number> };
 }
 
 function chestUiStats(chestUi: ChestUi, uiSource: string) {
@@ -537,7 +548,7 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
   components.modals = modal;
   components.shell = total - Object.values(components).reduce((sum, size) => sum + size, 0);
   const uiStats = {
-    total, graph, detail, modal, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
+    controls: countControls(chestUi), total, graph, detail, modal, shared: total - graph - detail, warning: total >= CHEST_UI_WARNING_BYTES,
     averageDetail: detailSizes.length ? Math.round(detail / detailSizes.length) : 0,
     maxDetail: Math.max(0, ...detailSizes), components,
   };
@@ -626,4 +637,45 @@ async function zipBytes(files: Map<string, Uint8Array>): Promise<Uint8Array> {
   }
   for (const entry of Object.values(zip.files)) entry.date = ZIP_EPOCH;
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 9 }, platform: "UNIX" });
+}
+
+/** See docs/spec/page-media-and-sounds.md for the 1 MiB interpolation. */
+export function controlsWarning(n: number, site: PackInput["siteLocale"]) {
+  return n > 2750 ? message(site, "ui.layers.controls", { n }) : "";
+}
+
+export function countControls(value: unknown): number {
+  if (!value || typeof value !== "object") return 0;
+  let count = 0;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "controls" && Array.isArray(child)) count += child.length;
+    count += countControls(child);
+  }
+  return count;
+}
+
+// Preflight counts definitions without loading textures or rasterizing edges.
+// Each edge contributes one control regardless of its bounding rectangle.
+async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinView["id"], target?: BookTarget) {
+  const built = await buildLayouts(config);
+  const book = projectBook(config.campaigns, target, skin);
+  let images = 0;
+  for (const page of built.pages) {
+    for (const edge of page.edges) edge.rect = { x: 0, y: 0, width: 1, height: 1 };
+    const chapter = config.campaigns.find(c => c.id === page.campaignId)!.chapters.find(c => c.id === page.chapterId)!;
+    images += effectiveLayers(config.background, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
+  }
+  return images + countControls(buildChestUi(built.pages, new Set(), lang, book, built.modals, built.modalStart,
+    undefined, undefined, skin, undefined, true, config.bounty));
+}
+
+// Projects and language maps are immutable snapshots. Only cache the latest view per snapshot.
+const estimates = new WeakMap<QuestConfig, { lang: LangPack; key: string; count: Promise<number> }>();
+export function estimateBookControls(config: QuestConfig, lang: LangPack, skin: SkinView["id"], target?: BookTarget) {
+  const key = JSON.stringify([skin, target]);
+  const cached = estimates.get(config);
+  if (cached?.lang === lang && cached.key === key) return cached.count;
+  const count = estimateControls(config, lang, skin, target);
+  estimates.set(config, { key, lang, count });
+  return count;
 }

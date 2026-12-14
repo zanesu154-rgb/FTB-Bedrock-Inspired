@@ -8,20 +8,21 @@ export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ItemNames } from "../editor/mainPack";
-import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName } from "../export/detailUi";
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { sidebarLabel } from "../export/sidebarText";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
-import { CONTAINER_SLOTS, MODAL_SLOTS, QUEST_STATES } from "../export/contract";
+import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
-import { backgroundFileError, backgroundTotalError } from "../export/background";
+import { containerSlots, sidebarEntries } from "../export/layout";
+import { canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
 import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_METADATA_SLOTS, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
+import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
 export type Issue = {
   severity: "error" | "warning";
@@ -519,8 +520,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           push({ severity: "warning", code: "budget.edges", message: message(site, "validation.pageP0HasP1EdgesExceedingTheLimit", { p0: page.id, p1: edges.length, p2: EDGE_BUDGET }), loc: ploc });
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
-        const actionSlots = campaign.chapters.length + onPage.length + chrome;
-        const slotCount = 1 + actionSlots + edges.length + DETAIL_SLOTS + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0);
+        const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
+        const slotCount = containerSlots(actionSlots + edges.length, !!config.bounty);
         if (slotCount > CONTAINER_SLOTS) {
           push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
         }
@@ -696,16 +697,20 @@ function referencedKeys(config: QuestConfig): string[] {
 
 function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8Array> | undefined, site: SiteLocale): Issue[] {
   const issues: Issue[] = [];
-  const counted = new Map<string, number>();
+  const counted = new Map<Uint8Array, string[]>();
   const check = (background: BackgroundConfig, loc: Issue["loc"], label: string) => {
     const bytes = files?.get(background.assetId);
     if (!bytes) {
       issues.push({ severity: "error", code: "background.missing", message: message(site, "validation.p0IsMissingBackgroundImageP1", { p0: label, p1: background.assetId }), loc });
       return;
     }
+    label += " · " + background.assetId;
     const problem = backgroundFileError(bytes, site);
     if (problem) issues.push({ severity: "error", code: "background.invalid", message: message(site, "validation.p0P1", { p0: label, p1: problem }), loc });
-    if (!counted.has(background.assetId)) counted.set(background.assetId, bytes.byteLength);
+    const key = canonicalBytes(counted.keys(), bytes);
+    const labels = counted.get(key);
+    if (labels) labels.push(label);
+    else counted.set(key, [label]);
   };
   if (config.background) check(config.background, { field: "background" }, message(site, "validation.questBook"));
   for (const campaign of config.campaigns) {
@@ -714,17 +719,28 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
         check(chapter.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, message(site, "validation.chapterP0", { p0: chapter.id }));
       }
       for (const page of chapter.pages) {
+        if (page.backgroundLayers) {
+          for (const layer of page.backgroundLayers) check(layer, {
+            campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, field: "background",
+          }, [campaign.id, chapter.id, page.id, layer.id, layer.fileName].filter(Boolean).join("/"));
+          continue;
+        }
         if (!page.background) continue;
         check(page.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, message(site, "validation.pageP0", { p0: page.id }));
       }
     }
   }
-  const total = [...counted.values()].reduce((sum, size) => sum + size, 0);
+  let total = 0;
+  let crossing = "";
+  for (const [file, labels] of counted) {
+    total += file.length;
+    if (!crossing && backgroundTotalError(total, site)) crossing = labels.join(", ");
+  }
   const totalError = backgroundTotalError(total, site);
   if (totalError) {
     issues.push({
       severity: "error", code: "background.total",
-      message: totalError,
+      message: totalError + " · " + crossing,
       loc: { field: "background" },
     });
   }

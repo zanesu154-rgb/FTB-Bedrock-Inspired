@@ -10,10 +10,10 @@ export const RESOURCE_ID_MAX = 128;
  */
 export const DP_KEY_MAX = 64;
 
-export const NODE_BUDGET = 24;
-export const EDGE_BUDGET = 32;
+export const NODE_BUDGET = 64;
+export const EDGE_BUDGET = 96;
 
 /** Editor warning only. Not a measured ActionForm limit. */
 export const BUTTON_WARN = 256;
 
-export const EDITOR_SCHEMA_VERSION = 2;
+export const EDITOR_SCHEMA_VERSION = 3;

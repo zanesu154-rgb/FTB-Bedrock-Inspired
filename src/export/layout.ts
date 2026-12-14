@@ -62,7 +62,13 @@ export type BuiltPage = {
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
   background?: PageBackground;
+  backgroundLayers?: PageBackground[];
 };
+
+export function containerSlots(actionsAndEdges: number, bounty: boolean) {
+  return 1 + Math.max(actionsAndEdges, bounty ? BOUNTY_ACTION_SLOTS : 0) + DETAIL_SLOTS + MODAL_SLOTS
+    + (bounty ? BOUNTY_METADATA_SLOTS : 0);
+}
 
 export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string }[] }; payload: unknown }[] = [];
@@ -126,7 +132,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
   const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
   const modalStart = detailStart + DETAIL_SLOTS;
   const modals = createBookModals(config);
-  if (modalStart + MODAL_SLOTS + (config.bounty ? BOUNTY_METADATA_SLOTS : 0) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
+  if (containerSlots(detailStart - 1, !!config.bounty) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;

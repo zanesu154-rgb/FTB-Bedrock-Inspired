@@ -1,3 +1,5 @@
+import { pagePanelLayer } from "../export/uiLayers";
+import type { BuiltPage } from "../export/layout";
 import { resolveProjectText } from "../schema/projectText";
 import { unzipSync } from "fflate";
 import { PreviewScroll } from "./PreviewScroll";
@@ -13,7 +15,7 @@ import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
-import { effectiveBackground, toPageBackground } from "../export/background";
+import { effectiveLayers, toPageBackground } from "../export/background";
 import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
@@ -442,18 +444,18 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       return key;
     };
     const authoredPage = chapter.pages.find(entry => entry.id === state.pageId);
-    const chosen = effectiveBackground(config.background, chapter, authoredPage);
-    const pixels = chosen ? backgroundSizes[chosen.assetId] : undefined;
-    let liveBackground: ReturnType<typeof toPageBackground> | undefined;
-    if (chosen && pixels) {
-      liveBackground = toPageBackground(chosen, pixels);
-      const url = backgroundUrls[chosen.assetId];
-      if (url) liveTextures.set(liveBackground.texture, { url, pixels: liveBackground.pixels });
-    }
+    if (liveShell) (page as BuiltPage).backgroundLayers = effectiveLayers(config.background, chapter, authoredPage).flatMap(layer => {
+      const pixels = backgroundSizes[layer.assetId];
+      const url = backgroundUrls[layer.assetId];
+      if (!layer.visible || !pixels || !url) return [];
+      const bg = toPageBackground(layer, pixels);
+      liveTextures.set(bg.texture, { url, pixels });
+      return [{ ...bg, id: layer.id, aboveGraph: layer.aboveGraph }];
+    });
     const control = liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
-        { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined, liveBackground) },
+        { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
       ],
     } : artifact?.pageControl(bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
     const localized = (key: string) => (liveShell ? resolveProjectText(lang, state.locale, key).value || editLanguage[state.locale]?.[key] || editLanguage.en_US[key] :
@@ -1163,6 +1165,13 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
 }
 
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
+  // Keep fixed pictures in the same stacking context as the scrollable siblings.
+  // The sticky wrappers consume no layout space and clip to the viewport.
+  if (name === "graph" && !scene.editor && control.controls?.some(g => g.graph_port)) {
+    const fixed = control.controls.filter(g => Object.keys(g)[0].startsWith("custom_bg"));
+    if (fixed.length) control = { ...control, controls: control.controls.filter(g => !fixed.includes(g)).map(g =>
+      g.graph_port ? { graph_port: { ...g.graph_port, controls: [...fixed, ...(g.graph_port.controls ?? [])] } } : g) };
+  }
   const actionIndex = /^(?:action_(\d+)|entry_(\d+)_\d+)$/.exec(name)?.slice(1).find(Boolean);
   const slot = typeof control.collection_index === "number" ? scene.slots[control.collection_index - 1] :
     actionIndex === undefined ? inherited : scene.slots[Number(actionIndex)];
@@ -1253,6 +1262,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const descScroll = name === "description_scroll" || name === "chapter_port";
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
+  const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
+  const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
@@ -1260,7 +1271,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const fadeWidth = name === "reel" ? control.controls?.find(group => group.fade_left)?.fade_left.size?.[0] : undefined;
   const maskReel = typeof fadeWidth === "number";
   const excess = scene.phoneTarget && actionIndex !== undefined && slot?.questId ? (scene.phoneOverflowNodes.get(slot.questId) ?? 0) : 0;
-  if (name === "custom_bg" && scene.editor) return null;
+  if (name.startsWith("custom_bg") && scene.editor) return null;
   // The live shell's page and the generated page share one key, so the editing canvas inside
   // keeps its state (scroll, messages) when the first generated preview replaces the live shell.
   const key = name === "editor_book" || name.startsWith("tzgq_page_") ? "book_page" : name;
@@ -1275,7 +1286,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textShadow: control.shadow ? "1px 1px 0 rgba(0, 0, 0, 0.85)" : undefined,
       outline: excess > 0 ? "1px solid var(--game-overflow)" : undefined,
       height: name === "description" ? "auto" : style.height,
-      pointerEvents: name === "custom_bg" ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
+      ...(name === "page_layer" ? { zIndex: "auto" } : {}),
+      pointerEvents: name.startsWith("custom_bg") ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
       overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
@@ -1293,7 +1305,16 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       width: horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
       overflow: scene.phoneTarget && scene.pageSize.width > rect.width ? "clip" : undefined,
     }}>
-      {drawChildren(control, rect, scene, slot)}
+      {fixed.map(group => {
+        const [id, image] = Object.entries(group)[0];
+        const z = Math.max(0, (image.layer ?? 0) - pagePanelLayer(scrollPort));
+        return <div key={id} style={{ position: "sticky", top: 0, left: 0, width: rect.width, height: 0, zIndex: z, pointerEvents: "none" }}>
+          <div style={{ position: "absolute", width: rect.width, height: rect.height, overflow: "hidden" }}>
+            {drawControl(id, image, rect, scene, slot)}
+          </div>
+        </div>;
+      })}
+      {drawChildren(moving, rect, scene, slot)}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 

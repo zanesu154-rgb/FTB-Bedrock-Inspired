@@ -1,6 +1,7 @@
+import { pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
-import { coverCrop, defaultScrollPlacement, type PageBackground } from "./background";
+import { coverCrop, layerPlacement, type PageBackground } from "./background";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
@@ -423,14 +424,15 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 function backgroundControl(background: PageBackground, view: { width: number; height: number }): UiControl {
-  const placed = background.placement ?? (background.scroll === "scroll" ? defaultScrollPlacement(background.pixels, view.width) : undefined);
+  const placed = background.placement || background.fit === "original" || background.scroll === "scroll"
+    ? layerPlacement(background, background.pixels, view) : undefined;
   const size = placed ? [placed.width, placed.height] as [number, number] : ["100%", "100%"] as ["100%", "100%"];
   const control: UiControl = {
     type: "image", texture: background.texture, layer: 0, size,
     offset: placed ? [placed.x, placed.y] : [0, 0], anchor_from: "top_left", anchor_to: "top_left", alpha: background.opacity,
   };
   if (background.fit === "tile") return { ...control, tiled: true };
-  if (background.fit === "stretch") return { ...control, keep_ratio: false };
+  if (background.fit === "stretch" || background.fit === "original") return { ...control, keep_ratio: false };
   const crop = coverCrop(background.pixels, placed ? [placed.width, placed.height] : [view.width, view.height]);
   return { ...control, keep_ratio: false, uv: crop.uv, uv_size: crop.uv_size };
 }
@@ -474,11 +476,22 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
       { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
   }
+  // Native scroll content contributes 50 layers plus the graph port and page panel.
+  const layers = page.backgroundLayers ?? (background ? [background] : []);
+  const base = pagePanelLayer(scrolling, !!scrollContents);
+  const under = layers.filter(bg => !bg.aboveGraph);
+  const lift = Math.max(0, under.length - 1);
+  const pictures = (fixed: boolean, above: boolean) => layers.filter(bg => !!bg.aboveGraph === above).flatMap((bg, i) => {
+    if ((bg.scroll === "fixed") !== fixed) return [];
+    const name = bg.id && bg.id !== "legacy" ? `custom_bg_${bg.id}` : "custom_bg";
+    const layer = i + (above ? lift + 16 : 0) + (fixed && (above || layers.length > 1) ? base : 0);
+    return [{ [name]: { ...backgroundControl(bg, canvas), layer } }];
+  });
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
     type: "collection_panel", collection_name: COLLECTION, clips_children: true,
     controls: [
-      ...(background?.scroll === "scroll" ? [{ custom_bg: backgroundControl(background, canvas) }] : []),
+      ...pictures(false, false),
       ...page.edges.map((edge, index) => {
         if (!edge.rect) throw Error(uiText("error.chestUi.75", { p0: edge.texture }));
         const { x, y, width, height } = edge.rect;
@@ -493,8 +506,12 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,
         ], action.size, !questButtonOutsideCanvas(action, page, canvas), iconStrips, usedAnims),
       })),
+      ...pictures(false, true),
     ],
   };
+  if (lift) for (const group of pageLayer.controls!) for (const [name, child] of Object.entries(group)) {
+    if (!name.startsWith("custom_bg")) child.layer = (child.layer ?? 0) + lift;
+  }
   return {
     ...box([0, 0], [frame.width, frame.height], 2),
     anchor_from: "center", anchor_to: "center",
@@ -519,8 +536,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          ...(background && background.scroll !== "scroll" ? [{ custom_bg: backgroundControl(background, canvas) }] : []),
+          ...pictures(true, false),
           scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
+          ...pictures(true, true),
         ],
       } },
       ...(scrolling && scrollChrome ? [] : chromeControls),

@@ -885,8 +885,8 @@
   "validation.right": "right",
   "validation.bottom": "bottom",
   "validation.p0OverlapsP1": "{p0} overlaps {p1}.",
-  "validation.pageP0HasP1NodesExceedingTheLimit": "Page {p0} has {p1} nodes, exceeding the limit of {p2}. Consider splitting it.",
-  "validation.pageP0HasP1EdgesExceedingTheLimit": "Page {p0} has {p1} edges, exceeding the limit of {p2}. Consider splitting it.",
+  "validation.pageP0HasP1NodesExceedingTheLimit": "Page {p0} has {p1} nodes (over {p2}). It may look crowded and require scrolling on phones. Consider splitting it.",
+  "validation.pageP0HasP1EdgesExceedingTheLimit": "Page {p0} has {p1} connections (over {p2}). It may look crowded and require scrolling on phones. Consider splitting it.",
   "validation.chapterP0PageP1RequiresP2ContainerSlots": "Chapter {p0}, page {p1} requires {p2} container slots including details and dialogs. The limit is 500.",
   "validation.pageP0HasManyButtonsCheckTheLimit": "Page {p0} has many buttons. Check the limit on the target device.",
   "validation.anEdgeConnectsANodeToItself": "An edge connects a node to itself.",
@@ -1695,5 +1695,11 @@
   "project.coverage": "Translation coverage",
   "project.direct": "Direct translation",
   "project.copy": "Copy to {language}",
-  "project.confirm": "Use the following text as the {language} baseline?"
+  "project.confirm": "Use the following text as the {language} baseline?",
+  "ui.layers.controls": "This book has about {n} controls and may take longer to open.",
+  "ui.layers.independent": "This page no longer inherits the chapter background.",
+  "ui.layers.reuse": "Reuse image",
+  "ui.layers.aboveGraph": "Above nodes and connections",
+  "ui.layers.lockAspect": "Lock aspect ratio",
+  "ui.layers.original": "Original size"
 }
