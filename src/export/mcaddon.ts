@@ -33,6 +33,7 @@ import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
+import { clipLayer } from "./clipLayer";
 import { backgroundDigest, effectiveLayers, toPageBackground } from "./background";
 import { withUiLocale } from "../i18n/messages";
 import { selfCheck } from "./selfCheck";
@@ -322,9 +323,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const authored = chapter?.pages.find(entry => entry.id === page.pageId);
     if (!chapter) continue;
     page.backgroundLayers = [];
-    for (const layer of effectiveLayers(input.config.background, chapter, authored)) {
+    for (const layer of effectiveLayers(input.config, chapter, authored)) {
       const bytes = backgroundBytes.get(layer.assetId);
       if (!layer.visible || !bytes) continue;
+      const bg = toPageBackground(layer, pngSize(bytes));
+      if (!clipLayer(bg, bg.scroll === "fixed" ? canvas : page, canvas).length) continue;
       const hash = digests.get(layer.assetId) ?? await backgroundDigest(bytes);
       digests.set(layer.assetId, hash);
       const assetId = paths.get(hash) ?? layer.assetId;
@@ -332,7 +335,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         paths.set(hash, assetId);
         put(`Quests_RP/textures/tzgq/bg/${assetId}.png`, bytes);
       }
-      page.backgroundLayers.push({ ...toPageBackground({ ...layer, assetId }, pngSize(bytes)), id: layer.id, aboveGraph: layer.aboveGraph });
+      page.backgroundLayers.push({ ...toPageBackground({ ...layer, assetId }, bg.pixels), id: layer.id, aboveGraph: layer.aboveGraph });
     }
   }
   putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, releaseTextures));
@@ -663,7 +666,7 @@ async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinV
   for (const page of built.pages) {
     for (const edge of page.edges) edge.rect = { x: 0, y: 0, width: 1, height: 1 };
     const chapter = config.campaigns.find(c => c.id === page.campaignId)!.chapters.find(c => c.id === page.chapterId)!;
-    images += effectiveLayers(config.background, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
+    images += effectiveLayers(config, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
   }
   return images + countControls(buildChestUi(built.pages, new Set(), lang, book, built.modals, built.modalStart,
     undefined, undefined, skin, undefined, true, config.bounty));

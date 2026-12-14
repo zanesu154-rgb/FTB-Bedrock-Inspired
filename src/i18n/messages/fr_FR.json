@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "Réutiliser une image",
   "ui.layers.aboveGraph": "Au-dessus des nœuds et liens",
   "ui.layers.lockAspect": "Conserver les proportions",
-  "ui.layers.original": "Taille d’origine"
+  "ui.layers.original": "Taille d’origine",
+  "ui.layers.source": "Source des calques actifs : ",
+  "ui.layers.scale": "Échelle (%)",
+  "ui.layers.resetSize": "Rétablir la taille d’origine",
+  "ui.layers.chapterIndependent": "Ce chapitre utilise ses propres calques et n’hérite plus de ceux du livre."
 }

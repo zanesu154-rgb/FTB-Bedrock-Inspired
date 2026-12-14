@@ -1702,3 +1702,7 @@
 "ui.layers.aboveGraph","ui","Above nodes and connections","노드와 연결선 위에 표시","pending","","","","","置于节点和连线上方","sha256:8db9b6d9bbc8523bff337b8ac17c4d23a82d955e0ebf6e0e6b6697349e64e19c"
 "ui.layers.lockAspect","ui","Lock aspect ratio","가로세로 비율 고정","pending","","","","","锁定宽高比","sha256:4bd6770600d9bd7d9399e065f15490cfc3419aac1ac42e3c3ac78dd3da8332d3"
 "ui.layers.original","ui","Original size","원본 크기","pending","","","","","原始尺寸","sha256:fbb1026899a0390099e57cf613abb15183e17e18bc214ee9c1e720446a6678cb"
+"ui.layers.source","ui","Active layers from: ","현재 적용된 레이어 출처: ","pending","","","","","当前生效的图层来自：","sha256:c1f44ff1c9260582a9a145bfecbc0a4eec3ea8af93ce9eae6c3b808494514dd3"
+"ui.layers.scale","ui","Scale (%)","배율 (%)","pending","","","","","缩放 (%)","sha256:89c4363f0584009aa83497806883214afcb1f35c78525aae44485beea8e4be06"
+"ui.layers.resetSize","ui","Reset to original size","원본 크기로 재설정","pending","","","","","重置为原始大小","sha256:0be3b2567fa2f56f3544727323487e85c771d04ea9f06a957934c7f190061603"
+"ui.layers.chapterIndependent","ui","This chapter now has its own layers and no longer inherits the book’s layers.","이 챕터는 자체 레이어를 사용하며 책의 레이어를 상속하지 않습니다.","pending","","","","","此章节已独立设置图层，不再继承整本书的图层。","sha256:d2a64cc33bac7af6759a5139431b1f5735e87a2da52e3362c26f17e6c980a5f4"

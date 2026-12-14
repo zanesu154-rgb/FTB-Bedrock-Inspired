@@ -19,7 +19,7 @@ import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
-import { canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
+import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
 import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -712,23 +712,10 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
     if (labels) labels.push(label);
     else counted.set(key, [label]);
   };
-  if (config.background) check(config.background, { field: "background" }, message(site, "validation.questBook"));
-  for (const campaign of config.campaigns) {
-    for (const chapter of campaign.chapters) {
-      if (chapter.background) {
-        check(chapter.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, message(site, "validation.chapterP0", { p0: chapter.id }));
-      }
-      for (const page of chapter.pages) {
-        if (page.backgroundLayers) {
-          for (const layer of page.backgroundLayers) check(layer, {
-            campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, field: "background",
-          }, [campaign.id, chapter.id, page.id, layer.id, layer.fileName].filter(Boolean).join("/"));
-          continue;
-        }
-        if (!page.background) continue;
-        check(page.background, { campaignId: campaign.id, chapterId: chapter.id, field: "background" }, message(site, "validation.pageP0", { p0: page.id }));
-      }
-    }
+  for (const { layer, location } of backgroundReferences(config)) {
+    const label = [location.campaignId ?? message(site, "validation.questBook"), location.chapterId, location.pageId,
+      layer.id, layer.fileName].filter(Boolean).join("/");
+    check(layer, { ...location, field: "background" }, label);
   }
   let total = 0;
   let crossing = "";

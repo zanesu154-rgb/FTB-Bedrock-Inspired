@@ -320,10 +320,8 @@ function completed(id: string) {
     case "theme":
       return !!input("theme") && input("theme")?.value !== oldTheme;
     case "background":
-      return (
-        !!s.config.background &&
-        s.backgroundFiles[s.config.background.assetId] !== old.backgroundFiles[s.config.background.assetId]
-      );
+      return !!s.config.backgroundLayers?.some(({ assetId }) =>
+        s.backgroundFiles[assetId] !== old.backgroundFiles[assetId]);
     case "bounty":
       return find("bounty")?.getAttribute("aria-current") === "true" && ready("bounty-pool");
     case "d-open":

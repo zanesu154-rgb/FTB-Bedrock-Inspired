@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "Reutilizar imagem",
   "ui.layers.aboveGraph": "Acima dos nós e conexões",
   "ui.layers.lockAspect": "Manter proporção",
-  "ui.layers.original": "Tamanho original"
+  "ui.layers.original": "Tamanho original",
+  "ui.layers.source": "Origem das camadas ativas: ",
+  "ui.layers.scale": "Escala (%)",
+  "ui.layers.resetSize": "Restaurar tamanho original",
+  "ui.layers.chapterIndependent": "Este capítulo usa suas próprias camadas e não herda mais as do livro."
 }

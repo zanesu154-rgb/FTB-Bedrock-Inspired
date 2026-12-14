@@ -66,7 +66,7 @@ it("keeps a book background image in the backup round trip", async () => {
   const text = await useEditor.getState().backupProject();
   await useEditor.getState().restoreProject(text);
   const restored = useEditor.getState();
-  expect(restored.config.background).toEqual({ assetId: BOOK_BACKGROUND_ID, fit: "cover", opacity: 0.6, scroll: "fixed" });
+  expect(restored.config.backgroundLayers).toEqual([{ id: "legacy", visible: true, aboveGraph: false, assetId: BOOK_BACKGROUND_ID, fit: "cover", opacity: 0.6, scroll: "fixed" }]);
   expect(restored.backgroundFiles[BOOK_BACKGROUND_ID]).toEqual(png);
   expect(restored.backgroundUrls[BOOK_BACKGROUND_ID]).toMatch(/^blob:/);
 });

@@ -3,7 +3,7 @@ import { uiText } from "../i18n/messages";
 import { z } from "zod";
 import { EDITOR_SCHEMA_VERSION } from "./limits";
 import type { LangPack } from "./lang";
-import { parseConfig, type QuestConfig } from "./quest";
+import { parseConfig, type BackgroundConfig, type BackgroundLayer, type QuestConfig } from "./quest";
 
 export type StoredProject = {
   editorSchemaVersion: number;
@@ -32,7 +32,7 @@ export function migrateLang(raw: unknown, version: number): LangPack {
 // Import and export must continue using the strict validators.
 export function parseLocalDraft(raw: unknown): QuestConfig {
   try {
-    return migratePages(parseConfig(raw));
+    return migrateBackgrounds(parseConfig(raw));
   } catch (error) {
     if (!(error instanceof z.ZodError) || !error.issues.length ||
         !error.issues.every(issue => issue.code === "custom" && issue.path.at(-1) === "command")) throw error;
@@ -47,7 +47,7 @@ export function parseLocalDraft(raw: unknown): QuestConfig {
     });
     const parsed = parseConfig(copy);
     for (const putBack of restore) putBack(parsed);
-    return migratePages(parsed);
+    return migrateBackgrounds(parsed);
   }
 }
 
@@ -58,12 +58,12 @@ export function migrateProject(raw: unknown): StoredProject {
 function readProject(raw: unknown, parse: typeof parseConfig): StoredProject {
   if (!raw || typeof raw !== "object") throw new Error(uiText("error.migrate.105"));
   const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: unknown };
-  if (record.editorSchemaVersion !== 1 && record.editorSchemaVersion !== 2 && record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
+  if (record.editorSchemaVersion !== 1 && record.editorSchemaVersion !== 2 && record.editorSchemaVersion !== 3 && record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
     throw new Error(uiText("error.migrate.106", { p0: String(record.editorSchemaVersion) }));
   }
   return {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
-    config: migratePages(parse(record.config)),
+    config: migrateBackgrounds(parse(record.config)),
     lang: migrateLang(record.lang, record.editorSchemaVersion),
   };
 }
@@ -77,16 +77,25 @@ export function loadOrKeep(raw: unknown, previous: StoredProject | null): { proj
   }
 }
 
-// parseConfig returns a fresh tree, never mutate the stored record.
-function migratePages(config: QuestConfig) {
-  for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
-    if (page.background === undefined) continue;
-    const bg = page.background;
-    page.backgroundLayers ??= bg ? [{
-      ...bg, id: "legacy", visible: true, aboveGraph: false,
-      opacity: bg.opacity ?? 0.6, fit: bg.fit ?? "cover", scroll: bg.scroll ?? "fixed",
-    }] : [];
-    delete page.background;
+export function legacyLayers(bg: BackgroundConfig | null | undefined): BackgroundLayer[] | undefined {
+  if (bg === undefined) return undefined;
+  return bg ? [{
+    ...bg, id: "legacy", visible: true, aboveGraph: false,
+    opacity: bg.opacity ?? 0.6, fit: bg.fit ?? "cover", scroll: bg.scroll ?? "fixed",
+  }] : [];
+}
+
+// parseConfig returns a fresh tree. Do not materialize inherited layers on children.
+function migrateBackgrounds(config: QuestConfig) {
+  function upgrade(owner: { background?: BackgroundConfig | null; backgroundLayers?: BackgroundLayer[] }) {
+    if (owner.background === undefined) return;
+    owner.backgroundLayers ??= legacyLayers(owner.background);
+    delete owner.background;
+  }
+  upgrade(config);
+  for (const campaign of config.campaigns) for (const chapter of campaign.chapters) {
+    upgrade(chapter);
+    chapter.pages.forEach(upgrade);
   }
   return config;
 }

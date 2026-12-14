@@ -16,4 +16,4 @@ export const EDGE_BUDGET = 96;
 /** Editor warning only. Not a measured ActionForm limit. */
 export const BUTTON_WARN = 256;
 
-export const EDITOR_SCHEMA_VERSION = 3;
+export const EDITOR_SCHEMA_VERSION = 4;

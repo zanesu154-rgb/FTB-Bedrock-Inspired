@@ -12,7 +12,7 @@ export function UiTexture({ texture, width, height, tiled = false, color, crop }
   if (width <= 0 || height <= 0) return null;
   const tint = color ? `${id}-tint` : undefined;
   const slices = crop ? [{
-    source: crop, destination: { x: 0, y: 0, width, height }, tile: false,
+    source: crop, destination: { x: 0, y: 0, width, height }, tile: tiled,
   }] : texture.metadata ? renderNineSlice(texture.pixels, { ...texture.metadata, tiled: tiled || texture.metadata.tiled }, width, height) : [{
     source: { x: 0, y: 0, width: pixelWidth, height: pixelHeight },
     destination: { x: 0, y: 0, width, height }, tile: tiled,

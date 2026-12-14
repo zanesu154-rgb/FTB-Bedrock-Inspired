@@ -24,7 +24,7 @@ import { projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
-import { loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
+import { legacyLayers, loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
@@ -167,7 +167,8 @@ type EditorState = {
   updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "background">>) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
   activeLayer?: string;
-  setLayers: (layers: Chapter["pages"][number]["backgroundLayers"]) => void;
+  layerScope?: "book" | "chapter" | "page";
+  setLayers: (layers: QuestConfig["backgroundLayers"], scope?: "book" | "chapter" | "page") => void;
   setPageBackground: (background: Chapter["pages"][number]["background"]) => void;
   setBackgroundUnlocked: (unlocked: boolean) => void;
   saveBackground: (assetId: string, bytes: Uint8Array, prospective?: QuestConfig) => Promise<string | null>;
@@ -551,6 +552,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const loc = firstLocation(config);
       set({
         corrupt: null,
+        activeLayer: undefined, layerScope: undefined, backgroundUnlocked: false,
         projectId: id,
         name: row.name,
         config,
@@ -1143,42 +1145,42 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     updateChapter(id, patch) {
       const { config, campaignId, lang } = get();
-      const next = { ...config, campaigns: config.campaigns.map(campaign => campaign.id !== campaignId ? campaign : {
-        ...campaign, chapters: campaign.chapters.map(chapter => chapter.id === id ? { ...chapter, ...patch } : chapter),
-      }) };
+      const next = mapCampaign(config, campaignId, campaign => ({
+        ...campaign, chapters: campaign.chapters.map(chapter => {
+          if (chapter.id !== id) return chapter;
+          const copy = { ...chapter, ...patch };
+          if ("background" in patch) {
+            copy.backgroundLayers = legacyLayers(patch.background);
+            delete copy.background;
+          }
+          return copy;
+        }),
+      }));
       commit(next, lang);
-      const dropped = patch.background === undefined || patch.background === null;
-      if (dropped) void dropUnusedBackgrounds(next);
+      if ("background" in patch && !patch.background) void dropUnusedBackgrounds(next);
     },
     setBookBackground(background) {
-      const { config, lang } = get();
-      const next = { ...config };
-      if (background) next.background = background;
-      else delete next.background;
-      commit(next, lang);
-      if (!background) void dropUnusedBackgrounds(next);
+      get().setLayers(legacyLayers(background), "book");
     },
-    setLayers(backgroundLayers) {
-      const state = get();
-      commit(mapPages(state.config, state.campaignId, state.chapterId, page => {
-        if (page.id !== state.pageId) return page;
-        const copy = { ...page, backgroundLayers };
+    setLayers(backgroundLayers, scope = "page") {
+      const { config, campaignId, chapterId, pageId, lang } = get();
+      function replace<T extends { background?: unknown; backgroundLayers?: QuestConfig["backgroundLayers"] }>(owner: T) {
+        const copy = { ...owner };
         delete copy.background;
+        if (backgroundLayers === undefined) delete copy.backgroundLayers;
+        else copy.backgroundLayers = backgroundLayers;
         return copy;
-      }), state.lang);
+      }
+      const next = scope === "book" ? replace(config)
+        : scope === "chapter" ? mapCampaign(config, campaignId, campaign => ({
+          ...campaign, chapters: campaign.chapters.map(chapter => chapter.id === chapterId ? replace(chapter) : chapter),
+        }))
+        : mapPages(config, campaignId, chapterId, page => page.id === pageId ? replace(page) : page);
+      commit(next, lang);
+      if (!backgroundLayers?.length) void dropUnusedBackgrounds(next);
     },
     setPageBackground(background) {
-      const state = get();
-      const next = mapPages(state.config, state.campaignId, state.chapterId, page => {
-        if (page.id !== state.pageId) return page;
-        const copy = { ...page };
-        delete copy.backgroundLayers;
-        if (background === undefined) delete copy.background;
-        else copy.background = background;
-        return copy;
-      });
-      commit(next, state.lang);
-      if (!background) void dropUnusedBackgrounds(next);
+      get().setLayers(legacyLayers(background));
     },
     setBackgroundUnlocked(backgroundUnlocked) { set({ backgroundUnlocked }); },
     async saveBackground(assetId, bytes, prospective) {

@@ -1,7 +1,7 @@
 import { pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
-import { coverCrop, layerPlacement, type PageBackground } from "./background";
+import { clipLayer } from "./clipLayer";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
@@ -423,20 +423,6 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
   return x >= 0 && y >= 0 && x + width <= canvas.width && y + height <= canvas.height;
 }
 
-function backgroundControl(background: PageBackground, view: { width: number; height: number }): UiControl {
-  const placed = background.placement || background.fit === "original" || background.scroll === "scroll"
-    ? layerPlacement(background, background.pixels, view) : undefined;
-  const size = placed ? [placed.width, placed.height] as [number, number] : ["100%", "100%"] as ["100%", "100%"];
-  const control: UiControl = {
-    type: "image", texture: background.texture, layer: 0, size,
-    offset: placed ? [placed.x, placed.y] : [0, 0], anchor_from: "top_left", anchor_to: "top_left", alpha: background.opacity,
-  };
-  if (background.fit === "tile") return { ...control, tiled: true };
-  if (background.fit === "stretch" || background.fit === "original") return { ...control, keep_ratio: false };
-  const crop = coverCrop(background.pixels, placed ? [placed.width, placed.height] : [view.width, view.height]);
-  return { ...control, keep_ratio: false, uv: crop.uv, uv_size: crop.uv_size };
-}
-
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
   foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, background = page.background): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "group", "quest", "close"].includes(kind));
@@ -476,17 +462,28 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
       { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
   }
-  // Native scroll content contributes 50 layers plus the graph port and page panel.
-  const layers = page.backgroundLayers ?? (background ? [background] : []);
   const base = pagePanelLayer(scrolling, !!scrollContents);
-  const under = layers.filter(bg => !bg.aboveGraph);
-  const lift = Math.max(0, under.length - 1);
-  const pictures = (fixed: boolean, above: boolean) => layers.filter(bg => !!bg.aboveGraph === above).flatMap((bg, i) => {
-    if ((bg.scroll === "fixed") !== fixed) return [];
-    const name = bg.id && bg.id !== "legacy" ? `custom_bg_${bg.id}` : "custom_bg";
-    const layer = i + (above ? lift + 16 : 0) + (fixed && (above || layers.length > 1) ? base : 0);
-    return [{ [name]: { ...backgroundControl(bg, canvas), layer } }];
+  const layers = (page.backgroundLayers ?? (background ? [background] : [])).flatMap(bg => {
+    const parts = clipLayer(bg, bg.scroll === "fixed" ? canvas : page, canvas);
+    return parts.length ? [{ bg, parts }] : [];
   });
+  const under = layers.filter(({ bg }) => !bg.aboveGraph);
+  // Keep every edge/action above fixed backgrounds even if the client
+  // contributes no implicit layers inside its scroll view.
+  const lift = Math.max(0, under.length - 1) + (under.some(({ bg }) => bg.scroll === "fixed") ? base : 0);
+  const pictures = (fixed: boolean, above: boolean) => layers.filter(({ bg }) => !!bg.aboveGraph === above)
+    .flatMap(({ bg, parts }, i) => {
+      if ((bg.scroll === "fixed") !== fixed) return [];
+      const name = bg.id && bg.id !== "legacy" ? `custom_bg_${bg.id}` : "custom_bg";
+      const layer = i + (above ? lift + 16 : 0) + (fixed ? base : 0);
+      return parts.map((part, index) => {
+        const image: UiControl = {
+          type: "image", texture: bg.texture, layer, anchor_from: "top_left", anchor_to: "top_left",
+          alpha: bg.opacity, keep_ratio: false, ...part,
+        };
+        return { [index ? `custom_bg_part_${index}__${name}` : name]: image };
+      });
+    });
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
     type: "collection_panel", collection_name: COLLECTION, clips_children: true,

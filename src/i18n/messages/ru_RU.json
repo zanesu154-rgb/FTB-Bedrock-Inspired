@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "Использовать изображение повторно",
   "ui.layers.aboveGraph": "Поверх узлов и связей",
   "ui.layers.lockAspect": "Сохранить пропорции",
-  "ui.layers.original": "Исходный размер"
+  "ui.layers.original": "Исходный размер",
+  "ui.layers.source": "Источник активных слоёв: ",
+  "ui.layers.scale": "Масштаб (%)",
+  "ui.layers.resetSize": "Вернуть исходный размер",
+  "ui.layers.chapterIndependent": "У этой главы свои слои. Слои книги больше не наследуются."
 }

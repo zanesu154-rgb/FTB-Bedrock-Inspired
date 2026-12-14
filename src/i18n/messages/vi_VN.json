@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "Dùng lại hình ảnh",
   "ui.layers.aboveGraph": "Trên các nút và đường nối",
   "ui.layers.lockAspect": "Khóa tỷ lệ",
-  "ui.layers.original": "Kích thước gốc"
+  "ui.layers.original": "Kích thước gốc",
+  "ui.layers.source": "Nguồn lớp đang dùng: ",
+  "ui.layers.scale": "Tỉ lệ (%)",
+  "ui.layers.resetSize": "Khôi phục kích thước gốc",
+  "ui.layers.chapterIndependent": "Chương này đã có lớp riêng và không còn kế thừa các lớp của sách."
 }

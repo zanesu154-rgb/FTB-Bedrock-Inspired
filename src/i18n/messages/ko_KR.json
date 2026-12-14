@@ -1701,5 +1701,9 @@
   "ui.layers.reuse": "이미지 재사용",
   "ui.layers.aboveGraph": "노드와 연결선 위에 표시",
   "ui.layers.lockAspect": "가로세로 비율 고정",
-  "ui.layers.original": "원본 크기"
+  "ui.layers.original": "원본 크기",
+  "ui.layers.source": "현재 적용된 레이어 출처: ",
+  "ui.layers.scale": "배율 (%)",
+  "ui.layers.resetSize": "원본 크기로 재설정",
+  "ui.layers.chapterIndependent": "이 챕터는 자체 레이어를 사용하며 책의 레이어를 상속하지 않습니다."
 }

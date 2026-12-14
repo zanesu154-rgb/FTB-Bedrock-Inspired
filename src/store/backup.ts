@@ -52,7 +52,7 @@ const documentFields = {
 
 const legacy = z.object(documentFields).strict();
 const current = legacy.extend({
-  backupVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  backupVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   name: z.string(),
   exportIdentity: identity.nullable(),
   progressModeLocked: z.boolean(),
