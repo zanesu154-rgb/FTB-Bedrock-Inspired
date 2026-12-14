@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { audit, dictionaries, resolveMessage } from "../../src/i18n/messages";
+import { audit, dictionaries, message, resolveMessage } from "../../src/i18n/messages";
 import { initialSiteLocale, languages, matchLocale, registered, siteLanguages } from "../../src/i18n/registry";
 import locales from "../../src/i18n/locales.json";
 import { indexNames, resolveName } from "../../src/i18n/names";
@@ -78,7 +78,7 @@ it("checks untranslated files before fallback, including key uniqueness, formatt
     const lines = text.split(/\r?\n/).filter(line => line && !line.startsWith("#"));
     expect(lines.length).toBe(Object.keys(table).length);
     for (const key of keys) {
-      expect(table[key], row.id + " " + key).toBe(dictionaries[row.id][key]);
+      expect(table[key], row.id + " " + key).toBe(message(row.id, key));
       // English highlights overflow counts, Chinese highlights scoreboard objectives. New dictionaries follow English.
       const source = row.id === "zh_CN" ? base : dictionaries.en_US;
       expect(table[key].match(/§./g) ?? []).toEqual(source[key].match(/§./g) ?? []);

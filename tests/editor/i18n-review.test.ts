@@ -137,3 +137,15 @@ it("normalizes mixed English and Chinese statuses in CSV and legacy metadata", (
   excel([{ ...batch[0], status: "unknown" }]);
   expect(run("apply", [file, "--write"], false)).toContain("状态无效");
 });
+
+it("exports only the command placeholder and restores its fixed value in the game template", () => {
+  const row = rows().find(entry => entry.key === "tzgq.ui.bounty_timer_usage")!;
+  expect(row.english).toContain("{bountyCommand}");
+  expect(read(file)).not.toContain("/tzgq:bounty_settings");
+  expect(read(file)).not.toContain("editor-art/items/");
+  row.translation = "使い方：{bountyCommand} <分>";
+  excel([row]);
+  run("apply", [file, "--write"]);
+  expect(read(template)).toContain("使い方：/tzgq:bounty_settings <refresh|failed|abandon> <分>");
+  expect(JSON.parse(read(dict))[row.key]).toBe(row.translation);
+});
