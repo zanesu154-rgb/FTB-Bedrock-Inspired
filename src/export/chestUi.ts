@@ -610,9 +610,9 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     collection_index: slot, bindings: [hover, bind(NODE_FRAME_TEXTURE, "#texture")],
   });
   if (kind === "quest") {
-    const frame = questFrame([0, 0], size, 3);
-    if (interactive) frame.bindings!.push(bind(hasTag("_concealed"), "#visible"));
-    controls.push({ frame });
+    // The ordinary frame stays outside the button. A button default_control disappears
+    // when the client fails to return to the default state after a press and a disable.
+    controls.push({ frame: questFrame([0, 0], size, 3) });
     const ratio = Number(size[0]) / 34;
     controls.push({ icon: {
       ...resolveIconControl(foreground(icon, `${page.campaignId}/${action.id}`), box([7 * ratio, 7 * ratio], [20 * ratio, 20 * ratio], 5), iconStrips, usedAnims),
@@ -673,7 +673,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
           keep_ratio: false, color, alpha: `@chest.${EDGE_PULSE_OUT}`,
         } }];
       }) : [];
-    // Button states switch between frame sizes while the icon and status stay in place.
+    // Hover and pressed only overlay the grown frame and glow. The ordinary frame (layer 3) stays put.
     const grown = [-HOVER_GROW, -HOVER_GROW] as [number, number];
     const grownSize: [string, string] = [`100% + ${2 * HOVER_GROW}px`, `100% + ${2 * HOVER_GROW}px`];
     const highlight: UiControl = kind === "quest" ? {
@@ -692,11 +692,8 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
         : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
-      ...(kind === "quest" ? { default_control: "normal_frame", pressed_control: "highlight" } : {}),
-      controls: [{ highlight }, ...(kind === "quest" ? [{ normal_frame: {
-        ...box([0, 0], FULL_SCREEN, 1), type: "collection_panel", collection_name: COLLECTION,
-        controls: [{ frame: questFrame([0, 0], FULL_SCREEN, 0) }],
-      } }] : [])],
+      ...(kind === "quest" ? { pressed_control: "highlight" } : {}),
+      controls: [{ highlight }],
     } });
   }
   const row: UiControl = { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };

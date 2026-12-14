@@ -57,7 +57,7 @@ it("matches the current quest book export byte for byte", async () => {
   // The quest book inventory guard and refresh affordability update the runtime scripts and both .lang files.
   // ZIP entry dates use the same DOS epoch in all host time zones.
   // Item reward ranges change only Quests_BP/scripts/rewards/index.js in both fixed-count fixtures.
-  // Mutually exclusive normal and hover node frames change only Quests_RP/ui/chest_screen.json in both fixtures.
+  // The ordinary node frame is a persistent control outside the button again. Only Quests_RP/ui/chest_screen.json changes in both fixtures.
   // The active series arrow updates chest_screen.json and adds localized captions to both .lang files.
   // #134, #135 and #137 updated Chinese counts and wording in zh_CN.lang. #141 centered row_status in chest_screen.json.
   // Bounty caching, detail invalidation and reroll refunds change only bounty/index.js and ui/chest.js in both packs.
@@ -67,7 +67,7 @@ it("matches the current quest book export byte for byte", async () => {
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
   // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"e1317f172879d2ff566c126118895d2b82177951604dacf20009c3b74c868d62"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"9f5ce969ba6962805e38d162854e575f3af01ae10c65817cbd3d7d6f4674aa9c"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -91,7 +91,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
   // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"156066b6fab0dd24cd0445ecd82a799dcf074c2ff4f070b705b47fbfee98e0ad"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e4088b1abeb6dfc482a076dcfd7f0a382725b439504ef6e5f611deb792ab81d2"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));
