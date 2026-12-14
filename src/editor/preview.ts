@@ -1,3 +1,4 @@
+import { resolveProjectText } from "../schema/projectText";
 import type { LangPack } from "../schema/lang";
 import { ACTIVE, COMPLETE, dependencyState, LOCKED, type EdgeState, type QuestState } from "../export/contract";
 
@@ -14,7 +15,7 @@ export function edgeVisual(mode: PreviewMode, fromDeps: readonly string[], toDep
 }
 
 export function localized(lang: LangPack, locale: keyof LangPack, key: string) {
-  return lang[locale][key] || lang.en_US[key] || key;
+  return resolveProjectText(lang, locale, key).value || key;
 }
 
 export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState | "cooldown"): QuestState {

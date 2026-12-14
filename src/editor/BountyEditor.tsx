@@ -1,4 +1,4 @@
-import { defaultText } from "../i18n/messages";
+import { defaultText, message } from "../i18n/messages";
 import { useState } from "react";
 import { publicUrl } from "../publicUrl";
 import { bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
@@ -7,8 +7,9 @@ import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { IconField } from "./forms/Appearance";
-import { editLanguage } from "./editLanguage";
-import { Field } from "./forms/Field";
+import { fallback, type SiteLocale } from "../i18n/registry";
+import type { LangPack } from "../schema/lang";
+import { Field, projectField } from "./forms/Field";
 import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
@@ -34,10 +35,19 @@ function newBounty(): Bounty {
     rewards: [{ id: "xp", type: "xp", unit: "levels", amount: 1 }], reputation: 1,
   };
 }
-const offerText = (offer: Bounty) => ({
-  en_US: { [offer.titleKey]: defaultText("bounty", "en_US"), [offer.descriptionKey]: defaultText("offer", "en_US") },
-  zh_CN: { [offer.titleKey]: defaultText("bounty", "zh_CN"), [offer.descriptionKey]: defaultText("offer", "zh_CN") },
-});
+function offerText(offer: Bounty, locale: SiteLocale, boardLang?: LangPack): LangPack {
+  const text: LangPack = {};
+  for (const id of fallback(locale)) {
+    text[id] = {
+      [offer.titleKey]: defaultText("bounty", id),
+      [offer.descriptionKey]: defaultText("offer", id),
+    };
+    if (boardLang && boardLang[id]?.[defaultBoardTitleKey] === undefined) {
+      text[id][defaultBoardTitleKey] = defaultText("board", id);
+    }
+  }
+  return text;
+}
 
 function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {
   label: string; value?: number; min?: number; max?: number; step?: number; onChange: (value?: number) => void;
@@ -72,11 +82,10 @@ export function BountyEditor() {
   const update = (patch: Partial<BountyBoard>) => { if (board) set({ ...board, ...patch }); };
   const enable = () => {
     const offer = newBounty();
-    const text = offerText(offer);
     set({ titleKey, icon: "book", slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
       failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
       pools: [{ id: newId("pool"), weight: 1, bounties: [offer] }] },
-    { en_US: { ...text.en_US, [titleKey]: state.lang.en_US[titleKey] || defaultText("board", "en_US") }, zh_CN: { ...text.zh_CN, [titleKey]: state.lang.zh_CN[titleKey] || defaultText("board", "zh_CN") } });
+      offerText(offer, state.siteLocale, state.lang));
   };
   if (!board) return <section className="bounty-editor"><h2>{uiText("ui.bountyBoard")}</h2>
     <button type="button" onClick={enable}>{uiText("ui.enableBountyBoard")}</button></section>;
@@ -89,7 +98,7 @@ export function BountyEditor() {
     const offer = newBounty();
     const pools = pool ? board.pools.map(entry => entry.id === pool.id ? { ...entry, bounties: [...entry.bounties, offer] } : entry) :
       [...board.pools, { id: newId("pool"), weight: 1, bounties: [offer] }];
-    set({ ...board, pools }, offerText(offer));
+    set({ ...board, pools }, offerText(offer, state.siteLocale));
   };
   const selection = board.pools.flatMap(pool => pool.bounties.map(offer => ({ pool, offer }))).find(({ offer }) => offer.id === selected);
   const count = board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
@@ -98,7 +107,7 @@ export function BountyEditor() {
     <h2>{uiText("ui.bountyBoard")}</h2>
     <details open><summary>{uiText("ui.boardSettings")}</summary>
       <div className="bounty-fields">
-        <Field label={uiText("ui.name")} value={state.lang[state.locale][board.titleKey] ?? ""} onCommit={value => state.setLang(state.locale, board.titleKey, value)} />
+        <Field label={uiText("ui.name")} {...projectField(state.lang, state.locale, board.titleKey)} onCommit={value => state.setLang(state.locale, board.titleKey, value)} />
         <BountyIcon value={board.icon} onCommit={icon => update({ icon })} />
         <Numeric label="ui.startingSlots" value={board.slots} min={1} max={8}
           onChange={slots => slots && update({ slots, maxActive: Math.min(slots, board.maxActive) })} />
@@ -183,11 +192,12 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
 }) {
   const state = useEditor();
   const quest = bountyQuest(offer);
+  const description = projectField(state.lang, state.locale, offer.descriptionKey);
   const text = (id: string, value: string) => {
     const current = offer.conditions.find(condition => condition.id === id)!;
     const key = current.textKey ?? `tzgq.bounty.${offer.id}.condition.${id}`;
     state.setLang(state.locale, key, value.trim() ? value : undefined);
-    const keepKey = value.trim() || state.lang[state.locale === "zh_CN" ? "en_US" : "zh_CN"][key];
+    const keepKey = value.trim() || Object.entries(state.lang).some(([locale, bucket]) => locale !== state.locale && bucket[key]?.trim());
     onChange({ conditions: offer.conditions.map(condition => condition.id === id ?
       { ...condition, textKey: keepKey ? key : undefined } : condition) });
   };
@@ -198,12 +208,14 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
   return <Modal title={uiText("ui.bountyDetails")} onClose={onClose} onSubmit={() => {}} footer={null}>
     <Sign offer={offer} hanging={false} />
     <div className="bounty-fields">
-      <Field label={uiText("ui.title")} value={state.lang[state.locale][offer.titleKey] ?? ""} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
-      <label className="field">{uiText("ui.description")}<textarea value={state.lang[state.locale][offer.descriptionKey] ?? ""}
-        onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} /></label>
+      <Field label={uiText("ui.title")} {...projectField(state.lang, state.locale, offer.titleKey)} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
+      <label className="field">{uiText("ui.description")}<textarea value={description.value} placeholder={description.placeholder}
+        onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} />
+        {description.fallbackLabel && <small className="field-hint">{description.fallbackLabel}</small>}
+      </label>
       <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <label className="field">{uiText("ui.rarity")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
-        {rarity.options.map(value => <option key={value} value={value}>{editLanguage[state.locale][`tzgq.ui.bounty_rarity_${value}`]}</option>)}
+        {rarity.options.map(value => <option key={value} value={value}>{message(state.locale, `tzgq.ui.bounty_rarity_${value}`)}</option>)}
       </select></label>
       <label className="field">{uiText("ui.signMaterial")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
         <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value, state.locale)}</option>)}

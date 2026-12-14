@@ -11,7 +11,7 @@ import { Conditions, Rewards } from "./forms/EntryCards";
 import { useEntryActions, type Group } from "./forms/entryActions";
 import { FieldIssues } from "./forms/FieldIssues";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
-import { localized } from "./preview";
+import { projectField } from "./forms/Field";
 import { publicUrl } from "../publicUrl";
 import { releaseItemIconIds, useReleaseArt } from "./releaseArt";
 
@@ -136,8 +136,8 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   // The editor controls are portaled above the preview and would otherwise cover its modal.
   if (coveredByModal) return null;
 
-  const title = localized(lang, locale, quest.titleKey);
-  const description = localized(lang, locale, quest.descriptionKey);
+  const { value: title, placeholder: titleHint, fallbackLabel: titleSource } = projectField(lang, locale, quest.titleKey);
+  const { value: description, placeholder: descriptionHint, fallbackLabel: descriptionSource } = projectField(lang, locale, quest.descriptionKey);
   const { headingMargin, headingWidth } = detailHeading(quest);
   const at = (x: number, y: number, width: number, height: number) => ({ left: x, top: y, width, height });
   const row = (group: Group, center: number) => {
@@ -196,7 +196,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
         </svg>
       </button>
       {editing === "title"
-        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} defaultValue={title}
+        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
           style={at(headingMargin, 4, headingWidth, 13)}
           onBlur={event => {
             const value = event.currentTarget.value;
@@ -210,7 +210,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
         : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editTitle")} title={uiText("ui.editTitle")}
           style={at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />}
       {editing === "description"
-        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} defaultValue={description}
+        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} key={locale} defaultValue={description} placeholder={descriptionHint} title={descriptionSource}
           style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
           onBlur={event => {
             const value = event.currentTarget.value;

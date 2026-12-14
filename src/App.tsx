@@ -1,6 +1,9 @@
 import locales from "./i18n/locales.json";
 import { defaultText, message } from "./i18n/messages";
-import { type SiteLocale, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
+import { ProjectTranslations } from "./editor/ProjectTranslations";
+import { downloadFile } from "./ui/download";
+import { projectKeys, resolveProjectText } from "./schema/projectText";
+import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
@@ -21,8 +24,9 @@ import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Ap
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
-import { Caption, Field } from "./editor/forms/Field";
+import { Caption, Field, projectField } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
+import { uiText as dictionaryText } from "./i18n/messages";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
@@ -444,6 +448,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
   const layout = useLayout();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
   const [creating, setCreating] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [newName, setNewName] = useState("");
@@ -468,8 +473,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
             })}
           </div>
           <div className="menu-group">
-            <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setCreating(true); }}>{uiText("ui.new")}</button>
-            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
+            <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setSourceLocale(state.siteLocale); setCreating(true); }}>{uiText("ui.new")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} /></div>
@@ -524,12 +529,19 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
     {creating && <Modal tour="project-form" title={uiText("ui.newProject")} onClose={() => setCreating(false)} onSubmit={() => {
       setCreating(false);
       if (demoFrame) newPracticeProject(newName.trim());
-      else void state.createProject(newName.trim() || undefined, template);
+      else void state.createProject(newName.trim() || undefined, template, sourceLocale);
     }} footer={<button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("ui.new")}</button>}>
       <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
       <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
         <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
       </select></label>
+      {!demoFrame && template === "blank" && <label className="field">{uiText("csv.sourceLocale")}
+        <select value={sourceLocale} onChange={event => {
+          if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
+        }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>
+          {label}{notice && " · " + uiText(notice)}
+        </option>)}</select>
+      </label>}
       {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("ui.downloadOriginalTestPack")}</a>}
     </Modal>}
     {shortcuts && <Modal title={uiText("ui.keyboardShortcuts")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("ui.close")}</button>}>
@@ -620,9 +632,17 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
 
 function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
-  // Phase B can read all exported languages. Editing still targets a project bucket.
-  const [readLocale, setReadLocale] = useState<SiteLocale>();
-  const previewLocale = state.display === "package" ? readLocale ?? state.locale : state.locale;
+  const previewLocale = state.locale;
+  const fallbackSources = useMemo(() => {
+    const sources = new Set<string>();
+    if (state.display !== "package") return [];
+    for (const key of projectKeys(state.config, state.lang)) {
+      const { source } = resolveProjectText(state.lang, previewLocale, key);
+      if (source && !resolveProjectText(state.lang, "en_US", key).source) sources.add("");
+      else if (source && source !== previewLocale) sources.add(projectLabels[source]);
+    }
+    return [...sources];
+  }, [state.display, state.config, state.lang, previewLocale]);
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
   const [reference, setReference] = useState<string | null>(null);
@@ -638,15 +658,12 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
           <option value="fit">{uiText("ui.fit")}</option><option value="100">100%</option><option value="200">200%</option>
         </select>}
         <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
-          if (isProjectLocale(value)) {
-            setReadLocale(undefined);
-            state.setLocale(value);
-          } else setReadLocale(siteLanguages.find(row => row.id === value)?.id);
+          if (isProjectLocale(value)) state.setLocale(value);
         }}>
-          {Object.entries(projectLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          {state.display === "package" && siteLanguages.filter(row => !isProjectLocale(row.id)).map(row =>
-            <option key={row.id} value={row.id}>{row.label}{row.notice && " · " + uiText(row.notice)}</option>)}
+          {registered.filter(row => row.published || Object.hasOwn(state.lang, row.id)).map(row =>
+            <option key={row.id} value={row.id}>{projectLabels[row.id]}{row.notice && " · " + uiText(row.notice)}</option>)}
         </select></label>
+        {fallbackSources.map(language => <small key={language} data-project-fallback>{language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}</small>)}
       </div>
       {!bountyOpen && state.display === "package" && <div className="canvas-secondary"><label>{uiText("ui.simulateProgress")} <select value={state.preview}
         onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
@@ -725,7 +742,7 @@ function ListPreview() {
 }
 
 function currentPackName(state: ReturnType<typeof useEditor.getState>) {
-  return state.lang[state.locale]["pack.name"]?.trim() || state.identity?.name.trim() || state.name.trim() || "BTB Quests";
+  return resolveProjectText(state.lang, state.locale, "pack.name").value.trim() || state.identity?.name.trim() || state.name.trim() || "BTB Quests";
 }
 
 function PackTitle() {
@@ -752,11 +769,13 @@ function PackTitle() {
       setDraft(null);
       const value = draft.trim();
       if (!value || value === title) return;
-      // Keep the other language stable when export updates the legacy identity name.
-      const other = state.locale === "zh_CN" ? "en_US" : "zh_CN";
-      const lang = state.lang[other]["pack.name"]?.trim() ? state.lang : {
-        ...state.lang, [other]: { ...state.lang[other], "pack.name": currentPackName({ ...state, locale: other }) },
-      };
+      // Preserve legacy pack names on first rename without copying fallback translations.
+      const lang = { ...state.lang };
+      for (const other of baseLocales) {
+        if (other !== state.locale && !lang[other]?.["pack.name"]?.trim()) {
+          lang[other] = { ...lang[other], "pack.name": state.identity?.name.trim() || state.name.trim() || "BTB Quests" };
+        }
+      }
       state.setLang(state.locale, "pack.name", value, { config: state.config, lang });
     }} />;
 }
@@ -774,10 +793,12 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const dragged = useRef<TreeItem | null>(null);
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
   const boardKey = state.config.bounty?.titleKey ?? defaultBoardTitleKey;
-  const boardTitle = state.lang[state.locale][boardKey] || uiText("ui.bountyBoard", state.locale);
-  const renameInput = (rename: (title: string) => void) =>
+  // Before the board is enabled the tree entry is a built-in action, not a project reference.
+  const boardTitle = (state.config.bounty ? resolveProjectText(state.lang, state.locale, boardKey).value
+    : state.lang[state.locale]?.[boardKey]) || uiText("ui.bountyBoard", state.locale);
+  const renameInput = (original: string, rename: (title: string) => void) =>
     <input className="tree-rename" aria-label={uiText("ui.rename")} autoFocus value={name} onChange={event => setName(event.target.value)}
-      onBlur={() => { if (name.trim()) rename(name.trim()); setRenaming(null); }}
+      onBlur={() => { if (name.trim() && name.trim() !== original) rename(name.trim()); setRenaming(null); }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") event.currentTarget.blur();
@@ -828,7 +849,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const entry = (kind: "campaign" | "chapter" | "page", parent: string, id: string, caption: string,
     activate: () => void, rename: (value: string) => void, active: boolean, icon?: string | null, count?: number, problems: Issue[] = []) => {
     const key = `${kind}/${parent}/${id}`;
-    if (key === renaming) return renameInput(rename);
+    if (key === renaming) return renameInput(caption, rename);
     const context = (x: number, y: number) => {
       if (kind === "campaign") return;
       const campaign = state.config.campaigns.find(entry => entry.id === parent.split("/")[0])!;
@@ -870,7 +891,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const groupEntry = (campaign: Campaign, group: ChapterGroup) => {
     const key = `group/${campaign.id}/${group.id}`;
     const caption = localized(state.lang, state.locale, group.titleKey);
-    if (key === renaming) return renameInput(title => state.setLang(state.locale, group.titleKey, title));
+    if (key === renaming) return renameInput(caption, title => state.setLang(state.locale, group.titleKey, title));
     const groups = campaign.chapterGroups ?? [];
     const index = groups.findIndex(entry => entry.id === group.id);
     const enter = () => { if (state.campaignId !== campaign.id) { const first = [...campaign.chapters].sort((a, b) => a.order - b.order)[0]; state.openPage(campaign.id, first.id, first.pages[0].id); } };
@@ -949,7 +970,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
           </div>;
       }
     })}
-    {renaming === "bounty" ? renameInput(title => state.setLang(state.locale, boardKey, title)) :
+    {renaming === "bounty" ? renameInput(boardTitle, title => state.setLang(state.locale, boardKey, title)) :
       <button data-tour="bounty" type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}
         onDoubleClick={() => { setName(boardTitle); setRenaming("bounty"); }}>
         <span>{boardTitle}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
@@ -1078,7 +1099,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   }
   if (selection?.kind === "chapter") return <>
     <p className="pack-label">{uiText("ui.chapter")}</p>
-    <Field label={uiText("ui.chapterName")} value={text(chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
+    <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
     <label className="field">{uiText("ui.chapterIcon")}
       <input aria-label={uiText("ui.chapterIcon")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
       <Caption text="ui.shownInTheInGameChapterList" />
@@ -1118,7 +1139,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("ui.campaign2")}</p>
-    <Field hint={uiText("ui.shownAsAHeadingInTheChapterList")} label={uiText("ui.title")} value={text(campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
+    <Field hint={uiText("ui.shownAsAHeadingInTheChapterList")} label={uiText("ui.title")} {...projectField(state.lang, state.locale, campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
     {advanced && <details><SectionSummary label="ui.technical" value={campaign.id} /><label className="field">{uiText("ui.campaignID")}<input aria-label={uiText("ui.campaignID")} readOnly value={campaign.id} /><Caption text="ui.usedForDependenciesAndSavedProgress" /></label>
     <label className="field">{uiText("ui.progressMode")}
       <select aria-label={uiText("ui.progressMode")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
@@ -1177,8 +1198,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     <div className="space-y-2">
       <EntryToolbar quest={quest} onChange={onChange} />
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
-      <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} value={localized(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
-      <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} value={localized(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
+      <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
         onChange={event => onChange({ optional: event.target.checked || undefined })} />
         <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
@@ -1290,11 +1311,12 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
 }
 
 function LangEditor() {
-  const { lang, locale, setLang } = useEditor();
-  const keys = [...new Set([...Object.keys(lang.en_US), ...Object.keys(lang.zh_CN)])].sort();
+  const { config, lang, locale, setLang } = useEditor();
+  const keys = projectKeys(config, lang);
   return <div className="space-y-2">
+    <ProjectTranslations />
     <p className="field-hint">{uiText("ui.previewLanguage")} · {projectLabels[locale]}</p>
-    {keys.map(key => <Field key={`${locale}-${key}`} label={key} value={lang[locale][key] ?? ""} onCommit={value => setLang(locale, key, value)} />)}
+    {keys.map(key => <Field key={`${locale}-${key}`} label={key} {...projectField(lang, locale, key)} onCommit={value => setLang(locale, key, value)} />)}
   </div>;
 }
 
@@ -1603,16 +1625,6 @@ function Backup({ epoch }: { epoch?: number }) {
 async function exportBackup() {
   const json = await useEditor.getState().backupProject();
   downloadFile(new Blob([json], { type: "application/json" }), "tzgq-project.json");
-}
-
-function downloadFile(blob: Blob, filename: string) {
-  if (demoFrame) return;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function errorMessage(error: unknown) {

@@ -1,3 +1,4 @@
+import { registered, type SiteLocale } from "../i18n/registry";
 import { uiText } from "../i18n/messages";
 import { z } from "zod";
 import { EDITOR_SCHEMA_VERSION } from "./limits";
@@ -10,10 +11,21 @@ export type StoredProject = {
   lang: LangPack;
 };
 
-const languages = z.object({
+export const projectLanguage = z.custom<SiteLocale>(
+  value => registered.some(row => row.id === value));
+const legacy = z.object({
   en_US: z.record(z.string()).default({}),
   zh_CN: z.record(z.string()).default({}),
 }).strict();
+
+const languages = z.record(projectLanguage, z.record(z.string()));
+
+export function migrateLang(raw: unknown, version: number): LangPack {
+  const values: LangPack = (version === 1 ? legacy : languages).parse(raw ?? {});
+  values.en_US ??= {};
+  values.zh_CN ??= {};
+  return values;
+}
 
 // Autosave can capture unfinished command strings, even in older undo snapshots.
 // Revalidate the entire structure on a copy and restore the exact text before returning.
@@ -46,13 +58,13 @@ export function migrateProject(raw: unknown): StoredProject {
 function readProject(raw: unknown, parse: typeof parseConfig): StoredProject {
   if (!raw || typeof raw !== "object") throw new Error(uiText("error.migrate.105"));
   const record = raw as { editorSchemaVersion?: unknown; config?: unknown; lang?: unknown };
-  if (record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
+  if (record.editorSchemaVersion !== 1 && record.editorSchemaVersion !== EDITOR_SCHEMA_VERSION) {
     throw new Error(uiText("error.migrate.106", { p0: String(record.editorSchemaVersion) }));
   }
   return {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     config: parse(record.config),
-    lang: languages.parse(record.lang ?? {}),
+    lang: migrateLang(record.lang, record.editorSchemaVersion),
   };
 }
 

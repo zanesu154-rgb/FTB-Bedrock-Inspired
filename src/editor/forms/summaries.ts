@@ -7,7 +7,9 @@ import { normalizeLootTable, type Condition, type LeafReward, type Reward } from
 import { uiText } from "../../ui/siteLanguage";
 import type { ItemNames } from "../mainPack";
 
-type Locale = keyof LangPack;
+import { catalogLocale, type SiteLocale as Locale } from "../../i18n/registry";
+import { pickerName } from "../resourceNames";
+import { resolveProjectText } from "../../schema/projectText";
 export type SummaryContext = { locale: Locale; itemNames?: ItemNames; lang?: LangPack };
 
 const isEntityType = (type: string) => type === "kill" || type === "interact_entity";
@@ -17,7 +19,7 @@ export function resourceName(id: string, type: string, { lang, locale, itemNames
   const imported = itemNames?.[isEntityType(type) ? "entity:" + id : id];
   if ((isItemType(type) || isEntityType(type)) && (imported?.en_US || imported?.zh_CN)) {
     const name = detailName(id, type, itemNames);
-    if (name) return name[locale === "zh_CN" ? 1 : 0];
+    if (name) return name[catalogLocale(locale) === "zh_CN" ? 1 : 0];
   }
   const categories = isEntityType(type) ? ["entity"] : type === "reach_biome" ? ["biome"] :
     type === "reach_dimension" ? ["dimension"] : ["item", "tile"];
@@ -27,8 +29,12 @@ export function resourceName(id: string, type: string, { lang, locale, itemNames
     const name = strings?.[`${category}.${id}.name`] ?? strings?.[`${category}.${id}`]
       ?? strings?.[`${category}.${short}.name`] ?? strings?.[`${category}.${short}`];
     if (name) return name;
+    if (id.startsWith("minecraft:")) {
+      const official = pickerName(category + "/" + short, locale);
+      if (official) return official;
+    }
   }
-  return detailName(id, type, itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id;
+  return detailName(id, type, itemNames)?.[catalogLocale(locale) === "zh_CN" ? 1 : 0] ?? id;
 }
 
 export function conditionSummary(condition: Condition, context: SummaryContext): string {
@@ -47,7 +53,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
     case "kill":
       if (condition.family) {
         label = "ui.defeatCountNameFamilyEntities";
-        target = groupName(condition)?.[context.locale] ?? condition.family;
+        target = groupName(condition)?.[catalogLocale(context.locale)] ?? condition.family;
       } else {
         label = "ui.defeatCountName";
         target = name(condition.entityId ?? "");
@@ -125,7 +131,7 @@ export function leafRewardSummary(reward: LeafReward, context: SummaryContext): 
       .replace("{count}", String(reward.amount));
   }
   if (reward.type === "command") {
-    const label = context.lang?.[context.locale]?.[reward.textKey]?.trim();
+    const label = context.lang && resolveProjectText(context.lang, context.locale, reward.textKey).value.trim();
     return label || reward.command || uiText("ui.commandReward", context.locale);
   }
   return uiText("ui.lootTableName", context.locale).replace("{name}", () => {

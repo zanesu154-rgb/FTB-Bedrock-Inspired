@@ -1,3 +1,4 @@
+import { catalogLocale } from "../../i18n/registry";
 import { useState } from "react";
 import { anyOfKind, conditionTargets, MAX_ALTERNATIVES, withTargets, type AnyOfCondition } from "../../schema/anyOf";
 import { familiesFor, itemFamily } from "../../skin/itemFamilies";
@@ -39,7 +40,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
     {families.length > 0 && <label className="field">{uiText("ui.itemFamily")}
       <select value={group?.id ?? ""} onChange={event => chooseFamily(event.target.value)}>
         <option value="">{alternatives.length ? uiText("ui.customAlternatives") : uiText("ui.none2")}</option>
-        {families.map(family => <option key={family.id} value={family.id}>{family.name[siteLocale] ?? family.name[locale]}</option>)}
+        {families.map(family => <option key={family.id} value={family.id}>{family.name[siteLocale] ?? family.name[catalogLocale(locale)]}</option>)}
       </select>
     </label>}
     <span>{uiText("ui.alternativesAnyOfThemCountsTowardTheSame")}</span>
@@ -47,8 +48,8 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
       {alternatives.map(id => {
         const resource = describe(id);
         return <span key={id} className="any-of-chip" title={id}>
-          <ResourceArt icon={resource.icon} entityId={pickerKind === "entity" ? resource.id : undefined} label={resource[locale]} />
-          <span>{resource[locale] || id}</span>
+          <ResourceArt icon={resource.icon} entityId={pickerKind === "entity" ? resource.id : undefined} label={resource[catalogLocale(locale)]} />
+          <span>{resource[catalogLocale(locale)] || id}</span>
           <button type="button" className="ghost" aria-label={uiText("ui.remove")}
             onClick={() => onChange(withTargets(entry, primary, alternatives.filter(other => other !== id)))}>×</button>
         </span>;

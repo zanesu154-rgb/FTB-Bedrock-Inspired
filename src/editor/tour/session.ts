@@ -1,5 +1,5 @@
 import { defaultText } from "../../i18n/messages";
-import { projectLocale } from "../../i18n/registry";
+import { baseLocales, projectLocale } from "../../i18n/registry";
 import { EDITOR_SCHEMA_VERSION } from "../../schema/limits";
 import { useEditor, viewFrom } from "../../store/editorStore";
 import { encodeBackup, decodeBackup } from "../../store/backup";
@@ -269,10 +269,9 @@ export function newPracticeProject(name: string) {
       },
     ],
   };
-  const lang = {
-    zh_CN: { "pack.name": name, [titleKey]: defaultText("book", "zh_CN"), [chapterKey]: defaultText("chapter", "zh_CN") },
-    en_US: { "pack.name": name, [titleKey]: defaultText("book", "en_US"), [chapterKey]: defaultText("chapter", "en_US") },
-  };
+  const lang = Object.fromEntries([...new Set([...baseLocales, store().locale])].map(locale => [
+    locale, { "pack.name": name, [titleKey]: defaultText("book", locale), [chapterKey]: defaultText("chapter", locale) },
+  ]));
   useEditor.setState({
     name,
     config,

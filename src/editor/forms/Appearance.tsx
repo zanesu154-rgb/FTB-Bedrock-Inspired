@@ -1,3 +1,4 @@
+import { catalogLocale } from "../../i18n/registry";
 import { useResourceNames } from "../useResourceNames";
 import { editorArtwork, releaseItemIconIds, useReleaseArt } from "../releaseArt";
 import { AppearancePresets } from "./AppearancePresets";
@@ -97,7 +98,7 @@ export function IconGrid({ value, alternatives, close, choose }: { value: string
       <button type="button" data-tour="icon-result" key={id} title={id} aria-pressed={selection.ids.includes(id)}
         disabled={selection.multiple && selection.ids.length >= MAX_SEQUENCE_FRAMES && !selection.ids.includes(id)}
         onClick={() => selection.multiple ? selection.pick(id) : choose(id)}>
-        <img src={url} alt="" loading="lazy" /><span>{lookup("item", id, { zh_CN: zh, en_US: en }[locale])}</span>
+        <img src={url} alt="" loading="lazy" /><span>{lookup("item", id, { zh_CN: zh, en_US: en }[catalogLocale(locale)])}</span>
       </button>)}</div>
     {!matches.length && <p>{uiText("ui.noMatchingIcons")}</p>}
     {matches.length > limit && <button type="button" className="ghost" onClick={() => setLimit(limit + 60)}>{uiText("ui.showMore")}</button>}

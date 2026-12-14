@@ -146,14 +146,11 @@ export function tooltipBounds(
 }
 
 function wrappedTooltipKey(key: string, width: number, language: LangPack) {
-  const english = language.en_US[key];
-  const chinese = language.zh_CN[key];
-  const wrappedEnglish = english === undefined ? undefined : wrapTooltipText(english, width);
-  const wrappedChinese = chinese === undefined ? undefined : wrapTooltipText(chinese, width);
-  if (wrappedEnglish === english && wrappedChinese === chinese) return key;
+  const rows = Object.values(language).filter(strings => strings[key] !== undefined);
+  const wrapped = rows.map(strings => wrapTooltipText(strings[key], width));
+  if (rows.every((strings, i) => wrapped[i] === strings[key])) return key;
   const wrappedKey = `tzgq.hover.${width}.${key}`;
-  if (wrappedEnglish !== undefined) language.en_US[wrappedKey] = wrappedEnglish;
-  if (wrappedChinese !== undefined) language.zh_CN[wrappedKey] = wrappedChinese;
+  rows.forEach((strings, i) => { strings[wrappedKey] = wrapped[i]; });
   return wrappedKey;
 }
 
@@ -198,9 +195,9 @@ function tooltipButton(
   extra: { lines?: { text: string }[]; fitText?: boolean } = {},
 ): UiControl {
   const size = 20;
-  const localized = (key: string) => [language?.en_US[key], language?.zh_CN[key]].filter((value): value is string => value !== undefined);
+  const localized = (key: string) => Object.values(language ?? {}).map(strings => strings[key]).filter((value): value is string => value !== undefined);
   const text = localized(title);
-  const hints = [language?.en_US[hint], language?.zh_CN[hint]].filter((value): value is string => !!value);
+  const hints = Object.values(language ?? {}).map(strings => strings[hint]).filter((value): value is string => !!value);
   const lines = extra.lines ?? [];
   const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0) + lines.length;
   const { anchor, offsetX, offsetY } = tooltipBounds(
@@ -269,7 +266,7 @@ function hoverTooltip(
   language?: LangPack,
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
 ): UiControl {
-  const text = [language?.en_US[title], language?.zh_CN[title]].filter((value): value is string => value !== undefined);
+  const text = Object.values(language ?? {}).map(strings => strings[title]).filter((value): value is string => value !== undefined);
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
     x, y, text.length ? text : [title], viewport, width, height,
   );
@@ -936,13 +933,16 @@ export function detailName(id: string, type: string, itemNames?: ItemNames) {
 }
 
 /** Name of an any-of target: the built-in group name, or the member names (shortened when long). */
-export function anyOfName(condition: Condition, locale: "en_US" | "zh_CN", itemNames?: ItemNames, name?: (id: string) => string) {
+export function anyOfName(condition: Condition, locale: SiteLocale, itemNames?: ItemNames, name?: (id: string) => string) {
   const group = groupName(condition);
-  if (group) return group[locale];
+  if (group) return (group as Partial<Record<SiteLocale, string>>)[locale] ?? group.en_US;
   const index = locale === "zh_CN" ? 1 : 0;
   const names = conditionTargets(condition).map(id => name?.(id) ?? detailName(id, condition.type, itemNames)?.[index] ?? id);
   const separator = locale === "zh_CN" ? "/" : " / ";
   if (names.length <= 3) return names.join(separator);
+  if (locale !== "en_US" && locale !== "zh_CN") {
+    return `${names.slice(0, 2).join(separator)} … (${message(locale, "ui.nKinds", { n: names.length })})`;
+  }
   return locale === "zh_CN"
     ? `${names.slice(0, 2).join(separator)}${baseline.more}${names.length}${baseline.kinds}`
     : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
@@ -953,15 +953,15 @@ export function conditionWithWhen(text: string, entry: Condition, locale: SiteLo
     detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
 }
 
-export function defaultConditionText(entry: Condition, locale: keyof LangPack, format: (key: string, args: string[]) => string, itemNames?: ItemNames, targetLocale?: SiteLocale) {
+export function defaultConditionText(entry: Condition, locale: SiteLocale, format: (key: string, args: string[]) => string, itemNames?: ItemNames, targetLocale?: SiteLocale) {
   const index = locale === "zh_CN" ? 1 : 0;
   const count = String("count" in entry ? entry.count : 1);
   const group = groupName(entry) as Partial<Record<SiteLocale, string>> | undefined;
   const localizedGroup = group?.[targetLocale ?? locale];
   if (entry.type === "kill" && entry.family) {
-    return format("tzgq.ui.kill_family", [localizedGroup ?? group?.[locale] ?? entry.family, count]);
+    return format("tzgq.ui.kill_family", [localizedGroup ?? group?.en_US ?? entry.family, count]);
   } else if (conditionTargets(entry).length > 1 || groupName(entry)) {
-    return format(`tzgq.ui.${entry.type}`, [localizedGroup ?? anyOfName(entry, locale, itemNames), count]);
+    return format(`tzgq.ui.${entry.type}`, [localizedGroup ?? anyOfName(entry, targetLocale ?? locale, itemNames), count]);
   } else if (entry.type === "reach_height") {
     return format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
   } else if (entry.type === "reach_area") {

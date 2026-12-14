@@ -1,3 +1,4 @@
+import { catalogLocale } from "../../i18n/registry";
 import { useState } from "react";
 import { anyOfKind, conditionTargets } from "../../schema/anyOf";
 import { familiesContaining, itemFamily, type ItemFamily } from "../../skin/itemFamilies";
@@ -46,16 +47,16 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
     return <Modal title={uiText("ui.convertToItemFamily2")} onClose={onClose} onSubmit={() => {}} footer={null}>
       <div className="family-choices">
         {families.map(family => <button key={family.id} type="button" onClick={() => setDraft({ family, members: [...family.members] })}>
-          <ResourceArt icon={describe(family.members[0]).icon} label={family.name[site] ?? family.name[locale]} />
-          <span>{family.name[site] ?? family.name[locale]}</span>
+          <ResourceArt icon={describe(family.members[0]).icon} label={family.name[site] ?? family.name[catalogLocale(locale)]} />
+          <span>{family.name[site] ?? family.name[catalogLocale(locale)]}</span>
           <small>{uiText("ui.nKinds").replace("{n}", String(family.members.length))}{family.tag && kind === "item" ? ` · #${family.tag}` : ""}</small>
         </button>)}
-        {!families.length && <p>{uiText("ui.nameIsNotInAnyBuiltInFamily").replace("{name}", self[locale] || primary)}</p>}
+        {!families.length && <p>{uiText("ui.nameIsNotInAnyBuiltInFamily").replace("{name}", self[catalogLocale(locale)] || primary)}</p>}
         <button type="button" className="ghost" onClick={() => setDraft({ members: targets })}>{uiText("ui.customAlternatives2")}</button>
       </div>
     </Modal>;
   }
-  const title = draft.family ? draft.family.name[site] ?? draft.family.name[locale] : uiText("ui.customAlternatives");
+  const title = draft.family ? draft.family.name[site] ?? draft.family.name[catalogLocale(locale)] : uiText("ui.customAlternatives");
   const remove = (id: string) => setDraft({ members: draft.members.filter(member => member !== id) });
   return <Modal title={uiText("ui.validItemsForName").replace("{name}", title)} onClose={onClose}
     onSubmit={() => { onCommit(applyFamilyDraft(entry, draft)); onClose(); }}
@@ -66,7 +67,7 @@ export function FamilyDialog({ entry, onCommit, onClose }: { entry: AnyOfConditi
     <div className="family-preview" role="list">
       {draft.members.map(id => {
         const resource = describe(id);
-        const name = resource[locale] || id;
+        const name = resource[catalogLocale(locale)] || id;
         return <span key={id} role="listitem" className="family-member" title={`${name}\n${id}`}>
           <ResourceArt icon={resource.icon} entityId={pickerKind === "entity" ? id : undefined} label={name} />
           {draft.members.length > 1 && <button type="button" aria-label={`${uiText("ui.remove")} ${name}`} onClick={() => remove(id)}>×</button>}

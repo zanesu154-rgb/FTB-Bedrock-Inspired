@@ -1,4 +1,8 @@
-export type LangPack = { en_US: Record<string, string>; zh_CN: Record<string, string> };
+export type LangPack = Record<string, Record<string, string>>;
+
+export function cloneLang(lang: LangPack): LangPack {
+  return Object.fromEntries(Object.entries(lang).map(([id, values]) => [id, { ...values }]));
+}
 
 export function placeholders(value: string): string[] {
   return value.match(/%\d+/g) ?? [];

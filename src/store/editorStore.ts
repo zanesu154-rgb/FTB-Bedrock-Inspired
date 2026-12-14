@@ -1,5 +1,5 @@
 import { message, bindSiteLocale, defaultText } from "../i18n/messages";
-import { initialSiteLocale, projectLocale, type SiteLocale } from "../i18n/registry";
+import { baseLocales, initialSiteLocale, type SiteLocale } from "../i18n/registry";
 import { moveOutline, type TreeItem, type TreePosition } from "./outline";
 import { questIdLimit } from "../schema/propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
@@ -20,9 +20,11 @@ import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
 import { boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
 import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
-import type { LangPack } from "../schema/lang";
+import { projectKeys } from "../schema/projectText";
+import { loadNameShards, pickerName } from "../editor/resourceNames";
+import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
-import { loadOrKeep, parseLocalDraft } from "../schema/migrate";
+import { loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
@@ -75,7 +77,7 @@ type EditorState = {
   placementMessage: string;
   notifyPlacement: () => void;
   notifyTooWide: (width: number) => void;
-  locale: keyof LangPack;
+  locale: SiteLocale;
   automaticQuestIds: string[];
   frozenQuestIds: string[];
   grantStarterBook: boolean;
@@ -92,12 +94,12 @@ type EditorState = {
   setGrantStarterBook: (value: boolean) => void;
   setAnimateIconSequences: (value: boolean) => void;
   questNaming: Record<string, QuestNaming>;
-  setQuestTitle: (questId: string, locale: keyof LangPack, title: string, automatic?: boolean) => Promise<void>;
+  setQuestTitle: (questId: string, locale: SiteLocale, title: string, automatic?: boolean) => Promise<void>;
   saveStates: Record<string, "saving" | "saved" | "failed">;
   clipboard: Clipboard | null;
   siteLocale: SiteLocale;
   setSiteLocale: (locale: SiteLocale) => void;
-  setLocale: (locale: keyof LangPack) => void;
+  setLocale: (locale: SiteLocale) => void;
   tightenPage: () => void;
   resizePage: (width: number, height: number, shift?: Point) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
@@ -128,7 +130,7 @@ type EditorState = {
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: (name?: string, template?: "blank" | "sample") => Promise<void>;
+  createProject: (name?: string, template?: "blank" | "sample", sourceLocale?: SiteLocale) => Promise<void>;
   duplicate: () => Promise<void>;
   removeProject: () => Promise<void>;
   undo: () => void;
@@ -157,7 +159,8 @@ type EditorState = {
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
   setBounty: (bounty: QuestConfig["bounty"], strings?: LangPack) => void;
   deleteSelection: () => void;
-  setLang: (locale: keyof LangPack, key: string, value: string | undefined, draft?: HistoryEntry) => void;
+  applyTranslations: (expected: Pick<EditorState, "projectId" | "config" | "lang">, lang: LangPack) => Promise<void>;
+  setLang: (locale: SiteLocale, key: string, value: string | undefined, draft?: HistoryEntry) => void;
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string) => void;
@@ -190,6 +193,9 @@ type EditorState = {
 };
 
 const projectRevisions = new Map<string, number>();
+// A legacy row stays untouched while browsing, changing locale or exporting
+// a backup. Its first content save upgrades both stores together.
+const pendingMigration = new Set<string>();
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
@@ -293,7 +299,7 @@ export const useEditor = create<EditorState>((set, get) => {
     corrupt: null,
     projects: [],
     projectId: null,
-    name: defaultText("expedition", projectLocale(siteLocale)),
+    name: defaultText("expedition", siteLocale),
     config: loadSampleConfig(),
     lang: sampleLang,
     skinId: "adrift",
@@ -308,7 +314,7 @@ export const useEditor = create<EditorState>((set, get) => {
     placementMessage: "",
     notifyPlacement() { set({ placementMessage: message(get().siteLocale, "ui.notEnoughSpaceHereMoveTheNodesOr") }); },
     notifyTooWide(width) { set({ placementMessage: message(get().siteLocale, "ui.nodeWidth", { width }) }); },
-    locale: projectLocale(siteLocale),
+    locale: siteLocale,
     saveStates: {},
     siteLocale,
     setSiteLocale(locale) {
@@ -353,7 +359,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent);
       if (!canPlace(points, occupied, page)) return false;
       const used = reservedQuestIds(state);
-      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      const lang = cloneLang(state.lang);
       let previous = parent?.id;
       const edges: Edge[] = [];
       const nodes = points.map(({ x, y }) => {
@@ -361,10 +367,11 @@ export const useEditor = create<EditorState>((set, get) => {
         used.add(id);
         const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
         const descriptionKey = `${titleKey}_desc`;
-        lang.en_US[titleKey] = defaultText("quest", "en_US", { n: id.split("_").at(-1) });
-        lang.zh_CN[titleKey] = defaultText("quest", "zh_CN", { n: id.split("_").at(-1) });
-        lang.en_US[descriptionKey] = defaultText("description", "en_US");
-        lang.zh_CN[descriptionKey] = defaultText("description", "zh_CN");
+        for (const locale of defaultLocales(state.siteLocale)) {
+          const bucket = lang[locale] ??= {};
+          bucket[titleKey] = defaultText("quest", locale, { n: id.split("_").at(-1) });
+          bucket[descriptionKey] = defaultText("description", locale);
+        }
         const node: Quest = {
           id, chapterId: state.chapterId, pageId: state.pageId, x, y, titleKey, descriptionKey,
           icon: "book", shape: "circle", deps: previous ? [previous] : [], depMode: "all",
@@ -400,16 +407,19 @@ export const useEditor = create<EditorState>((set, get) => {
         used.add(id);
         return [node.id, id];
       }));
-      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      const lang = cloneLang(state.lang);
       const nodes = points.map((node) => {
         const id = ids.get(node.id)!;
         const prefix = `tzgq.campaign.${state.campaignId}.${id}`;
-        const copyKey = (old: string, suffix: string) => {
-          const key = `${prefix}${suffix}`;
-          lang.en_US[key] = clip.lang.en_US[old] || id;
-          if (Object.hasOwn(clip.lang.zh_CN, old)) lang.zh_CN[key] = clip.lang.zh_CN[old];
+        const copyText = (old: string, key: string) => {
+          for (const [locale, bucket] of Object.entries(clip.lang)) {
+            if (Object.hasOwn(bucket, old)) (lang[locale] ??= {})[key] = bucket[old];
+          }
           return key;
         };
+        const copyKey = (old: string, suffix: string) => copyText(old, prefix + suffix);
+        const copyReward = <T extends { textKey?: string }>(entry: T, suffix: string) =>
+          entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, suffix) } : entry;
         return {
           ...node, id, chapterId: state.chapterId, pageId: state.pageId,
           titleKey: copyKey(node.titleKey, ""), descriptionKey: copyKey(node.descriptionKey, "_desc"),
@@ -418,12 +428,18 @@ export const useEditor = create<EditorState>((set, get) => {
             if (!entry.textKey) return entry;
             if (!isConditionTextKey(entry.textKey)) return { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) };
             const textKey = conditionTextKey(state.campaignId, id, entry.id);
-            for (const locale of ["en_US", "zh_CN"] as const) {
-              if (Object.hasOwn(clip.lang[locale], entry.textKey)) lang[locale][textKey] = clip.lang[locale][entry.textKey];
-            }
-            return { ...entry, textKey };
+            return { ...entry, textKey: copyText(entry.textKey, textKey) };
           }),
-          rewards: node.rewards.map((entry, index) => entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_r${index}`) } : entry),
+          rewards: node.rewards.map((entry, index) => {
+            const suffix = `_r${index}`;
+            const reward = copyReward(entry, suffix);
+            if (reward.type === "choice") return { ...reward,
+              options: reward.options.map((option, i) => copyReward(option, `${suffix}_${i}`)) };
+            if (reward.type === "random") return { ...reward, pool: reward.pool.map((item, i) => ({
+              ...item, reward: copyReward(item.reward, `${suffix}_${i}`),
+            })) };
+            return reward;
+          }),
         };
       });
       const dx = points[0].x - clip.nodes[0].x;
@@ -509,10 +525,6 @@ export const useEditor = create<EditorState>((set, get) => {
         set({ corrupt: loaded.corrupt ?? JSON.stringify(row), corruptReason: loaded.error, projectId: id, name: row.name });
         return;
       }
-      if (row.skinId === "prototype") {
-        await db.projects.update(id, { skinId: "adrift" });
-        row.skinId = "adrift";
-      }
       const session = await db.sessions.get(id);
       const { resources: importedResources, packFiles } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
@@ -522,20 +534,18 @@ export const useEditor = create<EditorState>((set, get) => {
       const blobCount = Object.keys(iconUrls).length;
       let history = session?.history;
       try {
-        history = history?.map(entry => ({ ...entry, config: parseLocalDraft(entry.config) }));
+        if (session?.locale !== undefined) projectLanguage.parse(session.locale);
+        history = history?.map(entry => ({
+          ...entry, config: parseLocalDraft(entry.config), lang: migrateLang(entry.lang, row.editorSchemaVersion),
+        }));
       } catch (error) {
         set({ corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
       }
-      const upgraded = loaded.project;
-      if (row.config.schemaVersion !== 2 || session?.history?.some(entry => entry.config.schemaVersion !== 2)) {
-        await db.transaction("rw", db.projects, db.sessions, async () => {
-          await db.projects.update(id, { config: upgraded.config });
-          if (session && history) await db.sessions.update(id, { history });
-        });
-      }
+      if (row.editorSchemaVersion === 1) pendingMigration.add(id);
+      else pendingMigration.delete(id);
       const config = history?.[session?.historyIndex ?? 0]?.config ?? loaded.project.config;
-      const lang = session?.history?.[session.historyIndex]?.lang ?? loaded.project.lang;
+      const lang = history?.[session?.historyIndex ?? 0]?.lang ?? loaded.project.lang;
       const loc = firstLocation(config);
       set({
         corrupt: null,
@@ -543,7 +553,7 @@ export const useEditor = create<EditorState>((set, get) => {
         name: row.name,
         config,
         lang,
-        skinId: row.skinId,
+        skinId: row.skinId === "prototype" ? "adrift" : row.skinId,
         skinOverrides: row.skinOverrides ?? {},
         identity: row.identity,
         automaticQuestIds: row.automaticQuestIds ?? [],
@@ -578,8 +588,9 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async createProject(name, template = "sample") {
-      name ??= defaultText(template === "sample" ? "sample" : "project", get().locale);
+    async createProject(name, template = "sample", sourceLocale = get().siteLocale) {
+      const { siteLocale } = get();
+      name ??= defaultText(template === "sample" ? "sample" : "project", siteLocale);
       const id = crypto.randomUUID();
       const titleKey = "tzgq.campaign.main.title";
       const chapterKey = "tzgq.campaign.main.start";
@@ -591,13 +602,13 @@ export const useEditor = create<EditorState>((set, get) => {
             pages: [{ id: "page_1", ...defaultPageSize() }] }],
         }],
       };
-      const lang = template === "sample" ? sampleLang : {
-        en_US: { [titleKey]: defaultText("book", "en_US"), [chapterKey]: defaultText("chapter", "en_US") },
-        zh_CN: { [titleKey]: defaultText("book", "zh_CN"), [chapterKey]: defaultText("chapter", "zh_CN") },
-      };
+      const lang = template === "sample" ? sampleLang : Object.fromEntries(defaultLocales(sourceLocale).map(locale => [
+        locale, { [titleKey]: defaultText("book", locale), [chapterKey]: defaultText("chapter", locale) },
+      ]));
       await db.projects.add(rowFrom(id, name, config, lang));
       set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
       await get().selectProject(id);
+      if (get().projectId === id) get().setLocale(sourceLocale);
     },
     async duplicate() {
       const current = get();
@@ -605,7 +616,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!sourceId) return;
       const id = crypto.randomUUID();
       const copied = duplicateProject(modeOf(current));
-      const name = defaultText("copy", current.locale, { name: current.name });
+      const name = defaultText("copy", current.siteLocale, { name: current.name });
       await db.transaction("rw", db.projects, db.blobs, async () => {
         const blobs = await readBlobs(sourceId);
         await db.projects.add({
@@ -629,6 +640,7 @@ export const useEditor = create<EditorState>((set, get) => {
     async removeProject() {
       const id = get().projectId;
       if (!id) return;
+      pendingMigration.delete(id);
       await db.projects.delete(id);
       await db.sessions.delete(id);
       await db.blobs.where("projectId").equals(id).delete();
@@ -790,10 +802,12 @@ export const useEditor = create<EditorState>((set, get) => {
         campaigns: fit.config.campaigns.map((campaign) => campaign.id === state.campaignId ?
           { ...campaign, quests: [...campaign.quests, { ...quest, x: fit.x, y: fit.y }] } : campaign),
       };
-      const lang = {
-        en_US: { ...state.lang.en_US, [titleKey]: id, [descriptionKey]: defaultText("description", "en_US") },
-        zh_CN: { ...state.lang.zh_CN, [titleKey]: id, [descriptionKey]: defaultText("description", "zh_CN") },
-      };
+      const lang = cloneLang(state.lang);
+      for (const locale of defaultLocales(state.siteLocale)) {
+        const bucket = lang[locale] ??= {};
+        bucket[titleKey] = id;
+        bucket[descriptionKey] = defaultText("description", locale);
+      }
       commit(config, lang, { selection: { kind: "quest", id }, automaticQuestIds: followNewQuests(state, [id]),
         questNaming: { ...state.questNaming, [`${state.campaignId}/${id}`]: {} } });
       return id;
@@ -833,22 +847,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...entry, chapters, quests: entry.quests.filter(quest => !removed.has(quest.id))
           .map(quest => ({ ...quest, deps: quest.deps.filter(dep => !removed.has(dep)) })),
       }));
-      const deletedKeys = new Set(campaign.quests.filter(quest => removed.has(quest.id)).flatMap(quest =>
-        [quest.titleKey, quest.descriptionKey, ...quest.conditions.flatMap(condition => condition.textKey ? [condition.textKey] : [])]));
-      for (const remaining of config.campaigns) {
-        deletedKeys.delete(remaining.titleKey);
-        for (const chapter of remaining.chapters) deletedKeys.delete(chapter.titleKey);
-        for (const quest of remaining.quests) {
-          deletedKeys.delete(quest.titleKey);
-          deletedKeys.delete(quest.descriptionKey);
-          for (const entry of [...quest.conditions, ...quest.rewards]) if (entry.textKey) deletedKeys.delete(entry.textKey);
-        }
-      }
-      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
-      for (const key of deletedKeys) {
-        delete lang.en_US[key];
-        delete lang.zh_CN[key];
-      }
+      const lang = removeUnusedText(state, config);
       commit(config, lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
     },
     setEdgeRoute(index, route) {
@@ -936,8 +935,12 @@ export const useEditor = create<EditorState>((set, get) => {
         : undefined;
       const automaticTitle = targetResource && target && (initialResource || target.id !== old?.id || target.kind !== old.kind) &&
         !nextNaming?.titleEdited ? targetResource : undefined;
-      const slug = automaticTitle && followsQuestTitle(state, key)
-        ? await questSlug(automaticTitle.zh_CN || automaticTitle.en_US) : undefined;
+      const locale = state.siteLocale;
+      const localize = automaticTitle && target && !baseLocales.some(id => id === locale) && target.id.startsWith("minecraft:");
+      const [slug, localized] = automaticTitle ? await Promise.all([
+        automaticTitle && followsQuestTitle(state, key) ? questSlug(automaticTitle.zh_CN || automaticTitle.en_US) : undefined,
+        localize ? localizedTargetName(locale, target) : undefined,
+      ]) : [];
       const current = get();
       if (current.projectId !== state.projectId || current.campaignId !== campaignId ||
           currentQuests(current.config, campaignId).find(entry => entry.id === id) !== quest) return;
@@ -958,10 +961,15 @@ export const useEditor = create<EditorState>((set, get) => {
         }
       }
       const config = mapQuests(current.config, campaignId, entry => entry.id === id ? { ...entry, ...patch, ...(icon ? { icon } : {}) } : entry);
-      const lang = applyTitle ? {
-        en_US: { ...current.lang.en_US, [quest.titleKey]: automaticTitle.en_US },
-        zh_CN: { ...current.lang.zh_CN, [quest.titleKey]: automaticTitle.zh_CN },
-      } : current.lang;
+      const lang = applyTitle ? cloneLang(current.lang) : current.lang;
+      if (applyTitle && target) {
+        lang.en_US[quest.titleKey] = automaticTitle.en_US;
+        lang.zh_CN[quest.titleKey] = automaticTitle.zh_CN;
+        if (!baseLocales.some(id => id === locale)) {
+          if (localized) (lang[locale] ??= {})[quest.titleKey] = localized;
+          else if (lang[locale]) delete lang[locale][quest.titleKey];
+        }
+      }
       const extra = liveNaming && patch.icon !== undefined
         ? { questNaming: { ...current.questNaming, [key]: { ...liveNaming, iconEdited: true } } } : {};
       if (applyTitle && slug && followsQuestTitle(current, key)) {
@@ -974,7 +982,7 @@ export const useEditor = create<EditorState>((set, get) => {
           return;
         }
       }
-      commit(config, lang, extra);
+      commit(config, patch.conditions || patch.rewards ? removeUnusedText({ ...current, lang }, config) : lang, extra);
     },
     deleteSelection() {
       const state = get();
@@ -1001,19 +1009,57 @@ export const useEditor = create<EditorState>((set, get) => {
           pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.filter((edge) => !ids.includes(edge.from) && !ids.includes(edge.to)) } : page),
         })),
       }));
-      commit(config, state.lang, { selection: null });
+      commit(config, removeUnusedText(state, config), { selection: null });
     },
     setBounty(bounty, strings) {
       const state = get();
       const { bounty: previous, ...config } = state.config;
       if (!bounty && !previous) return;
-      const lang = strings ? {
-        en_US: { ...state.lang.en_US, ...strings.en_US },
-        zh_CN: { ...state.lang.zh_CN, ...strings.zh_CN },
-      } : state.lang;
-      commit(bounty ? { ...config, bounty } : config, lang);
+      const next = bounty ? { ...config, bounty } : config;
+      const lang = removeUnusedText(state, next);
+      if (!strings) return commit(next, lang);
+      const merged = { ...lang };
+      for (const [locale, values] of Object.entries(strings)) merged[locale] = { ...lang[locale], ...values };
+      commit(next, merged);
+    },
+    async applyTranslations(expected, lang) {
+      const state = get();
+      const id = state.projectId;
+      const check = () => {
+        const now = get();
+        if (!id || now.corrupt || now.projectId !== expected.projectId ||
+            now.config !== expected.config || now.lang !== expected.lang || now.history !== state.history) {
+          throw Error(message(state.siteLocale, "csv.conflict"));
+        }
+      };
+      check();
+      if (!id) return;
+      const history = pushHistory(state.history, state.historyIndex, state.config, lang);
+      if (history.history === state.history) return;
+      const next = { ...state, lang, ...history };
+      // An older debounced save must not overwrite the accepted batch.
+      const pending = projectTimers.get(id);
+      clearTimeout(pending);
+      projectTimers.delete(id);
+      try {
+        await db.transaction("rw", db.projects, db.sessions, async () => {
+          check();
+          if (!await db.projects.get(id)) throw Error(message(state.siteLocale, "csv.conflict"));
+          await persistProject(next);
+          await writeSession(next);
+          check();
+        });
+      } catch (error) {
+        if (pending && get().projectId === id && !projectTimers.has(id)) scheduleProject();
+        throw error;
+      }
+      pendingMigration.delete(id);
+      if (get().projectId === id && get().history === state.history) {
+        set({ lang, ...history, saveStates: { ...get().saveStates, [id]: "saved" } });
+      }
     },
     setLang(locale, key, value, draft = get()) {
+      if (value === undefined && !draft.lang[locale]) return commit(draft.config, draft.lang);
       const strings = { ...draft.lang[locale] };
       if (value === undefined) delete strings[key];
       else strings[key] = value;
@@ -1047,7 +1093,7 @@ export const useEditor = create<EditorState>((set, get) => {
         scheduleProject();
       }
       state.setLang(locale, quest.titleKey, title, get());
-      if (!followsQuestTitle(state, tracked) || (locale === "en_US" && state.lang.zh_CN[quest.titleKey]?.trim())) return;
+      if ((locale !== "en_US" && locale !== "zh_CN") || !followsQuestTitle(state, tracked) || (locale === "en_US" && state.lang.zh_CN[quest.titleKey]?.trim())) return;
       const slug = await questSlug(title);
       const current = get();
       if (!slug || current.projectId !== projectId || current.campaignId !== campaignId ||
@@ -1066,17 +1112,17 @@ export const useEditor = create<EditorState>((set, get) => {
       const value = input.trim() ? input : undefined;
       if (!value && !condition.textKey) return;
       const key = conditionTextKey(campaignId, questId, conditionId);
-      const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+      const lang = cloneLang(state.lang);
       if (condition.textKey && condition.textKey !== key) {
-        for (const locale of ["en_US", "zh_CN"] as const) {
+        for (const locale of Object.keys(lang)) {
           const previous = state.lang[locale][condition.textKey];
           if (previous?.trim()) lang[locale][key] = previous;
           else delete lang[locale][key];
         }
       }
-      const other = locale === "en_US" ? "zh_CN" : "en_US";
+      const hasOther = Object.keys(lang).some(id => id !== locale && lang[id][key]?.trim());
       const { textKey: _, ...entry } = condition;
-      const replacement = value || lang[other][key]?.trim() ? { ...entry, textKey: key } : entry;
+      const replacement = value || hasOther ? { ...entry, textKey: key } : entry;
       const config = mapQuests(state.config, campaignId, quest => quest.id === questId
         ? { ...quest, conditions: quest.conditions.map(condition => condition.id === conditionId ? replacement : condition) } : quest);
       state.setLang(locale, key, value, { config, lang });
@@ -1182,7 +1228,8 @@ export const useEditor = create<EditorState>((set, get) => {
         ...entry,
         chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...defaultPageSize(state.bookTarget) }] }],
       }));
-      const lang = addKeys(state.lang, titleKey, id);
+      const lang = cloneLang(state.lang);
+      for (const locale of defaultLocales(state.siteLocale)) (lang[locale] ??= {})[titleKey] = id;
       commit(config, lang, { chapterId: id, pageId, ...resetCamera });
     },
     setChapterBranch(chapterId, branch) {
@@ -1205,10 +1252,10 @@ export const useEditor = create<EditorState>((set, get) => {
         chapterGroups: [...(entry.chapterGroups ?? []), { id, titleKey }],
         chapters: entry.chapters.map((chapter) => chapter.id === chapterId ? { ...chapter, group: id } : chapter),
       }));
-      commit(config, {
-        zh_CN: { ...state.lang.zh_CN, [titleKey]: state.locale === "zh_CN" ? title : defaultText("group", "zh_CN") },
-        en_US: { ...state.lang.en_US, [titleKey]: state.locale === "en_US" ? title : defaultText("group", "en_US") },
-      });
+      const lang = cloneLang(state.lang);
+      for (const locale of defaultLocales(state.siteLocale)) (lang[locale] ??= {})[titleKey] = defaultText("group", locale);
+      (lang[state.locale] ??= {})[titleKey] = title;
+      commit(config, lang);
       return id;
     },
     setChapterGroup(chapterId, group) {
@@ -1262,7 +1309,7 @@ export const useEditor = create<EditorState>((set, get) => {
           }),
         };
       });
-      commit(config, state.lang);
+      commit(config, removeUnusedText(state, config));
     },
     addPage() {
       const state = get();
@@ -1302,7 +1349,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (kind === "condition") {
         const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === questId);
         if (!quest || quest.conditions.some(entry => entry.id === next) || !quest.conditions.some(entry => entry.id === id)) return;
-        const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+        const lang = cloneLang(state.lang);
         const conditions = quest.conditions.map(entry => entry.id === id ? {
           ...rekeyCondition(entry, state.campaignId, quest.id, quest.id, next, lang), id: next,
         } : entry);
@@ -1525,7 +1572,7 @@ async function openEditor() {
 
 function scheduleProject() {
   const state = useEditor.getState();
-  if (!state.projectId) return;
+  if (!state.projectId || state.corrupt) return;
   const id = state.projectId;
   const revision = (projectRevisions.get(id) ?? 0) + 1;
   projectRevisions.set(id, revision);
@@ -1538,13 +1585,18 @@ function scheduleProject() {
   clearTimeout(projectTimers.get(id));
   projectTimers.set(id, setTimeout(() => {
     projectTimers.delete(id);
-    void persistProject(state).then(() => mark("saved"), () => mark("failed"));
+    const current = useEditor.getState();
+    const save = pendingMigration.has(id)
+      ? saveUpgrade(current.projectId === id && !current.corrupt ? current : state, id)
+      : persistProject(state);
+    void save.then(() => mark("saved"), () => mark("failed"));
   }, 300));
 }
 
 async function persistProject(state: EditorState) {
   if (!state.projectId) return;
   await db.projects.update(state.projectId, {
+    editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     name: state.name,
     config: state.config,
     lang: state.lang,
@@ -1582,7 +1634,20 @@ export function viewFrom(state: EditorState) {
   };
 }
 
+async function saveUpgrade(state: EditorState, id: string) {
+  await db.transaction("rw", db.projects, db.sessions, async () => {
+    await persistProject(state);
+    await writeSession(state);
+  });
+  pendingMigration.delete(id);
+}
+
 async function persistSession(state: EditorState) {
+  if (!state.projectId || state.corrupt || pendingMigration.has(state.projectId)) return;
+  await writeSession(state);
+}
+
+async function writeSession(state: EditorState) {
   if (!state.projectId) return;
   await db.sessions.put({
     ...viewFrom(state),
@@ -1691,8 +1756,26 @@ function uniqueId(prefix: string, used: Set<string>, reserved = (_id: string) =>
   return `${prefix}_${index}`;
 }
 
-function addKeys(lang: LangPack, key: string, value: string): LangPack {
-  return { en_US: { ...lang.en_US, [key]: value }, zh_CN: { ...lang.zh_CN, [key]: value } };
+async function localizedTargetName(locale: SiteLocale, target: { kind: string; id: string }) {
+  const local = pickerName(target.kind + "/" + target.id.slice("minecraft:".length), locale);
+  if (local) return local;
+  const shards = await loadNameShards(locale);
+  // Do not materialize a fallback translation in the project.
+  return shards[locale]?.names[target.kind + "/" + target.id];
+}
+
+function defaultLocales(locale: SiteLocale) {
+  return [...new Set<SiteLocale>([...baseLocales, locale])];
+}
+
+// Only prune keys whose final reference was removed, preserving unrelated imported strings.
+function removeUnusedText(state: EditorState, config: QuestConfig): LangPack {
+  const remaining = new Set(projectKeys(config, state.lang));
+  const removed = projectKeys(state.config, state.lang).filter(key => !remaining.has(key));
+  if (!removed.length) return state.lang;
+  const lang = cloneLang(state.lang);
+  for (const bucket of Object.values(lang)) for (const key of removed) delete bucket[key];
+  return lang;
 }
 
 export function currentEdges(state: Pick<EditorState, "config" | "campaignId" | "chapterId" | "pageId">) {
@@ -1717,7 +1800,7 @@ function rekeyCondition(entry: Quest["conditions"][number], campaign: string, fr
   const old = conditionTextKey(campaign, fromQuest, entry.id);
   if (entry.textKey !== old) return entry;
   const textKey = conditionTextKey(campaign, toQuest, toCondition);
-  for (const locale of ["en_US", "zh_CN"] as const) {
+  for (const locale of Object.keys(lang)) {
     if (Object.hasOwn(lang[locale], old)) {
       lang[locale][textKey] = lang[locale][old];
       delete lang[locale][old];
@@ -1792,7 +1875,7 @@ function restoreNaming(state: EditorState, rename: HistoryEntry["questRename"], 
 
 function renamedQuest(state: EditorState, id: string, next: string, automatic: boolean) {
   if (reservedQuestIds(state).has(next)) return;
-  const lang = { en_US: { ...state.lang.en_US }, zh_CN: { ...state.lang.zh_CN } };
+  const lang = cloneLang(state.lang);
   const oldPrefix = `tzgq.campaign.${state.campaignId}.${id}`;
   const newPrefix = `tzgq.campaign.${state.campaignId}.${next}`;
   const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === id);
@@ -1841,7 +1924,7 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
 }
 
 function moveLangKey(lang: LangPack, from: string, to: string) {
-  for (const locale of ["en_US", "zh_CN"] as const) {
+  for (const locale of Object.keys(lang)) {
     if (!Object.hasOwn(lang[locale], from)) continue;
     lang[locale][to] = lang[locale][from];
     delete lang[locale][from];

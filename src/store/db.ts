@@ -48,7 +48,7 @@ export type SessionRow = {
   preview: string;
   display: "graph" | "list" | "package";
   selection: string | Selection;
-  locale?: keyof LangPack;
+  locale?: import("../i18n/registry").SiteLocale;
   history: { config: QuestConfig; lang: LangPack; transfer?: { from: string; to: string; ids: string[] }; questRename?: { campaignId: string; from: string; to: string } }[];
   historyIndex: number;
 };

@@ -1,3 +1,4 @@
+import { registered } from "../i18n/registry";
 import type { Campaign, Quest } from "../schema/quest";
 import { conditionTargets, groupName } from "../schema/anyOf";
 import { useEditor } from "../store/editorStore";
@@ -5,9 +6,9 @@ import { resourceName, type SummaryContext } from "./forms/summaries";
 
 export function searchQuests(campaign: Campaign, query: string, context: SummaryContext) {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const locales = ["zh_CN", "en_US"] as const;
+  const locales = registered.map(row => row.id);
   return campaign.quests.filter(quest => {
-    const terms = [quest.id, ...locales.map(locale => context.lang?.[locale][quest.titleKey] ?? "")];
+    const terms = [quest.id, ...locales.map(locale => context.lang?.[locale]?.[quest.titleKey] ?? "")];
     for (const condition of quest.conditions) {
       if (condition.type === "kill" && condition.family) {
         terms.push(condition.family);

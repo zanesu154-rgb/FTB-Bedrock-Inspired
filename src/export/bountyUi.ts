@@ -60,7 +60,7 @@ function rerollPrices(board: BountyBoard) {
 }
 
 function tooltip(slot: number, marker: string, x: number, y: number, anchor: string, maxWidth: number, keys: string[], language?: LangPack): UiControl {
-  const width = tooltipContentWidth(keys.flatMap(key => [language?.en_US[key], language?.zh_CN[key]]
+  const width = tooltipContentWidth(keys.flatMap(key => Object.values(language ?? {}).map(strings => strings[key])
     .filter((text): text is string => text !== undefined)), maxWidth);
   const rows = keys.map((key, index) => ({
     [`line_${index}`]: { type: "label", text: key, localize: true, max_size: [maxWidth, 100], allow_clipping: false },

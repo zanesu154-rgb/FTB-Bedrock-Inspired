@@ -16,7 +16,8 @@ it("migrates a project and backup, preserving pack UUIDs, metadata and task iden
   expect(migrated.config).toEqual(upgradeV1toV2(v1));
   await db.projects.put(project as unknown as Parameters<typeof db.projects.put>[0]);
   await useEditor.getState().selectProject(project.id);
-  expect((await db.projects.get(project.id))?.config.schemaVersion).toBe(2);
+  expect(useEditor.getState().config.schemaVersion).toBe(2);
+  expect(await db.projects.get(project.id)).toEqual(project);
   expect(useEditor.getState().identity).toEqual(project.identity);
   await useEditor.getState().restoreProject(JSON.stringify(backup));
   expect(useEditor.getState().config).toEqual(migrated.config);

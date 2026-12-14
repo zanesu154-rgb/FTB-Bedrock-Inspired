@@ -1,3 +1,4 @@
+import { catalogLocale } from "../i18n/registry";
 import { useResourceNames } from "./useResourceNames";
 import { useAnimatedEntityIcon } from "./entityArtMotion";
 import { artSource, useReleaseArt, type ArtSource } from "./releaseArt";
@@ -34,7 +35,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const release = useReleaseArt();
   const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, locale } = useEditor();
   const lookup = useResourceNames(locale);
-  const display = (entry: { id: string; en_US: string; zh_CN: string }) => lookup(kind, entry.id, entry[locale]);
+  const display = (entry: { id: string; en_US: string; zh_CN: string }) => lookup(kind, entry.id, entry[catalogLocale(locale)]);
   const [query, setQuery] = useState("");
   const selectionLimit = target.selectionLimit ?? MAX_ALTERNATIVES + 1;
   const { restriction } = target;
@@ -150,7 +151,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
   const entry = describeResource(target.kind, target.id, { lang, itemNames, locale }, iconUrls, release, uploadedIconIds);
   const label = uiText(resourceLabels[target.kind]);
   const lookup = useResourceNames(locale);
-  const name = lookup(target.kind, entry.id, entry[locale]);
+  const name = lookup(target.kind, entry.id, entry[catalogLocale(locale)]);
   return <div className="field">
     <button type="button" data-tour="entry-resource" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
       <ResourceArt icon={entry.icon} entityId={entry.id} label={name} /><span>{label} · {name || uiText("ui.choose")}</span>
