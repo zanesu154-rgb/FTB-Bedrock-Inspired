@@ -1,43 +1,65 @@
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { columns, current, dictionary, english, fingerprint, protect, read, records, statuses, targets } from "./i18n-review-data.mjs";
 
-const read = file => JSON.parse(readFileSync("src/i18n/" + file + ".json", "utf8"));
-const source = read("messages/zh_CN");
-const english = read("messages/en_US");
-const official = read("official-keys");
-const keys = Object.keys(source);
+const chinese = read(dictionary("zh_CN"));
+const official = read("src/i18n/official-keys.json");
+const registry = read("src/i18n/locales.json");
+const keys = Object.keys(english);
 const directory = process.argv[2] ?? "docs/i18n";
-mkdirSync(directory, { recursive: true });
-const rows = [["key","source_locale","source","target_locale","translation","source_fingerprint","layer","context","max_width","term_refs","status","reviewer","notes"]];
-const report = [
-  "# 阶段 B 译文差异",
-  "",
-  "以简体中文为基准，使用对齐的英文和 NLLB-200 distilled 600M 生成初稿，再按[术语约定和来源](../spec/i18n.md#6-术语和校对)调整。仓库不含模型。原版名称引用 Mojang bedrock-samples，见 src/i18n/official-keys.json。未获授权的越南语名称未收录，原版名称回退英文。",
-  "",
-  "英文同文计数包含缩写、标识符和显式英文回填，不能直接当作漏译数。下表只统计静态词典，不含作者项目。使用 node scripts/i18n-review.mjs /tmp/review 另存新一批，按键、目标语言和原文指纹核对，保留已批准的校对记录。",
-  "",
-  "| 语言 | 总键数 | 缺失或空值 | 多余 | 需运行时回退 | 与英文相同 | 待校对 |",
-  "|---|---:|---:|---:|---:|---:|---:|",
-];
-for (const [id, entry] of Object.entries(read("locales"))) {
-  if (!entry.published || ["zh_CN","en_US"].includes(id)) continue;
-  const target = read("messages/" + id);
-  const missing = keys.filter(key => !target[key]?.trim());
-  const extra = Object.keys(target).filter(key => !Object.hasOwn(source, key));
-  const same = keys.filter(key => target[key] === english[key]);
-  report.push(`| ${id} | ${Object.keys(target).length} | ${missing.length} | ${extra.length} | ${missing.length} | ${same.length} | ${keys.length} |`);
+mkdirSync(directory + "/review", { recursive: true });
+const report = [`# Translation review / 翻译校对
+
+## For reviewers
+
+1. Download your language file below and open it as UTF-8 CSV. Keep its filename and header.
+2. Compare **english** with **translation**. Edit **translation** directly. Use **context** and **term_refs** for guidance. **chinese** is optional reference. Keep placeholders such as %1 and {name}, § formatting codes and spacing intact. Use a single line per translation.
+3. Set **status** to 待校对 (pending), 已批准 (approved) or 退回 (return for revision). Add your name in **reviewer** and explain any concerns in **notes**. To request a revision without replacing the current wording, keep the translation unchanged.
+4. Save as UTF-8 CSV and send the file back to the author. Leave all other columns unchanged.
+
+## 给校对者
+
+下载下表中自己语言的文件，按 UTF-8 CSV 打开。对照 **english** 直接修改 **translation**，中文仅供参考。保留占位符、§ 格式码和空格，不在译文中换行。**status** 填待校对、已批准或退回。请在 **reviewer** 署名，在 **notes** 说明退回原因。只提意见时保留原译文。其他列、表头和文件名请保持不变，保存为 UTF-8 CSV 后交回作者。
+
+| File / 文件 | Keys / 总数 | Pending / 待校对 | Approved / 已批准 | Returned / 退回 | Missing / 缺失或空值 | Extra / 多余 | Same as English / 英文同文 |
+|---|---:|---:|---:|---:|---:|---:|---:|`];
+
+function quote(text) {
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+for (const id of targets) {
+  const target = read(dictionary(id));
+  const reviews = records(id);
+  const counts = Object.fromEntries(statuses.map(status => [status, 0]));
+  const rows = [columns.map(quote).join(",")];
   for (const key of keys) {
-    const value = source[key].replace(/\r\n?/g, "\n");
-    const fingerprint = createHash("sha256").update(JSON.stringify([key, "zh_CN", value])).digest("hex");
-    const ref = official[key];
-    const notes = ref ? entry.source === "official" ? "bedrock-samples" : "英文回退" : "";
-    rows.push([key, "zh_CN", value, id, target[key] ?? "", "sha256:" + fingerprint,
-      /^(tzgq|ba|game)\./.test(key) ? "2" : "1", key.split(".")[0], "", ref ?? "", "待校对", "", notes]);
+    const translation = target[key] ?? "";
+    const review = reviews[key];
+    const status = current(review, key, translation) ? review.status : "待校对";
+    counts[status]++;
+    const term = official[key] ?? "";
+    const origin = term ? (registry[id].source === "official" ? "bedrock-samples" : "英文回退") : "";
+    const row = {
+      key, context: key.split(".")[0], english: english[key], translation, status,
+      reviewer: review?.reviewer ?? "", notes: review?.notes ?? origin,
+      max_width: "", term_refs: term, chinese: chinese[key] ?? "", source_fingerprint: fingerprint(key),
+    };
+    rows.push(columns.map(column => quote(protect(column, row[column]))).join(","));
   }
+  writeFileSync(directory + "/review/" + id + ".csv", "\uFEFF" + rows.join("\n") + "\n");
+  const missing = keys.filter(key => !target[key]?.trim());
+  const extra = Object.keys(target).filter(key => !Object.hasOwn(english, key));
+  const same = keys.filter(key => target[key] === english[key]);
+  report.push("| " + [`[${registry[id].label} (${id})](review/${id}.csv)`, keys.length,
+    ...Object.values(counts), missing.length, extra.length, same.length].join(" | ") + " |");
 }
-function quote(value) {
-  const escaped = /^('|\s*[=+@-]|\d)/.test(value) ? "'" + value : value;
-  return '"' + escaped.replaceAll('"', '""') + '"';
-}
-writeFileSync(directory + "/review.csv", "\uFEFF" + rows.map(row => row.map(quote).join(",")).join("\n") + "\n");
+report.push(`
+## Author workflow / 作者导回
+
+    node scripts/i18n-apply.mjs docs/i18n/review/ja_JP.csv
+    node scripts/i18n-apply.mjs docs/i18n/review/ja_JP.csv --write
+    node scripts/i18n-review.mjs
+
+第一条只预览。第二条写入所有通过检查且未跳过的译文和校对状态。退回时如不希望替换译文，请只改备注和状态。游戏固定文字会同步到对应的 .lang 文件，提交前须逐文件比对导出包并按项目规则处理 parity 快照。英文已变更的行跳过。旧的待校对记录不会覆盖已批准译文。有问题时整批不写入。最后一条按最新词典和 src/i18n/review-status 下的校对记录重新生成表格。请先保留校对者交回的原文件。可用 node scripts/i18n-review.mjs /tmp/review 另存新批次。
+
+原始初稿使用 NLLB-200 distilled 600M 生成，参见[术语约定和来源](../spec/i18n.md#6-术语和校对)。原版名称引用 Mojang bedrock-samples，键映射见 src/i18n/official-keys.json。越南语原版名称回退英文。英文同文统计包括缩写、标识符和英文回填，不能直接当作漏译数。`);
 writeFileSync(directory + "/report.md", report.join("\n") + "\n");
