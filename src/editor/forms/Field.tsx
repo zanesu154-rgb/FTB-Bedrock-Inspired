@@ -1,7 +1,7 @@
 import { resolveProjectText } from "../../schema/projectText";
 import type { LangPack } from "../../schema/lang";
 import { projectLabels, type SiteLocale } from "../../i18n/registry";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useFieldIssues } from "./FieldIssues";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { uiText } from "../../ui/siteLanguage";
@@ -33,7 +33,7 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline }: { label: string; value: string; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { label: string; value: string; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -59,7 +59,9 @@ export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder
     },
   };
   return (
-    <label className="field">{label}
+    <label className="field" title={title}>{labelExtra
+      ? <span className="field-label"><span className="field-label-text">{label}</span>{labelExtra}</span>
+      : label}
       {multiline ? (
         <textarea key={debounce === undefined ? value : undefined} rows={4} {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }} />

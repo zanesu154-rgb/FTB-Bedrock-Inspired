@@ -2,6 +2,7 @@ import locales from "./i18n/locales.json";
 import { defaultText, message } from "./i18n/messages";
 import { ProjectTranslations } from "./editor/ProjectTranslations";
 import { downloadFile } from "./ui/download";
+import { formatLanguageCaption, languageCaption } from "./editor/languageCaption";
 import { projectKeys, resolveProjectText } from "./schema/projectText";
 import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
@@ -513,7 +514,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
     <summary data-tour="language-toggle" className="site-language" title={uiText("ui.chooseSiteLanguage")} role="button" aria-label={uiText("ui.siteLanguage")}>
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
-    <div>{siteLanguages.map(({ id, label, notice }) =>
+    <div>{siteLanguages.map(({ id, label }) =>
       <button data-tour={id === siteLanguages.find(row => row.id !== state.siteLocale)?.id ? "other-language" : undefined} key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
         onClick={event => {
           state.setSiteLocale(id);
@@ -521,7 +522,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
           menu.open = false;
           menu.querySelector("summary")?.focus();
         }}>
-        <span aria-hidden="true">{state.siteLocale === id ? "✓" : ""}</span>{label}{notice && " · " + uiText(notice)}
+        <span aria-hidden="true">{state.siteLocale === id ? "✓" : ""}</span>{label}
       </button>)}</div>
   </details>;
   const saveText = uiText(save === "saving" ? "ui.saving" : save === "failed" ? "ui.saveFailed" : "ui.savedInThisBrowser");
@@ -1317,10 +1318,19 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
 function LangEditor() {
   const { config, lang, locale, setLang } = useEditor();
   const keys = projectKeys(config, lang);
+  const copyKey = (key: string) => void navigator.clipboard?.writeText(key);
   return <div className="space-y-2">
     <ProjectTranslations />
     <p className="field-hint">{uiText("ui.previewLanguage")} · {projectLabels[locale]}</p>
-    {keys.map(key => <Field key={`${locale}-${key}`} label={key} {...projectField(lang, locale, key)} onCommit={value => setLang(locale, key, value)} />)}
+    {keys.map(key => {
+      const parts = languageCaption(config, lang, locale, key);
+      const caption = parts ? formatLanguageCaption(parts, uiText) : key;
+      return <div key={`${locale}-${key}`} data-lang-key={key}>
+        <Field label={caption} title={key} {...projectField(lang, locale, key)} onCommit={value => setLang(locale, key, value)}
+          labelExtra={<button type="button" className="ghost" data-copy-lang-key="" aria-label={uiText("ui.copyKey")} title={key}
+            onMouseDown={event => event.preventDefault()} onClick={() => copyKey(key)}>{uiText("ui.copy")}</button>} />
+      </div>;
+    })}
   </div>;
 }
 

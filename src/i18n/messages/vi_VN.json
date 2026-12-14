@@ -503,6 +503,7 @@
   "ui.renameProject": "Đổi tên dự án",
   "ui.new": "Tạo mới",
   "ui.copy": "Sao chép",
+  "ui.copyKey": "Sao chép khóa ngôn ngữ",
   "ui.delete": "Xóa",
   "ui.undo": "Hoàn tác",
   "ui.redo": "Làm lại",

@@ -4,6 +4,9 @@
   font-family: "mac's Minecraft";
   src: url("./fonts/macsMinecraft-Regular.woff2") format("woff2");
   font-display: swap;
+  /* 0.125em cells would suggest 80%, but this file's advances against
+     Mojangles (2949c81) are 83.8% on the same 16px English sentence. */
+  size-adjust: 84%;
   unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027;
 }
 
@@ -366,7 +369,9 @@ button:focus-visible {
 
 .prop-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
   border-bottom: 1px solid var(--line);
   padding: 8px;
   font-size: 13px;
@@ -395,10 +400,50 @@ button:focus-visible {
 
 .prop {
   min-height: 0;
+  min-width: 0;
   flex: 1;
   overflow: auto;
+  overflow-x: clip;
   padding: 16px;
   font-size: 13px;
+}
+
+.prop-col {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.prop :is(fieldset, .grid, .flex, .field, .field-label) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.prop .grid > *,
+.prop .flex > * {
+  min-width: 0;
+}
+
+.prop :is(input:not([type="checkbox"], [type="radio"], [type="color"]), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.field-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-label-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.field-label .ghost {
+  flex: none;
 }
 
 .field {

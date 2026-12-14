@@ -1,0 +1,56 @@
+import type { LangPack } from "../schema/lang";
+import { resolveProjectText } from "../schema/projectText";
+import type { QuestConfig, Reward } from "../schema/quest";
+
+export type CaptionParts = {
+  type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.quest" | "ui.bounty";
+  name: string;
+  field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards";
+};
+
+function titled(lang: LangPack, locale: string, titleKey: string, id: string) {
+  return resolveProjectText(lang, locale, titleKey).value || id;
+}
+
+function rewardMatches(reward: Reward, key: string): boolean {
+  if (reward.textKey === key) return true;
+  if (reward.type === "random") return reward.pool.some(entry => entry.reward.textKey === key);
+  if (reward.type === "choice") return reward.options.some(option => option.textKey === key);
+  return false;
+}
+
+/** Readable language-panel label: type, project name, and field. The storage key stays out of the label. */
+export function languageCaption(config: QuestConfig, lang: LangPack, locale: string, key: string): CaptionParts | undefined {
+  if (key === "pack.name") return { type: "ui.packName", name: "", field: "ui.packName" };
+  for (const campaign of config.campaigns) {
+    if (campaign.titleKey === key) return { type: "ui.campaign", name: titled(lang, locale, campaign.titleKey, campaign.id), field: "ui.title" };
+    for (const group of campaign.chapterGroups ?? []) {
+      if (group.titleKey === key) return { type: "ui.group", name: titled(lang, locale, group.titleKey, group.id), field: "ui.title" };
+    }
+    for (const chapter of campaign.chapters) {
+      if (chapter.titleKey === key) return { type: "ui.chapter", name: titled(lang, locale, chapter.titleKey, chapter.id), field: "ui.title" };
+    }
+    for (const quest of campaign.quests) {
+      const name = titled(lang, locale, quest.titleKey, quest.id);
+      if (quest.titleKey === key) return { type: "ui.quest", name, field: "ui.title" };
+      if (quest.descriptionKey === key) return { type: "ui.quest", name, field: "ui.description" };
+      if (quest.conditions.some(condition => condition.textKey === key)) return { type: "ui.quest", name, field: "ui.conditions" };
+      if (quest.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.quest", name, field: "ui.rewards" };
+    }
+  }
+  const board = config.bounty;
+  if (!board) return;
+  if (board.titleKey === key) return { type: "ui.bounty", name: titled(lang, locale, board.titleKey, "bounty"), field: "ui.title" };
+  for (const pool of board.pools) for (const bounty of pool.bounties) {
+    const name = titled(lang, locale, bounty.titleKey, bounty.id);
+    if (bounty.titleKey === key) return { type: "ui.bounty", name, field: "ui.title" };
+    if (bounty.descriptionKey === key) return { type: "ui.bounty", name, field: "ui.description" };
+    if (bounty.conditions.some(condition => condition.textKey === key)) return { type: "ui.bounty", name, field: "ui.conditions" };
+    if (bounty.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.bounty", name, field: "ui.rewards" };
+  }
+}
+
+export function formatLanguageCaption(parts: CaptionParts, text: (key: CaptionParts["type"] | CaptionParts["field"]) => string) {
+  if (!parts.name) return text(parts.type);
+  return `${text(parts.type)} · ${parts.name} · ${text(parts.field)}`;
+}

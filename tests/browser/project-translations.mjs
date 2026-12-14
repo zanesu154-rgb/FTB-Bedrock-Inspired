@@ -17,7 +17,7 @@ try {
   const dialog = page.getByRole("dialog");
   const locale = page.locator(".locale-picker");
   const key = "tzgq.campaign.trail.supplies";
-  const field = page.locator(".prop").getByLabel(key, { exact: true });
+  const field = page.locator(`[data-lang-key="${key}"] input`);
 
   // Import a real v1 backup and make sure the two original texts stay separate.
   const legacy = "public/downloads/tzgq-tree-preview-backup.json";
