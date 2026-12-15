@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "Sugerir uma mudança",
   "ui.joinDiscord": "Entrar no Discord",
   "ui.copyDiagnostics": "Copiar diagnóstico",
-  "ui.visits": "Visitas {pv} · visitantes {uv}",
   "ui.siteVersion": "Versão do site {version}",
   "ui.diagnosticVersion": "Versão {version}",
   "ui.diagnosticBrowser": "Navegador {browser}",

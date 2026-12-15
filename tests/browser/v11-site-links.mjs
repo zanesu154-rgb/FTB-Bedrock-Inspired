@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { rm } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
-import { build, preview, resolveConfig } from "vite";
+import { preview, resolveConfig } from "vite";
 
 const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
@@ -14,7 +14,9 @@ try {
   await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(url);
   await page.locator(".quest-map-svg").waitFor();
-  assert.equal(await page.locator('script[data-vercount]').count(), 0);
+  assert.equal(await page.locator("script[src*='vercount']").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "支持作者", exact: true }).innerText(), "☕");
+  assert.equal(await page.getByRole("button", { name: "反馈与建议", exact: true }).innerText(), "💬");
   await page.locator(".file-menu summary").first().click();
   assert.equal(await page.locator(".file-menu").getByRole("button", { name: "支持作者" }).count(), 0);
   assert.equal(await page.locator(".file-menu").getByRole("button", { name: "反馈与建议" }).count(), 0);
@@ -40,7 +42,7 @@ try {
     await page.getByRole("button", { name: "反馈与建议", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   }
-  assert.equal(await page.locator("script[data-vercount]").count(), 0);
+  assert.equal(await page.locator("script[src*='vercount']").count(), 0);
   for (const [width, height] of [[800, 700], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const coffee = page.getByRole("button", { name: "支持作者", exact: true });
@@ -77,28 +79,11 @@ try {
   await page.getByRole("button", { name: "Feedback", exact: true }).click();
   assert.match(await page.getByRole("link", { name: "Suggest a change" }).getAttribute("href"), /template=feature\.yml/);
   await page.close();
-
-  process.env.VITE_ENABLE_VERCOUNT = "1";
-  await build({ build: { outDir: "dist-vercount", emptyOutDir: true } });
-  const counted = await preview({ base, preview: { host: "127.0.0.1", port: 0 }, build: { outDir: "dist-vercount" } });
-  try {
-    const countedPort = counted.httpServer.address().port;
-    const production = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
-    production.setDefaultTimeout(8000);
-    await production.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
-    await production.goto(`http://127.0.0.1:${countedPort}${base}`);
-    await production.locator(".quest-map-svg").waitFor();
-    assert.equal(await production.locator("script[data-vercount]").count(), 1);
-    for (let i = 0; i < 3; i++) {
-      await production.getByRole("button", { name: "反馈与建议", exact: true }).click();
-      await production.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
-      assert.equal(await production.locator("script[data-vercount]").count(), 1);
-    }
-    await production.close();
-  } finally {
-    await counted.close();
-    await rm("dist-vercount", { recursive: true, force: true });
+  const assets = await readdir("dist/assets");
+  for (const name of assets.filter(file => file.endsWith(".js") || file.endsWith(".html") || file.endsWith(".css"))) {
+    assert.equal((await readFile(`dist/assets/${name}`, "utf8")).includes("vercount"), false, name);
   }
+  assert.equal((await readFile("dist/index.html", "utf8")).includes("vercount"), false);
 } finally {
   await browser.close();
   await server.close();

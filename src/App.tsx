@@ -34,7 +34,7 @@ import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FeedbackDialog, SiteLinkButtons, SponsorDialog, VercountHost, useSponsorMenu } from "./site/SiteExtras";
+import { FeedbackDialog, SiteLinkButtons, SponsorDialog, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
@@ -171,7 +171,7 @@ export function App() {
           {demoStep === "install" && <Workshop key={epoch} />}
         </div>
       : <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
-  return <><VercountHost />{screen}</>;
+  return screen;
 }
 
 type Panel = "tree" | "details";
