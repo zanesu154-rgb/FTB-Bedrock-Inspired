@@ -1768,5 +1768,12 @@
   "tzgq.ui.hourglass": "Completes automatically when unlocked",
   "ui.releaseArtFailed": "Vanilla textures failed to load",
   "ui.retry": "Retry",
-  "validation.vanillaArtDownloadFailed": "Vanilla textures did not finish downloading. Day and night conditions export without the small icon."
+  "validation.vanillaArtDownloadFailed": "Vanilla textures did not finish downloading. Day and night conditions export without the small icon.",
+  "ui.packs.remove": "Remove pack",
+  "ui.packs.legacyReimport": "Reimport the main pack and add-ons to remove them individually.",
+  "ui.packs.removeMainConfirm": "Removing “{name}” removes the main pack and all add-ons. Continue?",
+  "ui.packs.removeConfirm": "Remove add-on “{name}”?",
+  "ui.packs.referencesRemain": "These references will lose their definitions. Quest content is kept and validation will report errors. Click a reference to inspect it.",
+  "ui.packs.moreReferences": "{n} more references",
+  "ui.packs.missingResource": "The pack providing {id} was removed. Reimport it or change this reference."
 }

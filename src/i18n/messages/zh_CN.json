@@ -1768,5 +1768,12 @@
   "tzgq.ui.hourglass": "解锁后自动完成",
   "ui.releaseArtFailed": "原版贴图加载失败",
   "ui.retry": "重试",
-  "validation.vanillaArtDownloadFailed": "原版贴图没有下载完成，昼夜条件导出时不显示小图标。"
+  "validation.vanillaArtDownloadFailed": "原版贴图没有下载完成，昼夜条件导出时不显示小图标。",
+  "ui.packs.remove": "删除包",
+  "ui.packs.legacyReimport": "重新导入主包和附属包后即可单独删除",
+  "ui.packs.removeMainConfirm": "删除「{name}」将同时删除主包和所有附属包。确认删除？",
+  "ui.packs.removeConfirm": "确认删除附属包「{name}」？",
+  "ui.packs.referencesRemain": "以下引用将失去定义。任务内容会保留，校验面板将显示错误。可点击引用跳转检查。",
+  "ui.packs.moreReferences": "另有 {n} 处",
+  "ui.packs.missingResource": "资源 {id} 所属的包已删除，请重新导入或修改引用。"
 }

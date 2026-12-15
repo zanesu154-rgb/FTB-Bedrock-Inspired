@@ -1,3 +1,5 @@
+import Dexie from "dexie";
+import { removePack } from "../editor/packReferences";
 import { inspectSound } from "../audio/vorbis";
 import { soundLimit, soundReferences, type SoundRef } from "../schema/sounds";
 import { checkSoundBudget, currentSound } from "./soundFiles";
@@ -14,8 +16,7 @@ import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { deadlockPath } from "../schema/dependencies";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
-import Dexie from "dexie";
-import { ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readPackImport, readStoredCatalog, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
+import { mergePackResources, type PackCatalog, ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readPackImport, readStoredCatalog, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
 import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
@@ -132,6 +133,8 @@ type EditorState = {
   backgroundUnlocked: boolean;
   itemNames: ItemNames;
   importedResources: ImportedResources;
+  packCatalog: PackCatalog;
+  removeImportedPack: (id: string) => void;
   packFiles: string[];
   importMainPack: (files: File[], append?: boolean) => Promise<number>;
   boot: () => Promise<void>;
@@ -203,10 +206,14 @@ type EditorState = {
   downloadCorrupt: () => void;
 };
 
+const packChanges = new WeakMap<HistoryEntry, { before: PackCatalog; after: PackCatalog }>();
+
 const projectRevisions = new Map<string, number>();
 // A legacy row stays untouched while browsing, changing locale or exporting
 // a backup. Its first content save upgrades both stores together.
 const pendingMigration = new Set<string>();
+// Keep only the last committed identity, without retaining large inactive libraries.
+const savedCatalogs = new Map<string, WeakRef<PackCatalog>>();
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
@@ -257,6 +264,34 @@ export const NODE_RESIZE_GAP_MS = 400;
 export const useEditor = create<EditorState>((set, get) => {
   const siteLocale = initialSiteLocale();
   let resizeGesture: { time: number; key: string; history: HistoryEntry[] } | undefined;
+  const applyPackCatalog = (packCatalog: PackCatalog) => {
+    const state = get();
+    const importedResources = mergePackResources(packCatalog.packs);
+    const itemNames = { ...state.itemNames };
+    const iconUrls = { ...state.iconUrls };
+    for (const key of Object.keys(state.importedResources)) {
+      delete itemNames[key];
+      if (!state.uploadedIconIds.has(key)) { URL.revokeObjectURL(iconUrls[key]); delete iconUrls[key]; }
+    }
+    for (const [key, resource] of Object.entries(importedResources)) if (resource.icon && !state.uploadedIconIds.has(key)) iconUrls[key] = resource.icon.url;
+    set({ packCatalog, importedResources, itemNames: { ...itemNames, ...importedNames(importedResources) }, iconUrls,
+      packFiles: [...packCatalog.packs.map(pack => pack.name), ...packCatalog.legacyAddons] });
+    if (state.projectId) void readIconUrls(state.projectId, state.skinOverrides, importedResources).then(next => {
+      if (get().projectId !== state.projectId || get().packCatalog !== packCatalog) replaceIconUrls(next.iconUrls, {});
+      else set({ iconUrls: replaceIconUrls(get().iconUrls, next.iconUrls), uploadedIconIds: next.uploadedIconIds });
+    });
+  };
+  const changePackCatalog = (after: PackCatalog) => {
+    const state = get();
+    if (after === state.packCatalog) return;
+    const entry = { config: state.config, lang: state.lang };
+    packChanges.set(entry, { before: state.packCatalog, after });
+    const history = [...state.history.slice(0, state.historyIndex + 1), entry].slice(-50);
+    applyPackCatalog(after);
+    set({ history, historyIndex: history.length - 1 });
+    void persistSession(get());
+    scheduleProject();
+  };
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
     const history = replaceLast
@@ -521,6 +556,10 @@ export const useEditor = create<EditorState>((set, get) => {
     backgroundUnlocked: false,
     itemNames: {},
     importedResources: {},
+    packCatalog: { packs: [], legacyAddons: [], removedIds: [] },
+    removeImportedPack(id) {
+      changePackCatalog(removePack(get().packCatalog, id));
+    },
     packFiles: [],
     async boot() {
       if (booting) return booting;
@@ -540,11 +579,13 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const { resources: importedResources, packFiles } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      const { resources: importedResources, packFiles, needsUpgrade, ...packCatalog } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      if (needsUpgrade) savedCatalogs.delete(id);
+      else savedCatalogs.set(id, new WeakRef(packCatalog));
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
       const backgrounds = await readMediaState(id);
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
-      const itemNames = { ...legacyNames, ...importedNames(importedResources) };
+      const itemNames = { ...Object.fromEntries(Object.entries(legacyNames).filter(([key]) => !packCatalog.removedIds.includes(key))), ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
       let history = session?.history;
       try {
@@ -599,7 +640,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...replaceBackgrounds(get().backgroundUrls, backgrounds),
         uploadedIconIds,
         itemNames,
-        importedResources, packFiles,
+        importedResources, packFiles, packCatalog,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -634,7 +675,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const copied = duplicateProject(modeOf(current));
       const name = defaultText("copy", current.siteLocale, { name: current.name });
       await db.transaction("rw", db.projects, db.blobs, async () => {
-        const blobs = (await readBlobs(sourceId)).filter(b => currentSound(copied.config, b.logicalId));
+        const blobs = (await readBlobs(sourceId)).filter(b => b.logicalId !== MAIN_PACK_CATALOG && currentSound(copied.config, b.logicalId));
+        if (current.packCatalog.packs.length || current.packCatalog.removedIds.length) blobs.push({
+          id: `${sourceId}:${MAIN_PACK_CATALOG}`, projectId: sourceId, logicalId: MAIN_PACK_CATALOG,
+          blob: new Blob([JSON.stringify(current.packCatalog)], { type: "application/json" }),
+        });
         await db.projects.add({
           ...rowFrom(id, name, copied.config, current.lang),
           identity: copied.identity,
@@ -671,6 +716,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex <= 0) return;
       const index = historyIndex - 1;
+      const change = packChanges.get(history[historyIndex]);
+      if (change) applyPackCatalog(change.before);
       set({ historyIndex: index, config: history[index].config, lang: history[index].lang,
         ...treeState(get(), history[index].config, history[historyIndex].transfer, true),
         ...restoreNaming(get(), history[historyIndex].questRename, true) });
@@ -682,6 +729,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const { history, historyIndex } = get();
       if (historyIndex >= history.length - 1) return;
       const index = historyIndex + 1;
+      const change = packChanges.get(history[index]);
+      if (change) applyPackCatalog(change.after);
       set({ historyIndex: index, config: history[index].config, lang: history[index].lang,
         ...treeState(get(), history[index].config, history[index].transfer),
         ...restoreNaming(get(), history[index].questRename, false) });
@@ -1058,7 +1107,7 @@ export const useEditor = create<EditorState>((set, get) => {
       clearTimeout(pending);
       projectTimers.delete(id);
       try {
-        await db.transaction("rw", db.projects, db.sessions, async () => {
+        await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
           check();
           if (!await db.projects.get(id)) throw Error(message(state.siteLocale, "csv.conflict"));
           await persistProject(next);
@@ -1459,35 +1508,24 @@ export const useEditor = create<EditorState>((set, get) => {
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
       if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error(message(get().siteLocale, "ui.selectOnlyOneMainPack"));
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const { catalog: imported, usedArchives } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives, catalogs, references } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
       const count = Object.keys(imported).length;
       if (!count || !names.length) throw new Error(message(get().siteLocale, "ui.noItemBlockOrEntityDefinitionsFoundImport"));
-      let packFiles: string[] = [];
-      let merged: ImportedResources = {};
-      await db.transaction("rw", db.blobs, async () => {
-        const id = `${projectId}:${MAIN_PACK_CATALOG}`;
-        const existing = await db.blobs.get(id);
-        const current = await Dexie.waitFor(readStoredCatalog(existing?.blob));
-        if (append && !current.packFiles.length) throw new Error(message(get().siteLocale, "ui.importTheMainPackFirst"));
-        packFiles = append ? [...new Set([...current.packFiles, ...names])] : names;
-        const previous = append ? current.resources : {};
-        merged = { ...previous };
-        for (const [key, resource] of Object.entries(imported)) {
-          const old = previous[key];
-          // A newer definition replaces stale texture paths and dependency versions.
-          merged[key] = { ...resource, names: { ...old?.names, ...resource.names } };
-        }
-        await db.blobs.put({ id, projectId, logicalId: MAIN_PACK_CATALOG,
-          blob: new Blob([JSON.stringify({ ...merged, packFiles })], { type: "application/json" }) });
-      });
+      const current = get().packCatalog;
+      if (append && !current.packs.length) throw new Error(message(get().siteLocale, "ui.importTheMainPackFirst"));
+      const added = (singleFolder ? [{ name: folder, resources: imported, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
+        usedArchives.has(index) ? [{ name: file.name, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
+          ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon", structures: {},
+        }));
+      if (projectId !== get().projectId) return count;
+      const packs = [...(append ? current.packs : []), ...added];
+      const available = new Set(Object.keys(mergePackResources(packs)));
+      const next = { packs, legacyAddons: append ? current.legacyAddons : [], removedIds: current.removedIds.filter(id => !available.has(id)) };
+      await persistCatalog(projectId, next);
       if (projectId === get().projectId) {
-        const legacyNames = await readStoredItemNames((await db.blobs.get(`${projectId}:${ITEM_CATALOG}`))?.blob);
-        const { iconUrls, uploadedIconIds } = await readIconUrls(projectId, get().skinOverrides, merged);
-        if (projectId !== get().projectId) replaceIconUrls(iconUrls, {});
-        else set({ importedResources: merged, packFiles, itemNames: { ...legacyNames, ...importedNames(merged) },
-          iconUrls: replaceIconUrls(get().iconUrls, iconUrls), uploadedIconIds });
+        changePackCatalog(next);
       }
       return count;
     },
@@ -1515,7 +1553,10 @@ export const useEditor = create<EditorState>((set, get) => {
       return encodeBackup(
         { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
         viewFrom(state),
-        await readBlobs(state.projectId),
+        [...(await readBlobs(state.projectId)).filter(row => row.logicalId !== MAIN_PACK_CATALOG), ...(state.packCatalog.packs.length || state.packCatalog.removedIds.length ? [{
+          id: `${state.projectId}:${MAIN_PACK_CATALOG}`, projectId: state.projectId, logicalId: MAIN_PACK_CATALOG,
+          blob: new Blob([JSON.stringify(state.packCatalog)], { type: "application/json" }),
+        }] : [])],
       );
     },
     async restoreProject(text) {
@@ -1672,8 +1713,25 @@ function scheduleProject() {
   }, 300));
 }
 
+async function persistCatalog(projectId: string, catalog: PackCatalog) {
+  if (savedCatalogs.get(projectId)?.deref() === catalog) return;
+  const id = `${projectId}:${MAIN_PACK_CATALOG}`;
+  const transaction = Dexie.currentTransaction;
+  if (catalog.packs.length || catalog.removedIds.length || catalog.legacyAddons.length) {
+    await db.blobs.put({ id, projectId, logicalId: MAIN_PACK_CATALOG,
+      blob: new Blob([JSON.stringify(catalog)], { type: "application/json" }) });
+  } else {
+    await db.blobs.delete(id);
+  }
+  // A migration or translation batch can still roll back after the blob write.
+  const remember = () => { savedCatalogs.set(projectId, new WeakRef(catalog)); };
+  if (transaction) transaction.on("complete", remember);
+  else remember();
+}
+
 async function persistProject(state: EditorState) {
   if (!state.projectId) return;
+  await persistCatalog(state.projectId, state.packCatalog);
   await db.projects.update(state.projectId, {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     name: state.name,
@@ -1714,7 +1772,7 @@ export function viewFrom(state: EditorState) {
 }
 
 async function saveUpgrade(state: EditorState, id: string) {
-  await db.transaction("rw", db.projects, db.sessions, async () => {
+  await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
     await persistProject(state);
     await writeSession(state);
   });
@@ -1728,11 +1786,14 @@ async function persistSession(state: EditorState) {
 
 async function writeSession(state: EditorState) {
   if (!state.projectId) return;
+  // Pack-only history steps deliberately stay in memory, never in IndexedDB or backups.
+  const history = state.history.filter(entry => !packChanges.has(entry));
+  const historyIndex = Math.max(0, state.history.slice(0, state.historyIndex + 1).filter(entry => !packChanges.has(entry)).length - 1);
   await db.sessions.put({
     ...viewFrom(state),
     projectId: state.projectId,
-    history: state.history,
-    historyIndex: state.historyIndex,
+    history: history.length ? history : [{ config: state.config, lang: state.lang }],
+    historyIndex,
   });
 }
 

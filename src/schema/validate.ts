@@ -1,3 +1,4 @@
+import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
 import { multilineKeys, resolveProjectText } from "./projectText";
@@ -49,6 +50,8 @@ export type ValidateContext = {
   siteLocale?: SiteLocale;
   lang: LangPack;
   itemNames?: ItemNames;
+  removedResourceIds?: readonly string[];
+  uploadedIconIds?: ReadonlySet<string>;
   bookTarget?: BookTarget;
   edgeWidth?: EdgeWidth;
   skin: SkinView;
@@ -75,7 +78,12 @@ function dupes(ids: string[]): string[] {
 }
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
-  return validateProject(config, ctx);
+  const issues = validateProject(config, ctx);
+  for (const ref of resourceReferences(config, new Set(ctx.removedResourceIds), ctx.uploadedIconIds)) issues.push({
+    code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", loc: ref.loc,
+    message: message(ctx.siteLocale ?? "zh_CN", "ui.packs.missingResource", { id: ref.id }),
+  });
+  return issues;
 }
 
 function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {

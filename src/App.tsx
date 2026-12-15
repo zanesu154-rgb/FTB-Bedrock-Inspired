@@ -1,3 +1,4 @@
+import { packRemovalReferences } from "./editor/packReferences";
 import locales from "./i18n/locales.json";
 import { defaultText, message } from "./i18n/messages";
 import { ProjectTranslations } from "./editor/ProjectTranslations";
@@ -282,7 +283,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   return (
     <div className="shell" data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar onReference={jumpToIssue} epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
@@ -450,8 +451,9 @@ function useTopbarMenus() {
   return header;
 }
 
-function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: {
+function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference }: {
   epoch?: number;
+  onReference: (issue: Issue) => void;
   demoStep?: string;
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
@@ -491,7 +493,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} /></div>
-          <div className="menu-group"><MainPackImport key={state.projectId} step={demoStep} epoch={epoch} /></div>
+          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /></div>
           <div className="menu-group">
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>
           </div>
@@ -1391,7 +1393,7 @@ function locateIssue(issue: Issue) {
   const page = chapter?.pages.find(entry => entry.id === loc?.pageId) ?? chapter?.pages[0];
   if (!campaign || !chapter || !page) return;
   state.openPage(campaign.id, chapter.id, page.id);
-  if (!loc?.questId && loc?.field === "requires") state.select({ kind: "chapter" });
+  if (!loc?.questId) state.select({ kind: loc?.pageId ? "page" : loc?.chapterId ? "chapter" : "campaign" });
   if (loc?.questId) state.select({ kind: "quest", id: loc.questId });
   if (loc?.edgeIndex !== undefined) state.select({ kind: "edge", index: loc.edgeIndex });
 }
@@ -1536,7 +1538,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const built = await buildPack({
       siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
       bookTarget: state.bookTarget, lang: state.lang, itemNames: state.itemNames,
-      importedResources: state.importedResources, copyImportedTextures, includeMainPackDependencies,
+      importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds, copyImportedTextures, includeMainPackDependencies,
       identity: identityForTarget(base, target, savedFor),
       skin, template, uploads, releaseIcons: art.icons, releaseIconSequences: art.iconSequences,
       releaseArt: getReleaseArt(), releaseArtFailed: art.unavailable,
@@ -1549,7 +1551,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const same = state.identity?.contentHash === exportContentHash(built.files);
     setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
   });
-  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
     let current = true;
@@ -1656,12 +1658,30 @@ function Corrupt() {
   );
 }
 
-function MainPackImport({ step, epoch }: { step?: string; epoch?: number }) {
+function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: number; onReference: (issue: Issue) => void }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => { if (epoch) { setExpanded(false); setStatus(""); } }, [epoch]);
   const [main, ...addons] = useEditor(state => state.packFiles);
+  const catalog = useEditor(state => state.packCatalog);
+  const projectId = useEditor(state => state.projectId);
+  const config = useEditor(state => state.config);
+  const [removing, setRemoving] = useState<string | null>(null);
+  useEffect(() => setRemoving(null), [projectId]);
+  const selectedPack = catalog.packs.find(pack => pack.id === removing);
+  const affected = selectedPack ? packRemovalReferences(config, catalog, selectedPack.id, useEditor.getState().uploadedIconIds) : [];
+  function askRemove(id: string) {
+    const pack = catalog.packs.find(pack => pack.id === id);
+    if (!pack) return;
+    const missing = packRemovalReferences(config, catalog, id, useEditor.getState().uploadedIconIds);
+    if (pack.kind === "main" || missing.length) setRemoving(id);
+    else { setStatus(""); useEditor.getState().removeImportedPack(id); }
+  }
+  function removeButton(id?: string) {
+    return <button type="button" className="pack-remove" disabled={busy || !id} title={uiText(id ? "ui.packs.remove" : "ui.packs.legacyReimport")}
+      aria-label={uiText("ui.packs.remove")} onClick={() => id && askRemove(id)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" /></svg></button>;
+  }
   const count = useEditor(state => Object.keys(state.itemNames).length);
   const hasEntities = useEditor(state => Object.keys(state.importedResources).some(key => key.startsWith("entity:")));
   const importMainPack = useEditor(state => state.importMainPack);
@@ -1702,7 +1722,7 @@ function MainPackImport({ step, epoch }: { step?: string; epoch?: number }) {
       <input className="sr-only" type="file" {...{ webkitdirectory: "" }} disabled={busy} onChange={event => load(event)} />
     </label>
     {main && <>
-      <small>{uiText("ui.mainPackName").replace("{name}", () => main)}</small>
+      <small className="pack-name-row">{uiText("ui.mainPackName").replace("{name}", () => main)}{removeButton(catalog.packs[0]?.id)}</small>
       <div className="addon-actions">
         {packInput("append")}
         <button data-tour="addon-toggle" type="button" aria-label={uiText("ui.enabledAddOns")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -1711,9 +1731,24 @@ function MainPackImport({ step, epoch }: { step?: string; epoch?: number }) {
       </div>
       {expanded && <section data-tour="addon-list" className="addon-list">
         <strong>{uiText("ui.enabledAddOns")}</strong>
-        {addons.length ? <ul>{addons.map(name => <li key={name}>{name}</li>)}</ul> : <small>{uiText("ui.noAddOnsYet")}</small>}
+        {addons.length ? <ul>{addons.map((name, index) => <li className="pack-name-row" key={catalog.packs[index + 1]?.id ?? `legacy-${index}`}>{name}{removeButton(catalog.packs[index + 1]?.id)}</li>)}</ul> : <small>{uiText("ui.noAddOnsYet")}</small>}
       </section>}
     </>}
+    {catalog.legacyAddons.length > 0 && <small className="pack-legacy-note">{uiText("ui.packs.legacyReimport")}</small>}
+    {selectedPack && <Modal title={uiText("ui.packs.remove")} onClose={() => setRemoving(null)} onSubmit={() => {
+      setStatus(""); useEditor.getState().removeImportedPack(selectedPack.id); setRemoving(null);
+    }} footer={<button className="modal-action">{uiText("ui.delete")}</button>}>
+      <p>{uiText(selectedPack.kind === "main" ? "ui.packs.removeMainConfirm" : "ui.packs.removeConfirm").replace("{name}", () => selectedPack.name)}</p>
+      {affected.length > 0 && <>
+        <p>{uiText("ui.packs.referencesRemain")}</p>
+        <ul className="pack-references">{affected.slice(0, 20).map((ref, index) => <li key={index}>
+          <button type="button" className="ghost" onClick={() => { document.querySelector(".file-menu")?.removeAttribute("open"); onReference({ code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", message: ref.id, loc: ref.loc }); setRemoving(null); }}>
+            {[ref.loc.campaignId, ref.loc.chapterId, ref.loc.pageId, ref.loc.questId, ref.loc.field].filter(Boolean).join(" / ")} · {ref.id}
+          </button>
+        </li>)}</ul>
+        {affected.length > 20 && <p>{uiText("ui.packs.moreReferences").replace("{n}", String(affected.length - 20))}</p>}
+      </>}
+    </Modal>}
     {(status || count > 0) && <small role="status">{status || uiText(hasEntities ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks").replace("{n}", String(count))}</small>}
   </div>;
 }
@@ -1791,14 +1826,16 @@ function useIssues(): Issue[] {
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const itemNames = useEditor(state => state.itemNames);
+  const removedResourceIds = useEditor(state => state.packCatalog.removedIds);
+  const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const bookTarget = useEditor(state => state.bookTarget);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const backgroundFiles = useEditor(state => state.backgroundFiles);
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
-    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [config, siteLocale, lang, itemNames, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
@@ -1850,7 +1887,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       identity: identityForTarget(identity, target, savedFor),
       lang: state.lang,
       itemNames: state.itemNames,
-      importedResources: state.importedResources,
+      importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds,
       ...importOptions,
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,

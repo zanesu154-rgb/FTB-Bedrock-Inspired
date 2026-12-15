@@ -115,6 +115,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   }));
 
   const catalog: ImportedResources = {};
+  const catalogs = new Map<number, ImportedResources>();
   for (const behavior of bundles) {
     // Explicit UUID dependencies win, then resources in the same add-on.
     const associated = bundles.filter(pack => pack !== behavior && pack.reference.uuid &&
@@ -225,7 +226,9 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const spawnEgg = Object.keys(egg).length > 0 || !!sourcePath && kind === "entity";
       const entityComponents = kind === "entity" ? [...Object.values(fields(definition.component_groups)).map(fields), components] : [];
       const catalogKey = importedResourceKey(id, kind === "entity");
-      const previous = catalog[catalogKey];
+      const own = catalogs.get(behavior.archive) ?? {};
+      catalogs.set(behavior.archive, own);
+      const previous = own[catalogKey];
       const resource: ImportedResource = {
         id, kind, names, packs: [...refs.values()],
         ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } : {}),
@@ -240,14 +243,17 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
         }
         item.placeable = true;
         item.names = { ...block.names, ...item.names };
-        catalog[catalogKey] = item;
-      } else catalog[catalogKey] = resource;
+        own[catalogKey] = item;
+      } else own[catalogKey] = resource;
+      catalog[catalogKey] = own[catalogKey];
     }
   }
   // Keep companion resource packs, but omit unrelated archives in a batch.
-  const used = new Set(Object.values(catalog).flatMap(resource => resource.packs));
+  const used = new Set([...catalogs.values()].flatMap(resources => Object.values(resources).flatMap(resource => resource.packs)));
   const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
-  return { catalog, usedArchives };
+  const references = new Map<number, PackReference[]>();
+  for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
+  return { catalog, usedArchives, catalogs, references };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -264,14 +270,50 @@ export function importedNames(resources: ImportedResources): ItemNames {
   return Object.fromEntries(Object.entries(resources).map(([key, entry]) => [key, entry.names]));
 }
 
+export type ImportedPack = {
+  id: string;
+  name: string;
+  kind: "main" | "addon";
+  importedAt: number;
+  resources: ImportedResources;
+  structures: Record<string, never>;
+  references?: PackReference[];
+};
+export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; removedIds: string[] };
+
+export function mergePackResources(packs: ImportedPack[]): ImportedResources {
+  const merged: ImportedResources = {};
+  for (const pack of packs) for (const [key, resource] of Object.entries(pack.resources)) {
+    merged[key] = { ...resource, names: { ...merged[key]?.names, ...resource.names } };
+  }
+  // RP-only companion archives may be removed independently: never retain their UUIDs or cached artwork.
+  const owned = new Set(packs.flatMap(pack => pack.references ?? []).map(ref => ref.uuid ?? ref.name));
+  if (packs.length && packs.every(pack => pack.references)) for (const [key, resource] of Object.entries(merged)) {
+    const refs = resource.packs.filter(ref => owned.has(ref.uuid ?? ref.name));
+    merged[key] = refs.length === resource.packs.length ? resource : { ...resource, packs: refs, icon: undefined };
+  }
+  return merged;
+}
+
 export async function readStoredCatalog(blob?: Blob) {
   const values = blob ? fields(await blob.text().then(text => JSON.parse(text)).catch(() => ({}))) : {};
-  const resources = Object.fromEntries(Object.entries(values).filter((entry): entry is [string, ImportedResource] =>
-    typeof fields(entry[1]).id === "string" && Array.isArray(fields(entry[1]).packs)));
-  // Older catalogs only recorded the behavior pack on each resource.
-  const packFiles = Array.isArray(values.packFiles) ? values.packFiles.filter((name): name is string => typeof name === "string")
-    : [...new Set(Object.values(resources).map(resource => resource.packs[0]?.name).filter(Boolean))];
-  return { resources, packFiles };
+  let packs: ImportedPack[];
+  let legacyAddons: string[];
+  if (Array.isArray(values.packs)) {
+    packs = values.packs as ImportedPack[];
+    legacyAddons = Array.isArray(values.legacyAddons) ? values.legacyAddons as string[] : [];
+  } else {
+    const resources = Object.fromEntries(Object.entries(values).filter((entry): entry is [string, ImportedResource] =>
+      typeof fields(entry[1]).id === "string" && Array.isArray(fields(entry[1]).packs)));
+    const names = Array.isArray(values.packFiles) ? values.packFiles.filter((name): name is string => typeof name === "string")
+      : [...new Set(Object.values(resources).map(resource => resource.packs[0]?.name).filter(Boolean))];
+    packs = names.length ? [{ id: "legacy-main", name: names[0], kind: "main", importedAt: 0, resources, structures: {},
+      references: [...new Map(Object.values(resources).flatMap(resource => resource.packs).map(ref => [ref.uuid ?? ref.name, ref])).values()],
+    }] : [];
+    legacyAddons = names.slice(1);
+  }
+  const removedIds = Array.isArray(values.removedIds) ? values.removedIds.filter((id): id is string => typeof id === "string") : [];
+  return { needsUpgrade: !!blob && !Array.isArray(values.packs), packs, legacyAddons, removedIds, resources: mergePackResources(packs), packFiles: [...packs.map(pack => pack.name), ...legacyAddons] };
 }
 
 export async function readStoredResources(blob?: Blob): Promise<ImportedResources> {

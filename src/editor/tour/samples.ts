@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { encodePNG } from "../../export/png";
-import { importedNames, readPackImport } from "../mainPack";
+import { mergePackResources, importedNames, readPackImport } from "../mainPack";
 import { useEditor } from "../../store/editorStore";
 
 // Original 16×16 geometric motifs. No game assets or external archives.
@@ -71,17 +71,22 @@ export async function sampleFiles() {
 export async function readPracticePacks(files: File[], append: boolean, signal: AbortSignal) {
   const state = useEditor.getState();
   if (append ? !state.packFiles.length : files.length !== 1) throw Error("Invalid pack selection");
-  const { catalog, usedArchives } = await readPackImport(await Promise.all(files.map((f) => f.arrayBuffer())));
+  const { catalog, usedArchives, catalogs, references } = await readPackImport(await Promise.all(files.map((f) => f.arrayBuffer())));
   signal.throwIfAborted();
   const names = files.filter((_, i) => usedArchives.has(i)).map((f) => f.name);
   if (!names.length || !Object.keys(catalog).length) throw Error("Empty pack");
-  const importedResources = { ...(append ? state.importedResources : {}), ...catalog };
+  const packs = [...(append ? state.packCatalog.packs : []), ...files.flatMap((file, i) => usedArchives.has(i) ? [{
+    id: crypto.randomUUID(), name: file.name, kind: (!append && i === 0 ? "main" : "addon") as "main" | "addon",
+    importedAt: Date.now(), resources: catalogs.get(i) ?? {}, references: references.get(i), structures: {},
+  }] : [])];
+  const importedResources = mergePackResources(packs);
   const iconUrls = { ...state.iconUrls };
   for (const resource of Object.values(importedResources)) {
     if (resource.icon) iconUrls[resource.id] = resource.icon.url;
   }
   useEditor.setState({
     importedResources,
+    packCatalog: { packs, legacyAddons: [], removedIds: [] },
     itemNames: importedNames(importedResources),
     iconUrls,
     packFiles: [...new Set([...(append ? state.packFiles : []), ...names])],

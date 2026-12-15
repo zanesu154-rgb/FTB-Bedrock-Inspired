@@ -1768,5 +1768,12 @@
   "tzgq.ui.hourglass": "Se termine automatiquement au déverrouillage",
   "ui.releaseArtFailed": "Échec du chargement des textures vanilla",
   "ui.retry": "Réessayer",
-  "validation.vanillaArtDownloadFailed": "Les textures vanilla n’ont pas fini de se télécharger. Les conditions de jour et de nuit s’exportent sans la petite icône."
+  "validation.vanillaArtDownloadFailed": "Les textures vanilla n’ont pas fini de se télécharger. Les conditions de jour et de nuit s’exportent sans la petite icône.",
+  "ui.packs.remove": "Supprimer le pack",
+  "ui.packs.legacyReimport": "Réimportez le pack principal et ses extensions pour les supprimer séparément.",
+  "ui.packs.removeMainConfirm": "Supprimer « {name} » supprimera le pack principal et toutes ses extensions. Continuer ?",
+  "ui.packs.removeConfirm": "Supprimer l’extension « {name} » ?",
+  "ui.packs.referencesRemain": "Ces références perdront leur définition. Les quêtes sont conservées et la validation signalera des erreurs. Cliquez sur une référence pour la vérifier.",
+  "ui.packs.moreReferences": "{n} autres références",
+  "ui.packs.missingResource": "Le pack fournissant {id} a été supprimé. Réimportez-le ou modifiez cette référence."
 }

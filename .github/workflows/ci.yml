@@ -44,6 +44,7 @@ jobs:
       - name: Run browser tests
         env:
           CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          PREVIEW_FRAME_SHOTS: ${{ runner.temp }}/btb-preview-frames
         shell: bash
         run: |
           failed=0

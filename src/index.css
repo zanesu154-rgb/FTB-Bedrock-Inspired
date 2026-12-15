@@ -2356,3 +2356,8 @@ dialog.modal-root[open] {
   border-radius: 6px;
   pointer-events: none;
 }
+
+.pack-name-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.pack-catalog-import .pack-remove { display: inline-flex; flex: none; width: auto; min-width: 1.5rem; padding: .3rem; }
+.pack-legacy-note { color: var(--muted); }
+.pack-references { max-height: 45vh; overflow: auto; overflow-wrap: anywhere; }
