@@ -949,6 +949,47 @@ dialog.modal-root[open] {
   margin: auto;
 }
 
+.site-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.site-links .tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.topbar:not(.topbar-compact) .file-menu > summary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+}
+
+.site-links svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.topbar-compact .site-links .tool-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.menu-group .site-links {
+  padding: 0 4px;
+}
+
 .segments {
   display: inline-flex;
   flex-wrap: wrap;

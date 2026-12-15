@@ -32,11 +32,12 @@ it("hides visit counts until both numbers load", () => {
   expect(visitLabel("12", "4")).toContain("4");
 });
 
-it("picks the sponsor code for the site language and hides missing images", () => {
-  expect(sponsorOrder("zh_CN", { wechat: true, alipay: true })).toEqual(["wechat", "alipay"]);
-  expect(sponsorOrder("en_US", { wechat: true, alipay: true })).toEqual(["alipay", "wechat"]);
-  expect(sponsorOrder("zh_CN", { wechat: false, alipay: true })).toEqual(["alipay"]);
-  expect(sponsorOrder("en_US", { wechat: false, alipay: false })).toEqual([]);
+it("picks the sponsor code for the site language and hides a missing image", () => {
+  expect(sponsorOrder("zh_CN", { wechat: true, alipay: true })).toEqual(["wechat"]);
+  expect(sponsorOrder("en_US", { wechat: true, alipay: true })).toEqual(["alipay"]);
+  expect(sponsorOrder("vi_VN", { wechat: true, alipay: true })).toEqual(["alipay"]);
+  expect(sponsorOrder("zh_CN", { wechat: false, alipay: true })).toEqual([]);
+  expect(sponsorOrder("en_US", { wechat: true, alipay: false })).toEqual([]);
 });
 
 it("prefills the bug report and keeps diagnostics free of project text", () => {
