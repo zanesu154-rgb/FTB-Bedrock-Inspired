@@ -53,8 +53,8 @@ it("retries a texture once, then keeps a single warning and still exports", asyn
     ...withLang(config),
     timeIcons: { day: true, night: false, nightKnownMissing: false, downloadFailed: true },
   });
-  expect(issues.filter(issue => issue.code === "when.art")).toEqual([
-    expect.objectContaining({ severity: "warning" }),
+  expect(issues.filter(issue => issue.code === "when.art" || issue.code === "when.art.download")).toEqual([
+    expect.objectContaining({ severity: "warning", code: "when.art.download" }),
   ]);
   const packed = await buildPackFiles({
     config, ...withLang(config), template: loadTemplate(), loadFrame: loadPublicFrame, identity: newIdentity(),

@@ -1561,7 +1561,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   }, [state.config, state.lang, state.skinId, state.bookTarget]);
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
-  const warnings = issues.filter((issue) => issue.severity === "warning");
+  const warnings = issues.filter((issue) => issue.severity === "warning" && issue.code !== "when.art.download");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
       onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}

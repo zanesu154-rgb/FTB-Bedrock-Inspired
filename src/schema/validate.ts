@@ -95,7 +95,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     }
     if (ctx.timeIcons?.downloadFailed && !reportedTime.download) {
       reportedTime.download = true;
-      push({ severity: "warning", code: "when.art", message: message(site, "validation.vanillaArtDownloadFailed") });
+      push({ severity: "warning", code: "when.art.download", message: message(site, "validation.vanillaArtDownloadFailed") });
     }
   };
 
