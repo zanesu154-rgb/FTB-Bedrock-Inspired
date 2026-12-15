@@ -1064,6 +1064,23 @@ dialog.modal-root[open] {
   padding: 3px 12px;
 }
 
+.release-art-banner {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 40;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--warning);
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  pointer-events: auto;
+}
+
 .quest-successor {
   cursor: pointer;
 }

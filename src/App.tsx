@@ -1817,8 +1817,10 @@ function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFaile
 
 function ReleaseArtBanner() {
   const failed = useReleaseArtProblem();
-  if (!failed) return null;
-  return <p className="editor-status" role="status">{uiText("ui.releaseArtFailed")} <button type="button" className="ghost" onClick={() => retryReleaseArt()}>{uiText("ui.retry")}</button></p>;
+  // The guided demo is a full editor in an iframe. A banner in that document flow
+  // shifts the export dialog after the tour has already placed its highlight.
+  if (!failed || demoFrame) return null;
+  return <p className="release-art-banner" role="status">{uiText("ui.releaseArtFailed")} <button type="button" className="ghost" onClick={() => retryReleaseArt()}>{uiText("ui.retry")}</button></p>;
 }
 
 function iconPackSummary(count: number, bytes: number) {
