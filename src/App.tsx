@@ -1606,8 +1606,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("ui.addTheImportedPacksToManifestDependencies")}</label>
       </fieldset>}
-      {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
-        {art.unavailable && <><br />{uiText(art.icons.size ? "ui.some3DIconsAreUnavailableUsingFlatTextures" : "ui.3dIconsUnavailableUsingFlatTextures")}</>}</p>}
+      <p role="status" className="export-art-status">{art ? <>{iconPackSummary(art.icons.size, art.bytes)}
+        {art.unavailable && <><br />{uiText(art.icons.size ? "ui.some3DIconsAreUnavailableUsingFlatTextures" : "ui.3dIconsUnavailableUsingFlatTextures")}</>}</> : "\u00a0"}</p>
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("ui.pagesExceedingTheBudget")}</p>

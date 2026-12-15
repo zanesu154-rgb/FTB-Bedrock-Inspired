@@ -107,7 +107,21 @@ export async function watchTransitions(page) {
         Math.abs(b.right - (f.x + right * xScale)),
         Math.abs(b.bottom - (f.y + bottom * yScale)),
       );
-      if (delta > 2 || !b.width || !b.height) stats.errors.push(label + " alignment " + delta);
+      if (delta > 2 || !b.width || !b.height)
+        stats.errors.push(
+          label +
+            " alignment " +
+            Math.round(delta) +
+            " hole " +
+            [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)].join(",") +
+            " target " +
+            [
+              Math.round(f.x + x * xScale),
+              Math.round(f.y + y * yScale),
+              Math.round((right - x) * xScale),
+              Math.round((bottom - y) * yScale),
+            ].join(","),
+        );
       const mask = getComputedStyle(document.querySelector(".tour-shade"));
       const bubble = document.querySelector(".tour-bubble");
       if (
@@ -217,8 +231,8 @@ export async function watchTransitions(page) {
         };
       }
       if (bubble?.dataset.stage === "done" && !bubble.dataset.checked) {
-        bubble.dataset.checked = "true";
         const id = bubble.dataset.step;
+        const before = stats.errors.length;
         const boxes = [hole, dialog.querySelector(".tour-result")].filter((b) => !b.hidden);
         const paired = [
           "page",
@@ -241,7 +255,14 @@ export async function watchTransitions(page) {
         if (id === "backup" && boxes.length) stats.errors.push("stale backup");
         for (const b of boxes)
           compare(api.find(b.dataset.region), b, frame, "result " + id + " " + b.dataset.region);
-        stats.results = (stats.results || 0) + 1;
+        const tries = Number(bubble.dataset.retries || 0) + 1;
+        bubble.dataset.retries = String(tries);
+        // The sampler runs before the highlight's own frame callback. A result
+        // that is still moving on the first done frame is checked again.
+        if (stats.errors.length === before || tries >= 8) {
+          bubble.dataset.checked = "true";
+          stats.results = (stats.results || 0) + 1;
+        } else stats.errors.length = before;
       } else if (bubble && bubble.dataset.stage !== "done") delete bubble.dataset.checked;
       if (hole?.hidden && hole === last && bubble.dataset.step !== "backup" && bubble.dataset.stage === "done")
         stats.errors.push("empty final aperture " + bubble.dataset.step);

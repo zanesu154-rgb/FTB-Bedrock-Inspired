@@ -665,6 +665,10 @@ dialog.modal-root[open] {
   overflow-wrap: anywhere;
 }
 
+.export-art-status {
+  min-height: 4em;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -1066,8 +1070,8 @@ dialog.modal-root[open] {
 
 .release-art-banner {
   position: fixed;
-  top: 52px;
-  left: 12px;
+  right: 16px;
+  bottom: 16px;
   z-index: 40;
   width: max-content;
   max-width: min(28rem, calc(100vw - 24px));
