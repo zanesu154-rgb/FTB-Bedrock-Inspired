@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "提案する",
   "ui.joinDiscord": "Discord に参加",
   "ui.copyDiagnostics": "診断情報をコピー",
-  "ui.visits": "アクセス {pv} · 訪問者 {uv}",
   "ui.siteVersion": "サイトのバージョン {version}",
   "ui.diagnosticVersion": "バージョン {version}",
   "ui.diagnosticBrowser": "ブラウザー {browser}",

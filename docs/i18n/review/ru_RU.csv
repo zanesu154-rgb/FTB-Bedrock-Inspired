@@ -1747,7 +1747,6 @@
 "ui.suggestAChange","ui","Suggest a change","Предложить изменение","pending","","","","","提建议","sha256:12c79710e8325441af32e652bb342fbe87a74d5223ef32b5a006d89370282a6d"
 "ui.joinDiscord","ui","Join Discord","Войти в Discord","pending","","","","","加入 Discord","sha256:d2da950586b4f4c103e47ebe363bfd5136633121e2acc8f5deccae3066c0cd64"
 "ui.copyDiagnostics","ui","Copy diagnostics","Копировать диагностику","pending","","","","","复制诊断信息","sha256:8ae19dabeef827f3a7189f02930d9296816ffe0aae73c1a6930a6568381ee743"
-"ui.visits","ui","Visits {pv} · visitors {uv}","Визиты {pv} · гости {uv}","pending","","","","","访问 {pv} · 访客 {uv}","sha256:acc65182560d1deaee9a6fb520288f0749444fb4d5d18aa55cade9f99f73ead2"
 "ui.siteVersion","ui","Site version {version}","Версия сайта {version}","pending","","","","","网站版本 {version}","sha256:cd74b6732215dc4e88dc2b8109aeb71dabacecbfdd1ae59ac6fafb101ab91ca1"
 "ui.diagnosticVersion","ui","Version {version}","Версия {version}","pending","","","","","版本 {version}","sha256:633955727f3ecd6dd2743b14244e7aff3b65c23abfef648953cf53153cad3911"
 "ui.diagnosticBrowser","ui","Browser {browser}","Браузер {browser}","pending","","","","","浏览器 {browser}","sha256:3badb7fa041a49d8898adbe045f1a6e03a7cbfcda736175f7160c262ac6ca587"

@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "Đề xuất",
   "ui.joinDiscord": "Vào Discord",
   "ui.copyDiagnostics": "Sao chép chẩn đoán",
-  "ui.visits": "Lượt xem {pv} · khách {uv}",
   "ui.siteVersion": "Phiên bản trang {version}",
   "ui.diagnosticVersion": "Phiên bản {version}",
   "ui.diagnosticBrowser": "Trình duyệt {browser}",

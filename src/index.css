@@ -973,12 +973,10 @@ dialog.modal-root[open] {
   height: 32px;
 }
 
-.site-links svg {
+.site-link-emoji {
   display: block;
-  width: 16px;
-  height: 16px;
-  fill: currentColor;
-  shape-rendering: crispEdges;
+  font-size: 17px;
+  line-height: 1;
 }
 
 .topbar-compact .site-links .tool-icon {
@@ -2303,7 +2301,6 @@ dialog.modal-root[open] {
 .bounty-editor summary, .bounty-cards button { overflow-wrap: anywhere; }
 .sponsor-code { display: block; max-width: min(100%, 280px); height: auto; margin: 12px auto; }
 .diagnostics { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px var(--fallback-font); }
-.visit-count { color: var(--faint); font-size: 11px; margin: 0 0 8px; }
 .bounty-editor .field select { min-width: 0; max-width: 100%; }
 .bounty-icon { width: 26px; height: 26px; top: 41px; left: 27px; object-fit: contain; }
 .bounty-urgency { width: 5px; height: 17px; top: 41px; left: 14px; }

@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "提建议",
   "ui.joinDiscord": "加入 Discord",
   "ui.copyDiagnostics": "复制诊断信息",
-  "ui.visits": "访问 {pv} · 访客 {uv}",
   "ui.siteVersion": "网站版本 {version}",
   "ui.diagnosticVersion": "版本 {version}",
   "ui.diagnosticBrowser": "浏览器 {browser}",

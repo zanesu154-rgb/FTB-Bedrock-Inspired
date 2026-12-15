@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "제안하기",
   "ui.joinDiscord": "Discord 참여",
   "ui.copyDiagnostics": "진단 정보 복사",
-  "ui.visits": "방문 {pv} · 방문자 {uv}",
   "ui.siteVersion": "사이트 버전 {version}",
   "ui.diagnosticVersion": "버전 {version}",
   "ui.diagnosticBrowser": "브라우저 {browser}",

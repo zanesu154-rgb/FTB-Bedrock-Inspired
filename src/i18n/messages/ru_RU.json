@@ -1747,7 +1747,6 @@
   "ui.suggestAChange": "Предложить изменение",
   "ui.joinDiscord": "Войти в Discord",
   "ui.copyDiagnostics": "Копировать диагностику",
-  "ui.visits": "Визиты {pv} · гости {uv}",
   "ui.siteVersion": "Версия сайта {version}",
   "ui.diagnosticVersion": "Версия {version}",
   "ui.diagnosticBrowser": "Браузер {browser}",

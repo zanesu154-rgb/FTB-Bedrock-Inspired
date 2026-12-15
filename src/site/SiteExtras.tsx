@@ -6,7 +6,7 @@ import { publicUrl } from "../publicUrl";
 import { useEditor } from "../store/editorStore";
 import packageJson from "../../package.json";
 import {
-  DISCORD_INVITE, diagnosticLines, ensureVercount, issueLink, sponsorOrder, vercountEnabled, visitLabel,
+  DISCORD_INVITE, diagnosticLines, issueLink, sponsorOrder,
   type SponsorId,
 } from "./siteLinks";
 
@@ -36,10 +36,6 @@ export function useSponsorMenu() {
   return sponsorOrder(locale, available);
 }
 
-const pixel = (rows: string[]) => <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-  {rows.flatMap((row, y) => [...row].flatMap((cell, x) => cell === "#" ? [<rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />] : []))}
-</svg>;
-
 export function SiteLinkButtons({ sponsor, onSponsor, onFeedback }: { sponsor: boolean; onSponsor: () => void; onFeedback: () => void }) {
   const open = (event: MouseEvent<HTMLButtonElement>, next: () => void) => {
     event.currentTarget.closest("details")?.removeAttribute("open");
@@ -47,10 +43,10 @@ export function SiteLinkButtons({ sponsor, onSponsor, onFeedback }: { sponsor: b
   };
   return <div className="site-links">
     {sponsor && <button type="button" className="ghost tool-icon" aria-label={uiText("ui.supportTheAuthor")} title={uiText("ui.supportTheAuthor")} onClick={event => open(event, onSponsor)}>
-      {pixel(["................", "......##..##....", ".....#......#...", "................", "...##########...", "...#........#.##", "...#........#..#", "...#........#.##", "...#........#...", "...##########...", "....########....", "................"])}
+      <span className="site-link-emoji" aria-hidden="true">☕</span>
     </button>}
     <button type="button" className="ghost tool-icon" aria-label={uiText("ui.feedback")} title={uiText("ui.feedback")} onClick={event => open(event, onFeedback)}>
-      {pixel(["................", "..############..", "..#..........#..", "..#..........#..", "..#..........#..", "..#..........#..", "..############..", ".....##.........", "......#.........", "................"])}
+      <span className="site-link-emoji" aria-hidden="true">💬</span>
     </button>
   </div>;
 }
@@ -77,10 +73,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   };
   const bug = issueLink("bug.yml", { version: info.version, browser: info.browser, language: info.language, target: info.target });
   const lines = diagnosticLines(info);
-  return <Modal title={uiText("ui.feedback")} onClose={onClose} onSubmit={event => event.preventDefault()} footer={<>
-    <VisitCount />
-    <button type="button" onClick={onClose}>{uiText("ui.close")}</button>
-  </>}>
+  return <Modal title={uiText("ui.feedback")} onClose={onClose} onSubmit={event => event.preventDefault()} footer={<button type="button" onClick={onClose}>{uiText("ui.close")}</button>}>
     <p><a href={bug} target="_blank" rel="noreferrer">{uiText("ui.reportAProblem")}</a></p>
     <p><a href={issueLink("feature.yml")} target="_blank" rel="noreferrer">{uiText("ui.suggestAChange")}</a></p>
     {DISCORD_INVITE.startsWith("https://") && <p><a href={DISCORD_INVITE} target="_blank" rel="noreferrer">{uiText("ui.joinDiscord")}</a></p>}
@@ -88,30 +81,5 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
     <pre className="diagnostics" data-diagnostics="">{lines}</pre>
     <p className="field-hint">{message(state.siteLocale, "ui.siteVersion", { version: packageJson.version })}</p>
   </Modal>;
-}
-
-/** Hidden counters the production script fills once, at startup. The feedback dialog only reads them. */
-export function VercountHost() {
-  useEffect(() => { ensureVercount(document); }, []);
-  if (!vercountEnabled()) return null;
-  return <>
-    <span id="vercount_value_site_pv" hidden />
-    <span id="vercount_value_site_uv" hidden />
-  </>;
-}
-
-export function VisitCount() {
-  const [label, setLabel] = useState("");
-  useEffect(() => {
-    const read = () => setLabel(visitLabel(
-      document.getElementById("vercount_value_site_pv")?.textContent,
-      document.getElementById("vercount_value_site_uv")?.textContent,
-    ));
-    read();
-    const timer = window.setInterval(read, 400);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 8000);
-    return () => { window.clearInterval(timer); window.clearTimeout(stop); };
-  }, []);
-  return label ? <p className="visit-count">{label}</p> : null;
 }
 
