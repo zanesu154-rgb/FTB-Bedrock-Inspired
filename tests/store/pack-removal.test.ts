@@ -194,3 +194,32 @@ it("does not mistake signals, entity families, item tags or player tags for reso
   ];
   expect(resourceReferences(config, new Set(["sample:token", "entity:sample:token"]))).toEqual([]);
 });
+
+it("writes the catalog once per import, removal, undo or redo and never for task edits", async () => {
+  await state().createProject();
+  const id = state().projectId!;
+  const put = vi.spyOn(db.blobs, "put");
+  const writes = () => put.mock.calls.filter(([row]) => row.id === `${id}:${MAIN_PACK_CATALOG}`).length;
+  await state().importMainPack([await file("base")]);
+  await state().importMainPack([await file("addon")], true);
+  await pause();
+  expect(writes()).toBe(2);
+  await state().selectProject(id);
+  put.mockClear();
+  const questId = state().config.campaigns[0].quests[0].id;
+  for (const frameSize of [36, 38, 40]) {
+    await state().updateQuest(questId, { frameSize });
+    await pause();
+    expect((await db.projects.get(id))!.config.campaigns[0].quests[0].frameSize).toBe(frameSize);
+    expect(writes()).toBe(0);
+  }
+  state().removeImportedPack(state().packCatalog.packs[1].id);
+  await pause();
+  expect(writes()).toBe(1);
+  state().undo();
+  await pause();
+  expect(writes()).toBe(2);
+  state().redo();
+  await pause();
+  expect(writes()).toBe(3);
+});

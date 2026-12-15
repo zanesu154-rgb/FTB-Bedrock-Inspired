@@ -1,3 +1,4 @@
+import Dexie from "dexie";
 import { removePack } from "../editor/packReferences";
 import { inspectSound } from "../audio/vorbis";
 import { soundLimit, soundReferences, type SoundRef } from "../schema/sounds";
@@ -211,6 +212,8 @@ const projectRevisions = new Map<string, number>();
 // A legacy row stays untouched while browsing, changing locale or exporting
 // a backup. Its first content save upgrades both stores together.
 const pendingMigration = new Set<string>();
+// Keep only the last committed identity, without retaining large inactive libraries.
+const savedCatalogs = new Map<string, WeakRef<PackCatalog>>();
 const projectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const resetCamera = { zoom: 1, pan: { x: 0, y: 0 } };
 let booting: Promise<void> | null = null;
@@ -576,7 +579,9 @@ export const useEditor = create<EditorState>((set, get) => {
         return;
       }
       const session = await db.sessions.get(id);
-      const { resources: importedResources, packFiles, ...packCatalog } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      const { resources: importedResources, packFiles, needsUpgrade, ...packCatalog } = await readStoredCatalog((await db.blobs.get(`${id}:${MAIN_PACK_CATALOG}`))?.blob);
+      if (needsUpgrade) savedCatalogs.delete(id);
+      else savedCatalogs.set(id, new WeakRef(packCatalog));
       const { iconUrls, uploadedIconIds } = await readIconUrls(id, row.skinOverrides ?? {}, importedResources);
       const backgrounds = await readMediaState(id);
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
@@ -1518,8 +1523,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const packs = [...(append ? current.packs : []), ...added];
       const available = new Set(Object.keys(mergePackResources(packs)));
       const next = { packs, legacyAddons: append ? current.legacyAddons : [], removedIds: current.removedIds.filter(id => !available.has(id)) };
-      await db.blobs.put({ id: `${projectId}:${MAIN_PACK_CATALOG}`, projectId, logicalId: MAIN_PACK_CATALOG,
-        blob: new Blob([JSON.stringify(next)], { type: "application/json" }) });
+      await persistCatalog(projectId, next);
       if (projectId === get().projectId) {
         changePackCatalog(next);
       }
@@ -1709,11 +1713,25 @@ function scheduleProject() {
   }, 300));
 }
 
+async function persistCatalog(projectId: string, catalog: PackCatalog) {
+  if (savedCatalogs.get(projectId)?.deref() === catalog) return;
+  const id = `${projectId}:${MAIN_PACK_CATALOG}`;
+  const transaction = Dexie.currentTransaction;
+  if (catalog.packs.length || catalog.removedIds.length || catalog.legacyAddons.length) {
+    await db.blobs.put({ id, projectId, logicalId: MAIN_PACK_CATALOG,
+      blob: new Blob([JSON.stringify(catalog)], { type: "application/json" }) });
+  } else {
+    await db.blobs.delete(id);
+  }
+  // A migration or translation batch can still roll back after the blob write.
+  const remember = () => { savedCatalogs.set(projectId, new WeakRef(catalog)); };
+  if (transaction) transaction.on("complete", remember);
+  else remember();
+}
+
 async function persistProject(state: EditorState) {
   if (!state.projectId) return;
-  if (state.packCatalog.packs.length || state.packCatalog.removedIds.length || state.packCatalog.legacyAddons.length) await db.blobs.put({ id: `${state.projectId}:${MAIN_PACK_CATALOG}`, projectId: state.projectId, logicalId: MAIN_PACK_CATALOG,
-    blob: new Blob([JSON.stringify(state.packCatalog)], { type: "application/json" }) });
-  else await db.blobs.delete(`${state.projectId}:${MAIN_PACK_CATALOG}`);
+  await persistCatalog(state.projectId, state.packCatalog);
   await db.projects.update(state.projectId, {
     editorSchemaVersion: EDITOR_SCHEMA_VERSION,
     name: state.name,

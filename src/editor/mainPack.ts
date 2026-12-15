@@ -313,7 +313,7 @@ export async function readStoredCatalog(blob?: Blob) {
     legacyAddons = names.slice(1);
   }
   const removedIds = Array.isArray(values.removedIds) ? values.removedIds.filter((id): id is string => typeof id === "string") : [];
-  return { packs, legacyAddons, removedIds, resources: mergePackResources(packs), packFiles: [...packs.map(pack => pack.name), ...legacyAddons] };
+  return { needsUpgrade: !!blob && !Array.isArray(values.packs), packs, legacyAddons, removedIds, resources: mergePackResources(packs), packFiles: [...packs.map(pack => pack.name), ...legacyAddons] };
 }
 
 export async function readStoredResources(blob?: Blob): Promise<ImportedResources> {
