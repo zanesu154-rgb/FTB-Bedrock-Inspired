@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "当前为{value}，来自项目",
   "ui.lockedProgressFromChapter": "当前为{value}，来自章节",
   "tzgq.ui.more_completed": "另有 %1 个任务完成",
-  "tzgq.ui.hourglass": "解锁后自动完成"
+  "tzgq.ui.hourglass": "解锁后自动完成",
+  "ui.releaseArtFailed": "原版贴图加载失败",
+  "ui.retry": "重试",
+  "validation.vanillaArtDownloadFailed": "原版贴图没有下载完成，昼夜条件导出时不显示小图标。"
 }

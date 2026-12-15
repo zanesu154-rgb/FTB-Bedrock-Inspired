@@ -4,7 +4,7 @@
 
 BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java 版 FTB Quests。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。无需安装，打开网页即可使用。
 
-**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [测试站](https://l-f-m-c.github.io/ftb-preview/) · [更新日志](CHANGELOG.md)
+**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [更新日志](CHANGELOG.md)
 
 当前版本 **v1.1.0**。游戏内编辑计划在 v2.0.0 推出。
 

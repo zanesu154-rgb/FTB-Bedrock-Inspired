@@ -15,30 +15,105 @@ import { isPng } from "../skin/uploads";
 
 export type ArtSource = "release" | "official-render" | "official-flat" | "spawn-egg";
 export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource>; catalog?: OfficialCatalog };
+const INDEX_TIMEOUT_MS = 20_000;
+const PNG_TIMEOUT_MS = 15_000;
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 let art: ReleaseArt | undefined;
 let pending: Promise<void> | undefined;
+let indexFailed = false;
+let iconDownloadFailed = false;
+let artEpoch = 0;
+let retries = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+const notify = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
 export const getReleaseArt = () => art;
+export const releaseArtEpoch = () => artEpoch;
+export const releaseArtDownloadFailed = () => indexFailed || iconDownloadFailed;
 
-async function loadReleaseArt() {
-  pending ??= fetch(publicUrl("editor-art/index.json"), { signal: AbortSignal.timeout(5000) }).then(async response => {
-      if (!response.ok) return;
-      const data = await response.json();
-      if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) return;
-      art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
-      for (const listener of listeners) listener();
-    }).catch(() => { /* The bundled art remains usable offline. */ });
-  await pending;
+function clearRetry() {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = undefined;
+}
+
+function scheduleRetry() {
+  if (retries >= RETRY_DELAYS_MS.length) return;
+  const delay = RETRY_DELAYS_MS[retries++];
+  clearRetry();
+  const timer = setTimeout(() => { void loadReleaseArt(); }, delay);
+  if (typeof timer === "object" && timer && "unref" in timer) timer.unref();
+  retryTimer = timer;
+}
+
+async function readIndex() {
+  const response = await fetch(publicUrl("editor-art/index.json"), { signal: AbortSignal.timeout(INDEX_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(String(response.status));
+  const data = await response.json();
+  if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) throw new Error("format");
+  art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
+  indexFailed = false;
+  retries = 0;
+  artEpoch++;
+  notify();
+}
+
+export async function loadReleaseArt() {
+  if (art) return art;
+  let task = pending;
+  if (!task) {
+    task = readIndex();
+    pending = task;
+    task.then(() => {
+      if (pending === task) pending = undefined;
+    }, () => {
+      if (pending === task) pending = undefined;
+      indexFailed = true;
+      notify();
+      scheduleRetry();
+    });
+  }
+  try { await task; } catch { /* A failed index stays retryable; bundled art still works. */ }
   return art;
+}
+
+export function retryReleaseArt() {
+  clearRetry();
+  retries = 0;
+  indexFailed = false;
+  iconDownloadFailed = false;
+  releasePngCache.clear();
+  artEpoch++;
+  notify();
+  if (!art) void loadReleaseArt();
+}
+
+export function resetReleaseArtForTests() {
+  clearRetry();
+  art = undefined;
+  pending = undefined;
+  indexFailed = false;
+  iconDownloadFailed = false;
+  artEpoch = 0;
+  retries = 0;
+  releasePngCache.clear();
 }
 
 export function useReleaseArt() {
   useEffect(() => { void loadReleaseArt(); }, []);
   return useSyncExternalStore(subscribe, getReleaseArt, () => undefined);
+}
+
+export function useReleaseArtProblem() {
+  useEffect(() => { void loadReleaseArt(); }, []);
+  return useSyncExternalStore(subscribe, releaseArtDownloadFailed, () => false);
+}
+
+export function useReleaseArtEpoch() {
+  return useSyncExternalStore(subscribe, releaseArtEpoch, () => 0);
 }
 
 export function releaseItemIconIds(art: ReleaseArt | undefined): string[] {
@@ -112,23 +187,38 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
   explicitIcons.forEach(id => independentIcons.add(id));
   const fetchPng = (url: string) => {
     // Preview refreshes ask for the same icons again; keep each download (and its buffer identity).
-    let pending = releasePngCache.get(url);
-    if (!pending) {
-      pending = (async () => {
-        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        if (!response.ok) throw new Error(String(response.status));
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (!isPng(bytes)) throw new Error("Invalid icon");
-        return bytes;
+    let cached = releasePngCache.get(url);
+    if (!cached) {
+      cached = (async () => {
+        let last: unknown;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const response = await fetch(url, { signal: AbortSignal.timeout(PNG_TIMEOUT_MS) });
+            if (!response.ok) throw new Error(String(response.status));
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (!isPng(bytes)) throw new Error("Invalid icon");
+            return bytes;
+          } catch (error) {
+            last = error;
+          }
+        }
+        throw last;
       })();
-      releasePngCache.set(url, pending);
-      pending.catch(() => releasePngCache.delete(url));
+      releasePngCache.set(url, cached);
+      cached.catch(() => releasePngCache.delete(url));
     }
-    return pending;
+    return cached;
+  };
+  const noteIconFailure = () => {
+    unavailable = true;
+    if (!iconDownloadFailed) {
+      iconDownloadFailed = true;
+      notify();
+    }
   };
   // Keep large projects from opening a request per icon at the same time.
-  for (let offset = 0; index && offset < ids.length; offset += 16) {
-    await Promise.all(ids.slice(offset, offset + 16).map(async id => {
+  for (let offset = 0; index && offset < ids.length; offset += 8) {
+    await Promise.all(ids.slice(offset, offset + 8).map(async id => {
       if (id.startsWith("entity:")) {
         const urls = releaseEntityIcons(index, id.slice("entity:".length));
         if (!urls.length) return;
@@ -139,7 +229,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
             if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
             frames.push(bytes);
           } catch {
-            unavailable = true;
+            noteIconFailure();
           }
         }
         if (frames.length) {
@@ -157,7 +247,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
             if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
             frames.push(bytes);
           } catch {
-            unavailable = true;
+            noteIconFailure();
           }
         }
         if (frames.length) icons.set(id, frames[0]);
@@ -173,7 +263,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
         if (!isReleasePng(bytes)) throw new Error("Invalid icon size");
         icons.set(id, bytes);
       } catch {
-        unavailable = true;
+        noteIconFailure();
       }
     }));
   }
@@ -181,7 +271,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
     if (uploadedIds?.has(id) || icons.has(id) || icons.has(nodeReleaseKey(id) ?? id)) continue;
     const url = editorIconUrl(id);
     if (!url) continue;
-    try { icons.set(id, await fetchPng(url)); } catch { unavailable = true; }
+    try { icons.set(id, await fetchPng(url)); } catch { noteIconFailure(); }
   }
   return { icons, iconSequences, unavailable, bytes: [...icons.values()].reduce((total, bytes) => total + bytes.byteLength, 0) };
 }

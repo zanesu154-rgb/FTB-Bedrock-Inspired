@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "현재 {value}, 프로젝트에서",
   "ui.lockedProgressFromChapter": "현재 {value}, 챕터에서",
   "tzgq.ui.more_completed": "퀘스트 %1개 더 완료",
-  "tzgq.ui.hourglass": "해금되면 자동으로 완료됩니다"
+  "tzgq.ui.hourglass": "해금되면 자동으로 완료됩니다",
+  "ui.releaseArtFailed": "바닐라 텍스처를 불러오지 못했습니다",
+  "ui.retry": "다시 시도",
+  "validation.vanillaArtDownloadFailed": "바닐라 텍스처 다운로드가 끝나지 않았습니다. 낮과 밤 조건은 내보낼 때 작은 아이콘 없이 나갑니다."
 }

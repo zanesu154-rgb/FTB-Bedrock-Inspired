@@ -54,7 +54,15 @@ describe("when export", () => {
     expect(chest).toContain("textures/tzgq/time_day");
     expect(chest).toContain("textures/tzgq/time_night");
 
-    await expect(buildPackFiles({ ...input, releaseIcons: new Map() }, true)).rejects.toThrow("缺少白天闹钟图 editor-art/items/clock.png");
+    const missing = await buildPackFiles({ ...input, releaseIcons: new Map(), releaseArtFailed: true }, true);
+    expect(missing.files.has("Quests_RP/textures/tzgq/time_day.png")).toBe(false);
+    expect(missing.files.has("Quests_RP/textures/tzgq/time_night.png")).toBe(false);
+    expect(JSON.stringify(missing.chestUi)).not.toContain("time_day");
+    expect(JSON.stringify(missing.chestUi)).not.toContain("time_night");
+
+    await expect(buildPackFiles({
+      ...input, releaseIcons: new Map(), releaseArt: { items: new Set<string>() },
+    }, true)).rejects.toThrow("缺少白天闹钟图 editor-art/items/clock.png");
 
     // The self-check reads chest_screen.json, which only a real export writes.
     const exported = await buildPackFiles(input);

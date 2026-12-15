@@ -10,7 +10,7 @@ import { frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { editorArtwork, loadPackReleaseIcons, useReleaseArt } from "./releaseArt";
+import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { GraphCanvas } from "./GraphCanvas";
@@ -94,7 +94,7 @@ editTextures.set("textures/tzgq/secret_mark", { url: publicUrl("template/Quests_
 editTextures.set("textures/tzgq/question_icon", { url: publicUrl("template/Quests_RP/textures/tzgq/question_icon.png"), pixels: [64, 64] });
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
-  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles" | "campaignId" | "chapterId" | "pageId">;
+  "config" | "lang" | "itemNames" | "importedResources" | "skinId" | "edgeWidth" | "bookTarget" | "iconUrls" | "uploadedIconIds" | "projectId" | "readUploads" | "backgroundFiles" | "campaignId" | "chapterId" | "pageId"> & { artEpoch?: number };
 
 type PreviewEntry = {
   inputs: PreviewInputs;
@@ -110,6 +110,7 @@ function findPreview(inputs: PreviewInputs) {
   const cached = lastPreview?.inputs;
   if (cached && cached.projectId === inputs.projectId && cached.config === inputs.config &&
       cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth &&       cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
+      (inputs.artEpoch === undefined || cached.artEpoch === inputs.artEpoch) &&
       cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles &&
       (demoFrame || (cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId))) return lastPreview;
 }
@@ -174,7 +175,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
     tutorialPreview: demoFrame, config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
-    template, uploads, releaseIcons: release.icons, uploadedIconIds, loadFrame: async path => template.get(path) ?? fetchAsset(path), confirmOverLimit: true,
+    template, uploads, releaseIcons: release.icons, releaseArt: getReleaseArt(), releaseArtFailed: release.unavailable, uploadedIconIds, loadFrame: async path => template.get(path) ?? fetchAsset(path), confirmOverLimit: true,
     // The fixed tour book includes all pages, so validation jumps and page practice can reuse the artifact.
     backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: demoFrame ? undefined : { campaignId, chapterId, pageId },
   }, true);
@@ -354,6 +355,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
     setChoicePreview(null);
     setLotteryPreview(null);
   }, [editing, state.campaignId, state.chapterId, state.pageId]);
+  const artEpoch = useReleaseArtEpoch();
   const { config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, projectId, backgroundFiles, backgroundUrls, backgroundSizes } = state;
   useEffect(() => { setDrawerOpen(false); }, [projectId, skinId, state.display]);
 
@@ -373,7 +375,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
   useEffect(() => {
     if (!loadPack) return;
     const entry = cachedPreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles,
-      campaignId: state.campaignId, chapterId: state.chapterId, pageId: state.pageId });
+      campaignId: state.campaignId, chapterId: state.chapterId, pageId: state.pageId, artEpoch });
     let canceled = false;
     setError("");
     void entry.pending.then(() => {
@@ -382,7 +384,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       if (!canceled) setError(failure instanceof Error ? failure.message : String(failure));
     });
     return () => { canceled = true; };
-  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles, loadPack, state.campaignId, state.chapterId, state.pageId]);
+  }, [config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, projectId, readUploads, backgroundFiles, loadPack, state.campaignId, state.chapterId, state.pageId, artEpoch]);
 
   const campaign = config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);

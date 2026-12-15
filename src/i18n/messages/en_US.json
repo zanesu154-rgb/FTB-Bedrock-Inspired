@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "Currently {value}, from the project",
   "ui.lockedProgressFromChapter": "Currently {value}, from the chapter",
   "tzgq.ui.more_completed": "%1 more quests completed",
-  "tzgq.ui.hourglass": "Completes automatically when unlocked"
+  "tzgq.ui.hourglass": "Completes automatically when unlocked",
+  "ui.releaseArtFailed": "Vanilla textures failed to load",
+  "ui.retry": "Retry",
+  "validation.vanillaArtDownloadFailed": "Vanilla textures did not finish downloading. Day and night conditions export without the small icon."
 }
