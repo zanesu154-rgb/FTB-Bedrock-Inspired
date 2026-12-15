@@ -1768,5 +1768,12 @@
   "tzgq.ui.hourglass": "解除されると自動で完了します",
   "ui.releaseArtFailed": "バニラの画像を読み込めませんでした",
   "ui.retry": "再試行",
-  "validation.vanillaArtDownloadFailed": "バニラの画像のダウンロードが完了していません。昼夜の条件は書き出し時に小さなアイコンを表示しません。"
+  "validation.vanillaArtDownloadFailed": "バニラの画像のダウンロードが完了していません。昼夜の条件は書き出し時に小さなアイコンを表示しません。",
+  "ui.packs.remove": "パックを削除",
+  "ui.packs.legacyReimport": "メインパックと追加パックを再インポートすると個別に削除できます。",
+  "ui.packs.removeMainConfirm": "「{name}」を削除すると、メインパックとすべての追加パックが削除されます。続行しますか？",
+  "ui.packs.removeConfirm": "追加パック「{name}」を削除しますか？",
+  "ui.packs.referencesRemain": "以下の参照は定義を失います。クエスト内容は保持され、検証でエラーが表示されます。参照をクリックして確認できます。",
+  "ui.packs.moreReferences": "ほか {n} 件",
+  "ui.packs.missingResource": "{id} を提供するパックが削除されました。再インポートするか参照を変更してください。"
 }

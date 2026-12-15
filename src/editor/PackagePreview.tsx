@@ -141,6 +141,15 @@ function releaseTextureUrls() {
 
 const settling = new Set<PreviewEntry>();
 
+// A removed library must not retain its generated texture URLs in the preview cache.
+useEditor.subscribe((state, previous) => {
+  if (state.packCatalog === previous.packCatalog) return;
+  lastPreview = undefined;
+  settling.clear();
+  releaseTextureUrls();
+});
+
+
 function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   const match = findPreview(inputs);
   if (match) return match;
@@ -150,6 +159,7 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
     inputs, urls,
     pending: generatePreview(inputs, urls).then(artifact => {
       entry.artifact = artifact;
+      if (lastPreview !== entry && !settling.has(entry)) releaseTextureUrls();
     }, error => {
       urls.length = 0;
       // A failed refresh (a new site build deployed meanwhile, a missing asset) leaves the previous

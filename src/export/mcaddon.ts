@@ -61,6 +61,7 @@ export type PackInput = {
   lang: LangPack;
   itemNames?: ItemNames;
   importedResources?: ImportedResources;
+  removedResourceIds?: readonly string[];
   copyImportedTextures?: boolean;
   includeMainPackDependencies?: boolean;
   identity: ExportIdentity;
@@ -130,6 +131,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     siteLocale: input.siteLocale,
     lang: input.lang,
     itemNames: input.itemNames,
+    removedResourceIds: input.removedResourceIds,
+    uploadedIconIds,
     bookTarget: input.bookTarget,
     edgeWidth: input.edgeWidth,
     skin: { ...input.skin, icons: iconsForValidation, vanilla: new Set([

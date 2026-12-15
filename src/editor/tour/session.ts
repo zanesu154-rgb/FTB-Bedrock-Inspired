@@ -150,6 +150,7 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
       "iconUrls",
       "importedResources",
       "packFiles",
+      "packCatalog",
       "itemNames",
       "backgroundUrls",
       "backgroundFiles",
@@ -231,7 +232,7 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
       (["item", "block"].includes(id) &&
         !Object.values(store().importedResources).some((r) => r.kind === id && r.icon)))
   ) {
-    useEditor.setState({ iconUrls: initial.iconUrls, packFiles: [], importedResources: {}, itemNames: {} });
+    useEditor.setState({ iconUrls: initial.iconUrls, packFiles: [], packCatalog: { packs: [], legacyAddons: [], removedIds: [] }, importedResources: {}, itemNames: {} });
     await loadPacks(false);
     if (id !== "append") await loadPacks(true);
     signal.throwIfAborted();

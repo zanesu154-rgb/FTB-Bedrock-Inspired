@@ -1768,5 +1768,12 @@
   "tzgq.ui.hourglass": "Tự hoàn thành khi được mở khóa",
   "ui.releaseArtFailed": "Không tải được hình vanilla",
   "ui.retry": "Thử lại",
-  "validation.vanillaArtDownloadFailed": "Hình vanilla chưa tải xong. Điều kiện ngày và đêm xuất ra mà không có biểu tượng nhỏ."
+  "validation.vanillaArtDownloadFailed": "Hình vanilla chưa tải xong. Điều kiện ngày và đêm xuất ra mà không có biểu tượng nhỏ.",
+  "ui.packs.remove": "Xóa gói",
+  "ui.packs.legacyReimport": "Nhập lại gói chính và các gói bổ sung để có thể xóa riêng từng gói.",
+  "ui.packs.removeMainConfirm": "Xóa “{name}” sẽ xóa gói chính và mọi gói bổ sung. Tiếp tục?",
+  "ui.packs.removeConfirm": "Xóa gói bổ sung “{name}”?",
+  "ui.packs.referencesRemain": "Các tham chiếu này sẽ mất định nghĩa. Nội dung nhiệm vụ được giữ lại và kiểm tra sẽ báo lỗi. Nhấp vào tham chiếu để kiểm tra.",
+  "ui.packs.moreReferences": "Còn {n} tham chiếu",
+  "ui.packs.missingResource": "Gói cung cấp tài nguyên {id} đã bị xóa. Hãy nhập lại hoặc sửa tham chiếu này."
 }

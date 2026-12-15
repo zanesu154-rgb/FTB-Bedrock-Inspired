@@ -1,3 +1,4 @@
+import { resourceReferences } from "../editor/packReferences";
 import type { ImportedResource, ImportedResources, PackReference } from "../editor/mainPack";
 import type { QuestConfig } from "../schema/quest";
 import { releaseIdFor } from "../skin/vanilla-icons";
@@ -26,6 +27,11 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
       }
       for (const reward of quest.rewards) if (reward.type === "item") add(reward.itemId);
     }
+  }
+  // Includes nested reward choices/lotteries, filters, bounty and chapter/page settings.
+  for (const ref of resourceReferences(config, new Set(Object.keys(resources ?? {})))) {
+    if (/(?:^|\.)(?:icon|iconIds)(?:\.|$)/.test(ref.loc.field ?? "") && uploads?.has(ref.id)) continue;
+    add(ref.key);
   }
   return used;
 }
