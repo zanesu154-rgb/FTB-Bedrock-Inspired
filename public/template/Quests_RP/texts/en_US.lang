@@ -148,3 +148,5 @@ tzgq.ui.bounty_rarity_legend=Legendary
 tzgq.ui.bounty_extra_timed=[Extra] Time limit
 tzgq.ui.bounty_extra_no_death=[Extra] No deaths
 tzgq.ui.bounty_extra_both=[Extra] Time limit / No deaths
+tzgq.ui.more_completed=%1 more quests completed
+tzgq.ui.hourglass=Completes automatically when unlocked

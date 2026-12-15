@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "版本 {version}",
   "ui.diagnosticBrowser": "浏览器 {browser}",
   "ui.diagnosticLanguage": "语言 {language}",
-  "ui.diagnosticTarget": "目标 {target}"
+  "ui.diagnosticTarget": "目标 {target}",
+  "ui.lockedProgress": "未解锁时的进度",
+  "ui.lockedProgressComplete": "直接完成",
+  "ui.lockedProgressRemember": "先记着，解锁后完成",
+  "ui.lockedProgressAfterUnlock": "解锁后才计",
+  "ui.inheritSetting": "继承",
+  "ui.lockedProgressHint": "未解锁任务现在默认可以直接完成，如需旧行为请改为「解锁后才计」。",
+  "ui.lockedProgressPublished": "只影响之后的进度，之前未记录的事件无法补回。",
+  "ui.submitAfterUnlock": "解锁后才会提交",
+  "ui.waitingUnlock": "已满足，等待解锁",
+  "ui.hourglassHint": "解锁后自动完成",
+  "ui.lockedProgressFromProject": "当前为{value}，来自项目",
+  "ui.lockedProgressFromChapter": "当前为{value}，来自章节",
+  "tzgq.ui.more_completed": "另有 %1 个任务完成",
+  "tzgq.ui.hourglass": "解锁后自动完成"
 }

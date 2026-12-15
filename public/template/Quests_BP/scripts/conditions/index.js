@@ -119,9 +119,140 @@ export function itemEventKeys(itemId, itemStack) {
   return [itemId, ...tags.map(tag => `#${tag}`)];
 }
 
+let activeBatch;
+
+function lockedMode(campaign, quest, indexed) {
+  return indexed ?? quest.lockedProgress
+    ?? campaign.chapters?.find(entry => entry.id === quest.chapterId)?.lockedProgress
+    ?? campaign.lockedProgress
+    ?? "complete";
+}
+
+function progressGate(scope, campaign, quest, snapshot, indexed) {
+  const record = snapshot.record(quest.id);
+  const open = unlocked(scope, campaign, quest, snapshot);
+  if (scope.bountyRecord) return open ? "finish" : "skip";
+  if ((record?.cycle ?? 0) > 0) return open ? "finish" : "skip";
+  if (open) return "finish";
+  const mode = lockedMode(campaign, quest, indexed);
+  if (mode === "afterUnlock") return "skip";
+  const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+  if (chapter?.requires && !snapshot.chapter?.(chapter.id)) return "count";
+  return mode === "complete" ? "finish" : "count";
+}
+
+function applyProgress(record, quest, condition, count, gate) {
+  markCondition(record, quest, condition, count);
+  if (gate !== "finish" && record.complete) {
+    record.complete = false;
+    delete record.claimedAt;
+    record.awaitingUnlock = true;
+  } else if (record.complete) delete record.awaitingUnlock;
+}
+
+function chaptersOpenedBy(campaign, quest, snapshot) {
+  const chapters = campaign.chapters ?? [];
+  const opened = [];
+  for (let index = 0; index < chapters.length; index++) {
+    const chapter = chapters[index];
+    const requirement = chapter.requires;
+    if (!requirement) continue;
+    if ("quests" in requirement) {
+      if (requirement.quests.includes(quest.id)) opened.push(chapter.id);
+    } else if (index > 0 && quest.chapterId === chapters[index - 1].id && snapshot.chapter(chapter.id)) opened.push(chapter.id);
+  }
+  return opened;
+}
+
+function releaseHeld(scope, campaign, snapshot, batch) {
+  const seen = new Set(batch.map(quest => quest.id));
+  const queue = [...batch];
+  for (let index = 0; index < queue.length && index < 64; index++) {
+    const opened = new Set(chaptersOpenedBy(campaign, queue[index], snapshot));
+    const next = [
+      ...(campaign.successors?.get(queue[index].id) ?? []),
+      ...(campaign.quests ?? []).filter(quest => opened.has(quest.chapterId)),
+    ];
+    for (const quest of next) {
+      if (seen.has(quest.id)) continue;
+      seen.add(quest.id);
+      const record = snapshot.record(quest.id);
+      if (!record || record.complete) continue;
+      const ready = quest.conditions?.length && quest.conditions.every(entry => conditionState(record, entry.id).done);
+      if (!ready || progressGate(scope, campaign, quest, snapshot) !== "finish") continue;
+      const completed = transact(scope, campaign, quest, (current, save) => {
+        if (current.complete || !quest.conditions.every(entry => conditionState(current, entry.id).done)) return false;
+        current.complete = true;
+        delete current.awaitingUnlock;
+        if (!quest.rewards?.length) current.claimedAt = Date.now();
+        save();
+        return true;
+      }, snapshot);
+      if (completed) {
+        batch.push(quest);
+        queue.push(quest);
+      }
+    }
+  }
+}
+
+function announceBatch(player, campaign, scope, quests, snapshot) {
+  if (!quests.length) return;
+  const soundedChapters = new Set();
+  let questSounded = false;
+  quests.forEach((quest, index) => {
+    if (!player) return;
+    let chapterSound;
+    if (!scope.bountyRecord && !quest.optional && !snapshot.record(quest.id)?.cycle) {
+      const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+      const ref = chapter?.completionSound ?? campaign.sounds?.chapterComplete;
+      if (ref?.id && ref.source !== "silent" && (ref.volume ?? 1) > 0 && chapter && !soundedChapters.has(chapter.id)) {
+        const { done, total } = snapshot.progress(quest.chapterId);
+        if (total > 0 && done === total) {
+          chapterSound = ref;
+          soundedChapters.add(chapter.id);
+        }
+      }
+    }
+    const own = quest.completionSound ?? campaign.sounds?.questComplete;
+    const sound = chapterSound ?? (!questSounded ? own : undefined);
+    if (sound && !chapterSound) questSounded = true;
+    if (sound && !scope.bountyRecord && typeof playQuestSound === "function") playQuestSound(player, sound);
+    if (index < 3 && !quests.silent?.has(quest.id) && typeof enqueueQuestToast === "function") {
+      const quiet = index > 0 && !chapterSound && !own;
+      const shown = chapterSound ? { ...quest, completionSound: chapterSound } : quiet ? { ...quest, completionSound: { source: "silent" } } : quest;
+      enqueueQuestToast(player, campaign, shown, snapshot);
+    }
+    autoClaim(player, campaign, scope, quest, snapshot);
+  });
+  if (player && quests.length > 3) player.sendMessage?.({ translate: "tzgq.ui.more_completed", with: [String(quests.length - 3)] });
+}
+
+function runSettled(player, campaign, scope, snapshot, fn) {
+  const batch = [];
+  batch.silent = new Set();
+  const previous = activeBatch;
+  activeBatch = batch;
+  try {
+    fn();
+    releaseHeld(scope, campaign, snapshot, batch);
+  } finally {
+    activeBatch = previous;
+  }
+  if (previous) {
+    previous.push(...batch);
+    for (const id of batch.silent) previous.silent.add(id);
+  } else announceBatch(player, campaign, scope, batch, snapshot);
+}
+
 // Called only after a successful incomplete -> complete transaction. A ready
 // item-submission toast is informational and does not count as completion.
 function afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady = false) {
+  if (activeBatch) {
+    activeBatch.push(quest);
+    if (notifiedReady) activeBatch.silent.add(quest.id);
+    return;
+  }
   // BEGIN sound policy
   // Completion sounds are exclusive. A repeat cycle has already contributed
   // to chapter progress, and optional quests never fill the last required slot.
@@ -146,6 +277,10 @@ function afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady
 }
 
 export function inspect(player, campaign, scope, dimensionsOnly = false, firstQuest, snapshot = createProgressSnapshot(scope, campaign)) {
+  return runSettled(player, campaign, scope, snapshot, () => inspectNow(player, campaign, scope, dimensionsOnly, firstQuest, snapshot));
+}
+
+function inspectNow(player, campaign, scope, dimensionsOnly, firstQuest, snapshot) {
   const collectOnly = dimensionsOnly === "collect";
   const dimsOnly = dimensionsOnly === true || dimensionsOnly === "dimensions";
   if (collectOnly && campaign.hasCollect === false && !campaign.hasSubmit) return;
@@ -158,7 +293,8 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
     rollRepeatable(scope, campaign, quest, snapshot);
     let becameReady = false;
     const completed = transact(scope, campaign, quest, (record, save) => {
-      if (record.complete || !unlocked(scope, campaign, quest, snapshot)) return false;
+      const gate = progressGate(scope, campaign, quest, snapshot);
+      if (record.complete || gate === "skip") return false;
       let changed = false;
       for (const condition of quest.conditions) {
         if (conditionState(record, condition.id).done) continue;
@@ -181,13 +317,15 @@ export function inspect(player, campaign, scope, dimensionsOnly = false, firstQu
           matches = collectCount(counts, condition) >= condition.count;
         }
         if (matches) {
-          markCondition(record, quest, condition, condition.count ?? 1);
+          applyProgress(record, quest, condition, condition.count ?? 1, gate);
           changed = true;
         }
       }
       if (!dimsOnly && !record.complete && quest.conditions.some(isSubmitCondition)) {
         const ready = readyToSubmit(record, quest, () => (counts ??= countInventory(player)));
-        if (ready && !record.readyToast) {
+        // A locked quest can already be holding the items. Wait until it unlocks
+        // before marking or announcing that; a flag already stored keeps the old path.
+        if (ready && !record.readyToast && unlocked(scope, campaign, quest, snapshot)) {
           record.readyToast = true;
           becameReady = true;
           changed = true;
@@ -231,17 +369,18 @@ export function inspectCollect(player, campaign, scope, snapshot) {
 
 export function completeCondition(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
   let changed = false;
-  const completed = transact(scope, campaign, quest, (record, save) => {
-    const current = conditionState(record, condition.id);
-    if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
-    markCondition(record, quest, condition, condition.count ?? 1);
-    changed = true;
-    save();
-    return record.complete;
-  }, snapshot);
-  if (completed && player) {
-    afterCompletion(player, campaign, scope, quest, snapshot);
-  }
+  runSettled(player, campaign, scope, snapshot, () => {
+    const completed = transact(scope, campaign, quest, (record, save) => {
+      const current = conditionState(record, condition.id);
+      const gate = progressGate(scope, campaign, quest, snapshot);
+      if (record.complete || current.done || gate === "skip") return false;
+      applyProgress(record, quest, condition, condition.count ?? 1, gate);
+      changed = true;
+      save();
+      return gate === "finish" && record.complete;
+    }, snapshot);
+    if (completed && player) afterCompletion(player, campaign, scope, quest, snapshot);
+  });
   return changed;
 }
 
@@ -281,9 +420,9 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
   if (!candidates?.length) return 0;
   snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
-  const eligible = candidates.filter(({ quest, condition }) => {
+  const eligible = candidates.filter(({ quest, condition, mode }) => {
     const record = snapshot.record(quest.id);
-    return !record.complete && !conditionState(record, condition.id).done && unlocked(scope, campaign, quest, snapshot);
+    return !record.complete && !conditionState(record, condition.id).done && progressGate(scope, campaign, quest, snapshot, mode) !== "skip";
   });
   place = resolvePlace(place, eligible);
   const biomeState = { done: false };
@@ -301,20 +440,21 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
     return cachedTime;
   };
   let credited = 0;
-  for (const { quest, condition } of eligible) {
-    if (whenIsActive(condition.when) && !matchesWhen(condition.when, place, biomeState, readTime)) continue;
-    const completed = transact(scope, campaign, quest, (record, save) => {
-      const current = conditionState(record, condition.id);
-      if (record.complete || current.done || !unlocked(scope, campaign, quest, snapshot)) return false;
-      markCondition(record, quest, condition, current.count + 1);
-      credited++;
-      save();
-      return record.complete;
-    }, snapshot);
-    if (completed && player) {
-      afterCompletion(player, campaign, scope, quest, snapshot);
+  runSettled(player, campaign, scope, snapshot, () => {
+    for (const { quest, condition, mode } of eligible) {
+      if (whenIsActive(condition.when) && !matchesWhen(condition.when, place, biomeState, readTime)) continue;
+      const completed = transact(scope, campaign, quest, (record, save) => {
+        const current = conditionState(record, condition.id);
+        const gate = progressGate(scope, campaign, quest, snapshot, mode);
+        if (record.complete || current.done || gate === "skip") return false;
+        applyProgress(record, quest, condition, current.count + 1, gate);
+        credited++;
+        save();
+        return gate === "finish" && record.complete;
+      }, snapshot);
+      if (completed && player) afterCompletion(player, campaign, scope, quest, snapshot);
     }
-  }
+  });
   return credited;
 }
 
@@ -433,7 +573,7 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
   }, snapshot);
   if (result === "success" && becameComplete) {
     // The ready toast already announced this quest; submitting it is the player's own action.
-    afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady);
+    runSettled(player, campaign, scope, snapshot, () => afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady));
   }
   return result;
 }

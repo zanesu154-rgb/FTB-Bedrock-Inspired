@@ -18,8 +18,9 @@ export function localized(lang: LangPack, locale: keyof LangPack, key: string) {
   return resolveProjectText(lang, locale, key).value || key;
 }
 
-export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState | "cooldown"): QuestState {
+export function simulatedNodeVisual(mode: PreviewMode, deps: readonly string[], override?: QuestState | "cooldown" | "hourglass"): QuestState {
   if (override === "cooldown") return COMPLETE;
+  if (override === "hourglass") return LOCKED;
   return override ?? nodeVisual(mode, deps);
 }
 

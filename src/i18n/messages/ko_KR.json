@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "버전 {version}",
   "ui.diagnosticBrowser": "브라우저 {browser}",
   "ui.diagnosticLanguage": "언어 {language}",
-  "ui.diagnosticTarget": "대상 {target}"
+  "ui.diagnosticTarget": "대상 {target}",
+  "ui.lockedProgress": "잠긴 동안의 진행",
+  "ui.lockedProgressComplete": "바로 완료",
+  "ui.lockedProgressRemember": "기록하고, 해금 후 완료",
+  "ui.lockedProgressAfterUnlock": "해금 후에만 집계",
+  "ui.inheritSetting": "상속",
+  "ui.lockedProgressHint": "잠긴 퀘스트는 이제 기본적으로 완료됩니다. 이전 동작은 「해금 후에만 집계」를 선택하세요.",
+  "ui.lockedProgressPublished": "이후 진행에만 영향을 줍니다. 기록되지 않은 사건은 되돌릴 수 없습니다.",
+  "ui.submitAfterUnlock": "해금 후에만 제출됩니다",
+  "ui.waitingUnlock": "조건을 충족했고 해금을 기다림",
+  "ui.hourglassHint": "해금되면 자동으로 완료됩니다",
+  "ui.lockedProgressFromProject": "현재 {value}, 프로젝트에서",
+  "ui.lockedProgressFromChapter": "현재 {value}, 챕터에서",
+  "tzgq.ui.more_completed": "퀘스트 %1개 더 완료",
+  "tzgq.ui.hourglass": "해금되면 자동으로 완료됩니다"
 }

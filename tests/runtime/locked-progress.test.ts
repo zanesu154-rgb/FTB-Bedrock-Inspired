@@ -1,0 +1,243 @@
+import { describe, expect, it, vi } from "vitest";
+import { nodeStatusSlot as previewSlot } from "../../src/export/statusBadge";
+import { loadRuntime, mockContainer } from "./chest-harness";
+
+class Stack {
+  constructor(public typeId: string, public amount = 1) {}
+  clone() { return new Stack(this.typeId, this.amount); }
+}
+
+function worldOf(properties: Map<string, string>) {
+  const setDynamicProperty = vi.fn((key: string, value?: string) => {
+    if (value === undefined) properties.delete(key);
+    else properties.set(key, value);
+  });
+  return {
+    properties,
+    setDynamicProperty,
+    world: {
+      getDynamicProperty: (key: string) => properties.get(key),
+      setDynamicProperty,
+    },
+  };
+}
+
+function setup(quests: Record<string, unknown>[], extra: { chapters?: Record<string, unknown>[]; sounds?: Record<string, unknown> } = {}) {
+  const properties = new Map<string, string>();
+  const { world, setDynamicProperty } = worldOf(properties);
+  const store = loadRuntime<Record<string, any>>("progress/store.js", [
+    "createProgressSnapshot", "transact", "unlocked", "rollRepeatable", "markCondition", "conditionState", "recordFor",
+  ], { world });
+  const prepared: any[] = quests.map(quest => ({ deps: [], rewards: [], ...quest }));
+  const chapters = extra.chapters ?? [{ id: "ch", order: 1 }];
+  const config = loadRuntime<{ indexCampaignEvents: (quests: unknown[], campaign?: unknown) => Record<string, unknown> }>(
+    "config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
+  const campaign: Record<string, any> = {
+    id: "book", progressMode: "solo", chapters, quests: prepared, sounds: extra.sounds,
+    questsById: new Map(prepared.map(quest => [quest.id, quest])),
+    successors: new Map(prepared.map(quest => [quest.id, [] as typeof prepared])),
+  };
+  for (const quest of prepared) for (const dep of quest.deps) campaign.successors.get(dep)?.push(quest);
+  Object.assign(campaign, config.indexCampaignEvents(prepared, campaign));
+  const toasts: string[] = [];
+  const sounds: unknown[] = [];
+  const messages: unknown[] = [];
+  const conditions = loadRuntime<Record<string, any>>("conditions/index.js", ["creditEvent", "submit", "completeCondition", "inspect"], {
+    world,
+    createProgressSnapshot: store.createProgressSnapshot,
+    conditionState: store.conditionState,
+    markCondition: store.markCondition,
+    rollRepeatable: store.rollRepeatable,
+    transact: store.transact,
+    unlocked: store.unlocked,
+    autoClaim: vi.fn(),
+    enqueueQuestToast: (_player: unknown, _campaign: unknown, quest: { id: string }) => { toasts.push(quest.id); return true; },
+    playQuestSound: (_player: unknown, sound: unknown) => { sounds.push(sound); },
+  });
+  const player = {
+    id: "p1", isValid: true, typeId: "minecraft:player", location: { x: 0, y: 80, z: 0 },
+    dimension: { id: "minecraft:overworld" },
+    sendMessage: (message: unknown) => messages.push(message),
+    getDynamicProperty: world.getDynamicProperty,
+    setDynamicProperty,
+    getComponent: () => ({ container: mockContainer(9) }),
+  };
+  const scope = { owner: player, id: player.id, parts: ["solo", campaign.id] };
+  const record = (id: string) => store.recordFor(scope, campaign.questsById.get(id));
+  return { conditions, campaign, scope, player, store, toasts, sounds, messages, setDynamicProperty, record, properties };
+}
+
+const kill = (id: string, extra: Record<string, unknown> = {}) => ({
+  id, conditions: [{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1 }], ...extra,
+});
+
+describe("locked progress", () => {
+  it("tags the event index and treats a missing field as complete", () => {
+    const h = setup([kill("open"), kill("later", { deps: ["open"] })]);
+    const entry = h.campaign.events.get("kill:minecraft:zombie")[1];
+    expect(entry.mode).toBe("complete");
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("later").complete).toBe(true);
+    expect(h.toasts).toEqual(["open", "later"]);
+    expect(h.messages).toEqual([]);
+  });
+
+  it("remembers progress without completing, then finishes the chain in one settlement", () => {
+    const h = setup([
+      kill("open"),
+      kill("held", { deps: ["open"], lockedProgress: "remember", conditions: [{ id: "c", type: "kill", entityId: "minecraft:skeleton", count: 1 }] }),
+    ]);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:skeleton");
+    expect(h.record("held").complete).toBe(false);
+    expect(h.record("held").awaitingUnlock).toBe(true);
+    expect(h.record("held").conditions.c).toEqual({ count: 1, done: true });
+    expect(h.toasts).toEqual([]);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("held").complete).toBe(true);
+    expect(h.toasts).toEqual(["open", "held"]);
+  });
+
+  it("matches v1.1.0 when the quest is afterUnlock", () => {
+    const h = setup([
+      kill("open"),
+      kill("later", { deps: ["open"], lockedProgress: "afterUnlock", conditions: [{ id: "c", type: "kill", entityId: "minecraft:skeleton", count: 1 }] }),
+    ]);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:skeleton");
+    expect(h.record("later").conditions.c).toBeUndefined();
+    expect(h.setDynamicProperty.mock.calls.some(call => String(call[0]).endsWith(":later"))).toBe(false);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("later").complete).toBe(false);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:skeleton");
+    expect(h.record("later").complete).toBe(true);
+  });
+
+  it("folds overflow notices and plays each settlement sound once", () => {
+    const orb = { source: "vanilla", id: "random.orb" };
+    const chapter = { source: "vanilla", id: "random.levelup" };
+    const h = setup(
+      ["a", "b", "c", "d"].map(id => kill(id, { chapterId: "ch" })),
+      { sounds: { questComplete: orb, chapterComplete: chapter } },
+    );
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.toasts).toEqual(["a", "b", "c"]);
+    expect(h.messages).toEqual([{ translate: "tzgq.ui.more_completed", with: ["1"] }]);
+    expect(h.sounds).toEqual([chapter, orb]);
+    for (const id of ["a", "b", "c", "d"]) expect(h.record(id).complete).toBe(true);
+  });
+
+  it("counts a locked chapter without finishing until the chapter unlocks", () => {
+    const h = setup([
+      kill("gate", { chapterId: "intro" }),
+      kill("inside", { chapterId: "later" }),
+    ], {
+      chapters: [
+        { id: "intro", order: 1 },
+        { id: "later", order: 2, requires: { quests: ["gate"], mode: "all" } },
+      ],
+    });
+    h.campaign.quests[1].lockedProgress = "complete";
+    Object.assign(h.campaign, loadRuntime<{ indexCampaignEvents: (q: unknown[], c: unknown) => object }>(
+      "config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } },
+    ).indexCampaignEvents(h.campaign.quests, h.campaign));
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("inside").complete).toBe(true);
+    expect(h.toasts).toContain("inside");
+  });
+
+  it("does not count a repeatable quest's later cycle while it is locked", () => {
+    const h = setup([kill("again", { repeatable: { cooldownSec: 1 }, deps: ["gate"] }), kill("gate")]);
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("again").complete).toBe(true);
+    const snap = h.store.createProgressSnapshot(h.scope, h.campaign);
+    expect(h.store.rollRepeatable(h.scope, h.campaign, h.campaign.questsById.get("again"), snap, Date.now() + 5000)).toBe(true);
+    h.campaign.questsById.get("again").deps = ["missing"];
+    h.setDynamicProperty.mockClear();
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.record("again").cycle).toBe(1);
+    expect(h.record("again").conditions.c).toBeUndefined();
+    expect(h.setDynamicProperty.mock.calls.some(call => String(call[0]).endsWith(":again"))).toBe(false);
+  });
+
+  it("holds a ready submit until the quest unlocks, then toasts and accepts the items", () => {
+    const h = setup([
+      kill("gate"),
+      { id: "pay", deps: ["gate"], conditions: [{ id: "item", type: "collect", itemId: "minecraft:oak_log", count: 2, consume: true }] },
+    ]);
+    const container = mockContainer(4);
+    container.setItem(0, new Stack("minecraft:oak_log", 2) as never);
+    h.player.getComponent = () => ({ container });
+    const pay = h.campaign.questsById.get("pay");
+    h.conditions.inspect(h.player, h.campaign, h.scope);
+    expect(h.toasts).toEqual([]);
+    expect(h.record("pay").readyToast).toBeUndefined();
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, pay, pay.conditions[0])).toBe("unavailable");
+    expect(container.getItem(0)?.amount).toBe(2);
+
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.toasts).not.toContain("pay");
+    h.conditions.inspect(h.player, h.campaign, h.scope);
+    expect(h.toasts).toContain("pay");
+    expect(h.record("pay").readyToast).toBe(true);
+    expect(container.getItem(0)?.amount).toBe(2);
+    const snap = h.store.createProgressSnapshot(h.scope, h.campaign);
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, pay, pay.conditions[0], snap)).toBe("success");
+    expect(container.getItem(0)).toBeUndefined();
+    expect(snap.record("pay").complete).toBe(true);
+    expect(h.toasts.filter((id: string) => id === "pay")).toEqual(["pay"]);
+  });
+
+  it("never submits items or checkmarks while locked, in every mode", () => {
+    for (const lockedProgress of [undefined, "complete", "remember", "afterUnlock"] as const) {
+      const h = setup([{
+        id: "q", deps: ["gate"], lockedProgress,
+        conditions: [
+          { id: "item", type: "collect", itemId: "minecraft:oak_log", count: 1, consume: true },
+          { id: "tick", type: "checkmark" },
+        ],
+      }]);
+      const container = mockContainer(4);
+      container.setItem(0, new Stack("minecraft:oak_log", 4) as never);
+      h.player.getComponent = () => ({ container });
+      const snap = h.store.createProgressSnapshot(h.scope, h.campaign);
+      expect(h.conditions.submit(h.player, h.campaign, h.scope, h.campaign.quests[0], h.campaign.quests[0].conditions[0], snap)).toBe("unavailable");
+      expect(h.conditions.submit(h.player, h.campaign, h.scope, h.campaign.quests[0], h.campaign.quests[0].conditions[1], snap)).toBe("unavailable");
+      expect(container.getItem(0)?.amount).toBe(4);
+      expect(h.record("q").complete).toBe(false);
+    }
+  });
+
+  it("polls locked state conditions for complete and remember, and skips afterUnlock", () => {
+    const h = setup([
+      { id: "now", lockedProgress: "complete", conditions: [{ id: "c", type: "reach_height", y: 10, direction: "above" }] },
+      { id: "later", deps: ["missing"], lockedProgress: "remember", conditions: [{ id: "c", type: "reach_height", y: 10, direction: "above" }] },
+      { id: "old", deps: ["missing"], lockedProgress: "afterUnlock", conditions: [{ id: "c", type: "reach_height", y: 10, direction: "above" }] },
+    ]);
+    const campaigns = new Map([[h.campaign.id, h.campaign]]);
+    const poll = loadRuntime<{ pollStep: (tick: number) => { checks: number } }>("conditions/poll.js", ["pollStep"], {
+      system: { currentTick: 100 },
+      world: { getAllPlayers: () => [h.player], getDynamicProperty: h.player.getDynamicProperty, setDynamicProperty: h.player.setDynamicProperty },
+      campaigns,
+      completeCondition: h.conditions.completeCondition,
+      conditionState: h.store.conditionState,
+      createProgressSnapshot: h.store.createProgressSnapshot,
+      rollRepeatable: h.store.rollRepeatable,
+      scopeFor: () => h.scope,
+      unlocked: h.store.unlocked,
+    });
+    const step = poll.pollStep(100);
+    expect(step.checks).toBe(2);
+    expect(h.record("now").complete).toBe(true);
+    expect(h.record("later").complete).toBe(false);
+    expect(h.record("later").conditions.c).toEqual({ count: 1, done: true });
+    expect(h.record("old").conditions.c).toBeUndefined();
+  });
+
+  it("draws an hourglass on a locked quest that is waiting", () => {
+    const { nodeStatusSlot } = loadRuntime<{ nodeStatusSlot: (shape: string, state: string, adornment?: string) => string }>(
+      "ui/chestSlots.js", ["nodeStatusSlot"], {});
+    const text = nodeStatusSlot("normal", "locked", "hourglass");
+    expect(text).toBe(previewSlot("normal", "locked", "hourglass"));
+    expect(text.startsWith("h|")).toBe(true);
+    expect(text).toContain("|hourglass|");
+  });
+});

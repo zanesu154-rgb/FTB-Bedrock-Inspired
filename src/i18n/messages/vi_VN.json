@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "Phiên bản {version}",
   "ui.diagnosticBrowser": "Trình duyệt {browser}",
   "ui.diagnosticLanguage": "Ngôn ngữ {language}",
-  "ui.diagnosticTarget": "Mục tiêu {target}"
+  "ui.diagnosticTarget": "Mục tiêu {target}",
+  "ui.lockedProgress": "Tiến độ khi đang khóa",
+  "ui.lockedProgressComplete": "Hoàn thành ngay",
+  "ui.lockedProgressRemember": "Ghi nhớ, hoàn thành khi mở khóa",
+  "ui.lockedProgressAfterUnlock": "Chỉ tính sau khi mở khóa",
+  "ui.inheritSetting": "Kế thừa",
+  "ui.lockedProgressHint": "Nhiệm vụ đang khóa giờ mặc định có thể hoàn thành. Chọn “Chỉ tính sau khi mở khóa” để giữ cách cũ.",
+  "ui.lockedProgressPublished": "Chỉ ảnh hưởng tiến độ từ giờ. Sự kiện chưa ghi lại không thể lấy lại.",
+  "ui.submitAfterUnlock": "Chỉ nộp vật phẩm sau khi mở khóa",
+  "ui.waitingUnlock": "Đã đủ điều kiện, chờ mở khóa",
+  "ui.hourglassHint": "Tự hoàn thành khi được mở khóa",
+  "ui.lockedProgressFromProject": "Hiện là {value}, từ dự án",
+  "ui.lockedProgressFromChapter": "Hiện là {value}, từ chương",
+  "tzgq.ui.more_completed": "Còn %1 nhiệm vụ đã hoàn thành",
+  "tzgq.ui.hourglass": "Tự hoàn thành khi được mở khóa"
 }

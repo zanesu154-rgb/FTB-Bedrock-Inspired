@@ -172,7 +172,7 @@ function makePlayer(id: string, opts: Partial<{ x: number; y: number; z: number;
 
 function createPollAndSignalHarness(spec: {
   progressMode?: "solo" | "team";
-  quests: Array<{ id: string; deps?: string[]; conditions: Record<string, unknown>[]; rewards?: Record<string, unknown>[] }>;
+  quests: Array<{ id: string; deps?: string[]; lockedProgress?: string; conditions: Record<string, unknown>[]; rewards?: Record<string, unknown>[] }>;
   players: MockPlayer[];
   scores?: Record<string, Record<string, number | undefined>>;
 }) {
@@ -359,7 +359,7 @@ describe("polling scheduler, boundaries, scoreboard, signals, and presence", () 
         { id: "q_hi", conditions: [{ id: "c1", type: "reach_height", y: 200, direction: "above" }] },
         { id: "q_lo", conditions: [{ id: "c1", type: "reach_height", y: 10, direction: "below" }] },
         { id: "q_area", conditions: [{ id: "c1", type: "reach_area", dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] }] },
-        { id: "q_locked", deps: ["q_hi"], conditions: [{ id: "c1", type: "reach_height", y: 50, direction: "above" }] },
+        { id: "q_locked", deps: ["q_hi"], lockedProgress: "afterUnlock", conditions: [{ id: "c1", type: "reach_height", y: 50, direction: "above" }] },
       ],
     });
 
@@ -432,7 +432,7 @@ describe("polling scheduler, boundaries, scoreboard, signals, and presence", () 
       players: [p],
       quests: [
         { id: "q1", conditions: [{ id: "c1", type: "script_event", eventId: "wupo:step_1" }] },
-        { id: "q2", deps: ["q1"], conditions: [{ id: "c1", type: "script_event", eventId: "wupo:step_2" }] },
+        { id: "q2", deps: ["q1"], lockedProgress: "afterUnlock", conditions: [{ id: "c1", type: "script_event", eventId: "wupo:step_2" }] },
       ],
     });
 

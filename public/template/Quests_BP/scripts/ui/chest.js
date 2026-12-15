@@ -188,7 +188,13 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       current: chapter.id,
       collapsed: (group, byDefault) => groupCollapsed(sidebar, group, byDefault),
       seen: id => sidebar.seen.has(id),
-    }))(sidebarState(view, snapshot)));
+    }))(sidebarState(view, snapshot)),
+    quest => {
+      const mode = quest.lockedProgress ?? campaign.chapters?.find(entry => entry.id === quest.chapterId)?.lockedProgress ?? campaign.lockedProgress ?? "complete";
+      if (mode !== "remember" || snapshot.unlocked(quest.id) || snapshot.complete(quest.id)) return false;
+      const record = snapshot.record(quest.id);
+      return Boolean(quest.conditions?.length) && quest.conditions.every(entry => record?.conditions?.[entry.id]?.done);
+    });
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);

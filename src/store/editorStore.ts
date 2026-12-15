@@ -171,7 +171,8 @@ type EditorState = {
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string) => void;
-  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background">>) => void;
+  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background" | "lockedProgress">>) => void;
+  setCampaignLockedProgress: (value: Chapter["lockedProgress"]) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
   activeLayer?: string;
   layerScope?: "book" | "chapter" | "page";
@@ -1153,6 +1154,10 @@ export const useEditor = create<EditorState>((set, get) => {
         projects: get().projects.map((project) => project.id === projectId ? { ...project, name, updatedAt: Date.now() } : project),
       });
       scheduleProject();
+    },
+    setCampaignLockedProgress(lockedProgress) {
+      const { config, campaignId, lang } = get();
+      commit(mapCampaign(config, campaignId, campaign => ({ ...campaign, lockedProgress })), lang);
     },
     updateChapter(id, patch) {
       const { config, campaignId, lang } = get();

@@ -41,6 +41,7 @@ import { compactCount } from "../export/compactCount";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, LOCKED, type QuestState } from "../export/contract";
+import { effectiveLockedProgress } from "../schema/lockedProgress";
 import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
 import { type UiControl } from "../export/jsonUi";
 import { skinView } from "../skin/vanilla-icons";
@@ -265,15 +266,17 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
   const [inspect, setInspect] = useState(false);
   const editing = !bountyOpen && state.display === "graph";
   const [closed, setClosed] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown">>({});
+  const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown" | "hourglass">>({});
   useEffect(() => setOverrides({}), [state.projectId]);
   const questStatus = (quest: Quest) => simulatedNodeVisual(editing ? "derived" : state.preview, quest.deps,
     editing ? undefined : overrides[`${state.campaignId}/${quest.id}`]);
   const contextQuest = editing ? undefined : (id: string, x: number, y: number) => {
     const key = `${state.campaignId}/${id}`;
     const targetQuest = state.config.campaigns.find(entry => entry.id === state.campaignId)?.quests.find(entry => entry.id === id);
-    const options: readonly (readonly [QuestState | "cooldown", string])[] = [
+    const targetCampaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+    const options: readonly (readonly [QuestState | "cooldown" | "hourglass", string])[] = [
       [LOCKED, "ui.locked"], [ACTIVE, "ui.inProgress"], [CLAIMABLE, "ui.claimable"], [COMPLETE, "ui.completed"],
+      ...(targetQuest && targetCampaign && effectiveLockedProgress(targetCampaign, targetQuest) === "remember" ? [["hourglass", "ui.waitingUnlock"] as const] : []),
       ...(targetQuest?.repeatable ? [["cooldown", "ui.cooldown2"] as const] : []),
     ];
     openContextMenu(x, y, [
@@ -524,9 +527,10 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
         if (vis === "hidden") return { index, questId: quest.id, label: "", data: "n|textures/tzgq/start_concealed_hidden" };
         if (vis === "secret") return { index, questId: quest.id, label: text("tzgq.ui.secret_quest"),
           data: `n|textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
-        const simState = status(quest);
         const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
-        const adornment = quest.repeatable && simState === COMPLETE && rawSim === "cooldown" ? "cooldown" : undefined;
+        const waiting = rawSim === "hourglass";
+        const simState = waiting ? LOCKED : status(quest);
+        const adornment = waiting ? "hourglass" : quest.repeatable && simState === COMPLETE && rawSim === "cooldown" ? "cooldown" : undefined;
         return { index, questId: quest.id, label: text(quest.titleKey), icon: quest.icon,
           data: nodeStatusSlot(page.placed[index].shape ?? "normal", simState, adornment) };
       }

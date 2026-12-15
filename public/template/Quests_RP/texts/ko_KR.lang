@@ -126,3 +126,5 @@ tzgq.ui.bounty_rarity_legend=전설
 tzgq.ui.bounty_extra_timed=[추가] 시간 제한
 tzgq.ui.bounty_extra_no_death=[추가] 사망 금지
 tzgq.ui.bounty_extra_both=[추가] 시간 제한 / 사망 금지
+tzgq.ui.more_completed=퀘스트 %1개 더 완료
+tzgq.ui.hourglass=해금되면 자동으로 완료됩니다

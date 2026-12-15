@@ -505,6 +505,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);
     }
     copyTexture(input, put, "status_badge_t.png");
+    copyTexture(input, put, "status_badge_h.png");
     const transparentBadge = encodePNG(new Uint8Array(4), 1, 1);
     put(`Quests_RP/${STATUS_BADGE_PREFIX}n.png`, transparentBadge);
     // A texture binding can evaluate before visibility during a slot refresh.

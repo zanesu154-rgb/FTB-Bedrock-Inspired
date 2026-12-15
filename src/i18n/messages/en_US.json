@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "Version {version}",
   "ui.diagnosticBrowser": "Browser {browser}",
   "ui.diagnosticLanguage": "Language {language}",
-  "ui.diagnosticTarget": "Target {target}"
+  "ui.diagnosticTarget": "Target {target}",
+  "ui.lockedProgress": "Progress while locked",
+  "ui.lockedProgressComplete": "Complete immediately",
+  "ui.lockedProgressRemember": "Remember, complete on unlock",
+  "ui.lockedProgressAfterUnlock": "Count only after unlock",
+  "ui.inheritSetting": "Inherit",
+  "ui.lockedProgressHint": "Locked quests now complete by default. Choose “Count only after unlock” for the old behavior.",
+  "ui.lockedProgressPublished": "This only affects progress from now on. Events that were not recorded cannot be recovered.",
+  "ui.submitAfterUnlock": "Items are submitted only after unlock",
+  "ui.waitingUnlock": "Requirements met, waiting for unlock",
+  "ui.hourglassHint": "Completes automatically when unlocked",
+  "ui.lockedProgressFromProject": "Currently {value}, from the project",
+  "ui.lockedProgressFromChapter": "Currently {value}, from the chapter",
+  "tzgq.ui.more_completed": "%1 more quests completed",
+  "tzgq.ui.hourglass": "Completes automatically when unlocked"
 }

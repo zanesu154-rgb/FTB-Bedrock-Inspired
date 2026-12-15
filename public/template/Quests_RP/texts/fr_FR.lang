@@ -126,3 +126,5 @@ tzgq.ui.bounty_rarity_legend=Légendaire
 tzgq.ui.bounty_extra_timed=[Bonus] Temps limité
 tzgq.ui.bounty_extra_no_death=[Bonus] Aucune mort
 tzgq.ui.bounty_extra_both=[Bonus] Temps limité / Aucune mort
+tzgq.ui.more_completed=%1 quêtes de plus terminées
+tzgq.ui.hourglass=Se termine automatiquement au déverrouillage

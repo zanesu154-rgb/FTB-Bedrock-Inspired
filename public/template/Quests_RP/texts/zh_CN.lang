@@ -148,3 +148,5 @@ tzgq.ui.bounty_rarity_legend=传说
 tzgq.ui.bounty_extra_timed=[附加]限时完成
 tzgq.ui.bounty_extra_no_death=[附加]限命完成
 tzgq.ui.bounty_extra_both=[附加]限时/限命完成
+tzgq.ui.more_completed=另有 %1 个任务完成
+tzgq.ui.hourglass=解锁后自动完成

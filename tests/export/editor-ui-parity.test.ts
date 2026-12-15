@@ -67,7 +67,18 @@ it("matches the current quest book export byte for byte", async () => {
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
   // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"9f5ce969ba6962805e38d162854e575f3af01ae10c65817cbd3d7d6f4674aa9c"`);
+  // Locked progress (docs/spec/locked-progress.md). File-by-file comparison against the previous
+  // snapshot changed only these entries in both fixtures. quests_config.js is unchanged because the
+  // sample omits the optional field:
+  // - Quests_BP/scripts/conditions/index.js: count or finish while locked, one settlement;
+  //   a locked quest does not store or announce readyToast
+  // - Quests_BP/scripts/conditions/poll.js: poll locked state conditions unless afterUnlock
+  // - Quests_BP/scripts/config/index.js: mode tag on each event-index entry
+  // - Quests_BP/scripts/ui/chest.js and ui/chestSlots.js: hourglass adornment
+  // - Quests_RP/ui/chest_screen.json: hourglass hover line
+  // - Quests_RP/texts/*.lang: tzgq.ui.hourglass and tzgq.ui.more_completed
+  // - Quests_RP/textures/tzgq/status_badge_h.png: added
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f7134fc5d0b137786518ff597f1802efdce9bd4f25b61e28befe00433617561f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -91,7 +102,9 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Six-language retranslation. File-by-file comparison confirmed only the six .lang templates and their generated detail text changed.
   // Sound dispatch and toast deduplication: byte comparison isolated conditions/index,
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"e4088b1abeb6dfc482a076dcfd7f0a382725b439504ef6e5f611deb792ab81d2"`);
+  // Locked progress changes the same pack files as the sample fixture above. The release-art
+  // fixture adds no further entries.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"b800abcda60b300c187b9304febecbafff2758a3b3507be653fbdd7dff8f1816"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

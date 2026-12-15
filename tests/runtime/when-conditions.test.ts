@@ -5,7 +5,7 @@ function place(dimensionId: string, x: number, y: number, z: number, getBiome?: 
   return { dimensionId, x, y, z, dimension: { id: dimensionId, getBiome } };
 }
 
-function harness(conditions: Record<string, unknown>[], extra: { getTimeOfDay?: () => number; deps?: string[] } = {}) {
+function harness(conditions: Record<string, unknown>[], extra: { getTimeOfDay?: () => number; deps?: string[]; lockedProgress?: string } = {}) {
   const properties = new Map<string, string>();
   const setDynamicProperty = vi.fn((key: string, value?: string) => {
     if (value === undefined) properties.delete(key);
@@ -16,7 +16,7 @@ function harness(conditions: Record<string, unknown>[], extra: { getTimeOfDay?: 
     indexCampaignEvents: (quests: unknown[]) => Record<string, unknown>;
   }>("config/index.js", ["indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
   const quest = {
-    id: "q1", chapterId: "ch", deps: extra.deps ?? [], rewards: [], conditions,
+    id: "q1", chapterId: "ch", deps: extra.deps ?? [], rewards: [], lockedProgress: extra.lockedProgress, conditions,
   };
   const indexed = indexCampaignEvents([quest]);
   const campaign = {
@@ -132,7 +132,7 @@ describe("when runtime", () => {
   });
 
   it("does not write progress for a locked or completed condition", () => {
-    const locked = harness([{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:overworld" } }], { deps: ["gate"] });
+    const locked = harness([{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:overworld" } }], { deps: ["gate"], lockedProgress: "afterUnlock" });
     locked.creditEvent(locked.player, locked.campaign, locked.scope, "kill", "minecraft:zombie", undefined, place("minecraft:overworld", 0, 64, 0));
     expect(locked.setDynamicProperty).not.toHaveBeenCalled();
 
