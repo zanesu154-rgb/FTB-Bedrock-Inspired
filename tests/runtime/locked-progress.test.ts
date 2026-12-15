@@ -42,7 +42,7 @@ function setup(quests: Record<string, unknown>[], extra: { chapters?: Record<str
   const toasts: string[] = [];
   const sounds: unknown[] = [];
   const messages: unknown[] = [];
-  const conditions = loadRuntime<Record<string, any>>("conditions/index.js", ["creditEvent", "submit", "completeCondition"], {
+  const conditions = loadRuntime<Record<string, any>>("conditions/index.js", ["creditEvent", "submit", "completeCondition", "inspect"], {
     world,
     createProgressSnapshot: store.createProgressSnapshot,
     conditionState: store.conditionState,
@@ -156,6 +156,34 @@ describe("locked progress", () => {
     expect(h.record("again").cycle).toBe(1);
     expect(h.record("again").conditions.c).toBeUndefined();
     expect(h.setDynamicProperty.mock.calls.some(call => String(call[0]).endsWith(":again"))).toBe(false);
+  });
+
+  it("holds a ready submit until the quest unlocks, then toasts and accepts the items", () => {
+    const h = setup([
+      kill("gate"),
+      { id: "pay", deps: ["gate"], conditions: [{ id: "item", type: "collect", itemId: "minecraft:oak_log", count: 2, consume: true }] },
+    ]);
+    const container = mockContainer(4);
+    container.setItem(0, new Stack("minecraft:oak_log", 2) as never);
+    h.player.getComponent = () => ({ container });
+    const pay = h.campaign.questsById.get("pay");
+    h.conditions.inspect(h.player, h.campaign, h.scope);
+    expect(h.toasts).toEqual([]);
+    expect(h.record("pay").readyToast).toBeUndefined();
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, pay, pay.conditions[0])).toBe("unavailable");
+    expect(container.getItem(0)?.amount).toBe(2);
+
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(h.toasts).not.toContain("pay");
+    h.conditions.inspect(h.player, h.campaign, h.scope);
+    expect(h.toasts).toContain("pay");
+    expect(h.record("pay").readyToast).toBe(true);
+    expect(container.getItem(0)?.amount).toBe(2);
+    const snap = h.store.createProgressSnapshot(h.scope, h.campaign);
+    expect(h.conditions.submit(h.player, h.campaign, h.scope, pay, pay.conditions[0], snap)).toBe("success");
+    expect(container.getItem(0)).toBeUndefined();
+    expect(snap.record("pay").complete).toBe(true);
+    expect(h.toasts.filter((id: string) => id === "pay")).toEqual(["pay"]);
   });
 
   it("never submits items or checkmarks while locked, in every mode", () => {

@@ -323,7 +323,9 @@ function inspectNow(player, campaign, scope, dimensionsOnly, firstQuest, snapsho
       }
       if (!dimsOnly && !record.complete && quest.conditions.some(isSubmitCondition)) {
         const ready = readyToSubmit(record, quest, () => (counts ??= countInventory(player)));
-        if (ready && !record.readyToast) {
+        // A locked quest can already be holding the items. Wait until it unlocks
+        // before marking or announcing that; a flag already stored keeps the old path.
+        if (ready && !record.readyToast && unlocked(scope, campaign, quest, snapshot)) {
           record.readyToast = true;
           becameReady = true;
           changed = true;

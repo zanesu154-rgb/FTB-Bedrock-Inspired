@@ -70,14 +70,15 @@ it("matches the current quest book export byte for byte", async () => {
   // Locked progress (docs/spec/locked-progress.md). File-by-file comparison against the previous
   // snapshot changed only these entries in both fixtures. quests_config.js is unchanged because the
   // sample omits the optional field:
-  // - Quests_BP/scripts/conditions/index.js: count or finish while locked, one settlement
+  // - Quests_BP/scripts/conditions/index.js: count or finish while locked, one settlement;
+  //   a locked quest does not store or announce readyToast
   // - Quests_BP/scripts/conditions/poll.js: poll locked state conditions unless afterUnlock
   // - Quests_BP/scripts/config/index.js: mode tag on each event-index entry
   // - Quests_BP/scripts/ui/chest.js and ui/chestSlots.js: hourglass adornment
   // - Quests_RP/ui/chest_screen.json: hourglass hover line
   // - Quests_RP/texts/*.lang: tzgq.ui.hourglass and tzgq.ui.more_completed
   // - Quests_RP/textures/tzgq/status_badge_h.png: added
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"40739cd84d3661ef76618eed81f87d8ef3d03dc75553ad7571a3f6148c07d2c4"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f7134fc5d0b137786518ff597f1802efdce9bd4f25b61e28befe00433617561f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -103,7 +104,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
   // Locked progress changes the same pack files as the sample fixture above. The release-art
   // fixture adds no further entries.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"72aae844b47a6d6251fdbfd9a277725e74711b84a7284b1ee9e70a1686ca5291"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"b800abcda60b300c187b9304febecbafff2758a3b3507be653fbdd7dff8f1816"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));
