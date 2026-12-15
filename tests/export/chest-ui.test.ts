@@ -259,13 +259,14 @@ it("exports a locked node shade and one shared badge above the node art", async 
     expect(children.frame.bindings).toContainEqual(expect.objectContaining({
       target_property_name: "#texture", source_property_name: NODE_FRAME_TEXTURE,
     }));
-    expect(children.frame.bindings).toContainEqual(expect.objectContaining({
-      target_property_name: "#visible", source_property_name: "(not ((#hover_text - '_concealed') = #hover_text))",
-    }));
+    expect(children.frame.bindings.some((binding: { target_property_name?: string }) => binding.target_property_name === "#visible")).toBe(false);
+    expect(children.frame.layer).toBe(3);
     const press = children.press;
-    expect(press).toMatchObject({ default_control: "normal_frame", hover_control: "highlight", pressed_control: "highlight" });
-    const [hoverState, defaultState] = press.controls;
-    for (const frame of [defaultState.normal_frame.controls[0].frame, hoverState.highlight.controls[0].grown_frame.controls[0].frame]) {
+    expect(press).toMatchObject({ hover_control: "highlight", pressed_control: "highlight" });
+    expect(press.default_control).toBeUndefined();
+    expect(press.controls.map((group: Record<string, unknown>) => Object.keys(group)[0])).toEqual(["highlight"]);
+    const grown = press.controls[0].highlight.controls[0].grown_frame.controls[0].frame;
+    for (const frame of [children.frame, grown]) {
       expect(frame.collection_index).toBe(action.index + 1);
       expect(frame.bindings).toContainEqual(expect.objectContaining({
         target_property_name: "#texture", source_property_name: NODE_FRAME_TEXTURE,
@@ -369,13 +370,16 @@ it("exports blue incoming and yellow outgoing hover edge copies on quest buttons
   const normalEdgeLayer = pageBaseLayer + (normalEdge.layer ?? 0);
   const nodeBaseLayer = pageBaseLayer + (node.layer ?? 0);
   const pressLayer = nodeBaseLayer + (press.layer ?? 0);
-  const normalFrame = press.controls[1].normal_frame;
+  expect(press.default_control).toBeUndefined();
+  expect(JSON.stringify(press)).not.toContain("normal_frame");
   const grownFrame = Object.assign({}, ...highlight.controls).grown_frame as UiControl;
-  const frameLayer = pressLayer + (normalFrame.layer ?? 0) + (normalFrame.controls[0].frame.layer ?? 0);
+  const frameLayer = nodeBaseLayer + (nodeChildren.frame.layer ?? 0);
   const iconLayer = nodeBaseLayer + (nodeChildren.icon.layer ?? 0);
   const glow = Object.assign({}, ...highlight.controls).glow as UiControl;
   const glowLayer = pressLayer + (highlight.layer ?? 0) + (glow.layer ?? 0);
-  expect(pressLayer + (highlight.layer ?? 0) + (grownFrame.layer ?? 0)).toBeLessThan(iconLayer);
+  const grownLayer = pressLayer + (highlight.layer ?? 0) + (grownFrame.layer ?? 0);
+  expect(grownLayer).toBeGreaterThan(frameLayer);
+  expect(grownLayer).toBeLessThan(iconLayer);
 
   expect(press.collection_index).toBe(targetAction.index + 1);
   expect(press.button_mappings).toHaveLength(2);

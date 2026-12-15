@@ -1224,6 +1224,11 @@ dialog.modal-root[open] {
   opacity: var(--ui-hover-opacity);
 }
 
+/* The grown frame is inside the button (layer 2 + 2). Lift it over the persistent frame (layer 3) and under the icon (layer 5). */
+.package-node:has(> .json-ui-button:is(:hover, :focus-visible, :active)) > .json-ui-button {
+  z-index: 4;
+}
+
 [data-ui-control^="preview_edges_action_"] {
   visibility: hidden;
 }
