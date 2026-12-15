@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
+const { version: packageVersion } = JSON.parse(await readFile("package.json", "utf8"));
 
 const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
@@ -31,10 +32,10 @@ try {
   await page.getByRole("button", { name: "反馈与建议", exact: true }).click();
   const report = page.getByRole("link", { name: "报告问题" });
   assert.match(await report.getAttribute("href"), /template=bug\.yml/);
-  assert.match(await report.getAttribute("href"), /version=1\.0\.0/);
+  assert.ok((await report.getAttribute("href")).includes(`version=${packageVersion}`));
   assert.match(await report.getAttribute("href"), /language=zh_CN/);
   const diagnostics = await page.locator("[data-diagnostics]").innerText();
-  assert.match(diagnostics, /1\.0\.0/);
+  assert.ok(diagnostics.includes(packageVersion));
   assert.doesNotMatch(diagnostics, /tzgq\.campaign/);
   assert.equal(await page.getByRole("link", { name: "加入 Discord" }).getAttribute("href"), "https://discord.gg/dN8xkz7Quu");
   await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
