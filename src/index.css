@@ -1268,6 +1268,11 @@ dialog.modal-root[open] {
   z-index: 4;
 }
 
+/* Preview only. The exported chest still draws both frames; the game hides the ordinary one while the button is hovered. */
+.package-node:has(> .json-ui-button:is(:hover, :active, :focus-visible)) > [data-ui-control="frame"] {
+  visibility: hidden;
+}
+
 [data-ui-control^="preview_edges_action_"] {
   visibility: hidden;
 }
