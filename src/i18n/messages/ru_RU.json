@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "Сейчас {value}, из проекта",
   "ui.lockedProgressFromChapter": "Сейчас {value}, из главы",
   "tzgq.ui.more_completed": "Ещё %1 заданий выполнено",
-  "tzgq.ui.hourglass": "Завершится само при открытии"
+  "tzgq.ui.hourglass": "Завершится само при открытии",
+  "ui.releaseArtFailed": "Не удалось загрузить ванильные текстуры",
+  "ui.retry": "Повторить",
+  "validation.vanillaArtDownloadFailed": "Ванильные текстуры не докачались. Условия дня и ночи экспортируются без маленького значка."
 }

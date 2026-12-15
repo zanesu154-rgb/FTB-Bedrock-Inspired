@@ -309,7 +309,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, bounty?: BountyBoard) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, bounty?: BountyBoard, timeIcons?: { day: boolean; night: boolean }) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -337,7 +337,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
   const sharedDetail = firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);

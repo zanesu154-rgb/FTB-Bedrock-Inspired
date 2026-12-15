@@ -4,7 +4,7 @@ English · [简体中文](README.md)
 
 BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by FTB Quests on Java Edition. Build chapter-based quest trees, set up dependencies and rewards, check the quest book in a player view, and export an `.mcaddon` that contains the behavior pack, resource pack and runtime scripts. Nothing to install: open the page and start building.
 
-**[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Preview site](https://l-f-m-c.github.io/ftb-preview/) · [Changelog](CHANGELOG.md)
+**[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Changelog](CHANGELOG.md)
 
 Current version: **v1.1.0**. In-game editing is planned for v2.0.0.
 

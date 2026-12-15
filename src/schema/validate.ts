@@ -57,8 +57,11 @@ export type ValidateContext = {
   iconSequenceCounts?: ReadonlyMap<string, number>;
   soundFiles?: ReadonlyMap<string, Uint8Array>;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
-  /** Release clock frames used by when.time. Missing entries fail export when a condition needs them. */
-  timeIcons?: { day?: boolean; night?: boolean };
+  /**
+   * Release clock frames used by when.time. A download failure is one warning and still exports.
+   * An error is only for a loaded index that does not list the clock.
+   */
+  timeIcons?: { day?: boolean; night?: boolean; dayKnownMissing?: boolean; nightKnownMissing?: boolean; downloadFailed?: boolean };
 };
 
 function dupes(ids: string[]): string[] {
@@ -79,6 +82,22 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const issues: Issue[] = [];
   const site = ctx.siteLocale ?? "zh_CN";
   const push = (issue: Issue) => issues.push(issue);
+  const reportedTime = { day: false, night: false, download: false };
+  const noteMissingTime = (time: "day" | "night") => {
+    const known = time === "day" ? ctx.timeIcons?.dayKnownMissing : ctx.timeIcons?.nightKnownMissing;
+    if (known) {
+      if (reportedTime[time]) return;
+      reportedTime[time] = true;
+      push({ severity: "error", code: "when.art", message: message(site, time === "day"
+        ? "validation.missingDaytimeClockImageEditorArtItemsClock"
+        : "validation.missingNighttimeClockImageEditorArtItemsClock") });
+      return;
+    }
+    if (ctx.timeIcons?.downloadFailed && !reportedTime.download) {
+      reportedTime.download = true;
+      push({ severity: "warning", code: "when.art.download", message: message(site, "validation.vanillaArtDownloadFailed") });
+    }
+  };
 
   for (const id of dupes(config.campaigns.map((campaign) => campaign.id))) {
     push({ severity: "error", code: "id.duplicate", message: message(site, "validation.duplicateCampaignIDP0", { p0: id }) });
@@ -290,12 +309,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             if (when.dimension && when.area && when.dimension !== when.area.dimensionId) {
               push({ severity: "error", code: "when.dimension", message: message(site, "validation.theDimensionForConditionP0MustMatchThe", { p0: condition.id }), loc: at("when") });
             }
-            if (when.time === "day" && ctx.timeIcons && !ctx.timeIcons.day) {
-              push({ severity: "error", code: "when.art", message: message(site, "validation.missingDaytimeClockImageEditorArtItemsClock"), loc: at("when") });
-            }
-            if (when.time === "night" && ctx.timeIcons && !ctx.timeIcons.night) {
-              push({ severity: "error", code: "when.art", message: message(site, "validation.missingNighttimeClockImageEditorArtItemsClock"), loc: at("when") });
-            }
+            if (when.time === "day" && ctx.timeIcons && !ctx.timeIcons.day) noteMissingTime("day");
+            if (when.time === "night" && ctx.timeIcons && !ctx.timeIcons.night) noteMissingTime("night");
           }
         }
         if (condition.type === "reach_height") {

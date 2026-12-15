@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "Actuellement {value}, depuis le projet",
   "ui.lockedProgressFromChapter": "Actuellement {value}, depuis le chapitre",
   "tzgq.ui.more_completed": "%1 quêtes de plus terminées",
-  "tzgq.ui.hourglass": "Se termine automatiquement au déverrouillage"
+  "tzgq.ui.hourglass": "Se termine automatiquement au déverrouillage",
+  "ui.releaseArtFailed": "Échec du chargement des textures vanilla",
+  "ui.retry": "Réessayer",
+  "validation.vanillaArtDownloadFailed": "Les textures vanilla n’ont pas fini de se télécharger. Les conditions de jour et de nuit s’exportent sans la petite icône."
 }

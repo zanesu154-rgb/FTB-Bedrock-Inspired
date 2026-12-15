@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "Agora {value}, do projeto",
   "ui.lockedProgressFromChapter": "Agora {value}, do capítulo",
   "tzgq.ui.more_completed": "Mais %1 missões concluídas",
-  "tzgq.ui.hourglass": "Conclui automaticamente ao desbloquear"
+  "tzgq.ui.hourglass": "Conclui automaticamente ao desbloquear",
+  "ui.releaseArtFailed": "Falha ao carregar as texturas vanilla",
+  "ui.retry": "Tentar de novo",
+  "validation.vanillaArtDownloadFailed": "As texturas vanilla não terminaram de baixar. Condições de dia e noite são exportadas sem o ícone pequeno."
 }

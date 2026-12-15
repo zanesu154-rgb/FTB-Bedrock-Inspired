@@ -14,7 +14,7 @@ import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
 import { CooldownField } from "./editor/forms/CooldownField";
-import { editorArtwork, loadPackReleaseIcons, releaseItemIconIds, useReleaseArt } from "./editor/releaseArt";
+import { editorArtwork, getReleaseArt, loadPackReleaseIcons, releaseItemIconIds, retryReleaseArt, useReleaseArt, useReleaseArtProblem } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
@@ -290,6 +290,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         if (first) jumpToIssue(first);
         else { setTab("issues"); setPanel("details"); openDrawer(); }
       }} />
+      <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("ui.projectChapters")}</button>
         <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}>{uiText("ui.propertiesValidation")}</button>
@@ -1538,6 +1539,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       importedResources: state.importedResources, copyImportedTextures, includeMainPackDependencies,
       identity: identityForTarget(base, target, savedFor),
       skin, template, uploads, releaseIcons: art.icons, releaseIconSequences: art.iconSequences,
+      releaseArt: getReleaseArt(), releaseArtFailed: art.unavailable,
       animateIconSequences, uploadedIconIds: state.uploadedIconIds, loadFrame: fetchAsset,
       confirmOverLimit: true, grantStarterBook, soundFiles: new Map(Object.entries(state.soundFiles)),
       backgrounds: new Map(Object.entries(state.backgroundFiles)), toastStyle, toastMaxVisible,
@@ -1559,7 +1561,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   }, [state.config, state.lang, state.skinId, state.bookTarget]);
   const gate = exportGate(issues, confirmOver);
   const over = issues.filter((issue) => issue.code === "budget.nodes" || issue.code === "budget.edges");
-  const warnings = issues.filter((issue) => issue.severity === "warning");
+  const warnings = issues.filter((issue) => issue.severity === "warning" && issue.code !== "when.art.download");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
       onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}
@@ -1794,8 +1796,29 @@ function useIssues(): Issue[] {
   const backgroundFiles = useEditor(state => state.backgroundFiles);
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)) }),
-    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release]);
+  const artFailed = useReleaseArtProblem();
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [config, siteLocale, lang, itemNames, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
+}
+
+function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
+  if (!release && !artFailed) return undefined;
+  if (!release) return { day: false, night: false, downloadFailed: true as const };
+  const dayListed = release.items.has("clock");
+  const nightListed = release.items.has("clock_32");
+  return {
+    day: dayListed && !artFailed,
+    night: nightListed && !artFailed,
+    dayKnownMissing: !dayListed,
+    nightKnownMissing: !nightListed,
+    downloadFailed: artFailed,
+  };
+}
+
+function ReleaseArtBanner() {
+  const failed = useReleaseArtProblem();
+  if (!failed) return null;
+  return <p className="editor-status" role="status">{uiText("ui.releaseArtFailed")} <button type="button" className="ghost" onClick={() => retryReleaseArt()}>{uiText("ui.retry")}</button></p>;
 }
 
 function iconPackSummary(count: number, bytes: number) {
@@ -1832,6 +1855,8 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       uploads,
       releaseIcons: art.icons,
       releaseIconSequences: art.iconSequences,
+      releaseArt: getReleaseArt(),
+      releaseArtFailed: art.unavailable,
       animateIconSequences,
       uploadedIconIds: state.uploadedIconIds,
       loadFrame: fetchAsset,

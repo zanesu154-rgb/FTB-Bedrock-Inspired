@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "Hiện là {value}, từ dự án",
   "ui.lockedProgressFromChapter": "Hiện là {value}, từ chương",
   "tzgq.ui.more_completed": "Còn %1 nhiệm vụ đã hoàn thành",
-  "tzgq.ui.hourglass": "Tự hoàn thành khi được mở khóa"
+  "tzgq.ui.hourglass": "Tự hoàn thành khi được mở khóa",
+  "ui.releaseArtFailed": "Không tải được hình vanilla",
+  "ui.retry": "Thử lại",
+  "validation.vanillaArtDownloadFailed": "Hình vanilla chưa tải xong. Điều kiện ngày và đêm xuất ra mà không có biểu tượng nhỏ."
 }

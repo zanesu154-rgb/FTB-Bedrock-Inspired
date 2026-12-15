@@ -68,6 +68,10 @@ export type PackInput = {
   template: Map<string, Uint8Array>;
   loadFrame?: (path: string) => Promise<Uint8Array>;
   releaseIcons?: ReadonlyMap<string, Uint8Array>;
+  /** Loaded editor-art index. Present only after index.json was read. */
+  releaseArt?: { items: ReadonlySet<string> };
+  /** The index or a clock PNG failed to download. */
+  releaseArtFailed?: boolean;
   releaseIconSequences?: ReadonlyMap<string, readonly Uint8Array[]>;
   animateIconSequences?: boolean;
   uploadedIconIds?: ReadonlySet<string>;
@@ -97,6 +101,18 @@ export async function buildPack(input: PackInput): Promise<PackResult> {
   return { bytes: await zipBytes(files), files, packDependencies, omittedQuestButtons, ignoredWarnings, overLimit, uiStats, iconStats };
 }
 
+function timeIconStatus(input: PackInput) {
+  const day = Boolean(input.releaseIcons?.has("minecraft:clock"));
+  const night = Boolean(input.releaseIcons?.has("minecraft:clock_32"));
+  const listed = (name: string) => Boolean(input.releaseArt?.items.has(name));
+  const dayKnownMissing = Boolean(input.releaseArt && !listed("clock"));
+  const nightKnownMissing = Boolean(input.releaseArt && !listed("clock_32"));
+  const downloadFailed = Boolean(input.releaseArtFailed)
+    || (!input.releaseArt && (!day || !night))
+    || Boolean(input.releaseArt && ((listed("clock") && !day) || (listed("clock_32") && !night)));
+  return { day, night, dayKnownMissing, nightKnownMissing, downloadFailed };
+}
+
 export async function buildPackFiles(input: PackInput, forPreview = false) {
   const artConfig = bountyArtConfig(input.config);
   const bounty = input.config.bounty;
@@ -124,10 +140,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     iconSequenceCounts,
     backgrounds: input.backgrounds,
     soundFiles: input.soundFiles,
-    timeIcons: {
-      day: Boolean(input.releaseIcons?.has("minecraft:clock")),
-      night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
-    },
+    timeIcons: timeIconStatus(input),
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || (
     !["layout.margin", "layout.phoneWidth", "lang.missing", "bounty.lang.missing", "lang.escape", "bounty.lang.escape"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
@@ -372,7 +385,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       detailLang[locale] = derive(locale, { ...languageTemplate(input.template, locale, detailLang), ...authored(locale) });
     }
   }
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, bounty);
+  const timeReady = {
+    day: Boolean(input.releaseIcons?.has("minecraft:clock")),
+    night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
+  };
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, bounty, timeReady);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);

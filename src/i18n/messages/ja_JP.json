@@ -1765,5 +1765,8 @@
   "ui.lockedProgressFromProject": "現在は{value}（プロジェクト）",
   "ui.lockedProgressFromChapter": "現在は{value}（章）",
   "tzgq.ui.more_completed": "ほかに %1 件の任務が完了",
-  "tzgq.ui.hourglass": "解除されると自動で完了します"
+  "tzgq.ui.hourglass": "解除されると自動で完了します",
+  "ui.releaseArtFailed": "バニラの画像を読み込めませんでした",
+  "ui.retry": "再試行",
+  "validation.vanillaArtDownloadFailed": "バニラの画像のダウンロードが完了していません。昼夜の条件は書き出し時に小さなアイコンを表示しません。"
 }

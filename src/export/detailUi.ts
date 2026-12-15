@@ -682,7 +682,7 @@ export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipVie
   };
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
   const headerTags: Record<string, UiControl>[] = [];
@@ -771,7 +771,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             }) },
           ]),
         // box() sets top-left anchors; without them the badge was placed from the panel centre.
-        ...("when" in condition && condition.when?.time ? [{ [`condition_time_${i}`]: {
+        ...("when" in condition && condition.when?.time && (!timeIcons || timeIcons[condition.when.time]) ? [{ [`condition_time_${i}`]: {
           ...box(x + 10, y - 4, 10, 10), type: "image", layer: 6,
           texture: `textures/tzgq/${condition.when.time === "day" ? "time_day" : "time_night"}`,
           collection_index: slot,
