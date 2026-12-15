@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Modal } from "../ui/Modal";
 import { message } from "../i18n/messages";
 import { uiText } from "../ui/siteLanguage";
@@ -36,16 +36,30 @@ export function useSponsorMenu() {
   return sponsorOrder(locale, available);
 }
 
+const pixel = (rows: string[]) => <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+  {rows.flatMap((row, y) => [...row].flatMap((cell, x) => cell === "#" ? [<rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />] : []))}
+</svg>;
+
+export function SiteLinkButtons({ sponsor, onSponsor, onFeedback }: { sponsor: boolean; onSponsor: () => void; onFeedback: () => void }) {
+  const open = (event: MouseEvent<HTMLButtonElement>, next: () => void) => {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    next();
+  };
+  return <div className="site-links">
+    {sponsor && <button type="button" className="ghost tool-icon" aria-label={uiText("ui.supportTheAuthor")} title={uiText("ui.supportTheAuthor")} onClick={event => open(event, onSponsor)}>
+      {pixel(["................", "......##..##....", ".....#......#...", "................", "...##########...", "...#........#.##", "...#........#..#", "...#........#.##", "...#........#...", "...##########...", "....########....", "................"])}
+    </button>}
+    <button type="button" className="ghost tool-icon" aria-label={uiText("ui.feedback")} title={uiText("ui.feedback")} onClick={event => open(event, onFeedback)}>
+      {pixel(["................", "..############..", "..#..........#..", "..#..........#..", "..#..........#..", "..#..........#..", "..############..", ".....##.........", "......#.........", "................"])}
+    </button>
+  </div>;
+}
+
 export function SponsorDialog({ onClose }: { onClose: () => void }) {
   const locale = useEditor(state => state.siteLocale);
   const available = useAvailableSponsors();
-  const order = sponsorOrder(locale, available);
-  const [selected, setSelected] = useState<SponsorId>(locale === "zh_CN" ? "wechat" : "alipay");
-  const shown = order.includes(selected) ? selected : order[0];
+  const shown = sponsorOrder(locale, available)[0];
   return <Modal title={uiText("ui.supportTheAuthor")} onClose={onClose} onSubmit={event => event.preventDefault()} footer={<button type="button" onClick={onClose}>{uiText("ui.close")}</button>}>
-    {order.length > 1 && <div className="segments" role="group" aria-label={uiText("ui.supportTheAuthor")}>
-      {order.map(id => <button key={id} type="button" aria-pressed={shown === id} onClick={() => setSelected(id)}>{uiText(id === "wechat" ? "ui.wechat" : "ui.alipay")}</button>)}
-    </div>}
     {shown && <img className="sponsor-code" src={images[shown]} alt={uiText(shown === "wechat" ? "ui.wechat" : "ui.alipay")} />}
   </Modal>;
 }

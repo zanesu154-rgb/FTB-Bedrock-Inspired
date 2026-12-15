@@ -38,8 +38,7 @@ export type SponsorId = "wechat" | "alipay";
 
 export function sponsorOrder(locale: string, available: Record<SponsorId, boolean>): SponsorId[] {
   const preferred: SponsorId = locale === "zh_CN" ? "wechat" : "alipay";
-  const rest: SponsorId = preferred === "wechat" ? "alipay" : "wechat";
-  return [preferred, rest].filter(id => available[id]);
+  return available[preferred] ? [preferred] : [];
 }
 
 export function issueLink(template: "bug.yml" | "feature.yml", fields: Record<string, string> = {}) {

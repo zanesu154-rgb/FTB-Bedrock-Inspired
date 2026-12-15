@@ -34,7 +34,7 @@ import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FeedbackDialog, SponsorDialog, VercountHost, useSponsorMenu } from "./site/SiteExtras";
+import { FeedbackDialog, SiteLinkButtons, SponsorDialog, VercountHost, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
@@ -499,10 +499,6 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
           <div className="menu-group">
             <button className="danger" onClick={() => setDeleting(true)}>{uiText("ui.deleteThisProject")}</button>
           </div>
-          <div className="menu-group">
-            {sponsors.length > 0 && <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setExtra("sponsor"); }}>{uiText("ui.supportTheAuthor")}</button>}
-            <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setExtra("feedback"); }}>{uiText("ui.feedback")}</button>
-          </div>
         </div>
   );
   const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
@@ -513,6 +509,29 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("ui.list")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
   const header = useTopbarMenus();
+  const [parked, setParked] = useState(false);
+  const parkedRef = useRef(false);
+  const parkedAt = useRef(0);
+  useLayoutEffect(() => {
+    const bar = header.current;
+    if (!bar) return;
+    const measure = () => {
+      const overflow = bar.scrollWidth > bar.clientWidth + 1;
+      if (!parkedRef.current && overflow) {
+        parkedRef.current = true;
+        parkedAt.current = bar.clientWidth;
+        setParked(true);
+      } else if (parkedRef.current && bar.clientWidth > parkedAt.current + 4) {
+        parkedRef.current = false;
+        setParked(false);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [header, layout, sponsors.length]);
+  const linkButtons = <SiteLinkButtons sponsor={sponsors.length > 0} onSponsor={() => setExtra("sponsor")} onFeedback={() => setExtra("feedback")} />;
   useLayoutEffect(() => {
     if (!demoStep) return;
     setCreating(false); setNewName(""); setExporting(false);
@@ -589,9 +608,11 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
       <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
       </button>
+      {!parked && linkButtons}
       <details className="compact-menu project-picker">
         <summary aria-label={uiText("ui.menu")}>☰</summary>
         <div className="compact-menu-items">
+          {parked && <div className="menu-group">{linkButtons}</div>}
           {fileItems}
           <div className="menu-group"><p className="menu-label">{uiText("ui.editorMode")}</p>{editorLevel}</div>
           <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>{viewItems}</div>
@@ -606,8 +627,10 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch }: 
       <strong className="wordmark">{uiText("ui.btbQuestEditor")}</strong>
       <details className="file-menu project-picker">
         <summary data-tour="file-toggle">{uiText("ui.file")}</summary>
+        {parked && <div className="menu-group">{linkButtons}</div>}
         {fileItems}
       </details>
+      {!parked && linkButtons}
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-status" role="status">{saveText}</span>
