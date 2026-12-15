@@ -665,6 +665,10 @@ dialog.modal-root[open] {
   overflow-wrap: anywhere;
 }
 
+.export-art-status {
+  min-height: 4em;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -1062,6 +1066,28 @@ dialog.modal-root[open] {
 
 .editor-status {
   padding: 3px 12px;
+}
+
+.release-art-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 24px));
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--warning);
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  pointer-events: none;
+}
+
+.release-art-banner button {
+  pointer-events: auto;
 }
 
 .quest-successor {

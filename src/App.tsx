@@ -1606,8 +1606,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("ui.addTheImportedPacksToManifestDependencies")}</label>
       </fieldset>}
-      {art && <p role="status">{iconPackSummary(art.icons.size, art.bytes)}
-        {art.unavailable && <><br />{uiText(art.icons.size ? "ui.some3DIconsAreUnavailableUsingFlatTextures" : "ui.3dIconsUnavailableUsingFlatTextures")}</>}</p>}
+      <p role="status" className="export-art-status">{art ? <>{iconPackSummary(art.icons.size, art.bytes)}
+        {art.unavailable && <><br />{uiText(art.icons.size ? "ui.some3DIconsAreUnavailableUsingFlatTextures" : "ui.3dIconsUnavailableUsingFlatTextures")}</>}</> : "\u00a0"}</p>
       {over.length > 0 && (
         <div className="mb-3 rounded border border-amber-700 p-2">
           <p className="mb-2">{uiText("ui.pagesExceedingTheBudget")}</p>
@@ -1817,8 +1817,10 @@ function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFaile
 
 function ReleaseArtBanner() {
   const failed = useReleaseArtProblem();
-  if (!failed) return null;
-  return <p className="editor-status" role="status">{uiText("ui.releaseArtFailed")} <button type="button" className="ghost" onClick={() => retryReleaseArt()}>{uiText("ui.retry")}</button></p>;
+  // The guided demo is a full editor in an iframe. A banner in that document flow
+  // shifts the export dialog after the tour has already placed its highlight.
+  if (!failed || demoFrame) return null;
+  return <p className="release-art-banner" role="status">{uiText("ui.releaseArtFailed")} <button type="button" className="ghost" onClick={() => retryReleaseArt()}>{uiText("ui.retry")}</button></p>;
 }
 
 function iconPackSummary(count: number, bytes: number) {
