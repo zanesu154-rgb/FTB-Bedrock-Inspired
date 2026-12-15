@@ -126,3 +126,5 @@ tzgq.ui.bounty_rarity_legend=Huyền thoại
 tzgq.ui.bounty_extra_timed=[Bổ sung] Giới hạn thời gian
 tzgq.ui.bounty_extra_no_death=[Bổ sung] Không được chết
 tzgq.ui.bounty_extra_both=[Bổ sung] Giới hạn thời gian / Không được chết
+tzgq.ui.more_completed=Còn %1 nhiệm vụ đã hoàn thành
+tzgq.ui.hourglass=Tự hoàn thành khi được mở khóa

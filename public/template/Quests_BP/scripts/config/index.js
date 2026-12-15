@@ -7,7 +7,7 @@ if (config.schemaVersion !== 1 && config.schemaVersion !== 2) {
 
 const POLL_TYPES = new Set(["reach_height", "reach_area", "has_tag", "scoreboard"]);
 
-export function indexCampaignEvents(quests) {
+export function indexCampaignEvents(quests, campaign) {
   const events = new Map();
   const kills = new Map();
   const killFamilies = new Set();
@@ -20,8 +20,10 @@ export function indexCampaignEvents(quests) {
     events.get(key).push(entry);
   };
   for (const quest of quests) {
+    const chapter = campaign?.chapters?.find(entry => entry.id === quest.chapterId);
+    const mode = quest.lockedProgress ?? chapter?.lockedProgress ?? campaign?.lockedProgress ?? "complete";
     for (const condition of quest.conditions) {
-      const entry = { quest, condition };
+      const entry = { quest, condition, mode };
       const ids = Array.isArray(condition.ids) && condition.ids.length ? condition.ids : undefined;
       if (condition.type === "kill") {
         if (condition.entityId) {
@@ -68,7 +70,7 @@ for (const campaign of config.campaigns) {
       successors.get(dependency).push(quest);
     }
   }
-  const { events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit } = indexCampaignEvents(campaign.quests);
+  const { events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit } = indexCampaignEvents(campaign.quests, campaign);
   campaigns.set(campaign.id, {
     ...campaign, sounds: config.sounds, questsById, events, kills, killFamilies, pollConditions, scriptEvents, hasCollect, hasSubmit, successors,
     chapters: [...campaign.chapters].sort((left, right) => left.order - right.order)

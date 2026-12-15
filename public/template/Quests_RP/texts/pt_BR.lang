@@ -126,3 +126,5 @@ tzgq.ui.bounty_rarity_legend=Lendário
 tzgq.ui.bounty_extra_timed=[Extra] Limite de tempo
 tzgq.ui.bounty_extra_no_death=[Extra] Sem mortes
 tzgq.ui.bounty_extra_both=[Extra] Limite de tempo / Sem mortes
+tzgq.ui.more_completed=Mais %1 missões concluídas
+tzgq.ui.hourglass=Conclui automaticamente ao desbloquear

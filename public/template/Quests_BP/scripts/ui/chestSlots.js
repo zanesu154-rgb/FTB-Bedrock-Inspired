@@ -1,6 +1,7 @@
 // Mirrored by the web preview's statusBadge.ts.
 const statusCode = { locked: "l", active: "a", claimable: "q", complete: "c" };
 export function nodeStatusSlot(shape, state, adornment) {
+  if (adornment === "hourglass") return `h|textures/tzgq/start_frame_${shape}_locked|hourglass|`;
   const code = adornment === "cooldown" ? "t" : adornment === "ready" ? "r" : state === "active" ? "n" : statusCode[state];
   return `${code}|textures/tzgq/start_frame_${shape}_${state}${adornment ? `_${adornment}` : ""}`;
 }
@@ -12,7 +13,7 @@ export function modalStatusSlot(state, compact) {
 
 // Slot 0 switches the active page; the remaining slots match layout.js.
 // sidebar: { campaign, current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
-export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}) {
+export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}, isHourglass = () => false) {
   const states = new Map();
   const visibilities = new Map();
   // The campaign tag shows the campaign's shared sidebar (one per campaign, not one per page).
@@ -46,7 +47,7 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
       }
       const state = states.get(action.id);
       // _ready: the items to submit are in the inventory; the frame stays active, a badge shows.
-      const adornment = state === "complete" && isCooldown(quest) ? "cooldown" : state === "active" && isReady(quest) ? "ready" : undefined;
+      const adornment = state === "complete" && isCooldown(quest) ? "cooldown" : state === "active" && isReady(quest) ? "ready" : state === "locked" && isHourglass(quest) ? "hourglass" : undefined;
       text = nodeStatusSlot(quest.shape ?? "normal", state, adornment);
     }
     if (action.kind === "group") {

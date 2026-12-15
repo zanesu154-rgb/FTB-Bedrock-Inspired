@@ -623,6 +623,11 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       anchor_from: "center", anchor_to: "center",
       collection_index: slot, bindings: [hover, bind(hasTag("_concealed_secret"), "#visible")],
     } });
+    controls.push({ hourglass_hint: {
+      ...label("tzgq.ui.hourglass", [0, Number(size[1])], [Number(size[0]), 8]),
+      font_scale_factor: 0.5, color: [0.85, 0.72, 0.35],
+      collection_index: slot, bindings: [hover, bind(hasTag("|hourglass|"), "#visible")],
+    } });
     controls.push({ locked_shade: {
       ...image(`textures/tzgq/start_hover_${action.shape}`, [0, 0], size, 6),
       color: [0, 0, 0], alpha: 0.4, collection_index: slot, bindings: [hover, bind(hasTag("_locked"), "#visible")],

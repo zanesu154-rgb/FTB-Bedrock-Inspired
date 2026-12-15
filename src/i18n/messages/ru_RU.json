@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "Версия {version}",
   "ui.diagnosticBrowser": "Браузер {browser}",
   "ui.diagnosticLanguage": "Язык {language}",
-  "ui.diagnosticTarget": "Цель {target}"
+  "ui.diagnosticTarget": "Цель {target}",
+  "ui.lockedProgress": "Прогресс пока задание закрыто",
+  "ui.lockedProgressComplete": "Завершить сразу",
+  "ui.lockedProgressRemember": "Запомнить и завершить при открытии",
+  "ui.lockedProgressAfterUnlock": "Считать только после открытия",
+  "ui.inheritSetting": "Наследовать",
+  "ui.lockedProgressHint": "Закрытые задания теперь по умолчанию можно завершить. Выберите «Считать только после открытия», чтобы вернуть прежнее поведение.",
+  "ui.lockedProgressPublished": "Это влияет только на дальнейший прогресс. Незаписанные события нельзя восстановить.",
+  "ui.submitAfterUnlock": "Предметы сдаются только после открытия",
+  "ui.waitingUnlock": "Условия выполнены, ждёт открытия",
+  "ui.hourglassHint": "Завершится само при открытии",
+  "ui.lockedProgressFromProject": "Сейчас {value}, из проекта",
+  "ui.lockedProgressFromChapter": "Сейчас {value}, из главы",
+  "tzgq.ui.more_completed": "Ещё %1 заданий выполнено",
+  "tzgq.ui.hourglass": "Завершится само при открытии"
 }

@@ -8,6 +8,22 @@ export const POLL_INTERVAL_TICKS = 20;
 export const MAX_PLAYERS_PER_TICK = 8;
 export const MAX_CHECKS_PER_TICK = 64;
 
+function progressGate(scope, campaign, quest, snapshot) {
+  const record = snapshot.record(quest.id);
+  const open = unlocked(scope, campaign, quest, snapshot);
+  if (scope.bountyRecord) return open ? "finish" : "skip";
+  if ((record?.cycle ?? 0) > 0) return open ? "finish" : "skip";
+  if (open) return "finish";
+  const mode = quest.lockedProgress
+    ?? campaign.chapters?.find(entry => entry.id === quest.chapterId)?.lockedProgress
+    ?? campaign.lockedProgress
+    ?? "complete";
+  if (mode === "afterUnlock") return "skip";
+  const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
+  if (chapter?.requires && !snapshot.chapter?.(chapter.id)) return "count";
+  return mode === "complete" ? "finish" : "count";
+}
+
 const lastCheckedTick = new Map();
 const conditionCursor = new Map();
 const requestedSignals = new Map();
@@ -159,7 +175,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
           const snap = getSnapshot();
           rollRepeatable(scope, campaign, quest, snap);
           const record = snap.record(quest.id);
-          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snap)) {
+          if (record.complete || conditionState(record, condition.id).done || progressGate(scope, campaign, quest, snap) === "skip") {
             continue;
           }
           checks++;
@@ -211,7 +227,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
           const snap = getSnapshot();
           rollRepeatable(scope, campaign, quest, snap);
           const record = snap.record(quest.id);
-          if (record.complete || conditionState(record, condition.id).done || !unlocked(scope, campaign, quest, snap)) {
+          if (record.complete || conditionState(record, condition.id).done || progressGate(scope, campaign, quest, snap) === "skip") {
             continue;
           }
           let sent = existingSent;

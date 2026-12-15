@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "バージョン {version}",
   "ui.diagnosticBrowser": "ブラウザー {browser}",
   "ui.diagnosticLanguage": "言語 {language}",
-  "ui.diagnosticTarget": "対象 {target}"
+  "ui.diagnosticTarget": "対象 {target}",
+  "ui.lockedProgress": "未解除時の進行",
+  "ui.lockedProgressComplete": "すぐに完了",
+  "ui.lockedProgressRemember": "記録し、解除後に完了",
+  "ui.lockedProgressAfterUnlock": "解除後に数える",
+  "ui.inheritSetting": "継承",
+  "ui.lockedProgressHint": "未解除の任務は初期設定で完了できます。以前の動作にするには「解除後に数える」を選んでください。",
+  "ui.lockedProgressPublished": "これ以降の進行だけに影響します。記録されなかった出来事は取り戻せません。",
+  "ui.submitAfterUnlock": "解除後に提出されます",
+  "ui.waitingUnlock": "条件を満たし、解除待ち",
+  "ui.hourglassHint": "解除されると自動で完了します",
+  "ui.lockedProgressFromProject": "現在は{value}（プロジェクト）",
+  "ui.lockedProgressFromChapter": "現在は{value}（章）",
+  "tzgq.ui.more_completed": "ほかに %1 件の任務が完了",
+  "tzgq.ui.hourglass": "解除されると自動で完了します"
 }

@@ -17,6 +17,7 @@ export function canonicalize(config: QuestConfig): unknown {
       id: campaign.id,
       titleKey: campaign.titleKey,
       progressMode: campaign.progressMode,
+      ...(campaign.lockedProgress ? { lockedProgress: campaign.lockedProgress } : {}),
       chapters: [...campaign.chapters]
         .sort((left, right) => left.order - right.order)
         .map((chapter) => ({
@@ -26,6 +27,7 @@ export function canonicalize(config: QuestConfig): unknown {
           order: chapter.order,
           ...(chapter.requires ? { requires: chapter.requires } : {}),
           ...(chapter.hiddenUntilUnlocked ? { hiddenUntilUnlocked: true } : {}),
+          ...(chapter.lockedProgress ? { lockedProgress: chapter.lockedProgress } : {}),
           ...(chapter.completionSound ? { completionSound: chapter.completionSound } : {}),
           ...(chapter.completionToast ? { completionToast: chapter.completionToast } : {}),
           pages: chapter.pages.map((page) => ({
@@ -64,6 +66,7 @@ export function canonQuest(quest: Quest): unknown {
     ...(quest.visibility && quest.visibility !== "visible" ? { visibility: quest.visibility } : {}),
     ...(quest.repeatable ? { repeatable: { cooldownSec: quest.repeatable.cooldownSec } } : {}),
     ...(quest.autoClaim ? { autoClaim: true } : {}),
+    ...(quest.lockedProgress ? { lockedProgress: quest.lockedProgress } : {}),
     conditions: quest.conditions.map(canonCondition),
     rewards: quest.rewards.map(canonReward),
   };

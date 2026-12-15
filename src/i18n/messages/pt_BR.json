@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "Versão {version}",
   "ui.diagnosticBrowser": "Navegador {browser}",
   "ui.diagnosticLanguage": "Idioma {language}",
-  "ui.diagnosticTarget": "Alvo {target}"
+  "ui.diagnosticTarget": "Alvo {target}",
+  "ui.lockedProgress": "Progresso enquanto bloqueada",
+  "ui.lockedProgressComplete": "Concluir na hora",
+  "ui.lockedProgressRemember": "Lembrar e concluir ao desbloquear",
+  "ui.lockedProgressAfterUnlock": "Contar só após desbloquear",
+  "ui.inheritSetting": "Herdar",
+  "ui.lockedProgressHint": "Missões bloqueadas agora podem ser concluídas por padrão. Escolha “Contar só após desbloquear” para o comportamento antigo.",
+  "ui.lockedProgressPublished": "Isto só afeta o progresso daqui para frente. Eventos que não foram registrados não podem ser recuperados.",
+  "ui.submitAfterUnlock": "Os itens só são entregues após desbloquear",
+  "ui.waitingUnlock": "Requisitos cumpridos, aguardando desbloqueio",
+  "ui.hourglassHint": "Conclui automaticamente ao desbloquear",
+  "ui.lockedProgressFromProject": "Agora {value}, do projeto",
+  "ui.lockedProgressFromChapter": "Agora {value}, do capítulo",
+  "tzgq.ui.more_completed": "Mais %1 missões concluídas",
+  "tzgq.ui.hourglass": "Conclui automaticamente ao desbloquear"
 }

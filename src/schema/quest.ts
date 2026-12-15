@@ -258,6 +258,10 @@ const page = z
   })
   .strict();
 
+export const lockedProgressValues = ["complete", "remember", "afterUnlock"] as const;
+export type LockedProgress = (typeof lockedProgressValues)[number];
+const lockedProgress = z.enum(lockedProgressValues).optional();
+
 const chapter = z
   .object({
     id: configId,
@@ -275,6 +279,7 @@ const campaign = z
     id: configId,
     titleKey: langKey,
     progressMode: z.enum(["solo", "team"]),
+    lockedProgress,
     chapters: z.array(chapter).min(1),
     quests: z.array(quest),
   })
@@ -339,6 +344,7 @@ const chapterV2 = chapter.extend({
   background: backgroundConfig.nullable().optional(),
   /** Sidebar group (campaign.chapterGroups[].id); omitted means ungrouped, listed before the groups. */
   group: configId.optional(),
+  lockedProgress,
 });
 const chapterGroup = z.object({
   id: configId,
@@ -358,6 +364,7 @@ const questV2 = quest.extend({
   visibility: z.enum(["visible", "secret", "hidden"]).optional(),
   repeatable: z.object({ cooldownSec: z.number().int().min(1).max(MAX_COOLDOWN_SEC) }).strict().optional(),
   autoClaim: z.boolean().optional(),
+  lockedProgress,
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {

@@ -11,9 +11,11 @@ export const STATUS_BADGE_SOURCES = {
 export const NORMALIZED_HOVER = "(#hover_text - '§f' - '§o' - '§r')";
 const STATUS_BADGE_CODE = `('%.1s' * ${NORMALIZED_HOVER})`;
 export const STATUS_BADGE_TEXTURE = `('${STATUS_BADGE_PREFIX}' + ${STATUS_BADGE_CODE})`;
-export const NODE_FRAME_TEXTURE = `(${NORMALIZED_HOVER} - ('%.2s' * ${NORMALIZED_HOVER}))`;
+const FRAME_BODY = `(${NORMALIZED_HOVER} - ('%.2s' * ${NORMALIZED_HOVER}))`;
+export const NODE_FRAME_TEXTURE = `(${FRAME_BODY} - '|hourglass|')`;
 
-export function nodeStatusSlot(shape: string, state: QuestState, adornment?: "cooldown" | "ready") {
+export function nodeStatusSlot(shape: string, state: QuestState, adornment?: "cooldown" | "ready" | "hourglass") {
+  if (adornment === "hourglass") return `h|textures/tzgq/${FRAME_PREFIX}${shape}_locked|hourglass|`;
   const code = adornment === "cooldown" ? "t" : adornment === "ready" ? "r" : state === "active" ? "n" : statusCode[state];
   return `${code}|textures/tzgq/${FRAME_PREFIX}${shape}_${state}${adornment ? `_${adornment}` : ""}`;
 }

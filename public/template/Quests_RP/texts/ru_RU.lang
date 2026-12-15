@@ -126,3 +126,5 @@ tzgq.ui.bounty_rarity_legend=Легендарное
 tzgq.ui.bounty_extra_timed=[Доп.] Ограничение времени
 tzgq.ui.bounty_extra_no_death=[Доп.] Без смертей
 tzgq.ui.bounty_extra_both=[Доп.] Ограничение времени / Без смертей
+tzgq.ui.more_completed=Ещё %1 заданий выполнено
+tzgq.ui.hourglass=Завершится само при открытии

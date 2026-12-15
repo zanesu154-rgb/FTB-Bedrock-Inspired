@@ -304,6 +304,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
+        {entry.type === "collect" && entry.consume === true && <small className="field-hint">{uiText("ui.submitAfterUnlock")}</small>}
         <Field field={`conditions.${index}.textKey`} label={uiText("ui.displayText")}
           {...projectField(context.lang, context.locale, entry.textKey, placeholder)}
           hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}

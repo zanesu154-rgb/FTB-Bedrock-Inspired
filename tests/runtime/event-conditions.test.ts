@@ -144,6 +144,7 @@ function createRuntimeHarness(campaignSpec: {
     id: string;
     dependencies?: string[];
     autoClaim?: boolean;
+    lockedProgress?: string;
     conditions: Record<string, unknown>[];
     rewards?: Record<string, unknown>[];
   }>;
@@ -398,7 +399,7 @@ describe("event conditions runtime", () => {
     const h = createRuntimeHarness({
       quests: [
         { id: "q1", conditions: [{ id: "c1", type: "place_block", blockId: "minecraft:stone", count: 1 }] },
-        { id: "q2", dependencies: ["q1"], conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 1 }] },
+        { id: "q2", dependencies: ["q1"], lockedProgress: "afterUnlock", conditions: [{ id: "c1", type: "break_block", blockId: "minecraft:oak_log", count: 1 }] },
       ],
     });
 

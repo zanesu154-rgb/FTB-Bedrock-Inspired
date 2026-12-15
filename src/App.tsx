@@ -29,6 +29,8 @@ import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from ".
 import { Caption, Field, projectField } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText as dictionaryText } from "./i18n/messages";
+import { effectiveLockedProgress, lockedProgressSource } from "./schema/lockedProgress";
+import type { LockedProgress } from "./schema/quest";
 import { uiText } from "./ui/siteLanguage";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
@@ -1173,12 +1175,15 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     </label>
     <SoundPicker key={"sound/" + chapter.id} event="chapterSound" value={chapter.completionSound}
       onChange={completionSound => state.updateChapter(chapter.id, { completionSound })} />
+    <LockedProgressField level="chapter" value={chapter.lockedProgress} campaign={campaign} chapter={chapter} />
     <ChapterBackgroundCard key={chapter.id} chapterId={chapter.id} value={chapter.background} />
     <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("ui.campaign2")}</p>
     <Field hint={uiText("ui.shownAsAHeadingInTheChapterList")} label={uiText("ui.title")} {...projectField(state.lang, state.locale, campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
+    <LockedProgressField level="campaign" value={campaign.lockedProgress} campaign={campaign} />
+    <LockedProgressHint campaign={campaign} />
     {advanced && <details><SectionSummary label="ui.technical" value={campaign.id} /><label className="field">{uiText("ui.campaignID")}<input aria-label={uiText("ui.campaignID")} readOnly value={campaign.id} /><Caption text="ui.usedForDependenciesAndSavedProgress" /></label>
     <label className="field">{uiText("ui.progressMode")}
       <select aria-label={uiText("ui.progressMode")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
@@ -1253,6 +1258,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
           <option value="hidden">{uiText("ui.hide")}</option>
         </select>
       </label>
+      {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
         onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
         <img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
@@ -1304,6 +1310,59 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       </div>
     </div>
   );
+}
+
+const lockedProgressLabels: Record<LockedProgress, string> = {
+  complete: "ui.lockedProgressComplete",
+  remember: "ui.lockedProgressRemember",
+  afterUnlock: "ui.lockedProgressAfterUnlock",
+};
+
+function LockedProgressField({ level, value, campaign, chapter, quest }: {
+  level: "campaign" | "chapter" | "quest";
+  value: LockedProgress | undefined;
+  campaign: Campaign;
+  chapter?: Chapter;
+  quest?: Quest;
+}) {
+  const locale = useEditor(state => state.locale);
+  const published = useEditor(state => state.progressModeLocked);
+  const [warn, setWarn] = useState(false);
+  const effective = effectiveLockedProgress(campaign, quest, chapter);
+  const source = lockedProgressSource(campaign, quest, chapter);
+  const apply = (next: string) => {
+    if (published) setWarn(true);
+    const stored = (next || undefined) as LockedProgress | undefined;
+    const editor = useEditor.getState();
+    if (level === "campaign") editor.setCampaignLockedProgress(stored ?? "complete");
+    else if (level === "chapter" && chapter) editor.updateChapter(chapter.id, { lockedProgress: stored });
+    else if (quest) void editor.updateQuest(quest.id, { lockedProgress: stored });
+  };
+  const inherited = level !== "campaign" && !value;
+  const sourceText = inherited
+    ? message(locale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective]) })
+    : "";
+  return <label className="field">{uiText("ui.lockedProgress")}
+    <select aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
+      {level !== "campaign" && <option value="">{uiText("ui.inheritSetting")}</option>}
+      <option value="complete">{uiText("ui.lockedProgressComplete")}</option>
+      <option value="remember">{uiText("ui.lockedProgressRemember")}</option>
+      <option value="afterUnlock">{uiText("ui.lockedProgressAfterUnlock")}</option>
+    </select>
+    {sourceText && <small className="field-hint">{sourceText}</small>}
+    {warn && <small className="field-hint">{uiText("ui.lockedProgressPublished")}</small>}
+  </label>;
+}
+
+function LockedProgressHint({ campaign }: { campaign: Campaign }) {
+  const projectId = useEditor(state => state.projectId);
+  const key = projectId ? `tzgq.lockedProgressHint:${projectId}` : "";
+  const [open, setOpen] = useState(() => !campaign.lockedProgress && Boolean(key) && localStorage.getItem(key) !== "1");
+  if (!open || campaign.lockedProgress) return null;
+  return <p className="field-hint" role="status">{uiText("ui.lockedProgressHint")} <button type="button" className="ghost" onClick={() => {
+    if (key) localStorage.setItem(key, "1");
+    setOpen(false);
+  }}>{uiText("ui.close")}</button></p>;
 }
 
 function SectionSummary({ label, value }: { label: string; value: string }) {

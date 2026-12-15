@@ -1751,5 +1751,19 @@
   "ui.diagnosticVersion": "Version {version}",
   "ui.diagnosticBrowser": "Navigateur {browser}",
   "ui.diagnosticLanguage": "Langue {language}",
-  "ui.diagnosticTarget": "Cible {target}"
+  "ui.diagnosticTarget": "Cible {target}",
+  "ui.lockedProgress": "Progression pendant le verrouillage",
+  "ui.lockedProgressComplete": "Terminer tout de suite",
+  "ui.lockedProgressRemember": "Mémoriser, terminer au déverrouillage",
+  "ui.lockedProgressAfterUnlock": "Compter seulement après déverrouillage",
+  "ui.inheritSetting": "Hériter",
+  "ui.lockedProgressHint": "Les quêtes verrouillées peuvent maintenant se terminer par défaut. Choisissez « Compter seulement après déverrouillage » pour l’ancien comportement.",
+  "ui.lockedProgressPublished": "Cela ne concerne que la progression à venir. Les événements non enregistrés ne peuvent pas être récupérés.",
+  "ui.submitAfterUnlock": "Les objets ne sont remis qu’après déverrouillage",
+  "ui.waitingUnlock": "Conditions remplies, en attente de déverrouillage",
+  "ui.hourglassHint": "Se termine automatiquement au déverrouillage",
+  "ui.lockedProgressFromProject": "Actuellement {value}, depuis le projet",
+  "ui.lockedProgressFromChapter": "Actuellement {value}, depuis le chapitre",
+  "tzgq.ui.more_completed": "%1 quêtes de plus terminées",
+  "tzgq.ui.hourglass": "Se termine automatiquement au déverrouillage"
 }
