@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "没有打开的项目",
   "ui.selectOnlyOneMainPack": "只能选择一个主包",
   "ui.importTheMainPackFirst": "请先导入主包",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "没有找到物品、方块或实体定义，请导入带有行为包的主包。",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "没有找到物品、方块、实体、群系或维度定义，请导入带有行为包的主包。",
   "ui.theBackupContainsDuplicateAssetIDs": "备份含有重复的素材 ID",
   "ui.invalidBase64AssetData": "素材 base64 编码损坏",
   "ui.validationFailed": "校验未通过",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "确认删除附属包「{name}」？",
   "ui.packs.referencesRemain": "以下引用将失去定义。任务内容会保留，校验面板将显示错误。可点击引用跳转检查。",
   "ui.packs.moreReferences": "另有 {n} 处",
-  "ui.packs.missingResource": "资源 {id} 所属的包已删除，请重新导入或修改引用。"
+  "ui.packs.missingResource": "资源 {id} 所属的包已删除，请重新导入或修改引用。",
+  "ui.world.enter": "输入 ID",
+  "ui.world.unknown": "此 ID 未在已导入的包中找到，请确认拼写，并确保游戏中已安装对应的包",
+  "ui.world.limits": "自定义群系和维度仅在安装了对应主包的世界中有效，否则条件永远无法完成。只能识别 JSON 定义的维度，脚本注册的维度需手动输入 ID。群系过滤最多选择 8 个。",
+  "ui.world.required": "已引用主包中的群系或维度，请确认世界中已安装该主包"
 }

@@ -6,8 +6,8 @@ import { mergePackResources, type PackCatalog } from "./mainPack";
 export type PackReferenceLocation = { id: string; key: string; loc: NonNullable<Issue["loc"]> };
 
 /** Walk all nested settings as well as conditions, filters, reward groups and bounties. */
-export function resourceReferences(config: QuestConfig, missing: ReadonlySet<string>, uploads?: ReadonlySet<string>): PackReferenceLocation[] {
-  if (!missing.size) return [];
+export function resourceReferences(config: QuestConfig, missing: ReadonlySet<string> | ((key: string) => boolean), uploads?: ReadonlySet<string>): PackReferenceLocation[] {
+  if (typeof missing !== "function" && !missing.size) return [];
   const result: PackReferenceLocation[] = [];
   const walk = (value: unknown, loc: NonNullable<Issue["loc"]>, field = "", entity = false) => {
     if (typeof value === "string") {
@@ -15,8 +15,9 @@ export function resourceReferences(config: QuestConfig, missing: ReadonlySet<str
       if (!/(?:^|\.)(?:itemIds?|blockIds?|entityIds?|dimensionId|biomeId|structureId|dimension|biome|icon|iconIds|texture)(?:\.\d+)?$/.test(field)) return;
       const icon = /(?:^|\.)(?:icon|iconIds)(?:\.|$)/.test(field);
       if (icon && uploads?.has(value)) return;
-      const key = entity ? `entity:${value}` : icon ? releaseIdFor(value) ?? value : value;
-      if (missing.has(key)) result.push({ id: value, key, loc: { ...loc, field } });
+      const world = /(?:^|\.)(dimension|biome)(?:Id)?(?:\.\d+)?$/.exec(field)?.[1];
+      const key = world ? world + ":" + value : entity ? `entity:${value}` : icon ? releaseIdFor(value) ?? value : value;
+      if (typeof missing === "function" ? missing(key) : missing.has(key)) result.push({ id: value, key, loc: { ...loc, field } });
     } else if (Array.isArray(value)) value.forEach((entry, i) => walk(entry, loc, field ? `${field}.${i}` : String(i), entity));
     else if (value && typeof value === "object") for (const [key, entry] of Object.entries(value)) {
       const type = (value as { type?: string }).type;

@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "No project is open.",
   "ui.selectOnlyOneMainPack": "Select only one main pack.",
   "ui.importTheMainPackFirst": "Import the main pack first.",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "No item, block or entity definitions found. Import a main pack that includes a behavior pack.",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "No item, block, entity, biome or dimension definitions found. Import a main pack with a behavior pack.",
   "ui.theBackupContainsDuplicateAssetIDs": "The backup contains duplicate asset IDs.",
   "ui.invalidBase64AssetData": "Invalid Base64 asset data.",
   "ui.validationFailed": "Validation failed.",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "Remove add-on “{name}”?",
   "ui.packs.referencesRemain": "These references will lose their definitions. Quest content is kept and validation will report errors. Click a reference to inspect it.",
   "ui.packs.moreReferences": "{n} more references",
-  "ui.packs.missingResource": "The pack providing {id} was removed. Reimport it or change this reference."
+  "ui.packs.missingResource": "The pack providing {id} was removed. Reimport it or change this reference.",
+  "ui.world.enter": "Enter ID",
+  "ui.world.unknown": "This ID was not found in imported packs. Check the spelling and make sure the corresponding pack is installed in the world.",
+  "ui.world.limits": "Custom biomes and dimensions require their main pack or the condition can never be met. Only JSON dimensions are detected. Enter script-registered IDs manually. Filter by up to 8 biomes.",
+  "ui.world.required": "A biome or dimension from a main pack is in use. Make sure that pack is installed in the world."
 }

@@ -14,7 +14,7 @@ export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\
 
 export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
 export type ImportedResource = {
-  id: string; kind: "item" | "block" | "entity"; names: ItemNames[string];
+  id: string; kind: "item" | "block" | "entity" | "biome" | "dimension"; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
   placesBlock?: string;
   icon?: { url: string; path?: string };
@@ -22,11 +22,13 @@ export type ImportedResource = {
 export type ImportedResources = Record<string, ImportedResource>;
 export const MAIN_PACK_CATALOG = "tzgq/main-pack-resources.json";
 export const importedResourceKey = (id: string, entity = false) => entity ? "entity:" + id : id;
+export const catalogKeyFor = (kind: ImportedResource["kind"], id: string) =>
+  kind === "dimension" || kind === "biome" ? kind + ":" + id : importedResourceKey(id, kind === "entity");
 const byteSource = (entry: { async: (kind: "uint8array") => Promise<Uint8Array> }) => () => entry.async("uint8array");
 type SourceFile = () => Promise<Uint8Array>;
 type Archive = ArrayBuffer | Uint8Array;
 type Pack = { files: Map<string, SourceFile>; archive: number; fallback: string };
-const definitionPath = /^(items|blocks|entities)\/.+\.json$/i;
+const definitionPath = /^(items|blocks|entities|biomes|dimensions?)\/.+\.json$/i;
 
 async function splitPacks(archives: Archive[], directory: readonly File[] = []): Promise<Pack[]> {
   const packs: Pack[] = [];
@@ -35,7 +37,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|dimensions?|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -180,6 +182,22 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     for (const path of behavior.files.keys()) {
       if (!definitionPath.test(path)) continue;
       const data = await readJson(behavior, path);
+      const worldKind = /^biomes\//i.test(path) ? "biome" : /^dimensions?\//i.test(path) ? "dimension" : undefined;
+      if (worldKind) {
+        const id = fields(fields(data[`minecraft:${worldKind}`]).description).identifier;
+        if (typeof id !== "string" || !isItemIdentifier(id)) continue;
+        const names: ItemNames[string] = {};
+        for (const locale of locales) {
+          const prefix = worldKind + "." + id;
+          const value = lang(locale, prefix + ".name") || lang(locale, prefix) || lang(locale, id);
+          if (value) names[locale] = cleanItemName(value);
+        }
+        const key = catalogKeyFor(worldKind, id);
+        const own = catalogs.get(behavior.archive) ?? {};
+        catalogs.set(behavior.archive, own);
+        catalog[key] = own[key] = { id, kind: worldKind, names, packs: [behavior.reference] };
+        continue;
+      }
       const kind = (["item", "block", "entity"] as const).find(key => data[`minecraft:${key}`]);
       if (!kind) continue;
       const definition = fields(data[`minecraft:${kind}`]);

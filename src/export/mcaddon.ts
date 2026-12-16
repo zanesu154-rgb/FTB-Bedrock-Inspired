@@ -131,6 +131,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     siteLocale: input.siteLocale,
     lang: input.lang,
     itemNames: input.itemNames,
+    includeMainPackDependencies: input.includeMainPackDependencies,
     removedResourceIds: input.removedResourceIds,
     uploadedIconIds,
     bookTarget: input.bookTarget,

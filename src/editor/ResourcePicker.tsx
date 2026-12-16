@@ -6,7 +6,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { importedResourceKey, isItemIdentifier } from "./mainPack";
+import { catalogKeyFor, isItemIdentifier } from "./mainPack";
 import { allowedTarget, describeResource, resourceIds, resourceLabels, technicalResource, visibilityKey, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Caption, Field } from "./forms/Field";
@@ -37,11 +37,13 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const lookup = useResourceNames(locale);
   const display = (entry: { id: string; en_US: string; zh_CN: string }) => lookup(kind, entry.id, entry[catalogLocale(locale)]);
   const [query, setQuery] = useState("");
+  const world = kind === "biome" || kind === "dimension";
+  const [manual, setManual] = useState("");
   const selectionLimit = target.selectionLimit ?? MAX_ALTERNATIVES + 1;
   const { restriction } = target;
   const valid = (id: string) => isItemIdentifier(id) && allowedTarget(restriction, id, importedResources, release);
   const selection = usePickerSelection(valid(target.id) ? target.id : "", (target.alternatives ?? []).filter(valid), selectionLimit);
-  const value = selection.ids[0] ?? "";
+  const value = manual.trim() || selection.ids[0] || "";
   const visibilityId = visibilityKey(kind, value);
   const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
@@ -59,7 +61,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   function groupEntries(entries: typeof matches) {
     const groups = new Map<string, typeof matches>();
     for (const entry of entries) {
-      const group = importedResources[importedResourceKey(entry.id, kind === "entity")]?.packs[0]?.name ?? "";
+      const group = importedResources[catalogKeyFor(kind, entry.id)]?.packs[0]?.name ?? "";
       const row = groups.get(group) ?? [];
       row.push(entry);
       groups.set(group, row);
@@ -86,7 +88,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         <button type="button" data-tour={"pick-" + entry.id} title={display(entry) + "\n" + entry.id}
           aria-label={display(entry) + " · " + entry.id} aria-pressed={selection.ids.includes(entry.id)}
           disabled={selection.multiple && selection.ids.length >= selectionLimit && !selection.ids.includes(entry.id)}
-          onClick={() => selection.pick(entry.id)}>
+          onClick={() => { setManual(""); selection.pick(entry.id); }}>
           <ResourceArt icon={entry.icon} entityId={entry.id} label={display(entry)} source={artSource(release, entry.icon)} />
           {kind !== "item" && <span>{display(entry)}{kind === "biome" && <small>{entry.id}</small>}</span>}
         </button>
@@ -142,6 +144,10 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
     {!results.length && !technical.length && <p>{uiText("ui.noMatchingResources")}</p>}
     {Math.max(results.length, technicalEntitiesOpen ? technical.length : 0) > limit &&
       <button type="button" className="ghost" onClick={() => setLimit(limit + 72)}>{uiText("ui.showMore")}</button>}
+    {world && <label className="field">{uiText("ui.world.enter")}
+      <input data-tour="world-id" value={manual} onChange={event => setManual(event.target.value)}
+        placeholder={kind === "dimension" ? "ms:upper_realm" : "example:forest"} />
+    </label>}
   </Modal>;
 }
 
@@ -159,6 +165,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
       <ResourceArt icon={entry.icon} entityId={entry.id} label={name} /><span>{label} · {name || uiText("ui.choose")}</span>
     </button>
     {advanced ? <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
+    {(target.kind === "dimension" || target.kind === "biome") && !field.startsWith("when.") && <Caption text="ui.world.limits" />}
     {open && <ResourcePicker target={target} onClose={() => setOpen(false)} onCommit={onCommit} />}
   </div>;
 }

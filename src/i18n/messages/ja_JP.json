@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "プロジェクトが開かれていません。",
   "ui.selectOnlyOneMainPack": "メインパックは1つだけ選んでください。",
   "ui.importTheMainPackFirst": "先にメインパックをインポートしてください。",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "アイテム、ブロック、エンティティの定義が見つかりません。ビヘイビアーパックを含むメインパックをインポートしてください。",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "アイテム、ブロック、エンティティ、バイオーム、ディメンションの定義がありません。ビヘイビアーパックを含むメインパックをインポートしてください。",
   "ui.theBackupContainsDuplicateAssetIDs": "バックアップ内で素材IDが重複しています。",
   "ui.invalidBase64AssetData": "素材のBase64データが無効です。",
   "ui.validationFailed": "検証に失敗しました。",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "追加パック「{name}」を削除しますか？",
   "ui.packs.referencesRemain": "以下の参照は定義を失います。クエスト内容は保持され、検証でエラーが表示されます。参照をクリックして確認できます。",
   "ui.packs.moreReferences": "ほか {n} 件",
-  "ui.packs.missingResource": "{id} を提供するパックが削除されました。再インポートするか参照を変更してください。"
+  "ui.packs.missingResource": "{id} を提供するパックが削除されました。再インポートするか参照を変更してください。",
+  "ui.world.enter": "ID を入力",
+  "ui.world.unknown": "インポートしたパックにこの ID がありません。綴りと対応するパックの導入状況を確認してください。",
+  "ui.world.limits": "対応するメインパックがないとカスタムバイオームやディメンションの条件は達成できません。JSON 定義のみ検出します。スクリプト登録のディメンションは ID を手入力してください。バイオームは最大 8 個まで指定できます。",
+  "ui.world.required": "メインパックのバイオームまたはディメンションを使用しています。対象のパックがワールドに導入されていることを確認してください。"
 }

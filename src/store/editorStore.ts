@@ -133,6 +133,8 @@ type EditorState = {
   backgroundUnlocked: boolean;
   itemNames: ItemNames;
   importedResources: ImportedResources;
+  includeMainPackDependencies: boolean;
+  setIncludeMainPackDependencies: (enabled: boolean) => void;
   packCatalog: PackCatalog;
   removeImportedPack: (id: string) => void;
   packFiles: string[];
@@ -556,6 +558,8 @@ export const useEditor = create<EditorState>((set, get) => {
     backgroundUnlocked: false,
     itemNames: {},
     importedResources: {},
+    includeMainPackDependencies: false,
+    setIncludeMainPackDependencies: enabled => set({ includeMainPackDependencies: enabled }),
     packCatalog: { packs: [], legacyAddons: [], removedIds: [] },
     removeImportedPack(id) {
       changePackCatalog(removePack(get().packCatalog, id));
@@ -640,7 +644,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...replaceBackgrounds(get().backgroundUrls, backgrounds),
         uploadedIconIds,
         itemNames,
-        importedResources, packFiles, packCatalog,
+        importedResources, packFiles, packCatalog, includeMainPackDependencies: false,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },

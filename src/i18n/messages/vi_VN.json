@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "Không có dự án nào đang mở.",
   "ui.selectOnlyOneMainPack": "Chỉ chọn một gói chính.",
   "ui.importTheMainPackFirst": "Hãy nhập gói chính trước.",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Không tìm thấy định nghĩa vật phẩm, khối hoặc thực thể. Hãy nhập gói chính có chứa gói hành vi.",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Không có định nghĩa vật phẩm, khối, thực thể, quần xã hoặc chiều không gian. Hãy nhập gói chính có chứa gói hành vi.",
   "ui.theBackupContainsDuplicateAssetIDs": "Bản sao lưu chứa ID tài nguyên trùng nhau.",
   "ui.invalidBase64AssetData": "Dữ liệu tài nguyên Base64 không hợp lệ.",
   "ui.validationFailed": "Kiểm tra thất bại.",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "Xóa gói bổ sung “{name}”?",
   "ui.packs.referencesRemain": "Các tham chiếu này sẽ mất định nghĩa. Nội dung nhiệm vụ được giữ lại và kiểm tra sẽ báo lỗi. Nhấp vào tham chiếu để kiểm tra.",
   "ui.packs.moreReferences": "Còn {n} tham chiếu",
-  "ui.packs.missingResource": "Gói cung cấp tài nguyên {id} đã bị xóa. Hãy nhập lại hoặc sửa tham chiếu này."
+  "ui.packs.missingResource": "Gói cung cấp tài nguyên {id} đã bị xóa. Hãy nhập lại hoặc sửa tham chiếu này.",
+  "ui.world.enter": "Nhập ID",
+  "ui.world.unknown": "Không tìm thấy ID này trong các gói đã nhập. Hãy kiểm tra chính tả và đảm bảo thế giới đã cài gói tương ứng.",
+  "ui.world.limits": "Nếu thiếu gói chính tương ứng, điều kiện quần xã hoặc chiều không gian tùy chỉnh sẽ không thể hoàn thành. Chỉ nhận diện chiều được định nghĩa bằng JSON. Hãy tự nhập ID đăng ký bằng tập lệnh. Bộ lọc cho phép tối đa 8 quần xã.",
+  "ui.world.required": "Bạn đang dùng quần xã hoặc chiều không gian từ gói chính. Hãy đảm bảo thế giới đã cài gói đó."
 }

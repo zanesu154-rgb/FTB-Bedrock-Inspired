@@ -27,7 +27,7 @@ import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
 export type Issue = {
-  severity: "error" | "warning";
+  severity: "error" | "warning" | "info";
   code: string;
   message: string;
   loc?: {
@@ -50,6 +50,7 @@ export type ValidateContext = {
   siteLocale?: SiteLocale;
   lang: LangPack;
   itemNames?: ItemNames;
+  includeMainPackDependencies?: boolean;
   removedResourceIds?: readonly string[];
   uploadedIconIds?: ReadonlySet<string>;
   bookTarget?: BookTarget;
@@ -79,7 +80,23 @@ function dupes(ids: string[]): string[] {
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
-  for (const ref of resourceReferences(config, new Set(ctx.removedResourceIds), ctx.uploadedIconIds)) issues.push({
+  const removed = new Set(ctx.removedResourceIds);
+  let providerHint = !ctx.includeMainPackDependencies;
+  for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {
+    if (ctx.itemNames?.[ref.key]) {
+      if (providerHint) {
+        issues.push({ code: "world.provider", severity: "info", loc: ref.loc,
+          message: message(ctx.siteLocale ?? "zh_CN", "ui.world.required") });
+        providerHint = false;
+      }
+      continue;
+    }
+    const type = ref.key.startsWith("biome:") ? "reach_biome" : "reach_dimension";
+    if (!isResourceId(ref.id) || detailName(ref.id, type)) continue;
+    issues.push({ code: ref.loc.field?.startsWith("bounty.") ? "bounty.world.unknown" : "world.unknown",
+      severity: "info", loc: ref.loc, message: ref.id + " · " + message(ctx.siteLocale ?? "zh_CN", "ui.world.unknown") });
+  }
+  for (const ref of resourceReferences(config, removed, ctx.uploadedIconIds)) issues.push({
     code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", loc: ref.loc,
     message: message(ctx.siteLocale ?? "zh_CN", "ui.packs.missingResource", { id: ref.id }),
   });
@@ -245,7 +262,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           const field = "itemId" in entry ? "itemId" : "blockId" in entry ? "blockId" : "entityId" in entry && entry.entityId ? "entityId" :
             "biomeId" in entry ? "biomeId" : "dimensionId" in entry ? "dimensionId" : undefined;
           const target = field ? (entry as Record<string, unknown>)[field] : undefined;
-          if (typeof target === "string" && target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
+          if (field !== "biomeId" && field !== "dimensionId" && typeof target === "string" && target && !entry.textKey && !detailName(target, entry.type, ctx.itemNames)) {
             push({ severity: "warning", code: "detail.name", message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: target }),
               loc: { ...qloc, field: `${collection}.${index}.${field}` } });
           }
