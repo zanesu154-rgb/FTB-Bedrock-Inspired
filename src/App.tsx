@@ -8,6 +8,7 @@ import { projectKeys, resolveProjectText } from "./schema/projectText";
 import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages, type SiteLocale } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
+import { chapterRequirements } from "./export/chapterRequirements";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
@@ -1089,6 +1090,24 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
   );
 }
 
+function useChapterRequirements() {
+  const config = useEditor(state => state.config);
+  const resources = useEditor(state => state.importedResources);
+  return useMemo(() => chapterRequirements(config, resources), [config, resources]);
+}
+
+function packNames(packs: readonly { name: string }[], locale: SiteLocale) {
+  return packs.map(pack => pack.name).join(message(locale, "validation.separator"));
+}
+
+function ChapterPackHint({ campaignId, chapterId }: { campaignId: string; chapterId: string }) {
+  const site = useEditor(state => state.siteLocale);
+  const requirement = useChapterRequirements()[campaignId]?.[chapterId];
+  return requirement?.packs ? <p className="field-hint">
+    {message(site, "ui.addons.chapter", { packs: packNames(requirement.packs, site) })}
+  </p> : null;
+}
+
 function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
@@ -1145,6 +1164,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   }
   if (selection?.kind === "chapter") return <>
     <p className="pack-label">{uiText("ui.chapter")}</p>
+    <ChapterPackHint campaignId={campaign.id} chapterId={chapter.id} />
     <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
     <label className="field">{uiText("ui.chapterIcon")}
       <input aria-label={uiText("ui.chapterIcon")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
@@ -1191,6 +1211,13 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <Field hint={uiText("ui.shownAsAHeadingInTheChapterList")} label={uiText("ui.title")} {...projectField(state.lang, state.locale, campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
     <LockedProgressField level="campaign" value={campaign.lockedProgress} campaign={campaign} />
     <LockedProgressHint campaign={campaign} />
+    <label className="field">{uiText("ui.addons.policy")}
+      <select aria-label={uiText("ui.addons.policy")} value={state.config.missingChapterPolicy ?? "satisfied"}
+        onChange={event => state.setMissingChapterPolicy(event.target.value === "blocked" ? "blocked" : "satisfied")}>
+        <option value="satisfied">{uiText("ui.addons.satisfied")}</option>
+        <option value="blocked">{uiText("ui.addons.blocked")}</option>
+      </select>
+    </label>
     {advanced && <details><SectionSummary label="ui.technical" value={campaign.id} /><label className="field">{uiText("ui.campaignID")}<input aria-label={uiText("ui.campaignID")} readOnly value={campaign.id} /><Caption text="ui.usedForDependenciesAndSavedProgress" /></label>
     <label className="field">{uiText("ui.progressMode")}
       <select aria-label={uiText("ui.progressMode")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
@@ -1513,7 +1540,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
-  const { includeMainPackDependencies, setIncludeMainPackDependencies } = state;
+  const addonDependencyMode = state.config.addonDependencyMode ?? "optional";
+  const requirements = useChapterRequirements();
   const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
   const mainPacks = requiredMainPacks(usedResources.values());
   const [confirmOver, setConfirmOver] = useState(false);
@@ -1536,7 +1564,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const iconKey = Object.keys(state.iconUrls).sort().join("\0");
   const skin = useMemo(() => skinView(state.skinId, iconKey ? iconKey.split("\0") : [], releaseIds), [state.skinId, iconKey, releaseIds]);
   const previewKey = exportPreviewKey({
-    skin: state.skinId, toastStyle, toastMaxVisible, grantStarterBook, animateIconSequences, copyImportedTextures, includeMainPackDependencies,
+    skin: state.skinId, toastStyle, toastMaxVisible, grantStarterBook, animateIconSequences, copyImportedTextures, addonDependencyMode,
   });
   const previewing = useDebouncedPreview(previewKey, Boolean(art), async () => {
     if (!art) return;
@@ -1548,7 +1576,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const built = await buildPack({
       siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
       bookTarget: state.bookTarget, lang: state.lang, itemNames: state.itemNames,
-      importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds, copyImportedTextures, includeMainPackDependencies,
+      importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds, copyImportedTextures,
       identity: identityForTarget(base, target, savedFor),
       skin, template, uploads, releaseIcons: art.icons, releaseIconSequences: art.iconSequences,
       releaseArt: getReleaseArt(), releaseArtFailed: art.unavailable,
@@ -1561,7 +1589,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const same = state.identity?.contentHash === exportContentHash(built.files);
     setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
   });
-  const issues = validate(state.config, { includeMainPackDependencies, siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { requirements, siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
     let current = true;
@@ -1576,7 +1604,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning" && issue.code !== "when.art.download");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setNotice, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setNotice, setBusy, copyImportedTextures, bothTargets, replaceDownloads); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
@@ -1609,16 +1637,30 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("ui.giveAQuestBookOnFirstJoin")}</label>
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>
-      {mainPacks.length > 0 && <fieldset className="mb-3">
-        <legend>{uiText("ui.addOnsRequiredInTheWorld")}</legend>
-        <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
-        <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
-          onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("ui.copyAllUsedTexturesIntoThisPack")}</label>
+      <fieldset className="mb-3">
+        <legend>{uiText("ui.addons.mode")}</legend>
+        {(["required", "optional"] as const).map(mode => <label key={mode} className="modal-check">
+          <input type="radio" name="addonDependencyMode" value={mode} checked={addonDependencyMode === mode}
+            onChange={() => state.setAddonDependencyMode(mode)} />
+          {uiText(mode === "required" ? "ui.addons.required" : "ui.addons.optional")}
+        </label>)}
+        <ul>{state.config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => {
+          const requirement = requirements[campaign.id]?.[chapter.id];
+          return requirement?.packs && <li key={campaign.id + "/" + chapter.id}>
+            {dictionaryText("ui.addons.list", {
+              chapter: localized(state.lang, state.locale, chapter.titleKey) || chapter.id,
+              packs: packNames(requirement.packs, state.siteLocale),
+            })}
+          </li>;
+        }))}</ul>
+        {mainPacks.length > 0 && addonDependencyMode === "required" && <>
+          <p>{uiText("ui.addOnsRequiredInTheWorld")}</p>
+          <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
+        </>}
+        {mainPacks.length > 0 && <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
+          onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("ui.copyAllUsedTexturesIntoThisPack")}</label>}
         {issues.some(issue => issue.code === "world.provider") && <p>{uiText("ui.world.required")}</p>}
-        <label className="modal-check"><input type="checkbox" checked={includeMainPackDependencies}
-          disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
-          onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("ui.addTheImportedPacksToManifestDependencies")}</label>
-      </fieldset>}
+      </fieldset>
       <p role="status" className="export-art-status">{art ? <>{iconPackSummary(art.icons.size, art.bytes)}
         {art.unavailable && <><br />{uiText(art.icons.size ? "ui.some3DIconsAreUnavailableUsingFlatTextures" : "ui.3dIconsUnavailableUsingFlatTextures")}</>}</> : "\u00a0"}</p>
       {over.length > 0 && (
@@ -1844,7 +1886,7 @@ function useIssues(): Issue[] {
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const itemNames = useEditor(state => state.itemNames);
-  const includeMainPackDependencies = useEditor(state => state.includeMainPackDependencies);
+  const importedResources = useEditor(state => state.importedResources);
   const removedResourceIds = useEditor(state => state.packCatalog.removedIds);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const bookTarget = useEditor(state => state.bookTarget);
@@ -1853,8 +1895,8 @@ function useIssues(): Issue[] {
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, includeMainPackDependencies, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
-    [config, siteLocale, lang, itemNames, includeMainPackDependencies, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [config, siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
@@ -1899,7 +1941,7 @@ function exportSummary(result: ExportSummary, locale: SiteLocale) {
   return `${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${controlsWarning(result.uiStats.controls, locale)}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`;
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: ExportNotice) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }, bothTargets = false, setDownloads: (files: { name: string; url: string }[]) => void = () => {}) {
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: ExportNotice) => void, setBusy: (value: boolean) => void, copyImportedTextures: boolean, bothTargets = false, setDownloads: (files: { name: string; url: string }[]) => void = () => {}) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
@@ -1923,7 +1965,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       lang: state.lang,
       itemNames: state.itemNames,
       importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds,
-      ...importOptions,
+      copyImportedTextures,
       skin: skinView(state.skinId, Object.keys(state.iconUrls)),
       template,
       uploads,
@@ -1966,7 +2008,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
     });
     setDownloads(saved);
     const { uiStats, iconStats, omittedQuestButtons, packDependencies } = result;
-    setMessage({ summary: { uiStats, iconStats, omittedQuestButtons, packDependencies } });
+    setMessage({ summary: { uiStats, iconStats, omittedQuestButtons, packDependencies: state.config.addonDependencyMode === "required" ? packDependencies : [] } });
   } catch (error) {
     setMessage({ locale: state.siteLocale, error: rawError(error) });
   } finally {

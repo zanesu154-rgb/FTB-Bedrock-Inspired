@@ -189,6 +189,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.modal-check input[type="radio"] {
+  background-color: var(--input);
+  color: var(--text);
+}
+
+.modal-check input[type="radio"],
 input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -874,7 +880,7 @@ dialog.modal-root[open] {
   .bottom-panel .ghost,
   .bottom-panel input:not([type="checkbox"]),
   .bottom-panel select,
-  .modal-panel input:not([type="checkbox"]) {
+  .modal-panel input:not([type="checkbox"], [type="radio"]) {
     min-height: 40px;
   }
 

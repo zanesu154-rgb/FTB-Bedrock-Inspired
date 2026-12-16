@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "候補中心との水平距離のみ判定し、地下構造物の真上でも反応します。大きさに合わせて半径を調整してください。",
   "ui.structure.prediction": "地形、競合、未解析のバイオーム条件で生成されない場所でも反応することがあります。",
   "ui.structure.update": "位置はシードと配置設定に依存します。パック更新後は再インポートと再出力が必要です。",
-  "ui.structure.locate": "初回は /locate structure <id> で位置を確認してください。"
+  "ui.structure.locate": "初回は /locate structure <id> で位置を確認してください。",
+  "ui.addons.mode": "必要なアドオン",
+  "ui.addons.required": "すべて必須",
+  "ui.addons.optional": "章ごとに任意",
+  "ui.addons.list": "{chapter}：{packs} が必要",
+  "ui.addons.chapter": "この章には {packs} が必要です",
+  "ui.addons.policy": "前提条件のある章でアドオンが不足している場合",
+  "ui.addons.satisfied": "達成済みとみなす",
+  "ui.addons.blocked": "未達成とみなす",
+  "ui.addons.unknown": "アドオン「{pack}」を検出できないため、導入済みとして扱います。",
+  "ui.addons.cross": "クエスト「{quest}」の前提条件は {packs} が必要な章にあります。アドオンが不足している場合は「{policy}」が適用されます。"
 }

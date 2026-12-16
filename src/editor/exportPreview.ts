@@ -7,7 +7,7 @@ export type ExportPreviewOptions = {
   grantStarterBook: boolean;
   animateIconSequences: boolean;
   copyImportedTextures: boolean;
-  includeMainPackDependencies: boolean;
+  addonDependencyMode: "optional" | "required";
 };
 
 export function exportPreviewKey(options: ExportPreviewOptions) {

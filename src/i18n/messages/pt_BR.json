@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "Só vale a distância horizontal ao centro previsto, mesmo acima de estruturas subterrâneas. Ajuste o raio ao tamanho.",
   "ui.structure.prediction": "Terreno, conflitos ou filtros de bioma não interpretados podem impedir a geração. Locais vazios podem ativar a condição.",
   "ui.structure.update": "A posição depende da semente e da configuração. Reimporte e exporte novamente após atualizar o pacote.",
-  "ui.structure.locate": "No primeiro teste, compare com /locate structure <id>."
+  "ui.structure.locate": "No primeiro teste, compare com /locate structure <id>.",
+  "ui.addons.mode": "Dependências de complementos",
+  "ui.addons.required": "Todos obrigatórios",
+  "ui.addons.optional": "Opcionais por capítulo",
+  "ui.addons.list": "{chapter} requer {packs}",
+  "ui.addons.chapter": "Este capítulo requer {packs}",
+  "ui.addons.policy": "Quando faltar um complemento no capítulo de um pré-requisito",
+  "ui.addons.satisfied": "Considerar atendido",
+  "ui.addons.blocked": "Considerar não atendido",
+  "ui.addons.unknown": "Não é possível detectar o complemento “{pack}”. Ele será considerado instalado.",
+  "ui.addons.cross": "Um pré-requisito da missão “{quest}” está em um capítulo que requer {packs}. Se faltar um complemento, será aplicada a regra “{policy}”."
 }

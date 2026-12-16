@@ -1,22 +1,26 @@
+import type { ChapterRequirements } from "./chapterRequirements";
 import { conditionItemTag, conditionTargets } from "../schema/anyOf";
 import { pageEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
 
-export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>): string {
-  const source = JSON.stringify({ ...canonicalize(config), structures }, null, 2);
+export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements): string {
+  const source = JSON.stringify({ ...canonicalize(config, requirements), structures }, null, 2);
   return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
     `export default ${source};\n`;
 }
 
-export function canonicalize(config: QuestConfig) {
+export function canonicalize(config: QuestConfig, requirements?: ChapterRequirements) {
   return {
     schemaVersion: 2,
+    ...(requirements && Object.keys(requirements).length ? { missingChapterPolicy: config.missingChapterPolicy ?? "satisfied" } : {}),
     ...(config.sounds ? { sounds: config.sounds } : {}),
     campaigns: config.campaigns.map((campaign) => ({
       id: campaign.id,
       titleKey: campaign.titleKey,
       progressMode: campaign.progressMode,
+      // Chapter IDs are local to a campaign.
+      ...(requirements && Object.hasOwn(requirements, campaign.id) ? { chapterRequirements: requirements[campaign.id] } : {}),
       ...(campaign.lockedProgress ? { lockedProgress: campaign.lockedProgress } : {}),
       chapters: [...campaign.chapters]
         .sort((left, right) => left.order - right.order)

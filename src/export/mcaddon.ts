@@ -1,3 +1,4 @@
+import { chapterRequirements, requiresAllAddons } from "./chapterRequirements";
 import { packVersions } from "./packVersions";
 import { pollerPlan } from "./pollers";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
@@ -65,6 +66,7 @@ export type PackInput = {
   importedResources?: ImportedResources;
   removedResourceIds?: readonly string[];
   copyImportedTextures?: boolean;
+  /** Legacy callers only. A saved project setting takes precedence. */
   includeMainPackDependencies?: boolean;
   identity: ExportIdentity;
   skin: SkinView;
@@ -127,6 +129,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const hasStructures = Object.keys(structures).length > 0;
   const itemNames = hasStructures ? { ...input.itemNames, ...Object.fromEntries([...imported].filter(([, row]) => row.kind === "structure").map(([key, row]) => [key, row.names])) } : input.itemNames;
   const packDependencies = requiredMainPacks(imported.values());
+  const mandatory = requiresAllAddons(input.config, input.includeMainPackDependencies);
+  const requirements = mandatory ? undefined : chapterRequirements(input.config, input.importedResources);
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
   const animateSequences = input.animateIconSequences !== false;
@@ -137,7 +141,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     siteLocale: input.siteLocale,
     lang: input.lang,
     itemNames,
-    includeMainPackDependencies: input.includeMainPackDependencies,
+    includeMainPackDependencies: mandatory,
+    requirements,
     removedResourceIds: input.removedResourceIds,
     uploadedIconIds,
     bookTarget: input.bookTarget,
@@ -201,7 +206,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
-  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined));
+  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
@@ -479,7 +484,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : [], hasStructures), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 

@@ -1,3 +1,4 @@
+import { chapterRequirements, packKey, requiresAllAddons, type ChapterRequirements } from "../export/chapterRequirements";
 import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
@@ -9,7 +10,7 @@ import { questKeyBudget } from "./propertyKeys";
 export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
-import type { ItemNames } from "../editor/mainPack";
+import type { ImportedResources, ItemNames } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { sidebarLabel } from "../export/sidebarText";
@@ -51,6 +52,8 @@ export type ValidateContext = {
   lang: LangPack;
   itemNames?: ItemNames;
   includeMainPackDependencies?: boolean;
+  importedResources?: ImportedResources;
+  requirements?: ChapterRequirements;
   removedResourceIds?: readonly string[];
   uploadedIconIds?: ReadonlySet<string>;
   bookTarget?: BookTarget;
@@ -83,7 +86,11 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   if (usesStructures(config)) issues.push({ code: "structure.engine", severity: "info",
     message: message(ctx.siteLocale ?? "zh_CN", "ui.structure.engine") });
   const removed = new Set(ctx.removedResourceIds);
-  let providerHint = !ctx.includeMainPackDependencies;
+  let providerHint = !requiresAllAddons(config, ctx.includeMainPackDependencies);
+  if (providerHint) {
+    const requirements = ctx.requirements ?? (ctx.importedResources && chapterRequirements(config, ctx.importedResources));
+    if (requirements) issues.push(...addonHints(config, ctx, requirements));
+  }
   for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {
     if (ctx.itemNames?.[ref.key]) {
       if (providerHint) {
@@ -102,6 +109,47 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", loc: ref.loc,
     message: message(ctx.siteLocale ?? "zh_CN", "ui.packs.missingResource", { id: ref.id }),
   });
+  return issues;
+}
+
+function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: ChapterRequirements) {
+  const issues: Issue[] = [];
+  const site = ctx.siteLocale ?? "zh_CN";
+  const policy = message(site, config.missingChapterPolicy === "blocked" ? "ui.addons.blocked" : "ui.addons.satisfied");
+  const warned = new Set<string>();
+  for (const campaign of config.campaigns) {
+    if (!Object.hasOwn(requirements, campaign.id)) continue;
+    const chapters = new Map(Object.entries(requirements[campaign.id]));
+    for (const [chapterId, { packs, undetectable }] of chapters) {
+      for (const index of undetectable) {
+        const pack = packs[index];
+        const key = packKey(pack);
+        if (warned.has(key)) continue;
+        warned.add(key);
+        issues.push({ code: "addons.unknown", severity: "info", loc: { campaignId: campaign.id, chapterId },
+          message: message(site, "ui.addons.unknown", { pack: pack.name }) });
+      }
+    }
+    const locations = new Map(campaign.quests.map(q => [q.id, q.chapterId]));
+    for (const quest of campaign.quests) {
+      if (!quest.deps.length) continue;
+      const local = new Set(chapters.get(quest.chapterId)?.packs.map(packKey));
+      const extra = new Map<string, string>();
+      for (const dep of quest.deps) {
+        const chapter = locations.get(dep);
+        if (!chapter || chapter === quest.chapterId) continue;
+        for (const pack of chapters.get(chapter)?.packs ?? []) {
+          const key = packKey(pack);
+          if (!local.has(key)) extra.set(key, pack.name);
+        }
+      }
+      if (!extra.size) continue;
+      issues.push({ code: "addons.cross", severity: "info",
+        loc: { campaignId: campaign.id, chapterId: quest.chapterId, pageId: quest.pageId, questId: quest.id, field: "deps" },
+        message: message(site, "ui.addons.cross", { quest: resolveProjectText(ctx.lang, site, quest.titleKey).value || quest.id,
+          packs: [...extra.values()].join(message(site, "validation.separator")), policy }) });
+    }
+  }
   return issues;
 }
 
