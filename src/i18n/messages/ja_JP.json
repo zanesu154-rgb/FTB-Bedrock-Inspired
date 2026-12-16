@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "達成済みとみなす",
   "ui.addons.blocked": "未達成とみなす",
   "ui.addons.unknown": "アドオン「{pack}」を検出できないため、導入済みとして扱います。",
+  "ui.addons.missing": "必要なアドオン：{packs}",
+  "ui.addons.incomplete": "{packs} に UUID またはバージョンがないため、すべてのアドオンを必須にできません。",
+  "ui.addons.chapterCross": "「{chapter}」の解放条件は {packs} が必要な章に依存します。アドオンが不足している場合、該当する前提条件に「{policy}」を適用します。",
   "ui.addons.cross": "クエスト「{quest}」の前提条件は {packs} が必要な章にあります。アドオンが不足している場合は「{policy}」が適用されます。"
 }

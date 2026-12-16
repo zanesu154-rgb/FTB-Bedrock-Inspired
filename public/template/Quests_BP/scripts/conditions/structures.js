@@ -85,6 +85,7 @@ export function inspectStructures(player, indexed, placements, seed, pollEligibi
   for (const [campaign, targets] of groups) {
     let scope, snapshot;
     for (const { quest, condition } of targets) {
+      if (campaign.missingAddons?.(quest.chapterId)?.length) continue; // @addons
       const id = condition.structureId;
       const placement = placements[id];
       if (!placement || player.dimension.id !== placement.dimensionId) continue;

@@ -7,6 +7,7 @@ export function clearPollState(playerId) { clearCore(playerId); }
 // Only new visits count for repeats, bounties and afterUnlock. Actual credit
 // (including remembered progress) stays in completeCondition.
 export function pollEligibility(scope, campaign, quest, snapshot) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return "skip"; // @addons
   const mode = quest.lockedProgress
     ?? campaign.chapters?.find(chapter => chapter.id === quest.chapterId)?.lockedProgress
     ?? campaign.lockedProgress;

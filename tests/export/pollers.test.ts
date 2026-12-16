@@ -1,3 +1,4 @@
+import { addonScript } from "../../src/export/addonRuntime";
 import ts from "typescript";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
@@ -56,7 +57,8 @@ it.each([
   expect(files.has(nearby)).toBe(blocks);
   expect(files.has(structures)).toBe(ruins);
   expect(files.get(root + "main.js")).toEqual(template.get(root + "main.js"));
-  expect(files.get(poll)).toEqual(template.get(extended ? poll : core));
+  const source = new TextDecoder().decode(template.get(extended ? poll : core));
+  expect(new TextDecoder().decode(files.get(poll))).toBe(addonScript(source, ruins));
   const starts: string[] = [];
   const start = loadPolling(files, starts);
   expect(starts).toEqual([]);

@@ -505,3 +505,37 @@ it("shares same-tick writes across player wrappers and drops the snapshot on lea
   expect(runtime.readBountyBoard(other).state).toEqual(saved);
   expect(read).toHaveBeenCalledExactlyOnceWith("tzgq:bounty");
 });
+
+it("excludes unavailable bounty pools and entries on initial draws and rerolls", () => {
+  const definition = { ...board, pools: [
+    { id: "hidden", weight: 1, bounties: [first] },
+    { id: "mixed", weight: 1, bounties: [second, third] },
+  ], missingAddons: (id: string) => id === third.id ? [] : ["Missing"] };
+  const { runtime, player, bag } = game(definition);
+  const ids = () => runtime.readBountyBoard(player).state.slots.map(slot => slot.bountyId);
+  expect(ids()).toEqual([third.id, undefined, undefined]);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 5));
+  expect(runtime.rerollBounties(player)).toBe(true);
+  expect(ids()).toEqual([third.id, undefined, undefined]);
+});
+
+it("keeps unavailable active bounties out of the event index without erasing their record", () => {
+  const state = { v: 1, serial: 2, nextRefresh: 10000, slots: [
+    { state: "active", bountyId: first.id, instance: 1, acceptedAt: 0, deadline: 900,
+      record: { revision: 3, complete: false, conditions: {}, rewards: {} } },
+    { state: "offered", bountyId: second.id, instance: 2 },
+  ] };
+  const definition = { ...board, maxActive: 1, missingAddons: (id: string) => id === third.id ? [] : ["Missing"] };
+  const { player, runtime } = game(definition);
+  player.setDynamicProperty("tzgq:bounty", JSON.stringify(state));
+  runtime.bountyDeath(player);
+  expect(runtime.activeBountyCampaign(player)).toBeUndefined();
+  const slots = runtime.readBountyBoard(player).state.slots;
+  expect(slots[0]).toEqual(state.slots[0]);
+  expect(slots[1].bountyId).toBe(third.id);
+  expect(runtime.acceptBounty(player, 1, slots[1].instance)).toBe(true);
+  const restored = game();
+  restored.player.setDynamicProperty("tzgq:bounty", player.getDynamicProperty("tzgq:bounty")!);
+  expect(restored.runtime.activeBountyCampaign(restored.player)?.campaign.quests).toHaveLength(2);
+  expect(restored.runtime.readBountyBoard(restored.player).state.slots[0]).toEqual(state.slots[0]);
+});

@@ -30,6 +30,13 @@ function completed(player, reference) {
     const questId = reference.questId;
     const chapterId = reference.chapterId;
     if (questId && !campaign.questsById.has(questId) || chapterId && !campaign.chapters.some(chapter => chapter.id === chapterId)) continue;
+    // @addons-begin
+    const owner = questId ? campaign.questsById.get(questId).chapterId : chapterId;
+    if (campaign.missingAddons?.(owner).length) {
+      if (campaign.missingChapterPolicy !== "blocked") return true;
+      continue;
+    }
+    // @addons-end
     let scope;
     try { scope = scopeFor(player, campaign); }
     catch { continue; }
@@ -45,6 +52,7 @@ function completed(player, reference) {
 }
 
 export function bountyAvailable(player) {
+  if (definition?.missingAddons && !definition.pools.some(pool => pool.bounties.some(b => !definition.missingAddons(b.id).length))) return false; // @addons
   return bountyEnabled && (!definition.unlock || completed(player, definition.unlock));
 }
 
@@ -196,6 +204,7 @@ export function activeBountyCampaign(player, includeReady = false) {
   if (contexts.has(ready)) return contexts.get(ready);
   const quests = board.state.slots.flatMap(slot => {
     if (slot.state !== "active" && !(includeReady && slot.state === "ready")) return [];
+    if (!bountyOffer(slot)) return []; // @addons
     const entry = offers.get(slot.bountyId);
     return entry && slot.record ? [{
       ...entry.quest, id: `bounty:${slot.instance}`, bountyId: entry.id,
@@ -241,6 +250,7 @@ export function bountyDeath(player) {
   const failed = [];
   for (const slot of state.slots) {
     const bounty = offers.get(slot.bountyId);
+    if (!bountyOffer(slot)) continue; // @addons
     if (slot.state === "active" && bounty?.noDeath) {
       slot.state = "failed";
       failed.push(bounty);
@@ -337,6 +347,7 @@ export function rerollBounties(player) {
 }
 
 export function bountyOffer(slot) {
+  if (slot?.bountyId && definition.missingAddons?.(slot.bountyId).length) return undefined; // @addons
   return offers.get(slot?.bountyId);
 }
 
@@ -352,6 +363,7 @@ export function abandonBounty(player, index, instance) {
   const { state, tick } = readBountyBoard(player);
   const slot = state.slots[index];
   if (!slot || (slot.state !== "active" && slot.state !== "failed") || slot.instance !== instance) return false;
+  if (!bountyOffer(slot)) return false; // @addons
   const penalty = slot.state === "active" ? bountyOffer(slot).abandonReputation ?? 0 : 0;
   const timings = effectiveTimings(state);
   cooldown(state, index, tick, slot.state === "failed" ? timings.failed : timings.abandon);
@@ -363,6 +375,7 @@ export function abandonBounty(player, index, instance) {
 export function finishBounty(player, index, instance) {
   const { state, tick } = readBountyBoard(player);
   const slot = state.slots[index], bounty = bountyOffer(slot);
+  if (!bounty) return false; // @addons
   if (slot?.state !== "ready" || slot.instance !== instance || !bounty.quest.rewards.every(
     reward => ["claimed", "pending"].includes(slot.record.rewards[reward.id]?.state))) return false;
   cooldown(state, index, tick, definition.cooldownMinutes);

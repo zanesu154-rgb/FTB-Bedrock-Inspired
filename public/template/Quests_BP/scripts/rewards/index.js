@@ -120,6 +120,7 @@ export function finishRewardBatch(player, campaign, batch) {
 }
 
 export function claim(player, campaign, scope, quest, reward, snapshot, batch) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return "unavailable"; // @addons
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
     if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
@@ -193,6 +194,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot, batch) {
 }
 
 export function claimChoice(player, campaign, scope, quest, reward, optionIndex, snapshot) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return "unavailable"; // @addons
   return transact(scope, campaign, quest, (record, save) => {
     if (!record.complete) return "unavailable";
     if (Object.hasOwn(record.rewards, reward.id)) return record.rewards[reward.id].state;
@@ -234,6 +236,7 @@ export function claimChoice(player, campaign, scope, quest, reward, optionIndex,
 }
 
 export function autoClaim(player, campaign, scope, quest, snapshot) {
+  if (campaign.missingAddons?.(quest?.chapterId)?.length) return 0; // @addons
   if (!quest?.autoClaim || !quest.rewards?.length || !player?.isValid) return 0;
   let claimed = 0;
   const batch = { attempted: 0, granted: 0 };

@@ -1,3 +1,4 @@
+import { addonScript, installAddonRuntime } from "./addonRuntime";
 import { chapterRequirements, requiresAllAddons } from "./chapterRequirements";
 import { packVersions } from "./packVersions";
 import { pollerPlan } from "./pollers";
@@ -43,7 +44,7 @@ import { withUiLocale } from "../i18n/messages";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
-import { bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
+import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { DETAIL_SLOTS } from "./detailUi";
 import { CLIENT_BUILD } from "./loadTemplate";
@@ -130,7 +131,14 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const itemNames = hasStructures ? { ...input.itemNames, ...Object.fromEntries([...imported].filter(([, row]) => row.kind === "structure").map(([key, row]) => [key, row.names])) } : input.itemNames;
   const packDependencies = requiredMainPacks(imported.values());
   const mandatory = requiresAllAddons(input.config, input.includeMainPackDependencies);
-  const requirements = mandatory ? undefined : chapterRequirements(input.config, input.importedResources);
+  // Each bounty is independent, so give it its own group in the same probe pass.
+  const probeConfig = bounty ? { ...artConfig, campaigns: artConfig.campaigns.map(c => c.id === BOUNTY_CAMPAIGN
+    ? { ...c, quests: c.quests.map(q => ({ ...q, chapterId: q.id })) } : c) } : input.config;
+  const requirements = mandatory ? undefined : chapterRequirements(probeConfig, input.importedResources);
+  const bountyRequirements = requirements?.[BOUNTY_CAMPAIGN];
+  if (requirements) delete requirements[BOUNTY_CAMPAIGN];
+  const checkChapters = !!requirements && Object.keys(requirements).length > 0;
+  const checkAddons = checkChapters || !!bountyRequirements;
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
   const animateSequences = input.animateIconSequences !== false;
@@ -142,6 +150,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     lang: input.lang,
     itemNames,
     includeMainPackDependencies: mandatory,
+    importedResources: input.importedResources,
     requirements,
     removedResourceIds: input.removedResourceIds,
     uploadedIconIds,
@@ -183,9 +192,19 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const path = pollers.outputPath(source);
     if (!path) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
-      if (!replaced(path)) files.set(path, bytes);
+      if (replaced(path)) continue;
+      if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
+        const script = decode(bytes);
+        const output = addonScript(script, checkAddons);
+        if (script !== output) {
+          putText(files, path, output);
+          continue;
+        }
+      }
+      files.set(path, bytes);
     }
   }
+  if (checkAddons && !forPreview) installAddonRuntime(files);
   if (!forPreview) {
     preserveLegacyCompletion(files, input.config);
     await writeSounds(files, input.config, input.soundFiles);
@@ -206,7 +225,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
-  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements));
+  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
@@ -228,6 +247,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     en_US: { ...parseLang(enTemplate), ...authored("en_US") },
     zh_CN: { ...parseLang(zhTemplate), ...authored("zh_CN") },
   }, itemNames);
+  if (checkChapters) for (const locale of ["en_US", "zh_CN"] as const) {
+    detailLang[locale]["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
+  }
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config);
   for (const page of built.pages) {
@@ -393,6 +415,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const derive = (locale: typeof gameLocales[number], strings: Record<string, string>) => {
     const names = translatedNames(locale, itemNames);
     const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
+    if (checkChapters) translated.en_US["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config);
     if (bounty) addBountyLanguage(bounty, translated, names);

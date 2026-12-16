@@ -129,6 +129,7 @@ function lockedMode(campaign, quest, indexed) {
 }
 
 function progressGate(scope, campaign, quest, snapshot, indexed) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return "skip"; // @addons
   const record = snapshot.record(quest.id);
   const open = unlocked(scope, campaign, quest, snapshot);
   if (scope.bountyRecord) return open ? "finish" : "skip";
@@ -174,6 +175,7 @@ function releaseHeld(scope, campaign, snapshot, batch) {
       ...(campaign.quests ?? []).filter(quest => opened.has(quest.chapterId)),
     ];
     for (const quest of next) {
+      if (campaign.missingAddons?.(quest.chapterId)?.length) continue; // @addons
       if (seen.has(quest.id)) continue;
       seen.add(quest.id);
       const record = snapshot.record(quest.id);
@@ -290,6 +292,7 @@ function inspectNow(player, campaign, scope, dimensionsOnly, firstQuest, snapsho
   const queue = firstQuest ? [firstQuest] : [...campaign.quests];
   for (let index = 0; index < queue.length; index++) {
     const quest = queue[index];
+    if (campaign.missingAddons?.(quest.chapterId)?.length) continue; // @addons
     rollRepeatable(scope, campaign, quest, snapshot);
     let becameReady = false;
     const completed = transact(scope, campaign, quest, (record, save) => {
@@ -368,6 +371,7 @@ export function inspectCollect(player, campaign, scope, snapshot) {
 }
 
 export function completeCondition(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return false; // @addons
   let changed = false;
   runSettled(player, campaign, scope, snapshot, () => {
     const completed = transact(scope, campaign, quest, (record, save) => {
@@ -399,6 +403,13 @@ function resolvePlace(place, eligible) {
 }
 
 function eventCandidates(campaign, type, target) {
+  // @addons-begin
+  const entries = indexedCandidates(campaign, type, target);
+  return campaign.missingAddons ? entries?.filter(({ quest }) => !campaign.missingAddons(quest.chapterId)?.length) : entries;
+}
+
+function indexedCandidates(campaign, type, target) {
+  // @addons-end
   if (!Array.isArray(target)) {
     return campaign.events?.get(`${type}:${target}`) ?? (type === "kill" ? campaign.kills?.get(target) : undefined);
   }
@@ -474,6 +485,20 @@ export function creditKill(campaign, scope, entityId, player, deadEntity) {
   }
   const direct = campaign.events?.get(`kill:${entityId}`) ?? campaign.kills?.get(entityId);
   if (!direct?.length && !matchedFamilies.length) return 0;
+  // @addons-begin
+  if (campaign.missingAddons) {
+    // creditEvent filters chapters first. Avoid reading a dead entity's location
+    // for conditions that exist only in unavailable chapters.
+    const snapshot = createProgressSnapshot(scope, campaign);
+    let place;
+    const read = () => place ??= killPlace(player, deadEntity);
+    let credited = direct?.length ? creditEvent(player, campaign, scope, "kill", entityId, snapshot, read) : 0;
+    for (const family of matchedFamilies) {
+      credited += creditEvent(player, campaign, scope, "kill_family", family, snapshot, read);
+    }
+    return credited;
+  }
+  // @addons-end
   const snapshot = createProgressSnapshot(scope, campaign);
   let needsPlace = entriesNeedPlace(direct);
   if (!needsPlace) {
@@ -514,6 +539,7 @@ function killPlace(player, deadEntity) {
 }
 
 export function submit(player, campaign, scope, quest, condition, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (campaign.missingAddons?.(quest.chapterId)?.length) return "unavailable"; // @addons
   let becameComplete = false;
   let notifiedReady = false;
   const result = transact(scope, campaign, quest, (record, save) => {

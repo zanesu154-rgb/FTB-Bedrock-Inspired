@@ -4,8 +4,8 @@ import { pageEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
 
-export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements): string {
-  const source = JSON.stringify({ ...canonicalize(config, requirements), structures }, null, 2);
+export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string]): string {
+  const source = JSON.stringify({ ...canonicalize(config, requirements), structures, bountyRequirements }, null, 2);
   return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
     `export default ${source};\n`;
 }

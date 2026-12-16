@@ -70,5 +70,38 @@ it("warns only for other providers and applies the current prerequisite policy t
   campaign.quests[0].rewards = [gem];
   expect(hints().map(issue => issue.code)).toEqual(["addons.unknown"]);
   config.addonDependencyMode = "required";
+  expect(hints()).toMatchObject([{ code: "addons.incomplete", severity: "warning" }]);
+});
+
+it("checks every referenced provider for a UUID and version, ignoring unused imports", () => {
+  const { config } = fixture();
+  config.addonDependencyMode = "required";
+  const resources = structuredClone(importedResources);
+  const warnings = () => validate(config, { ...withLang(config), importedResources: resources })
+    .filter(issue => issue.code === "addons.incomplete");
+  config.campaigns[0].quests[0].rewards = [gem];
+  expect(warnings()).toEqual([]);
+  resources["extra:gem"].packs.push({ name: "NoVersion", uuid: "additional" }, { name: "NoUUID", version: [1, 0, 0] });
+  expect(warnings()).toMatchObject([{ severity: "warning", message: expect.stringMatching(/NoUUID.*NoVersion.*UUID/) }]);
+  config.addonDependencyMode = "optional";
+  expect(warnings()).toEqual([]);
+});
+
+it("reports missing-pack policy for ordered previous chapters and explicit unlock quests", () => {
+  const { config } = fixture();
+  const campaign = config.campaigns[0];
+  campaign.quests[0].rewards = [gem];
+  const second = { ...campaign.chapters[0], id: "next", order: 2, requires: { previousChapter: true as const } };
+  campaign.chapters.unshift(second);
+  campaign.chapters.push({ ...second, id: "last", order: 3, requires: { quests: ["ready"], mode: "any" } });
+  const hints = () => validate(config, { ...withLang(config), importedResources }).filter(issue => issue.code === "addons.chapterCross");
+  expect(hints()).toMatchObject(["next", "last"].map(chapterId => ({
+    severity: "info", loc: { chapterId, field: "requires" }, message: expect.stringMatching(/Gems.*已满足/),
+  })));
+  config.missingChapterPolicy = "blocked";
+  expect(hints().every(hint => hint.message.includes("未满足"))).toBe(true);
+  campaign.quests.push(node("also", { chapterId: second.id, rewards: [gem] }));
+  expect(hints().map(hint => hint.loc?.chapterId)).toEqual(["last"]);
+  config.addonDependencyMode = "required";
   expect(hints()).toEqual([]);
 });

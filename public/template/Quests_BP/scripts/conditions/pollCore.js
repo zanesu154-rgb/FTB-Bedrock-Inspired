@@ -163,6 +163,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
 
       if (polls?.length) {
         for (const { quest, condition } of polls) {
+          if (campaign.missingAddons?.(quest.chapterId)?.length) { cursor++; continue; } // @addons
           if (cursor < startCursor) {
             cursor++;
             continue;
@@ -216,6 +217,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
 
       if (signals?.length) {
         for (const { quest, condition } of signals) {
+          if (campaign.missingAddons?.(quest.chapterId)?.length) { cursor++; continue; } // @addons
           if (cursor < startCursor) {
             cursor++;
             continue;

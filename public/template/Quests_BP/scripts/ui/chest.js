@@ -177,6 +177,10 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest, undefined, snapshot), dependencyState, id => {
       const chapter = campaign.chapters.find(entry => entry.id === id);
+// @addons-begin
+      const missing = campaign.missingAddons?.(id);
+      if (missing?.length) return { locked: true, hidden: false, missing };
+// @addons-end
       const locked = !chapterForScope(scope, campaign, chapter, snapshot);
       const progress = snapshot.progress(id);
       return { locked, hidden: chapter?.hiddenUntilUnlocked, complete: progress.total > 0 && progress.done >= progress.total,
@@ -342,6 +346,9 @@ function activateModal(view, action) {
     if (!campaign || !scopeFor(view.player, campaign)) return openModal(view, "|modal:no_team|", view.modal.tag);
     const chosen = selectPage(view.player, campaign.id);
     if (!chosen || chosen.campaign.id !== campaign.id) return;
+// @addons-begin
+    if (!chosen.chapter) explainMissing(view.player, campaign, campaign.chapters);
+// @addons-end
     if (!chosen.chapter) return openModal(view, "|modal:no_chapter|", view.modal.tag);
     closeModal(view);
     if (view.bounty) {
@@ -361,12 +368,23 @@ function navTargets(view, quest, snapshot) {
   return { prev: { targets: prev }, next: { targets: next } };
 }
 
+// @addons-begin
+function explainMissing(player, campaign, chapters) {
+  const names = new Set(chapters.flatMap(chapter => campaign?.missingAddons?.(chapter.id) ?? []));
+  if (!names.size) return false;
+  player.sendMessage({ rawtext: [ui("missing_addons"), { text: " " + [...names].join("\u3001") }] });
+  return true;
+}
+// @addons-end
 function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
   const { player, campaign } = view;
   const target = campaign.questsById.get(questId);
   if (!target) return false;
   const targetChapter = campaign.chapters.find(entry => entry.id === target.chapterId);
   if (!targetChapter || !canUseChapter(view, targetChapter, snapshot)) {
+// @addons-begin
+    if (targetChapter && explainMissing(player, campaign, [targetChapter])) return false;
+// @addons-end
     player.sendMessage(ui("chapter_locked"));
     return false;
   }
@@ -643,6 +661,12 @@ function drawBountyDetail(view, board, slot, offer, force = false) {
   const detail = view.bounty.detail;
   const { player, container } = view;
   const record = slot.record ?? { revision: 0, conditions: {}, rewards: {} };
+// @addons-begin
+  // Missing offers retain their saved slot, but do not count against the active limit.
+  if (board.state.slots.some(entry => (entry.state === "active" || entry.state === "ready") && !bountyOffer(entry))) {
+    board = { ...board, state: { ...board.state, slots: board.state.slots.filter(entry => bountyOffer(entry)) } };
+  }
+// @addons-end
   const activeCount = board.state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
   const remainingMs = slot.state === "active" && slot.deadline ? Math.max(0, slot.deadline - board.tick) * 50 : 0;
   const canAccept = activeCount < bountyDefinition.maxActive && detail.index < board.benefits.slots;
@@ -926,6 +950,9 @@ function markOpened(player, entity) {
     if (view.modal) closeModal(view);
     view.open = true;
     if (!view.chapter || !canUseChapter(view)) Object.assign(view, selectPage(player, view.campaign?.id));
+// @addons-begin
+    if (!view.chapter && view.campaign) explainMissing(player, view.campaign, view.campaign.chapters);
+// @addons-end
     if (!view.chapter) openModal(view, unavailableModal(view));
     else if (view.detail) resetDetail(view, populate);
     else populate(view);

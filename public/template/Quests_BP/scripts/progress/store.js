@@ -107,7 +107,21 @@ function notifyProgressWrite(scope) {
   table.set(scope.parts.join(":"), progressRevision(scope) + 1);
 }
 
+// @addons-begin
+function unavailable(campaign, chapterId) {
+  return Boolean(chapterId && campaign?.missingAddons?.(chapterId)?.length);
+}
+
+// Apply the policy only when a quest is used as a prerequisite. Never report
+// synthetic completions in the record, totals, rewards or notifications.
+function prerequisiteCheck(campaign, complete) {
+  if (!campaign.missingAddons) return complete;
+  return id => unavailable(campaign, campaign.questsById.get(id)?.chapterId)
+    ? campaign.missingChapterPolicy !== "blocked" : complete(id);
+}
+// @addons-end
 function chapterAccess(campaign, complete, progress) {
+  complete = prerequisiteCheck(campaign, complete); // @addons
   const results = new Map();
   let previous;
   for (const chapter of campaign.chapters ?? []) {
@@ -122,6 +136,12 @@ function chapterAccess(campaign, complete, progress) {
         allowed = done === total;
       }
     }
+    // @addons-begin
+    if (requirement?.previousChapter && unavailable(campaign, previous?.id)) {
+      allowed = campaign.missingChapterPolicy !== "blocked";
+    }
+    if (unavailable(campaign, chapter.id)) allowed = false;
+    // @addons-end
     results.set(chapter.id, allowed);
     previous = chapter;
   }
@@ -169,6 +189,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     return records.get(id);
   };
   const complete = id => hasEverCompleted(record(id));
+  const prerequisite = prerequisiteCheck(campaign, complete); // @addons
   const progress = id => {
     sync();
     if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete));
@@ -183,8 +204,10 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     sync();
     const quest = campaign.questsById?.get(id);
     if (!quest) return false;
+    if (unavailable(campaign, quest.chapterId)) return false; // @addons
     const owner = campaign.chapters?.find(entry => entry.id === quest.chapterId);
     if (owner?.requires && !chapter(owner.id)) return false;
+    if (campaign.missingAddons) return meets(quest.deps, quest.depMode, quest.depCount, prerequisite); // @addons
     return meets(quest.deps, quest.depMode, quest.depCount, complete);
   };
   return {
@@ -194,6 +217,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     complete,
     progress,
     chapter,
+    prerequisite, // @addons
     unlocked: isUnlocked,
     saved(id, value) {
       if (progressRevision(scope) !== revision + 1) records.clear();
@@ -206,6 +230,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
 
 export function questVisibility(quest, snapshot, page) {
   if (!quest) return "hidden";
+  if (unavailable(snapshot.campaign, quest.chapterId)) return "hidden"; // @addons
   if (snapshot.complete(quest.id)) return "visible";
   const own = quest.visibility ?? "visible";
   const open = snapshot.unlocked(quest.id);
@@ -216,13 +241,26 @@ export function questVisibility(quest, snapshot, page) {
   if (own === "hidden" && !open) return "hidden";
   if (!quest.deps?.length) return own === "secret" && !open ? "secret" : "visible";
   const byId = snapshot.campaign?.questsById;
+  const prerequisite = snapshot.prerequisite ?? snapshot.complete; // @addons
   const blocked = node => (node.visibility ?? "visible") === "hidden" && !snapshot.complete(node.id) && !snapshot.unlocked(node.id);
   let reached = false;
   for (const parentId of quest.deps) {
+    // @addons-begin
+    if (unavailable(snapshot.campaign, byId?.get(parentId)?.chapterId)) {
+      if (prerequisite(parentId)) { reached = true; break; }
+      continue;
+    }
+    // @addons-end
     if (snapshot.complete(parentId)) { reached = true; break; }
     const parent = byId?.get(parentId);
     if (!parent || blocked(parent)) continue;
     for (const grandId of parent.deps ?? []) {
+      // @addons-begin
+      if (unavailable(snapshot.campaign, byId?.get(grandId)?.chapterId)) {
+        if (prerequisite(grandId)) { reached = true; break; }
+        continue;
+      }
+      // @addons-end
       if (snapshot.complete(grandId)) { reached = true; break; }
     }
     if (reached) break;
@@ -232,16 +270,20 @@ export function questVisibility(quest, snapshot, page) {
 }
 
 export function chapterForScope(scope, campaign, chapter, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (unavailable(campaign, chapter?.id)) return false; // @addons
   return !!chapter && (!chapter.requires || snapshot.chapter(chapter.id));
 }
 
 export function unlocked(scope, campaign, quest, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (unavailable(campaign, quest.chapterId)) return false; // @addons
   const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
   if (chapter?.requires && !chapterForScope(scope, campaign, chapter, snapshot)) return false;
+  if (campaign.missingAddons) return meets(quest.deps, quest.depMode, quest.depCount, prerequisiteCheck(campaign, snapshot.complete)); // @addons
   return meets(quest.deps, quest.depMode, quest.depCount, snapshot.complete);
 }
 
 export function stateFor(scope, campaign, quest, record, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (unavailable(campaign, quest.chapterId)) return "locked"; // @addons
   record ??= snapshot.record(quest.id);
   if (record.complete) {
     return quest.rewards.some(reward => !Object.hasOwn(record.rewards, reward.id)) ? "claimable" : "complete";
@@ -251,6 +293,7 @@ export function stateFor(scope, campaign, quest, record, snapshot = createProgre
 
 // All inventory, XP and DP updates inside an operation run synchronously on the game thread.
 export function transact(scope, campaign, quest, operation, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (unavailable(campaign, quest.chapterId)) return; // @addons
   const name = key(...scope.parts, quest.id);
   const lock = JSON.stringify([scope.id, name]);
   if (busy.has(lock)) return;
@@ -274,6 +317,7 @@ export function transact(scope, campaign, quest, operation, snapshot = createPro
 }
 
 export function rollRepeatable(scope, campaign, quest, snapshot = createProgressSnapshot(scope, campaign), now = Date.now()) {
+  if (unavailable(campaign, quest?.chapterId)) return false; // @addons
   if (!quest?.repeatable) return false;
   if (snapshot.rolled?.has(quest.id)) return false;
   snapshot.rolled?.add(quest.id);
