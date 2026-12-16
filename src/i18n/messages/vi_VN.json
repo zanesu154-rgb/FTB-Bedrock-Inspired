@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "Coi như đã đáp ứng",
   "ui.addons.blocked": "Coi như chưa đáp ứng",
   "ui.addons.unknown": "Không thể phát hiện gói bổ trợ “{pack}”. Gói này sẽ được coi như đã cài đặt.",
+  "ui.addons.missing": "Cần gói bổ trợ: {packs}",
+  "ui.addons.incomplete": "Không thể yêu cầu tất cả gói bổ trợ vì {packs} thiếu UUID hoặc phiên bản.",
+  "ui.addons.chapterCross": "Việc mở khóa “{chapter}” phụ thuộc vào chương cần {packs}. Nếu thiếu gói, áp dụng “{policy}” cho điều kiện tiên quyết liên quan.",
   "ui.addons.cross": "Một điều kiện tiên quyết của nhiệm vụ “{quest}” nằm trong chương cần {packs}. Nếu thiếu gói, quy tắc áp dụng là “{policy}”."
 }

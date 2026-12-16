@@ -42,6 +42,15 @@ export function drawOffer(pools, used, qualifies, random = Math.random) {
 }
 
 export function fillOffers(state, board, indices, qualifies, random) {
+  // @addons-begin
+  if (indices.length && board.missingAddons) {
+    const missing = board.missingAddons;
+    const pools = board.pools.map(pool => ({
+      ...pool, bounties: pool.bounties.filter(entry => !missing(entry.id).length),
+    })).filter(pool => pool.bounties.length);
+    board = { ...board, pools };
+  }
+  // @addons-end
   const replace = new Set(indices);
   const used = new Set(state.slots.flatMap((slot, index) => !replace.has(index) && slot.bountyId ? [slot.bountyId] : []));
   for (const index of indices) {
@@ -69,6 +78,13 @@ export function refreshBoard(state, board, now, benefits, offers, qualifies, fai
   const changes = [];
   for (const [index, slot] of state.slots.entries()) {
     const bounty = offers.get(slot.bountyId);
+    // @addons-begin
+    if (bounty && board.missingAddons?.(bounty.id).length) {
+      // Redraw unaccepted offers, but leave the player's accepted records untouched.
+      if (slot.state === "offered" && index < benefits.slots) changes.push(index);
+      continue;
+    }
+    // @addons-end
     if (slot.bountyId && !bounty) state.slots[index] = empty(now);
     else if (slot.state === "active" && slot.deadline !== undefined && now >= slot.deadline) {
       slot.state = "failed";
@@ -88,7 +104,15 @@ export function refreshBoard(state, board, now, benefits, offers, qualifies, fai
 export function acceptOffer(state, board, index, instance, bounty, now) {
   const slot = state.slots[index];
   if (!bounty || slot?.state !== "offered" || slot.instance !== instance) return false;
+  // @addons-begin
+  if (board.missingAddons?.(bounty.id).length) return false;
+  // @addons-end
   const active = state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
+  // @addons-begin
+  const inactive = board.missingAddons ? state.slots.filter(entry =>
+    (entry.state === "active" || entry.state === "ready") && board.missingAddons?.(entry.bountyId).length).length : 0;
+  if (inactive) board = { ...board, maxActive: board.maxActive + inactive };
+  // @addons-end
   if (active >= board.maxActive) return false;
   state.slots[index] = {
     ...slot, state: "active", acceptedAt: now,

@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "视为已满足",
   "ui.addons.blocked": "视为未满足",
   "ui.addons.unknown": "无法检测附属包「{pack}」，将按已安装处理。",
+  "ui.addons.missing": "需要附属包：{packs}",
+  "ui.addons.incomplete": "{packs} 缺少 UUID 或版本号，无法将全部包写入依赖。",
+  "ui.addons.chapterCross": "「{chapter}」的解锁条件涉及需要 {packs} 的章节，缺包时相应前置将{policy}。",
   "ui.addons.cross": "任务「{quest}」的前置位于需要 {packs} 的章节，缺包时该前置将{policy}。"
 }

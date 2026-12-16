@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "Considérer comme rempli",
   "ui.addons.blocked": "Considérer comme non rempli",
   "ui.addons.unknown": "Impossible de détecter l’extension « {pack} ». Elle sera considérée comme installée.",
+  "ui.addons.missing": "Extensions requises : {packs}",
+  "ui.addons.incomplete": "Impossible d’exiger toutes les extensions, car il manque un UUID ou une version pour {packs}.",
+  "ui.addons.chapterCross": "Le déverrouillage de « {chapter} » dépend de chapitres nécessitant {packs}. Si une extension manque, la règle « {policy} » s’applique aux prérequis concernés.",
   "ui.addons.cross": "Un prérequis de la quête « {quest} » se trouve dans un chapitre qui nécessite {packs}. Si une extension manque, la règle « {policy} » s’applique."
 }

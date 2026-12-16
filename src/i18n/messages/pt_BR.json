@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "Considerar atendido",
   "ui.addons.blocked": "Considerar não atendido",
   "ui.addons.unknown": "Não é possível detectar o complemento “{pack}”. Ele será considerado instalado.",
+  "ui.addons.missing": "Complementos necessários: {packs}",
+  "ui.addons.incomplete": "Não é possível exigir todos os complementos porque falta o UUID ou a versão de {packs}.",
+  "ui.addons.chapterCross": "O desbloqueio de “{chapter}” depende de capítulos que exigem {packs}. Se faltar um complemento, será aplicada a regra “{policy}” aos pré-requisitos afetados.",
   "ui.addons.cross": "Um pré-requisito da missão “{quest}” está em um capítulo que requer {packs}. Se faltar um complemento, será aplicada a regra “{policy}”."
 }

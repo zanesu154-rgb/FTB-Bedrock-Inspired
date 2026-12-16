@@ -51,6 +51,7 @@ export function startNearby(pollEligibility) {
       if (!scope) continue;
       const snapshot = createProgressSnapshot(scope, campaign);
       for (const { quest, condition } of entries) {
+        if (campaign.missingAddons?.(quest.chapterId)?.length) continue; // @addons
         if (condition.dimensionId && condition.dimensionId !== player.dimension.id) continue;
         rollRepeatable(scope, campaign, quest, snapshot);
         const record = snapshot.record(quest.id);

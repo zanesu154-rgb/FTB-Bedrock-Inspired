@@ -54,7 +54,7 @@ import { buildPack, controlsWarning, estimateBookControls } from "./export/mcadd
 import { exportPreviewKey, useDebouncedPreview, useDownloadLinks } from "./editor/exportPreview";
 import { exportContentHash, identityForTarget, nextPackVersion, type PackKind } from "./export/packIdentity";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
-import { exportGate, validate, type Issue } from "./schema/validate";
+import { dependencyWarning, exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
@@ -1545,6 +1545,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const requirements = useChapterRequirements();
   const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
   const mainPacks = requiredMainPacks(usedResources.values());
+  const missingMetadata = dependencyWarning(mainPacks, state.siteLocale);
   const [confirmOver, setConfirmOver] = useState(false);
   const [notice, setNotice] = useState<ExportNotice>();
   const message = notice && ("summary" in notice ? exportSummary(notice.summary, state.siteLocale)
@@ -1642,9 +1643,12 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <legend>{uiText("ui.addons.mode")}</legend>
         {(["required", "optional"] as const).map(mode => <label key={mode} className="modal-check">
           <input type="radio" name="addonDependencyMode" value={mode} checked={addonDependencyMode === mode}
+            disabled={mode === "required" && !!missingMetadata}
+            aria-describedby={mode === "required" && missingMetadata ? "addon-metadata-warning" : undefined}
             onChange={() => state.setAddonDependencyMode(mode)} />
           {uiText(mode === "required" ? "ui.addons.required" : "ui.addons.optional")}
         </label>)}
+        {missingMetadata && <p id="addon-metadata-warning" className="field-hint">{missingMetadata}</p>}
         <ul>{state.config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => {
           const requirement = requirements[campaign.id]?.[chapter.id];
           return requirement?.packs && <li key={campaign.id + "/" + chapter.id}>

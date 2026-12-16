@@ -63,6 +63,15 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         continue;
       }
       const marks = (action.id === sidebar.current ? "|cur|" : "") + (!status.locked && sidebar.seen && !sidebar.seen(action.id) ? "|new|" : "");
+// @addons-begin
+      if (status.missing?.length) {
+        // A pack name must not be able to introduce sidebar markers or formatting.
+        const names = status.missing.join("\u3001").replace(/[|§\r\n]/g, " ");
+        // Keep a fixed-width prefix for JSON UI even past sidebar row 99.
+        slots.push({ text: entry.row.padEnd(7, "_") + "|chapter_locked||missing|" + names });
+        continue;
+      }
+// @addons-end
       if (status.locked) {
         slots.push({ text: entry.row + marks + "|chapter_locked|" });
         continue;

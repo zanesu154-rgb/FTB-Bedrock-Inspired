@@ -142,7 +142,7 @@ export const sidebarRowTag = (row: number) => `|y:${String(row).padStart(2, "0")
  * Entries occupy the same slots on every page of a campaign, so their rows are shared templates.
  */
 function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
-  scroll?: { height: number; contents: Record<string, UiControl> }): UiControl {
+  scroll?: { height: number; contents: Record<string, UiControl> }, addonHints = false): UiControl {
   const entries = page.placed.filter(({ kind }) => kind === "chapter" || kind === "group");
   const overflow = scroll && SIDEBAR_TOP + entries.length * CHAPTER_ROW > scroll.height;
   const top = overflow ? 0 : SIDEBAR_TOP;
@@ -156,7 +156,7 @@ function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: str
     const first = fixed;
     if (always(action)) fixed++;
     const row = action.kind === "group" ? groupRow(action, page)
-      : actionUi(action, page, foreground, [0, 0], ["100%", CHAPTER_ROW], true, iconStrips, usedAnims);
+      : actionUi(action, page, foreground, [0, 0], ["100%", CHAPTER_ROW], true, iconStrips, usedAnims, addonHints);
     const slot = row.collection_index;
     const template = `tzgq_tpl_sidebar_${page.campaignId}_${index}`;
     if (scroll) scroll.contents[template] ??= { ...row, collection_index: undefined, bindings: undefined };
@@ -224,7 +224,7 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
   };
 }
 
-export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>): Record<string, UiControl> {
+export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>, addonHints = false): Record<string, UiControl> {
   const frame = btbFrame(book);
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
@@ -253,7 +253,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           { drawer_scroll_blocker: scrollBlocker(1) },
           // Every page of a campaign has the same sidebar slots, so one sidebar per campaign serves them all.
           ...[...new Map(pages.map(page => [page.campaignId, page])).values()].map(page => ({ [`drawer_campaign_${page.campaignId}`]: {
-            ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: book.height, contents: scrollContents }),
+            ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: book.height, contents: scrollContents }, addonHints),
             ...box([3, 0], [width - 4, "100%"], 2), // drawer_bg has a 2-unit border; keep one unit clear
             type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
             bindings: [details, hover, bind(hasTag(campaignTag(page.campaignId)), "#visible")],
@@ -355,8 +355,9 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const templates = factor ? factorChestDetails([...details, ...bountyDetails]) : {};
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
-  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims) }));
-  const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents) : undefined;
+  const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
+  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
+  const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
@@ -424,7 +425,7 @@ export function frameFitsCanvas(x: number, y: number, [width, height]: readonly 
 }
 
 export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book: ReturnType<typeof projectBook>,
-  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, background = page.background): UiControl {
+  foreground = (id: string) => resolveForeground(id, uploadedIcons.has(id)).texture, skin: SkinId = "prototype", scrollContents?: Record<string, UiControl>, scrollChrome?: Record<string, UiControl>[], iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, background = page.background, addonHints = false): UiControl {
   const footer = page.placed.filter(({ kind }) => !["chapter", "group", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
@@ -457,7 +458,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   ];
   const scrolling = page.height > canvas.height;
   const sidebarScroll = scrollContents && { height: frame.height - 31, contents: scrollContents };
-  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll) }, ...chromeControls];
+  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll, addonHints) }, ...chromeControls];
   if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
       { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
@@ -524,7 +525,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll) }]),
+      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll, addonHints) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -600,7 +601,7 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
   }] };
 }
 
-function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, addonHints = false): UiControl {
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -699,6 +700,25 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
       ...(kind === "quest" ? { pressed_control: "highlight" } : {}),
       controls: [{ highlight }],
+    } });
+  }
+  if (kind === "chapter" && addonHints) {
+    // A missing chapter has no actionable slot. A hover-only button replaces the
+    // disabled press target, keeping its explanation inside the clipped drawer.
+    const names = `(${normalized} - ('%.7s' * ${normalized}) - '|chapter_locked||missing|')`;
+    controls.push({ addon_hint: {
+      ...box([0, 0], FULL_SCREEN, 8), type: "button", collection_index: slot,
+      bindings: [details, hover, bind(hasTag("|missing|"), "#visible")],
+      hover_control: "notice", consume_hover_events: true, button_mappings: [],
+      controls: [{ notice: {
+        ...box([0, 0], FULL_SCREEN), type: "panel",
+        controls: [
+          { backdrop: image("textures/ui/Black", [0, 0], FULL_SCREEN, 1) },
+          { reason: { ...label("tzgq.ui.missing_addons", [1, 0], ["100% - 2px", 6]), font_scale_factor: 0.6 } },
+          { missing_packs: { ...label("#text", [1, 6], ["100% - 2px", 6]), font_scale_factor: 0.6,
+            localize: false, collection_index: slot, bindings: [hover, bind(names, "#text")] } },
+        ],
+      } }],
     } });
   }
   const row: UiControl = { ...box(offset, size, 3), type: "collection_panel", collection_name: COLLECTION, controls };

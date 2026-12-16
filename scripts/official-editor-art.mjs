@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import entityItemIcons from "../src/editor/entityItemIcons.json" with { type: "json" };
@@ -22,7 +22,11 @@ function git(args) {
 }
 
 export async function withOfficialPack(local, usePack) {
-  if (local) return usePack(local);
+  if (local) {
+    // A missing pack must fail before concurrent catalog reads can report a missing language.
+    await access(local);
+    return usePack(local);
+  }
   const root = await mkdtemp(join(tmpdir(), "btb-official-"));
   try {
     git(["init", root]);

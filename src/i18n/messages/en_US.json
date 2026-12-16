@@ -1816,5 +1816,8 @@
   "ui.addons.satisfied": "Treat as met",
   "ui.addons.blocked": "Treat as unmet",
   "ui.addons.unknown": "Cannot detect the add-on “{pack}”. It will be treated as installed.",
+  "ui.addons.missing": "Requires add-ons: {packs}",
+  "ui.addons.incomplete": "Cannot require all add-ons because {packs} lacks a UUID or version.",
+  "ui.addons.chapterCross": "Unlocking “{chapter}” depends on chapters requiring {packs}. If an add-on is missing, the affected prerequisites use “{policy}”.",
   "ui.addons.cross": "A prerequisite for “{quest}” is in a chapter that requires {packs}. If an add-on is missing, the rule is “{policy}”."
 }

@@ -130,7 +130,13 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         fail(uiText("error.checkChestUi.20", { p0: name, p1: key, p2: control.texture }));
       }
       const slot = Number(control.collection_index);
-      if (control.type === "button") {
+      if (control.type === "button" && key === "addon_hint") {
+        // The missing-pack explanation is hover-only and cannot replace a chapter's press target.
+        if (!repeat || slot !== expectedSlot || (page.actions[slot - 1] as { kind?: string } | undefined)?.kind !== "chapter" ||
+            !Array.isArray(control.button_mappings) || control.button_mappings.length || control.hover_control !== "notice") {
+          fail(uiText("error.checkChestUi.24", { p0: name, p1: key, p2: slot }));
+        }
+      } else if (control.type === "button") {
         if (slot !== expectedSlot || disabled.has(slot) || (clicks.has(slot) && !(repeat && sidebarSlots.has(slot))) || slot < 1 || slot > page.actions.length || !Number.isInteger(slot) ||
             !control.bindings?.some(binding => binding.binding_collection_name === "container_items") ||
             !Array.isArray(control.button_mappings) ||

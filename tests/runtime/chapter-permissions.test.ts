@@ -54,6 +54,20 @@ it("falls back from a locked bookmark and gates chapter, list, page and claim ac
   expect(view.page.id).toBe("second");
   expect(view.modal).toBeUndefined();
   expect(claim).not.toHaveBeenCalled();
+
+  // Missing providers override hidden locks and the saved bookmark.
+  const missing = new Set(["next"]);
+  Object.assign(campaign, { missingAddons: (id: string) => missing.has(id) ? ["Gems", "World"] : [] });
+  Object.assign(view, runtime.selectPage(player));
+  runtime.populate(view);
+  expect(container.getItem(2)).toMatchObject({ amount: 1, nameTag: "|y:01|_|chapter_locked||missing|Gems、World" });
+  running.add("two");
+  runtime.activate(view, { kind: "chapter", id: "next" });
+  expect(view.chapter.id).toBe("start");
+  missing.add("start");
+  expect(runtime.selectPage(player)).toMatchObject({ chapter: undefined, page: undefined });
+  missing.delete("next");
+  expect(runtime.selectPage(player).chapter.id).toBe("next");
 });
 
 it("exports chapter lock, progress and hide bindings without changing chapter slot indexes", async () => {
@@ -77,4 +91,43 @@ it("exports chapter lock, progress and hide bindings without changing chapter sl
     expect(manifest(next.files, pack).header).toMatchObject({ uuid: manifest(files, pack).header.uuid, version: [1, 3, 1] });
     if (pack === "Quests_BP") expect(manifest(next.files, pack).dependencies).toContainEqual({ uuid: identity.rpHeader, version: [1, 3, 1] });
   }
+});
+
+
+it.each(["prototype", "btb"] as const)("exports a localized, inert missing-pack hover in %s", async id => {
+  const config = loadSampleConfig();
+  config.campaigns[0].quests[0].rewards = [{ id: "gift", type: "item", itemId: "extra:gem", count: 1 }];
+  const input = context();
+  const { files } = await buildPackFiles({ ...input, skin: { ...input.skin, id }, config, identity: newIdentity(),
+    template: loadTemplate(), loadFrame: loadPublicFrame, confirmOverLimit: true,
+    importedResources: { "extra:gem": { kind: "item", id: "extra:gem", names: { en_US: "Gem" }, packs: [{ name: "Gems" }] } } });
+  const ui = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
+  expect(ui).toContain("tzgq.ui.missing_addons");
+  expect(ui).toContain("|missing|");
+  expect(ui).not.toContain(" or ");
+});
+
+it("excludes a missing active offer from the limit without shifting another offer's click or accept index", () => {
+  const saved = { bountyId: "old", state: "active", instance: 4 };
+  const available = { bountyId: "current", state: "offered", instance: 5 };
+  const board = { state: { slots: [saved, available], nextRefresh: 100 }, benefits: { slots: 2 }, tick: 1, reputation: 0 };
+  const acceptBounty = vi.fn(() => true);
+  const detailSlots = vi.fn(() => [{ action: { kind: "bounty_accept" } }]);
+  const runtime = loadRuntime<{ renderBountyBoard(view: unknown, board: unknown): void; pollBounty(view: unknown): void }>(
+    "ui/chest.js", ["renderBountyBoard", "pollBounty"], {
+      key: () => "prefs", ItemStack, bountyDefinition: { metadataStart: 400, detailStart: 100, maxActive: 1 },
+      readBountyBoard: () => board, bountyOffer: (slot: unknown) => slot === available
+        ? { id: "current", detailId: "test", quest: { conditions: [] } } : undefined,
+      activeBountyCampaign: () => undefined, acceptBounty, detailSlots, formatCooldown: String,
+    });
+  const view = { container: mockContainer(500), player: { getComponent: () => undefined }, bounty: {} };
+  runtime.renderBountyBoard(view, board);
+  expect(view.container.getItem(1)?.amount).toBe(1);
+  view.container.setItem(2, undefined);
+  runtime.pollBounty(view);
+  expect(detailSlots.mock.calls[0].at(-1)).toMatchObject({ canAccept: true });
+  view.container.setItem(100, undefined);
+  runtime.pollBounty(view);
+  expect(acceptBounty).toHaveBeenCalledWith(view.player, 1, 5);
+  expect(board.state.slots).toEqual([saved, available]);
 });

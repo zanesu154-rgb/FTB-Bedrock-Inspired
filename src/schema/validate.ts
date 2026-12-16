@@ -11,7 +11,7 @@ import { questKeyBudget } from "./propertyKeys";
 export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
-import type { ImportedResources, ItemNames } from "../editor/mainPack";
+import type { ImportedResources, ItemNames, PackReference } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { sidebarLabel } from "../export/sidebarText";
@@ -26,7 +26,8 @@ import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
 import { usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
+import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
+import { bountyArtConfig, boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
 export type Issue = {
   severity: "error" | "warning" | "info";
@@ -82,6 +83,13 @@ function dupes(ids: string[]): string[] {
   return out;
 }
 
+export function dependencyWarning(packs: PackReference[], site: SiteLocale) {
+  const missing = packs.filter(pack => !pack.uuid || !pack.version);
+  return missing.length ? message(site, "ui.addons.incomplete", {
+    packs: missing.map(pack => pack.name).join(message(site, "validation.separator")),
+  }) : undefined;
+}
+
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
   if (usesStructures(config)) issues.push({ code: "structure.engine", severity: "info",
@@ -91,6 +99,10 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   if (providerHint) {
     const requirements = ctx.requirements ?? (ctx.importedResources && chapterRequirements(config, ctx.importedResources));
     if (requirements) issues.push(...addonHints(config, ctx, requirements));
+  } else if (ctx.importedResources) {
+    const used = usedImportedResources(bountyArtConfig(config), ctx.importedResources, ctx.uploadedIconIds);
+    const warning = dependencyWarning(requiredMainPacks(used.values()), ctx.siteLocale ?? "zh_CN");
+    if (warning) issues.push({ code: "addons.incomplete", severity: "warning", message: warning });
   }
   for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {
     if (ctx.itemNames?.[ref.key]) {
@@ -132,23 +144,38 @@ function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: Cha
       }
     }
     const locations = new Map(campaign.quests.map(q => [q.id, q.chapterId]));
-    for (const quest of campaign.quests) {
-      if (!quest.deps.length) continue;
-      const local = new Set(chapters.get(quest.chapterId)?.packs.map(packKey));
+    function extraPacks(chapterId: string, sources: (string | undefined)[]) {
+      const local = new Set(chapters.get(chapterId)?.packs.map(packKey));
       const extra = new Map<string, string>();
-      for (const dep of quest.deps) {
-        const chapter = locations.get(dep);
-        if (!chapter || chapter === quest.chapterId) continue;
-        for (const pack of chapters.get(chapter)?.packs ?? []) {
+      for (const source of sources) {
+        if (!source || source === chapterId) continue;
+        for (const pack of chapters.get(source)?.packs ?? []) {
           const key = packKey(pack);
           if (!local.has(key)) extra.set(key, pack.name);
         }
       }
-      if (!extra.size) continue;
+      return [...extra.values()].join(message(site, "validation.separator"));
+    }
+    const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
+    for (const [index, chapter] of ordered.entries()) {
+      const rule = chapter.requires;
+      if (!rule) continue;
+      const packs = extraPacks(chapter.id, "quests" in rule
+        ? rule.quests.map(id => locations.get(id)) : [ordered[index - 1]?.id]);
+      if (!packs) continue;
+      issues.push({ code: "addons.chapterCross", severity: "info",
+        loc: { campaignId: campaign.id, chapterId: chapter.id, field: "requires" },
+        message: message(site, "ui.addons.chapterCross", {
+          chapter: resolveProjectText(ctx.lang, site, chapter.titleKey).value || chapter.id, packs, policy }) });
+    }
+    for (const quest of campaign.quests) {
+      if (!quest.deps.length) continue;
+      const packs = extraPacks(quest.chapterId, quest.deps.map(id => locations.get(id)));
+      if (!packs) continue;
       issues.push({ code: "addons.cross", severity: "info",
         loc: { campaignId: campaign.id, chapterId: quest.chapterId, pageId: quest.pageId, questId: quest.id, field: "deps" },
-        message: message(site, "ui.addons.cross", { quest: resolveProjectText(ctx.lang, site, quest.titleKey).value || quest.id,
-          packs: [...extra.values()].join(message(site, "validation.separator")), policy }) });
+        message: message(site, "ui.addons.cross", {
+          quest: resolveProjectText(ctx.lang, site, quest.titleKey).value || quest.id, packs, policy }) });
     }
   }
   return issues;

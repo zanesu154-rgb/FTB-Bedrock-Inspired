@@ -88,6 +88,25 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.ok(!(await page.locator(".issues-list").innerText()).includes(required));
+  // Replace a referenced pack while required mode is already selected.
+  await fileMenu.click();
+  zip.file("manifest.json", JSON.stringify({ header: { name: "Incomplete" } }));
+  page.once("dialog", prompt => prompt.accept());
+  await page.getByLabel("导入主包", { exact: true }).setInputFiles({
+    name: "incomplete.mcaddon", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }),
+  });
+  await page.locator(".pack-name-row").filter({ hasText: "incomplete.mcaddon" }).first().waitFor();
+  await fileMenu.click();
+  await page.locator(".issues-list").getByText(/Incomplete 缺少 UUID 或版本号/).first().waitFor();
+  await page.locator('[data-tour="open-export"]').click();
+  assert.ok(await mandatory.isDisabled());
+  assert.ok(await mandatory.isChecked());
+  await group.getByText(/Incomplete 缺少 UUID 或版本号/).waitFor();
+  await optional.check();
+  assert.ok(await mandatory.isDisabled());
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.doesNotMatch(await page.locator(".issues-list").innerText(), /Incomplete 缺少 UUID/);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

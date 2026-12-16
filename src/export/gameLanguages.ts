@@ -68,7 +68,7 @@ export function writeLanguages(files: Map<string, Uint8Array>, template: Map<str
   const list = JSON.stringify(gameLocales);
   put("Quests_RP/texts/languages.json", list + "\n");
   if (localizedName) put("Quests_BP/texts/languages.json", list);
-  const ordered = fixed.filter(key => key.startsWith("tzgq.ui.")).map(key => key + "=").join("\n");
+  const ordered = [...required].filter(key => key.startsWith("tzgq.ui.")).map(key => key + "=").join("\n");
   for (const [locale, strings] of output) {
     const table = fillLanguage(strings, base.en_US, base.zh_CN, required);
     put(path(locale), renderLang(ordered, table));

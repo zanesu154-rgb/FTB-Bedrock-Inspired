@@ -17,6 +17,7 @@ export type BoardState = {
   timings?: Partial<BountyTimings>;
 };
 
+type FilteredBoard = BountyBoard & { missingAddons?: (id: string) => string[] };
 type Qualifies = (pool: BountyPool) => boolean;
 
 export const BOUNTY_PROPERTY = "tzgq:bounty";
@@ -62,7 +63,14 @@ export function drawOffer(pools: BountyPool[], used: Set<string>, qualifies: Qua
   return weighted(pool.entries, random);
 }
 
-export function fillOffers(state: BoardState, board: BountyBoard, indices: number[], qualifies: Qualifies, random?: () => number) {
+export function fillOffers(state: BoardState, board: FilteredBoard, indices: number[], qualifies: Qualifies, random?: () => number) {
+  if (indices.length && board.missingAddons) {
+    const missing = board.missingAddons;
+    const pools = board.pools.map(pool => ({
+      ...pool, bounties: pool.bounties.filter(entry => !missing(entry.id).length),
+    })).filter(pool => pool.bounties.length);
+    board = { ...board, pools };
+  }
   const replace = new Set(indices);
   const used = new Set(state.slots.flatMap((slot, index) => !replace.has(index) && slot.bountyId ? [slot.bountyId] : []));
   for (const index of indices) {
@@ -80,7 +88,7 @@ export function cooldown(state: BoardState, index: number, now: number, minutes:
   state.slots[index] = empty(minutes ? now + ticks(minutes) : now);
 }
 
-export function refreshBoard(state: BoardState, board: BountyBoard, now: number, benefits: { slots: number }, offers: ReadonlyMap<string, Bounty>,
+export function refreshBoard(state: BoardState, board: FilteredBoard, now: number, benefits: { slots: number }, offers: ReadonlyMap<string, Bounty>,
   qualifies: Qualifies, fail?: (bounty: Bounty) => void, random?: () => number) {
   const fresh = now >= state.nextRefresh;
   if (fresh) {
@@ -91,6 +99,11 @@ export function refreshBoard(state: BoardState, board: BountyBoard, now: number,
   const changes: number[] = [];
   for (const [index, slot] of state.slots.entries()) {
     const bounty = offers.get(slot.bountyId!);
+    if (bounty && board.missingAddons?.(bounty.id).length) {
+      // Redraw unaccepted offers, but leave the player's accepted records untouched.
+      if (slot.state === "offered" && index < benefits.slots) changes.push(index);
+      continue;
+    }
     if (slot.bountyId && !bounty) state.slots[index] = empty(now);
     else if (slot.state === "active" && slot.deadline !== undefined && now >= slot.deadline) {
       slot.state = "failed";
@@ -107,10 +120,14 @@ export function refreshBoard(state: BoardState, board: BountyBoard, now: number,
   fillOffers(state, board, changes, qualifies, random);
 }
 
-export function acceptOffer(state: BoardState, board: BountyBoard, index: number, instance: number, bounty: Bounty | undefined, now: number) {
+export function acceptOffer(state: BoardState, board: FilteredBoard, index: number, instance: number, bounty: Bounty | undefined, now: number) {
   const slot = state.slots[index];
   if (!bounty || slot?.state !== "offered" || slot.instance !== instance) return false;
+  if (board.missingAddons?.(bounty.id).length) return false;
   const active = state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
+  const inactive = board.missingAddons ? state.slots.filter(entry =>
+    (entry.state === "active" || entry.state === "ready") && board.missingAddons?.(entry.bountyId).length).length : 0;
+  if (inactive) board = { ...board, maxActive: board.maxActive + inactive };
   if (active >= board.maxActive) return false;
   state.slots[index] = {
     ...slot, state: "active", acceptedAt: now,
