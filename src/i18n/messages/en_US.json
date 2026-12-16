@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "Only horizontal distance to the candidate center counts, even above underground structures. Adjust the radius to fit.",
   "ui.structure.prediction": "Terrain, conflicts or unresolved biome filters can prevent generation. Empty sites may still trigger.",
   "ui.structure.update": "Locations depend on the seed and placement settings. Reimport and export again after a pack update.",
-  "ui.structure.locate": "On the first test, compare with /locate structure <id>."
+  "ui.structure.locate": "On the first test, compare with /locate structure <id>.",
+  "ui.addons.mode": "Add-on dependencies",
+  "ui.addons.required": "Require all add-ons",
+  "ui.addons.optional": "Optional by chapter",
+  "ui.addons.list": "{chapter} requires {packs}",
+  "ui.addons.chapter": "This chapter requires {packs}",
+  "ui.addons.policy": "When a prerequisite is in a chapter with missing add-ons",
+  "ui.addons.satisfied": "Treat as met",
+  "ui.addons.blocked": "Treat as unmet",
+  "ui.addons.unknown": "Cannot detect the add-on “{pack}”. It will be treated as installed.",
+  "ui.addons.cross": "A prerequisite for “{quest}” is in a chapter that requires {packs}. If an add-on is missing, the rule is “{policy}”."
 }

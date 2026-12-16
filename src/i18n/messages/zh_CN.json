@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "只看候选中心的水平距离，地下结构从地面经过也会触发。请按结构大小调整半径。",
   "ui.structure.prediction": "地形、结构冲突或未解析的群系规则可能阻止生成，空地也可能触发。",
   "ui.structure.update": "位置依赖种子和结构参数。主包更新后请重新导入并导出任务包。",
-  "ui.structure.locate": "首次测试请用 /locate structure <id> 对照位置。"
+  "ui.structure.locate": "首次测试请用 /locate structure <id> 对照位置。",
+  "ui.addons.mode": "附属包依赖",
+  "ui.addons.required": "全部必需",
+  "ui.addons.optional": "按章节可选",
+  "ui.addons.list": "{chapter}：需要 {packs}",
+  "ui.addons.chapter": "本章需要：{packs}",
+  "ui.addons.policy": "缺包章节作为前置时",
+  "ui.addons.satisfied": "视为已满足",
+  "ui.addons.blocked": "视为未满足",
+  "ui.addons.unknown": "无法检测附属包「{pack}」，将按已安装处理。",
+  "ui.addons.cross": "任务「{quest}」的前置位于需要 {packs} 的章节，缺包时该前置将{policy}。"
 }

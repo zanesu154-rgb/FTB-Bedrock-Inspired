@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "후보 중심까지 수평 거리만 확인하므로 지하 구조물 위에서도 작동합니다. 크기에 맞게 반경을 조정하세요.",
   "ui.structure.prediction": "지형, 충돌, 미해석 생물 군계 필터로 생성되지 않은 곳에서도 작동할 수 있습니다.",
   "ui.structure.update": "위치는 시드와 배치 설정에 따라 달라집니다. 팩 업데이트 후 다시 가져와 내보내세요.",
-  "ui.structure.locate": "첫 테스트에서 /locate structure <id>로 위치를 확인하세요."
+  "ui.structure.locate": "첫 테스트에서 /locate structure <id>로 위치를 확인하세요.",
+  "ui.addons.mode": "애드온 의존성",
+  "ui.addons.required": "모두 필수",
+  "ui.addons.optional": "챕터별 선택",
+  "ui.addons.list": "{chapter}에 필요한 애드온: {packs}",
+  "ui.addons.chapter": "이 챕터에 필요한 애드온: {packs}",
+  "ui.addons.policy": "선행 조건이 있는 챕터에 애드온이 없을 때",
+  "ui.addons.satisfied": "충족으로 간주",
+  "ui.addons.blocked": "미충족으로 간주",
+  "ui.addons.unknown": "“{pack}” 애드온을 감지할 수 없어 설치된 것으로 간주합니다.",
+  "ui.addons.cross": "“{quest}” 퀘스트의 선행 조건은 {packs} 애드온이 필요한 챕터에 있습니다. 애드온이 없으면 “{policy}” 규칙을 적용합니다."
 }

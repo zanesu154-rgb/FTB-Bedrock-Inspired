@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "Seule la distance horizontale au centre prévu compte, même au-dessus du souterrain. Adaptez le rayon à la taille.",
   "ui.structure.prediction": "Le terrain, les conflits ou les filtres de biome non lus peuvent empêcher la génération. Un site vide peut déclencher la condition.",
   "ui.structure.update": "La position dépend de la graine et du placement. Réimportez puis exportez après chaque mise à jour du pack.",
-  "ui.structure.locate": "Au premier essai, comparez avec /locate structure <id>."
+  "ui.structure.locate": "Au premier essai, comparez avec /locate structure <id>.",
+  "ui.addons.mode": "Dépendances aux extensions",
+  "ui.addons.required": "Toutes obligatoires",
+  "ui.addons.optional": "Facultatives par chapitre",
+  "ui.addons.list": "{chapter} nécessite {packs}",
+  "ui.addons.chapter": "Ce chapitre nécessite {packs}",
+  "ui.addons.policy": "Si une extension manque dans le chapitre d’un prérequis",
+  "ui.addons.satisfied": "Considérer comme rempli",
+  "ui.addons.blocked": "Considérer comme non rempli",
+  "ui.addons.unknown": "Impossible de détecter l’extension « {pack} ». Elle sera considérée comme installée.",
+  "ui.addons.cross": "Un prérequis de la quête « {quest} » se trouve dans un chapitre qui nécessite {packs}. Si une extension manque, la règle « {policy} » s’applique."
 }

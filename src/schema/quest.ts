@@ -294,6 +294,7 @@ const campaign = z
 export const questConfigV1Schema = z
   .object({
     schemaVersion: z.literal(1),
+    includeMainPackDependencies: z.boolean().optional(),
     campaigns: z.array(campaign).min(1),
   })
   .strict();
@@ -426,6 +427,8 @@ export type BountyBoard = z.infer<typeof bountyBoardSchema>;
 export type BountyCost = z.infer<typeof bountyCostSchema>;
 
 export const questConfigSchema = questConfigV1Schema.extend({
+  addonDependencyMode: z.enum(["required", "optional"]).optional(),
+  missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
   sounds: projectSounds.optional(),
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),
@@ -434,6 +437,12 @@ export const questConfigSchema = questConfigV1Schema.extend({
   backgroundLayers,
   background: backgroundConfig.optional(),
   bounty: bountyBoardSchema.optional(),
+}).transform(({ includeMainPackDependencies, ...config }) => {
+  // The legacy checkbox was session-only. Do not materialize defaults in old projects.
+  if (!config.addonDependencyMode && includeMainPackDependencies !== undefined) {
+    config.addonDependencyMode = includeMainPackDependencies ? "required" : "optional";
+  }
+  return config;
 });
 
 export function upgradeV1toV2(input: unknown) {

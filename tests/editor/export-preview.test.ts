@@ -8,7 +8,7 @@ import { exportPreviewKey, useDebouncedPreview, useDownloadLinks, type ExportPre
 
 const options: ExportPreviewOptions = {
   skin: "adrift", toastStyle: "auto", toastMaxVisible: 3, grantStarterBook: true,
-  animateIconSequences: true, copyImportedTextures: false, includeMainPackDependencies: false,
+  animateIconSequences: true, copyImportedTextures: false, addonDependencyMode: "optional",
 };
 
 function Preview({ token, build }: { token: string; build: () => void }) {
@@ -55,6 +55,7 @@ it("builds once when the dialog renders repeatedly with the same options", async
 it("builds again after an export option changes", async () => {
   vi.useFakeTimers();
   const first = exportPreviewKey(options);
+  expect(exportPreviewKey({ ...options, addonDependencyMode: "required" })).not.toBe(first);
   const second = exportPreviewKey({ ...options, toastStyle: "btb" });
   const builds: string[] = [];
   const { root } = mount();

@@ -4,7 +4,8 @@ import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
 import { blockGeometryIcon, defaultBlockVisual, faceMaterial } from "./blockGeometry";
 import JSZip from "jszip";
-import { isResourceId } from "../schema/quest";
+import { linkLootTables, lootReferences, type LootIndex } from "./lootReferences";
+import { isLootTablePath, normalizeLootTable, isResourceId } from "../schema/quest";
 import { parseLang, type LangPack } from "../schema/lang";
 
 export type ItemNames = Record<string, Partial<Record<keyof LangPack, string>>>;
@@ -18,6 +19,7 @@ export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity" | "biome" | "dimension" | "structure"; placement?: Placement; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
   placesBlock?: string;
+  lootTables?: string[];
   icon?: { url: string; path?: string };
 };
 export type ImportedResources = Record<string, ImportedResource>;
@@ -38,7 +40,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|loot_tables|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -158,6 +160,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
 
   const catalog: ImportedResources = {};
   const structures = new Map<number, Structures>();
+  const lootTables = new Map<number, LootIndex>();
   const catalogs = new Map<number, ImportedResources>();
   for (const behavior of bundles) {
     // Explicit UUID dependencies win, then resources in the same add-on.
@@ -212,6 +215,14 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     for (const [path, read] of behavior.files) {
       if (behavior.behaviorScripts && /^scripts\/.+\.js$/i.test(path)) {
         scripts.set(path, new TextDecoder().decode(await read()));
+        continue;
+      }
+      if (path.startsWith("loot_tables/") && path.endsWith(".json") && isLootTablePath(path)) {
+        const refs = lootReferences(await readJson(behavior, path));
+        if (!refs.items.length && !refs.tables.length) continue;
+        const index: LootIndex = lootTables.get(behavior.archive) ?? Object.create(null);
+        index[normalizeLootTable(path)] = refs;
+        lootTables.set(behavior.archive, index);
         continue;
       }
       if (!definitionPath.test(path)) continue;
@@ -339,10 +350,11 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   const used = new Set([...catalogs.values()].flatMap(resources => Object.values(resources).flatMap(resource => resource.packs)));
   for (const group of structures.values()) for (const entry of Object.values(group)) used.add(entry.packs[0]);
   const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
+  for (const archive of lootTables.keys()) usedArchives.add(archive);
   const references = new Map<number, PackReference[]>();
   for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
   for (const own of catalogs.values()) resolveCompanions(own);
-  return { catalog: resolveCompanions(catalog), usedArchives, catalogs, references, structures };
+  return { catalog: linkLootTables(resolveCompanions(catalog), lootTables.values()), usedArchives, catalogs, references, structures, lootTables };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -366,6 +378,7 @@ export type ImportedPack = {
   importedAt: number;
   resources: ImportedResources;
   structures: Structures;
+  lootTables?: LootIndex;
   references?: PackReference[];
 };
 export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; removedIds: string[] };
@@ -374,6 +387,7 @@ export function mergePackResources(packs: ImportedPack[]): ImportedResources {
   const merged: ImportedResources = {};
   for (const pack of packs) for (const [key, resource] of Object.entries(pack.resources)) {
     merged[key] = { ...withCompanionStatus(resource, merged[key]), names: { ...merged[key]?.names, ...resource.names } };
+    delete merged[key].lootTables; // Rebuild from the active pack indexes below.
   }
   for (const pack of packs) for (const entry of Object.values(pack.structures ?? {})) {
     merged["structure:" + entry.id] = { ...entry, kind: "structure" };
@@ -384,7 +398,7 @@ export function mergePackResources(packs: ImportedPack[]): ImportedResources {
     const refs = resource.packs.filter(ref => owned.has(ref.uuid ?? ref.name));
     merged[key] = refs.length === resource.packs.length ? resource : { ...resource, packs: refs, icon: undefined };
   }
-  return resolveCompanions(merged);
+  return linkLootTables(resolveCompanions(merged), packs.map(pack => pack.lootTables ?? {}));
 }
 
 export async function readStoredCatalog(blob?: Blob) {

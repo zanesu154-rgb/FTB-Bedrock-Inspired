@@ -61,6 +61,15 @@ try {
     await dialog.locator('[data-tour="resource-confirm"]').click();
     await dialog.waitFor({ state: "hidden" });
   }
+  const chapter = page.locator(".tree-campaign .tree-children .tree-entry").first();
+  const title = await chapter.getAttribute("aria-label");
+  await chapter.click();
+  await page.getByText("本章需要：World testing", { exact: true }).waitFor();
+  await page.locator(".tree-campaign > .tree-entry").first().click();
+  const policy = page.getByLabel("缺包章节作为前置时");
+  assert.equal(await policy.inputValue(), "satisfied");
+  await policy.selectOption("blocked");
+  assert.equal(await policy.inputValue(), "blocked");
   await page.locator('[data-tour="validation"]').click();
   const hints = await page.locator(".issues-list").innerText();
   assert.match(hints, /提示.*ms:upper_realm.*此 ID 未在已导入的包中找到/);
@@ -68,7 +77,14 @@ try {
   const required = "已引用主包中的群系或维度，请确认世界中已安装该主包";
   assert.ok(hints.includes(required));
   await page.locator('[data-tour="open-export"]').click();
-  await page.getByLabel("把主包写入 manifest 依赖").check();
+  const group = page.getByRole("group", { name: "附属包依赖" });
+  const optional = group.getByRole("radio", { name: "按章节可选" });
+  const mandatory = group.getByRole("radio", { name: "全部必需" });
+  assert.ok(await optional.isChecked());
+  assert.deepEqual(await group.locator("li").allTextContents(), [title + "：需要 World testing"]);
+  await mandatory.check();
+  assert.ok(!(await optional.isChecked()));
+  await group.getByText(title + "：需要 World testing", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.ok(!(await page.locator(".issues-list").innerText()).includes(required));

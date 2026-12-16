@@ -133,8 +133,8 @@ type EditorState = {
   backgroundUnlocked: boolean;
   itemNames: ItemNames;
   importedResources: ImportedResources;
-  includeMainPackDependencies: boolean;
-  setIncludeMainPackDependencies: (enabled: boolean) => void;
+  setAddonDependencyMode: (mode: NonNullable<QuestConfig["addonDependencyMode"]>) => void;
+  setMissingChapterPolicy: (policy: NonNullable<QuestConfig["missingChapterPolicy"]>) => void;
   packCatalog: PackCatalog;
   removeImportedPack: (id: string) => void;
   packFiles: string[];
@@ -559,8 +559,14 @@ export const useEditor = create<EditorState>((set, get) => {
     backgroundUnlocked: false,
     itemNames: {},
     importedResources: {},
-    includeMainPackDependencies: false,
-    setIncludeMainPackDependencies: enabled => set({ includeMainPackDependencies: enabled }),
+    setAddonDependencyMode(addonDependencyMode) {
+      const { config, lang } = get();
+      if ((config.addonDependencyMode ?? "optional") !== addonDependencyMode) commit({ ...config, addonDependencyMode }, lang);
+    },
+    setMissingChapterPolicy(missingChapterPolicy) {
+      const { config, lang } = get();
+      if ((config.missingChapterPolicy ?? "satisfied") !== missingChapterPolicy) commit({ ...config, missingChapterPolicy }, lang);
+    },
     packCatalog: { packs: [], legacyAddons: [], removedIds: [] },
     removeImportedPack(id) {
       changePackCatalog(removePack(get().packCatalog, id));
@@ -645,7 +651,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...replaceBackgrounds(get().backgroundUrls, backgrounds),
         uploadedIconIds,
         itemNames,
-        importedResources, packFiles, packCatalog, includeMainPackDependencies: false,
+        importedResources, packFiles, packCatalog,
         guide: shouldShowImportGuide({ dismissed: row.dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
@@ -1513,15 +1519,16 @@ export const useEditor = create<EditorState>((set, get) => {
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
       if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error("ui.selectOnlyOneMainPack");
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const { catalog: imported, usedArchives, catalogs, references, structures } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives, catalogs, references, structures, lootTables } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
-      const count = Object.keys(imported).length + [...structures.values()].reduce((sum, group) => sum + Object.keys(group).length, 0);
+      const count = Object.keys(imported).length + [...structures.values()].reduce((sum, group) => sum + Object.keys(group).length, 0)
+        || [...lootTables.values()].reduce((sum, group) => sum + Object.keys(group).length, 0);
       if (!count || !names.length) throw new Error("ui.noItemBlockOrEntityDefinitionsFoundImport");
       const current = get().packCatalog;
       if (append && !current.packs.length) throw new Error("ui.importTheMainPackFirst");
-      const added = (singleFolder ? [{ name: folder, resources: imported, structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
-        usedArchives.has(index) ? [{ name: file.name, structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
+      const added = (singleFolder ? [{ name: folder, resources: imported, lootTables: Object.assign(Object.create(null), ...lootTables.values()), structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
+        usedArchives.has(index) ? [{ name: file.name, lootTables: lootTables.get(index), structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
           ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon",
         }));
       if (projectId !== get().projectId) return count;

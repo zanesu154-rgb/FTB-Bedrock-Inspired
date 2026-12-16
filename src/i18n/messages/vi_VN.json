@@ -1801,5 +1801,15 @@
   "ui.structure.distance": "Chỉ xét khoảng cách ngang đến tâm dự kiến, kể cả phía trên công trình ngầm. Chỉnh bán kính theo kích thước.",
   "ui.structure.prediction": "Địa hình, xung đột hoặc bộ lọc quần xã chưa đọc được có thể ngăn tạo công trình. Nơi trống vẫn có thể kích hoạt.",
   "ui.structure.update": "Vị trí phụ thuộc vào hạt giống và thông số. Hãy nhập và xuất lại sau khi cập nhật gói.",
-  "ui.structure.locate": "Lần đầu thử, hãy đối chiếu bằng /locate structure <id>."
+  "ui.structure.locate": "Lần đầu thử, hãy đối chiếu bằng /locate structure <id>.",
+  "ui.addons.mode": "Gói bổ trợ phụ thuộc",
+  "ui.addons.required": "Bắt buộc tất cả",
+  "ui.addons.optional": "Tùy chọn theo chương",
+  "ui.addons.list": "{chapter} cần {packs}",
+  "ui.addons.chapter": "Chương này cần {packs}",
+  "ui.addons.policy": "Khi điều kiện tiên quyết nằm trong chương thiếu gói bổ trợ",
+  "ui.addons.satisfied": "Coi như đã đáp ứng",
+  "ui.addons.blocked": "Coi như chưa đáp ứng",
+  "ui.addons.unknown": "Không thể phát hiện gói bổ trợ “{pack}”. Gói này sẽ được coi như đã cài đặt.",
+  "ui.addons.cross": "Một điều kiện tiên quyết của nhiệm vụ “{quest}” nằm trong chương cần {packs}. Nếu thiếu gói, quy tắc áp dụng là “{policy}”."
 }
