@@ -1,3 +1,4 @@
+import { MAX_POOL_WEIGHT } from "../../schema/numeric";
 import { firstStructure, StructureFields } from "./StructureFields";
 import { defaultText, message, uiText as dictionaryText } from "../../i18n/messages";
 import { catalogLocale, fallback, type SiteLocale } from "../../i18n/registry";
@@ -15,7 +16,7 @@ import { describeResource, entryTarget, withResource } from "../resourceCatalog"
 import { supportsWhen, WhenFields } from "./WhenFields";
 import { AnyOfFields } from "./AnyOfFields";
 import { supportsAnyOf } from "../../schema/anyOf";
-import { Caption, Field, projectField } from "./Field";
+import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -254,8 +255,8 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {supportsAnyOf(entry) && <AnyOfFields entry={entry} field={`conditions.${index}.${anyOfField(entry)}`} onChange={replace} />}
         {entry.type === "nearby_block" && <>
           <Caption text="ui.nearbyLimit" />
-          <Field field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}
-            onCommit={value => replace({ ...entry, radius: Number(value) })} />
+          <IntegerField min={2} max={8} field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}
+            onCommit={value => replace({ ...entry, radius: value })} />
           <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
             target={{ kind: "dimension", id: entry.dimensionId ?? "" }}
             onCommit={id => replace({ ...entry, dimensionId: id || undefined })} />
@@ -263,8 +264,8 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
         </>}
         {entry.type === "reach_height" && <>
-          <Field field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
-            onCommit={value => replace({ ...entry, y: Number(value) })} />
+          <IntegerField field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
+            onCommit={value => replace({ ...entry, y: value })} />
           <label className="field">{uiText("ui.direction")}
             <select value={entry.direction} onChange={event => replace({ ...entry, direction: event.target.value as "above" | "below" })}>
               <option value="above">{uiText("ui.aboveOrEqual")}</option>
@@ -278,10 +279,10 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             <span>{uiText("ui.minCorner")}</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
               {(["X", "Y", "Z"] as const).map((axis, i) => (
-                <Field key={axis} field={`conditions.${index}.min`} label={axis} value={String(entry.min[i])} placeholder={String([0, 60, 0][i])}
+                <IntegerField max={entry.max[i]} key={axis} field={`conditions.${index}.min`} label={axis} value={String(entry.min[i])} placeholder={String([0, 60, 0][i])}
                   onCommit={value => {
                     const next: [number, number, number] = [...entry.min];
-                    next[i] = Number(value);
+                    next[i] = value;
                     replace({ ...entry, min: next });
                   }} />
               ))}
@@ -291,10 +292,10 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             <span>{uiText("ui.maxCorner")}</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
               {(["X", "Y", "Z"] as const).map((axis, i) => (
-                <Field key={axis} field={`conditions.${index}.max`} label={axis} value={String(entry.max[i])} placeholder={String([10, 80, 10][i])}
+                <IntegerField min={entry.min[i]} key={axis} field={`conditions.${index}.max`} label={axis} value={String(entry.max[i])} placeholder={String([10, 80, 10][i])}
                   onCommit={value => {
                     const next: [number, number, number] = [...entry.max];
-                    next[i] = Number(value);
+                    next[i] = value;
                     replace({ ...entry, max: next });
                   }} />
               ))}
@@ -306,8 +307,8 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "scoreboard" && <>
           <Field field={`conditions.${index}.objective`} label={uiText("ui.objective")} value={entry.objective}
             onCommit={value => replace({ ...entry, objective: value })} />
-          <Field field={`conditions.${index}.min`} label={uiText("ui.minimumScore")} value={String(entry.min)}
-            onCommit={value => replace({ ...entry, min: Number(value) })} />
+          <IntegerField field={`conditions.${index}.min`} label={uiText("ui.minimumScore")} value={String(entry.min)}
+            onCommit={value => replace({ ...entry, min: value })} />
         </>}
         {entry.type === "script_event" && <>
           <Field field={`conditions.${index}.eventId`} label={uiText("ui.eventID")} value={entry.eventId}
@@ -317,7 +318,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         </>}
         {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
         {targetChanged && <Caption text="ui.keepingTheSameConditionIDPreservesExistingProgress" />}
-        {"count" in entry && <Field field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: Number(value) })} />}
+        {"count" in entry && <IntegerField min={1} field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: value })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
         {entry.type === "collect" && entry.consume === true && <small className="field-hint">{uiText("ui.submitAfterUnlock")}</small>}
@@ -347,13 +348,14 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
         field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
       <Field field={`${fieldPrefix}.count`} label={uiText("ui.count")} value={String(entry.count)}
         hint={uiText("ui.enterAFixedQuantityOrARangeFor")}
-        onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value) ?? value })} />
+        validate={value => parseItemRewardCount(value) === undefined ? uiText("ui.enterAFixedQuantityOrARangeFor") : undefined}
+        onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value)! })} />
     </>;
   }
   if (entry.type === "xp") {
     return <>
-      <Field field={`${fieldPrefix}.amount`} label={uiText("ui.count")} value={String(entry.amount)}
-        onCommit={value => onChange({ ...entry, amount: Number(value) })} />
+      <IntegerField min={1} field={`${fieldPrefix}.amount`} label={uiText("ui.count")} value={String(entry.amount)}
+        onCommit={value => onChange({ ...entry, amount: value })} />
       <label className="field">{uiText("ui.experienceUnit")}
         <RewardUnit field={`${fieldPrefix}.unit`} value={entry.unit} onChange={unit => onChange({ ...entry, unit })} />
         <Caption text="ui.chooseWhetherTheAmountRepresentsPointsOrPlayer" />
@@ -432,8 +434,8 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                   <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
                   {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("ui.delete")}</button>}
                 </div>
-                <Field field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
-                  onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: Number(value) }))} />
+                <IntegerField min={1} max={MAX_POOL_WEIGHT} field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
+                  onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: value }))} />
                 <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
                   locale={context.locale} lang={context.lang} setLang={setLang}
                   onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />

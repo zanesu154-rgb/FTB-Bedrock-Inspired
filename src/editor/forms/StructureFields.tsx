@@ -1,3 +1,4 @@
+import { IntegerField } from "./Field";
 import { useState } from "react";
 import type { Condition } from "../../schema/quest";
 import { catalogLocale } from "../../i18n/registry";
@@ -29,10 +30,12 @@ export function StructureFields({ entry, onChange, field }: { entry: Entry; onCh
           <option key={row.id} value={row.id}>{row.names[locale] || row.names.en_US || row.names.zh_CN || row.id} · {row.packs[0]?.name}</option>)}
       </select>{id.feedback}
     </label>
+    {field ? <IntegerField field={field + ".radius"} min={16} max={64} label={uiText("ui.structure.radius")}
+      value={String(entry.radius)} onCommit={radius => onChange({ ...entry, radius })} /> :
     <label className="field">{uiText("ui.structure.radius")}
       <input {...radius.attributes} type="number" min={16} max={64} required value={entry.radius || ""}
         onChange={e => onChange({ ...entry, radius: Number(e.target.value) })} />{radius.feedback}
-    </label>
+    </label>}
     <ol className="list-decimal pl-4 text-sm text-[var(--muted)]">
       {["custom", "spread", "distance", "prediction", "update", "locate"].map(key =>
         <li key={key}>{uiText("ui.structure." + key)}</li>)}

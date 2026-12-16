@@ -3,7 +3,7 @@ import { ResourceField } from "../ResourcePicker";
 import { whenFieldCount } from "../../export/whenText";
 import type { EventWhen } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
-import { Field } from "./Field";
+import { IntegerField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 
 const EVENT_TYPES = new Set(["kill", "break_block", "place_block", "use_item", "interact_entity"]);
@@ -37,10 +37,14 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
     <div className="field">
       <span>{uiText("ui.height")}</span>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-        <Field label={uiText("ui.minimum")} value={current.height?.min === undefined ? "" : String(current.height.min)}
-          onCommit={value => write({ height: { ...current.height, min: value.trim() === "" ? undefined : Number(value) } })} />
-        <Field label={uiText("ui.maximum")} value={current.height?.max === undefined ? "" : String(current.height.max)}
-          onCommit={value => write({ height: { ...current.height, max: value.trim() === "" ? undefined : Number(value) } })} />
+        {(["min", "max"] as const).map(edge => <div key={edge}>
+          <IntegerField field={field + ".height." + edge} label={uiText(edge === "min" ? "ui.minimum" : "ui.maximum")}
+            min={edge === "max" ? current.height?.min : undefined} max={edge === "min" ? current.height?.max : undefined}
+            value={String(current.height?.[edge] ?? "")}
+            onCommit={value => write({ height: { ...current.height, [edge]: value } })} />
+          {current.height?.[edge] !== undefined && <button type="button" className="ghost"
+            onClick={() => write({ height: { ...current.height, [edge]: undefined } })}>{uiText("ui.clear")}</button>}
+        </div>)}
       </div>
     </div>
     <ResourceField advanced={false} field="when.area" target={{ kind: "dimension", id: current.area?.dimensionId ?? "" }}
@@ -52,10 +56,13 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
       {(["min", "max"] as const).map(edge => <div className="field" key={edge}>
         <span>{uiText(edge === "min" ? "ui.minCorner" : "ui.maxCorner")}</span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
-          {(["X", "Y", "Z"] as const).map((axis, index) => <Field key={axis} label={axis} value={String(current.area![edge][index])}
+          {(["X", "Y", "Z"] as const).map((axis, index) => <IntegerField key={axis} label={axis}
+            field={field + ".area." + edge + "." + index}
+            min={edge === "max" ? current.area!.min[index] : undefined}
+            max={edge === "min" ? current.area!.max[index] : undefined} value={String(current.area![edge][index])}
             onCommit={value => {
               const coords: [number, number, number] = [...current.area![edge]];
-              coords[index] = Number(value);
+              coords[index] = value;
               write({ area: { ...current.area!, [edge]: coords } });
             }} />)}
         </div>
