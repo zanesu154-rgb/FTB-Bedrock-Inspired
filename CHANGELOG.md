@@ -11,7 +11,14 @@
 - **v1.3.x**　按反馈多轮优化。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 
-## [1.2.1]
+## [1.2.1] - 2026-12-16
+
+汇总 #201–#202。
+
+### 变更
+
+- 导出对话框的附属包依赖改为单选「全部必需 / 按章节可选」，随项目保存并可撤销；导出对话框和章节属性显示每章需要的附属包。项目属性新增「缺包章节作为前置时」。游戏内按章节停用将在 v1.3.0 生效，目前「按章节可选」在游戏中与此前不写入依赖时相同。
+- 导入包时读取战利品表中的物品，用于统计章节需要的附属包。
 
 ### 修复
 
@@ -135,7 +142,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/releases/tag/v1.0.0
