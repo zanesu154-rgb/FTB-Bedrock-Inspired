@@ -18,7 +18,7 @@ try {
   const fileMenu = page.getByText("文件", { exact: true });
   await fileMenu.click();
   const zip = new JSZip();
-  zip.file("manifest.json", JSON.stringify({ header: { name: "World testing" } }));
+  zip.file("manifest.json", JSON.stringify({ header: { name: "World testing", uuid: "11111111-1111-4111-8111-111111111111", version: [1, 0, 0] } }));
   zip.file("dimension/inner.json", JSON.stringify({ "minecraft:dimension": { description: { identifier: "ms:inner_world" } } }));
   zip.file("biomes/custom.json", JSON.stringify({ "minecraft:biome": { description: { identifier: "ms:grove" } } }));
   zip.file("texts/zh_CN.lang", "dimension.ms:inner_world.name=内世界\nbiome.ms:grove.name=树丛");
@@ -45,6 +45,13 @@ try {
   const hints = await page.locator(".issues-list").innerText();
   assert.match(hints, /提示.*ms:upper_realm.*此 ID 未在已导入的包中找到/);
   assert.doesNotMatch(hints, /ms:grove/);
+  const required = "已引用主包中的群系或维度，请确认世界中已安装该主包";
+  assert.ok(hints.includes(required));
+  await page.locator('[data-tour="open-export"]').click();
+  await page.getByLabel("把主包写入 manifest 依赖").check();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.ok(!(await page.locator(".issues-list").innerText()).includes(required));
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

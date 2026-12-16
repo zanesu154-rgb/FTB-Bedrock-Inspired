@@ -1781,5 +1781,5 @@
   "ui.world.enter": "Saisir un ID",
   "ui.world.unknown": "Cet ID est absent des packs importés. Vérifiez son orthographe et l’installation du pack dans le monde.",
   "ui.world.limits": "Sans le pack principal correspondant, les conditions de biome ou de dimension personnalisés restent impossibles à remplir. Seules les dimensions JSON sont détectées. Saisissez les ID enregistrés par script. Le filtre accepte 8 biomes maximum.",
-  "ui.world.required": "Les packs des biomes ou dimensions utilisés sont automatiquement ajoutés aux dépendances."
+  "ui.world.required": "Un biome ou une dimension du pack principal est utilisé. Vérifiez que ce pack est installé dans le monde."
 }

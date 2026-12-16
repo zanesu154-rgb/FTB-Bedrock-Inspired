@@ -121,8 +121,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
   const imported = usedImportedResources(artConfig, input.importedResources, uploadedIconIds);
   const packDependencies = requiredMainPacks(imported.values());
-  const manifestDependencies = input.includeMainPackDependencies ? packDependencies :
-    requiredMainPacks([...imported.values()].filter(resource => resource.kind === "biome" || resource.kind === "dimension"));
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
   const animateSequences = input.animateIconSequences !== false;
@@ -133,6 +131,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     siteLocale: input.siteLocale,
     lang: input.lang,
     itemNames: input.itemNames,
+    includeMainPackDependencies: input.includeMainPackDependencies,
     removedResourceIds: input.removedResourceIds,
     uploadedIconIds,
     bookTarget: input.bookTarget,
@@ -469,7 +468,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, manifestDependencies), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 

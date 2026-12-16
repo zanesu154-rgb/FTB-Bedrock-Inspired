@@ -50,6 +50,7 @@ export type ValidateContext = {
   siteLocale?: SiteLocale;
   lang: LangPack;
   itemNames?: ItemNames;
+  includeMainPackDependencies?: boolean;
   removedResourceIds?: readonly string[];
   uploadedIconIds?: ReadonlySet<string>;
   bookTarget?: BookTarget;
@@ -80,7 +81,16 @@ function dupes(ids: string[]): string[] {
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
   const removed = new Set(ctx.removedResourceIds);
-  for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key) && !ctx.itemNames?.[key])) {
+  let providerHint = !ctx.includeMainPackDependencies;
+  for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {
+    if (ctx.itemNames?.[ref.key]) {
+      if (providerHint) {
+        issues.push({ code: "world.provider", severity: "info", loc: ref.loc,
+          message: message(ctx.siteLocale ?? "zh_CN", "ui.world.required") });
+        providerHint = false;
+      }
+      continue;
+    }
     const type = ref.key.startsWith("biome:") ? "reach_biome" : "reach_dimension";
     if (!isResourceId(ref.id) || detailName(ref.id, type)) continue;
     issues.push({ code: ref.loc.field?.startsWith("bounty.") ? "bounty.world.unknown" : "world.unknown",

@@ -1781,5 +1781,5 @@
   "ui.world.enter": "Nhập ID",
   "ui.world.unknown": "Không tìm thấy ID này trong các gói đã nhập. Hãy kiểm tra chính tả và đảm bảo thế giới đã cài gói tương ứng.",
   "ui.world.limits": "Nếu thiếu gói chính tương ứng, điều kiện quần xã hoặc chiều không gian tùy chỉnh sẽ không thể hoàn thành. Chỉ nhận diện chiều được định nghĩa bằng JSON. Hãy tự nhập ID đăng ký bằng tập lệnh. Bộ lọc cho phép tối đa 8 quần xã.",
-  "ui.world.required": "Gói cung cấp quần xã hoặc chiều không gian được dùng sẽ tự động được thêm vào danh sách phụ thuộc."
+  "ui.world.required": "Bạn đang dùng quần xã hoặc chiều không gian từ gói chính. Hãy đảm bảo thế giới đã cài gói đó."
 }

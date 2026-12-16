@@ -1781,5 +1781,5 @@
   "ui.world.enter": "Inserir ID",
   "ui.world.unknown": "Este ID não consta nos pacotes importados. Confira a grafia e a instalação do pacote no mundo.",
   "ui.world.limits": "Sem o pacote principal correspondente, as condições de biomas ou dimensões personalizados nunca serão cumpridas. Apenas dimensões em JSON são detectadas. Insira manualmente os IDs registrados por script. O filtro aceita até 8 biomas.",
-  "ui.world.required": "Os pacotes dos biomas ou dimensões usados entram automaticamente nas dependências."
+  "ui.world.required": "Um bioma ou dimensão do pacote principal está em uso. Verifique se esse pacote está instalado no mundo."
 }

@@ -1781,5 +1781,5 @@
   "ui.world.enter": "Enter ID",
   "ui.world.unknown": "This ID was not found in imported packs. Check the spelling and make sure the corresponding pack is installed in the world.",
   "ui.world.limits": "Custom biomes and dimensions require their main pack or the condition can never be met. Only JSON dimensions are detected. Enter script-registered IDs manually. Filter by up to 8 biomes.",
-  "ui.world.required": "Packs providing the selected biomes or dimensions are automatically added as dependencies."
+  "ui.world.required": "A biome or dimension from a main pack is in use. Make sure that pack is installed in the world."
 }

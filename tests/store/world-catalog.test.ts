@@ -32,7 +32,7 @@ it("imports both dimension folders and biomes into separate typed picker groups"
   expect(describeResource("dimension", "ms:grove", ctx, {})).toMatchObject({ zh_CN: "ms:grove" });
 });
 
-it("checks every location field on removal and forces provider dependencies even for filters alone", async () => {
+it("checks every location field on removal and respects the dependency switch even for filters alone", async () => {
   const resources = await sample();
   const config = loadSampleConfig(), quest = config.campaigns[0].quests[0];
   const area = { dimensionId: "ms:inner_world", min: [0, 0, 0], max: [10, 10, 10] } as const;
@@ -56,9 +56,19 @@ it("checks every location field on removal and forces provider dependencies even
   const ctx = context({ itemNames: importedNames(resources) });
   expect(validate(config, ctx).filter(issue => issue.code === "world.unknown")).toEqual([]);
   quest.conditions = quest.conditions.slice(-1);
-  const result = await buildPackFiles({ config, ...ctx, importedResources: resources, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, confirmOverLimit: true });
-  const manifest = JSON.parse(new TextDecoder().decode(result.files.get("Quests_BP/manifest.json")));
-  expect(manifest.dependencies.filter((dep: { uuid?: string }) => dep.uuid === uuid)).toEqual([{ uuid, version: [1, 2, 3] }]);
+  const input = { config, ...ctx, importedResources: resources, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, confirmOverLimit: true };
+  for (const includeMainPackDependencies of [false, true]) {
+    const hints = validate(config, { ...ctx, includeMainPackDependencies }).filter(issue => issue.code === "world.provider");
+    expect(hints).toHaveLength(includeMainPackDependencies ? 0 : 1);
+    if (!includeMainPackDependencies) expect(hints[0]).toMatchObject({
+      severity: "info", message: "已引用主包中的群系或维度，请确认世界中已安装该主包",
+    });
+    const result = await buildPackFiles({ ...input, includeMainPackDependencies });
+    expect(result.packDependencies.map(pack => pack.uuid)).toEqual([uuid]);
+    const manifest = JSON.parse(new TextDecoder().decode(result.files.get("Quests_BP/manifest.json")));
+    expect(manifest.dependencies.filter((dep: { uuid?: string }) => dep.uuid === uuid))
+      .toEqual(includeMainPackDependencies ? [{ uuid, version: [1, 2, 3] }] : []);
+  }
 });
 
 it("shows only a hint for script dimensions and unlisted biomes", () => {

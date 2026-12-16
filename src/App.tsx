@@ -1512,7 +1512,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
-  const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
+  const { includeMainPackDependencies, setIncludeMainPackDependencies } = state;
   const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
   const mainPacks = requiredMainPacks(usedResources.values());
   const [confirmOver, setConfirmOver] = useState(false);
@@ -1555,7 +1555,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const same = state.identity?.contentHash === exportContentHash(built.files);
     setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
   });
-  const issues = validate(state.config, { siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { includeMainPackDependencies, siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
     let current = true;
@@ -1608,7 +1608,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
         <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
           onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("ui.copyAllUsedTexturesIntoThisPack")}</label>
-        {[...usedResources.values()].some(resource => resource.kind === "biome" || resource.kind === "dimension") && <p>{uiText("ui.world.required")}</p>}
+        {issues.some(issue => issue.code === "world.provider") && <p>{uiText("ui.world.required")}</p>}
         <label className="modal-check"><input type="checkbox" checked={includeMainPackDependencies}
           disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("ui.addTheImportedPacksToManifestDependencies")}</label>
@@ -1834,6 +1834,7 @@ function useIssues(): Issue[] {
   const skinId = useEditor((state) => state.skinId);
   const iconUrls = useEditor((state) => state.iconUrls);
   const itemNames = useEditor(state => state.itemNames);
+  const includeMainPackDependencies = useEditor(state => state.includeMainPackDependencies);
   const removedResourceIds = useEditor(state => state.packCatalog.removedIds);
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const bookTarget = useEditor(state => state.bookTarget);
@@ -1842,8 +1843,8 @@ function useIssues(): Issue[] {
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
-    [config, siteLocale, lang, itemNames, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
+  return useMemo(() => validate(config, { siteLocale, lang, itemNames, includeMainPackDependencies, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [config, siteLocale, lang, itemNames, includeMainPackDependencies, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
