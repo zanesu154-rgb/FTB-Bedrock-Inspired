@@ -4,7 +4,16 @@
 
 ## [未发布]
 
-v1.2.0 汇总 #184–#196，规范见[未解锁任务的进度](docs/spec/locked-progress.md)和[包管理与结构条件](docs/spec/v1.2-packs-structures.md)。
+### 规划
+
+- **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
+- **v1.3.0**　[可选附属包](docs/spec/optional-addons.md)：不声明依赖时，缺少附属包的章节自动停用，其余章节照常使用（来自社区建议）。另有社区投稿规范、手机端调研。
+- **v1.3.x**　按反馈多轮优化。
+- **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
+
+## [1.2.0] - 2026-12-16
+
+汇总 #184–#199，规范见[未解锁任务的进度](docs/spec/locked-progress.md)和[包管理与结构条件](docs/spec/v1.2-packs-structures.md)。
 
 ### 新增
 
@@ -18,19 +27,13 @@ v1.2.0 汇总 #184–#196，规范见[未解锁任务的进度](docs/spec/locked
 
 - 导入包中的技术性物品和方块默认隐藏，勾选「显示技术资源」可查看。
 - 任务包仅在使用新条件时打包对应脚本，旧项目导出结果不变。
+- 附近方块与进入结构的轮询统一由 `poll.js` 注册启动，不再修改模板文件（#199）。
 
 ### 修复
 
 - 发布版贴图加载超时后可重试，加载失败时显示提示横幅（#186、#188）。
 - 修复编辑器预览中任务节点外框重叠的问题（#187）。
 - 修复切换网站语言后，包导入状态、导出结果等提示仍显示原语言的问题。
-
-### 规划
-
-- **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
-- **v1.2.0**　社区投稿规范、手机端调研。
-- **v1.3.x**　按反馈多轮优化。
-- **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 
 ## [1.1.0] - 2026-12-15
 
@@ -125,6 +128,7 @@ v1.2.0 汇总 #184–#196，规范见[未解锁任务的进度](docs/spec/locked
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.1.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/releases/tag/v1.0.0
