@@ -1,3 +1,4 @@
+import { packVersions, STRUCTURE_SCRIPT } from "./packVersions";
 import { uiText } from "../i18n/messages";
 import { checkChestUi } from "./checkChestUi";
 import { type LayoutIndex } from "./checkJsonUi";
@@ -39,7 +40,12 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
     if (script?.entry !== "scripts/main.js") errors.push(uiText("error.selfCheck.93"));
     const uuids = [bp.header?.uuid, ...(bp.modules ?? []).map((entry) => entry.uuid), rp.header?.uuid, ...(rp.modules ?? []).map((entry) => entry.uuid)];
     if (new Set(uuids).size !== uuids.length) errors.push(uiText("error.selfCheck.94"));
-    if (JSON.stringify(bp.header?.min_engine_version) !== JSON.stringify([1, 26, 0])) errors.push(uiText("error.selfCheck.95"));
+    const expected = packVersions(files.has(STRUCTURE_SCRIPT));
+    const server = bp.dependencies?.find(entry => entry.module_name === "@minecraft/server");
+    if (server?.version !== expected.server || [bp, rp].some(pack =>
+      JSON.stringify(pack.header?.min_engine_version) !== JSON.stringify(expected.engine))) {
+      errors.push(uiText("error.selfCheck.95"));
+    }
   }
   const entityPath = "Quests_BP/entities/quest_book_view.json";
   const entityFile = readJson(files, entityPath, errors) as {
@@ -132,7 +138,7 @@ export function forbidden(body: string): string[] {
 type Manifest = {
   header?: { uuid?: string; version?: number[]; min_engine_version?: number[] };
   modules?: { type?: string; uuid?: string; entry?: string }[];
-  dependencies?: { uuid?: string; version?: number[] }[];
+  dependencies?: { uuid?: string; module_name?: string; version?: number[] | string }[];
 };
 
 function readJson(files: Map<string, Uint8Array>, path: string, errors: string[]): unknown {

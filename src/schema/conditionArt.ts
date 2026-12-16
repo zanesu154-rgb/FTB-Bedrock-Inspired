@@ -32,6 +32,7 @@ export function conditionIconItem(condition: Condition): string | undefined {
     : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
     : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" ? condition.blockId
     : condition.type === "reach_dimension" ? dimensionItems[condition.dimensionId]
+    : condition.type === "enter_structure" ? "minecraft:compass"
     : condition.type === "reach_area" ? dimensionItems[condition.dimensionId] ?? "minecraft:compass"
     : condition.type === "reach_biome" ? biomeItem(condition.biomeId)
     : condition.type === "reach_height" ? "minecraft:elytra"

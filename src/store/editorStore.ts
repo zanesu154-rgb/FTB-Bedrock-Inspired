@@ -31,7 +31,7 @@ import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { legacyLayers, loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
+import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
 import { pngSize } from "../editor/nineSlice";
@@ -306,7 +306,8 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       return;
     }
-    set({ config, lang, ...history, placementMessage: "", ...extra });
+    const firstStructure = config !== previous.config && usesStructures(config) && !usesStructures(previous.config);
+    set({ config, lang, ...history, placementMessage: firstStructure ? message(previous.siteLocale, "ui.structure.engine") : "", ...extra });
     void persistSession(get());
     scheduleProject();
   };
@@ -1512,16 +1513,16 @@ export const useEditor = create<EditorState>((set, get) => {
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
       if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error(message(get().siteLocale, "ui.selectOnlyOneMainPack"));
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const { catalog: imported, usedArchives, catalogs, references } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives, catalogs, references, structures } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
-      const count = Object.keys(imported).length;
+      const count = Object.keys(imported).length + [...structures.values()].reduce((sum, group) => sum + Object.keys(group).length, 0);
       if (!count || !names.length) throw new Error(message(get().siteLocale, "ui.noItemBlockOrEntityDefinitionsFoundImport"));
       const current = get().packCatalog;
       if (append && !current.packs.length) throw new Error(message(get().siteLocale, "ui.importTheMainPackFirst"));
-      const added = (singleFolder ? [{ name: folder, resources: imported, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
-        usedArchives.has(index) ? [{ name: file.name, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
-          ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon", structures: {},
+      const added = (singleFolder ? [{ name: folder, resources: imported, structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
+        usedArchives.has(index) ? [{ name: file.name, structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
+          ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon",
         }));
       if (projectId !== get().projectId) return count;
       const packs = [...(append ? current.packs : []), ...added];

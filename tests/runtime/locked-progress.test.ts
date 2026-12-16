@@ -313,3 +313,31 @@ describe("nearby block polling", () => {
     expect(getBlocks).toHaveBeenCalledTimes(1);
   });
 });
+
+it("shares structure discoveries without crediting afterUnlock or a tighter radius retroactively", () => {
+  const entry = (id: string, lockedProgress: string, radius = 32) => ({
+    id, deps: ["open"], lockedProgress, conditions: [{ id: "c", type: "enter_structure", structureId: "ms:ruin", radius }],
+  });
+  const h = setup([kill("open"), entry("direct", "complete"), entry("held", "remember"), entry("fresh", "afterUnlock"), entry("near", "complete", 16)]);
+  const api = loadRuntime<Record<string, any>>("conditions/structures.js", ["inspectStructures", "entries"], {
+    ...h.store, activeBountyCampaign: () => undefined, scopeFor: () => h.scope, completeCondition: h.conditions.completeCondition,
+  });
+  const placements = { "ms:ruin": { dimensionId: "minecraft:overworld", salt: 18270107, spacing: 24, separation: 8 } };
+  const poll = () => api.inspectStructures(h.player, [[h.campaign, api.entries(h.campaign)]], placements, "-912345678901234567");
+  h.player.location = { x: -612, y: 40, z: 1336 };
+  poll();
+  expect(h.record("direct").complete).toBe(true);
+  expect(h.record("held").awaitingUnlock).toBe(true);
+  expect(h.record("fresh").conditions.c).toBeUndefined();
+  expect(h.record("near").complete).toBe(false);
+  expect([...h.properties.keys()].filter(key => key.startsWith("tzgq:found:"))).toHaveLength(1);
+  h.player.location.x = 100;
+  h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+  poll();
+  expect(h.record("held").complete).toBe(true);
+  expect(h.record("fresh").complete).toBe(false);
+  h.player.location.x = -632;
+  poll();
+  expect(h.record("fresh").complete).toBe(true);
+  expect(h.record("near").complete).toBe(true);
+});

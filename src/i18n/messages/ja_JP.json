@@ -1788,5 +1788,18 @@
   "ui.world.enter": "ID を入力",
   "ui.world.unknown": "インポートしたパックにこの ID がありません。綴りと対応するパックの導入状況を確認してください。",
   "ui.world.limits": "対応するメインパックがないとカスタムバイオームやディメンションの条件は達成できません。JSON 定義のみ検出します。スクリプト登録のディメンションは ID を手入力してください。バイオームは最大 8 個まで指定できます。",
-  "ui.world.required": "メインパックのバイオームまたはディメンションを使用しています。対象のパックがワールドに導入されていることを確認してください。"
+  "ui.world.required": "メインパックのバイオームまたはディメンションを使用しています。対象のパックがワールドに導入されていることを確認してください。",
+  "ui.structure.engine": "この条件を使用すると、クエストパックには統合版 26.10 以降が必要になります。",
+  "ui.structure.title": "構造物に入る",
+  "ui.structure.target": "対象の構造物",
+  "ui.structure.radius": "半径（16～64 ブロック）",
+  "ui.structure.none": "ランダム配置の構造物を含むパックを先に読み込んでください",
+  "ui.structure.missing": "構造物 {id} がありません。再インポートするか別の構造物を選択してください。",
+  "ui.structure.summary": "{name} の {radius} ブロック以内に近づく",
+  "ui.structure.custom": "メインまたは追加パックのカスタム構造物のみ対応。バニラは対象外です。",
+  "ui.structure.spread": "ランダム配置（minecraft:random_spread）のみ対応します。",
+  "ui.structure.distance": "候補中心との水平距離のみ判定し、地下構造物の真上でも反応します。大きさに合わせて半径を調整してください。",
+  "ui.structure.prediction": "地形、競合、未解析のバイオーム条件で生成されない場所でも反応することがあります。",
+  "ui.structure.update": "位置はシードと配置設定に依存します。パック更新後は再インポートと再出力が必要です。",
+  "ui.structure.locate": "初回は /locate structure <id> で位置を確認してください。"
 }

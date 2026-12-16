@@ -115,6 +115,7 @@ const conditionV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_height"), y: finiteNumber, direction: z.enum(["above", "below"]), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("enter_structure"), structureId: resourceId, radius: z.number().int().min(16).max(64).default(32), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_area"), dimensionId: resourceId, min: coord3, max: coord3, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("has_tag"), tag: tagText, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("scoreboard"), objective: objectiveText, min: safeInt, textKey: langKey.optional() }).strict(),
@@ -448,6 +449,12 @@ export type QuestVisibility = NonNullable<Quest["visibility"]>;
 export type PageVisibilityMode = NonNullable<Page["visibilityMode"]>;
 export type Edge = NonNullable<Page["edges"]>[number];
 export type Condition = Quest["conditions"][number];
+
+export function usesStructures(config: QuestConfig): boolean {
+  const hasEntry = (task: { conditions: Condition[] }) => task.conditions.some(c => c.type === "enter_structure");
+  return config.campaigns.some(c => c.quests.some(hasEntry)) ||
+    !!config.bounty?.pools.some(pool => pool.bounties.some(hasEntry));
+}
 export type EventWhen = NonNullable<Extract<Condition, { when?: unknown }>["when"]>;
 export type Reward = Quest["rewards"][number];
 export type LeafReward = z.infer<typeof leafRewardV2>;

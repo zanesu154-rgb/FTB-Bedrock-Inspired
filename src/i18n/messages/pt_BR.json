@@ -1788,5 +1788,18 @@
   "ui.world.enter": "Inserir ID",
   "ui.world.unknown": "Este ID não consta nos pacotes importados. Confira a grafia e a instalação do pacote no mundo.",
   "ui.world.limits": "Sem o pacote principal correspondente, as condições de biomas ou dimensões personalizados nunca serão cumpridas. Apenas dimensões em JSON são detectadas. Insira manualmente os IDs registrados por script. O filtro aceita até 8 biomas.",
-  "ui.world.required": "Um bioma ou dimensão do pacote principal está em uso. Verifique se esse pacote está instalado no mundo."
+  "ui.world.required": "Um bioma ou dimensão do pacote principal está em uso. Verifique se esse pacote está instalado no mundo.",
+  "ui.structure.engine": "Com esta condição, o pacote de missões exige a Edição Bedrock 26.10 ou superior.",
+  "ui.structure.title": "Entrar em estrutura",
+  "ui.structure.target": "Estrutura alvo",
+  "ui.structure.radius": "Raio (16 a 64 blocos)",
+  "ui.structure.none": "Importe um pacote com estruturas de distribuição aleatória",
+  "ui.structure.missing": "Estrutura {id} ausente. Reimporte o pacote ou selecione outra estrutura.",
+  "ui.structure.summary": "Chegue a até {radius} blocos de {name}",
+  "ui.structure.custom": "Somente estruturas personalizadas dos pacotes importados são aceitas. Estruturas originais não são compatíveis.",
+  "ui.structure.spread": "Somente distribuição aleatória (minecraft:random_spread).",
+  "ui.structure.distance": "Só vale a distância horizontal ao centro previsto, mesmo acima de estruturas subterrâneas. Ajuste o raio ao tamanho.",
+  "ui.structure.prediction": "Terreno, conflitos ou filtros de bioma não interpretados podem impedir a geração. Locais vazios podem ativar a condição.",
+  "ui.structure.update": "A posição depende da semente e da configuração. Reimporte e exporte novamente após atualizar o pacote.",
+  "ui.structure.locate": "No primeiro teste, compare com /locate structure <id>."
 }

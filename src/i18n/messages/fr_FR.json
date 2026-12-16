@@ -1788,5 +1788,18 @@
   "ui.world.enter": "Saisir un ID",
   "ui.world.unknown": "Cet ID est absent des packs importés. Vérifiez son orthographe et l’installation du pack dans le monde.",
   "ui.world.limits": "Sans le pack principal correspondant, les conditions de biome ou de dimension personnalisés restent impossibles à remplir. Seules les dimensions JSON sont détectées. Saisissez les ID enregistrés par script. Le filtre accepte 8 biomes maximum.",
-  "ui.world.required": "Un biome ou une dimension du pack principal est utilisé. Vérifiez que ce pack est installé dans le monde."
+  "ui.world.required": "Un biome ou une dimension du pack principal est utilisé. Vérifiez que ce pack est installé dans le monde.",
+  "ui.structure.engine": "Avec cette condition, le pack de quêtes nécessite Bedrock Edition 26.10 ou une version ultérieure.",
+  "ui.structure.title": "Entrer dans une structure",
+  "ui.structure.target": "Structure cible",
+  "ui.structure.radius": "Rayon (16 à 64 blocs)",
+  "ui.structure.none": "Importez un pack avec des structures à répartition aléatoire",
+  "ui.structure.missing": "Structure {id} introuvable. Réimportez le pack ou choisissez une autre structure.",
+  "ui.structure.summary": "Approchez à {radius} blocs de {name}",
+  "ui.structure.custom": "Seules les structures personnalisées des packs importés sont prises en charge. Les structures vanilla sont exclues.",
+  "ui.structure.spread": "Seule la répartition aléatoire (minecraft:random_spread) est prise en charge.",
+  "ui.structure.distance": "Seule la distance horizontale au centre prévu compte, même au-dessus du souterrain. Adaptez le rayon à la taille.",
+  "ui.structure.prediction": "Le terrain, les conflits ou les filtres de biome non lus peuvent empêcher la génération. Un site vide peut déclencher la condition.",
+  "ui.structure.update": "La position dépend de la graine et du placement. Réimportez puis exportez après chaque mise à jour du pack.",
+  "ui.structure.locate": "Au premier essai, comparez avec /locate structure <id>."
 }

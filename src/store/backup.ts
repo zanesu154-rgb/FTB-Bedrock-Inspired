@@ -1,3 +1,4 @@
+import { MAIN_PACK_CATALOG, importedNames, readStoredCatalog } from "../editor/mainPack";
 import { currentSound, validateSoundFiles } from "./soundFiles";
 import { usedBackgroundIds } from "../export/background";
 import { message, uiText, withUiLocale } from "../i18n/messages";
@@ -141,7 +142,9 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (isPng(bytes)) backgrounds.set(logicalId.slice("bg:".length), bytes);
   }
+  const catalog = await readStoredCatalog(blobs.find(row => row.logicalId === MAIN_PACK_CATALOG)?.blob);
   const errors = validate(document.config, {
+    itemNames: importedNames(catalog.resources),
     siteLocale,
     lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes, backgrounds,
   }).filter((issue) => issue.severity === "error");

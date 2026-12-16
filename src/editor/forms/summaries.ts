@@ -1,4 +1,5 @@
 import { anyOfName, detailName, nearbyText } from "../../export/detailUi";
+import { message } from "../../i18n/messages";
 import { conditionTargets, groupName } from "../../schema/anyOf";
 import { withWhen } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
@@ -95,6 +96,12 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       label = condition.direction === "above" ? "ui.reachYCount" : "ui.reachYCount2";
       count = condition.y;
       break;
+    case "enter_structure": {
+      const names = context.itemNames?.["structure:" + condition.structureId];
+      return message(context.locale, "ui.structure.summary", {
+        name: names?.[catalogLocale(context.locale)] ?? names?.en_US ?? names?.zh_CN ?? condition.structureId, radius: condition.radius ?? 32,
+      });
+    }
     case "reach_area": {
       const dim = resourceName(condition.dimensionId, "reach_dimension", context);
       return uiText("ui.reachNameMinToMax", context.locale)

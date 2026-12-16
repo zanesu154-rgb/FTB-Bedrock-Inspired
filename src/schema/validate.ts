@@ -22,7 +22,7 @@ import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
-import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -80,6 +80,8 @@ function dupes(ids: string[]): string[] {
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
+  if (usesStructures(config)) issues.push({ code: "structure.engine", severity: "info",
+    message: message(ctx.siteLocale ?? "zh_CN", "ui.structure.engine") });
   const removed = new Set(ctx.removedResourceIds);
   let providerHint = !ctx.includeMainPackDependencies;
   for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {
@@ -349,6 +351,14 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (condition.direction !== "above" && condition.direction !== "below") {
             push({ severity: "error", code: "count.invalid", message: message(site, "validation.theHeightDirectionForConditionP0MustBe", { p0: condition.id }), loc: at("direction") });
           }
+        }
+        if (condition.type === "enter_structure") {
+          const key = "structure:" + condition.structureId;
+          if (!ctx.itemNames?.[key] && !ctx.removedResourceIds?.includes(key)) push({ severity: "error", code: "structure.missing",
+            loc: at("structureId"), message: message(site, "ui.structure.missing", { id: condition.structureId }) });
+          const radius = condition.radius ?? 32;
+          if (!Number.isInteger(radius) || radius < 16 || radius > 64) push({ severity: "error", code: "structure.radius",
+            loc: at("radius"), message: message(site, "ui.structure.radius") });
         }
         if (condition.type === "reach_area") {
           const validVec = (v: unknown): v is [number, number, number] =>
@@ -698,7 +708,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

@@ -1,3 +1,4 @@
+import { packVersions, STRUCTURE_SCRIPT } from "./packVersions";
 import nearbyModule from "./nearbyBlock.js?raw";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
@@ -121,6 +122,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
   const imported = usedImportedResources(artConfig, input.importedResources, uploadedIconIds);
+  const structures = Object.fromEntries([...imported.values()].flatMap(resource =>
+    resource.kind === "structure" && resource.placement ? [[resource.id, resource.placement] as const] : []));
+  const hasStructures = Object.keys(structures).length > 0;
+  const itemNames = hasStructures ? { ...input.itemNames, ...Object.fromEntries([...imported].filter(([, row]) => row.kind === "structure").map(([key, row]) => [key, row.names])) } : input.itemNames;
   const packDependencies = requiredMainPacks(imported.values());
   const importedIcons = new Set([...imported].filter(([, resource]) => resource.icon).map(([id]) => id));
   const iconsForValidation = new Set([...input.skin.icons, ...uploads.keys(), ...importedIcons]);
@@ -131,7 +136,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const context = {
     siteLocale: input.siteLocale,
     lang: input.lang,
-    itemNames: input.itemNames,
+    itemNames,
     includeMainPackDependencies: input.includeMainPackDependencies,
     removedResourceIds: input.removedResourceIds,
     uploadedIconIds,
@@ -168,6 +173,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const files = new Map<string, Uint8Array>();
   for (const [path, bytes] of input.template) {
+    if (!hasStructures && path === STRUCTURE_SCRIPT) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
       if (!replaced(path)) files.set(path, bytes);
     }
@@ -197,7 +203,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
-  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config));
+  if (hasStructures) {
+    const main = "Quests_BP/scripts/main.js";
+    putText(files, main, decode(files.get(main)) + '\nimport { startStructurePolling } from "./conditions/structures.js";\nstartStructurePolling();\n');
+  }
+  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
@@ -218,7 +228,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const detailLang = detailLanguage(details, {
     en_US: { ...parseLang(enTemplate), ...authored("en_US") },
     zh_CN: { ...parseLang(zhTemplate), ...authored("zh_CN") },
-  }, input.itemNames);
+  }, itemNames);
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config);
   for (const page of built.pages) {
@@ -378,11 +388,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     };
     putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(bounty, built.modalStart - DETAIL_SLOTS, icon));
     for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
-    addBountyLanguage(bounty, detailLang, input.itemNames);
+    addBountyLanguage(bounty, detailLang, itemNames);
   }
   // The generator uses the first slot for the target's names and grammar.
   const derive = (locale: typeof gameLocales[number], strings: Record<string, string>) => {
-    const names = translatedNames(locale, input.itemNames);
+    const names = translatedNames(locale, itemNames);
     const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config);
@@ -475,8 +485,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : []), null, 2)}\n`);
-  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : [], hasStructures), null, 2)}\n`);
+  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
   const shapes = new Set<Shape>();
@@ -624,39 +634,39 @@ function decode(bytes: Uint8Array | undefined): string {
   return new TextDecoder().decode(bytes ?? new Uint8Array());
 }
 
-function versioned(identity: ExportIdentity) {
+function versioned(identity: ExportIdentity, hasStructures: boolean) {
   return {
     name: identity.name,
     description: "Configurable quest campaigns for Minecraft Bedrock",
     version: identity.version,
-    min_engine_version: [1, 26, 0],
+    min_engine_version: packVersions(hasStructures).engine,
   };
 }
 
-function bpManifest(identity: ExportIdentity, external: PackReference[]) {
+function bpManifest(identity: ExportIdentity, external: PackReference[], hasStructures: boolean) {
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
-    header: { ...versioned(identity), uuid: identity.bpHeader },
+    header: { ...versioned(identity, hasStructures), uuid: identity.bpHeader },
     modules: [
       { type: "data", uuid: identity.bpData, version: identity.version },
       { type: "script", language: "javascript", entry: "scripts/main.js", uuid: identity.bpScript, version: identity.version },
     ],
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
-      { module_name: "@minecraft/server", version: "2.4.0" },
+      { module_name: "@minecraft/server", version: packVersions(hasStructures).server },
       ...external.flatMap(({ uuid, version }) => uuid && version && uuid !== identity.bpHeader && uuid !== identity.rpHeader
         ? [{ uuid, version }] : []),
     ],
   };
 }
 
-function rpManifest(identity: ExportIdentity) {
+function rpManifest(identity: ExportIdentity, hasStructures: boolean) {
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
     capabilities: ["pbr"],
-    header: { ...versioned(identity), uuid: identity.rpHeader },
+    header: { ...versioned(identity, hasStructures), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],
   };
 }

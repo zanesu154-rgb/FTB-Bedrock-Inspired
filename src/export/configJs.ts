@@ -3,13 +3,13 @@ import { pageEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
 
-export function configSource(config: QuestConfig): string {
-  const source = JSON.stringify(canonicalize(config), null, 2);
+export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>): string {
+  const source = JSON.stringify({ ...canonicalize(config), structures }, null, 2);
   return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
     `export default ${source};\n`;
 }
 
-export function canonicalize(config: QuestConfig): unknown {
+export function canonicalize(config: QuestConfig) {
   return {
     schemaVersion: 2,
     ...(config.sounds ? { sounds: config.sounds } : {}),
@@ -108,6 +108,9 @@ function canonCondition(condition: Condition): unknown {
   } else if (condition.type === "reach_height") {
     base.y = condition.y;
     base.direction = condition.direction;
+  } else if (condition.type === "enter_structure") {
+    base.structureId = condition.structureId;
+    base.radius = condition.radius ?? 32;
   } else if (condition.type === "reach_area") {
     base.dimensionId = condition.dimensionId;
     base.min = [...condition.min];

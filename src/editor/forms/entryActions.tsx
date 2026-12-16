@@ -1,3 +1,4 @@
+import { StructureDialog, structureMenu } from "./StructureFields";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { anyOfKind, conditionTargets } from "../../schema/anyOf";
@@ -20,7 +21,7 @@ export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
 
 function needsPickerOrModal(entry: Condition | Reward): boolean {
-  return Boolean(entryTarget(entry)) || entry.type === "xp";
+  return entry.type === "enter_structure" || Boolean(entryTarget(entry)) || entry.type === "xp";
 }
 
 /**
@@ -68,7 +69,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     onMenu?.();
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
     openContextMenu(x, y, Object.entries(choices).map(([type, [source, title]]) => ({
-      tour: "detail-" + type, label: uiText(title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
+      tour: "detail-" + type, ...structureMenu(type, title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
     })));
   };
   const hideTip = () => { clearTimeout(tipTimer.current); setTip(undefined); };
@@ -146,6 +147,8 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
   const pendingTarget = pending && entryTarget(pending.entry);
   const dialogs: ReactNode = <>
     {status && <small role="status">{status}</small>}
+    {pending?.entry.type === "enter_structure" && <StructureDialog initial={pending.entry}
+      onClose={() => setPending(undefined)} onCommit={entry => append({ group: "conditions", entry })} />}
     {pending && pendingTarget && <ResourcePicker target={pendingTarget} onClose={() => setPending(undefined)} onCommit={(id, count, alternatives) => {
       if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
       else append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });
