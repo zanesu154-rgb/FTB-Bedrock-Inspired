@@ -54,7 +54,7 @@ try {
   await itemPicker.getByRole("button", { name: /minecraft:ender_dragon_spawn_egg/ }).waitFor();
   await itemPicker.getByRole("textbox").fill("lit_furnace");
   assert.equal(await itemPicker.getByRole("button", { name: /minecraft:lit_furnace/ }).count(), 0);
-  await itemPicker.getByLabel("显示技术项").check();
+  await itemPicker.getByLabel("显示技术资源").check();
   await itemPicker.getByRole("button", { name: /minecraft:lit_furnace/ }).waitFor();
 } finally {
   await browser?.close();

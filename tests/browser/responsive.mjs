@@ -477,7 +477,7 @@ try {
     await assertPageRatio(510, 278);
     const mainPack = new JSZip();
     mainPack.file("test_BP/items/token.json", JSON.stringify({ "minecraft:item": {
-      description: { identifier: "demo:token" },
+      description: { identifier: "demo:token", menu_category: { category: "items" } },
       components: { "minecraft:display_name": { value: "item.demo:token" } },
     } }));
     mainPack.file("test_RP/texts/en_US.lang", "item.demo:token=Trial Token");

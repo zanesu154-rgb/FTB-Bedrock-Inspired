@@ -46,7 +46,7 @@ async function sample(index: number) {
     json("BP/" + kind + "s/" + key, {
       format_version: "1.21.0",
       ["minecraft:" + kind]: {
-        description: { identifier: "workshop:" + key },
+        description: { identifier: "workshop:" + key, menu_category: { category: "items" } },
         components: item
           ? { "minecraft:icon": key }
           : { "minecraft:material_instances": { "*": { texture: key, render_method: "opaque" } } },

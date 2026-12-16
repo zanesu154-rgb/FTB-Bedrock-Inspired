@@ -88,9 +88,16 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
   return [...new Set([...builtIn[kind].map(id => "minecraft:" + id), ...generated])].filter(isResourceId);
 }
 
+// Older projects use bare entity IDs. Items and blocks share a separate key.
+export const visibilityKey = (kind: ResourceKind, id: string) => kind === "item" ? "item:" + id : id;
+
 export function technicalResource(kind: ResourceKind, id: string, imported: ImportedResources,
   visibility: Record<string, boolean>, release?: ReleaseArt) {
-  if (kind === "item") return isTechnicalItem(id);
+  if (kind === "item") {
+    const visible = visibility[visibilityKey(kind, id)];
+    if (imported[id] && visible !== undefined) return !visible;
+    return imported[id]?.technical ?? isTechnicalItem(id);
+  }
   if (kind !== "entity") return false;
   const entry = imported[importedResourceKey(id, true)];
   if (visibility[id] !== undefined) return !visibility[id];

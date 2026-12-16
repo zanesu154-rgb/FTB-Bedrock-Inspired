@@ -1,4 +1,5 @@
 {
+  "menuCategory": "menu_category",
   "dayClock": "editor-art/items/clock.png",
   "nightClock": "editor-art/items/clock_32.png",
   "lootFile": "chests/x.json",

@@ -292,6 +292,8 @@
   "ui.clearSimulation": "Xóa mô phỏng",
   "ui.useAsQuestIcon": "Dùng làm biểu tượng nhiệm vụ",
   "ui.entryIDCopied": "Đã sao chép ID mục",
+  "ui.itemPickerVisibility": "Hiển thị vật phẩm hoặc khối trong bộ chọn",
+  "ui.technicalItemHint": "Một số tiện ích không khai báo {menuCategory} nên vật phẩm có thể chế tạo hoặc tìm thấy trong chiến lợi phẩm có thể bị xếp nhầm vào nhóm kỹ thuật. Hãy bật “Hiển thị tài nguyên kỹ thuật” hoặc đặt từng vật phẩm thành hiển thị.",
   "ui.showTechnicalResources": "Hiển thị tài nguyên kỹ thuật",
   "ui.technicalEntities": "Thực thể kỹ thuật",
   "ui.entityPickerVisibility": "Hiển thị trong bộ chọn thực thể",

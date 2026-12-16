@@ -19,7 +19,13 @@ try {
     const zip = new JSZip();
     zip.file("manifest.json", JSON.stringify({ header: { name } }));
     zip.file("items/token.json", JSON.stringify({
-      "minecraft:item": { description: { identifier: name + ":token" } }
+      "minecraft:item": { description: { identifier: name + ":token", category: "Items" } }
+    }));
+    zip.file("items/panel.json", JSON.stringify({
+      "minecraft:item": { description: { identifier: name + ":panel" } }
+    }));
+    zip.file("blocks/panel.json", JSON.stringify({
+      "minecraft:block": { description: { identifier: name + ":screen", menu_category: { category: "none" } } }
     }));
     zip.file("entities/cow.json", JSON.stringify({
       "minecraft:entity": { description: { identifier: name + ":cow", is_spawnable: true },
@@ -56,6 +62,32 @@ try {
     const picker = await openPicker(type);
     await picker.locator(".resource-group-heading").nth(2).waitFor();
     assert.deepEqual((await picker.locator(".resource-group-heading").allTextContents()).slice(0, 3), ["alpha", "basepack", "beta"]);
+    if (locale === "en_US") {
+      const toggle = picker.getByLabel("显示技术资源", { exact: true });
+      const panel = picker.getByRole("button", { name: /basepack:panel/ });
+      const screen = picker.getByRole("button", { name: /basepack:screen/ });
+      const visibility = picker.getByLabel("物品或方块在选择器中的显示");
+      await picker.getByText(/menu_category/).waitFor();
+      assert.equal(await panel.count(), 0);
+      assert.equal(await screen.count(), 0);
+      await toggle.check();
+      await screen.waitFor();
+      await panel.click();
+      await visibility.selectOption("shown");
+      await toggle.uncheck();
+      await panel.waitFor();
+      assert.equal(await screen.count(), 0);
+      await visibility.selectOption("auto");
+      assert.equal(await panel.count(), 0);
+      assert.match(await picker.locator(".resource-selected").textContent(), /basepack:panel/);
+      const normal = picker.getByRole("button", { name: /basepack:token/ });
+      await normal.click();
+      await visibility.selectOption("hidden");
+      assert.equal(await normal.count(), 0);
+      await toggle.check();
+      await normal.waitFor();
+      await visibility.selectOption("auto");
+    }
     await page.keyboard.press("Escape");
   }
   await page.getByText("文件", { exact: true }).click();

@@ -292,6 +292,8 @@
   "ui.clearSimulation": "Limpar simulação",
   "ui.useAsQuestIcon": "Usar como ícone da missão",
   "ui.entryIDCopied": "ID da entrada copiado",
+  "ui.itemPickerVisibility": "Visibilidade do item ou bloco no seletor",
+  "ui.technicalItemHint": "Alguns complementos omitem {menuCategory} em itens obtidos por fabricação ou saque. Se forem classificados como técnicos, marque “Mostrar recursos técnicos” ou defina cada item como visível.",
   "ui.showTechnicalResources": "Mostrar recursos técnicos",
   "ui.technicalEntities": "Entidades técnicas",
   "ui.entityPickerVisibility": "Visibilidade no seletor de entidades",
