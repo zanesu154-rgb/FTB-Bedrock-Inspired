@@ -4,7 +4,7 @@ import { releaseIdFor } from "../skin/vanilla-icons";
 
 export type AnyOfKind = "item" | "block" | "entity";
 
-export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "kill" | "interact_entity" }>;
+export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "nearby_block" | "kill" | "interact_entity" }>;
 
 export const MAX_ALTERNATIVES = 32;
 
@@ -16,7 +16,7 @@ export function withTargets(entry: AnyOfCondition, primary: string, alternatives
     const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
     return { ...rest, itemId: primary, ...(list ? { itemIds: list } : {}), ...(group?.tag ? { itemTag: group.tag } : {}), ...(group ? { group: group.id } : {}) };
   }
-  if (entry.type === "break_block" || entry.type === "place_block") {
+  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block") {
     const { blockIds: _ids, group: _group, ...rest } = entry;
     return { ...rest, blockId: primary, ...(list ? { blockIds: list } : {}), ...(group ? { group: group.id } : {}) };
   }
@@ -30,12 +30,12 @@ export function supportsAnyOf(entry: Condition | Reward | LeafReward): entry is 
 }
 
 function isTargeted(condition: Condition): condition is AnyOfCondition {
-  return ["collect", "use_item", "break_block", "place_block", "kill", "interact_entity"].includes(condition.type);
+  return ["collect", "use_item", "break_block", "place_block", "nearby_block", "kill", "interact_entity"].includes(condition.type);
 }
 
 export function anyOfKind(condition: Condition | Reward | LeafReward): AnyOfKind | undefined {
   if (condition.type === "collect" || condition.type === "use_item") return "item";
-  if (condition.type === "break_block" || condition.type === "place_block") return "block";
+  if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block") return "block";
   if (condition.type === "kill" || condition.type === "interact_entity") return "entity";
   return undefined;
 }
@@ -45,7 +45,7 @@ export function conditionTargets(condition: Condition): string[] {
   if (!isTargeted(condition)) return [];
   const list: (string | undefined)[] =
     condition.type === "collect" || condition.type === "use_item" ? [condition.itemId, ...(condition.itemIds ?? [])]
-    : condition.type === "break_block" || condition.type === "place_block" ? [condition.blockId, ...(condition.blockIds ?? [])]
+    : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" ? [condition.blockId, ...(condition.blockIds ?? [])]
     : [condition.entityId, ...(condition.entityIds ?? [])];
   return [...new Set(list.filter((id): id is string => Boolean(id)))];
 }

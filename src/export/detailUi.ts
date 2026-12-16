@@ -340,7 +340,7 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
 }
 
 const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
-  "collect", "kill", "break_block", "place_block", "interact_entity", "use_item", "scoreboard",
+  "collect", "kill", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "scoreboard",
 ]);
 
 export function rewardCountText(reward: { type: string; count?: number | string; amount?: number; unit?: "points" | "levels" }): string | undefined {
@@ -912,7 +912,7 @@ export const vanillaItemNameIds = [...new Set([
 ])];
 
 const isEntityType = (type: string) => type === "kill" || type === "interact_entity";
-const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "use_item";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] :
@@ -948,6 +948,11 @@ export function anyOfName(condition: Condition, locale: SiteLocale, itemNames?: 
     : `${names.slice(0, 2).join(separator)} or ${names.length - 2} more`;
 }
 
+export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, locale: SiteLocale, name: string, dimension?: string) {
+  const text = message(locale, "ui.nearbyText", { name, count: entry.count, radius: entry.radius });
+  return dimension ? dimension + " · " + text : text;
+}
+
 export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames) {
   return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>
     detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
@@ -958,6 +963,10 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
   const count = String("count" in entry ? entry.count : 1);
   const group = groupName(entry) as Partial<Record<SiteLocale, string>> | undefined;
   const localizedGroup = group?.[targetLocale ?? locale];
+  if (entry.type === "nearby_block") {
+    const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
+    return nearbyText(entry, targetLocale ?? locale, anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
+  }
   if (entry.type === "kill" && entry.family) {
     return format("tzgq.ui.kill_family", [localizedGroup ?? group?.en_US ?? entry.family, count]);
   } else if (conditionTargets(entry).length > 1 || groupName(entry)) {

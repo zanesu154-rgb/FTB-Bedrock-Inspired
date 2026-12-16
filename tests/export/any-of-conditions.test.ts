@@ -270,3 +270,27 @@ describe("any-of conditions: runtime", () => {
     expect(matched.size).toBe(1);
   });
 });
+
+describe("nearby block conditions", () => {
+  const entry = { id: "near", type: "nearby_block", blockId: "minecraft:stone" };
+  it("defaults to six blocks and one match, and validates limits", () => {
+    expect(project([entry]).config.campaigns[0].quests[0].conditions[0]).toMatchObject({ radius: 6, count: 1 });
+    for (const invalid of [{ radius: 1 }, { radius: 9 }, { radius: 4.5 }, { count: 0 }, { blockId: "" }]) {
+      expect(() => project([{ ...entry, ...invalid }])).toThrow();
+    }
+  });
+  it("exports the optional poller, any-of filter and localized player details", async () => {
+    const input = project([{ ...entry, blockIds: ["minecraft:dirt"], dimensionId: "minecraft:overworld", count: 2 }]);
+    const { files } = await buildPackFiles({ ...input, skin: skinView("btb"), loadFrame: loadPublicFrame,
+      template: loadTemplate(), identity: newIdentity() });
+    const read = (name: string) => new TextDecoder().decode(files.get(name));
+    expect(read("Quests_BP/scripts/conditions/poll.js")).toContain("startNearby(progressGate)");
+    expect(read("Quests_BP/scripts/conditions/nearbyBlock.js")).toContain("getBlocks");
+    const canon = canonicalize(input.config) as { campaigns: { quests: { conditions: unknown[] }[] }[] };
+    expect(canon.campaigns[0].quests[0].conditions[0]).toMatchObject({
+      ids: ["minecraft:stone", "minecraft:dirt"], radius: 6, count: 2, dimensionId: "minecraft:overworld",
+    });
+    expect(read("Quests_RP/texts/zh_CN.lang")).toContain("半径 6 格内至少有 2 个");
+    expect(read("Quests_RP/texts/en_US.lang")).toContain("within a radius of 6 blocks");
+  });
+});

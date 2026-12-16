@@ -31,6 +31,7 @@ export const conditionChoices = {
   use_item: ["minecraft:ender_pearl", "ui.useItem", "ui.countUsingASpecificItem"],
   reach_dimension: ["minecraft:netherrack", "ui.reachDimension", "ui.checksWhetherThePlayerEntersTheTargetDimension"],
   reach_biome: ["minecraft:grass_block", "ui.reachBiome", "ui.checksWhetherThePlayerEntersTheTargetBiome"],
+  nearby_block: ["minecraft:grass_block", "ui.nearbyBlock", "ui.nearbyCheck"],
   reach_height: ["minecraft:elytra", "ui.reachHeight", "ui.checkIfThePlayerReachesATargetY"],
   reach_area: ["minecraft:compass", "ui.reachArea", "ui.checkIfThePlayerEntersACoordinateBox"],
   has_tag: ["minecraft:name_tag", "ui.hasTag", "ui.checkIfThePlayerHasASpecificTag"],
@@ -182,7 +183,7 @@ function CopySnippet({ label, code }: { label: string; code: string }) {
 
 function anyOfField(entry: Condition): string {
   if (entry.type === "collect" || entry.type === "use_item") return "itemIds";
-  if (entry.type === "break_block" || entry.type === "place_block") return "blockIds";
+  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block") return "blockIds";
   return "entityIds";
 }
 
@@ -247,6 +248,16 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
         {supportsAnyOf(entry) && <AnyOfFields entry={entry} field={`conditions.${index}.${anyOfField(entry)}`} onChange={replace} />}
+        {entry.type === "nearby_block" && <>
+          <Caption text="ui.nearbyLimit" />
+          <Field field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}
+            onCommit={value => replace({ ...entry, radius: Number(value) })} />
+          <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
+            target={{ kind: "dimension", id: entry.dimensionId ?? "" }}
+            onCommit={id => replace({ ...entry, dimensionId: id || undefined })} />
+          <button type="button" className="ghost" disabled={!entry.dimensionId}
+            onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
+        </>}
         {entry.type === "reach_height" && <>
           <Field field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
             onCommit={value => replace({ ...entry, y: Number(value) })} />
@@ -488,6 +499,7 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "use_item") return { id, type, itemId: "minecraft:ender_pearl", count: 1 };
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
+  if (type === "nearby_block") return { id, type, blockId: "minecraft:trial_spawner", count: 1, radius: 6 };
   if (type === "reach_height") return { id, type, y: 200, direction: "above" };
   if (type === "reach_area") return { id, type, dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] };
   if (type === "has_tag") return { id, type, tag: "quest_tag" };

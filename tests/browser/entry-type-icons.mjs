@@ -31,7 +31,7 @@ try {
   for (const colorScheme of ["dark", "light"]) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, colorScheme);
-    await verifyIcons(dialog, 9);
+    await verifyIcons(dialog, 10);
     await dialog.screenshot({ path: join(output, `entry-types-${colorScheme}.png`), animations: "disabled" });
   }
   await page.keyboard.press("Escape");
@@ -47,7 +47,7 @@ try {
   await page.mouse.click(stage.x + stage.width * 0.78, stage.y + stage.height * 0.3, { button: "right" });
   const menu = page.getByRole("menu");
   await menu.getByRole("menuitem", { name: "新建任务" }).click();
-  await verifyIcons(menu, 9);
+  await verifyIcons(menu, 10);
   const menuImage = await menu.locator(".entry-type-icon img").first().boundingBox();
   assert.ok(Math.abs(menuImage.width - 16) < 1);
   await page.keyboard.press("Escape");
