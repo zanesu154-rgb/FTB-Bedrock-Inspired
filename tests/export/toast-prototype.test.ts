@@ -729,7 +729,7 @@ describe("HUD completion toast adapter (§3)", () => {
     };
     const pollMod = loadRuntime<{
       pollStep: (tick?: number) => { playersChecked: number; checks: number };
-    }>("conditions/poll.js", ["pollStep"], {
+    }>("conditions/pollCore.js", ["pollStep"], {
       system: { currentTick: 0 },
       world: { getAllPlayers: () => [player] },
       campaigns: new Map([["c1", campaign]]),

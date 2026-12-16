@@ -49,6 +49,9 @@ export const NO_TEAM_MODAL = "|modal:no_team|";
 export const CONTAINER_SLOTS = 500;
 
 export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
+  { file: "Quests_BP/scripts/conditions/poll.js", snippets: ["registerPollers", "../generated/pollers.js", "startCore()", "pollEligibility"] },
+  { file: "Quests_BP/scripts/conditions/pollCore.js", snippets: ["startPolling", "clearPollState"] },
+  { file: "Quests_BP/scripts/conditions/nearbyBlock.js", snippets: ["startNearby", "nearby_block", "pollEligibility"] },
   { file: "Quests_BP/scripts/conditions/structures.js", snippets: ["startStructurePolling", "world.seed", "config.structures", "enter_structure"] },
   { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "entityContainerClosed.subscribe", OVERLAY_MARKER, "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
   { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },

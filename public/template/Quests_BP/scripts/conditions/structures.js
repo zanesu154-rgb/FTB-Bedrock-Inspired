@@ -3,7 +3,7 @@ import config from "../config/quests_config.js";
 import { campaigns } from "../config/index.js";
 import { activeBountyCampaign } from "../bounty/index.js";
 import { completeCondition } from "./index.js";
-import { conditionState, createProgressSnapshot, rollRepeatable, scopeFor, unlocked } from "../progress/store.js";
+import { conditionState, createProgressSnapshot, rollRepeatable, scopeFor } from "../progress/store.js";
 
 // RandomSpreadStructurePlacement region mixing and the public java.util.Random
 // nextInt contract. Keep the seed as a decimal string until BigInt conversion.
@@ -78,7 +78,7 @@ function discoveryKey(id, placement) {
   return discoveryKeys.get(placement);
 }
 
-export function inspectStructures(player, indexed, placements, seed) {
+export function inspectStructures(player, indexed, placements, seed, pollEligibility) {
   const pending = new Map();
   const bounty = activeBountyCampaign(player);
   const groups = bounty ? [...indexed, [bounty.campaign, entries(bounty.campaign)]] : indexed;
@@ -94,9 +94,9 @@ export function inspectStructures(player, indexed, placements, seed) {
       rollRepeatable(scope, campaign, quest, snapshot);
       const record = snapshot.record(quest.id);
       if (record.complete || conditionState(record, condition.id).done) continue;
-      const mode = quest.lockedProgress ?? campaign.chapters?.find(ch => ch.id === quest.chapterId)?.lockedProgress ?? campaign.lockedProgress;
-      const fresh = mode === "afterUnlock" || record.cycle > 0 || !!scope.bountyRecord;
-      if (fresh && !unlocked(scope, campaign, quest, snapshot)) continue;
+      const eligibility = pollEligibility(scope, campaign, quest, snapshot);
+      if (eligibility === "skip") continue;
+      const fresh = eligibility === "fresh";
       if (!pending.has(id)) pending.set(id, []);
       pending.get(id).push({ campaign, scope, quest, condition, snapshot, fresh });
     }
@@ -117,7 +117,7 @@ export function inspectStructures(player, indexed, placements, seed) {
   }
 }
 
-export function startStructurePolling() {
+export function startStructurePolling(pollEligibility) {
   const indexed = Array.from(campaigns.values(), campaign => [campaign, entries(campaign)]).filter(([, tasks]) => tasks.length);
   // Take one roster per round. Recheck the live player and dimension at
   // execution time, distributing the roster across all sixty ticks.
@@ -129,7 +129,7 @@ export function startStructurePolling() {
         for (let i = slot; i < players.length; i += batches) {
           const player = players[i];
           if (!player.isValid) continue;
-          try { inspectStructures(player, indexed, config.structures, world.seed); }
+          try { inspectStructures(player, indexed, config.structures, world.seed, pollEligibility); }
           catch (error) { console.warn(`[TZGQ] Structure check: ${error}`); }
         }
       }, slot + 1);

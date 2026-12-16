@@ -284,7 +284,7 @@ describe("nearby block conditions", () => {
     const { files } = await buildPackFiles({ ...input, skin: skinView("btb"), loadFrame: loadPublicFrame,
       template: loadTemplate(), identity: newIdentity() });
     const read = (name: string) => new TextDecoder().decode(files.get(name));
-    expect(read("Quests_BP/scripts/conditions/poll.js")).toContain("startNearby(progressGate)");
+    expect(read("Quests_BP/scripts/generated/pollers.js")).toContain('registerPoller("nearby_block", startNearby)');
     expect(read("Quests_BP/scripts/conditions/nearbyBlock.js")).toContain("getBlocks");
     const canon = canonicalize(input.config) as { campaigns: { quests: { conditions: unknown[] }[] }[] };
     expect(canon.campaigns[0].quests[0].conditions[0]).toMatchObject({

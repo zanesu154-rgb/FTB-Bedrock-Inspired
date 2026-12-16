@@ -51,7 +51,7 @@ it("staggered checks ignore other dimensions, completed tasks and offline player
     config: { structures: { "test:ruin": placement } }, campaigns: new Map([["main", { quests: [{ conditions: [condition] }] }]]),
     scopeFor: (player: unknown) => player, rollRepeatable: vi.fn(), conditionState: () => ({}),
     createProgressSnapshot: (player: { id: string }) => ({ record: () => ({ complete: player.id === "done" }) }) });
-  api.startStructurePolling();
+  api.startStructurePolling(() => "reuse");
   const [round, ticks] = system.runInterval.mock.calls[0];
   expect(ticks).toBe(60);
   round();
