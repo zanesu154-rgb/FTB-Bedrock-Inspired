@@ -1,3 +1,4 @@
+import nearbySource from "../../src/export/nearbyBlock.js?raw";
 import { describe, expect, it, vi } from "vitest";
 import { nodeStatusSlot as previewSlot } from "../../src/export/statusBadge";
 import { loadRuntime, mockContainer } from "./chest-harness";
@@ -239,5 +240,76 @@ describe("locked progress", () => {
     expect(text).toBe(previewSlot("normal", "locked", "hourglass"));
     expect(text.startsWith("h|")).toBe(true);
     expect(text).toContain("|hourglass|");
+  });
+});
+
+describe("nearby block polling", () => {
+  const nearby = { id: "c", type: "nearby_block", blockId: "minecraft:stone", radius: 8, count: 1 };
+  function start(h: ReturnType<typeof setup>, players: typeof h.player[]) {
+    const gate = loadRuntime<Record<string, unknown>>("conditions/poll.js", ["progressGate"], { unlocked: h.store.unlocked });
+    let step!: () => void;
+    const system = { currentTick: 0, runInterval(fn: () => void) { step = fn; } };
+    class BlockVolume { constructor(public from: unknown, public to: unknown) {} }
+    const deps = { ...h.store, ...h.conditions, ...gate, system, world: { getAllPlayers: () => players },
+      BlockVolume, campaigns: new Map([[h.campaign.id, h.campaign]]), activeBountyCampaign: () => undefined, scopeFor: () => h.scope };
+    new Function(...Object.keys(deps), nearbySource.replace(/^import .*;$/gm, "").replace(/^export /gm, "") +
+      "\nstartNearby(progressGate);")(...Object.values(deps));
+    return (tick: number) => { system.currentTick = tick; step(); };
+  }
+
+  it("checks the inclusive cube once per group, ignoring unloaded regions and other dimensions", () => {
+    const ids = ["minecraft:stone", "ms:altar"];
+    const h = setup([1, 2].map(count => ({ id: "q" + count, conditions: [{ ...nearby, count, ids, dimensionId: "ms:world" }] })));
+    let matches = 1;
+    const getBlocks = vi.fn(() => ({ getBlockLocationIterator: () => Array(matches).fill({}) }))
+      .mockImplementationOnce(() => { throw new Error("UnloadedChunksError"); });
+    const dimension = { id: "minecraft:overworld", getBlocks };
+    const tick = start(h, [{ ...h.player, location: { x: -0.2, y: 80.7, z: 1 }, dimension }]);
+    tick(0);
+    expect(getBlocks).not.toHaveBeenCalled();
+    dimension.id = "ms:world";
+    tick(60);
+    expect(getBlocks).toHaveBeenCalledWith({ from: { x: -9, y: 72, z: -7 }, to: { x: 7, y: 88, z: 9 } }, { includeTypes: ids }, false);
+    expect(h.record("q1").complete).toBeFalsy();
+    tick(119);
+    expect(getBlocks).toHaveBeenCalledTimes(1);
+    tick(120);
+    expect(h.record("q1").complete).toBe(true);
+    expect(h.record("q2").complete).toBeFalsy();
+    matches++;
+    tick(180);
+    expect(h.record("q2").complete).toBe(true);
+    tick(240);
+    expect(getBlocks).toHaveBeenCalledTimes(3);
+  });
+
+  it("limits all players to one 4913-cell query per tick and resumes fairly", () => {
+    const h = setup([{ id: "q", conditions: [nearby, { ...nearby, id: "d", blockId: "minecraft:dirt" }] }]);
+    const calls: string[] = [];
+    const tick = start(h, ["a", "b"].map(id => ({ ...h.player, id, dimension: { ...h.player.dimension,
+      getBlocks(_: unknown, filter: { includeTypes: string[] }) {
+        calls.push(id + filter.includeTypes[0]);
+        return { getBlockLocationIterator: () => [] };
+      } } })));
+    for (let i = 0; i < 60; i++) {
+      tick(i);
+      expect(calls.length).toBe(Math.min(i + 1, 4));
+    }
+    expect(calls).toEqual(["aminecraft:stone", "bminecraft:stone", "aminecraft:dirt", "bminecraft:dirt"]);
+  });
+
+  it.each(["complete", "remember", "afterUnlock"])("honors %s before and after unlocking", lockedProgress => {
+    const h = setup([kill("open"), { id: "held", deps: ["open"], lockedProgress, conditions: [nearby] }]);
+    const getBlocks = vi.fn(() => ({ getBlockLocationIterator: () => [{}] }));
+    const dimension = { ...h.player.dimension, getBlocks };
+    const tick = start(h, [{ ...h.player, dimension }]);
+    tick(0);
+    expect(getBlocks).toHaveBeenCalledTimes(lockedProgress === "afterUnlock" ? 0 : 1);
+    expect(!!h.record("held").complete).toBe(lockedProgress === "complete");
+    h.conditions.creditEvent(h.player, h.campaign, h.scope, "kill", "minecraft:zombie");
+    expect(!!h.record("held").complete).toBe(lockedProgress !== "afterUnlock");
+    tick(60);
+    expect(h.record("held").complete).toBe(true);
+    expect(getBlocks).toHaveBeenCalledTimes(1);
   });
 });

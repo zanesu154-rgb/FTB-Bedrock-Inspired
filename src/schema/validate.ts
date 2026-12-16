@@ -279,6 +279,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       for (const [index, condition] of quest.conditions.entries()) {
         const at = (field: string) => ({ ...qloc, field: `conditions.${index}.${field}` });
+        if (condition.type === "nearby_block" &&
+          (!Number.isInteger(condition.radius) || condition.radius < 2 || condition.radius > 8)) {
+          push({ severity: "error", code: "nearby.radius", message: message(site, "ui.nearbyRadiusError"), loc: at("radius") });
+        }
         if (!knownCondition(condition.type)) {
           push({ severity: "error", code: "type.unknown", message: message(site, "validation.unknownConditionTypeP0", { p0: condition.type }), loc: qloc });
         }
@@ -694,7 +698,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

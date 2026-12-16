@@ -1,3 +1,4 @@
+import nearbyModule from "./nearbyBlock.js?raw";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
 import { gameLocales, languageTemplate, translatedNames, writeLanguages } from "./gameLanguages";
@@ -174,6 +175,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (!forPreview) {
     preserveLegacyCompletion(files, input.config);
     await writeSounds(files, input.config, input.soundFiles);
+  }
+  if (!forPreview && artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")))) {
+    const root = "Quests_BP/scripts/conditions/";
+    const poll = root + "poll.js";
+    putText(files, root + "nearbyBlock.js", nearbyModule);
+    putText(files, poll, `import { startNearby } from "./nearbyBlock.js";\n${decode(files.get(poll))}\nstartNearby(progressGate);\n`);
   }
   const built = await buildLayouts(input.config, input.lang);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);

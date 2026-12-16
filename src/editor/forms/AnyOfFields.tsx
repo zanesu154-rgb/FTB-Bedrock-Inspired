@@ -11,7 +11,7 @@ import { useFieldIssues } from "./FieldIssues";
 
 function primaryOf(entry: AnyOfCondition): string {
   return entry.type === "collect" || entry.type === "use_item" ? entry.itemId
-    : entry.type === "break_block" || entry.type === "place_block" ? entry.blockId
+    : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" ? entry.blockId
     : entry.entityId ?? "";
 }
 

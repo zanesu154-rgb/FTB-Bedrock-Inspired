@@ -21,7 +21,7 @@ export type ResourceTarget = {
   allowCountRange?: boolean;
   alternatives?: string[];
   selectionLimit?: number;
-  restriction?: "place_block" | "interact_entity";
+  restriction?: "nearby_block" | "place_block" | "interact_entity";
 };
 export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
@@ -33,7 +33,7 @@ const builtIn: Record<"dimension" | "biome", string[]> = {
 const official: OfficialCatalog = catalog;
 
 export function targetRestriction(type: Condition["type"]) {
-  return type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
+  return type === "nearby_block" || type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
 }
 
 // Vanilla interactions include feeding, trading, riding, taming, using tools and buckets.
@@ -63,11 +63,11 @@ export function allowedTarget(restriction: ResourceTarget["restriction"], id: st
   if (restriction === "interact_entity") return !vanilla || interactiveEntities.has(short);
   const resource = imported[id];
   if (resource?.kind === "block" || resource?.placeable) return true;
-  return vanilla && !unplaceable.has(short) && (release?.catalog?.items[id]?.block ?? official.items[id]?.block ?? false);
+  return vanilla && (restriction === "nearby_block" || !unplaceable.has(short)) && (release?.catalog?.items[id]?.block ?? official.items[id]?.block ?? false);
 }
 
 export function targetFamilies(type: Condition["type"], families: ItemFamily[], imported: ImportedResources, release?: ReleaseArt) {
-  if (type !== "place_block") return families;
+  if (type !== "nearby_block" && type !== "place_block") return families;
   return families.map(family => ({
     ...family, members: family.members.filter(id => allowedTarget(type, id, imported, release)),
   })).filter(family => family.members.length > 0);

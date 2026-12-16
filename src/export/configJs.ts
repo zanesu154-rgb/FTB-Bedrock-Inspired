@@ -82,8 +82,12 @@ function canonCondition(condition: Condition): unknown {
     if (condition.entityId) base.entityId = condition.entityId;
     if (condition.family) base.family = condition.family;
     base.count = condition.count;
-  } else if (condition.type === "break_block" || condition.type === "place_block") {
+  } else if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block") {
     base.blockId = condition.blockId;
+    if (condition.type === "nearby_block") {
+      base.radius = condition.radius;
+      if (condition.dimensionId) base.dimensionId = condition.dimensionId;
+    }
     base.count = condition.count;
   } else if (condition.type === "interact_entity") {
     base.entityId = condition.entityId;
