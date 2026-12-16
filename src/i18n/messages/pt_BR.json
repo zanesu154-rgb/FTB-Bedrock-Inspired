@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "Nenhum projeto aberto.",
   "ui.selectOnlyOneMainPack": "Selecione apenas um pacote principal.",
   "ui.importTheMainPackFirst": "Importe primeiro o pacote principal.",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Nenhuma definição de item, bloco ou entidade encontrada. Importe um pacote principal que inclua um pacote de comportamento.",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Nenhuma definição de item, bloco, entidade, bioma ou dimensão. Importe um pacote principal com um pacote de comportamento.",
   "ui.theBackupContainsDuplicateAssetIDs": "O backup contém IDs de recursos duplicados.",
   "ui.invalidBase64AssetData": "Dados de recurso em Base64 inválidos.",
   "ui.validationFailed": "Falha na validação.",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "Remover o complemento “{name}”?",
   "ui.packs.referencesRemain": "Estas referências perderão suas definições. As missões serão mantidas e a validação mostrará erros. Clique em uma referência para verificá-la.",
   "ui.packs.moreReferences": "Mais {n} referências",
-  "ui.packs.missingResource": "O pacote que fornece {id} foi removido. Importe-o novamente ou altere esta referência."
+  "ui.packs.missingResource": "O pacote que fornece {id} foi removido. Importe-o novamente ou altere esta referência.",
+  "ui.world.enter": "Inserir ID",
+  "ui.world.unknown": "Este ID não consta nos pacotes importados. Confira a grafia e a instalação do pacote no mundo.",
+  "ui.world.limits": "Sem o pacote principal correspondente, as condições de biomas ou dimensões personalizados nunca serão cumpridas. Apenas dimensões em JSON são detectadas. Insira manualmente os IDs registrados por script. O filtro aceita até 8 biomas.",
+  "ui.world.required": "Os pacotes dos biomas ou dimensões usados entram automaticamente nas dependências."
 }

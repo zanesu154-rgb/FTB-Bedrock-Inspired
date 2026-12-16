@@ -28,6 +28,7 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
   };
   return <details className="when-fields">
     <summary>{uiText("ui.whereAndWhen")}{count > 0 ? ` ${count}` : ""}</summary>
+    <small className="field-hint">{uiText("ui.world.limits")}</small>
     <ResourceField advanced={false} field="when.dimension" target={{ kind: "dimension", id: current.dimension ?? "" }}
       onCommit={id => write({ dimension: id || undefined })} />
     <ResourceField advanced={false} field="when.biome" target={{ kind: "biome", id: current.biome?.[0] ?? "" }}

@@ -59,7 +59,7 @@ it("checks nested conditions, filters, rewards, icons, bounty and chapter/page s
   const extended = { ...config, bounty: { pools: [{ bounties: [{ icon: "sample:bounty" }] }] } } as unknown as typeof config;
   campaign.chapters[0].icon = "sample:chapter";
   campaign.chapters[0].pages[0].background = { texture: "sample:page" } as unknown as NonNullable<typeof campaign.chapters[0]["background"]>;
-  const ids = new Set(["sample:token", "sample:second", "entity:sample:mob", "entity:sample:other", "sample:biome", "sample:dimension", "sample:bounty", "sample:chapter", "sample:page"]);
+  const ids = new Set(["sample:token", "sample:second", "entity:sample:mob", "entity:sample:other", "biome:sample:biome", "dimension:sample:dimension", "sample:bounty", "sample:chapter", "sample:page"]);
   const original = JSON.stringify(extended);
   const refs = resourceReferences(extended, ids);
   expect(refs.map(ref => ref.key)).toEqual(expect.arrayContaining([...ids]));

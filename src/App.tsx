@@ -469,7 +469,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
   const [newName, setNewName] = useState("");
   const [template, setTemplate] = useState<"blank" | "sample">("blank");
   const blocking = issues.filter(issue => issue.severity === "error");
-  const warningCount = issues.length - blocking.length;
+  const warningCount = issues.filter(issue => issue.severity === "warning").length;
+  const hintsOnly = issues.length > 0 && !blocking.length && !warningCount;
   const save = state.saveStates[state.projectId ?? ""];
   const exportLabel = blocking.length ? blocking[0].message : uiText("ui.exportAddOn");
   const fileItems = (
@@ -606,9 +607,9 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-dot" role="status" data-save={save ?? "saved"} aria-label={saveText} title={saveText} />
       <span className="topbar-spacer" />
-      <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}
-        aria-label={issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
-        {issues.length ? (blocking.length || warningCount) : "✓"}
+      <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}
+        aria-label={hintsOnly ? uiText("ui.hint") : issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
+        {issues.length ? (blocking.length || warningCount || issues.length) : "✓"}
       </button>
       <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
@@ -644,10 +645,11 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
         <details className="view-menu project-picker"><summary>{uiText("ui.view")}</summary>
           <div>{viewItems}</div>
         </details>
-        <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : "warning"} onClick={showIssues}>
+        <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("ui.nToReview").replace("{n}", String(blocking.length))}
           {blocking.length > 0 && warningCount > 0 && " · "}
           {warningCount > 0 && uiText("ui.nWarnings").replace("{n}", String(warningCount))}
+          {hintsOnly && uiText("ui.hint")}
           {!issues.length && uiText("ui.noIssues")}
         </button>
         <span title={exportLabel}><button data-tour="open-export" className="primary" disabled={!!blocking.length} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button></span>
@@ -971,7 +973,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       iconPicker.choose(icon);
       setIconPicker(undefined);
     }} />}
-    <div className="project-card" data-issues={issues.length > 0}>
+    <div className="project-card" data-issues={issues.some(issue => issue.severity !== "info")}>
       <PackTitle key={state.projectId + state.locale} />
       <small>{chapters.length} {uiText("ui.chapters2")} · {chapters.flatMap(chapter => chapter.pages).length} {uiText("ui.pages")} · {quests.length} {uiText("ui.quests")}</small>
     </div>
@@ -1046,12 +1048,13 @@ function sidebarTree(chapters: Chapter[], groups: readonly ChapterGroup[] = []):
 function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolean }) {
   if (!issues.length) return null;
   const errors = issues.filter(issue => issue.severity === "error").length;
-  const warnings = issues.length - errors;
+  const warnings = issues.filter(issue => issue.severity === "warning").length;
+  if (!errors && !warnings) return null;
   const label = uiText("ui.errorsErrorsWarningsWarnings").replace("{errors}", String(errors)).replace("{warnings}", String(warnings));
   return <span className="outline-issues" title={label} aria-label={label}>
     {errors > 0 && <i className="tree-warning" data-severity="error" />}
     {warnings > 0 && <i className="tree-warning" data-severity="warning" />}
-    {count && <small>{issues.length}</small>}
+    {count && <small>{errors + warnings}</small>}
   </span>;
 }
 
@@ -1400,10 +1403,10 @@ function locateIssue(issue: Issue) {
 
 function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
   if (!issues.length) return <p className="text-[var(--muted)]">{uiText("ui.noIssues2")}</p>;
-  const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning")];
+  const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning"), ...issues.filter(issue => issue.severity === "info")];
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
     <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
-      <span className={issue.severity === "error" ? "text-[var(--error)]" : "text-[var(--warning)]"}>{uiText(issue.severity === "error" ? "ui.error" : "ui.warning")}</span> {issue.message}
+      <span className={issue.severity === "info" ? "text-[var(--muted)]" : issue.severity === "error" ? "text-[var(--error)]" : "text-[var(--warning)]"}>{uiText(issue.severity === "info" ? "ui.hint" : issue.severity === "error" ? "ui.error" : "ui.warning")}</span> {issue.message}
     </button>
     {issue.code === "id.keylength" && issue.loc?.questId && <button className="ghost" type="button" onClick={() => {
       locateIssue(issue);
@@ -1510,7 +1513,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const [includeMainPackDependencies, setIncludeMainPackDependencies] = useState(false);
-  const mainPacks = requiredMainPacks(usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds).values());
+  const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
+  const mainPacks = requiredMainPacks(usedResources.values());
   const [confirmOver, setConfirmOver] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1604,6 +1608,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
         <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
           onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("ui.copyAllUsedTexturesIntoThisPack")}</label>
+        {[...usedResources.values()].some(resource => resource.kind === "biome" || resource.kind === "dimension") && <p>{uiText("ui.world.required")}</p>}
         <label className="modal-check"><input type="checkbox" checked={includeMainPackDependencies}
           disabled={!mainPacks.some(pack => pack.uuid && pack.version)}
           onChange={event => setIncludeMainPackDependencies(event.target.checked)} />{uiText("ui.addTheImportedPacksToManifestDependencies")}</label>
@@ -1658,6 +1663,11 @@ function Corrupt() {
   );
 }
 
+function resourceCountText(count: number) {
+  const mixed = Object.values(useEditor.getState().importedResources).some(({ kind }) => kind !== "item" && kind !== "block");
+  return uiText(mixed ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks").replace("{n}", String(count));
+}
+
 function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: number; onReference: (issue: Issue) => void }) {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1683,7 +1693,6 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
       aria-label={uiText("ui.packs.remove")} onClick={() => id && askRemove(id)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" /></svg></button>;
   }
   const count = useEditor(state => Object.keys(state.itemNames).length);
-  const hasEntities = useEditor(state => Object.keys(state.importedResources).some(key => key.startsWith("entity:")));
   const importMainPack = useEditor(state => state.importMainPack);
   async function load(event: React.ChangeEvent<HTMLInputElement>, append = false) {
     const files = Array.from(event.currentTarget.files ?? []);
@@ -1695,8 +1704,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     try {
       const imported = await importMainPack(files, append);
       if (!append) setExpanded(false);
-      const entities = Object.values(useEditor.getState().importedResources).some(resource => resource.kind === "entity");
-      setStatus(uiText(entities ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks").replace("{n}", String(imported)));
+      setStatus(resourceCountText(imported));
     } catch (error) {
       setStatus(`${uiText(append ? "ui.unableToReadAddOns" : "ui.unableToReadMainPack")} · ${errorMessage(error)}`);
     } finally { setBusy(false); }
@@ -1749,7 +1757,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
         {affected.length > 20 && <p>{uiText("ui.packs.moreReferences").replace("{n}", String(affected.length - 20))}</p>}
       </>}
     </Modal>}
-    {(status || count > 0) && <small role="status">{status || uiText(hasEntities ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks").replace("{n}", String(count))}</small>}
+    {(status || count > 0) && <small role="status">{status || resourceCountText(count)}</small>}
   </div>;
 }
 

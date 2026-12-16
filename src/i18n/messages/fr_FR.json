@@ -155,7 +155,7 @@
   "ui.noProjectIsOpen": "Aucun projet ouvert.",
   "ui.selectOnlyOneMainPack": "Sélectionnez un seul pack principal.",
   "ui.importTheMainPackFirst": "Importez d’abord le pack principal.",
-  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Aucune définition d’objet, de bloc ou d’entité trouvée. Importez un pack principal contenant un pack de comportements.",
+  "ui.noItemBlockOrEntityDefinitionsFoundImport": "Aucune définition d’objet, bloc, entité, biome ou dimension. Importez un pack principal avec un pack de comportements.",
   "ui.theBackupContainsDuplicateAssetIDs": "La sauvegarde contient des identifiants de ressources en double.",
   "ui.invalidBase64AssetData": "Données de ressource Base64 non valides.",
   "ui.validationFailed": "Échec de la validation.",
@@ -1777,5 +1777,9 @@
   "ui.packs.removeConfirm": "Supprimer l’extension « {name} » ?",
   "ui.packs.referencesRemain": "Ces références perdront leur définition. Les quêtes sont conservées et la validation signalera des erreurs. Cliquez sur une référence pour la vérifier.",
   "ui.packs.moreReferences": "{n} autres références",
-  "ui.packs.missingResource": "Le pack fournissant {id} a été supprimé. Réimportez-le ou modifiez cette référence."
+  "ui.packs.missingResource": "Le pack fournissant {id} a été supprimé. Réimportez-le ou modifiez cette référence.",
+  "ui.world.enter": "Saisir un ID",
+  "ui.world.unknown": "Cet ID est absent des packs importés. Vérifiez son orthographe et l’installation du pack dans le monde.",
+  "ui.world.limits": "Sans le pack principal correspondant, les conditions de biome ou de dimension personnalisés restent impossibles à remplir. Seules les dimensions JSON sont détectées. Saisissez les ID enregistrés par script. Le filtre accepte 8 biomes maximum.",
+  "ui.world.required": "Les packs des biomes ou dimensions utilisés sont automatiquement ajoutés aux dépendances."
 }

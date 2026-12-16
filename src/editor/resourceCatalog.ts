@@ -1,7 +1,7 @@
 import type { ItemFamily } from "../skin/itemFamilies";
 import catalog from "./officialCatalog.generated.json";
 import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
-import { importedResourceKey, type ImportedResources } from "./mainPack";
+import { catalogKeyFor, type ImportedResources } from "./mainPack";
 import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
 import { editorArtwork, releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type LeafReward, type Reward } from "../schema/quest";
@@ -77,7 +77,7 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
   const directory = release?.catalog ?? official;
   const imported = Object.keys(context.itemNames ?? {});
   if (kind === "item") return [...new Set([
-    ...Object.keys(directory.items), ...imported.filter(id => !id.startsWith("entity:") && !id.startsWith("minecraft:")),
+    ...Object.keys(directory.items), ...imported.filter(id => isResourceId(id) && !id.startsWith("entity:") && !id.startsWith("minecraft:")),
     ...Object.keys(icons).filter(id => !id.startsWith("minecraft:") && isResourceId(id) && !id.startsWith("entity:")),
   ])];
   if (kind === "entity") return [...new Set([
@@ -85,7 +85,8 @@ export function resourceIds(kind: ResourceKind, context: SummaryContext, icons: 
   ])].filter(id => isResourceId(id) &&
     (!(id === "minecraft:villager" || id === "minecraft:zombie_villager") || !directory.entities[id + "_v2"]));
   const generated = kind === "biome" ? Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("biome/")).map(key => key.slice(6)) : [];
-  return [...new Set([...builtIn[kind].map(id => "minecraft:" + id), ...generated])].filter(isResourceId);
+  const custom = imported.filter(key => key.startsWith(kind + ":")).map(key => key.slice(kind.length + 1));
+  return [...new Set([...builtIn[kind].map(id => "minecraft:" + id), ...generated, ...custom])].filter(isResourceId);
 }
 
 // Older projects use bare entity IDs. Items and blocks share a separate key.
@@ -99,7 +100,7 @@ export function technicalResource(kind: ResourceKind, id: string, imported: Impo
     return imported[id]?.technical ?? isTechnicalItem(id);
   }
   if (kind !== "entity") return false;
-  const entry = imported[importedResourceKey(id, true)];
+  const entry = imported[catalogKeyFor("entity", id)];
   if (visibility[id] !== undefined) return !visibility[id];
   if (entry) return entry.technical ?? false;
   return (release?.catalog ?? official).entities[id]?.technical ?? false;
@@ -125,7 +126,7 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
   const directory = release?.catalog ?? official;
   const entityOverride = kind === "entity" ? ENTITY_NAME_OVERRIDES[id] : undefined;
   const officialName = kind === "entity" ? directory.entities[id] : kind === "item" ? directory.items[id] : undefined;
-  const imported = context.itemNames?.[importedResourceKey(id, kind === "entity")];
+  const imported = context.itemNames?.[catalogKeyFor(kind, id)];
   const en = imported?.en_US ?? imported?.zh_CN ?? entityOverride?.en_US ?? officialName?.en_US ?? resourceName(id, types[kind], { ...context, locale: "en_US" });
   const zh = imported?.zh_CN ?? imported?.en_US ?? entityOverride?.zh_CN ?? officialName?.zh_CN ?? resourceName(id, types[kind], { ...context, locale: "zh_CN" });
   return { id, icon, en_US: en === id ? pickerName(path, "en_US") ?? en : en, zh_CN: zh === id ? pickerName(path, "zh_CN") ?? zh : zh };
