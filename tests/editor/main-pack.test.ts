@@ -10,7 +10,7 @@ import { newIdentity } from "../../src/store/progressMode";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import JSZip from "jszip";
 import { expect, it } from "vitest";
-import { importedNames, readMainPack, readMainPackCatalog, readStoredResources } from "../../src/editor/mainPack";
+import { importedNames, readMainPack, readMainPackCatalog, readPackImport, readStoredResources } from "../../src/editor/mainPack";
 import { detailName } from "../../src/export/detailUi";
 import { encodePNG } from "../../src/export/png";
 import { decodeTexture } from "../../src/editor/textureAsset";
@@ -174,4 +174,85 @@ it.skipIf(!fullAddon || !existsSync(fullAddon))("reports full add-on import cove
     return { kind, count: group.length, zh_CN: coverage(group.filter(resource => resource.names.zh_CN).length),
       en_US: coverage(group.filter(resource => resource.names.en_US).length), icons: coverage(group.filter(resource => resource.icon).length) };
   }));
+});
+
+it("classifies inventory descriptions and resolves companions in either direction", async () => {
+  const zip = new JSZip();
+  function add(kind: "item" | "block", id: string, description = {}, block?: string | { name: string }) {
+    zip.file(kind + "s/" + id + ".json", JSON.stringify({
+      ["minecraft:" + kind]: { description: { identifier: "lab:" + id, ...description },
+        components: block ? { "minecraft:block_placer": { block } } : {} },
+    }));
+  }
+  const ordinary = { menu_category: { category: "items" } };
+  add("item", "hidden", { menu_category: { category: "items", is_hidden_in_commands: true } });
+  add("block", "missing");
+  add("item", "none", { menu_category: { category: "none" } });
+  add("block", "old_none", { category: "none" });
+  add("item", "legacy", { category: "Items" });
+  add("block", "normal", ordinary);
+  add("block", "same", ordinary);
+  add("item", "same");
+  add("item", "same2", ordinary);
+  add("block", "same2");
+  add("item", "placer", {}, "lab:placed");
+  add("block", "placed", ordinary);
+  add("block", "machine");
+  add("item", "tool", ordinary, { name: "lab:machine" });
+  add("item", "ui", {}, "lab:widget");
+  add("block", "widget");
+  const resources = await readMainPackCatalog([await zip.generateAsync({ type: "uint8array" })]);
+  for (const id of ["hidden", "missing", "none", "old_none", "ui", "widget"]) {
+    expect(resources["lab:" + id].technical, id).toBe(true);
+  }
+  for (const id of ["legacy", "normal", "same", "same2", "placer", "placed", "machine", "tool"]) {
+    expect(resources["lab:" + id].technical, id).toBe(false);
+  }
+  const visibility = { "item:lab:hidden": true, "item:lab:normal": false, "lab:hidden": false };
+  expect(technicalResource("item", "lab:hidden", resources, visibility)).toBe(false);
+  expect(technicalResource("entity", "lab:hidden", resources, visibility)).toBe(true);
+  expect(technicalResource("item", "lab:normal", resources, visibility)).toBe(true);
+  expect(technicalResource("item", "lab:hidden", resources, {})).toBe(true);
+  delete resources["lab:hidden"].technical;
+  expect(technicalResource("item", "lab:hidden", resources, {})).toBe(false);
+});
+
+it("keeps a referenced technical item named and exported with its artwork", async () => {
+  const zip = await JSZip.loadAsync(await fixtureArchive());
+  const path = "MS_BP/items/1/chenlu.json";
+  const item = JSON.parse(await zip.file(path)!.async("string"));
+  delete item["minecraft:item"].description.menu_category;
+  zip.file(path, JSON.stringify(item));
+  const importedResources = await readMainPackCatalog([await zip.generateAsync({ type: "uint8array" })]);
+  const itemId = "ms:elixir_chenlusui";
+  expect(technicalResource("item", itemId, importedResources, {})).toBe(true);
+  const itemNames = importedNames(importedResources);
+  expect(itemNames[itemId].en_US).toBe("Marrow of the Morning Dew");
+  const config = loadSampleConfig();
+  const task = config.campaigns[0].quests[0];
+  task.icon = itemId;
+  task.conditions = [{ type: "collect", id: "collect", itemId, count: 1 }];
+  const { files } = await buildPackFiles({ ...context(), config, importedResources, itemNames,
+    identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(), confirmOverLimit: true });
+  const text = (path: string) => new TextDecoder().decode(files.get(path));
+  expect(text("Quests_BP/scripts/config/quests_config.js")).toContain(itemId);
+  expect(text("Quests_RP/ui/chest_screen.json")).toContain("textures/items/chenlusui");
+});
+
+it("resolves companion items across add-ons without changing the standalone catalog", async () => {
+  const main = new JSZip();
+  const addon = new JSZip();
+  for (const id of ["lab:shared", "lab:machine"]) {
+    main.file("blocks/" + id.slice(4) + ".json", JSON.stringify({ "minecraft:block": { description: { identifier: id } } }));
+  }
+  addon.file("items/tool.json", JSON.stringify({ "minecraft:item": {
+    description: { identifier: "lab:shared", category: "Items" },
+    components: { "minecraft:block_placer": { block: "lab:machine" } },
+  } }));
+  const archives = await Promise.all([main, addon].map(zip => zip.generateAsync({ type: "uint8array" })));
+  const { catalog, catalogs } = await readPackImport(archives);
+  expect(catalog["lab:shared"].technical).toBe(false);
+  expect(catalog["lab:machine"].technical).toBe(false);
+  expect(catalogs.get(0)!["lab:machine"].technical).toBe(true);
+  expect(catalogs.get(0)!["lab:shared"].technical).toBe(true);
 });

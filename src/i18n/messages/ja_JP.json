@@ -292,6 +292,8 @@
   "ui.clearSimulation": "シミュレーションをクリア",
   "ui.useAsQuestIcon": "クエストアイコンとして使用",
   "ui.entryIDCopied": "項目IDをコピーしました",
+  "ui.itemPickerVisibility": "アイテムやブロックの一覧での表示",
+  "ui.technicalItemHint": "アドオンで {menuCategory} が省略されていると、クラフトや戦利品で入手できるアイテムも技術用と判定されます。「技術用リソースを表示」をオンにするか、個別に表示を指定してください。",
   "ui.showTechnicalResources": "技術用リソースを表示",
   "ui.technicalEntities": "技術用エンティティ",
   "ui.entityPickerVisibility": "選択画面でのエンティティの表示",

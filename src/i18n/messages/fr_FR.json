@@ -292,6 +292,8 @@
   "ui.clearSimulation": "Effacer la simulation",
   "ui.useAsQuestIcon": "Utiliser comme icône de quête",
   "ui.entryIDCopied": "ID de l’entrée copié",
+  "ui.itemPickerVisibility": "Visibilité de l’objet ou du bloc dans le sélecteur",
+  "ui.technicalItemHint": "Certains add-ons omettent {menuCategory} pour des objets disponibles par fabrication ou dans le butin. Si ces objets sont classés comme techniques, cochez « Afficher les ressources techniques » ou affichez-les individuellement.",
   "ui.showTechnicalResources": "Afficher les ressources techniques",
   "ui.technicalEntities": "Entités techniques",
   "ui.entityPickerVisibility": "Visibilité dans le sélecteur d’entités",

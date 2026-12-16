@@ -7,7 +7,7 @@ import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { importedResourceKey, isItemIdentifier } from "./mainPack";
-import { allowedTarget, describeResource, resourceIds, resourceLabels, technicalResource, type ResourceTarget } from "./resourceCatalog";
+import { allowedTarget, describeResource, resourceIds, resourceLabels, technicalResource, visibilityKey, type ResourceTarget } from "./resourceCatalog";
 import { useFieldIssues } from "./forms/FieldIssues";
 import { Caption, Field } from "./forms/Field";
 import { parseItemRewardCount } from "../schema/quest";
@@ -42,6 +42,7 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   const valid = (id: string) => isItemIdentifier(id) && allowedTarget(restriction, id, importedResources, release);
   const selection = usePickerSelection(valid(target.id) ? target.id : "", (target.alternatives ?? []).filter(valid), selectionLimit);
   const value = selection.ids[0] ?? "";
+  const visibilityId = visibilityKey(kind, value);
   const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
   const [technicalItems, setTechnicalItems] = useState(false);
@@ -121,12 +122,13 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
         onChange={event => setTechnicalItems(event.target.checked)} />{uiText("ui.showTechnicalResources")}</label>}
       {target.alternatives && <label className="modal-check"><input type="checkbox" checked={selection.multiple}
         onChange={event => selection.toggleMultiple(event.target.checked)} />{uiText("ui.multipleSelection")}</label>}
+      {kind === "item" && <small className="field-hint basis-full">{uiText("ui.technicalItemHint")}</small>}
       {selection.multiple && <Caption text={uiText("ui.selectedNMax").replace("{n}", String(selection.ids.length)).replace("{max}", String(selectionLimit))} />}
     </div>}
-    {kind === "entity" && options.some(entry => entry.id === value) && <label className="field">
-      {uiText("ui.entityPickerVisibility")}
-      <select value={entityVisibility[value] === undefined ? "auto" : entityVisibility[value] ? "shown" : "hidden"}
-        onChange={event => setEntityVisibility(value, event.target.value === "auto" ? undefined : event.target.value === "shown")}>
+    {((kind === "entity" && options.some(entry => entry.id === value)) || (kind === "item" && importedResources[value])) && <label className="field">
+      {uiText(kind === "item" ? "ui.itemPickerVisibility" : "ui.entityPickerVisibility")}
+      <select value={entityVisibility[visibilityId] === undefined ? "auto" : entityVisibility[visibilityId] ? "shown" : "hidden"}
+        onChange={event => setEntityVisibility(visibilityId, event.target.value === "auto" ? undefined : event.target.value === "shown")}>
         <option value="auto">{uiText("ui.auto")}</option>
         <option value="shown">{uiText("ui.show")}</option>
         <option value="hidden">{uiText("ui.hide")}</option>

@@ -322,7 +322,7 @@ export const useEditor = create<EditorState>((set, get) => {
     setEdgeWidth(edgeWidth) { set({ edgeWidth }); scheduleProject(); },
     entityVisibility: {},
     setEntityVisibility(id, visible) {
-      if (!isResourceId(id)) return;
+      if (!isResourceId(id) && !(id.startsWith("item:") && isResourceId(id.slice(5)))) return;
       const next = { ...get().entityVisibility };
       if (visible === undefined) delete next[id];
       else next[id] = visible;

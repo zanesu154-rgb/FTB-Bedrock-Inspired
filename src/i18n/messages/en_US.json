@@ -292,6 +292,8 @@
   "ui.clearSimulation": "Clear simulation",
   "ui.useAsQuestIcon": "Use as quest icon",
   "ui.entryIDCopied": "Entry ID copied",
+  "ui.itemPickerVisibility": "Item or block visibility in the picker",
+  "ui.technicalItemHint": "Some add-ons omit {menuCategory} for items obtained through crafting or loot. If these are marked as technical, enable “Show technical resources” or manually set them to Show.",
   "ui.showTechnicalResources": "Show technical resources",
   "ui.technicalEntities": "Technical entities",
   "ui.entityPickerVisibility": "Entity picker visibility",

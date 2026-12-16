@@ -16,6 +16,7 @@ export type PackReference = { name: string; uuid?: string; version?: [number, nu
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity"; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
+  placesBlock?: string;
   icon?: { url: string; path?: string };
 };
 export type ImportedResources = Record<string, ImportedResource>;
@@ -65,6 +66,42 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
 
 export async function readMainPackCatalog(archives: Archive[], directory: readonly File[] = []): Promise<ImportedResources> {
   return (await readPackImport(archives, directory)).catalog;
+}
+
+function technicalDescription(description: Record<string, unknown>) {
+  const menu = fields(description.menu_category);
+  return menu.is_hidden_in_commands === true ||
+    (description.menu_category == null && description.category == null) ||
+    menu.category === "none" || description.category === "none";
+}
+
+// A block and its inventory item can also come from different archives.
+function withCompanionStatus(resource: ImportedResource, previous?: ImportedResource) {
+  if (!previous || previous.kind === resource.kind || previous.kind === "entity" || resource.kind === "entity") return resource;
+  const item = resource.kind === "item" ? resource : previous;
+  return { ...resource, placesBlock: item.placesBlock, technical: !!(previous.technical && resource.technical) };
+}
+
+// Resolve after reading both sides. Multiple placers can share a block, so
+// propagate ordinary status throughout the group regardless of file order.
+function resolveCompanions(resources: ImportedResources) {
+  const links = new Map<string, string[]>();
+  for (const { id, placesBlock } of Object.values(resources)) {
+    if (!placesBlock || placesBlock === id) continue;
+    const target = resources[placesBlock];
+    if (!target || (target.kind !== "block" && !target.placeable)) continue;
+    if (!links.has(placesBlock)) links.set(placesBlock, []);
+    links.get(placesBlock)!.push(id);
+    if (!links.has(id)) links.set(id, []);
+    links.get(id)!.push(placesBlock);
+  }
+  const ordinary = [...links.keys()].filter(id => !resources[id].technical);
+  for (const id of ordinary) for (const other of links.get(id)!) {
+    if (!resources[other].technical) continue;
+    resources[other] = { ...resources[other], technical: false };
+    ordinary.push(other);
+  }
+  return resources;
 }
 
 export async function readPackImport(archives: Archive[], directory: readonly File[] = []) {
@@ -150,6 +187,8 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const id = description.identifier;
       if (typeof id !== "string" || !isItemIdentifier(id)) continue;
       const components = fields(definition.components);
+      const placer = fields(components["minecraft:block_placer"]).block;
+      const placesBlock = typeof placer === "string" ? placer : fields(placer).name;
       const name = components["minecraft:display_name"];
       const key = typeof name === "string" ? name : fields(name).value;
       const category = kind === "block" ? "tile" : kind;
@@ -231,7 +270,9 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const previous = own[catalogKey];
       const resource: ImportedResource = {
         id, kind, names, packs: [...refs.values()],
-        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } : {}),
+        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } :
+          { technical: technicalDescription(description) }),
+        ...(kind === "item" && typeof placesBlock === "string" && isItemIdentifier(placesBlock) ? { placesBlock } : {}),
         ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),
       };
       // A companion item may reference a block without supplying inventory artwork of its own.
@@ -241,11 +282,12 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
           item.icon = block.icon;
           item.packs = [...new Map([...item.packs, ...block.packs].map(pack => [pack.uuid || pack.name, pack])).values()];
         }
+        item.technical = item.technical && block.technical;
         item.placeable = true;
         item.names = { ...block.names, ...item.names };
         own[catalogKey] = item;
       } else own[catalogKey] = resource;
-      catalog[catalogKey] = own[catalogKey];
+      catalog[catalogKey] = withCompanionStatus(own[catalogKey], catalog[catalogKey]);
     }
   }
   // Keep companion resource packs, but omit unrelated archives in a batch.
@@ -253,7 +295,8 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
   const references = new Map<number, PackReference[]>();
   for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
-  return { catalog, usedArchives, catalogs, references };
+  for (const own of catalogs.values()) resolveCompanions(own);
+  return { catalog: resolveCompanions(catalog), usedArchives, catalogs, references };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -284,7 +327,7 @@ export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; remov
 export function mergePackResources(packs: ImportedPack[]): ImportedResources {
   const merged: ImportedResources = {};
   for (const pack of packs) for (const [key, resource] of Object.entries(pack.resources)) {
-    merged[key] = { ...resource, names: { ...merged[key]?.names, ...resource.names } };
+    merged[key] = { ...withCompanionStatus(resource, merged[key]), names: { ...merged[key]?.names, ...resource.names } };
   }
   // RP-only companion archives may be removed independently: never retain their UUIDs or cached artwork.
   const owned = new Set(packs.flatMap(pack => pack.references ?? []).map(ref => ref.uuid ?? ref.name));
@@ -292,7 +335,7 @@ export function mergePackResources(packs: ImportedPack[]): ImportedResources {
     const refs = resource.packs.filter(ref => owned.has(ref.uuid ?? ref.name));
     merged[key] = refs.length === resource.packs.length ? resource : { ...resource, packs: refs, icon: undefined };
   }
-  return merged;
+  return resolveCompanions(merged);
 }
 
 export async function readStoredCatalog(blob?: Blob) {
