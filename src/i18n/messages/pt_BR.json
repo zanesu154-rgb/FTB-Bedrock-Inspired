@@ -1787,7 +1787,7 @@
   "ui.packs.missingResource": "O pacote que fornece {id} foi removido. Importe-o novamente ou altere esta referência.",
   "ui.world.enter": "Inserir ID",
   "ui.world.unknown": "Este ID não consta nos pacotes importados. Confira a grafia e a instalação do pacote no mundo.",
-  "ui.world.limits": "Sem o pacote principal correspondente, as condições de biomas ou dimensões personalizados nunca serão cumpridas. Apenas dimensões em JSON são detectadas. Insira manualmente os IDs registrados por script. O filtro aceita até 8 biomas.",
+  "ui.world.limits": "Sem o pacote principal correspondente, as condições de biomas ou dimensões personalizados nunca serão cumpridas. As dimensões são identificadas pelas chamadas a registerCustomDimension nos scripts. Insira manualmente os IDs gerados dinamicamente que não forem identificados. O filtro aceita até 8 biomas.",
   "ui.world.required": "Um bioma ou dimensão do pacote principal está em uso. Verifique se esse pacote está instalado no mundo.",
   "ui.structure.engine": "Com esta condição, o pacote de missões exige a Edição Bedrock 26.10 ou superior.",
   "ui.structure.title": "Entrar em estrutura",

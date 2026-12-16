@@ -1787,7 +1787,7 @@
   "ui.packs.missingResource": "资源 {id} 所属的包已删除，请重新导入或修改引用。",
   "ui.world.enter": "输入 ID",
   "ui.world.unknown": "此 ID 未在已导入的包中找到，请确认拼写，并确保游戏中已安装对应的包",
-  "ui.world.limits": "自定义群系和维度仅在安装了对应主包的世界中有效，否则条件永远无法完成。只能识别 JSON 定义的维度，脚本注册的维度需手动输入 ID。群系过滤最多选择 8 个。",
+  "ui.world.limits": "自定义群系和维度仅在安装了对应主包的世界中有效，否则条件永远无法完成。从脚本中的 registerCustomDimension 调用识别维度，动态生成的 ID 无法识别时请手动输入。群系过滤最多选择 8 个。",
   "ui.world.required": "已引用主包中的群系或维度，请确认世界中已安装该主包",
   "ui.structure.engine": "使用此条件后，任务包需要基岩版 26.10 或更高版本",
   "ui.structure.title": "进入结构",

@@ -19,7 +19,7 @@ try {
   await fileMenu.click();
   const zip = new JSZip();
   zip.file("manifest.json", JSON.stringify({ header: { name: "World testing", uuid: "11111111-1111-4111-8111-111111111111", version: [1, 0, 0] } }));
-  zip.file("dimension/inner.json", JSON.stringify({ "minecraft:dimension": { description: { identifier: "ms:inner_world" } } }));
+  zip.file("scripts/main.js", 'event.dimensionRegistry.registerCustomDimension("ms:inner_world")');
   zip.file("blocks/altar.json", JSON.stringify({ "minecraft:block": { description: {
     identifier: "ms:altar", menu_category: { category: "items" },
   } } }));

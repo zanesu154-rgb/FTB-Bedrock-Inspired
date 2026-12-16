@@ -29,7 +29,7 @@ const byteSource = (entry: { async: (kind: "uint8array") => Promise<Uint8Array> 
 type SourceFile = () => Promise<Uint8Array>;
 type Archive = ArrayBuffer | Uint8Array;
 type Pack = { files: Map<string, SourceFile>; archive: number; fallback: string };
-const definitionPath = /^(items|blocks|entities|biomes|dimensions?)\/.+\.json$/i;
+const definitionPath = /^(items|blocks|entities|biomes)\/.+\.json$/i;
 
 async function splitPacks(archives: Archive[], directory: readonly File[] = []): Promise<Pack[]> {
   const packs: Pack[] = [];
@@ -38,7 +38,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|dimensions?|worldgen|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -149,7 +149,9 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
         if (typeof id === "string" && !models.has(id)) models.set(id, geometry);
       }
     }
-    return { ...pack, reference, language, clients, models, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
+    const modules = Array.isArray(manifest.modules) ? manifest.modules.map(fields) : [];
+    const behaviorScripts = !modules.length || modules.some(m => m.type === "data" || m.type === "script");
+    return { ...pack, behaviorScripts, reference, language, clients, models, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
       items: await readJson(pack, "textures/item_texture.json"), terrain: await readJson(pack, "textures/terrain_texture.json"),
       blocks: await readJson(pack, "blocks.json") };
   }));
@@ -193,23 +195,30 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       key && resources.map(pack => atlasTexture(pack[type], key, variant)).find(Boolean);
     const itemPath = (...keys: (string | undefined)[]) => keys.map(key => atlas("items", key)).find(Boolean);
 
-    for (const path of behavior.files.keys()) {
+    function addWorldResource(worldKind: "dimension" | "biome", id: string) {
+      const names: ItemNames[string] = {};
+      for (const locale of locales) {
+        const prefix = worldKind + "." + id;
+        const value = lang(locale, prefix + ".name") || lang(locale, prefix) || lang(locale, id);
+        if (value) names[locale] = cleanItemName(value);
+      }
+      const key = catalogKeyFor(worldKind, id);
+      const own = catalogs.get(behavior.archive) ?? {};
+      catalogs.set(behavior.archive, own);
+      catalog[key] = own[key] = { id, kind: worldKind, names, packs: [behavior.reference] };
+    }
+
+    const scripts = new Map<string, string>();
+    for (const [path, read] of behavior.files) {
+      if (behavior.behaviorScripts && /^scripts\/.+\.js$/i.test(path)) {
+        scripts.set(path, new TextDecoder().decode(await read()));
+        continue;
+      }
       if (!definitionPath.test(path)) continue;
       const data = await readJson(behavior, path);
-      const worldKind = /^biomes\//i.test(path) ? "biome" : /^dimensions?\//i.test(path) ? "dimension" : undefined;
-      if (worldKind) {
-        const id = fields(fields(data[`minecraft:${worldKind}`]).description).identifier;
-        if (typeof id !== "string" || !isItemIdentifier(id)) continue;
-        const names: ItemNames[string] = {};
-        for (const locale of locales) {
-          const prefix = worldKind + "." + id;
-          const value = lang(locale, prefix + ".name") || lang(locale, prefix) || lang(locale, id);
-          if (value) names[locale] = cleanItemName(value);
-        }
-        const key = catalogKeyFor(worldKind, id);
-        const own = catalogs.get(behavior.archive) ?? {};
-        catalogs.set(behavior.archive, own);
-        catalog[key] = own[key] = { id, kind: worldKind, names, packs: [behavior.reference] };
+      if (/^biomes\//i.test(path)) {
+        const id = fields(fields(data["minecraft:biome"]).description).identifier;
+        if (typeof id === "string" && isItemIdentifier(id)) addWorldResource("biome", id);
         continue;
       }
       const kind = (["item", "block", "entity"] as const).find(key => data[`minecraft:${key}`]);
@@ -320,6 +329,10 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
         own[catalogKey] = item;
       } else own[catalogKey] = resource;
       catalog[catalogKey] = withCompanionStatus(own[catalogKey], catalog[catalogKey]);
+    }
+    if (scripts.size) {
+      const { scriptDimensions } = await import("./scriptDimensions");
+      for (const id of scriptDimensions(scripts)) addWorldResource("dimension", id);
     }
   }
   // Keep companion resource packs, but omit unrelated archives in a batch.

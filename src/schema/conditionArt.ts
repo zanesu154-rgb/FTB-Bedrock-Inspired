@@ -6,6 +6,10 @@ export const dimensionItems: Record<string, string> = {
   "minecraft:the_end": "minecraft:end_stone",
 };
 
+export function dimensionItem(id: string) {
+  return dimensionItems[id] ?? "minecraft:obsidian";
+}
+
 export function biomeItem(id: string) {
   if (/nether|hell|crimson|warped|basalt|soul_sand/.test(id)) return "minecraft:netherrack";
   if (/the_end|end_/.test(id)) return "minecraft:end_stone";
@@ -31,9 +35,8 @@ export function conditionIconItem(condition: Condition): string | undefined {
   return condition.type === "kill" ? "minecraft:iron_sword"
     : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
     : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" ? condition.blockId
-    : condition.type === "reach_dimension" ? dimensionItems[condition.dimensionId]
     : condition.type === "enter_structure" ? "minecraft:compass"
-    : condition.type === "reach_area" ? dimensionItems[condition.dimensionId] ?? "minecraft:compass"
+    : condition.type === "reach_dimension" || condition.type === "reach_area" ? dimensionItem(condition.dimensionId)
     : condition.type === "reach_biome" ? biomeItem(condition.biomeId)
     : condition.type === "reach_height" ? "minecraft:elytra"
     : condition.type === "has_tag" ? "minecraft:name_tag"
