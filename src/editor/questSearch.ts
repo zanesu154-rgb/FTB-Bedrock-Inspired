@@ -25,6 +25,7 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
       const id = "itemId" in condition ? condition.itemId
         : "blockId" in condition ? condition.blockId
         : "entityId" in condition && condition.entityId ? condition.entityId
+        : condition.type === "enter_structure" ? condition.structureId
         : condition.type === "reach_area" ? condition.dimensionId
         : undefined;
       if (id) terms.push(id, ...locales.map(locale => resourceName(id, condition.type === "reach_area" ? "reach_dimension" : condition.type, { ...context, locale })));

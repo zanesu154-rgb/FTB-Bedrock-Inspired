@@ -1788,5 +1788,17 @@
   "ui.world.enter": "Enter ID",
   "ui.world.unknown": "This ID was not found in imported packs. Check the spelling and make sure the corresponding pack is installed in the world.",
   "ui.world.limits": "Custom biomes and dimensions require their main pack or the condition can never be met. Only JSON dimensions are detected. Enter script-registered IDs manually. Filter by up to 8 biomes.",
-  "ui.world.required": "A biome or dimension from a main pack is in use. Make sure that pack is installed in the world."
+  "ui.world.required": "A biome or dimension from a main pack is in use. Make sure that pack is installed in the world.",
+  "ui.structure.title": "Enter structure",
+  "ui.structure.target": "Target structure",
+  "ui.structure.radius": "Radius (16–64 blocks)",
+  "ui.structure.none": "Import a pack with random-spread structures first",
+  "ui.structure.missing": "Structure {id} is missing. Reimport the pack or select another structure.",
+  "ui.structure.summary": "Get within {radius} blocks of {name}",
+  "ui.structure.custom": "Only custom structures from imported packs are supported. Vanilla structures are unavailable.",
+  "ui.structure.spread": "Only random spread (minecraft:random_spread) is supported.",
+  "ui.structure.distance": "Only horizontal distance to the candidate center counts, even above underground structures. Adjust the radius to fit.",
+  "ui.structure.prediction": "Terrain, conflicts or unresolved biome filters can prevent generation. Empty sites may still trigger.",
+  "ui.structure.update": "Locations depend on the seed and placement settings. Reimport and export again after a pack update.",
+  "ui.structure.locate": "On the first test, compare with /locate structure <id>."
 }

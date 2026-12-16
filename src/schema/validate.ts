@@ -350,6 +350,14 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             push({ severity: "error", code: "count.invalid", message: message(site, "validation.theHeightDirectionForConditionP0MustBe", { p0: condition.id }), loc: at("direction") });
           }
         }
+        if (condition.type === "enter_structure") {
+          const key = "structure:" + condition.structureId;
+          if (!ctx.itemNames?.[key] && !ctx.removedResourceIds?.includes(key)) push({ severity: "error", code: "structure.missing",
+            loc: at("structureId"), message: message(site, "ui.structure.missing", { id: condition.structureId }) });
+          const radius = condition.radius ?? 32;
+          if (!Number.isInteger(radius) || radius < 16 || radius > 64) push({ severity: "error", code: "structure.radius",
+            loc: at("radius"), message: message(site, "ui.structure.radius") });
+        }
         if (condition.type === "reach_area") {
           const validVec = (v: unknown): v is [number, number, number] =>
             Array.isArray(v) && v.length === 3 && v.every(n => typeof n === "number" && Number.isFinite(n));
@@ -698,7 +706,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

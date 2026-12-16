@@ -1,3 +1,4 @@
+import { parseStructures, type Structures, type Placement } from "./structureCatalog";
 import { isTechnicalEntity } from "./officialCatalog";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
@@ -14,7 +15,7 @@ export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\
 
 export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
 export type ImportedResource = {
-  id: string; kind: "item" | "block" | "entity" | "biome" | "dimension"; names: ItemNames[string];
+  id: string; kind: "item" | "block" | "entity" | "biome" | "dimension" | "structure"; placement?: Placement; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
   placesBlock?: string;
   icon?: { url: string; path?: string };
@@ -23,7 +24,7 @@ export type ImportedResources = Record<string, ImportedResource>;
 export const MAIN_PACK_CATALOG = "tzgq/main-pack-resources.json";
 export const importedResourceKey = (id: string, entity = false) => entity ? "entity:" + id : id;
 export const catalogKeyFor = (kind: ImportedResource["kind"], id: string) =>
-  kind === "dimension" || kind === "biome" ? kind + ":" + id : importedResourceKey(id, kind === "entity");
+  kind === "structure" || kind === "dimension" || kind === "biome" ? kind + ":" + id : importedResourceKey(id, kind === "entity");
 const byteSource = (entry: { async: (kind: "uint8array") => Promise<Uint8Array> }) => () => entry.async("uint8array");
 type SourceFile = () => Promise<Uint8Array>;
 type Archive = ArrayBuffer | Uint8Array;
@@ -37,7 +38,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|dimensions?|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|dimensions?|worldgen|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -154,6 +155,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   }));
 
   const catalog: ImportedResources = {};
+  const structures = new Map<number, Structures>();
   const catalogs = new Map<number, ImportedResources>();
   for (const behavior of bundles) {
     // Explicit UUID dependencies win, then resources in the same add-on.
@@ -162,6 +164,18 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     const resources = [...new Set([behavior, ...associated, ...bundles.filter(pack => pack.archive === behavior.archive),
       ...bundles.filter(pack => !pack.reference.uuid || !behavior.reference.uuid)])];
     const lang = (locale: keyof LangPack, key: string) => resources.map(pack => pack.language[locale][key]).find(Boolean);
+    const worldFiles = [...behavior.files.keys()].filter(path => /^worldgen\/(structure_sets|structures)\/.+\.json$/i.test(path));
+    if (worldFiles.length) {
+      const parsed = parseStructures(await Promise.all(worldFiles.map(path => readJson(behavior, path))), behavior.reference, id => {
+        const names: ItemNames[string] = {};
+        for (const locale of locales) {
+          const name = lang(locale, "structure." + id + ".name") || lang(locale, "structure." + id) || lang(locale, id);
+          if (name) names[locale] = cleanItemName(name);
+        }
+        return names;
+      });
+      structures.set(behavior.archive, { ...structures.get(behavior.archive), ...parsed });
+    }
     const texCache = new Map<string, Promise<{ pack: PackReference; path: string; pixels: ReturnType<typeof decodeTexture> } | undefined>>();
     async function findTexture(path: string | undefined) {
       if (!path || !/^textures\/[a-z0-9_./-]+$/i.test(path) || path.split("/").some(segment => !segment || segment === ".." || segment === ".")) return;
@@ -310,11 +324,12 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   }
   // Keep companion resource packs, but omit unrelated archives in a batch.
   const used = new Set([...catalogs.values()].flatMap(resources => Object.values(resources).flatMap(resource => resource.packs)));
+  for (const group of structures.values()) for (const entry of Object.values(group)) used.add(entry.packs[0]);
   const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
   const references = new Map<number, PackReference[]>();
   for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
   for (const own of catalogs.values()) resolveCompanions(own);
-  return { catalog: resolveCompanions(catalog), usedArchives, catalogs, references };
+  return { catalog: resolveCompanions(catalog), usedArchives, catalogs, references, structures };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -337,7 +352,7 @@ export type ImportedPack = {
   kind: "main" | "addon";
   importedAt: number;
   resources: ImportedResources;
-  structures: Record<string, never>;
+  structures: Structures;
   references?: PackReference[];
 };
 export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; removedIds: string[] };
@@ -346,6 +361,9 @@ export function mergePackResources(packs: ImportedPack[]): ImportedResources {
   const merged: ImportedResources = {};
   for (const pack of packs) for (const [key, resource] of Object.entries(pack.resources)) {
     merged[key] = { ...withCompanionStatus(resource, merged[key]), names: { ...merged[key]?.names, ...resource.names } };
+  }
+  for (const pack of packs) for (const entry of Object.values(pack.structures ?? {})) {
+    merged["structure:" + entry.id] = { ...entry, kind: "structure" };
   }
   // RP-only companion archives may be removed independently: never retain their UUIDs or cached artwork.
   const owned = new Set(packs.flatMap(pack => pack.references ?? []).map(ref => ref.uuid ?? ref.name));

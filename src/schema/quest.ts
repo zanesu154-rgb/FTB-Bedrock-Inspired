@@ -115,6 +115,7 @@ const conditionV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("reach_dimension"), dimensionId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_biome"), biomeId: resourceId, dimensionId: resourceId.optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_height"), y: finiteNumber, direction: z.enum(["above", "below"]), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("enter_structure"), structureId: resourceId, radius: z.number().int().min(16).max(64).default(32), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("reach_area"), dimensionId: resourceId, min: coord3, max: coord3, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("has_tag"), tag: tagText, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("scoreboard"), objective: objectiveText, min: safeInt, textKey: langKey.optional() }).strict(),

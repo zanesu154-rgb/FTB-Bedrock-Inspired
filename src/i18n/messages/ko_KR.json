@@ -1788,5 +1788,17 @@
   "ui.world.enter": "ID 입력",
   "ui.world.unknown": "가져온 팩에서 이 ID를 찾을 수 없습니다. 철자와 해당 팩의 설치 여부를 확인하세요.",
   "ui.world.limits": "해당 메인 팩이 없으면 사용자 지정 생물 군계나 차원 조건을 달성할 수 없습니다. JSON으로 정의한 차원만 인식합니다. 스크립트로 등록한 차원 ID는 직접 입력하세요. 생물 군계 필터는 최대 8개입니다.",
-  "ui.world.required": "메인 팩의 생물 군계 또는 차원을 사용 중입니다. 월드에 해당 팩이 설치되어 있는지 확인하세요."
+  "ui.world.required": "메인 팩의 생물 군계 또는 차원을 사용 중입니다. 월드에 해당 팩이 설치되어 있는지 확인하세요.",
+  "ui.structure.title": "구조물 진입",
+  "ui.structure.target": "대상 구조물",
+  "ui.structure.radius": "반경(16~64블록)",
+  "ui.structure.none": "무작위 분포 구조물이 있는 팩을 먼저 가져오세요",
+  "ui.structure.missing": "구조물 {id}이 없습니다. 팩을 다시 가져오거나 다른 구조물을 선택하세요.",
+  "ui.structure.summary": "{name} 중심에서 {radius}블록 이내로 접근",
+  "ui.structure.custom": "가져온 메인 팩과 추가 팩의 사용자 지정 구조물만 지원하며 기본 구조물은 제외됩니다.",
+  "ui.structure.spread": "무작위 분포(minecraft:random_spread)만 지원합니다.",
+  "ui.structure.distance": "후보 중심까지 수평 거리만 확인하므로 지하 구조물 위에서도 작동합니다. 크기에 맞게 반경을 조정하세요.",
+  "ui.structure.prediction": "지형, 충돌, 미해석 생물 군계 필터로 생성되지 않은 곳에서도 작동할 수 있습니다.",
+  "ui.structure.update": "위치는 시드와 배치 설정에 따라 달라집니다. 팩 업데이트 후 다시 가져와 내보내세요.",
+  "ui.structure.locate": "첫 테스트에서 /locate structure <id>로 위치를 확인하세요."
 }

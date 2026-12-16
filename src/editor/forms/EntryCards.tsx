@@ -1,3 +1,4 @@
+import { firstStructure, StructureFields } from "./StructureFields";
 import { defaultText, message, uiText as dictionaryText } from "../../i18n/messages";
 import { catalogLocale, fallback, type SiteLocale } from "../../i18n/registry";
 import type { LangPack } from "../../schema/lang";
@@ -33,6 +34,7 @@ export const conditionChoices = {
   reach_biome: ["minecraft:grass_block", "ui.reachBiome", "ui.checksWhetherThePlayerEntersTheTargetBiome"],
   nearby_block: ["minecraft:grass_block", "ui.nearbyBlock", "ui.nearbyCheck"],
   reach_height: ["minecraft:elytra", "ui.reachHeight", "ui.checkIfThePlayerReachesATargetY"],
+  enter_structure: ["minecraft:compass", "ui.structure.title", "ui.structure.distance"],
   reach_area: ["minecraft:compass", "ui.reachArea", "ui.checkIfThePlayerEntersACoordinateBox"],
   has_tag: ["minecraft:name_tag", "ui.hasTag", "ui.checkIfThePlayerHasASpecificTag"],
   scoreboard: ["minecraft:oak_sign", "ui.scoreboard2", "ui.checkIfThePlayerSScoreOnAn"],
@@ -119,10 +121,11 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
     {picking && <Modal title={uiText("ui.chooseType")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
       <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
         const [source, label, help] = options[value];
-        return <button type="button" key={value} data-tour={"entry-" + value} aria-pressed={value === kind} onClick={() => {
+        const unavailable = value === "enter_structure" && !firstStructure();
+        return <button disabled={unavailable} type="button" key={value} data-tour={"entry-" + value} aria-pressed={value === kind} onClick={() => {
           if (value !== kind) onType(value);
           setPicking(false);
-        }}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(help)}</small></button>;
+        }}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(unavailable ? "ui.structure.none" : help)}</small></button>;
       })}</div>
     </Modal>}
   </article>;
@@ -159,6 +162,7 @@ function conditionTargetKey(entry: Condition): string {
   if ("biomeId" in entry) return `${entry.type}:${entry.biomeId}`;
   if (entry.type === "reach_dimension") return `${entry.type}:${entry.dimensionId}`;
   if (entry.type === "reach_height") return `${entry.type}:${entry.direction}:${entry.y}`;
+  if (entry.type === "enter_structure") return entry.type + ":" + entry.structureId;
   if (entry.type === "reach_area") return `${entry.type}:${entry.dimensionId}:${entry.min.join(",")}:${entry.max.join(",")}`;
   if (entry.type === "has_tag") return `${entry.type}:${entry.tag}`;
   if (entry.type === "scoreboard") return `${entry.type}:${entry.objective}:${entry.min}`;
@@ -268,6 +272,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             </select>
           </label>
         </>}
+        {entry.type === "enter_structure" && <StructureFields field={`conditions.${index}`} entry={entry} onChange={replace} />}
         {entry.type === "reach_area" && <>
           <div className="field">
             <span>{uiText("ui.minCorner")}</span>
@@ -501,6 +506,7 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
   if (type === "nearby_block") return { id, type, blockId: "minecraft:trial_spawner", count: 1, radius: 6 };
   if (type === "reach_height") return { id, type, y: 200, direction: "above" };
+  if (type === "enter_structure") return { id, type, structureId: firstStructure() ?? "", radius: 32 };
   if (type === "reach_area") return { id, type, dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] };
   if (type === "has_tag") return { id, type, tag: "quest_tag" };
   if (type === "scoreboard") return { id, type, objective: "kills", min: 1 };

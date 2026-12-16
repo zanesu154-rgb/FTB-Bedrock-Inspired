@@ -15,7 +15,7 @@ export function resourceReferences(config: QuestConfig, missing: ReadonlySet<str
       if (!/(?:^|\.)(?:itemIds?|blockIds?|entityIds?|dimensionId|biomeId|structureId|dimension|biome|icon|iconIds|texture)(?:\.\d+)?$/.test(field)) return;
       const icon = /(?:^|\.)(?:icon|iconIds)(?:\.|$)/.test(field);
       if (icon && uploads?.has(value)) return;
-      const world = /(?:^|\.)(dimension|biome)(?:Id)?(?:\.\d+)?$/.exec(field)?.[1];
+      const world = /(?:^|\.)(dimension|biome|structure)(?:Id)?(?:\.\d+)?$/.exec(field)?.[1];
       const key = world ? world + ":" + value : entity ? `entity:${value}` : icon ? releaseIdFor(value) ?? value : value;
       if (typeof missing === "function" ? missing(key) : missing.has(key)) result.push({ id: value, key, loc: { ...loc, field } });
     } else if (Array.isArray(value)) value.forEach((entry, i) => walk(entry, loc, field ? `${field}.${i}` : String(i), entity));

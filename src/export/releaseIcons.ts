@@ -37,6 +37,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
           if (item) add(item);
         }
         if (condition.type === "reach_biome") add(biomeItem(condition.biomeId));
+        if (condition.type === "enter_structure") add("minecraft:compass");
         if (condition.type === "reach_height") add("minecraft:elytra");
         if (condition.type === "has_tag") add("minecraft:name_tag");
         if (condition.type === "scoreboard") add("minecraft:oak_sign");

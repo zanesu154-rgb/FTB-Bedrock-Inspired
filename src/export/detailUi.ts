@@ -973,6 +973,11 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
     return format(`tzgq.ui.${entry.type}`, [localizedGroup ?? anyOfName(entry, targetLocale ?? locale, itemNames), count]);
   } else if (entry.type === "reach_height") {
     return format(`tzgq.ui.reach_height_${entry.direction}`, [String(entry.y)]);
+  } else if (entry.type === "enter_structure") {
+    const names = itemNames?.["structure:" + entry.structureId];
+    return message(targetLocale ?? locale, "ui.structure.summary", {
+      name: names?.[locale] ?? names?.en_US ?? names?.zh_CN ?? entry.structureId, radius: entry.radius ?? 32,
+    });
   } else if (entry.type === "reach_area") {
     const dim = detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId;
     return format("tzgq.ui.reach_area", [dim, entry.min.join(", "), entry.max.join(", ")]);

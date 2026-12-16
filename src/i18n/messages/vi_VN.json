@@ -1788,5 +1788,17 @@
   "ui.world.enter": "Nhập ID",
   "ui.world.unknown": "Không tìm thấy ID này trong các gói đã nhập. Hãy kiểm tra chính tả và đảm bảo thế giới đã cài gói tương ứng.",
   "ui.world.limits": "Nếu thiếu gói chính tương ứng, điều kiện quần xã hoặc chiều không gian tùy chỉnh sẽ không thể hoàn thành. Chỉ nhận diện chiều được định nghĩa bằng JSON. Hãy tự nhập ID đăng ký bằng tập lệnh. Bộ lọc cho phép tối đa 8 quần xã.",
-  "ui.world.required": "Bạn đang dùng quần xã hoặc chiều không gian từ gói chính. Hãy đảm bảo thế giới đã cài gói đó."
+  "ui.world.required": "Bạn đang dùng quần xã hoặc chiều không gian từ gói chính. Hãy đảm bảo thế giới đã cài gói đó.",
+  "ui.structure.title": "Vào công trình",
+  "ui.structure.target": "Công trình đích",
+  "ui.structure.radius": "Bán kính (16–64 khối)",
+  "ui.structure.none": "Hãy nhập gói có công trình phân bố ngẫu nhiên",
+  "ui.structure.missing": "Không tìm thấy công trình {id}. Hãy nhập lại gói hoặc chọn công trình khác.",
+  "ui.structure.summary": "Đến cách {name} tối đa {radius} khối",
+  "ui.structure.custom": "Chỉ hỗ trợ công trình tùy chỉnh của gói đã nhập. Không hỗ trợ công trình gốc.",
+  "ui.structure.spread": "Chỉ hỗ trợ phân bố ngẫu nhiên (minecraft:random_spread).",
+  "ui.structure.distance": "Chỉ xét khoảng cách ngang đến tâm dự kiến, kể cả phía trên công trình ngầm. Chỉnh bán kính theo kích thước.",
+  "ui.structure.prediction": "Địa hình, xung đột hoặc bộ lọc quần xã chưa đọc được có thể ngăn tạo công trình. Nơi trống vẫn có thể kích hoạt.",
+  "ui.structure.update": "Vị trí phụ thuộc vào hạt giống và thông số. Hãy nhập và xuất lại sau khi cập nhật gói.",
+  "ui.structure.locate": "Lần đầu thử, hãy đối chiếu bằng /locate structure <id>."
 }

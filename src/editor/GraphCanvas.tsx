@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
 import { carouselFrames, editorArtwork, useReleaseArt } from "./releaseArt";
 import { openContextMenu, useMenuLongPress } from "./ContextMenu";
+import { structureMenu } from "./forms/StructureFields";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
 import type { Condition } from "../schema/quest";
@@ -419,7 +420,7 @@ export function GraphCanvas() {
     const point = snapToAxes(pointOf({ clientX: x, clientY: y }), quests);
     openContextMenu(x, y, [
       { label: uiText("ui.newQuest"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
-        label: uiText(conditionChoices[type][1]), icon: <EntryTypeIcon source={conditionChoices[type][0]} />, run: () => {
+        ...structureMenu(type, conditionChoices[type][1]), icon: <EntryTypeIcon source={conditionChoices[type][0]} />, run: () => {
           const condition = blankCondition("confirm", type);
           const created = addQuest(point.x, point.y, condition);
           if (created) setCreation({ id: created, condition });

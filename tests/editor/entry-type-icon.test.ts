@@ -5,7 +5,7 @@ import { entryTypeIconUrl } from "../../src/editor/forms/EntryTypeIcon";
 
 const choices = [...Object.entries(conditionChoices), ...Object.entries(rewardChoices)];
 
-const releaseOnlyTypes = new Set(["reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "command", "loot_table"]);
+const releaseOnlyTypes = new Set(["enter_structure", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "command", "loot_table"]);
 
 it.each(choices)("resolves an existing bundled image for %s", (type, [source]) => {
   const url = entryTypeIconUrl(source);
