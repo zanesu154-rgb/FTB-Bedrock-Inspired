@@ -28,7 +28,8 @@ import { projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
-import { legacyLayers, loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
+import { readHistory } from "./repairProject";
+import { legacyLayers, loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
@@ -600,10 +601,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const blobCount = Object.keys(iconUrls).length;
       let history = session?.history;
       try {
-        if (session?.locale !== undefined) projectLanguage.parse(session.locale);
-        history = history?.map(entry => ({
-          ...entry, config: parseLocalDraft(entry.config), lang: migrateLang(entry.lang, row.editorSchemaVersion),
-        }));
+        history = readHistory(session, row.editorSchemaVersion);
       } catch (error) {
         set({ soundFiles: {}, corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
@@ -614,7 +612,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const lang = history?.[session?.historyIndex ?? 0]?.lang ?? loaded.project.lang;
       const loc = firstLocation(config);
       set({
-        corrupt: null,
+        corrupt: null, corruptReason: undefined,
         activeLayer: undefined, layerScope: undefined, backgroundUnlocked: false,
         projectId: id,
         name: row.name,

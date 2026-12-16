@@ -1,7 +1,8 @@
 import { resolveProjectText } from "../../schema/projectText";
 import type { LangPack } from "../../schema/lang";
 import { projectLabels, type SiteLocale } from "../../i18n/registry";
-import { useEffect, useRef, type ReactNode } from "react";
+import { inputInteger } from "../../schema/numeric";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useFieldIssues } from "./FieldIssues";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { uiText } from "../../ui/siteLanguage";
@@ -33,7 +34,8 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { label: string; value: string; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+export function Field({ label, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+  const [error, setError] = useState<string>();
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
@@ -43,11 +45,13 @@ export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder
   const commonProps = {
     autoFocus,
     ...attributes,
+    "aria-invalid": error ? true : attributes["aria-invalid"],
     "data-tour": field?.endsWith(".pool.0.weight") ? "weight" : undefined,
     "aria-label": label,
     placeholder,
     defaultValue: value,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (error) setError(undefined);
       if (debounce === undefined) return;
       const next = event.currentTarget.value;
       clearTimeout(timer.current);
@@ -55,7 +59,16 @@ export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder
     },
     onBlur: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       clearTimeout(timer.current);
-      if (event.currentTarget.value !== value) onCommit(event.currentTarget.value);
+      const input = event.currentTarget;
+      if (input.value === value) return;
+      const problem = validate?.(input.value);
+      if (problem) {
+        input.value = value;
+        setError(problem);
+        return;
+      }
+      setError(undefined);
+      onCommit(input.value);
     },
   };
   return (
@@ -76,9 +89,19 @@ export function Field({ label, value, onCommit, hint, fallbackLabel, placeholder
           }} />
       )}
       {fallbackLabel && <small className="field-hint" data-project-fallback>{fallbackLabel}</small>}
+      {error && <small role="alert" style={{ color: "var(--error)" }}>{error}</small>}
       {feedback}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>
   );
 }
 
+
+export function IntegerField({ min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER, onCommit, ...props }:
+  Omit<ComponentProps<typeof Field>, "onCommit" | "validate" | "debounce"> &
+  { min?: number; max?: number; onCommit: (value: number) => void }) {
+  return <Field {...props}
+    validate={text => inputInteger(text, min, max) === undefined
+      ? dictionaryText("ui.integerBounds", { min, max }) : undefined}
+    onCommit={text => onCommit(Number(text))} />;
+}

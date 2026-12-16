@@ -1,3 +1,4 @@
+import { MAX_POOL_WEIGHT } from "./numeric";
 import { chapterRequirements, packKey, requiresAllAddons, type ChapterRequirements } from "../export/chapterRequirements";
 import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
@@ -518,6 +519,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               if (!isPositiveInt(entry.weight)) {
                 push({ severity: "error", code: "count.invalid", message: message(site, "validation.theWeightOfRandomRewardP0MustBe", { p0: j + 1 }), loc: at(`pool.${j}.weight`) });
               } else {
+                if (entry.weight > MAX_POOL_WEIGHT) push({ severity: "error", code: "reward.weight",
+                  message: message(site, "ui.integerBounds", { min: 1, max: MAX_POOL_WEIGHT }), loc: at(`pool.${j}.weight`) });
                 totalWeight += entry.weight;
                 if (!Number.isSafeInteger(totalWeight)) {
                   push({ severity: "error", code: "count.invalid", message: message(site, "validation.theTotalRewardWeightExceedsTheSafeInteger"), loc: at("pool") });

@@ -1,3 +1,4 @@
+import { repairProject, type NumberChange } from "./store/repairProject";
 import { packRemovalReferences } from "./editor/packReferences";
 import locales from "./i18n/locales.json";
 import { defaultText, message } from "./i18n/messages";
@@ -74,6 +75,7 @@ const PREVIEW: { id: PreviewMode; label: string }[] = [
 ];
 
 export function App() {
+  const corrupt = useEditor(state => state.corrupt);
   const boot = useEditor((state) => state.boot);
   const ready = useEditor((state) => state.ready);
   const [searching, setSearching] = useState(false);
@@ -104,7 +106,7 @@ export function App() {
   }, [boot]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (demoFrame) return;
+      if (demoFrame || useEditor.getState().corrupt) return;
       if (document.querySelector(".modal-root[open], .editor-context-menu, .tour-dialog[open]")) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
@@ -170,6 +172,7 @@ export function App() {
   }, []);
   const screen = !ready
     ? <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>
+    : corrupt ? <Corrupt key={corrupt} />
     : demoFrame
       ? <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
           <Shell demoStep={demoStep} epoch={epoch} />
@@ -198,7 +201,6 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       'details[data-tour="conditions"], details[data-tour="rewards"], details[data-tour="appearance"]'
     )) section.open = section.dataset.tour === sectionId;
   }, [demoStep, bountyOpen, epoch]);
-  const corrupt = useEditor((state) => state.corrupt);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -257,7 +259,6 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       window.removeEventListener("tzgq:show-book-background", showBookBackground);
     };
   }, []);
-  if (corrupt) return <Corrupt />;
   const jumpToIssue = (issue: Issue) => {
     setBountyOpen(issue.code.startsWith("bounty."));
     const field = issue.loc?.field;
@@ -1699,15 +1700,51 @@ function Unlock({ onClose }: { onClose: () => void }) {
 }
 
 function Corrupt() {
-  const corruptReason = useEditor(state => state.corruptReason);
-  const downloadCorrupt = useEditor((state) => state.downloadCorrupt);
+  const { projectId, projects, selectProject, createProject, corruptReason, downloadCorrupt, name } = useEditor();
+  const [list, setList] = useState(false);
+  const [changes, setChanges] = useState<NumberChange[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function repair() {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const result = await repairProject(projectId, changes.length ? changes : undefined);
+      if (result.saved) await selectProject(projectId);
+      else {
+        setChanges(result.changes);
+        setFailed(!result.changes.length);
+      }
+    } catch {
+      setFailed(true);
+      setChanges([]);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (list) return <main className="mx-auto max-w-lg p-8 overflow-y-auto h-full grid content-start gap-3">
+    <h1 className="text-xl">{uiText("ui.myProjects")}</h1>
+    <button className="primary" onClick={() => createProject()}>{uiText("ui.newProject")}</button>
+    {projects.map(project => <button key={project.id} className="ghost"
+      onClick={() => project.id === projectId ? setList(false) : selectProject(project.id)}>{project.name}</button>)}
+  </main>;
   return (
-    <div className="mx-auto max-w-lg p-8">
-      <h1 className="mb-2 text-xl">{uiText("ui.theLocalProjectCannotBeOpened")}</h1>
-      <p className="mb-4 text-[var(--text)]">{uiText("ui.theDamagedRecordIsIntactYouCanDownload")}</p>
-      {corruptReason && <pre className="mb-3 whitespace-pre-wrap" role="alert">{corruptReason}</pre>}
-      <button className="primary px-3 py-2" onClick={downloadCorrupt}>{uiText("ui.downloadRawData")}</button>
-    </div>
+    <main className="mx-auto max-w-2xl p-8 overflow-y-auto h-full">
+      <h1 className="mb-2 text-xl">{uiText("ui.theLocalProjectCannotBeOpened")} · {name}</h1>
+      <p className="mb-4">{uiText("ui.theDamagedRecordIsIntactYouCanDownload")}</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="primary" disabled={busy || !projectId} onClick={repair}>
+          {uiText(changes.length ? "ui.repairConfirm" : "ui.repairOpen")}
+        </button>
+        {changes.length > 0 && <button className="ghost" disabled={busy} onClick={() => setChanges([])}>{uiText("ui.cancel")}</button>}
+        <button className="ghost" disabled={busy} onClick={() => setList(true)}>{uiText("ui.returnProjects")}</button>
+        <button className="ghost" onClick={downloadCorrupt}>{uiText("ui.downloadRawData")}</button>
+      </div>
+      {failed && <p role="alert">{uiText("ui.repairFailed")}</p>}
+      {changes.length > 0 && <ul className="my-4 break-all">{changes.map(change =>
+        <li key={change.path}><code>{change.path}</code> {change.before} → {change.after}</li>)}</ul>}
+      {corruptReason && <pre className="my-3 whitespace-pre-wrap break-all" role="alert">{corruptReason}</pre>}
+    </main>
   );
 }
 
