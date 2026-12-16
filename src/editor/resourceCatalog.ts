@@ -2,7 +2,7 @@ import type { ItemFamily } from "../skin/itemFamilies";
 import catalog from "./officialCatalog.generated.json";
 import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
 import { catalogKeyFor, type ImportedResources } from "./mainPack";
-import { biomeItem, dimensionItems, representativeTextures } from "../schema/conditionArt";
+import { biomeItem, dimensionItem, representativeTextures } from "../schema/conditionArt";
 import { editorArtwork, releaseEntityIcon, releaseIcon, type ReleaseArt } from "./releaseArt";
 import { isResourceId, type Condition, type LeafReward, type Reward } from "../schema/quest";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -110,7 +110,7 @@ const artUrls = import.meta.glob<string>("./resource-art/**/*.png", { eager: tru
 const art = (path?: string) => path ? artUrls[`./resource-art/${path}.png`] : undefined;
 
 function representativeIcon(kind: ResourceKind, id: string, release?: ReleaseArt) {
-  const item = kind === "dimension" ? dimensionItems[id] : kind === "biome" ? biomeItem(id) : undefined;
+  const item = kind === "dimension" ? dimensionItem(id) : kind === "biome" ? biomeItem(id) : undefined;
   if (!item) return undefined;
   return releaseIcon(release, item) ?? shownIcon(item) ?? art(representativeTextures[item]?.replace(/^textures\//, ""));
 }

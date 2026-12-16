@@ -1,6 +1,6 @@
 import entityArtVariants from "../editor/entityArtVariants.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
-import { biomeItem, dimensionItems } from "../schema/conditionArt";
+import { biomeItem, dimensionItem } from "../schema/conditionArt";
 import type { QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
 import { isPng } from "../skin/uploads";
@@ -33,8 +33,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         }
         if (condition.type === "kill" && condition.family) add("minecraft:iron_sword");
         if (condition.type === "reach_dimension" || condition.type === "reach_area") {
-          const item = dimensionItems[condition.dimensionId] ?? (condition.type === "reach_area" ? "minecraft:compass" : undefined);
-          if (item) add(item);
+          add(dimensionItem(condition.dimensionId));
         }
         if (condition.type === "reach_biome") add(biomeItem(condition.biomeId));
         if (condition.type === "enter_structure") add("minecraft:compass");
