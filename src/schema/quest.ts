@@ -449,6 +449,12 @@ export type QuestVisibility = NonNullable<Quest["visibility"]>;
 export type PageVisibilityMode = NonNullable<Page["visibilityMode"]>;
 export type Edge = NonNullable<Page["edges"]>[number];
 export type Condition = Quest["conditions"][number];
+
+export function usesStructures(config: QuestConfig): boolean {
+  const hasEntry = (task: { conditions: Condition[] }) => task.conditions.some(c => c.type === "enter_structure");
+  return config.campaigns.some(c => c.quests.some(hasEntry)) ||
+    !!config.bounty?.pools.some(pool => pool.bounties.some(hasEntry));
+}
 export type EventWhen = NonNullable<Extract<Condition, { when?: unknown }>["when"]>;
 export type Reward = Quest["rewards"][number];
 export type LeafReward = z.infer<typeof leafRewardV2>;

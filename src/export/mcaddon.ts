@@ -1,3 +1,4 @@
+import { packVersions, STRUCTURE_SCRIPT } from "./packVersions";
 import nearbyModule from "./nearbyBlock.js?raw";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
@@ -172,7 +173,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const files = new Map<string, Uint8Array>();
   for (const [path, bytes] of input.template) {
-    if (!hasStructures && path === "Quests_BP/scripts/conditions/structures.js") continue;
+    if (!hasStructures && path === STRUCTURE_SCRIPT) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
       if (!replaced(path)) files.set(path, bytes);
     }
@@ -485,7 +486,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, input.includeMainPackDependencies ? packDependencies : [], hasStructures), null, 2)}\n`);
-  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity), null, 2)}\n`);
+  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
   const shapes = new Set<Shape>();
@@ -633,12 +634,12 @@ function decode(bytes: Uint8Array | undefined): string {
   return new TextDecoder().decode(bytes ?? new Uint8Array());
 }
 
-function versioned(identity: ExportIdentity) {
+function versioned(identity: ExportIdentity, hasStructures: boolean) {
   return {
     name: identity.name,
     description: "Configurable quest campaigns for Minecraft Bedrock",
     version: identity.version,
-    min_engine_version: [1, 26, 0],
+    min_engine_version: packVersions(hasStructures).engine,
   };
 }
 
@@ -646,26 +647,26 @@ function bpManifest(identity: ExportIdentity, external: PackReference[], hasStru
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
-    header: { ...versioned(identity), uuid: identity.bpHeader },
+    header: { ...versioned(identity, hasStructures), uuid: identity.bpHeader },
     modules: [
       { type: "data", uuid: identity.bpData, version: identity.version },
       { type: "script", language: "javascript", entry: "scripts/main.js", uuid: identity.bpScript, version: identity.version },
     ],
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
-      { module_name: "@minecraft/server", version: hasStructures ? "2.6.0" : "2.4.0" },
+      { module_name: "@minecraft/server", version: packVersions(hasStructures).server },
       ...external.flatMap(({ uuid, version }) => uuid && version && uuid !== identity.bpHeader && uuid !== identity.rpHeader
         ? [{ uuid, version }] : []),
     ],
   };
 }
 
-function rpManifest(identity: ExportIdentity) {
+function rpManifest(identity: ExportIdentity, hasStructures: boolean) {
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
     capabilities: ["pbr"],
-    header: { ...versioned(identity), uuid: identity.rpHeader },
+    header: { ...versioned(identity, hasStructures), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],
   };
 }

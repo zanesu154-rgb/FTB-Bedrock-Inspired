@@ -1,3 +1,5 @@
+import { selfCheck } from "../../src/export/selfCheck";
+import { validate } from "../../src/schema/validate";
 import "fake-indexeddb/auto";
 import JSZip from "jszip";
 import { expect, it } from "vitest";
@@ -49,6 +51,10 @@ it("preserves per-pack placements through backups, removal and undo and exports 
   });
   const quest = state().config.campaigns[0].quests[0];
   await state().updateQuest(quest.id, { conditions: [{ ...target, radius: 32 }] });
+  const hint = "使用此条件后，任务包需要基岩版 26.10 或更高版本";
+  expect(state().placementMessage).toBe(hint);
+  expect(validate(state().config, context({ itemNames: state().itemNames })).filter(i => i.code === "structure.engine"))
+    .toEqual([{ severity: "info", code: "structure.engine", message: hint }]);
   await decodeBackup(await state().backupProject());
   state().removeImportedPack(state().packCatalog.packs[1].id);
   expect(state().importedResources[key].placement?.salt).toBe(1);
@@ -64,6 +70,27 @@ it("preserves per-pack placements through backups, removal and undo and exports 
   expect(source).toContain("triangular");
   expect(source).not.toContain("ms:other");
   expect(read("Quests_BP/scripts/main.js")).toContain("startStructurePolling()");
-  expect(read("Quests_BP/manifest.json")).toContain("2.6.0");
+  checkVersions(result.files, [1, 26, 10], "2.6.0");
+  for (const path of ["Quests_BP/manifest.json", "Quests_RP/manifest.json"]) {
+    const files = new Map(result.files);
+    const manifest = JSON.parse(read(path));
+    manifest.header.min_engine_version = [1, 26, 0];
+    files.set(path, new TextEncoder().encode(JSON.stringify(manifest)));
+    expect(selfCheck(files, [])).toContain("最低引擎版本被改掉了");
+  }
   expect(read("Quests_RP/texts/zh_CN.lang")).toContain("遗迹");
+});
+
+function checkVersions(files: Map<string, Uint8Array>, engine: number[], server: string) {
+  const manifest = (kind: string) => JSON.parse(new TextDecoder().decode(files.get("Quests_" + kind + "/manifest.json")));
+  for (const kind of ["BP", "RP"]) expect(manifest(kind).header.min_engine_version).toEqual(engine);
+  expect(manifest("BP").dependencies).toContainEqual({ module_name: "@minecraft/server", version: server });
+}
+
+it("keeps the original versions without structure conditions", async () => {
+  const config = loadSampleConfig();
+  expect(validate(config, context()).some(i => i.code === "structure.engine")).toBe(false);
+  const result = await buildPackFiles({ config, ...context(), identity: newIdentity(),
+    template: loadTemplate(), loadFrame: loadPublicFrame, confirmOverLimit: true });
+  checkVersions(result.files, [1, 26, 0], "2.4.0");
 });

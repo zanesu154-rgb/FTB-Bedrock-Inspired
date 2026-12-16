@@ -22,7 +22,7 @@ import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
-import { bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -80,6 +80,8 @@ function dupes(ids: string[]): string[] {
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
+  if (usesStructures(config)) issues.push({ code: "structure.engine", severity: "info",
+    message: message(ctx.siteLocale ?? "zh_CN", "ui.structure.engine") });
   const removed = new Set(ctx.removedResourceIds);
   let providerHint = !ctx.includeMainPackDependencies;
   for (const ref of resourceReferences(config, key => /^(biome|dimension):[^:]+:/.test(key) && !removed.has(key))) {

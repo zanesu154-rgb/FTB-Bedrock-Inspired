@@ -31,7 +31,7 @@ import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { legacyLayers, loadOrKeep, migrateLang, parseLocalDraft, projectLanguage } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import { isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
+import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
 import { pngSize } from "../editor/nineSlice";
@@ -306,7 +306,8 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       return;
     }
-    set({ config, lang, ...history, placementMessage: "", ...extra });
+    const firstStructure = config !== previous.config && usesStructures(config) && !usesStructures(previous.config);
+    set({ config, lang, ...history, placementMessage: firstStructure ? message(previous.siteLocale, "ui.structure.engine") : "", ...extra });
     void persistSession(get());
     scheduleProject();
   };

@@ -1789,6 +1789,7 @@
   "ui.world.unknown": "This ID was not found in imported packs. Check the spelling and make sure the corresponding pack is installed in the world.",
   "ui.world.limits": "Custom biomes and dimensions require their main pack or the condition can never be met. Only JSON dimensions are detected. Enter script-registered IDs manually. Filter by up to 8 biomes.",
   "ui.world.required": "A biome or dimension from a main pack is in use. Make sure that pack is installed in the world.",
+  "ui.structure.engine": "Using this condition requires Bedrock Edition 26.10 or later for the quest pack.",
   "ui.structure.title": "Enter structure",
   "ui.structure.target": "Target structure",
   "ui.structure.radius": "Radius (16–64 blocks)",

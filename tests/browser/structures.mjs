@@ -47,6 +47,10 @@ try {
   await dialog.locator("button.primary").click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByText(/遗迹.*48/).first().waitFor();
+  const hint = "使用此条件后，任务包需要基岩版 26.10 或更高版本";
+  await page.locator(".editor-status").filter({ hasText: hint }).waitFor();
+  await page.locator('[data-tour="validation"]').click();
+  assert.ok((await page.locator(".issues-list").innerText()).includes(hint));
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

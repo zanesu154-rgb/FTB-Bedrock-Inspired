@@ -1789,6 +1789,7 @@
   "ui.world.unknown": "Cet ID est absent des packs importés. Vérifiez son orthographe et l’installation du pack dans le monde.",
   "ui.world.limits": "Sans le pack principal correspondant, les conditions de biome ou de dimension personnalisés restent impossibles à remplir. Seules les dimensions JSON sont détectées. Saisissez les ID enregistrés par script. Le filtre accepte 8 biomes maximum.",
   "ui.world.required": "Un biome ou une dimension du pack principal est utilisé. Vérifiez que ce pack est installé dans le monde.",
+  "ui.structure.engine": "Avec cette condition, le pack de quêtes nécessite Bedrock Edition 26.10 ou une version ultérieure.",
   "ui.structure.title": "Entrer dans une structure",
   "ui.structure.target": "Structure cible",
   "ui.structure.radius": "Rayon (16 à 64 blocs)",
