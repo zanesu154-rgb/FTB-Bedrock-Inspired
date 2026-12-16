@@ -32,7 +32,7 @@ function scan(player, radius, types, needed) {
   }
 }
 
-export function startNearby(progressGate) {
+export function startNearby(pollEligibility) {
   const books = [...campaigns.values()].map(campaign => ({ campaign, entries: indexNearby(campaign) }))
     .filter(book => book.entries.length);
   // A FIFO of players, not snapshots. Resolve team membership, dimensions and
@@ -55,7 +55,7 @@ export function startNearby(progressGate) {
         rollRepeatable(scope, campaign, quest, snapshot);
         const record = snapshot.record(quest.id);
         if (record.complete || conditionState(record, condition.id).done ||
-            progressGate(scope, campaign, quest, snapshot) === "skip") continue;
+            pollEligibility(scope, campaign, quest, snapshot) === "skip") continue;
         const radius = condition.radius ?? 6;
         if (!Number.isInteger(radius) || radius < 2 || radius > 8) continue;
         const types = condition.ids ?? [condition.blockId];

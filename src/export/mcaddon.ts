@@ -1,5 +1,5 @@
-import { packVersions, STRUCTURE_SCRIPT } from "./packVersions";
-import nearbyModule from "./nearbyBlock.js?raw";
+import { packVersions } from "./packVersions";
+import { pollerPlan } from "./pollers";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
 import { gameLocales, languageTemplate, translatedNames, writeLanguages } from "./gameLanguages";
@@ -172,8 +172,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
 
   const files = new Map<string, Uint8Array>();
-  for (const [path, bytes] of input.template) {
-    if (!hasStructures && path === STRUCTURE_SCRIPT) continue;
+  const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
+  const pollers = pollerPlan(hasNearby, hasStructures);
+  for (const [source, bytes] of input.template) {
+    const path = pollers.outputPath(source);
+    if (!path) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
       if (!replaced(path)) files.set(path, bytes);
     }
@@ -182,12 +185,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     preserveLegacyCompletion(files, input.config);
     await writeSounds(files, input.config, input.soundFiles);
   }
-  if (!forPreview && artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")))) {
-    const root = "Quests_BP/scripts/conditions/";
-    const poll = root + "poll.js";
-    putText(files, root + "nearbyBlock.js", nearbyModule);
-    putText(files, poll, `import { startNearby } from "./nearbyBlock.js";\n${decode(files.get(poll))}\nstartNearby(progressGate);\n`);
-  }
+  if (pollers.source) putText(files, "Quests_BP/scripts/generated/pollers.js", pollers.source);
   const built = await buildLayouts(input.config, input.lang);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);
@@ -203,10 +201,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
-  if (hasStructures) {
-    const main = "Quests_BP/scripts/main.js";
-    putText(files, main, decode(files.get(main)) + '\nimport { startStructurePolling } from "./conditions/structures.js";\nstartStructurePolling();\n');
-  }
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);

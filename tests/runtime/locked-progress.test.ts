@@ -1,4 +1,3 @@
-import nearbySource from "../../src/export/nearbyBlock.js?raw";
 import { describe, expect, it, vi } from "vitest";
 import { nodeStatusSlot as previewSlot } from "../../src/export/statusBadge";
 import { loadRuntime, mockContainer } from "./chest-harness";
@@ -214,7 +213,7 @@ describe("locked progress", () => {
       { id: "old", deps: ["missing"], lockedProgress: "afterUnlock", conditions: [{ id: "c", type: "reach_height", y: 10, direction: "above" }] },
     ]);
     const campaigns = new Map([[h.campaign.id, h.campaign]]);
-    const poll = loadRuntime<{ pollStep: (tick: number) => { checks: number } }>("conditions/poll.js", ["pollStep"], {
+    const poll = loadRuntime<{ pollStep: (tick: number) => { checks: number } }>("conditions/pollCore.js", ["pollStep"], {
       system: { currentTick: 100 },
       world: { getAllPlayers: () => [h.player], getDynamicProperty: h.player.getDynamicProperty, setDynamicProperty: h.player.setDynamicProperty },
       campaigns,
@@ -246,14 +245,14 @@ describe("locked progress", () => {
 describe("nearby block polling", () => {
   const nearby = { id: "c", type: "nearby_block", blockId: "minecraft:stone", radius: 8, count: 1 };
   function start(h: ReturnType<typeof setup>, players: typeof h.player[]) {
-    const gate = loadRuntime<Record<string, unknown>>("conditions/poll.js", ["progressGate"], { unlocked: h.store.unlocked });
+    const gate = loadRuntime<Record<string, unknown>>("conditions/poll.js", ["pollEligibility"], { unlocked: h.store.unlocked });
     let step!: () => void;
     const system = { currentTick: 0, runInterval(fn: () => void) { step = fn; } };
     class BlockVolume { constructor(public from: unknown, public to: unknown) {} }
     const deps = { ...h.store, ...h.conditions, ...gate, system, world: { getAllPlayers: () => players },
       BlockVolume, campaigns: new Map([[h.campaign.id, h.campaign]]), activeBountyCampaign: () => undefined, scopeFor: () => h.scope };
-    new Function(...Object.keys(deps), nearbySource.replace(/^import .*;$/gm, "").replace(/^export /gm, "") +
-      "\nstartNearby(progressGate);")(...Object.values(deps));
+    const { startNearby } = loadRuntime<{ startNearby: (gate: unknown) => void }>("conditions/nearbyBlock.js", ["startNearby"], deps);
+    startNearby(gate.pollEligibility);
     return (tick: number) => { system.currentTick = tick; step(); };
   }
 
@@ -323,7 +322,8 @@ it("shares structure discoveries without crediting afterUnlock or a tighter radi
     ...h.store, activeBountyCampaign: () => undefined, scopeFor: () => h.scope, completeCondition: h.conditions.completeCondition,
   });
   const placements = { "ms:ruin": { dimensionId: "minecraft:overworld", salt: 18270107, spacing: 24, separation: 8 } };
-  const poll = () => api.inspectStructures(h.player, [[h.campaign, api.entries(h.campaign)]], placements, "-912345678901234567");
+  const { pollEligibility } = loadRuntime<Record<string, unknown>>("conditions/poll.js", ["pollEligibility"], h.store);
+  const poll = () => api.inspectStructures(h.player, [[h.campaign, api.entries(h.campaign)]], placements, "-912345678901234567", pollEligibility);
   h.player.location = { x: -612, y: 40, z: 1336 };
   poll();
   expect(h.record("direct").complete).toBe(true);

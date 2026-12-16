@@ -18,7 +18,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
       ["LOTTERY_SUB", "LOTTERY_SPIN_TICKS", "LOTTERY_RARITIES", "lotteryBigWin", "lotteryDistance", "lotteryFrame", "lotteryTag"], {});
     dependencies = { ...lottery, ...dependencies };
   }
-  if (["ui/chest.js", "main.js", "conditions/poll.js"].includes(path)) {
+  if (["ui/chest.js", "main.js", "conditions/pollCore.js"].includes(path)) {
     // Pure any-of helpers from the conditions module; tests can still override them.
     const anyOf = loadRuntime<Record<string, unknown>>("conditions/index.js", ["collectCount", "itemEventKeys"], {});
     dependencies = { ...anyOf, ...dependencies };

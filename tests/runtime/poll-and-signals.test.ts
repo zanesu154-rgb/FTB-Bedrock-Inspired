@@ -282,7 +282,7 @@ function createPollAndSignalHarness(spec: {
     pollStep: (tick?: number) => { playersChecked: number; checks: number };
     clearPollState: (id: string) => void;
     startPolling: () => void;
-  }>("conditions/poll.js", ["pollStep", "clearPollState", "startPolling"], {
+  }>("conditions/pollCore.js", ["pollStep", "clearPollState", "startPolling"], {
     system, world, campaigns,
     completeCondition: conditionsMod.completeCondition,
     conditionState: store.conditionState,

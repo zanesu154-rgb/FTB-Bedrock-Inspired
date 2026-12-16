@@ -69,7 +69,7 @@ it("preserves per-pack placements through backups, removal and undo and exports 
   const source = read("Quests_BP/scripts/config/quests_config.js");
   expect(source).toContain("triangular");
   expect(source).not.toContain("ms:other");
-  expect(read("Quests_BP/scripts/main.js")).toContain("startStructurePolling()");
+  expect(read("Quests_BP/scripts/generated/pollers.js")).toContain('registerPoller("enter_structure", startStructurePolling)');
   checkVersions(result.files, [1, 26, 10], "2.6.0");
   for (const path of ["Quests_BP/manifest.json", "Quests_RP/manifest.json"]) {
     const files = new Map(result.files);
