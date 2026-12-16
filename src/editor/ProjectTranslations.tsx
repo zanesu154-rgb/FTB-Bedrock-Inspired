@@ -49,7 +49,7 @@ function ExportDialog({ close }: { close: () => void }) {
   const [target, setTarget] = useState<string>(targets[0].id);
   const [exclude, setExclude] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string>();
   const missing = projectKeys(config, lang).filter(key => !lang[source]?.[key]?.trim());
 
   async function save() {
@@ -60,7 +60,7 @@ function ExportDialog({ close }: { close: () => void }) {
       downloadFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), source + "-" + target + ".csv");
       close();
     } catch {
-      setError(t("csv.failure"));
+      setError("csv.failure");
       setBusy(false);
     }
   }
@@ -85,7 +85,7 @@ function ExportDialog({ close }: { close: () => void }) {
       <label className="modal-check"><input type="checkbox" checked={exclude} disabled={busy}
         onChange={event => setExclude(event.target.checked)} />{t("csv.excludeMissing")}</label>
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{t(error)}</p>}
   </Modal>;
 }
 
@@ -138,7 +138,7 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
   const [rows, setRows] = useState<CsvRow[]>([]);
   const [approved, setApproved] = useState(new Set<number>());
   const [exclude, setExclude] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | CsvError>();
   const [busy, setBusy] = useState(true);
   const { added, modified, problem } = counts(rows);
   const changes = added + modified;
@@ -154,7 +154,7 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
         setData(bytes);
         setRows(result);
       } catch (e) {
-        if (active) setError(e instanceof CsvError ? location(e) + " · " + t(e.issue) : t("csv.failure"));
+        if (active) setError(e instanceof CsvError ? e : "csv.failure");
       } finally {
         if (active) setBusy(false);
       }
@@ -169,7 +169,7 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
     try {
       const current = useEditor.getState();
       if (current.projectId !== projectId || current.config !== snapshot.config || current.lang !== snapshot.lang) {
-        setError(t("csv.conflict"));
+        setError("csv.conflict");
         return;
       }
       const verified = await previewProjectCsv(snapshot.config, snapshot.lang, data, next);
@@ -182,7 +182,7 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
         setExclude(false);
       }
     } catch {
-      setError(t(commit ? "ui.saveFailed" : "csv.failure"));
+      setError(commit ? "ui.saveFailed" : "csv.failure");
     } finally {
       setBusy(false);
     }
@@ -191,7 +191,7 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
   return <Modal title={t("csv.preview")} onClose={() => close(0)} busy={busy} onSubmit={() => review(approved, true)}
     footer={<button className="modal-action" disabled={busy || blocked}>{t("csv.confirm", { count: changes })}</button>}>
     <p className="mb-2">{file.name}</p>
-    {error && <p role="alert" className="text-[var(--error)]">{error}</p>}
+    {error && <p role="alert" className="text-[var(--error)]">{error instanceof CsvError ? location(error) + " · " + t(error.issue) : t(error)}</p>}
     {busy && !data && <p role="status">{t("ui.preparing")}…</p>}
     {data && <>
       <Summary rows={rows} />

@@ -1,3 +1,4 @@
+import { useSiteNotice } from "../ui/useSiteNotice";
 import { demoFrame } from "./tour/demo";
 import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
@@ -86,7 +87,7 @@ export function GraphCanvas() {
   const [resizing, setResizing] = useState(false);
   const resizeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(resizeTimer.current), []);
-  const [clipboardStatus, setClipboardStatus] = useState("");
+  const [clipboardStatus, setClipboardStatus] = useSiteNotice();
   useEffect(() => {
     const keys = (event: KeyboardEvent) => setShowIds(event.ctrlKey && event.shiftKey && !document.querySelector(".modal-root[open]"));
     const reset = () => setShowIds(false);
@@ -101,7 +102,7 @@ export function GraphCanvas() {
   }, []);
   useEffect(() => {
     if (!clipboardStatus) return;
-    const timer = setTimeout(() => setClipboardStatus(""), 2400);
+    const timer = setTimeout(() => setClipboardStatus(undefined), 2400);
     return () => clearTimeout(timer);
   }, [clipboardStatus]);
   useEffect(() => { setLinkFrom(undefined); setHoveredQuest(null); }, [campaignId, chapterId, pageId]);
@@ -390,9 +391,9 @@ export function GraphCanvas() {
           { label: uiText("ui.copyID"), run: async () => {
             try {
               await navigator.clipboard.writeText(id);
-              setClipboardStatus(uiText("ui.questIDCopied"));
+              setClipboardStatus({ key: "ui.questIDCopied" });
             } catch {
-              setClipboardStatus(uiText("ui.couldNotAccessTheSystemClipboard"));
+              setClipboardStatus({ key: "ui.couldNotAccessTheSystemClipboard" });
             }
           } },
           { label: uiText("ui.addSuccessor"), run: () => chain(id, "x") },

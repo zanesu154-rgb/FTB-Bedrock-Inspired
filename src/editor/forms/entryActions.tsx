@@ -1,3 +1,4 @@
+import { useSiteNotice } from "../../ui/useSiteNotice";
 import { StructureDialog, structureMenu } from "./StructureFields";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -39,14 +40,17 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
   /** No hover tooltips (another floating panel is open). */
   quiet?: boolean;
 }) {
-  const { itemNames, lang, locale } = useEditor();
+  const { itemNames, lang, locale, siteLocale } = useEditor();
   const [pending, setPending] = useState<Pending>();
   const [counting, setCounting] = useState<{ group: Group; id: string }>();
   const [family, setFamily] = useState<string>();
   const [tip, setTip] = useState<{ x: number; y: number; lines: string[]; error?: string }>();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useSiteNotice();
   const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(tipTimer.current), []);
+  useEffect(() => {
+    setTip(undefined);
+    return () => clearTimeout(tipTimer.current);
+  }, [siteLocale]);
   const press = useMenuLongPress();
   const issues = useContext(FieldIssues);
   const context = { itemNames, lang, locale };
@@ -64,7 +68,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     else setPending(value);
   };
   const openAddMenu = (group: Group, x: number, y: number) => {
-    setStatus("");
+    setStatus(undefined);
     hideTip();
     onMenu?.();
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
@@ -112,8 +116,8 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       { label: uiText("ui.copyID"), run: async () => {
         try {
           await navigator.clipboard.writeText(item.id);
-          setStatus(uiText("ui.entryIDCopied"));
-        } catch { setStatus(uiText("ui.couldNotAccessTheSystemClipboard")); }
+          setStatus({ key: "ui.entryIDCopied" });
+        } catch { setStatus({ key: "ui.couldNotAccessTheSystemClipboard" }); }
       } },
     ]); };
     const firstError = issues.find(issue => issue.severity === "error" &&

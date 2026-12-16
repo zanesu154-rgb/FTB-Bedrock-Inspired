@@ -1,3 +1,4 @@
+import { useTransientError } from "../../ui/useSiteNotice";
 import { catalogLocale } from "../../i18n/registry";
 import { useResourceNames } from "../useResourceNames";
 import { editorArtwork, releaseItemIconIds, useReleaseArt } from "../releaseArt";
@@ -111,7 +112,7 @@ export function IconUpload({ onSelect, standalone = false }: { onSelect: (id: st
   const [file, setFile] = useState<File | null>(null);
   const [iconId, setIconId] = useState("custom_icon");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientError();
   return <>
     <button type="button" className="ghost" onClick={() => picker.current?.click()}>{uiText(standalone ? "ui.uploadPNGIcon" : "ui.upload")}</button>
     <input ref={picker} hidden aria-label={uiText("ui.uploadPNGIcon")} type="file" accept="image/png" onChange={event => {

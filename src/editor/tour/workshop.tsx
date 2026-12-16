@@ -1,7 +1,8 @@
+import { useSiteNotice } from "../../ui/useSiteNotice";
 import { useState } from "react";
 import { uiText as t } from "../../ui/siteLanguage";
 export function Workshop() {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useSiteNotice();
   const [order, setOrder] = useState<number[]>([]);
   return (
     <div className="tour-form install-order" data-tour="install-order">
@@ -13,11 +14,11 @@ export function Workshop() {
           onClick={() => {
             if (i !== order.length) {
               setOrder([]);
-              setMessage(t("ui.tryADifferentOrder"));
+              setMessage({ key: "ui.tryADifferentOrder" });
               return;
             }
             setOrder([...order, i]);
-            setMessage("");
+            setMessage(undefined);
           }}
         >
           {order.includes(i) && i + 1 + ". "}

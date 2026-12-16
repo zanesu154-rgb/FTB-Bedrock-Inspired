@@ -1,10 +1,10 @@
-import { uiText } from "../i18n/messages";
+import { useSiteNotice } from "../ui/useSiteNotice";
 import { useEffect, useState } from "react";
 import { db, type ScreenshotComparison } from "../store/db";
 
 export function useComparison(projectId: string | null) {
   const [saved, setSaved] = useState<ScreenshotComparison>();
-  const [error, setError] = useState("");
+  const [error, setError] = useSiteNotice();
   const [image, setImage] = useState<{ blob: Blob; url: string }>();
   const settings = saved?.projectId === projectId ? saved : undefined;
   const screenshot = settings?.screenshot;
@@ -12,12 +12,12 @@ export function useComparison(projectId: string | null) {
   useEffect(() => {
     let canceled = false;
     if (!projectId) return;
-    setError("");
+    setError(undefined);
     void db.comparisons.get(projectId).then(row => {
       if (!canceled) setSaved(row ?? {
         projectId, width: 1920, height: 1080, scale: 4, opacity: .5, difference: false, enabled: false,
       });
-    }).catch(() => { if (!canceled) setError(uiText("error.useComparison.11")); });
+    }).catch(() => { if (!canceled) setError({ key: "error.useComparison.11" }); });
     return () => { canceled = true; };
   }, [projectId]);
 
@@ -32,7 +32,7 @@ export function useComparison(projectId: string | null) {
     if (!settings) return;
     const next = { ...settings, ...patch };
     setSaved(next);
-    void db.comparisons.put(next).catch(() => setError(uiText("error.useComparison.12")));
+    void db.comparisons.put(next).catch(() => setError({ key: "error.useComparison.12" }));
   }
 
   return { settings, error, update, url: image && image.blob === screenshot ? image.url : undefined };

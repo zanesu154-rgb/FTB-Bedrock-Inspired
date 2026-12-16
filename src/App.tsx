@@ -5,7 +5,7 @@ import { ProjectTranslations } from "./editor/ProjectTranslations";
 import { downloadFile } from "./ui/download";
 import { formatLanguageCaption, languageCaption } from "./editor/languageCaption";
 import { projectKeys, resolveProjectText } from "./schema/projectText";
-import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages } from "./i18n/registry";
+import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages, type SiteLocale } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
@@ -33,6 +33,7 @@ import { uiText as dictionaryText } from "./i18n/messages";
 import { effectiveLockedProgress, lockedProgressSource } from "./schema/lockedProgress";
 import type { LockedProgress } from "./schema/quest";
 import { uiText } from "./ui/siteLanguage";
+import { useSiteNotice, useTransientError } from "./ui/useSiteNotice";
 import { DEFAULT_SIMULATION } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
@@ -738,13 +739,13 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
 function RowGenerator() {
   const [generator, setGenerator] = useState(false);
   const [row, setRow] = useState({ count: 5, ...firstSafeCenter });
-  const [error, setError] = useState("");
+  const [error, setError] = useSiteNotice();
   const generateChain = useEditor(state => state.generateChain);
   return <>
-    <button className="ghost" onClick={() => { setError(""); setGenerator(true); }}>{uiText("ui.generateRow")}</button>
+    <button className="ghost" onClick={() => { setError(undefined); setGenerator(true); }}>{uiText("ui.generateRow")}</button>
       {generator && <Modal title={uiText("ui.generateRow")} onClose={() => setGenerator(false)} onSubmit={() => {
         if (generateChain(row.count, "x", undefined, row)) setGenerator(false);
-        else setError(uiText("ui.theRowDoesNotFitHereChangeThe"));
+        else setError({ key: "ui.theRowDoesNotFitHereChangeThe" });
       }} footer={<button className="modal-action">{uiText("ui.generate")}</button>}>
         {([["count", uiText("ui.count")], ["x", uiText("ui.startX")], ["y", uiText("ui.startY")]] as const).map(([key, label]) => <label key={key} className="field">{label}
           <input type="number" required step="1" min={key === "count" ? 1 : 0} max={key === "count" ? 100 : 4096}
@@ -1091,7 +1092,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
 function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const [unlocking, setUnlocking] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useTransientError();
   const campaign = state.config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
   const page = chapter?.pages.find(({ id }) => id === state.pageId);
@@ -1516,7 +1517,12 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
   const mainPacks = requiredMainPacks(usedResources.values());
   const [confirmOver, setConfirmOver] = useState(false);
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState<ExportNotice>();
+  const message = notice && ("summary" in notice ? exportSummary(notice.summary, state.siteLocale)
+    : "key" in notice ? uiText(notice.key) : notice.locale === state.siteLocale ? uiText(notice.error) : "");
+  useEffect(() => {
+    if (notice && "error" in notice && notice.locale !== state.siteLocale) setNotice(undefined);
+  }, [notice, state.siteLocale]);
   const [busy, setBusy] = useState(false);
   const release = useMemo(() => loadPackReleaseIcons(state.config, state.uploadedIconIds), [state.config, state.uploadedIconIds]);
   const [art, setArt] = useState<Awaited<typeof release>>();
@@ -1570,7 +1576,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning" && issue.code !== "when.art.download");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setMessage, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setNotice, setBusy, { copyImportedTextures, includeMainPackDependencies }, bothTargets, replaceDownloads); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
@@ -1663,16 +1669,16 @@ function Corrupt() {
   );
 }
 
-function resourceCountText(count: number) {
+function resourceCountKey() {
   const mixed = Object.values(useEditor.getState().importedResources).some(({ kind }) => kind !== "item" && kind !== "block");
-  return uiText(mixed ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks").replace("{n}", String(count));
+  return mixed ? "ui.foundNResources" : "ui.recognizedNItemsOrBlocks";
 }
 
 function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: number; onReference: (issue: Issue) => void }) {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useSiteNotice();
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  useLayoutEffect(() => { if (epoch) { setExpanded(false); setStatus(""); } }, [epoch]);
+  useLayoutEffect(() => { if (epoch) { setExpanded(false); setStatus(undefined); } }, [epoch]);
   const [main, ...addons] = useEditor(state => state.packFiles);
   const catalog = useEditor(state => state.packCatalog);
   const projectId = useEditor(state => state.projectId);
@@ -1686,7 +1692,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     if (!pack) return;
     const missing = packRemovalReferences(config, catalog, id, useEditor.getState().uploadedIconIds);
     if (pack.kind === "main" || missing.length) setRemoving(id);
-    else { setStatus(""); useEditor.getState().removeImportedPack(id); }
+    else { setStatus(undefined); useEditor.getState().removeImportedPack(id); }
   }
   function removeButton(id?: string) {
     return <button type="button" className="pack-remove" disabled={busy || !id} title={uiText(id ? "ui.packs.remove" : "ui.packs.legacyReimport")}
@@ -1700,13 +1706,13 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     if (!files.length) return;
     if (main && !append && !window.confirm(uiText("ui.replaceTheMainPackAndAllItsAdd"))) return;
     setBusy(true);
-    setStatus(uiText(append ? "ui.readingAddOns" : "ui.readingMainPack"));
+    setStatus({ key: append ? "ui.readingAddOns" : "ui.readingMainPack" });
     try {
       const imported = await importMainPack(files, append);
       if (!append) setExpanded(false);
-      setStatus(resourceCountText(imported));
+      setStatus({ key: resourceCountKey(), args: { n: imported } });
     } catch (error) {
-      setStatus(`${uiText(append ? "ui.unableToReadAddOns" : "ui.unableToReadMainPack")} · ${errorMessage(error)}`);
+      setStatus({ key: append ? "ui.unableToReadAddOns" : "ui.unableToReadMainPack", error: rawError(error) });
     } finally { setBusy(false); }
   }
   function packInput(kind: "main" | "append") {
@@ -1744,7 +1750,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     </>}
     {catalog.legacyAddons.length > 0 && <small className="pack-legacy-note">{uiText("ui.packs.legacyReimport")}</small>}
     {selectedPack && <Modal title={uiText("ui.packs.remove")} onClose={() => setRemoving(null)} onSubmit={() => {
-      setStatus(""); useEditor.getState().removeImportedPack(selectedPack.id); setRemoving(null);
+      setStatus(undefined); useEditor.getState().removeImportedPack(selectedPack.id); setRemoving(null);
     }} footer={<button className="modal-action">{uiText("ui.delete")}</button>}>
       <p>{uiText(selectedPack.kind === "main" ? "ui.packs.removeMainConfirm" : "ui.packs.removeConfirm").replace("{name}", () => selectedPack.name)}</p>
       {affected.length > 0 && <>
@@ -1757,14 +1763,14 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
         {affected.length > 20 && <p>{uiText("ui.packs.moreReferences").replace("{n}", String(affected.length - 20))}</p>}
       </>}
     </Modal>}
-    {(status || count > 0) && <small role="status">{status || resourceCountText(count)}</small>}
+    {(status || count > 0) && <small role="status">{status || dictionaryText(resourceCountKey(), { n: count })}</small>}
   </div>;
 }
 
 function Backup({ epoch }: { epoch?: number }) {
   useLayoutEffect(() => { if (epoch) { setFile(null); setImporting(false); setMessage(""); } }, [epoch]);
   const restoreProject = useEditor((state) => state.restoreProject);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useTransientError();
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -1778,7 +1784,7 @@ function Backup({ epoch }: { epoch?: number }) {
         try {
           await exportBackup();
         } catch (error) {
-          setMessage(`${uiText("ui.backupFailed")} · ${errorMessage(error)}`);
+          setMessage(uiText("ui.backupFailed") + " · " + errorMessage(error));
         } finally {
           setBusy(false);
         }
@@ -1798,7 +1804,7 @@ function Backup({ epoch }: { epoch?: number }) {
             await restoreProject(await file.text());
             setImporting(false);
           } catch (error) {
-            setMessage(`${uiText("ui.importFailedTheOriginalBackupWasPreserved")} · ${errorMessage(error)}`);
+            setMessage(uiText("ui.importFailedTheOriginalBackupWasPreserved") + " · " + errorMessage(error));
           } finally {
             setBusy(false);
           }
@@ -1821,8 +1827,12 @@ async function exportBackup() {
   downloadFile(new Blob([json], { type: "application/json" }), "tzgq-project.json");
 }
 
+function rawError(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function errorMessage(error: unknown) {
-  return uiText(error instanceof Error ? error.message : String(error));
+  return uiText(rawError(error));
 }
 
 function useIssues(): Issue[] {
@@ -1873,11 +1883,27 @@ function iconPackSummary(count: number, bytes: number) {
   return uiText("ui.count3DIconsBytesBytes").replace("{count}", String(count)).replace("{bytes}", String(bytes));
 }
 
-async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: string) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }, bothTargets = false, setDownloads: (files: { name: string; url: string }[]) => void = () => {}) {
+type ExportSummary = Pick<Awaited<ReturnType<typeof buildPack>>, "uiStats" | "iconStats" | "omittedQuestButtons" | "packDependencies">;
+type ExportNotice = { key: string } | { summary: ExportSummary } | { error: string; locale: SiteLocale };
+
+function exportSummary(result: ExportSummary, locale: SiteLocale) {
+  const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
+  const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
+    `${campaignId}/${chapterId}/${pageId} · ${questId}`);
+  const mainPacks = result.packDependencies.length ? `\n${uiText("ui.addOnsRequiredInTheWorld")}\n` +
+    result.packDependencies.map(pack => `${pack.name}${pack.version ? ` · ${pack.version.join(".")}` : ""}`).join("\n") : "";
+  const clipping = omitted.length ? `\n${uiText("ui.tasksOutsideTheCanvasExportedWithoutButtons")}:\n${omitted.join("\n")}` : "";
+  const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
+  const stats = message(locale, "ui.exportStats", { total, shared, graph, detail, averageDetail, maxDetail });
+  const componentText = message(locale, "ui.components", { breakdown });
+  return `${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${controlsWarning(result.uiStats.controls, locale)}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`;
+}
+
+async function runExport(name: string, versionText: string, confirmOverLimit: boolean, grantStarterBook: boolean, animateIconSequences: boolean, toastStyle: ToastStyle, toastMaxVisible: number, release: ReturnType<typeof loadPackReleaseIcons>, setMessage: (value: ExportNotice) => void, setBusy: (value: boolean) => void, importOptions: { copyImportedTextures: boolean; includeMainPackDependencies: boolean }, bothTargets = false, setDownloads: (files: { name: string; url: string }[]) => void = () => {}) {
   const state = useEditor.getState();
   const parts = versionText.split(".").map((part) => Number(part));
   if (parts.length !== 3 || parts.some((part) => !Number.isSafeInteger(part) || part < 0)) {
-    setMessage(uiText("ui.enterThreeVersionNumbersEG10"));
+    setMessage({ key: "ui.enterThreeVersionNumbersEG10" });
     return;
   }
   setBusy(true);
@@ -1923,7 +1949,7 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       const same = state.identity.contentHash === contentHash;
       const index = parts.findIndex((part, i) => part !== state.identity!.version[i]);
       if ((!same && index < 0) || (index >= 0 && parts[index] < state.identity.version[index])) {
-        setMessage(uiText("ui.theExportVersionMustBeNewerThanThe"));
+        setMessage({ key: "ui.theExportVersionMustBeNewerThanThe" });
         return;
       }
     }
@@ -1939,18 +1965,10 @@ async function runExport(name: string, versionText: string, confirmOverLimit: bo
       return { name: file, url };
     });
     setDownloads(saved);
-    const { total, shared, graph, detail, warning, averageDetail, maxDetail, components } = result.uiStats;
-    const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
-      `${campaignId}/${chapterId}/${pageId} · ${questId}`);
-    const mainPacks = result.packDependencies.length ? `\n${uiText("ui.addOnsRequiredInTheWorld")}\n` +
-      result.packDependencies.map(pack => `${pack.name}${pack.version ? ` · ${pack.version.join(".")}` : ""}`).join("\n") : "";
-    const clipping = omitted.length ? `\n${uiText("ui.tasksOutsideTheCanvasExportedWithoutButtons")}:\n${omitted.join("\n")}` : "";
-    const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
-    const stats = message(state.siteLocale, "ui.exportStats", { total, shared, graph, detail, averageDetail, maxDetail });
-    const componentText = message(state.siteLocale, "ui.components", { breakdown });
-    setMessage(`${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${controlsWarning(result.uiStats.controls, state.siteLocale)}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`);
+    const { uiStats, iconStats, omittedQuestButtons, packDependencies } = result;
+    setMessage({ summary: { uiStats, iconStats, omittedQuestButtons, packDependencies } });
   } catch (error) {
-    setMessage(errorMessage(error));
+    setMessage({ locale: state.siteLocale, error: rawError(error) });
   } finally {
     setBusy(false);
   }
