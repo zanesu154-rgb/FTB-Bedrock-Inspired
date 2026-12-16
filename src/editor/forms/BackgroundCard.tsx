@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useTransientError } from "../../ui/useSiteNotice";
+import { useRef } from "react";
 import { canvasViewport, projectBook } from "../canvasFit";
 import { pngSize } from "../nineSlice";
 import {
@@ -105,7 +106,7 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
   const state = useEditor();
   const chapter = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters.find(c => c.id === (chapterId ?? state.chapterId));
   const page = chapter?.pages.find(p => p.id === state.pageId);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientError();
   const picker = useRef<HTMLInputElement>(null);
   const replacing = useRef<string | undefined>(undefined);
   if (scope !== "book" && (!chapter || chapter.id !== state.chapterId || (scope === "page" && !page))) return null;

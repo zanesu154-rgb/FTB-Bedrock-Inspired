@@ -17,6 +17,21 @@ try {
   await page.goto(url);
   const fileMenu = page.getByText("文件", { exact: true });
   await fileMenu.click();
+  const status = page.locator(".file-menu .pack-catalog-import small[role=status]");
+  const language = page.locator(".language-menu:visible");
+  async function switchLanguage(locale) {
+    await language.locator("summary").click();
+    await language.locator('[lang="' + locale + '"]').click();
+    await page.locator(".file-menu:visible summary").first().click();
+  }
+  await page.getByLabel("导入主包", { exact: true }).setInputFiles({
+    name: "empty.mcpack", mimeType: "application/zip", buffer: await new JSZip().generateAsync({ type: "nodebuffer" }),
+  });
+  await status.filter({ hasText: "主包读取失败" }).waitFor();
+  await switchLanguage("en-US");
+  assert.match(await status.innerText(), /^Unable to read main pack · No item, block/);
+  await switchLanguage("zh-CN");
+  assert.match(await status.innerText(), /^主包读取失败 · 没有找到物品/);
   const zip = new JSZip();
   zip.file("manifest.json", JSON.stringify({ header: { name: "World testing", uuid: "11111111-1111-4111-8111-111111111111", version: [1, 0, 0] } }));
   zip.file("scripts/main.js", 'event.dimensionRegistry.registerCustomDimension("ms:inner_world")');
@@ -26,6 +41,11 @@ try {
     name: "world.mcaddon", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
   await page.locator(".pack-name-row").filter({ hasText: "world.mcaddon" }).first().waitFor();
+  assert.equal(await status.innerText(), "已识别 2 项资源");
+  await switchLanguage("en-US");
+  assert.equal(await status.innerText(), "Found 2 resources");
+  await switchLanguage("zh-CN");
+  assert.equal(await status.innerText(), "已识别 2 项资源");
   await fileMenu.click();
   await page.locator('[data-quest="ready"] svg').click();
   for (const [type, id, name] of [["到达群系", "ms:grove", "树丛"], ["到达维度", "ms:inner_world", "内世界"]]) {

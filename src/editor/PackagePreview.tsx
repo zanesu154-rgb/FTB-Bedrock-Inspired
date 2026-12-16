@@ -1,3 +1,4 @@
+import { useTransientError } from "../ui/useSiteNotice";
 import { pagePanelLayer } from "../export/uiLayers";
 import type { BuiltPage } from "../export/layout";
 import { resolveProjectText } from "../schema/projectText";
@@ -266,7 +267,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
     ready.inputs.chapterId === state.chapterId && ready.inputs.pageId === state.pageId ? ready.artifact : undefined;
   const artifact = fresh ?? stale;
   const previewConfig = artifact ? ready?.inputs.config : undefined;
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientError();
   const { resolution, guiScale } = simulation;
   const defaultPreset = resolution.width === PHONE_GUI.width && resolution.height === PHONE_GUI.height ? "phone" : SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
     ? `${resolution.width}x${resolution.height}` : "custom";

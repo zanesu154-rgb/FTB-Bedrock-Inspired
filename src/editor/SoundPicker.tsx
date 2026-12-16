@@ -1,3 +1,4 @@
+import { useTransientError } from "../ui/useSiteNotice";
 import { useEffect, useRef, useState } from "react";
 import challengeUrl from "../assets/challenge.ogg?url";
 import { uiText as t } from "../i18n/messages";
@@ -108,7 +109,7 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
   const [draft, setDraft] = useState(initial);
   const [tab, setTab] = useState<Tab>(value && value.source !== "silent" ? value.source : "vanilla");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientError();
   const assets = config.soundAssets ?? {};
   const id = draft?.id;
   const imported = draft?.source === "imported";
