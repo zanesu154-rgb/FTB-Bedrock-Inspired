@@ -1,3 +1,4 @@
+import { NORMALIZED_HOVER } from "./statusBadge";
 import type { SiteLocale } from "../i18n/registry";
 import { message } from "../i18n/messages";
 import baseline from "../i18n/legacyNames.json";
@@ -521,7 +522,7 @@ function lotteryDialog(
     resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(x - 10, 7, 20, 20), iconStrips, usedAnims, { layer: 4 });
   const boundCell = (k: number, x: number): UiControl => ({
     ...box(x - 10, 7, 20, 20), type: "image", layer: 4, collection_index: d + LOTTERY_CELL_SLOT + k + 2,
-    bindings: [hover, view("(#hover_text - '§f' - '§o' - '§r')", "#texture")],
+    bindings: [hover, view(NORMALIZED_HOVER, "#texture")],
   });
   return gate(`|lottery:${r}|`, state, {
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,

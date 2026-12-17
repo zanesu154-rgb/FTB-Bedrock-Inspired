@@ -108,17 +108,26 @@ it("reports missing-pack policy for ordered previous chapters and explicit unloc
   expect(hints()).toEqual([]);
 });
 
-it("splits the missing-addon marker and rejects consecutive bars inside a binding literal", async () => {
+it("removes missing-addon markers left to right and allows consecutive bars in literals", async () => {
   const input = fixture();
   input.config.campaigns[0].quests[0].rewards = [gem];
   const { files, built } = await buildPackFiles(input);
   const path = "Quests_RP/ui/chest_screen.json";
   const text = new TextDecoder().decode(files.get(path));
-  const split = "- '|chapter_locked|' - '|missing|'";
+  const split = "- '|chapter_locked|') - '|missing|'";
   expect(text).toContain(split);
-  expect(checkChestUi(files, built.tree as LayoutIndex)).toEqual([]);
-  files.set(path, new TextEncoder().encode(text.replace(split, "- '|chapter_locked||missing|'")));
-  expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("|chapter_locked||missing|"))).toBe(true);
+  const issues = () => checkChestUi(files, built.tree as LayoutIndex);
+  expect(issues()).toEqual([]);
+  files.set(path, new TextEncoder().encode(text.replace(split, "- '|chapter_locked||missing|')")));
+  expect(issues()).toEqual([]);
+  files.set(path, new TextEncoder().encode(text.replace(split, "- '|chapter_locked|' - '|missing|')")));
+  expect(issues().some(error => error.includes("- '|chapter_locked|' - '|missing|'"))).toBe(true);
+  files.set(path, new TextEncoder().encode(text));
+  const hud = "Quests_RP/ui/hud_screen.json";
+  files.set(hud, new TextEncoder().encode(JSON.stringify({
+    bindings: [{ source_property_name: "(#tzgq_kind - 'q' - 'b' - 'f')" }],
+  })));
+  expect(issues()).toEqual([expect.stringContaining(hud)]);
 });
 
 it("keeps both UUIDs for an add-on with one display title in required mode", async () => {

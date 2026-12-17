@@ -78,7 +78,9 @@ it("matches the current quest book export byte for byte", async () => {
   // - Quests_RP/ui/chest_screen.json: hourglass hover line
   // - Quests_RP/texts/*.lang: tzgq.ui.hourglass and tzgq.ui.more_completed
   // - Quests_RP/textures/tzgq/status_badge_h.png: added
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f7134fc5d0b137786518ff597f1802efdce9bd4f25b61e28befe00433617561f"`);
+  // Compared all 232 ZIP entries: only chest_screen.json changed. All 211 hover normalizations
+  // now strip §f, §o and §r left to right. This fixture has no optional chapter or bounty HUD.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"968e14696a7217888b968f608a9c8a1956f023923c5001fa7b3f9c2cf748a919"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -104,7 +106,9 @@ it("matches the export with Release art and packs only referenced icons", async 
   // config/index, rewards/index, ui/chest and ui/toast scripts only. No audio in this fixture.
   // Locked progress changes the same pack files as the sample fixture above. The release-art
   // fixture adds no further entries.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"b800abcda60b300c187b9304febecbafff2758a3b3507be653fbdd7dff8f1816"`);
+  // Compared all 237 ZIP entries: only chest_screen.json changed. All 211 hover normalizations
+  // now strip §f, §o and §r left to right. This fixture has no optional chapter or bounty HUD.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8a801a976111115e51662fb183b2bd8bfc7e78e4d5cd7d67e362e5fd19aedd77"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));
