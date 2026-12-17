@@ -80,7 +80,10 @@ it("matches the current quest book export byte for byte", async () => {
   // - Quests_RP/textures/tzgq/status_badge_h.png: added
   // Compared all 232 ZIP entries: only chest_screen.json changed. All 211 hover normalizations
   // now strip §f, §o and §r left to right. This fixture has no optional chapter or bounty HUD.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"968e14696a7217888b968f608a9c8a1956f023923c5001fa7b3f9c2cf748a919"`);
+  // Claim controls in both fixtures: chest.js, chestDetail.js, chestSlots.js, the shared detail
+  // and disabled footer controls in chest_screen.json, and two UI keys in each exported locale.
+  // Default quests_config.js and slot layout are unchanged.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"64b6632884a334589135a143affd18ef3d5afde62a323bbcc25498cb2005250e"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -108,7 +111,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // fixture adds no further entries.
   // Compared all 237 ZIP entries: only chest_screen.json changed. All 211 hover normalizations
   // now strip §f, §o and §r left to right. This fixture has no optional chapter or bounty HUD.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8a801a976111115e51662fb183b2bd8bfc7e78e4d5cd7d67e362e5fd19aedd77"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8fc3488336a0b421a1be6f83877ebd705b7a0486c1872b2099a6ad1119559708"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

@@ -1,3 +1,6 @@
+import { canonQuest } from "../../src/export/configJs";
+import { validate } from "../../src/schema/validate";
+import { context } from "../helpers";
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
 import { parseConfig } from "../../src/schema/quest";
@@ -38,4 +41,19 @@ it("tracks add-on settings in project history and backups", async () => {
   state().redo();
   state().redo();
   expect(state().config).toEqual(backup.config);
+});
+
+it("round-trips claim exclusions, flags auto-claim and undoes a batch in one step", async () => {
+  const state = useEditor.getState;
+  await state().createProject("Claim controls", "sample");
+  const ids = ["ready", "supplies"];
+  await state().updateQuest(ids[0], { autoClaim: true });
+  state().select({ kind: "quests", ids });
+  state().setClaimExclusion(true);
+  const { config } = await decodeBackup(await state().backupProject());
+  expect(canonQuest(config.campaigns[0].quests.find(q => q.id === "ready")!)).toMatchObject({ excludeFromClaimAll: true });
+  expect(config.campaigns[0].quests.filter(q => q.excludeFromClaimAll).map(q => q.id)).toEqual(ids);
+  expect(validate(config, context())).toContainEqual(expect.objectContaining({ severity: "info", code: "autoclaim.excluded" }));
+  state().undo();
+  expect(state().config.campaigns[0].quests.some(q => q.excludeFromClaimAll)).toBe(false);
 });

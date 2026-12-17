@@ -663,6 +663,10 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
+    if (kind === "claim_all") controls.push({ disabled_shade: {
+      ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 6), alpha: 0.5, collection_index: slot,
+      bindings: [hover, bind(hasTag("|batch_disabled|"), "#visible")],
+    } });
     const labelKind = kind === "back" ? "switch_campaign" : kind === "claim_all" ? "claim_all_short" : kind;
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
@@ -697,6 +701,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ press: {
       ...box([0, 0], ["100%", "100%"], kind === "quest" ? 2 : 5), type: "button", collection_index: slot, bindings: kind === "chapter"
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
+        : kind === "claim_all" ? [details, hover, bind("(not " + hasTag("|batch_disabled|") + ")", "#visible")]
         : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
       ...(kind === "quest" ? { pressed_control: "highlight" } : {}),

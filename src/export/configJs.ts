@@ -70,6 +70,7 @@ export function canonQuest(quest: Quest): unknown {
     ...(quest.optional ? { optional: true } : {}),
     ...(quest.visibility && quest.visibility !== "visible" ? { visibility: quest.visibility } : {}),
     ...(quest.repeatable ? { repeatable: { cooldownSec: quest.repeatable.cooldownSec } } : {}),
+    ...(quest.excludeFromClaimAll ? { excludeFromClaimAll: true } : {}),
     ...(quest.autoClaim ? { autoClaim: true } : {}),
     ...(quest.lockedProgress ? { lockedProgress: quest.lockedProgress } : {}),
     conditions: quest.conditions.map(canonCondition),

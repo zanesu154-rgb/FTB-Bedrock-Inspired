@@ -53,15 +53,15 @@ export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
   { file: "Quests_BP/scripts/conditions/pollCore.js", snippets: ["startPolling", "clearPollState"] },
   { file: "Quests_BP/scripts/conditions/nearbyBlock.js", snippets: ["startNearby", "nearby_block", "pollEligibility"] },
   { file: "Quests_BP/scripts/conditions/structures.js", snippets: ["startStructurePolling", "world.seed", "config.structures", "enter_structure"] },
-  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["modalStart", "bookModals", "pollModal(view)", "entityContainerClosed.subscribe", OVERLAY_MARKER, "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
+  { file: "Quests_BP/scripts/ui/chest.js", snippets: ["claimBatch", "excludeFromClaimAll", "modalStart", "bookModals", "pollModal(view)", "entityContainerClosed.subscribe", OVERLAY_MARKER, "const MODAL_ROWS = 8", "|modal:campaign|", "|modal:claim_all|", "|modal:list:", "modal_quest", NO_TEAM_MODAL, "|selected|", "|unavailable|"] },
   { file: SETTINGS_SCRIPT, snippets: [`export const ${STARTER_BOOK_SETTING}`] },
   { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe", "open_book_hint"] },
-  { file: "Quests_BP/scripts/ui/chestDetail.js", snippets: [OVERLAY_MARKER] },
+  { file: "Quests_BP/scripts/ui/chestDetail.js", snippets: [OVERLAY_MARKER, "claim_all_quest"] },
   { file: "Quests_BP/scripts/generated/layout.js", snippets: ["export const modalStart", "export const bookModals"] },
   { file: "Quests_BP/scripts/ui/session.js", snippets: ['tr("tzgq.ui." + id'] },
   {
     file: "Quests_BP/scripts/ui/chestSlots.js",
-    snippets: [FRAME_PREFIX],
+    snippets: [FRAME_PREFIX, "|batch_disabled|"],
   },
   {
     file: "Quests_BP/scripts/ui/graph.js",

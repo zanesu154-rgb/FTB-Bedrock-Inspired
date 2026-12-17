@@ -572,6 +572,7 @@ function pollDetail(view) {
     detail.pending = pending;
     detail.choice = choice;
     if (execute?.kind === "inspect") inspect(player, campaign, scope, false, detail.quest, snapshot);
+    else if (execute?.kind === "claim_all_quest") claimBatch(view, [detail.quest], snapshot);
     else if (execute?.kind === "choice_pick") {
       const result = claimChoice(player, campaign, scope, detail.quest, execute.entry, execute.optionIndex, snapshot);
       if (result && result !== "success") player.sendMessage(ui(result));
@@ -917,9 +918,14 @@ function claimChapter(view, snapshot = snapshotFor(view)) {
   const { player, campaign, scope, chapter } = view;
   const live = scopeFor(player, campaign);
   if (live?.id !== scope.id || live?.revision !== scope.revision || !canUseChapter(view, chapter, snapshot)) return;
+  return claimBatch(view, campaign.quests.filter(entry => entry.chapterId === chapter.id && !entry.excludeFromClaimAll), snapshot);
+}
+
+function claimBatch(view, quests, snapshot) {
+  const { player, campaign, scope } = view;
   let hasUnclaimedChoice = false;
   const batch = campaign.sounds?.rewardClaimed ? { attempted: 0, granted: 0 } : undefined;
-  for (const quest of campaign.quests.filter(entry => entry.chapterId === chapter.id)) {
+  for (const quest of quests) {
     rollRepeatable(scope, campaign, quest, snapshot);
     if (visibilityFor(view, quest, snapshot) !== "visible") continue;
     const record = snapshot.record(quest.id);

@@ -18,6 +18,7 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
   const visibilities = new Map();
   // The campaign tag shows the campaign's shared sidebar (one per campaign, not one per page).
   const slots = [{ text: "page:" + layout.token.split("/").at(-1) + (sidebar.campaign ? `|camp:${sidebar.campaign}|` : "") }];
+  let canClaimAll = false;
   const claimableChapters = new Set();
   const statuses = new Map();
   const statusOf = id => {
@@ -30,9 +31,15 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
     const visibility = visibilityForQuest(quest);
     states.set(quest.id, state);
     visibilities.set(quest.id, visibility);
+    if (quest.chapterId === sidebar.current && !quest.excludeFromClaimAll &&
+        state === "claimable" && visibility === "visible") canClaimAll = true;
     if (state === "claimable" && visibility === "visible" && requiredQuest(quest)) claimableChapters.add(quest.chapterId);
   }
   for (const action of layout.actions) {
+    if (action.kind === "claim_all" && !canClaimAll) {
+      slots.push({ text: "|batch_disabled|" });
+      continue;
+    }
     let text;
     if (action.kind === "quest") {
       const quest = quests.get(action.id);

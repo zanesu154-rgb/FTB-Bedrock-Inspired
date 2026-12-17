@@ -654,7 +654,8 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { close: titleClose(d) },
       ...navArrows("left", d + DETAIL_PREV_SLOT, d + 4, 8, 43, viewport),
       ...navArrows("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport),
-      { inspect: button("inspect", d + 1, 16, DETAIL_FOOTER_Y, 80, "|enabled|") },
+      { inspect: button("inspect", d + 1, 16, DETAIL_FOOTER_Y, 80, "|inspect|") },
+      { claim_all_quest: button("claim_all_quest", d + 1, 16, DETAIL_FOOTER_Y, 80, "|claim_all_quest|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
       { confirmation: gate("|confirm|", d + 4, {
         type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
@@ -664,7 +665,7 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
             type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
             controls: [
               { frame: image("start_canvas") },
-              ...["claim", "consume"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
+              ...["claim", "consume", "claim_all_quest"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
               { accept: button("confirm", d + 29, 12, 61, 85) },
               { cancel: button("back", d + 30, 110, 61, 85) },
             ],
@@ -872,7 +873,7 @@ export function bountyDetailUi(bounty: Bounty, d: number, language: LangPack | u
   const confirmation = groups.find(group => group.confirmation)!.confirmation;
   const dialog = confirmation.controls!.find(group => group.dialog)!.dialog;
   dialog.controls!.push({ abandon: gate("|abandon|", d + 4, label("tzgq.ui.bounty_abandon_prompt", 12, 35, 186)) });
-  body.controls = groups.filter(group => !("inspect" in group) &&
+  body.controls = groups.filter(group => !("inspect" in group) && !("claim_all_quest" in group) &&
     !Object.keys(group).some(key => key.startsWith("nav_") || key.startsWith("state_")));
   const heading = body.controls.find(group => group.heading)!.heading;
   heading.size = [238, 14];

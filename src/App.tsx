@@ -1,3 +1,4 @@
+import { ClaimExclusion } from "./editor/forms/ClaimExclusion";
 import { createPortal } from "react-dom";
 import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
 import { projectBook, bookFitSize } from "./editor/canvasFit";
@@ -1213,6 +1214,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
+    <ClaimExclusion quests={campaign.quests.filter(q => selection.ids.includes(q.id))} change={state.setClaimExclusion} />
     <p>{uiText("ui.selectedNodesN").replace("{n}", String(selection.ids.length))}</p>
     {state.dragPreview?.kind === "nodes" && <>
       <output>Δx {state.dragPreview.delta.x}, Δy {state.dragPreview.delta.y}</output>
@@ -1393,6 +1395,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
         onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />
         <span>{uiText("ui.autoClaim")}</span></label>
+      <ClaimExclusion quests={[quest]} change={enabled => onChange({ excludeFromClaimAll: enabled ? true : undefined })} />
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>

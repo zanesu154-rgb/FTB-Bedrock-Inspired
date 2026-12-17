@@ -598,6 +598,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           });
         }
       }
+      if (quest.autoClaim && quest.excludeFromClaimAll) {
+        push({ severity: "info", code: "autoclaim.excluded", loc: { ...qloc, field: "excludeFromClaimAll" },
+          message: message(site, "validation.autoClaimExcluded") });
+      }
       if (quest.autoClaim && quest.rewards.length === 0) {
         push({
           severity: "warning",

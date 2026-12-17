@@ -95,6 +95,7 @@ type EditorState = {
   entityVisibility: Record<string, boolean>;
   setEntityVisibility: (id: string, visible?: boolean) => void;
   setAppearancePresets: (presets: AppearancePreset[]) => void;
+  setClaimExclusion: (enabled: boolean) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
   setGrantStarterBook: (value: boolean) => void;
   setAnimateIconSequences: (value: boolean) => void;
@@ -338,6 +339,13 @@ export const useEditor = create<EditorState>((set, get) => {
     setAppearancePresets(appearancePresets) {
       set({ appearancePresets });
       scheduleProject();
+    },
+    setClaimExclusion(enabled) {
+      const state = get();
+      const ids = new Set(selectedIds(state.selection));
+      if (!ids.size) return;
+      commit(mapQuests(state.config, state.campaignId, quest =>
+        ids.has(quest.id) ? { ...quest, excludeFromClaimAll: enabled ? true : undefined } : quest), state.lang);
     },
     applyAppearancePreset({ shape, frameSize }) {
       const state = get();
