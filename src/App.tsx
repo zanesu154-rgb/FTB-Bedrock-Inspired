@@ -29,7 +29,7 @@ import { QuestSearch } from "./editor/QuestSearch";
 import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
-import { Appearance, IconGrid, IconUpload, shapeLabels } from "./editor/forms/Appearance";
+import { Appearance, IconGrid, IconUpload, shapeLabels, singleIconError } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { ProjectSounds, SoundPicker } from "./editor/SoundPicker";
@@ -1252,10 +1252,9 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <p className="pack-label">{uiText("ui.chapter")}</p>
     <ChapterPackHint campaignId={campaign.id} chapterId={chapter.id} />
     <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
-    <label className="field">{uiText("ui.chapterIcon")}
-      <input aria-label={uiText("ui.chapterIcon")} list="icon-options" defaultValue={chapter.icon} key={chapter.id + chapter.icon} onBlur={(event) => state.setChapterIcon(chapter.id, event.target.value)} />
-      <Caption text="ui.shownInTheInGameChapterList" />
-    </label>
+    <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={chapter.id}
+      validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
+      hint={uiText("ui.shownInTheInGameChapterList")} />
     <label className="field">{uiText("ui.group")}
       <select aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
@@ -1726,6 +1725,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("ui.giveAQuestBookOnFirstJoin")}</label>
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>
+      <Caption text="ui.animateIconsHelp" />
       <fieldset className="mb-3">
         <legend>{uiText("ui.addons.mode")}</legend>
         {(["required", "optional"] as const).map(mode => <label key={mode} className="modal-check">

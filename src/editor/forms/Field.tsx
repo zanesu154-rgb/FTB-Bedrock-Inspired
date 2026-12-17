@@ -34,7 +34,7 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+export function Field({ label, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
   const [error, setError] = useState<string>();
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -68,7 +68,9 @@ export function Field({ label, value, onCommit, validate, hint, fallbackLabel, p
         return;
       }
       setError(undefined);
-      onCommit(input.value);
+      const draft = input.value;
+      if (resetOnCommit) input.value = value;
+      onCommit(draft);
     },
   };
   return (
@@ -79,7 +81,7 @@ export function Field({ label, value, onCommit, validate, hint, fallbackLabel, p
         <textarea key={debounce === undefined ? value : undefined} rows={4} {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }} />
       ) : (
-        <input key={debounce === undefined ? value : undefined} {...commonProps}
+        <input list={list} key={debounce === undefined ? value : undefined} {...commonProps}
           ref={element => { if (element && document.activeElement !== element) element.value = value; }}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
