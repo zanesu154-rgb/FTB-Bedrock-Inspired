@@ -71,6 +71,8 @@ const edge = z
   .object({
     from: configId,
     to: configId,
+    hidden: z.literal(true).optional(),
+    decorative: z.literal(true).optional(),
     waypoints: z.array(point).optional(),
     route: z.enum(["tree", "diagonal", "angled", "orthogonal", "manual"]).optional(),
   })
@@ -361,6 +363,7 @@ const chapterGroup = z.object({
 }).strict();
 export type ChapterGroup = z.infer<typeof chapterGroup>;
 const questV2 = quest.extend({
+  hideIncomingEdges: z.literal(true).optional(),
   completionSound: soundRef.optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),
   conditions: z.array(conditionV2),

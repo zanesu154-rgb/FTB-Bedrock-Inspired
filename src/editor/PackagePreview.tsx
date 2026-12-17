@@ -597,7 +597,7 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
       if (!from || !to) continue;
       const texture = questVis(from) === "hidden" || questVis(to) === "hidden"
         ? "textures/tzgq/edge_hidden"
-        : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(to))}`;
+        : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(edge.decorative ? from : to))}`;
       slots.push({ index: page.actions.length + index, label: "", texture });
     }
     const detailPage = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&

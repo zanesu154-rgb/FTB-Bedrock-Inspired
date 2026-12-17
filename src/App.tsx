@@ -1368,6 +1368,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         onChange={event => onChange({ optional: event.target.checked || undefined })} />
         <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
         <span>{uiText("ui.optionalQuest")}</span></label>
+      <label className="field-check"><input type="checkbox" checked={!!quest.hideIncomingEdges}
+        onChange={event => onChange({ hideIncomingEdges: event.target.checked || undefined })} /><span>{uiText("ui.edges.incoming")}</span></label>
       <label className="field">{uiText("ui.visibility")}
         <select data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";

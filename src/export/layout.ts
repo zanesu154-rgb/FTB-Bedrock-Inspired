@@ -1,6 +1,6 @@
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
-import { pageEdges } from "../schema/edges";
+import { exportedEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
@@ -58,7 +58,7 @@ export type BuiltPage = {
   width: number;
   height: number;
   actions: Action[];
-  edges: { from: string; to: string; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
+  edges: { from: string; to: string; decorative?: true; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
   background?: PageBackground;
@@ -71,14 +71,14 @@ export function containerSlots(actionsAndEdges: number, bounty: boolean) {
 }
 
 export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
-  const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string }[] }; payload: unknown }[] = [];
+  const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
     for (const chapter of chapters) {
       for (const page of chapter.pages) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
-        const edges = pageEdges(config, campaign.id, chapter.id, page.id);
+        const edges = exportedEdges(config, campaign.id, chapter.id, page.id);
         drafts.push({
           page: {
             campaignId: campaign.id,
@@ -106,7 +106,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
             nodes: onPage
               .map((quest) => ({ id: quest.id, x: quest.x, y: quest.y, frameSize: quest.frameSize, shape: questShape(quest) }))
               .sort((left, right) => left.id.localeCompare(right.id)),
-            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, route: edge.route, waypoints: edge.waypoints ?? [] })),
+            edges: edges.map((edge) => ({ from: edge.from, to: edge.to, decorative: edge.decorative, route: edge.route, waypoints: edge.waypoints ?? [] })),
           },
         });
       }
@@ -125,6 +125,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
     const edges = draft.page.edges.map((edge, index) => ({
       from: edge.from,
       to: edge.to,
+      ...(edge.decorative ? { decorative: true as const } : {}),
       texture: `edge_${layoutId}_${index}`,
     }));
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
@@ -148,7 +149,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
       detailStart,
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map(({ kind, id, group, collapsed }) => ({ kind, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(collapsed ? { collapsed } : {}) })),
-      edges: page.edges.map(({ from, to, texture }) => ({ from, to, texture })),
+      edges: page.edges.map(({ from, to, texture, decorative }) => ({ from, to, texture, decorative })),
     };
   }
   const json = JSON.stringify(tree);
