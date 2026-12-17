@@ -1,3 +1,4 @@
+import { subtractAll } from "./uiExpression";
 import { clampToastMaxVisible, TOAST_MAX_VISIBLE_DEFAULT } from "./contract";
 
 export const CUSTOMHUD_PREFIX = "CUSTOMHUD:";
@@ -59,7 +60,7 @@ function buildParseBindings(slotCount: number) {
       v(`('%.${HEAD_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_head`),
       v(`('%.${TAGSTATE_LEN}s' * #tzgq_s${i}_raw)`, `#tzgq_s${i}_tagstate`),
       v(`(#tzgq_s${i}_head - #tzgq_s${i}_tagstate)`, `#tzgq_s${i}_id`),
-      v(`((#tzgq_s${i}_raw - #tzgq_s${i}_head) - '$')`, `#tzgq_s${i}_icon`),
+      v(subtractAll(`#tzgq_s${i}_raw`, `#tzgq_s${i}_head`, "'$'"), `#tzgq_s${i}_icon`),
       v(`('${TOAST_TITLE_KEY_PREFIX}' + #tzgq_s${i}_id)`, `#tzgq_s${i}_key`),
     );
   }
@@ -85,7 +86,7 @@ function buildSlotBindings(index: number, bounty: boolean) {
     v(`#tzgq_s${index}_key`, "#tzgq_title_key"),
     ...(bounty ? [
       v("('%.1s' * #tzgq_id)", "#tzgq_kind"),
-      v("(#tzgq_show and (not ((#tzgq_kind - 'q' - 'b' - 'f') = #tzgq_kind)))", "#visible"),
+      v(`(#tzgq_show and (not (${subtractAll("#tzgq_kind", "'q'", "'b'", "'f'")} = #tzgq_kind)))`, "#visible"),
     ] : [v("(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))", "#visible")]),
   ];
 }

@@ -1,3 +1,4 @@
+import { hasChainedSubtraction } from "./uiExpression";
 import { containerSlots } from "./layout";
 import { uiText } from "../i18n/messages";
 import { BOUNTY_FAILED_TEXTURE, bountyMetadataStart } from "./bountyUi";
@@ -34,16 +35,23 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       fail(uiText("error.checkChestUi.14"));
     }
   } catch { fail(uiText("error.checkChestUi.15")); }
-  let doc;
-  try {
-    doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw), (key, value) => {
-      if (key === "source_property_name" && typeof value === "string" && value.match(/'[^']*'|"[^"]*"/g)?.some(literal => literal.includes("||"))) {
-        fail(uiText("error.checkChestUi.literal", { p0: value }));
+  function parseUi(bytes: Uint8Array, file: string) {
+    return JSON.parse(new TextDecoder().decode(bytes), (key, value) => {
+      if (key === "source_property_name" && typeof value === "string" && hasChainedSubtraction(value)) {
+        errors.push(file + "： " + uiText("error.checkChestUi.subtraction", { p0: value }));
       }
       return value;
-    }));
+    });
   }
+  const hudPath = "Quests_RP/ui/hud_screen.json";
+  const hud = files.get(hudPath);
+  let doc;
+  try { doc = expandChestTemplates(parseUi(raw, path)); }
   catch (error) { return [uiText("error.checkChestUi.16", { p0: path, p1: error instanceof Error ? error.message : error })]; }
+  if (hud) {
+    try { parseUi(hud, hudPath); }
+    catch (error) { errors.push(uiText("error.checkChestUi.16", { p0: hudPath, p1: String(error) })); }
+  }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];
   const shell = doc.tzgq_quest_book?.controls?.[0]?.tzgq_data as UiControl | undefined;

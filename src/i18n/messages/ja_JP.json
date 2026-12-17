@@ -1245,7 +1245,7 @@
   "error.uiLayout.10": "未対応のJSON UIアンカーです",
   "error.useComparison.11": "オーバーレイ設定を読み込めませんでした。",
   "error.useComparison.12": "オーバーレイ設定を保存できませんでした。",
-  "error.checkChestUi.literal": "バインド式の文字列リテラルに縦棒を二つ続けて使用できません：{p0}",
+  "error.checkChestUi.subtraction": "バインド式で連続する減算は一つずつ括弧で囲んでください：{p0}",
   "error.checkChestUi.13": "{p0}：コンテナUIが生成されていません",
   "error.checkChestUi.14": "{defsFile} に {chestFile} を1回だけ登録してください",
   "error.checkChestUi.15": "{defsFile} を解析できません",

@@ -1,3 +1,4 @@
+import { subtractAll } from "./uiExpression";
 import { FRAME_PREFIX, type QuestState } from "./contract";
 
 // Mirrored by the behavior pack's chestSlots.js.
@@ -8,7 +9,7 @@ export const STATUS_BADGE_SOURCES = {
   q: "start_badge_claimable", c: "start_badge_complete",
 } as const;
 
-export const NORMALIZED_HOVER = "(#hover_text - '§f' - '§o' - '§r')";
+export const NORMALIZED_HOVER = subtractAll("#hover_text", "'§f'", "'§o'", "'§r'");
 const STATUS_BADGE_CODE = `('%.1s' * ${NORMALIZED_HOVER})`;
 export const STATUS_BADGE_TEXTURE = `('${STATUS_BADGE_PREFIX}' + ${STATUS_BADGE_CODE})`;
 const FRAME_BODY = `(${NORMALIZED_HOVER} - ('%.2s' * ${NORMALIZED_HOVER}))`;

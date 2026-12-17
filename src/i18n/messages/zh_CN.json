@@ -1245,7 +1245,7 @@
   "error.uiLayout.10": "不支持的 JSON UI 锚点",
   "error.useComparison.11": "读取叠图设置失败。",
   "error.useComparison.12": "保存叠图设置失败。",
-  "error.checkChestUi.literal": "绑定表达式的字符串字面量不能包含连续的两个竖线：{p0}",
+  "error.checkChestUi.subtraction": "绑定表达式中连续减法必须逐次加括号：{p0}",
   "error.checkChestUi.13": "{p0}：未生成容器界面",
   "error.checkChestUi.14": "{chestFile} 必须在 {defsFile} 登记一次",
   "error.checkChestUi.15": "无法解析 {defsFile}",
