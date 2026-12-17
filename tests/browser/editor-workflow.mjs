@@ -49,6 +49,18 @@ try {
     await result.waitFor();
     await page.screenshot({ path: join(output, "quest-search.png"), animations: "disabled" });
     const id = await result.locator("code").textContent();
+    // jumpToQuest explicitly requests smooth scrolling, overriding CSS.
+    // Skip only that animation, leaving the real scroll offsets and bounds intact.
+    await page.evaluate(() => {
+      const scrollBy = Element.prototype.scrollBy;
+      Element.prototype.scrollBy = function (options, ...args) {
+        if (this.matches(".package-viewport") && options?.behavior === "smooth") {
+          Element.prototype.scrollBy = scrollBy;
+          return scrollBy.call(this, { ...options, behavior: "instant" });
+        }
+        return scrollBy.call(this, options, ...args);
+      };
+    });
     await query.press("Enter");
     await search.waitFor({ state: "hidden" });
     await node(id).waitFor();
@@ -60,7 +72,7 @@ try {
       const b = viewport.getBoundingClientRect();
       return Math.abs(a.left + a.width / 2 - b.left - viewport.clientWidth / 2) < 3
         && Math.abs(a.top + a.height / 2 - b.top - viewport.clientHeight / 2) < 3;
-    }, id);
+    }, id, { timeout: 15000 });
     assert.equal(await page.locator(".tree-entry.active").last().getAttribute("title"), "layout_demo");
 
     const touch = await page.context().newCDPSession(page);

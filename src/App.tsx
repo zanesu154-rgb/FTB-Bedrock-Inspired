@@ -1256,7 +1256,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <p className="pack-label">{uiText("ui.chapter")}</p>
     <ChapterPackHint campaignId={campaign.id} chapterId={chapter.id} />
     <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
-    <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={chapter.id}
+    <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={`chapter-icon-${campaign.id}-${chapter.id}`}
       validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
       hint={uiText("ui.shownInTheInGameChapterList")} />
     <label className="field">{uiText("ui.group")}
