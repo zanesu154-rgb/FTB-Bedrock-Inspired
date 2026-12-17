@@ -41,7 +41,8 @@ import { effectiveLockedProgress, lockedProgressSource } from "./schema/lockedPr
 import type { LockedProgress } from "./schema/quest";
 import { uiText } from "./ui/siteLanguage";
 import { useSiteNotice, useTransientError } from "./ui/useSiteNotice";
-import { DEFAULT_SIMULATION } from "./editor/guiLayout";
+import { useComparison } from "./editor/useComparison";
+import { DEFAULT_SIMULATION, computeGuiLayout } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -734,24 +735,38 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
   const [proofHost, setProofHost] = useState<HTMLDivElement | null>(null);
   const page = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters
     .find(c => c.id === state.chapterId)?.pages.find(p => p.id === state.pageId);
-  const taskFit = !!phone && !bookFit && state.display === "graph" && !bountyOpen && !!page;
+  const comparison = useComparison(state.projectId);
+  const overlay = comparison.settings;
+  const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
+  const allowTaskFit = !proofOpen && !bountyOpen && state.display === "graph" && !!page;
+  const taskFit = !!phone && !bookFit && allowTaskFit;
   const frame = useMemo(() => {
-    if (phone !== "portrait" || taskFit && page) return page;
+    if (!phone || taskFit) return page;
     const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
-    return state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
-  }, [phone, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId]);
+    const shell = state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
+    if (!proofOpen) return shell;
+    const screen = overlay?.enabled ? overlay : simulation.resolution;
+    const scale = overlay?.enabled ? overlay.scale : simulation.guiScale;
+    const fit = state.skinId === "btb" && state.bookTarget.kind === "phone" ? shell : bookFitSize(book, book.chapterCount);
+    const gui = computeGuiLayout(screen, scale, fit);
+    return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
+  }, [phone, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
+  const phoneHeight = phone === "portrait" && frame ? `min(${100 * frame.height / frame.width}vw, 55dvh)` : undefined;
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
     <label><span>{uiText("ui.simulateProgress")}</span> <select value={state.preview} aria-label={uiText("ui.simulateProgress")}
       onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
       {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
     </select></label>
   </div>;
+  const fallbackLabels = fallbackSources.map(language => <small key={language} data-project-fallback>
+    {language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}
+  </small>);
   const tools = <div className="canvas-tools">
         <div className="segments" role="group" aria-label={uiText("ui.view")}>
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
           <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("ui.playerView")}</button>
         </div>
-        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={phone && bookFit && zoom === "fit" ? "book" : zoom} onChange={event => {
+        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
           state.resetView();
           const value = event.target.value;
           if (phone && (value === "book" || value === "fit")) {
@@ -760,16 +775,23 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
           }
           setZoom(value === "book" ? "fit" : value as typeof zoom);
         }}>
-          <option value="fit">{uiText("ui.fit")}</option>{phone && <option value="book">{uiText("ui.fitBook")}</option>}<option value="100">100%</option><option value="200">200%</option>
+          {(!phone || allowTaskFit) && <option value="fit">{uiText(phone ? "ui.fitTasks" : "ui.fit")}</option>}
+          {phone && <option value="book">{uiText("ui.fitBook")}</option>}
+          <option value="100">100%</option><option value="200">200%</option>
         </select>}
-        {touchGraph && <button className="touch-multi" aria-pressed={input.multi} onClick={() => input.setMulti(!input.multi)}>{uiText("ui.multipleSelection")}</button>}
+        {touchGraph && <button className="touch-multi" aria-label={uiText("ui.multipleSelection")} aria-pressed={input.multi} onClick={() => input.setMulti(!input.multi)}>
+          {phone === "portrait" ? <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2" /><path d="M3 14H2V2h12v1M8 12l3 3 5-6" />
+          </svg> : uiText("ui.multipleSelection")}
+        </button>}
         <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
           if (isProjectLocale(value)) state.setLocale(value);
         }}>
           {registered.filter(row => row.published || Object.hasOwn(state.lang, row.id)).map(row =>
-            <option key={row.id} value={row.id}>{projectLabels[row.id]}{row.notice && " · " + uiText(row.notice)}</option>)}
+            <option key={row.id} value={row.id}>{phone === "portrait" ? row.id.split("_")[0].toUpperCase() :
+              projectLabels[row.id] + (row.notice ? " · " + uiText(row.notice) : "")}</option>)}
         </select></label>
-        {fallbackSources.map(language => <small key={language} data-project-fallback>{language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}</small>)}
+        {phone !== "portrait" && fallbackLabels}
         {phone && simulationMenu}
         {phone && <div className="phone-proof-host" ref={setProofHost} />}
       </div>;
@@ -777,12 +799,14 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
     <main className="canvas-col">
       {phone === "landscape" && host ? createPortal(tools, host) : tools}
       {!phone && simulationMenu}
+      {phone === "portrait" && fallbackLabels}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
-      <div className="canvas-content" style={phone === "portrait" && frame ? { height: `min(${100 * frame.height / frame.width}vw, 55dvh)`, flex: "none" } : undefined}>
+      <div className="canvas-content" style={phoneHeight ? { height: phoneHeight, flex: "none" } : undefined}>
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
-            value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone === "portrait" ? frame : undefined, fit: zoom === "fit", detail: false }}>
-          <PackagePreview proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
+            value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
+          <PackagePreview proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} phoneHeight={phoneHeight}
+          proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
