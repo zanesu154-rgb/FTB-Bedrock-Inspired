@@ -465,6 +465,8 @@
   "ui.projectName": "Название проекта",
   "ui.savedInThisBrowser": "Сохранено в этом браузере",
   "ui.saving": "Сохранение",
+  "ui.siteUpdated": "Сайт обновлён. Обновите страницу и повторите попытку.",
+  "ui.refreshNow": "Обновить сейчас",
   "ui.saveFailed": "Не удалось сохранить",
   "ui.editorMode": "Режим редактора",
   "ui.simple": "Простой",

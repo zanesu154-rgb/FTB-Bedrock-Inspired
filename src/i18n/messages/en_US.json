@@ -465,6 +465,8 @@
   "ui.projectName": "Project name",
   "ui.savedInThisBrowser": "Saved in this browser",
   "ui.saving": "Saving",
+  "ui.siteUpdated": "The site has been updated. Refresh the page and try again.",
+  "ui.refreshNow": "Refresh now",
   "ui.saveFailed": "Save failed",
   "ui.editorMode": "Editor mode",
   "ui.simple": "Simple",

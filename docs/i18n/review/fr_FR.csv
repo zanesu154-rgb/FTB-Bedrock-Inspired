@@ -465,6 +465,8 @@
 "ui.projectName","ui","Project name","Nom du projet","pending","","","","","项目名","sha256:7a9210277f886e1373f8af2d5375905eb8ba0da580e855827ffe15336e97c3f3"
 "ui.savedInThisBrowser","ui","Saved in this browser","Enregistré dans ce navigateur","pending","","","","","已保存到本浏览器","sha256:fb7d31036ccc329b4208cda22fbe4d1777cc5b68f1ac2d79fb6b958aeacdf4bf"
 "ui.saving","ui","Saving","Enregistrement","pending","","","","","保存中","sha256:c98f83f0d6bff4c77d24544f19ad9fdc550791b80ab06ea38f92525704d8a574"
+"ui.siteUpdated","ui","The site has been updated. Refresh the page and try again.","Le site a été mis à jour. Actualisez la page et réessayez.","pending","","","","","网站已更新，请刷新页面后重试","sha256:f8f0c3af09671716b0ce0a94032db96e0ea2478928828eb6ee6a2bfb396d07fb"
+"ui.refreshNow","ui","Refresh now","Actualiser maintenant","pending","","","","","立即刷新","sha256:ead8333c8b244c47dcfec3169ee505936d6b333bec31dae5292f1bd722ae3451"
 "ui.saveFailed","ui","Save failed","Échec de l’enregistrement","pending","","","","","保存失败","sha256:7979154d21c27847c057cbd77ad6529a41e6a1b7572341687b7f9e6a47c29c89"
 "ui.editorMode","ui","Editor mode","Mode d’édition","pending","","","","","编辑模式","sha256:ed7fc7038d1c62d0328d6b898f29fd62fbbc638dc024b416840508cc5cdfb864"
 "ui.simple","ui","Simple","Simple","pending","","","","","简易","sha256:77cfc7397e5e2a7581a38b4ca23828b1e76198ebd50993c22ceedb1b3d069d86"

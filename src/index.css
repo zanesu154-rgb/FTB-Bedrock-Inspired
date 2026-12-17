@@ -2477,3 +2477,4 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone="portrait"] .canvas-tools .touch-multi { display: grid; place-items: center; width: 30px; }
 .shell[data-phone="portrait"] .canvas-tools .touch-multi[aria-pressed=true] { color: var(--accent); background: var(--accent-2); }
 .shell[data-phone="portrait"] .canvas-tools .canvas-secondary select { width: 74px; }
+.site-update { position: fixed; inset: 8px 8px auto; margin: auto; width: fit-content; max-width: calc(100% - 16px); z-index: 9999; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 12px; }
