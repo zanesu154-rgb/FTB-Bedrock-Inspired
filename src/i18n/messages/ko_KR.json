@@ -465,6 +465,8 @@
   "ui.projectName": "프로젝트 이름",
   "ui.savedInThisBrowser": "이 브라우저에 저장됨",
   "ui.saving": "저장 중",
+  "ui.siteUpdated": "사이트가 업데이트되었습니다. 새로고침 후 다시 시도하세요.",
+  "ui.refreshNow": "지금 새로고침",
   "ui.saveFailed": "저장 실패",
   "ui.editorMode": "편집 모드",
   "ui.simple": "간편",

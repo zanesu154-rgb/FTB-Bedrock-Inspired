@@ -1886,7 +1886,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
       if (!append) setExpanded(false);
       setStatus({ key: resourceCountKey(), args: { n: imported } });
     } catch (error) {
-      setStatus({ key: append ? "ui.unableToReadAddOns" : "ui.unableToReadMainPack", error: rawError(error) });
+      setStatus(error instanceof Error && error.message === "ui.siteUpdated" ? undefined : { key: append ? "ui.unableToReadAddOns" : "ui.unableToReadMainPack", error: rawError(error) });
     } finally { setBusy(false); }
   }
   function packInput(kind: "main" | "append") {

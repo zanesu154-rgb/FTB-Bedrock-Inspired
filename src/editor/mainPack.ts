@@ -1,3 +1,4 @@
+import { loadModule } from "../ui/loadModule";
 import { parseStructures, type Structures, type Placement } from "./structureCatalog";
 import { isTechnicalEntity } from "./officialCatalog";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
@@ -358,7 +359,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       catalog[catalogKey] = withCompanionStatus(own[catalogKey], catalog[catalogKey]);
     }
     if (scripts.size) {
-      const { scriptDimensions } = await import("./scriptDimensions");
+      const { scriptDimensions } = await loadModule(import("./scriptDimensions"));
       for (const id of scriptDimensions(scripts)) addWorldResource("dimension", id);
     }
   }

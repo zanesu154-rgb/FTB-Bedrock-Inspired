@@ -2,6 +2,35 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
+import { listenForUpdate } from "./ui/loadModule";
+import { useEditor } from "./store/editorStore";
+import { uiText } from "./i18n/messages";
+
+listenForUpdate(() => {
+  const banner = document.createElement("div");
+  banner.className = "site-update";
+  banner.setAttribute("role", "alert");
+  const button = document.createElement("button");
+  button.className = "primary";
+  button.textContent = uiText("ui.refreshNow");
+  button.onclick = () => {
+    button.disabled = true;
+    const refresh = () => {
+      const state = useEditor.getState();
+      const save = state.saveStates[state.projectId ?? ""];
+      if (save === "saving") return;
+      unsubscribe();
+      if (save === "failed") {
+        banner.firstChild!.textContent = uiText("ui.saveFailed");
+        button.disabled = false;
+      } else location.reload();
+    };
+    const unsubscribe = useEditor.subscribe(refresh);
+    refresh();
+  };
+  banner.append(uiText("ui.siteUpdated"), button);
+  document.body.append(banner);
+});
 
 void document.fonts?.ready.then(() => {
   document.documentElement.dataset.fonts = "ready";

@@ -465,6 +465,8 @@
   "ui.projectName": "Tên dự án",
   "ui.savedInThisBrowser": "Đã lưu trong trình duyệt này",
   "ui.saving": "Đang lưu",
+  "ui.siteUpdated": "Trang web đã cập nhật. Hãy tải lại trang rồi thử lại.",
+  "ui.refreshNow": "Tải lại ngay",
   "ui.saveFailed": "Lưu thất bại",
   "ui.editorMode": "Chế độ biên tập",
   "ui.simple": "Đơn giản",

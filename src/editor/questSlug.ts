@@ -1,7 +1,8 @@
+import { loadModule } from "../ui/loadModule";
 export async function questSlug(title: string) {
   try {
     const text = /\p{Script=Han}/u.test(title)
-      ? (await import("pinyin-pro")).pinyin(title, { toneType: "none", separator: "_" })
+      ? (await loadModule(import("pinyin-pro"))).pinyin(title, { toneType: "none", separator: "_" })
       : title;
     return text.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "").slice(0, 32).replace(/_$/g, "");
   } catch {

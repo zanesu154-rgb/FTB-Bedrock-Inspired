@@ -465,6 +465,8 @@
   "ui.projectName": "项目名",
   "ui.savedInThisBrowser": "已保存到本浏览器",
   "ui.saving": "保存中",
+  "ui.siteUpdated": "网站已更新，请刷新页面后重试",
+  "ui.refreshNow": "立即刷新",
   "ui.saveFailed": "保存失败",
   "ui.editorMode": "编辑模式",
   "ui.simple": "简易",

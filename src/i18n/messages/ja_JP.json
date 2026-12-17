@@ -465,6 +465,8 @@
   "ui.projectName": "プロジェクト名",
   "ui.savedInThisBrowser": "このブラウザーに保存済み",
   "ui.saving": "保存中",
+  "ui.siteUpdated": "サイトが更新されました。再読み込みして再試行してください。",
+  "ui.refreshNow": "今すぐ再読み込み",
   "ui.saveFailed": "保存に失敗しました",
   "ui.editorMode": "エディターのモード",
   "ui.simple": "シンプル",

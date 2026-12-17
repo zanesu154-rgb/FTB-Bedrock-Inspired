@@ -1,3 +1,4 @@
+import { loadModule } from "../../ui/loadModule";
 import { projectLocale } from "../../i18n/registry";
 import { initWorkspace } from "./session";
 import { publicUrl } from "../../publicUrl";
@@ -33,7 +34,7 @@ export async function loadDemo(signal: AbortSignal) {
     edgeWidth: data.edgeWidth ?? 6, bookTarget: data.bookTarget ?? useEditor.getState().bookTarget, ready: true,
   });
   initWorkspace(text, signal,data.blobs);
-  window.tourWorkshop = (await import("./scripts")).workshop;
+  window.tourWorkshop = (await loadModule(import("./scripts"))).workshop;
 }
 
 // A plain Vite build has no Pages release-art download. Keep the sample's
