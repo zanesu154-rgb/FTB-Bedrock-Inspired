@@ -1,3 +1,4 @@
+import { isAnyOf } from "./anyOf";
 import { MAX_POOL_WEIGHT } from "./numeric";
 import { chapterRequirements, packKey, requiresAllAddons, type ChapterRequirements } from "../export/chapterRequirements";
 import { resourceReferences } from "../editor/packReferences";
@@ -507,6 +508,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidResourceIDP0", { p0: String(value) }), loc: at(field) });
             }
           }
+        }
+        if (condition.type === "collect" && condition.sameItem && !isAnyOf(condition)) {
+          push({ severity: "info", code: "collect.noAlternatives", message: message(site, "ui.sameItem.unused"), loc: at("sameItem") });
         }
         if ("itemTag" in condition && condition.itemTag !== undefined && !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(condition.itemTag)) {
           push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidItemTagP0", { p0: condition.itemTag }), loc: at("itemTag") });

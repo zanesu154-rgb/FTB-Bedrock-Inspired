@@ -74,6 +74,20 @@ try {
       }
       assert.equal(await condCards.count(), expectedCount, `condition card count after adding ${label}`);
 
+      if (label === "收集") {
+        const card = condCards.last();
+        const family = card.locator(".any-of-fields select");
+        const same = card.getByRole("checkbox", { name: "只能用同一种物品凑齐" });
+        assert.equal(await same.count(), 0);
+        await family.selectOption("logs");
+        await same.check();
+        assert.match(await card.locator(".entry-summary").innerText(), /同一种/);
+        await family.selectOption("");
+        assert.equal(await same.count(), 0);
+        await family.selectOption("logs");
+        assert.equal(await same.isChecked(), false);
+      }
+
       if (DIRECT_TYPES_WITH_INPUT.includes(label)) {
         // Newly appended non-target condition card should auto-expand <details> and focus its first input.
         const focusedInfo = await page.evaluate(() => {

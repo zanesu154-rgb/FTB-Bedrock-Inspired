@@ -1,6 +1,6 @@
-import { anyOfName, detailName, nearbyText } from "../../export/detailUi";
+import { anyOfName, detailName, nearbyText, sameItemText } from "../../export/detailUi";
 import { message } from "../../i18n/messages";
-import { conditionTargets, groupName } from "../../schema/anyOf";
+import { conditionTargets, groupName, isAnyOf } from "../../schema/anyOf";
 import { withWhen } from "../../export/whenText";
 import type { LangPack } from "../../schema/lang";
 import { lootTableName } from "../lootTables";
@@ -47,6 +47,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   let count = 0;
   switch (condition.type) {
     case "collect":
+      if (condition.sameItem && isAnyOf(condition)) return sameItemText(condition, context.locale, single);
       label = condition.consume ? "ui.submitCountNameConsumed" : "ui.collectCountName";
       target = name(condition.itemId);
       count = condition.count;
@@ -128,7 +129,8 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   }
   const sentence = uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
   return withWhen(sentence, "when" in condition ? condition.when : undefined, context.locale,
-    (id, kind) => resourceName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", context));
+    (id, kind) => resourceName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", context),
+    condition.type === "use_item" ? { item: target, n: count } : undefined);
 }
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {

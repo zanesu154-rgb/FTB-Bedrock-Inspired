@@ -1,3 +1,5 @@
+import { conditionPlaceholder, editLanguage } from "../../src/editor/editLanguage";
+import { detailLanguage } from "../../src/export/detailUi";
 import { expect, it } from "vitest";
 import { minimal, context } from "../helpers";
 import { parseConfig, type Condition } from "../../src/schema/quest";
@@ -50,7 +52,7 @@ it("tracks held and onBlock pack references without treating a tag as an item", 
   expect(requiredMainPacks(usedImportedResources(config, resources).values()).map(p => p.name)).toEqual(["Rock", "Tools"]);
   const [a, b] = config.campaigns[0].quests[0].conditions;
   expect(conditionSummary(a, { locale: "zh_CN" })).toMatch(/tools:hammer.*#tools:tag.*空手.*破坏/);
-  expect(conditionSummary(b, { locale: "zh_CN" })).toMatch(/extra:rock.*使用.*需要潜行/);
+  expect(conditionSummary(b, { locale: "zh_CN" })).toMatch(/潜行对 extra:rock 使用 .* 1 次/);
 });
 
 it("warns for empty-hand drops, unreliable vanilla interactions and script-only tools", () => {
@@ -66,4 +68,26 @@ it("warns for empty-hand drops, unreliable vanilla interactions and script-only 
   expect(warnings({ ...mine, when: { held } })).toEqual([]);
   expect(warnings({ ...use, itemId: "minecraft:apple", when: { onBlock } })).toEqual(["ui.tool.unreliable"]);
   expect(hasUseComponent({ "minecraft:use_modifiers": {} })).toBe(true);
+});
+
+it.each([
+  ["zh_CN", "潜行对 泥土 使用 锤子 3 次", "对泥土 使用 3 次锤子", "潜行使用 锤子 3 次"],
+  ["en_US", "Use Hammer on Dirt while sneaking (3)", "Use Hammer 3 times on Dirt", "Use Hammer while sneaking (3)"],
+] as const)("keeps %s summaries, detail placeholders and game text aligned", (locale, sneak, normal, untargeted) => {
+  const itemNames = {
+    "tools:hammer": { en_US: "Hammer", zh_CN: "锤子" },
+    "extra:rock": { en_US: "Dirt", zh_CN: "泥土" },
+  };
+  for (const [target, expected] of [
+    [onBlock, sneak], [{ blockIds: onBlock.blockIds }, normal],
+    // Formatting fallback for incomplete editor data. Saved targets still require 1–8 blocks.
+    [{ blockIds: [], sneaking: true }, untargeted],
+  ] as const) {
+    const quest = book({ ...use, itemId: "tools:hammer", count: 3, when: { onBlock: target } }).campaigns[0].quests[0];
+    const condition = quest.conditions[0];
+    expect(conditionSummary(condition, { locale, itemNames })).toBe(expected);
+    expect(conditionPlaceholder(condition, { locale, itemNames })).toBe(expected);
+    const strings = detailLanguage([{ id: "q1", quest }], editLanguage, itemNames);
+    expect(strings[locale]["tzgq.detail.q1.condition.0"].replace(/§[er]/g, "")).toBe(expected);
+  }
 });

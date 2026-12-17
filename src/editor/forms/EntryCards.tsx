@@ -16,7 +16,7 @@ import { describeResource, entryTarget, withResource } from "../resourceCatalog"
 import { toolWarnings } from "../../schema/useOnBlock";
 import { supportsWhen, WhenFields } from "./WhenFields";
 import { AnyOfFields } from "./AnyOfFields";
-import { supportsAnyOf } from "../../schema/anyOf";
+import { isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { conditionPlaceholder } from "../editLanguage";
@@ -255,6 +255,11 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
         {supportsAnyOf(entry) && <AnyOfFields entry={entry} field={`conditions.${index}.${anyOfField(entry)}`} onChange={replace} />}
+        {entry.type === "collect" && isAnyOf(entry) && <>
+          <label className="entry-checkbox"><input type="checkbox" checked={!!entry.sameItem}
+            onChange={event => replace({ ...entry, sameItem: event.target.checked || undefined })} />{uiText("ui.sameItem.label")}</label>
+          <Caption text="ui.sameItem.help" />
+        </>}
         {entry.type === "nearby_block" && <>
           <Caption text="ui.nearbyLimit" />
           <IntegerField min={2} max={8} field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}

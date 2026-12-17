@@ -247,6 +247,9 @@ describe("any-of conditions: runtime", () => {
     counts.samples = new Map([["mod:ebony_log", tagged("mod:ebony_log", ["minecraft:logs"])], ["minecraft:dirt", tagged("minecraft:dirt", [])]]);
     const condition = { type: "collect", itemId: "minecraft:oak_log", ids: ["minecraft:oak_log", "minecraft:birch_log"], itemTag: "minecraft:logs", count: 8 };
     expect(helpers.collectCount(counts, condition)).toBe(9);
+    expect(helpers.collectCount(counts, { ...condition, sameItem: true })).toBe(4);
+    counts.delete("mod:ebony_log");
+    expect(helpers.collectCount(counts, { ...condition, sameItem: true })).toBe(3);
     expect(helpers.collectCount(counts, { type: "collect", itemId: "minecraft:oak_log", count: 1 })).toBe(3);
     expect(helpers.itemMatches(condition, tagged("mod:ebony_log", ["minecraft:logs"]))).toBe(true);
     expect(helpers.itemMatches(condition, tagged("minecraft:dirt", []))).toBe(false);
@@ -293,4 +296,24 @@ describe("nearby block conditions", () => {
     expect(read("Quests_RP/texts/zh_CN.lang")).toContain("半径 6 格内至少有 2 个");
     expect(read("Quests_RP/texts/en_US.lang")).toContain("within a radius of 6 blocks");
   });
+});
+
+it("exports single-type collection only with alternatives and repeats the amount in the summary", async () => {
+  const single = { id: "c2", type: "collect", itemId: "minecraft:oak_log", count: 4, sameItem: true };
+  const { config, lang } = project([
+    { ...single, id: "c1", itemIds: ["minecraft:birch_log"] }, single,
+    { ...single, id: "c3", itemTag: "minecraft:logs" },
+  ]);
+  const quest = config.campaigns[0].quests[0];
+  const expected = "收集 4 个 橡木原木 或 4 个 白桦树原木";
+  expect(conditionSummary(quest.conditions[0], { locale: "zh_CN" })).toBe(expected);
+  expect(detailLanguage([{ id: "q1", quest }], lang).zh_CN["tzgq.detail.q1.condition.0"]).toBe(expected);
+  expect(validate(config, withLang(config))).toContainEqual(expect.objectContaining({ code: "collect.noAlternatives", severity: "info" }));
+  const { conditions } = canonicalize(config).campaigns[0].quests[0] as { conditions: { sameItem?: true }[] };
+  expect(conditions.map(c => c.sameItem)).toEqual([true, undefined, true]);
+  const { files } = await buildPackFiles({ config, lang, skin: skinView("btb"), loadFrame: loadPublicFrame,
+    template: loadTemplate(), identity: newIdentity("Single") });
+  const runtime = new TextDecoder().decode(files.get("Quests_BP/scripts/conditions/index.js"));
+  expect(runtime).toContain("function matchingTypes");
+  expect(runtime).not.toContain("@same");
 });

@@ -12,7 +12,10 @@ export function whenFieldCount(when: EventWhen | undefined): number {
   return [when.dimension, when.biome?.length, when.height, when.area, when.time, when.held, when.onBlock].filter(Boolean).length;
 }
 
-export function withWhen(text: string, when: EventWhen | undefined, locale: SiteLocale, name: (id: string, kind: "dimension" | "biome" | "item") => string): string {
+export function withWhen(
+  text: string, when: EventWhen | undefined, locale: SiteLocale,
+  name: (id: string, kind: "dimension" | "biome" | "item") => string,
+  use?: { item: string; n: number }): string {
   if (!whenIsActive(when) || !when) return text;
   const labelFor = (key: string) => message(locale, "game.when." + key);
   const zh = locale === "zh_CN";
@@ -26,8 +29,12 @@ export function withWhen(text: string, when: EventWhen | undefined, locale: Site
   }
   if (when.onBlock) {
     const blocks = when.onBlock.blockIds.map(id => name(id, "item")).join(labelFor("or"));
-    text = message(locale, "ui.tool.target", { action: text, blocks });
-    if (when.onBlock.sneaking) text += " · " + message(locale, "ui.tool.sneak");
+    if (when.onBlock.sneaking && use) {
+      text = message(locale, blocks ? "ui.tool.targetSneak" : "ui.tool.useSneak", { ...use, blocks });
+    } else if (blocks) {
+      // Author-provided actions keep their own wording and count.
+      text = message(locale, when.onBlock.sneaking ? "ui.tool.customSneak" : "ui.tool.target", { action: text, blocks });
+    }
   }
   const parts: string[] = [];
   const dimension = when.dimension ?? when.area?.dimensionId;
