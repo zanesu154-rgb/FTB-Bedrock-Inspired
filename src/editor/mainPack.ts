@@ -1,4 +1,5 @@
 import { loadModule } from "../ui/loadModule";
+import { hasUseComponent } from "../schema/useOnBlock";
 import { parseStructures, type Structures, type Placement } from "./structureCatalog";
 import { isTechnicalEntity } from "./officialCatalog";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
@@ -20,7 +21,7 @@ export type PackReference = PackTitle & { uuid?: string; addon?: PackTitle };
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity" | "biome" | "dimension" | "structure"; placement?: Placement; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
-  placesBlock?: string;
+  placesBlock?: string; hasUseComponent?: boolean;
   lootTables?: string[];
   icon?: { url: string; path?: string };
 };
@@ -86,7 +87,7 @@ function technicalDescription(description: Record<string, unknown>) {
 function withCompanionStatus(resource: ImportedResource, previous?: ImportedResource) {
   if (!previous || previous.kind === resource.kind || previous.kind === "entity" || resource.kind === "entity") return resource;
   const item = resource.kind === "item" ? resource : previous;
-  return { ...resource, placesBlock: item.placesBlock, technical: !!(previous.technical && resource.technical) };
+  return { ...resource, hasUseComponent: item.hasUseComponent, placesBlock: item.placesBlock, technical: !!(previous.technical && resource.technical) };
 }
 
 // Resolve after reading both sides. Multiple placers can share a block, so
@@ -339,6 +340,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const previous = own[catalogKey];
       const resource: ImportedResource = {
         id, kind, names, packs: [...refs.values()],
+        ...(kind === "item" ? { hasUseComponent: hasUseComponent(components) } : {}),
         ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } :
           { technical: technicalDescription(description) }),
         ...(kind === "item" && typeof placesBlock === "string" && isItemIdentifier(placesBlock) ? { placesBlock } : {}),

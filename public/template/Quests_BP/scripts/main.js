@@ -153,19 +153,27 @@ world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
   forPlayer(damageSource.damagingEntity, (campaign, scope) =>
     creditKill(campaign, scope, entityId, damageSource.damagingEntity, deadEntity));
 });
-world.afterEvents.playerBreakBlock?.subscribe(({ player, brokenBlockPermutation, block }) => {
+world.afterEvents.playerBreakBlock?.subscribe(({ player, brokenBlockPermutation, block/*@tools*/, itemStackBeforeBreak/*@end*/ }) => {
   const blockId = brokenBlockPermutation?.type?.id;
-  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "break_block", blockId, undefined, () => eventPlace(block?.dimension, block?.location)));
+  if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "break_block", blockId, undefined, () => eventPlace(block?.dimension, block?.location)/*@tools*/, { hand: itemStackBeforeBreak }/*@end*/));
 });
 world.afterEvents.playerPlaceBlock?.subscribe(({ player, block }) => {
   const blockId = block?.typeId;
   if (blockId) forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "place_block", blockId, undefined, () => eventPlace(block?.dimension, block?.location)));
 });
-world.afterEvents.playerInteractWithEntity?.subscribe(({ player, target }) => {
+world.afterEvents.playerInteractWithEntity?.subscribe(({ player, target/*@tools*/, beforeItemStack/*@end*/ }) => {
   const entityId = target?.typeId;
   if (!entityId || entityId === BOOK_VIEW_ENTITY) return;
-  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId, undefined, () => eventPlace(player?.dimension, player?.location)));
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "interact_entity", entityId, undefined, () => eventPlace(player?.dimension, player?.location)/*@tools*/, { hand: beforeItemStack }/*@end*/));
 });
+// @tools-begin
+world.afterEvents.playerInteractWithBlock?.subscribe(({ player, block, beforeItemStack, isFirstEvent }) => {
+  if (!isFirstEvent || !beforeItemStack?.typeId || !block?.typeId) return;
+  const keys = itemEventKeys(beforeItemStack.typeId, beforeItemStack);
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "use_item", keys,
+    undefined, () => eventPlace(player.dimension, player.location), { blockId: block.typeId }));
+});
+// @tools-end
 const RELEASE_TO_USE = new Set(["minecraft:bow", "minecraft:trident"]);
 const IGNORE_COMPLETE_USE = new Set(["minecraft:crossbow"]);
 

@@ -1,9 +1,9 @@
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { ResourceField } from "../ResourcePicker";
 import { whenFieldCount } from "../../export/whenText";
-import type { EventWhen } from "../../schema/quest";
+import { supportsHeld, type EventWhen } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
-import { IntegerField } from "./Field";
+import { Field, IntegerField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 
 const EVENT_TYPES = new Set(["kill", "break_block", "place_block", "use_item", "interact_entity"]);
@@ -12,7 +12,7 @@ export function supportsWhen(type: string) {
   return EVENT_TYPES.has(type);
 }
 
-export function WhenFields({ when, field, onChange }: { when: EventWhen | undefined; field: string; onChange: (when: EventWhen | undefined) => void }) {
+export function WhenFields({ type, when, field, onChange }: { type: string; when: EventWhen | undefined; field: string; onChange: (when: EventWhen | undefined) => void }) {
   const release = useReleaseArt();
   const issues = useFieldIssues(field);
   const count = whenFieldCount(when);
@@ -23,11 +23,38 @@ export function WhenFields({ when, field, onChange }: { when: EventWhen | undefi
     if (!next.biome?.length) delete next.biome;
     if (!next.height || (next.height.min === undefined && next.height.max === undefined)) delete next.height;
     if (!next.area) delete next.area;
+    if (!next.held || (!next.held.itemIds?.length && !next.held.itemTag && !next.held.empty)) delete next.held;
+    if (!next.onBlock?.blockIds.length) delete next.onBlock;
     if (!next.time) delete next.time;
     onChange(whenFieldCount(next) ? next : undefined);
   };
+  const held = current.held ?? {};
+  const updateHeld = (patch: Partial<typeof held>) => write({ held: { ...held, ...patch } });
+  const blocks = type === "use_item";
+  const ids = (blocks ? current.onBlock?.blockIds : held.itemIds) ?? [];
+  const setIds = (list: string[]) => blocks
+    ? write({ onBlock: { ...current.onBlock, blockIds: list } })
+    : updateHeld({ itemIds: list.length ? list : undefined });
   return <details className="when-fields">
     <summary>{uiText("ui.whereAndWhen")}{count > 0 ? ` ${count}` : ""}</summary>
+    {(blocks || supportsHeld(type)) && <fieldset>
+      <legend>{uiText(blocks ? "ui.tool.on" : "ui.tool.held")}</legend>
+      <ResourceField advanced={false} field={field + (blocks ? ".onBlock.blockIds" : ".held.itemIds")}
+        target={{ kind: "item", id: ids[0] ?? "", alternatives: ids.slice(1), selectionLimit: 8,
+          restriction: blocks ? "nearby_block" : undefined }}
+        onCommit={(id, _, others) => setIds([id, ...(others ?? [])])} />
+      {ids.map(id => <button type="button" className="ghost" key={id}
+        onClick={() => setIds(ids.filter(value => value !== id))}>{id} ×</button>)}
+      {blocks ? <label className="field-check"><input type="checkbox" disabled={!ids.length}
+        checked={!!current.onBlock?.sneaking} onChange={e => write({ onBlock: { blockIds: ids, sneaking: e.target.checked || undefined } })} />
+        <span>{uiText("ui.tool.sneak")}</span></label> : <>
+        <Field field={field + ".held.itemTag"} label={uiText("ui.tool.tag")} value={held.itemTag ?? ""}
+          onCommit={value => updateHeld({ itemTag: value.trim() || undefined })} />
+        <label className="field-check"><input type="checkbox" checked={!!held.empty}
+          onChange={e => updateHeld({ empty: e.target.checked || undefined })} /><span>{uiText("ui.tool.empty")}</span></label>
+        {type === "kill" && <small className="field-hint">{uiText("ui.tool.kill")}</small>}
+      </>}
+    </fieldset>}
     <small className="field-hint">{uiText("ui.world.limits")}</small>
     <ResourceField advanced={false} field="when.dimension" target={{ kind: "dimension", id: current.dimension ?? "" }}
       onCommit={id => write({ dimension: id || undefined })} />

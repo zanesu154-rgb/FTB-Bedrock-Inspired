@@ -267,7 +267,7 @@ function createRuntimeHarness(campaignSpec: {
     world: {
       afterEvents: Object.fromEntries([
         "playerSpawn", "playerLeave", "entityDie", "playerDimensionChange",
-        "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity",
+        "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity", "playerInteractWithBlock",
         "itemStartUse", "itemUse", "itemCompleteUse", "itemStopUse", "itemReleaseUse",
       ].map(name => [name, signal(name)])),
     },
@@ -569,3 +569,93 @@ describe("event conditions runtime", () => {
     expect(h.record("q_bow").conditions.c1).toEqual({ count: 3, done: false });
   });
 });
+
+it("checks hand before break, interaction before consumption, and main hand at death", () => {
+  const blockId = "minecraft:stone";
+  const tool = { typeId: "minecraft:iron_pickaxe", hasTag: vi.fn((id: string) => id === "minecraft:is_pickaxe") };
+  const use = (id: string, held: object) => ({ id, conditions: [{ id: "c", type: "break_block", blockId, count: 2, when: { held } }] });
+  const h = createRuntimeHarness({ quests: [
+    use("pick", { itemIds: [tool.typeId] }), use("empty", { empty: true }),
+    use("either", { itemTag: "minecraft:is_pickaxe", empty: true }),
+    { id: "wolf", conditions: [{ id: "c", type: "interact_entity", entityId: "minecraft:wolf", count: 1,
+      when: { held: { itemIds: ["minecraft:name_tag"] } } }] },
+    { id: "kill", conditions: [{ id: "c", type: "kill", entityId: "minecraft:zombie", count: 1,
+      when: { held: { itemIds: [tool.typeId] } } }] },
+  ] });
+  const mine = (itemStackBeforeBreak?: unknown) => h.listeners.playerBreakBlock({
+    player: h.player, brokenBlockPermutation: { type: { id: blockId } }, itemStackBeforeBreak,
+  });
+  mine({ typeId: "minecraft:stick" });
+  mine(tool);
+  mine();
+  expect(tool.hasTag).toHaveBeenCalledWith("minecraft:is_pickaxe");
+  expect(h.record("pick").conditions.c.count).toBe(1);
+  expect(h.record("empty").conditions.c.count).toBe(1);
+  expect(h.record("either").complete).toBe(true);
+  h.listeners.playerInteractWithEntity({ player: h.player, target: { typeId: "minecraft:wolf" },
+    beforeItemStack: { typeId: "minecraft:name_tag" } });
+  expect(h.record("wolf").complete).toBe(true);
+  const getEquipment = vi.fn().mockReturnValueOnce(undefined).mockReturnValue(tool);
+  Object.assign(h.player, { getComponent: (id: string) => id === "minecraft:equippable" && { getEquipment } });
+  const kill = () => h.listeners.entityDie({ deadEntity: { typeId: "minecraft:zombie" }, damageSource: { damagingEntity: h.player } });
+  kill();
+  expect(h.record("kill").complete).toBe(false);
+  kill();
+  expect(getEquipment).toHaveBeenCalledWith("Mainhand");
+  expect(h.record("kill").complete).toBe(true);
+});
+
+it("keeps ordinary use separate from first sneaking block interactions with any hammer", () => {
+  const ids = ["iron", "wooden"].map(name => "utilitycraft:" + name + "_hammer");
+  const use = { id: "c", type: "use_item", itemId: ids[0], ids, count: 3 };
+  const blockIds = ["minecraft:dirt", "minecraft:grass_block"];
+  const h = createRuntimeHarness({ quests: [
+    { id: "air", conditions: [use] },
+    { id: "dig", conditions: [{ ...use, when: { onBlock: { blockIds, sneaking: true } } }] },
+  ] });
+  const player = Object.assign(h.player, { isSneaking: false });
+  const click = (typeId: string, isFirstEvent = true, item = ids[0]) => h.listeners.playerInteractWithBlock({
+    player, block: { typeId }, beforeItemStack: { typeId: item }, isFirstEvent,
+  });
+  click(blockIds[0]);
+  player.isSneaking = true;
+  click(blockIds[0], false);
+  click("minecraft:stone");
+  click(blockIds[0], true, "minecraft:stick");
+  h.listeners.itemUse({ source: player, itemStack: { typeId: ids[0] } });
+  h.flushTick();
+  expect(h.record("dig").conditions.c?.count ?? 0).toBe(0);
+  click(blockIds[0]);
+  click(blockIds[1], true, ids[1]);
+  expect(h.record("dig").conditions.c.count).toBe(2);
+  expect(h.record("air").conditions.c.count).toBe(1);
+});
+
+// Optional BUG-Test release fixture. Import real definitions, never execute the add-on's scripts.
+it.runIf(process.env.UTILITYCRAFT_ADDON)("credits each UtilityCraft hammer on both blocks only when sneaking (mock Bedrock events)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { readMainPackCatalog } = await import("../../src/editor/mainPack");
+  const { canonicalize } = await import("../../src/export/configJs");
+  const { toolWarnings } = await import("../../src/schema/useOnBlock");
+  const resources = await readMainPackCatalog([readFileSync(process.env.UTILITYCRAFT_ADDON!)]);
+  const ids = Object.keys(resources).filter(id => /^utilitycraft:\w+_hammer$/.test(id)).sort();
+  expect(ids).toHaveLength(8);
+  const blockIds = ["minecraft:dirt", "minecraft:grass_block"];
+  const base = { id: "dig", type: "use_item" as const, count: 1, itemId: ids[0], itemIds: ids.slice(1) };
+  const parsed = configSchema.parse(makeConfig([{ ...base, when: { onBlock: { blockIds, sneaking: true } } }]));
+  const condition = (canonicalize(parsed).campaigns[0].quests[0] as { conditions: Record<string, unknown>[] }).conditions[0];
+  for (const typeId of ids) {
+    expect(toolWarnings({ ...base, itemId: typeId, itemIds: undefined }, resources)).toEqual(["ui.tool.noUse"]);
+    for (const blockId of blockIds) {
+      const h = createRuntimeHarness({ quests: [{ id: "hammer", conditions: [condition] }] });
+      const player = Object.assign(h.player, { isSneaking: false });
+      const click = () => h.listeners.playerInteractWithBlock({ player, block: { typeId: blockId },
+        beforeItemStack: { typeId }, isFirstEvent: true });
+      click();
+      expect(h.record("hammer").complete).toBe(false);
+      player.isSneaking = true;
+      click();
+      expect(h.record("hammer").complete).toBe(true);
+    }
+  }
+}, 30000);

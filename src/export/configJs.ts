@@ -143,6 +143,8 @@ function canonWhen(when: EventWhen) {
   }
   if (when.area) out.area = { dimensionId: when.area.dimensionId, min: [...when.area.min], max: [...when.area.max] };
   if (when.time) out.time = when.time;
+  if (when.held) out.held = { ...when.held };
+  if (when.onBlock) out.onBlock = { ...when.onBlock };
   return out;
 }
 
