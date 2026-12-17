@@ -18,7 +18,7 @@ import { sidebarLabel } from "../export/sidebarText";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
-import { pageEdges, samePageDepEdges } from "./edges";
+import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
@@ -613,8 +613,16 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
+        const drawn = visibleEdges(edges, onPage);
+        for (const quest of onPage) {
+          if (quest.deps.length && quest.deps.every(id => onPage.some(q => q.id === id) &&
+              edges.some(e => e.from === id && e.to === quest.id && !e.decorative && edgeHidden(e, quest)))) {
+            push({ severity: "info", code: "edge.allHidden", message: message(site, "validation.edge.allHidden"),
+              loc: { ...ploc, questId: quest.id, field: "deps" } });
+          }
+        }
         {
-          const bounds = pageContentBounds(onPage, edges, ctx.edgeWidth ?? STROKE);
+          const bounds = pageContentBounds(onPage, drawn, ctx.edgeWidth ?? STROKE);
           const guide = visibleCanvasGuide(book.target, ctx.skin.id, page);
           if (bounds) {
             const inset = pageInset(canvas, page);
@@ -651,12 +659,12 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         if (onPage.length > NODE_BUDGET) {
           push({ severity: "warning", code: "budget.nodes", message: message(site, "validation.pageP0HasP1NodesExceedingTheLimit", { p0: page.id, p1: onPage.length, p2: NODE_BUDGET }), loc: ploc });
         }
-        if (edges.length > EDGE_BUDGET) {
-          push({ severity: "warning", code: "budget.edges", message: message(site, "validation.pageP0HasP1EdgesExceedingTheLimit", { p0: page.id, p1: edges.length, p2: EDGE_BUDGET }), loc: ploc });
+        if (drawn.length > EDGE_BUDGET) {
+          push({ severity: "warning", code: "budget.edges", message: message(site, "validation.pageP0HasP1EdgesExceedingTheLimit", { p0: page.id, p1: drawn.length, p2: EDGE_BUDGET }), loc: ploc });
         }
         const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
         const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
-        const slotCount = containerSlots(actionSlots + edges.length, !!config.bounty);
+        const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounty);
         if (slotCount > CONTAINER_SLOTS) {
           push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
         }
@@ -672,7 +680,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           seen.add(key);
           const from = onPage.find((quest) => quest.id === edge.from);
           const to = onPage.find((quest) => quest.id === edge.to);
-          if (!from || !to) push({ severity: "error", code: "edge.illegal", message: message(site, "validation.anEndpointOfEdgeP0IsMissingFrom", { p0: key }), loc: eloc });
+          if (edge.hidden && edge.decorative) push({ severity: "error", code: "edge.flags", message: message(site, "validation.edge.flags"), loc: eloc });
+          if (edge.decorative && to?.deps.includes(edge.from)) push({ severity: "error", code: "edge.dependency", message: message(site, "validation.edge.dependency"), loc: eloc });
+          if (!from || !to) push({ severity: edge.decorative ? "warning" : "error", code: "edge.illegal", message: message(site, "validation.anEndpointOfEdgeP0IsMissingFrom", { p0: key }), loc: eloc });
           for (const point of edge.waypoints ?? []) {
             if (!Number.isInteger(point.x) || !Number.isInteger(point.y)) {
               push({ severity: "error", code: "edge.illegal", message: message(site, "validation.waypointsMustUseIntegerCoordinates"), loc: eloc });
@@ -683,7 +693,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         });
         if (page.edges) {
           const auto = samePageDepEdges(config, campaign.id, chapter.id, page.id);
-          const left = edges.map((edge) => `${edge.from}->${edge.to}`).sort().join("|");
+          const left = edges.filter(edge => !edge.decorative).map((edge) => `${edge.from}->${edge.to}`).sort().join("|");
           const right = auto.map((edge) => `${edge.from}->${edge.to}`).sort().join("|");
           if (left !== right) {
             push({ severity: "warning", code: "edge.diverge", message: message(site, "validation.edgesOnPageP0DoNotMatchIts", { p0: page.id }), loc: ploc });

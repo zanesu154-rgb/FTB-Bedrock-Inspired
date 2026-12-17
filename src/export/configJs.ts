@@ -1,6 +1,6 @@
 import type { ChapterRequirements } from "./chapterRequirements";
 import { conditionItemTag, conditionTargets } from "../schema/anyOf";
-import { pageEdges } from "../schema/edges";
+import { exportedEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
 
@@ -39,9 +39,10 @@ export function canonicalize(config: QuestConfig, requirements?: ChapterRequirem
             width: page.width,
             height: page.height,
             ...(page.visibilityMode && page.visibilityMode !== "all" ? { visibilityMode: page.visibilityMode } : {}),
-            edges: (page.edges ?? pageEdges(config, campaign.id, chapter.id, page.id)).map((edge) => ({
+            edges: exportedEdges(config, campaign.id, chapter.id, page.id).map((edge) => ({
               from: edge.from,
               to: edge.to,
+              ...(edge.decorative ? { decorative: true } : {}),
               ...(edge.waypoints?.length ? { waypoints: edge.waypoints.map((point) => ({ x: point.x, y: point.y })) } : {}),
             })),
           })),

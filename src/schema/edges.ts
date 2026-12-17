@@ -1,4 +1,4 @@
-import type { QuestConfig, Edge } from "./quest";
+import type { QuestConfig, Edge, Quest } from "./quest";
 
 export function pageEdges(config: QuestConfig, campaignId: string, chapterId: string, pageId: string): Edge[] {
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
@@ -30,4 +30,20 @@ export function samePageDepEdges(config: QuestConfig, campaignId: string, chapte
     }
   }
   return edges;
+}
+
+export function edgeHidden(edge: Edge, target?: Quest) {
+  return !!(edge.hidden || target?.hideIncomingEdges);
+}
+
+// Preserve source order so layout slots, raster geometry and hover copies share indices.
+export function visibleEdges(edges: Edge[], quests: Quest[]) {
+  const byId = new Map(quests.map(q => [q.id, q]));
+  return edges.filter(e => byId.has(e.from) && byId.has(e.to) && !edgeHidden(e, byId.get(e.to)));
+}
+
+export function exportedEdges(config: QuestConfig, campaignId: string, chapterId: string, pageId: string) {
+  const quests = config.campaigns.find(c => c.id === campaignId)?.quests.filter(q =>
+    q.chapterId === chapterId && q.pageId === pageId) ?? [];
+  return visibleEdges(pageEdges(config, campaignId, chapterId, pageId), quests);
 }

@@ -25,7 +25,7 @@ import { spawnEggTextures } from "../schema/conditionArt";
 import JSZip from "jszip";
 import { edgePolyline } from "../editor/edgeGeometry";
 import { parseLang, type LangPack } from "../schema/lang";
-import { pageEdges } from "../schema/edges";
+import { exportedEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_MAX_VISIBLE_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
@@ -187,6 +187,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const files = new Map<string, Uint8Array>();
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
+  const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const pollers = pollerPlan(hasNearby, hasStructures);
   for (const [source, bytes] of input.template) {
     const path = pollers.outputPath(source);
@@ -195,7 +196,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (replaced(path)) continue;
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
-        const output = addonScript(script, checkAddons);
+        let output = addonScript(script, checkAddons);
+        // Keep the legacy chest slot loop byte-identical for books without decorative edges.
+        if (path === "Quests_BP/scripts/ui/chestSlots.js") {
+          output = output.replace(/\/\*decor\*\/(.*?)\/\*end\*\//g, decorative ? "$1" : "");
+        }
         if (script !== output) {
           putText(files, path, output);
           continue;
@@ -255,7 +260,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const page of built.pages) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
-    const geometry = pageEdges(input.config, page.campaignId, page.chapterId, page.pageId);
+    const geometry = exportedEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     if (book.target.kind !== "desktop" && page.width > canvas.width) {
       const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
       if (!bounds || (bounds.left >= 0 && bounds.right <= canvas.width)) page.width = canvas.width;

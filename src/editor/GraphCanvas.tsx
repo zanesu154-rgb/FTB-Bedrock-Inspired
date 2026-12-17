@@ -1,3 +1,4 @@
+import { edgeHidden, visibleEdges } from "../schema/edges";
 import { TouchGraph, TouchActions, TouchFitHint } from "./TouchGraph";
 import { useSiteNotice } from "../ui/useSiteNotice";
 import { demoFrame } from "./tour/demo";
@@ -176,6 +177,13 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
   const quests = campaign?.quests.filter((quest) => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
   const edges = currentEdges({ config, campaignId, chapterId, pageId });
+  const drawn = visibleEdges(edges, quests);
+  const edgeOptions = (edge: typeof edges[number], index: number) => [
+    { label: uiText(edge.hidden ? "ui.edges.show" : "ui.edges.hide"), disabled: !!edge.decorative && !edge.hidden,
+      run: () => useEditor.getState().toggleEdge(index, "hidden") },
+    { label: uiText(edge.decorative ? "ui.edges.require" : "ui.edges.decorate"),
+      run: () => useEditor.getState().toggleEdge(index, "decorative") },
+  ];
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
@@ -443,7 +451,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       openContextMenu(x, y, [
         { label: uiText("ui.connectionStyle"), children: routes.map(([route, label]) => ({ label: uiText(label), run: () => store.setEdgeRoute(index, route) })) },
         { label: uiText("ui.clearWaypoints"), disabled: !edge.waypoints?.length, run: () => store.clearWaypoints(index) },
-        { label: uiText("ui.removeDependency"), run: () => { store.removeDep(edge.from, edge.to); select(null); } },
+        ...edgeOptions(edge, index),
+        { label: uiText(edge.decorative ? "ui.deleteConnection" : "ui.removeDependency"), run: () => store.deleteSelection() },
       ]);
       return;
     }
@@ -745,17 +754,20 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           {edges.map((edge, index) => {
             const waypoints = edge.waypoints?.map((point, pointIndex) =>
               dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
+            const hidden = edgeHidden(edge, quests.find(q => q.id === edge.to));
             const points = edgePolyline(
               dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests,
-              { ...edge, waypoints }, skinId, edges, undefined, edgeWidth,
+              { ...edge, waypoints }, skinId, hidden ? edges : drawn, undefined, edgeWidth,
             );
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
-            const visual = from && to ? edgeVisual(preview, from.deps, to.deps) : "locked";
+            if (!from || !to) return null;
+            const visual = edgeVisual(preview, from.deps, edge.decorative ? from.deps : to.deps);
+            const marker = edge.decorative && edgeLabelPoint(points);
 
             const labelPoint = showIds ? edgeLabelPoint(points) : undefined;
             const selected = selection?.kind === "edge" && selection.index === index;
-            const allowHover = page.visibilityMode !== "lookahead" && from?.visibility !== "hidden" && to?.visibility !== "hidden";
+            const allowHover = !hidden && page.visibilityMode !== "lookahead" && from?.visibility !== "hidden" && to?.visibility !== "hidden";
             const hoverKind = allowHover && hoveredQuest ? edge.to === hoveredQuest ? "incoming" : edge.from === hoveredQuest ? "outgoing" : undefined : undefined;
             // The exported layer draws unchanged edges; draw the edge here only while it differs.
             const edgeFresh = Boolean(exported && exported.page === page && from && to &&
@@ -763,14 +775,18 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               dragPreview?.kind !== "nodes" && !(dragPreview?.kind === "waypoint" && dragPreview.edge === index));
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
-                {!edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />}
+                {hidden && <polyline data-hidden-edge="" points={points.map(p => [p.x, p.y].join(",")).join(" ")}
+                  pointerEvents="none" fill="none" stroke="var(--game-text)" strokeWidth={edgeWidth} strokeDasharray="6 4" opacity={0.35} />}
+                {marker && <path data-decorative-edge="" d="M0 -5 L5 0 0 5 -5 0Z" transform={`translate(${marker.x} ${marker.y})`}
+                  pointerEvents="none" fill="#222" stroke="white" opacity={hidden ? 0.35 : 1} />}
+                {!hidden && !edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />}
                 {hoverKind && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state="hover" stroke={edgeWidth}
                   color={hoverKind === "incoming" ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING} hoverKind={hoverKind} />}
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
-                  stroke={selected ? "color-mix(in srgb, var(--game-text) 33%, transparent)" : "transparent"}
+                  stroke={selected && !hidden ? "color-mix(in srgb, var(--game-text) 33%, transparent)" : "transparent"}
                   strokeWidth={selected ? edgeWidth + 1 : edgeWidth}
                   strokeLinejoin="round"
                   strokeLinecap="square"
@@ -958,7 +974,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         <TouchActions stage={viewport} ids={selectedIds(selection)} link={!!linkFrom} connect={setLinkFrom}
           anchor={activeEdge && edgeHit ? selectedPoint ?? edgeHit.at : undefined}>
           {activeEdge && edgeHit ? <>
-            <button onClick={() => { useEditor.getState().removeDep(activeEdge.from, activeEdge.to); select(null); setEdgeHit(undefined); }}>
+            <button onClick={() => { useEditor.getState().deleteSelection(); setEdgeHit(undefined); }}>
               {uiText("ui.deleteConnection")}
             </button>
             <button onClick={() => insertWaypoint(edgeHit.index, edgeHit.at)}>{uiText("ui.touch.addWaypoint")}</button>
@@ -970,6 +986,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               if (edgeHit.waypoint !== undefined) removeWaypoint(edgeHit.index, edgeHit.waypoint);
               setEdgeHit({ index: edgeHit.index, at: selectedPoint });
             }}>{uiText("ui.touch.deleteWaypoint")}</button>}
+            {edgeOptions(activeEdge, edgeHit.index).map(option =>
+              <button key={option.label} disabled={option.disabled} onClick={option.run}>{option.label}</button>)}
           </> : undefined}
         </TouchActions>}
       <CanvasStatusBar cursor={cursor} page={page} />

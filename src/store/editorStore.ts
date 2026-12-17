@@ -164,6 +164,7 @@ type EditorState = {
   deleteTreeEntry: (kind: "chapter" | "page") => void;
   addDep: (fromId: string, toId: string) => void;
   removeDep: (fromId: string, toId: string) => void;
+  toggleEdge: (index: number, flag: "hidden" | "decorative") => void;
   setEdgeRoute: (index: number, route: NonNullable<Edge["route"]>) => void;
   insertWaypoint: (edgeIndex: number, point: Point) => void;
   removeWaypoint: (edgeIndex: number, waypointIndex: number) => void;
@@ -496,11 +497,11 @@ export const useEditor = create<EditorState>((set, get) => {
       });
       const dx = points[0].x - clip.nodes[0].x;
       const dy = points[0].y - clip.nodes[0].y;
-      const edges = withDependencies ? clip.edges.map((edge) => ({
-        ...(edge.route ? { route: edge.route } : {}),
+      const edges = clip.edges.filter(edge => withDependencies || edge.decorative).map(edge => ({
+        ...edge,
         from: ids.get(edge.from)!, to: ids.get(edge.to)!,
         ...(edge.waypoints ? { waypoints: edge.waypoints.map(({ x, y }) => ({ x: x + dx, y: y + dy })) } : {}),
-      })) : [];
+      }));
       const selection: Selection = nodes.length === 1 ? { kind: "quest", id: nodes[0].id } : { kind: "quests", ids: nodes.map(({ id }) => id) };
       commit(appendNodes(state, nodes, edges), lang, { selection });
       return true;
@@ -924,6 +925,26 @@ export const useEditor = create<EditorState>((set, get) => {
       const lang = removeUnusedText(state, config);
       commit(config, lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
     },
+    toggleEdge(index, flag) {
+      const state = get();
+      const edges = currentEdges(state);
+      const edge = edges[index];
+      if (!edge || (flag === "hidden" && edge.decorative && !edge.hidden)) return;
+      const changed = { ...edge };
+      let next = state.config;
+      if (flag === "decorative") {
+        next = updateDependency(state, edge.from, edge.to, !!edge.decorative);
+        if (edge.decorative && !currentQuests(next, state.campaignId).find(q => q.id === edge.to)?.deps.includes(edge.from)) {
+          set({ placementMessage: message(state.siteLocale, "validation.circularDependencyP0", { p0: edge.from + " → " + edge.to }) });
+          return;
+        }
+        delete changed.hidden;
+      }
+      if (edge[flag]) delete changed[flag];
+      else changed[flag] = true;
+      commit(writeEdges(next, state.campaignId, state.chapterId, state.pageId,
+        edges.map((e, i) => i === index ? changed : e)), state.lang);
+    },
     setEdgeRoute(index, route) {
       const state = get();
       const edges = pageEdges(state.config, state.campaignId, state.chapterId, state.pageId)
@@ -1063,11 +1084,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const selection = state.selection;
       if (!selection) return;
       if (selection.kind === "edge") {
-        const config = mapPages(state.config, state.campaignId, state.chapterId, (page) => {
-          if (page.id !== state.pageId) return page;
-          const edges = page.edges ?? pageEdges(state.config, state.campaignId, state.chapterId, page.id);
-          return { ...page, edges: edges.filter((_, index) => index !== selection.index) };
-        });
+        const edges = currentEdges(state);
+        const edge = edges[selection.index];
+        if (!edge) return;
+        const next = edge.decorative ? state.config : updateDependency(state, edge.from, edge.to, false);
+        const config = writeEdges(next, state.campaignId, state.chapterId, state.pageId, edges.filter((_, i) => i !== selection.index));
         commit(config, state.lang, { selection: null });
         return;
       }
@@ -1966,8 +1987,13 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
   const to = quests.find(quest => quest.id === toId);
   if (!to || (add && (!from || fromId === toId))) return config;
 
-  const next = to.deps.includes(fromId) === add ? config : mapQuests(config, campaignId, quest => quest.id !== toId ? quest : {
-    ...quest, deps: add ? [...quest.deps, fromId] : quest.deps.filter(id => id !== fromId),
+  const next = to.deps.includes(fromId) === add ? config : mapQuests(config, campaignId, quest => {
+    if (quest.id !== toId) return quest;
+    const deps = add ? [...quest.deps, fromId] : quest.deps.filter(id => id !== fromId);
+    if (quest.depMode === "count" && quest.depCount && quest.depCount > deps.length) {
+      return { ...quest, deps, depMode: undefined, depCount: undefined };
+    }
+    return { ...quest, deps };
   });
   if (add && next !== config) {
     const campaign = next.campaigns.find(entry => entry.id === campaignId)!;
@@ -1977,6 +2003,15 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
   const page = currentPage(next, campaignId, to.chapterId, to.pageId);
   if (!page?.edges) return next;
   const matches = (edge: Edge) => edge.from === fromId && edge.to === toId;
+  if (page.edges.some(edge => matches(edge) && edge.decorative)) {
+    if (!add) return next;
+    return writeEdges(next, campaignId, to.chapterId, to.pageId, page.edges.map(edge => {
+      if (!matches(edge)) return edge;
+      const copy = { ...edge };
+      delete copy.decorative;
+      return copy;
+    }));
+  }
   if (page.edges.some(matches) === add) return next;
   const edges = add ? [...page.edges, { from: fromId, to: toId }] : page.edges.filter(edge => !matches(edge));
   return writeEdges(next, campaignId, to.chapterId, to.pageId, edges);
