@@ -1,3 +1,6 @@
+import { parseQuestIcons } from "../iconInput";
+import { skinView } from "../../skin/vanilla-icons";
+import { uiText as translate } from "../../i18n/messages";
 import { useTransientError } from "../../ui/useSiteNotice";
 import { catalogLocale } from "../../i18n/registry";
 import { useResourceNames } from "../useResourceNames";
@@ -50,12 +53,43 @@ export function IconField({ value, alternatives, onCommit, onChoose }: {
         <IconUpload onSelect={onCommit} />
       </div>
     </div>
-    <Field field="icon" label={uiText("ui.icon")} value={value} onCommit={onCommit}
-      hint={uiText("ui.enterAVanillaIdentifierOrSelectAnImported")} />
+    {onChoose ? <QuestIconInput value={value} alternatives={alternatives} choose={onChoose} /> :
+      <Field field="icon" label={uiText("ui.icon")} value={value} onCommit={onCommit}
+        validate={singleIconError} hint={uiText("ui.enterAVanillaIdentifierOrSelectAnImported")} />}
     {picking && <IconGrid value={value} alternatives={alternatives} close={() => setPicking(false)} choose={(icon, ids) => {
       (onChoose ?? onCommit)(icon, ids);
       setPicking(false);
     }} />}
+  </>;
+}
+
+export function singleIconError(text: string) {
+  return text.includes(",") ? uiText("ui.singleIconOnly") : undefined;
+}
+
+export function QuestIconInput({ value, alternatives = [], choose }: {
+  value: string; alternatives?: string[]; choose: (icon: string, ids?: string[]) => void;
+}) {
+  const skin = useEditor(state => state.skinId);
+  const urls = useEditor(state => state.iconUrls);
+  const [warningFor, setWarningFor] = useState<string>();
+  const current = [value, ...alternatives].join(", ");
+  const parse = (text: string) => parseQuestIcons(text, skinView(skin, Object.keys(urls)).icons);
+  return <>
+    <Field key={current} resetOnCommit field="icon" label={uiText("ui.icon")} value={current} hint={uiText("ui.iconSequenceHint")}
+      validate={text => {
+        const { error } = parse(text);
+        return error && translate("ui.invalidIconEntry", error);
+      }}
+      onCommit={text => {
+        const result = parse(text);
+        if (!result.patch) return;
+        const { icon, iconIds } = result.patch;
+        const next = [icon, ...(iconIds ?? [])].join(", ");
+        setWarningFor(result.truncated ? next : undefined);
+        if (next !== current) choose(icon, iconIds);
+      }} />
+    {warningFor === current && <small role="status">{uiText("ui.iconSequenceLimit")}</small>}
   </>;
 }
 
@@ -138,7 +172,7 @@ export function IconUpload({ onSelect, standalone = false }: { onSelect: (id: st
       }}
       footer={<button className="modal-action" disabled={busy || !isUploadIconId(iconId)}>{uiText("ui.upload2")}</button>}>
       <label className="field">{uiText("ui.iconID")}<input value={iconId} onChange={event => setIconId(event.target.value)} /></label>
-      {!isUploadIconId(iconId) && <p>{uiText("ui.use132LowercaseLettersDigitsOrUnderscores")}</p>}
+      {!isUploadIconId(iconId) && <p>{singleIconError(iconId) ?? uiText("ui.use132LowercaseLettersDigitsOrUnderscores")}</p>}
       {error && <p role="alert">{error}</p>}
     </Modal>}
   </>;
