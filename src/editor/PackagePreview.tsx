@@ -329,6 +329,7 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
   const [bountyAbandon, setBountyAbandon] = useState(false);
   /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
   const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const [confirmBatch, setConfirmBatch] = useState(false);
   const [choicePreview, setChoicePreview] = useState<number | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
@@ -337,7 +338,7 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
   const [lotteryPreview, setLotteryPreview] = useState<{
     reward: number; size: number; position: number; sub: number; phase: LotteryPhase; pick: number; started: number; claimed: boolean;
   } | null>(null);
-  useEffect(() => { setChoicePreview(null); setLotteryPreview(null); }, [detail]);
+  useEffect(() => { setConfirmBatch(false); setChoicePreview(null); setLotteryPreview(null); }, [detail]);
   useEffect(() => {
     if (lotteryPreview?.phase !== "spin") return;
     // One game tick is 50 ms; the strip follows the same ease-out curve as the runtime.
@@ -589,6 +590,14 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
               (required.length && required.every(quest => completed(campaign, quest.id)) ? "|chapter_done|" : "") + progress : "|chapter_locked|") };
 
       }
+      if (action.kind === "claim_all") {
+        const available = campaign.quests.filter(q => q.chapterId === state.chapterId &&
+          questVis(q) === "visible" && status(q) === "claimable");
+        // Keep the confirmation demo accessible when no reward is being simulated.
+        if (available.length && available.every(q => q.excludeFromClaimAll)) {
+          return { index, label: text("tzgq.ui.claim_all_short"), data: "|batch_disabled|" };
+        }
+      }
       return { index, label: text(`tzgq.ui.${action.kind}`) };
     });
     for (const [index, edge] of page.edges.entries()) {
@@ -719,7 +728,15 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
         } else {
           addData(d + 4, `|${visual}|${navTags}`);
         }
-        if (!bountyDetail) addData(d + 1, "|enabled|", text("tzgq.ui.inspect"));
+        if (confirmBatch && !bountyDetail) {
+          addData(d + 4, "|confirm|claim_all_quest|");
+          addData(d + 29, "|enabled|", text("tzgq.ui.confirm"));
+          addData(d + 30, "|enabled|", text("tzgq.ui.back"));
+        } else if (!bountyDetail) {
+          const kind = visual === "claimable" && quest.rewards.filter(r => r.type !== "choice").length >= 2
+            ? "claim_all_quest" : "inspect";
+          addData(d + 1, `|enabled|${kind}|`, text(`tzgq.ui.${kind}`));
+        }
         if (prev.length) addData(d + DETAIL_PREV_SLOT, "|enabled|", text("tzgq.ui.nav_view_prev"));
         if (next.length) addData(d + DETAIL_NEXT_SLOT, "|enabled|", text("tzgq.ui.nav_view_next"));
         quest.conditions.forEach((entry, i) => {
@@ -864,7 +881,13 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
             return;
           }
         }
-        if (editing && offset === 1) {
+        if (confirmBatch) {
+          if (offset === 29 || offset === 30) setConfirmBatch(false);
+          return;
+        }
+        if (!editing && offset === 1 && slot.data?.includes("|claim_all_quest|")) {
+          setConfirmBatch(true);
+        } else if (editing && offset === 1) {
           window.dispatchEvent(new Event("tzgq:inspect-quest"));
         } else if (offset === 0) {
           setDetail(null);
@@ -919,7 +942,7 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
         setDetail(null);
         setClosed(true);
       }
-      else if (action.kind === "claim_all") setModal(modalTag("claim_all"));
+      else if (action.kind === "claim_all" && slot.data !== "|batch_disabled|") setModal(modalTag("claim_all"));
       else if (action.kind === "back") setModal(modalTag("campaign"));
       else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };

@@ -374,6 +374,7 @@ const questV2 = quest.extend({
   visibility: z.enum(["visible", "secret", "hidden"]).optional(),
   repeatable: z.object({ cooldownSec: z.number().int().min(1).max(MAX_COOLDOWN_SEC) }).strict().optional(),
   autoClaim: z.boolean().optional(),
+  excludeFromClaimAll: z.literal(true).optional(),
   lockedProgress,
 })
   .superRefine((value, ctx) => {

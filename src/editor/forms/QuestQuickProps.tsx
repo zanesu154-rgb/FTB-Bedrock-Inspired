@@ -1,3 +1,4 @@
+import { ClaimExclusion } from "./ClaimExclusion";
 import { questShape, shapes, type Quest } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
 import { IconGrid, QuestIconInput, shapeLabels } from "./Appearance";
@@ -35,6 +36,7 @@ export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (
     <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
       onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />
       <span>{uiText("ui.autoClaim")}</span></label>
+      <ClaimExclusion quests={[quest]} change={enabled => onChange({ excludeFromClaimAll: enabled ? true : undefined })} />
     <label className="field">{uiText("ui.shape")}
       <select value={questShape(quest)} onChange={event => onChange({ shape: event.target.value as Quest["shape"] })}>
         {shapes.map(shape => <option key={shape} value={shape}>{uiText(shapeLabels[shape])}</option>)}

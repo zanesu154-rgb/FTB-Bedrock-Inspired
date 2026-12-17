@@ -126,6 +126,10 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   const replicatedCount = uniqueCount + detailInstances.length * (sharedCount - 4);
   expect(replicatedCount - (uniqueCount + sharedCount)).toBeGreaterThan(70);
   const detailPress = childMap(frontBody.inspect).press;
+  expect(childMap(frontBody.claim_all_quest).press.collection_index).toBe(route.detailStart! + 1);
+  expect(JSON.stringify(frontBody.claim_all_quest.bindings)).toContain("|claim_all_quest|");
+  expect(JSON.stringify(frontBody.inspect.bindings)).toContain("|inspect|");
+  expect(JSON.stringify(frontBody.confirmation)).toContain("tzgq.ui.claim_all_quest_prompt");
   detailPress.collection_index = 500;
   files.set(path, new TextEncoder().encode(JSON.stringify(ui)));
   expect(selfCheck(files, []).join("\n")).toMatch(/详情槽 500 无效/);

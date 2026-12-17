@@ -111,7 +111,13 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     button(30, "cancel");
   } else {
     button(0, "back");
-    if (!bounty) button(1, "inspect");
+    if (!bounty) {
+      const batch = record.complete && quest.rewards.filter(reward =>
+        reward.type !== "choice" && !Object.hasOwn(record.rewards, reward.id)).length >= 2;
+      const kind = batch ? "claim_all_quest" : "inspect";
+      button(1, kind);
+      slots[1].text += kind + "|";
+    }
     else if (bounty.state !== "offered" || bounty.canAccept) {
       const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bounty.state];
       if (action) slots[1] = { text: `|bty_${action}|enabled|`, action: { kind: `bounty_${action}` } };
@@ -140,7 +146,7 @@ export function detailAction(action, pending, revision, cycle = 0) {
   if (action.kind === "confirm") {
     return { execute: pending?.revision === revision && (pending?.cycle ?? 0) === cycle ? pending : undefined };
   }
-  if (action.kind === "claim" || action.kind === "consume") return { pending: { ...action, revision, cycle } };
+  if (action.kind === "claim" || action.kind === "claim_all_quest" || action.kind === "consume") return { pending: { ...action, revision, cycle } };
   return { execute: action };
 }
 
