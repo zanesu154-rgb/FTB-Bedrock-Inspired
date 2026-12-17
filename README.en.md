@@ -6,18 +6,20 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.2.1**. In-game editing is planned for v2.0.0.
+Current version: **v1.3.0**. In-game editing is planned for v2.0.0.
 
 ## Features
 
-- **Quest trees**: drag-and-drop layout, dependency links, "any N of" dependencies, chapter unlocks, and optional, hidden, repeatable and team quests.
+- **Quest trees**: drag-and-drop layout, dependency links, "any N of" dependencies, chapter unlocks, and optional, hidden, repeatable and team quests. A link can be hidden (the dependency still applies) or made decorative (drawn, but not a requirement).
 - **Tasks**: collect or submit items, kill entities, break or place blocks, use items, interact with entities, reach an area, biome, dimension or height, check tags or scoreboards, script events and manual checkmarks. Event tasks can be filtered by place and time of day, and any task can be "one of several".
 - **Rewards**: items, XP, commands, loot tables, random rewards (with a lottery animation) and choice rewards, with optional auto-claim.
+- **Animated icons**: pick several icons in the picker, or enter comma-separated IDs, and the quest icon cycles through them in game.
 - **Bounty board**: solo bounties with configurable pools and refresh rules.
 - **In-game UI**: an FTB-style quest book built on the chest screen. Completion toasts adapt to WUPO, BedrockAdvancements or BTB's own HUD.
 - **Backgrounds and sounds**: layered backgrounds at book, chapter and page level, plus quest-complete, chapter-complete and reward-claim sounds (vanilla, built-in or your own OGG).
 - **8 languages**: the editor and the exported pack support Simplified Chinese, English, Vietnamese, Japanese, Korean, Russian, French and Brazilian Portuguese. Quest content can be written in several languages and handed to translators as CSV.
 - **Guided tour**: on desktop, the first visit offers a tour with a demo cursor and hands-on practice. You can replay it from the menu at any time.
+- **Phone editing**: in portrait, the canvas sits on top with "Chapter overview / Chapter details" tabs below; in landscape, the canvas is on the left with a tabbed panel on the right. Pan with one finger, zoom with two, and use the floating toolbar on a selected quest to connect, add successors or delete.
 
 ## From editor to game
 
@@ -40,6 +42,7 @@ Vietnamese requires players to enable a Vietnamese resource pack in Global Resou
 ## Main packs, assets and backups
 
 - **Main pack items**: choose **File → Import main pack** and pick a `.mcaddon`, `.mcpack` or `.zip`. The item picker shows the detected item and block names, with the identifier below the selection. When testing in game, the main pack that provides those items must still be enabled.
+- **Add-on dependencies**: at export, choose "All required" (declared in the manifest, so the quest pack can't be enabled without them) or "Optional per chapter" (default). With "Optional per chapter", the quest pack checks installed add-ons when the world loads; chapters that need a missing add-on show as locked with the add-on's name, and everything else keeps working.
 - **Skins and assets**: use the **Default** skin, or import assets you have the right to use in the **Skin** panel. The editor uses mac's Minecraft for Latin text and Unifont 16.0.04 for everything else and for the in-browser player preview; both are licensed under the SIL OFL 1.1.
 - **Local saving**: projects are stored in your browser. Use **File → Export JSON backup** for a portable copy and **Restore backup** to bring it back as a separate local project. Duplicating a project generates new add-on UUIDs.
 
