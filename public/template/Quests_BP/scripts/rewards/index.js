@@ -4,9 +4,24 @@ import { inventory } from "../conditions/index.js";
 import { layouts } from "../generated/layout.js";
 import { transact } from "../progress/store.js";
 
-function giveItemSafely(player, itemId, count) {
+// @bundle-begin
+function bundleStack(itemId) {
+  // Only skip unavailable item types. Inventory and spawn errors must still
+  // reach the normal pending-receipt path to prevent replaying a partial grant.
+  try {
+    return new ItemStack(itemId);
+  } catch (error) {
+    console.warn(`[TZGQ] Skipping bundle item ${itemId}: ${error}`);
+  }
+}
+
+// @bundle-end
+function giveItemSafely(player, itemId, count/*@bundle*/, overflow/*@end*/) {
   const container = inventory(player);
-  const template = new ItemStack(itemId);
+  const template = /*@bundle*/overflow ? bundleStack(itemId) : /*@end*/new ItemStack(itemId);
+// @bundle-begin
+  if (!template) return;
+// @bundle-end
   const maxStack = template.maxAmount ?? 64;
   let remaining = count;
   const empty = [];
@@ -41,6 +56,12 @@ function giveItemSafely(player, itemId, count) {
       player.dimension.spawnItem(stack, dropPos);
       remaining -= stack.amount;
     }
+// @bundle-begin
+    if (overflow) {
+      overflow.dropped += dropped;
+      return;
+    }
+// @bundle-end
     if (player.isValid !== false) {
       player.sendMessage?.({ translate: "tzgq.ui.overflow_dropped", with: [String(dropped)] });
     }
@@ -58,10 +79,23 @@ function pickWeighted(pool) {
   return pool.length - 1;
 }
 
-function grantLeaf(player, reward) {
+function grantLeaf(player, reward/*@bundle*/, overflow/*@end*/) {
+// @bundle-begin
+  if (reward.type === "bundle") {
+    const totals = { dropped: 0 };
+    for (const item of reward.items) {
+      grantLeaf(player, { type: "item", itemId: item.itemId, count: item.count }, totals);
+    }
+    if (totals.dropped && player.isValid !== false) {
+      player.sendMessage?.({ translate: "tzgq.ui.overflow_dropped", with: [String(totals.dropped)] });
+    }
+    // The enclosing choice/pool receipt and reward_got belong to the bundle.
+    return;
+  }
+// @bundle-end
   if (reward.type === "item") {
     if (typeof reward.count === "number") {
-      giveItemSafely(player, reward.itemId, reward.count);
+      giveItemSafely(player, reward.itemId, reward.count/*@bundle*/, overflow/*@end*/);
       return;
     }
     const [min, max, extra] = reward.count.split("-").map(Number);
@@ -69,7 +103,7 @@ function grantLeaf(player, reward) {
       throw Error(`Invalid item reward count: ${reward.count}`);
     }
     const actualCount = min === max ? min : min + Math.floor(Math.random() * (max - min + 1));
-    giveItemSafely(player, reward.itemId, actualCount);
+    giveItemSafely(player, reward.itemId, actualCount/*@bundle*/, overflow/*@end*/);
     return actualCount;
   } else if (reward.type === "xp" && reward.unit === "points") player.addExperience(reward.amount);
   else if (reward.type === "xp" && reward.unit === "levels") player.addLevels(reward.amount);

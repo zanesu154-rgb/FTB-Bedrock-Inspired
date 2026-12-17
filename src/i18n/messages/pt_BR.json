@@ -1876,5 +1876,15 @@
   "ui.addons.missing": "Complementos necessários: {packs}",
   "ui.addons.incomplete": "Não é possível exigir todos os complementos porque falta o UUID ou a versão de {packs}.",
   "ui.addons.chapterCross": "O desbloqueio de “{chapter}” depende de capítulos que exigem {packs}. Se faltar um complemento, será aplicada a regra “{policy}” aos pré-requisitos afetados.",
-  "ui.addons.cross": "Um pré-requisito da missão “{quest}” está em um capítulo que requer {packs}. Se faltar um complemento, será aplicada a regra “{policy}”."
+  "ui.addons.cross": "Um pré-requisito da missão “{quest}” está em um capítulo que requer {packs}. Se faltar um complemento, será aplicada a regra “{policy}”.",
+  "ui.bundle.label": "Conjunto de itens",
+  "ui.bundle.summary": "Conjunto de itens: {name} ({n} tipos de item)",
+  "ui.bundle.first": "Usar o primeiro item",
+  "ui.bundle.add": "Adicionar item",
+  "ui.bundle.drag": "Arraste para reordenar",
+  "ui.bundle.more": "…e mais {n}",
+  "validation.bundle.size": "O conjunto de itens deve conter de 2 a 8 entradas.",
+  "validation.bundle.name": "Digite o nome do conjunto de itens.",
+  "validation.bundle.duplicate": "{id} aparece mais de uma vez neste conjunto. Considere somar as quantidades em uma só entrada.",
+  "validation.bundle.choice": "Este conjunto contém os mesmos itens nas mesmas quantidades que outra opção."
 }

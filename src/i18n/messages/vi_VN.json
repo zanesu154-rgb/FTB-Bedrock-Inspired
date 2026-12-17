@@ -1876,5 +1876,15 @@
   "ui.addons.missing": "Cần gói bổ trợ: {packs}",
   "ui.addons.incomplete": "Không thể yêu cầu tất cả gói bổ trợ vì {packs} thiếu UUID hoặc phiên bản.",
   "ui.addons.chapterCross": "Việc mở khóa “{chapter}” phụ thuộc vào chương cần {packs}. Nếu thiếu gói, áp dụng “{policy}” cho điều kiện tiên quyết liên quan.",
-  "ui.addons.cross": "Một điều kiện tiên quyết của nhiệm vụ “{quest}” nằm trong chương cần {packs}. Nếu thiếu gói, quy tắc áp dụng là “{policy}”."
+  "ui.addons.cross": "Một điều kiện tiên quyết của nhiệm vụ “{quest}” nằm trong chương cần {packs}. Nếu thiếu gói, quy tắc áp dụng là “{policy}”.",
+  "ui.bundle.label": "Bộ vật phẩm",
+  "ui.bundle.summary": "Bộ vật phẩm: {name} ({n} loại vật phẩm)",
+  "ui.bundle.first": "Dùng vật phẩm đầu tiên",
+  "ui.bundle.add": "Thêm vật phẩm",
+  "ui.bundle.drag": "Kéo để sắp xếp lại",
+  "ui.bundle.more": "…và {n} mục khác",
+  "validation.bundle.size": "Bộ vật phẩm phải có từ 2 đến 8 mục.",
+  "validation.bundle.name": "Nhập tên bộ vật phẩm.",
+  "validation.bundle.duplicate": "{id} xuất hiện nhiều lần trong bộ này. Bạn nên gộp số lượng lại.",
+  "validation.bundle.choice": "Bộ này có các vật phẩm và số lượng giống hệt một lựa chọn khác."
 }

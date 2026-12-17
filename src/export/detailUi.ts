@@ -200,7 +200,10 @@ function tooltipButton(
   const text = localized(title);
   const hints = Object.values(language ?? {}).map(strings => strings[hint]).filter((value): value is string => !!value);
   const lines = extra.lines ?? [];
-  const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0) + lines.length;
+  const bundleRows = (key: string) => key.endsWith(".bundle")
+    ? Math.max(0, ...localized(key).map(value => value.split("\n").length - 1)) : 0;
+  const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0)
+    + bundleRows(title) + lines.reduce((n, row) => n + 1 + bundleRows(row.text), 0);
   const { anchor, offsetX, offsetY } = tooltipBounds(
     x, y, [...text, ...hints, ...lines.flatMap(entry => localized(entry.text))], viewport, size, size, extraLines,
   );
@@ -254,7 +257,15 @@ function tooltipButton(
 function rewardTooltipExtra(reward: Reward, key: string) {
   if (reward.type === "choice") return { fitText: true,
     lines: reward.options.map((_, k) => ({ text: `${key}.option.${k}.line` })) };
+  // A stationary target also lets players read the contents before the reel moves past.
+  if (reward.type === "random" && reward.pool.some(e => e.reward.type === "bundle")) {
+    return { lines: reward.pool.map(({ reward }, i) => ({ text: leafTooltipKey(`${key}.pool.${i}`, reward) })) };
+  }
   return { fitText: reward.type === "random" };
+}
+
+function leafTooltipKey(key: string, reward: LeafReward) {
+  return reward.type === "bundle" ? `${key}.bundle` : key;
 }
 
 function hoverTooltip(
@@ -268,8 +279,9 @@ function hoverTooltip(
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
 ): UiControl {
   const text = Object.values(language ?? {}).map(strings => strings[title]).filter((value): value is string => value !== undefined);
+  const rows = title.endsWith(".bundle") ? Math.max(0, ...text.map(value => value.split("\n").length - 1)) : 0;
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
-    x, y, text.length ? text : [title], viewport, width, height,
+    x, y, text.length ? text : [title], viewport, width, height, rows,
   );
   const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
   const highlight: UiControl = {
@@ -353,6 +365,9 @@ export function rewardCountText(reward: { type: string; count?: number | string;
 }
 
 function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
+  if (reward.type === "bundle" && !reward.icon) {
+    return rewardArt({ type: "item", ...reward.items[0] }, releaseTextures);
+  }
   if (reward.type === "item") {
     return releaseTextures?.get(reward.itemId) ?? releaseTextures?.get(releaseIdFor(reward.itemId) ?? reward.itemId) ??
       (VANILLA_ICONS[reward.itemId] ? resolveForeground(reward.itemId, false).texture : "textures/tzgq/start_badge_claimable");
@@ -498,7 +513,7 @@ export function lotteryArtSource(campaigns: readonly { id: string; quests: reado
  */
 function lotteryDialog(
   reward: Extract<Reward, { type: "random" }>, r: number, d: number, prefix: string, skin: SkinId,
-  releaseTextures: ReadonlyMap<string, string> | undefined, iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations | undefined,
+  language: LangPack | undefined, releaseTextures: ReadonlyMap<string, string> | undefined, iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations | undefined,
 ): UiControl {
   const state = d + 4;
   const n = reward.pool.length;
@@ -518,6 +533,8 @@ function lotteryDialog(
       }),
     }] : []);
   // Cells carry icons only; the rarity frame sits fixed on the middle cell.
+  const bundleTip = (j: number, x: number, y: number) =>
+    hoverTooltip(state, x - 10, y - 10, 20, 20, `${prefix}.reward.${r}.pool.${j}.bundle`, language);
   const staticCell = (j: number, x: number): UiControl =>
     resolveIconControl(rewardArt(reward.pool[j].reward, releaseTextures), box(x - 10, 7, 20, 20), iconStrips, usedAnims, { layer: 4 });
   const boundCell = (k: number, x: number): UiControl => ({
@@ -543,9 +560,15 @@ function lotteryDialog(
               { idle_strip: gate("|lot_idle|", state, {
                 ...box(0, 0, LOTTERY_WINDOW, 34), type: "collection_panel", collection_name: collection,
                 anims: [`@chest.tzgq_lot_slide_${n}`],
-                controls: Array.from({ length: n + 6 }, (_, i) => i - 3).map(i => ({
-                  [`idle_${i + 3}`]: staticCell(((i % n) + n) % n, middle + i * LOTTERY_PITCH),
-                })),
+                controls: Array.from({ length: n + 6 }, (_, i) => i - 3).flatMap(i => {
+                  const j = ((i % n) + n) % n;
+                  const x = middle + i * LOTTERY_PITCH;
+                  return [
+                    { [`idle_${i + 3}`]: staticCell(j, x) },
+                    ...(reward.pool[j].reward.type === "bundle"
+                      ? [{ [`idle_bundle_${i + 3}`]: bundleTip(j, x, 17) }] : []),
+                  ];
+                }),
               }) },
               ...Array.from({ length: 4 }, (_, quarter) => ({
                 [`roll_${quarter}`]: gate(`|lot_q${quarter}|`, state, {
@@ -575,6 +598,11 @@ function lotteryDialog(
               ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
             }),
           })), 4)) },
+          ...reward.pool.flatMap(({ reward: entry }, j) => entry.type === "bundle" ? [{
+            [`won_bundle_${j}`]: gate("|lot_done|", state, panel([{
+              tip: gate(`|lot:${pad(j)}|`, state, bundleTip(j, 105, centerY)),
+            }], 12)),
+          }] : []),
           ...(resultCounts.length > 0 ? [{ result_counts: gate("|lot_done|", state, panel(resultCounts, 11)) }] : []),
           { can_spin: gate("|lot_can|", state, panel([
             { spin: button("lottery_spin", d + 29, 12, 84, 85, enabled) },
@@ -848,7 +876,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
                 return [
                   { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
                   ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, `${prefix}.reward.${r}.option.${k}`, "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
+                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, leafTooltipKey(`${prefix}.reward.${r}.option.${k}`, option), "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
                 ];
               }),
               { cancel: button("back", d + 30, 62, 82, 86) },
@@ -858,7 +886,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       }),
     }]),
     ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
-      [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, releaseTextures, iconStrips, usedAnims),
+      [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, language, releaseTextures, iconStrips, usedAnims),
     }]),
     ...(shared?.overlay ?? []),
   ], shared?.shield);
@@ -1013,6 +1041,20 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
   }
 }
 
+/** Fit whole rows, reserving room for the omitted-item count. Never split a surrogate or a colour code. */
+function bundleTooltip(title: string, lines: string[], locale: SiteLocale): string {
+  const limit = 255;
+  for (let keep = lines.length; keep > 0; keep--) {
+    const rows = [title, ...lines.slice(0, keep)];
+    if (keep < lines.length) rows.push(message(locale, "ui.bundle.more", { n: lines.length - keep }));
+    const text = rows.join("\n");
+    if (text.length <= limit) return text;
+  }
+  const suffix = "\n" + message(locale, "ui.bundle.more", { n: lines.length });
+  if (title.length + suffix.length <= limit) return title + suffix;
+  return title.slice(0, limit - suffix.length - 3).replace(/[§\uD800-\uDBFF]$/, "") + "…§r" + suffix;
+}
+
 export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
@@ -1058,8 +1100,22 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
           return entry.textKey ? own(format(entry.textKey, [String(entry.amount)]))
             : format(`tzgq.ui.${entry.unit}`, ["", key(String(entry.amount))]);
         }
-        if (entry.type === "command") return own(format(entry.textKey, []));
+        if (entry.type === "command" || entry.type === "bundle") return own(format(entry.textKey, []));
         return entry.textKey ? own(format(entry.textKey, [])) : format("tzgq.ui.loot_table", [key(lootTableName(normalizeLootTable(entry.table), target ?? locale) ?? normalizeLootTable(entry.table))]);
+      };
+      const writeLeaf = (entry: LeafReward, key: string) => {
+        strings[key] = formatLeaf(entry);
+        if (entry.type === "item" && typeof entry.count === "string") {
+          strings[`${key}.received`] = formatLeaf(entry, "%1");
+        }
+        if (entry.type === "bundle") {
+          // Keep the receipt and the winning label short. Only hover controls use the multiline key.
+          const lines = entry.items.map(({ itemId, count }) => {
+            const name = detailName(itemId, "item", itemNames)?.[index] ?? itemId;
+            return `${name.replace(/[\r\n]+/g, " ")} ×${String(count).replace("-", "–")}`;
+          });
+          strings[leafTooltipKey(key, entry)] = bundleTooltip(strings[key].replace(/[\r\n]+/g, " "), lines, target ?? locale);
+        }
       };
       quest.rewards.forEach((entry, i) => {
         if (entry.type === "random") {
@@ -1068,10 +1124,7 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             : format("tzgq.ui.random_reward", [String(entry.pool.length)]);
           entry.pool.forEach((option, j) => {
             const key = `${prefix}.reward.${i}.pool.${j}`;
-            strings[key] = formatLeaf(option.reward);
-            if (option.reward.type === "item" && typeof option.reward.count === "string") {
-              strings[`${key}.received`] = formatLeaf(option.reward, "%1");
-            }
+            writeLeaf(option.reward, key);
           });
         } else if (entry.type === "choice") {
           strings[`${prefix}.reward.${i}`] = entry.textKey
@@ -1079,10 +1132,7 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
             : format("tzgq.ui.choice_reward", [String(entry.options.length)]);
           entry.options.forEach((option, k) => {
             const key = `${prefix}.reward.${i}.option.${k}`;
-            strings[key] = formatLeaf(option);
-            if (option.type === "item" && typeof option.count === "string") {
-              strings[`${key}.received`] = formatLeaf(option, "%1");
-            }
+            writeLeaf(option, key);
             // The choice reward's tooltip lists every option, Java FTB style (docs/spec/ftb-parity.md §5).
             strings[`${key}.line`] = `- ${strings[key]}`;
           });

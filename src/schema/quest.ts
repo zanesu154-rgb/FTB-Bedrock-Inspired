@@ -216,6 +216,11 @@ const lootTablePath = z.string().refine(isLootTablePath);
 export const rarity = z.enum(["common", "uncommon", "rare", "epic", "legend"]);
 
 const leafRewardV2 = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("bundle"),
+    items: z.array(z.object({ itemId: resourceId, count: itemRewardCount }).strict()).min(2).max(8),
+    textKey: langKey, icon: z.string().optional(), rarity: rarity.optional(),
+  }).strict(),
   z.object({ type: z.literal("item"), itemId: resourceId, count: itemRewardCount, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),

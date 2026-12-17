@@ -8,7 +8,7 @@ import { editorIconUrl, shownIcon } from "../skin/itemArt";
 import type { Quest, QuestConfig } from "../schema/quest";
 import { bountyArtConfig } from "../schema/bounty";
 import { questCarousel } from "../schema/anyOf";
-import { carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
+import { bundleIcons, carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 import { isPng } from "../skin/uploads";
@@ -185,6 +185,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
   explicitIcons.forEach(id => independentIcons.add(id));
+  bundleIcons(config).forEach(id => independentIcons.add(id));
   const fetchPng = (url: string) => {
     // Preview refreshes ask for the same icons again; keep each download (and its buffer identity).
     let cached = releasePngCache.get(url);

@@ -1876,5 +1876,15 @@
   "ui.addons.missing": "Extensions requises : {packs}",
   "ui.addons.incomplete": "Impossible d’exiger toutes les extensions, car il manque un UUID ou une version pour {packs}.",
   "ui.addons.chapterCross": "Le déverrouillage de « {chapter} » dépend de chapitres nécessitant {packs}. Si une extension manque, la règle « {policy} » s’applique aux prérequis concernés.",
-  "ui.addons.cross": "Un prérequis de la quête « {quest} » se trouve dans un chapitre qui nécessite {packs}. Si une extension manque, la règle « {policy} » s’applique."
+  "ui.addons.cross": "Un prérequis de la quête « {quest} » se trouve dans un chapitre qui nécessite {packs}. Si une extension manque, la règle « {policy} » s’applique.",
+  "ui.bundle.label": "Lot d’objets",
+  "ui.bundle.summary": "Lot d’objets : {name} ({n} types d’objets)",
+  "ui.bundle.first": "Utiliser le premier objet",
+  "ui.bundle.add": "Ajouter un objet",
+  "ui.bundle.drag": "Faire glisser pour réorganiser",
+  "ui.bundle.more": "…et {n} de plus",
+  "validation.bundle.size": "Un lot d’objets doit contenir entre 2 et 8 entrées.",
+  "validation.bundle.name": "Saisissez le nom du lot d’objets.",
+  "validation.bundle.duplicate": "{id} figure plusieurs fois dans ce lot. Pensez à regrouper les quantités.",
+  "validation.bundle.choice": "Ce lot contient les mêmes objets dans les mêmes quantités qu’une autre option."
 }

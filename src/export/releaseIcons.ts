@@ -1,7 +1,7 @@
 import entityArtVariants from "../editor/entityArtVariants.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItem } from "../schema/conditionArt";
-import type { QuestConfig } from "../schema/quest";
+import type { LeafReward, QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
 import { isPng } from "../skin/uploads";
 import { carouselMembers, type AnyOfKind } from "../schema/anyOf";
@@ -13,6 +13,21 @@ export function nodeReleaseKey(icon: string) {
   return id && Object.hasOwn(entityArtVariants, id.slice("minecraft:".length)) ? entityReleaseKey(id) : id;
 }
 
+/** Only one icon is drawn per bundle, irrespective of its contents. */
+export function bundleIcons(config: QuestConfig, reelsOnly = false) {
+  const ids = new Set<string>();
+  const add = (entry: LeafReward) => {
+    if (entry.type !== "bundle") return;
+    const id = entry.icon || entry.items[0]?.itemId;
+    if (id) ids.add(id);
+  };
+  for (const campaign of config.campaigns) for (const quest of campaign.quests) for (const reward of quest.rewards) {
+    if (!reelsOnly && reward.type === "choice") reward.options.forEach(add);
+    if (reward.type === "random" && lotteryAnimated(reward)) reward.pool.forEach(entry => add(entry.reward));
+  }
+  return ids;
+}
+
 export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<string>) {
   const ids = new Set<string>();
   const add = (icon: string) => { const id = releaseIdFor(icon); if (id) ids.add(id); };
@@ -20,6 +35,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
     const id = nodeReleaseKey(icon);
     if (id && !uploadedIds?.has(icon)) ids.add(id);
   };
+  bundleIcons(config).forEach(addNode);
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) addNode(chapter.icon);
     for (const quest of campaign.quests) {

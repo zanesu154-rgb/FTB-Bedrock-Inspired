@@ -1,3 +1,5 @@
+import { newIdentity } from "../../src/store/progressMode";
+import { parseLang } from "../../src/schema/lang";
 import { expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { bountyBoardUi } from "../../src/export/bountyUi";
@@ -103,4 +105,34 @@ it("exports the entry, sign bindings, detail, and script and passes pack self-ch
   expect(pack.files.has(`Quests_RP/${offer.iconTexture}.png`) || offer.iconTexture.startsWith("textures/items/")).toBe(true);
   expect(pack.files.has("Quests_RP/textures/tzgq/bounty/hanging_sign_mangrove_no_chains.png")).toBe(true);
   expect(pack.built.modals.some(modal => modal.rows.some(row => row.action.kind === "modal_bounty"))).toBe(true);
+});
+
+it("ships the bundle handler and localized names even when only a bounty uses bundles", async () => {
+  const { config, lang, skin, board } = fixture();
+  const kit = { type: "bundle" as const, textKey: "tzgq.kit", items: [
+    { itemId: "minecraft:apple", count: "2-5" }, { itemId: "minecraft:stone", count: 1 },
+  ] };
+  lang.en_US[kit.textKey] = "Starter kit";
+  lang.zh_CN[kit.textKey] = "起步礼包";
+  board.pools[0].bounties[0].rewards = [
+    { id: "choose", type: "choice", options: [kit, { type: "xp", amount: 1, unit: "levels" }] },
+    { id: "draw", type: "random", pool: [{ weight: 1, reward: kit }] },
+  ];
+  const { files } = await buildPackFiles({ config, lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame,
+    identity: newIdentity("Bundle QA") });
+  const read = (path: string) => new TextDecoder().decode(files.get(path));
+  const script = read("Quests_BP/scripts/rewards/index.js");
+  expect(script).toContain('reward.type === "bundle"');
+  expect(script).not.toContain("@bundle");
+  expect(read("Quests_BP/scripts/generated/bounty.js")).toContain(kit.textKey);
+  for (const locale of JSON.parse(read("Quests_RP/texts/languages.json"))) {
+    const strings = parseLang(read("Quests_RP/texts/" + locale + ".lang"));
+    const name = locale === "zh_CN" ? "起步礼包" : "Starter kit";
+    for (const path of ["0.option.0", "1.pool.0"]) {
+      const key = "tzgq.detail.bty_hunt.reward." + path;
+      expect(strings[key]).toBe(name);
+      expect(strings[key + ".bundle"]).toContain(name + "\n");
+      expect(strings[key + ".bundle"]).toContain("×2–5");
+    }
+  }
 });

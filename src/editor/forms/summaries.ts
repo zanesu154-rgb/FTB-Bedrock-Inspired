@@ -134,6 +134,10 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
 }
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {
+  if (reward.type === "bundle") {
+    const name = context.lang && resolveProjectText(context.lang, context.locale, reward.textKey).value.trim();
+    return message(context.locale, "ui.bundle.summary", { name: name || "…", n: reward.items.length });
+  }
   if (reward.type === "item") {
     return uiText("ui.countName", context.locale).replace("{count}", String(reward.count))
       .replace("{name}", () => resourceName(reward.itemId, "item", context));

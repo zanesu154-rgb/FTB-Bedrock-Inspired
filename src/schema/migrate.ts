@@ -27,23 +27,26 @@ export function migrateLang(raw: unknown, version: number): LangPack {
   return values;
 }
 
-// Autosave can capture unfinished command strings, even in older undo snapshots.
+// Autosave can capture unfinished commands and empty bundle item selectors, even in older undo snapshots.
 // Revalidate the entire structure on a copy and restore the exact text before returning.
 // Import and export must continue using the strict validators.
 export function parseLocalDraft(raw: unknown): QuestConfig {
   try {
     return migrateBackgrounds(parseConfig(raw));
   } catch (error) {
-    if (!(error instanceof z.ZodError) || !error.issues.length ||
-        !error.issues.every(issue => issue.code === "custom" && issue.path.at(-1) === "command")) throw error;
+    if (!(error instanceof z.ZodError) || !error.issues.length) throw error;
     const copy = structuredClone(raw);
-    const restore = error.issues.map(({ path }) => {
+    const restore = error.issues.map(({ path, code }) => {
+      const field = path.at(-1);
+      if (code !== "custom" || (field !== "command" && field !== "itemId")) throw error;
       const owner = (root: unknown) => path.slice(0, -1).reduce<unknown>((node, key) =>
-        (node as Record<string, unknown>)[key], root) as { command: string };
+        (node as Record<string, unknown>)[key], root) as Record<string, string>;
       const target = owner(copy);
-      const original = target.command;
-      target.command = "draft";
-      return (parsed: QuestConfig) => { owner(parsed).command = original; };
+      const original = owner(raw)[field];
+      // Only bundle rows may be blank. Do not repair arbitrary invalid resource IDs.
+      if (field === "itemId" && (path.at(-3) !== "items" || original !== "")) throw error;
+      target[field] = field === "command" ? "draft" : "minecraft:stone";
+      return (parsed: QuestConfig) => { owner(parsed)[field] = original; };
     });
     const parsed = parseConfig(copy);
     for (const putBack of restore) putBack(parsed);

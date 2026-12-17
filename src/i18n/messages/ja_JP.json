@@ -1876,5 +1876,15 @@
   "ui.addons.missing": "必要なアドオン：{packs}",
   "ui.addons.incomplete": "{packs} に UUID またはバージョンがないため、すべてのアドオンを必須にできません。",
   "ui.addons.chapterCross": "「{chapter}」の解放条件は {packs} が必要な章に依存します。アドオンが不足している場合、該当する前提条件に「{policy}」を適用します。",
-  "ui.addons.cross": "クエスト「{quest}」の前提条件は {packs} が必要な章にあります。アドオンが不足している場合は「{policy}」が適用されます。"
+  "ui.addons.cross": "クエスト「{quest}」の前提条件は {packs} が必要な章にあります。アドオンが不足している場合は「{policy}」が適用されます。",
+  "ui.bundle.label": "アイテムセット",
+  "ui.bundle.summary": "アイテムセット：{name}（{n}種類）",
+  "ui.bundle.first": "最初のアイテムを使用",
+  "ui.bundle.add": "アイテムを追加",
+  "ui.bundle.drag": "ドラッグして並べ替え",
+  "ui.bundle.more": "…ほか{n}件",
+  "validation.bundle.size": "アイテムセットには2～8件のアイテムを登録してください。",
+  "validation.bundle.name": "アイテムセットの名前を入力してください。",
+  "validation.bundle.duplicate": "セット内に{id}が複数あります。数量を合算することをおすすめします。",
+  "validation.bundle.choice": "このセットは別の選択肢とアイテムの種類も数量も同じです。"
 }
