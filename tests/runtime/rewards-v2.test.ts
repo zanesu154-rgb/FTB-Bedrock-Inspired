@@ -226,7 +226,7 @@ function createRewardRuntimeHarness(questSpec: {
   autoClaim?: boolean;
   repeatable?: { cooldownSec: number };
   rewards: Record<string, unknown>[];
-}, opts: { containerSize?: number; prefillSlots?: number } = {}) {
+}, opts: { containerSize?: number; prefillSlots?: number; onCreate?: (id: string) => void } = {}) {
   const playerProps = new Map<string, string>();
   const worldProps = new Map<string, string>();
   const world = {
@@ -297,7 +297,12 @@ function createRewardRuntimeHarness(questSpec: {
     claimChoice: (...args: unknown[]) => string;
     autoClaim: (...args: unknown[]) => number;
   }>("rewards/index.js", ["claim", "claimChoice", "autoClaim"], {
-    ItemStack: MockItemStack,
+    ItemStack: class extends MockItemStack {
+      constructor(id: string) {
+        super(id);
+        opts.onCreate?.(id);
+      }
+    },
     inventory: () => container,
     transact: store.transact,
   });
@@ -530,5 +535,98 @@ describe("rewards-v2 runtime", () => {
     expect(h.commands[1]).toBe('loot spawn 10.25 64.5 -5.75 loot "chests/simple_dungeon"');
     expect(h.player.addExperience).toHaveBeenCalledWith(5);
     expect(h.spawned).toHaveLength(2);
+  });
+});
+
+describe("bundle grants", () => {
+  const kit = {
+    type: "bundle", textKey: "kit.name",
+    items: [{ itemId: "minecraft:apple", count: "2-5" }, { itemId: "minecraft:bread", count: "2-5" }],
+  };
+  const xp = { type: "xp", unit: "points", amount: 2 };
+  const choice = { id: "kit", type: "choice", options: [xp, kit] };
+  const random = { id: "draw", type: "random", pool: [{ weight: 1, reward: xp }, { weight: 1, reward: kit }] };
+
+  it("saves the choice before delivery, rolls each range separately and sends only the bundle name", () => {
+    const receipts: unknown[] = [];
+    const h = createRewardRuntimeHarness({ rewards: [choice] }, {
+      onCreate: () => receipts.push(h.record().rewards.kit),
+    });
+    const roll = vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0.999);
+    try {
+      const pick = () => h.rewardsMod.claimChoice(h.player, h.campaign, h.scope, h.quest, choice, 1, h.snapshot);
+      expect(pick()).toBe("success");
+      expect(pick()).toBe("claimed");
+      expect(receipts).toMatchObject([{ state: "pending", choice: 1 }, { state: "pending", choice: 1 }]);
+      expect(h.record().rewards.kit).toMatchObject({ state: "claimed", choice: 1 });
+      expect(roll).toHaveBeenCalledTimes(2);
+      expect(h.slots.slice(0, 2)).toMatchObject([
+        { typeId: "minecraft:apple", amount: 2 }, { typeId: "minecraft:bread", amount: 5 },
+      ]);
+      expect(h.messages).toEqual([{
+        translate: "tzgq.ui.reward_got", with: { rawtext: [{ translate: "tzgq.detail.q1.reward.0.option.1" }] },
+      }]);
+    } finally {
+      roll.mockRestore();
+    }
+  });
+
+  it("persists a single pool pick, drops overflow in order and reports the combined amount once", () => {
+    const h = createRewardRuntimeHarness({ rewards: [random] }, { containerSize: 1, prefillSlots: 1 });
+    const roll = vi.spyOn(Math, "random").mockReturnValueOnce(0.9).mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    try {
+      const claim = () => h.rewardsMod.claim(h.player, h.campaign, h.scope, h.quest, random, h.snapshot);
+      expect(claim()).toBe("success");
+      expect(claim()).toBe("claimed");
+      expect(roll).toHaveBeenCalledTimes(3);
+      expect(h.record().rewards.draw).toMatchObject({ state: "claimed", pick: 1 });
+      expect(h.spawned).toMatchObject([
+        { item: { typeId: "minecraft:apple", amount: 4 } }, { item: { typeId: "minecraft:bread", amount: 2 } },
+      ]);
+      expect(h.messages).toEqual([
+        { translate: "tzgq.ui.overflow_dropped", with: ["6"] },
+        { translate: "tzgq.ui.reward_got", with: { rawtext: [{ translate: "tzgq.detail.q1.reward.0.pool.1" }] } },
+      ]);
+    } finally {
+      roll.mockRestore();
+    }
+  });
+
+  it("logs and skips only the unavailable item, then continues with the rest", () => {
+    const reward = { ...choice, options: [xp, { ...kit, items: [
+      { itemId: "minecraft:apple", count: 1 }, { itemId: "absent:gear", count: 1 }, { itemId: "minecraft:bread", count: 3 },
+    ] }] };
+    const h = createRewardRuntimeHarness({ rewards: [reward] }, {
+      onCreate: id => { if (id === "absent:gear") throw Error("unknown type"); },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(h.rewardsMod.claimChoice(h.player, h.campaign, h.scope, h.quest, reward, 1, h.snapshot)).toBe("success");
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("absent:gear"));
+      expect(h.slots.slice(0, 2)).toMatchObject([
+        { typeId: "minecraft:apple", amount: 1 }, { typeId: "minecraft:bread", amount: 3 },
+      ]);
+      expect(h.messages).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("leaves a partial grant pending on spawn failure and does not repeat delivery", () => {
+    const h = createRewardRuntimeHarness({ rewards: [choice] }, { containerSize: 1 });
+    h.player.dimension.spawnItem.mockImplementationOnce(() => { throw Error("unloaded"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const pick = () => h.rewardsMod.claimChoice(h.player, h.campaign, h.scope, h.quest, choice, 1, h.snapshot);
+      expect(pick()).toBe("pending");
+      const amount = h.slots[0]?.amount;
+      expect(amount).toBeGreaterThan(0);
+      expect(pick()).toBe("pending");
+      expect(h.slots[0]?.amount).toBe(amount);
+      expect(h.player.dimension.spawnItem).toHaveBeenCalledTimes(1);
+      expect(h.messages).toHaveLength(0);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

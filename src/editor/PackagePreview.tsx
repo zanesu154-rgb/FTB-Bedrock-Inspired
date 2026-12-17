@@ -1255,6 +1255,25 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
   </div>;
 }
 
+// The CSS fade masks everything inside the reel, including the exported non-clipping tooltip.
+// Keep its hit target attached to the sliding cell, but paint the tooltip in the dialog.
+function ReelHover({ name, style, label, children }: { name: string; style: CSSProperties; label: string; children: ReactNode }) {
+  const [anchor, setAnchor] = useState<{ host: HTMLElement; left: number; top: number }>();
+  function show(button: HTMLButtonElement) {
+    const host = button.closest<HTMLElement>(".preview-lottery-reel")?.parentElement;
+    if (!host) return;
+    const area = host.getBoundingClientRect();
+    const target = button.getBoundingClientRect();
+    const scale = area.width / host.offsetWidth;
+    setAnchor({ host, left: (target.left - area.left) / scale, top: (target.top - area.top) / scale });
+  }
+  return <button type="button" className="json-ui-control json-ui-button" data-ui-control={name} aria-label={label}
+    style={style} onPointerEnter={event => show(event.currentTarget)} onPointerLeave={() => setAnchor(undefined)}
+    onFocus={event => show(event.currentTarget)} onBlur={() => setAnchor(undefined)}>
+    {anchor && createPortal(<div className="json-ui-control" style={{ left: anchor.left, top: anchor.top, zIndex: 90 }}>{children}</div>, anchor.host)}
+  </button>;
+}
+
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
   // Keep fixed pictures in the same stacking context as the scrollable siblings.
   // The sticky wrappers consume no layout space and clip to the viewport.
@@ -1319,6 +1338,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const tooltipKey = highlight?.controls?.find(group => group.body_text)?.body_text.controls
       ?.find(group => group.name)?.name.text;
     const hoverPanel = highlight ? drawTooltip(name, highlight, scene) : undefined;
+    if (name.startsWith("idle_bundle_") && hoverPanel && tooltipKey) {
+      return <ReelHover key={name} name={name} style={style} label={stripFormatting(scene.text(tooltipKey))}>{hoverPanel}</ReelHover>;
+    }
     const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
       ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;

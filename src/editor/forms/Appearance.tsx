@@ -37,7 +37,8 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
   </>;
 }
 
-export function IconField({ value, alternatives, onCommit, onChoose }: {
+export function IconField({ value, alternatives, onCommit, onChoose, field = "icon" }: {
+  field?: string;
   value: string; alternatives?: string[]; onCommit: (icon: string) => void;
   onChoose?: (icon: string, alternatives?: string[]) => void;
 }) {
@@ -54,7 +55,7 @@ export function IconField({ value, alternatives, onCommit, onChoose }: {
       </div>
     </div>
     {onChoose ? <QuestIconInput value={value} alternatives={alternatives} choose={onChoose} /> :
-      <Field field="icon" label={uiText("ui.icon")} value={value} onCommit={onCommit}
+      <Field field={field} label={uiText("ui.icon")} value={value} onCommit={onCommit}
         validate={singleIconError} hint={uiText("ui.enterAVanillaIdentifierOrSelectAnImported")} />}
     {picking && <IconGrid value={value} alternatives={alternatives} close={() => setPicking(false)} choose={(icon, ids) => {
       (onChoose ?? onCommit)(icon, ids);

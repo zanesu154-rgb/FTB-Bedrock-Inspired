@@ -16,7 +16,7 @@ import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { addSelectedSeriesLanguage } from "./bookModals";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
-import { isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
+import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
 import { isPng, isUploadIconId } from "../skin/uploads";
@@ -187,6 +187,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
 
   const files = new Map<string, Uint8Array>();
+  const bundles = artConfig.campaigns.some(c => c.quests.some(q => q.rewards.some(reward =>
+    reward.type === "choice" ? reward.options.some(option => option.type === "bundle") :
+      reward.type === "random" && reward.pool.some(entry => entry.reward.type === "bundle"))));
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
@@ -202,6 +205,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
         let output = addonScript(script, checkAddons);
+        // Omit all bundle handlers and arguments for byte-identical legacy output.
+        if (output.includes("@bundle")) {
+          output = output.replace(/^\/\/ @bundle-begin\n([\s\S]*?)^\/\/ @bundle-end\n/gm, bundles ? "$1" : "")
+            .replace(/\/\*@bundle\*\/(.*?)\/\*@end\*\//g, bundles ? "$1" : "");
+        }
         if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
         if (path === "Quests_BP/scripts/ui/chestSlots.js") {
@@ -415,7 +423,26 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       page.backgroundLayers.push({ ...toPageBackground({ ...layer, assetId }, bg.pixels), id: layer.id, aboveGraph: layer.aboveGraph });
     }
   }
-  putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, releaseTextures));
+  const bundleArt = bundles ? bundleIcons(artConfig) : [];
+  for (const id of bundleArt) {
+    if (uploadedIconIds.has(id)) releaseTextures.set(id, resolveForeground(id, true).texture);
+  }
+  // A rolling slot binds only #texture and cannot crop a flip-book strip. Keep the
+  // full animation in the idle reel and use a single frame while rolling.
+  const reelFrames = new Map<string, string>();
+  if (bundles && iconStrips.size) for (const icon of bundleIcons(artConfig, true)) {
+    const id = nodeReleaseKey(icon);
+    if (!id || reelFrames.has(id) || !iconStrips.has(releaseTextures.get(id) ?? "")) continue;
+    const frame = input.releaseIconSequences?.get(id)?.find(isPng);
+    if (!frame) continue;
+    const texture = releaseIconTexture(id);
+    put(`Quests_RP/${texture}.png`, frame);
+    reelFrames.set(id, texture);
+    iconStats.count++;
+    iconStats.bytes += frame.byteLength;
+  }
+  const reelTextures = reelFrames.size ? new Map([...releaseTextures, ...reelFrames]) : releaseTextures;
+  putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, reelTextures));
   if (bounty) {
     const icon = (id: string) => {
       if (uploadedIconIds.has(id)) return resolveForeground(id, true).texture;
@@ -528,6 +555,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
 
   const shapes = new Set<Shape>();
   const icons = new Set<string>();
+  for (const id of bundleArt) if (!id.includes(":")) icons.add(id);
   for (const campaign of artConfig.campaigns) {
     for (const chapter of campaign.chapters) if (!chapter.icon.includes(":")) icons.add(chapter.icon);
     for (const quest of campaign.quests) {

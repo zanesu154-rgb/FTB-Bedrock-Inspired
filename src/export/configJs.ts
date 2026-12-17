@@ -150,6 +150,7 @@ function canonWhen(when: EventWhen) {
 }
 
 function canonLeafReward(reward: LeafReward): Record<string, unknown> {
+  if (reward.type === "bundle") return { ...reward };
   const rarity = reward.rarity ? { rarity: reward.rarity } : {};
   if (reward.type === "item") {
     return { type: reward.type, itemId: reward.itemId, count: reward.count, ...(reward.textKey ? { textKey: reward.textKey } : {}), ...rarity };

@@ -133,6 +133,7 @@ export function describeResource(kind: ResourceKind, id: string, context: Summar
 }
 
 export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTarget | undefined {
+  if (entry.type === "bundle") return { kind: "item", id: entry.icon || entry.items[0]?.itemId || "" };
   const alternatives = supportsAnyOf(entry) ? conditionTargets(entry).slice(1) : undefined;
   if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item", alternatives };
   if ("blockId" in entry) return { kind: "item", id: entry.blockId, ...targetRestriction(entry.type), count: entry.count, alternatives };

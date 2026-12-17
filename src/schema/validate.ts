@@ -187,6 +187,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const issues: Issue[] = [];
   const site = ctx.siteLocale ?? "zh_CN";
   const push = (issue: Issue) => issues.push(issue);
+  const bundleNames = new Map<string, Issue["loc"]>();
   const reportedTime = { day: false, night: false, download: false };
   const noteMissingTime = (time: "day" | "night") => {
     const known = time === "day" ? ctx.timeIcons?.dayKnownMissing : ctx.timeIcons?.nightKnownMissing;
@@ -529,11 +530,34 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       const validateLeafReward = (leaf: Record<string, unknown>, baseField: string, label: string) => {
         const atLeaf = (field: string) => ({ ...qloc, field: `${baseField}.${field}` });
         const type = leaf.type;
-        if (type === "item") {
-          if (typeof leaf.itemId !== "string" || !isResourceId(leaf.itemId)) {
-            push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidResourceIDP0", { p0: String(leaf.itemId ?? "") }), loc: atLeaf("itemId") });
+        const checkItem = (itemId: unknown, count: unknown, path = "") => {
+          if (typeof itemId !== "string" || !isResourceId(itemId)) {
+            push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidResourceIDP0", { p0: String(itemId ?? "") }), loc: atLeaf(path + "itemId") });
           }
-          if (!isItemRewardCount(leaf.count)) push({ severity: "error", code: "count.invalid", message: message(site, "validation.enterAPositiveIntegerOrAnAscendingRange", { p0: label }), loc: atLeaf("count") });
+          if (!isItemRewardCount(count)) push({ severity: "error", code: "count.invalid", message: message(site, "validation.enterAPositiveIntegerOrAnAscendingRange", { p0: label }), loc: atLeaf(path + "count") });
+        };
+        if (type === "item") {
+          checkItem(leaf.itemId, leaf.count);
+        } else if (type === "bundle") {
+          if (typeof leaf.textKey !== "string" || !isLangKey(leaf.textKey)) {
+            push({ severity: "error", code: "reward.bundle.name", message: message(site, "validation.bundle.name"), loc: atLeaf("textKey") });
+          } else {
+            bundleNames.set(leaf.textKey, atLeaf("textKey"));
+          }
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx.skin, atLeaf("icon"), push);
+          if (!Array.isArray(leaf.items) || leaf.items.length < 2 || leaf.items.length > 8) {
+            push({ severity: "error", code: "reward.bundle.size", message: message(site, "validation.bundle.size"), loc: atLeaf("items") });
+          } else {
+            const ids = new Set<string>();
+            leaf.items.forEach((item, index) => {
+              const id = item?.itemId;
+              checkItem(id, item?.count, `items.${index}.`);
+              if (!id || typeof id !== "string") return;
+              if (ids.has(id)) push({ severity: "warning", code: "reward.bundle.duplicate",
+                message: message(site, "validation.bundle.duplicate", { id }), loc: atLeaf(`items.${index}.itemId`) });
+              ids.add(id);
+            });
+          }
         } else if (type === "xp") {
           if (leaf.unit !== "points" && leaf.unit !== "levels") {
             push({ severity: "error", code: "count.invalid", message: message(site, "validation.invalidXPUnit"), loc: atLeaf("unit") });
@@ -584,8 +608,16 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (!Array.isArray(reward.options) || reward.options.length < 2 || reward.options.length > 4) {
             push({ severity: "error", code: "reward.choice", message: message(site, "validation.choiceRewardsMustContain24Options"), loc: at("options") });
           } else {
+            const bundles = new Set<string>();
             reward.options.forEach((entry, j) => {
               validateLeafReward(entry as unknown as Record<string, unknown>, `${base}.options.${j}`, `${reward.id}[${j}]`);
+              if (entry.type === "bundle" && Array.isArray(entry.items)) {
+                // Compare what players receive, in grant order, independent of display keys and rarity.
+                const signature = JSON.stringify(entry.items.map(item => [item?.itemId, item?.count]));
+                if (bundles.has(signature)) push({ severity: "warning", code: "reward.bundle.choice",
+                  message: message(site, "validation.bundle.choice"), loc: at(`options.${j}.items`) });
+                bundles.add(signature);
+              }
             });
           }
           if (reward.icon) considerIcon(site, reward.icon, ctx.skin, at("icon"), push);
@@ -735,6 +767,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
     const base = resolveProjectText(ctx.lang, "en_US", key);
+    if (!base.source && bundleNames.has(key)) {
+      push({ severity: "error", code: "reward.bundle.name", message: message(site, "validation.bundle.name"), loc: bundleNames.get(key) });
+      continue;
+    }
     // An empty generated condition label uses the game's default text.
     if (isConditionTextKey(key) && !Object.values(ctx.lang).some(strings => strings[key]?.trim())) continue;
     if (!base.source) {

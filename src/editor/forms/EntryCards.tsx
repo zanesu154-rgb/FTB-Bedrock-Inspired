@@ -7,7 +7,7 @@ import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
-import { normalizeLootTable, parseItemRewardCount, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
+import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -15,6 +15,7 @@ import { ResourceArt, ResourceField } from "../ResourcePicker";
 import { describeResource, entryTarget, withResource } from "../resourceCatalog";
 import { toolWarnings } from "../../schema/useOnBlock";
 import { supportsWhen, WhenFields } from "./WhenFields";
+import { BundleFields, ItemRewardFields } from "./BundleFields";
 import { AnyOfFields } from "./AnyOfFields";
 import { isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
@@ -350,15 +351,11 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
   setLang: (locale: SiteLocale, key: string, value: string | undefined) => void;
   onChange: (next: LeafReward) => void;
 }) {
+  if (entry.type === "bundle") {
+    return <BundleFields {...{ entry, fieldPrefix, advanced, locale, lang, setLang, onChange }} />;
+  }
   if (entry.type === "item") {
-    return <>
-      <ResourceField advanced={advanced} target={{ kind: "item", id: entry.itemId, count: entry.count, allowCountRange: true }}
-        field={`${fieldPrefix}.itemId`} onCommit={(id, count) => onChange({ ...entry, itemId: id, count: count ?? entry.count })} />
-      <Field field={`${fieldPrefix}.count`} label={uiText("ui.count")} value={String(entry.count)}
-        hint={uiText("ui.enterAFixedQuantityOrARangeFor")}
-        validate={value => parseItemRewardCount(value) === undefined ? uiText("ui.enterAFixedQuantityOrARangeFor") : undefined}
-        onCommit={value => onChange({ ...entry, count: parseItemRewardCount(value)! })} />
-    </>;
+    return <ItemRewardFields item={entry} field={fieldPrefix} advanced={advanced} onChange={item => onChange({ ...entry, ...item })} />;
   }
   if (entry.type === "xp") {
     return <>
@@ -425,7 +422,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
               const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
               const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
               return <div key={j} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
-                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px" }}>
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
                   <select value={item.reward.type} onChange={event => {
                     const nextType = event.target.value as LeafReward["type"];
                     const key = commandTextKey(entry.id, `_p${j}`);
@@ -434,6 +431,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
                   }}>
                     <option value="item">{uiText("ui.item")}</option>
+                    <option value="bundle">{uiText("ui.bundle.label")}</option>
                     <option value="xp">{uiText("ui.experience")}</option>
                     <option value="command">{uiText("ui.command")}</option>
                     <option value="loot_table">{uiText("ui.lootTable")}</option>
@@ -468,6 +466,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     replaceOptions(changeAt(entry.options, k, nextLeaf));
                   }}>
                     <option value="item">{uiText("ui.item")}</option>
+                    <option value="bundle">{uiText("ui.bundle.label")}</option>
                     <option value="xp">{uiText("ui.experience")}</option>
                     <option value="command">{uiText("ui.command")}</option>
                     <option value="loot_table">{uiText("ui.lootTable")}</option>
@@ -490,7 +489,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
           <div data-tour="reward-rarity" className="field"><span>{uiText("ui.rarity")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
             locale={context.locale} lang={context.lang} setLang={setLang}
-            onChange={next => replace({ id: entry.id, ...next })} />
+            onChange={next => { if (next.type !== "bundle") replace({ id: entry.id, ...next }); }} />
         </>)}
       </EntryCard>;
     })}
@@ -524,7 +523,13 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   return { id, type: "checkmark" };
 }
 
+type StandaloneLeaf = Exclude<LeafReward, { type: "bundle" }>;
+export function blankLeafReward(type: StandaloneLeaf["type"], textKey?: string): StandaloneLeaf;
+export function blankLeafReward(type: LeafReward["type"], textKey?: string): LeafReward;
 export function blankLeafReward(type: LeafReward["type"], textKey = "tzgq.campaign.reward.cmd"): LeafReward {
+  // Option indices can be reused after reordering. Keep new names independent of previous leaves.
+  if (type === "bundle") return { type, textKey: textKey + ".bundle_" + crypto.randomUUID().slice(0, 8),
+    items: [{ itemId: "", count: 1 }, { itemId: "", count: 1 }] };
   if (type === "item") return { type, itemId: "minecraft:torch", count: 1 };
   if (type === "xp") return { type, amount: 1, unit: "points" };
   if (type === "command") return { type, command: "effect @s speed 30 1", textKey };
