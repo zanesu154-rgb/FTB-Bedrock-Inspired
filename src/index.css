@@ -2448,3 +2448,6 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone] .bottom-panel :is(input:not([type=checkbox],[type=radio],[type=file]),select,.editor-tree button) {
   height: 36px; min-height: 36px; font-size: 14px;
 }
+
+/* Mouse instructions must not intercept touch gestures on the enlarged page. */
+.shell[data-phone][data-touch] .graph-wheel-hint { display: none; }

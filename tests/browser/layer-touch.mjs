@@ -15,6 +15,11 @@ async function setup(mobile) {
   await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator(".tree-entry.active").last().click();
+  if (mobile) {
+    assert.ok(await page.locator("#details-panel").isHidden());
+    await page.locator(".phone-tabs button:last-child").tap();
+    await page.locator("#details-panel").waitFor();
+  }
   const panel = page.locator("[data-page-layers]");
   await panel.locator('input[type="file"]').setInputFiles({ name: "touch.png", mimeType: "image/png", buffer });
   const field = id => panel.locator(`[data-layer-field="${id}"]`);
@@ -93,6 +98,8 @@ try {
     const before = await geometry();
     const corner = await resize.boundingBox();
     const tip = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2, id: 1 };
+    assert.ok(await resize.evaluate((handle, point) =>
+      handle.contains(document.elementFromPoint(point.x, point.y)), tip), "Resize handle must receive the touch");
     await touch("touchStart", [tip]);
     await touch("touchMove", [{ ...tip, x: tip.x - 25 }]);
     await touch("touchEnd");

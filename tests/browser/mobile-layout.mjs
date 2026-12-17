@@ -23,45 +23,54 @@ try {
       return Boolean(box && box.width > 40 && box.height > 40);
     };
 
-    // Portrait phone: one-row top bar; preview, tree and properties all on screen.
+    // Portrait phone: one-row top bar; preview above two mutually exclusive panels.
     let page = await open(390, 844, true);
     assert.equal(await page.locator(".shell[data-layout]").getAttribute("data-layout"), "portrait");
     assert.ok((await page.locator(".topbar").boundingBox()).height <= 56);
     assert.ok(await visible(page.locator(".canvas-col")));
     assert.ok(await visible(page.locator("#tree-panel")));
+    assert.ok(await page.locator("#details-panel").isHidden());
+    await page.locator(".phone-tabs button:last-child").tap();
     assert.ok(await visible(page.locator("#details-panel")));
+    assert.ok(await page.locator("#tree-panel").isHidden());
     assert.equal(await page.locator(".mobile-panel-tabs").isVisible(), false);
-    // The menu holds the file menu, editor level and site language.
+    const menuBox = await page.locator(".compact-menu > summary").boundingBox();
+    const undo = await page.locator(".topbar > .tool-icon").first().boundingBox();
+    assert.ok(menuBox.x + menuBox.width + 8 <= undo.x);
+    assert.equal(await page.locator(".compact-menu .language-menu").count(), 0);
     await page.getByRole("button", { name: "导出附加包" }).waitFor();
     await page.locator(".compact-menu > summary").click();
     await page.locator(".compact-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
     await page.locator(".compact-menu").getByRole("button", { name: "简易" }).waitFor();
-    await page.locator(".compact-menu").getByRole("button", { name: "网站语言" }).waitFor();
+    await page.locator(".topbar > .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
     // The menu sits above the panels below the preview.
-    assert.ok(await page.locator(".compact-menu").getByRole("button", { name: "网站语言" }).evaluate(button => {
+    assert.ok(await page.locator(".compact-menu").getByRole("button", { name: "简易" }).evaluate(button => {
       button.scrollIntoView({ block: "center" });
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     }));
     await page.locator(".compact-menu > summary").click();
-    // Dragging the divider grows the preview, and the split survives a reload.
-    const before = (await page.locator(".canvas-col").boundingBox()).height;
-    const divider = await page.locator(".portrait-divider-row").boundingBox();
-    await page.mouse.move(divider.x + divider.width / 2, divider.y + 4);
-    await page.mouse.down();
-    await page.mouse.move(divider.x + divider.width / 2, divider.y + 150, { steps: 5 });
-    await page.mouse.up();
-    const after = (await page.locator(".canvas-col").boundingBox()).height;
-    assert.ok(after > before + 100, `${before} → ${after}`);
+    assert.equal(await page.locator(".portrait-divider").count(), 0);
     await page.reload();
-    await page.locator('[data-quest="ready"] svg').first().waitFor();
-    assert.ok(Math.abs((await page.locator(".canvas-col").boundingBox()).height - after) < 4);
+    await page.locator("#details-panel").waitFor();
     await page.context().close();
 
-    // Landscape phone: compact one-row top bar.
+    // Landscape keeps the draggable split on the horizontal axis.
     page = await open(844, 390, true);
     assert.equal(await page.locator(".shell[data-layout]").getAttribute("data-layout"), "compact");
     assert.ok((await page.locator(".topbar").boundingBox()).height <= 56);
+    const before = (await page.locator(".canvas-col").boundingBox()).width;
+    const divider = await page.locator(".portrait-divider-column").boundingBox();
+    await page.mouse.move(divider.x + divider.width / 2, divider.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(divider.x + 145, divider.y + 80, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(w => document.querySelector(".canvas-col").clientWidth > w + 100, before);
+    const after = (await page.locator(".canvas-col").boundingBox()).width;
+    assert.ok(after > before + 100, `${before} → ${after}`);
+    await page.reload();
+    await page.locator('[data-quest="ready"] svg').first().waitFor();
+    assert.ok(Math.abs((await page.locator(".canvas-col").boundingBox()).width - after) < 4);
     await page.context().close();
 
     // Wide touch screen: tree and properties are folded drawers with handles.

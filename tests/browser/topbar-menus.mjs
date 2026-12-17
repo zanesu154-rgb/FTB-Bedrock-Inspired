@@ -52,9 +52,12 @@ try {
   await page.setViewportSize({width:390,height:844});
   const compact = page.locator(".compact-menu");
   await open(compact);
+  assert.ok(await compact.evaluate(node => node.open));
   await open(language);
+  await closed(compact);
   await page.keyboard.press("Escape");
   await closed(language);
+  await open(compact);
   assert.ok(await compact.evaluate(node => node.open));
   await page.keyboard.press("Escape");
   await closed(compact);
