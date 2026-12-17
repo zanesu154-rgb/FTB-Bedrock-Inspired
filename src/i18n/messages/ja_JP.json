@@ -469,6 +469,8 @@
   "ui.zoom": "ズーム",
   "ui.touch.connect": "接続",
   "ui.touch.detail": "詳細",
+  "ui.touch.addWaypoint": "経由点を追加",
+  "ui.touch.deleteWaypoint": "経由点を削除",
   "ui.touch.link": "後続のクエストをタップしてください。空白をタップするとキャンセルします。",
   "ui.touch.hint": "2本指で広げると編集しやすくなります",
   "ui.fit": "全体を表示",

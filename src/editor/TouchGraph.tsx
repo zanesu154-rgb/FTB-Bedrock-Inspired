@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useEditor } from "../store/editorStore";
 import { uiText } from "../i18n/messages";
@@ -20,7 +20,8 @@ export function useTouchTools(page: string) {
   return { touch, multi, setMulti };
 }
 
-export function TouchActions({ stage, ids, link, connect }: {
+export function TouchActions({ stage, ids, link, connect, anchor, children }: {
+  anchor?: { x: number; y: number }; children?: ReactNode;
   stage: RefObject<HTMLDivElement | null>; ids: string[]; link: boolean; connect: (id: string) => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -31,10 +32,12 @@ export function TouchActions({ stage, ids, link, connect }: {
     if (!node || !el) return;
     const port = node.closest(".package-viewport")!;
     const place = () => {
-      const target = node.querySelector('[data-quest="' + CSS.escape(id) + '"]');
-      if (!target) return;
-      const r = target.getBoundingClientRect(), p = port.getBoundingClientRect();
-      const g = node.getBoundingClientRect();
+      const p = port.getBoundingClientRect(), g = node.getBoundingClientRect();
+      const matrix = anchor && node.querySelector<SVGSVGElement>(".quest-map-svg")?.getScreenCTM();
+      const point = matrix && new DOMPoint(anchor.x, anchor.y).matrixTransform(matrix);
+      const r = link ? g : point ? new DOMRect(point.x - 12, point.y - 12, 24, 24)
+        : node.querySelector('[data-quest="' + CSS.escape(id) + '"]')?.getBoundingClientRect();
+      if (!r) return;
       const top = Math.max(g.top, p.top), bottom = Math.min(g.bottom, p.bottom);
       el.style.visibility = link || (r.bottom > top && r.top < bottom && r.right > Math.max(g.left,p.left) && r.left < Math.min(g.right,p.right)) ? "visible" : "hidden";
       el.style.maxWidth = p.width + "px";
@@ -49,15 +52,19 @@ export function TouchActions({ stage, ids, link, connect }: {
     place();
     return () => { observer.disconnect(); window.removeEventListener("scroll", place, true); };
   });
-  if (!id || detail) return null;
+  if ((!id && !anchor && !link) || detail) return null;
   const store = useEditor.getState();
   const chain = (axis: "x" | "y") => {
     if (!store.generateChain(1, axis, id)) store.notifyPlacement();
   };
   return createPortal(<div ref={bar} className="touch-actions" role={link ? "status" : "toolbar"}>
-    {link ? uiText("ui.touch.link") : <>
+    {link ? uiText("ui.touch.link") : children ?? <>
       {ids.length === 1 && <>
-        <button onClick={() => connect(id)}>{uiText("ui.touch.connect")}</button>
+        <button onClick={() => connect(id)}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />
+          </svg> {uiText("ui.touch.connect")}
+        </button>
         <button onClick={() => chain("x")}>+{uiText("ui.successor")}</button>
         <button onClick={() => chain("y")}>+{uiText("ui.branch")}</button>
         <button onClick={() => window.dispatchEvent(new Event("tzgq:edit-detail"))}>{uiText("ui.touch.detail")}</button>
