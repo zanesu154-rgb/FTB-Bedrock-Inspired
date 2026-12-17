@@ -1,5 +1,13 @@
 import { BlockTypes, EntityTypes, ItemTypes, world } from "@minecraft/server";
 
+// Keep probe indexes per manifest. Only collapse the names presented to players.
+function labels(packs) {
+  return [...new Set(packs.map(pack => {
+    const { name, version } = pack.addon ?? pack;
+    return version ? name + " · " + version.join(".") : name;
+  }))];
+}
+
 function registered({ kind, id }) {
   try {
     switch (kind) {
@@ -25,7 +33,7 @@ export function installAddonChecks(campaigns, config) {
     for (const [id, { packs, probes }] of Object.entries(requirements)) {
       if (!probes.length) continue;
       // Do not allow an early event to credit a chapter before worldLoad.
-      missing.set(id, packs.map(pack => pack.name));
+      missing.set(id, labels(packs));
       pending.push({ id, packs, probes, missing });
     }
     owner.missingAddons = id => missing.get(id) ?? available;
@@ -45,7 +53,7 @@ export function installAddonChecks(campaigns, config) {
         if (!cache.has(key)) cache.set(key, registered(probe));
         if (!cache.get(key)) for (const index of probe.packs) absent.add(index);
       }
-      if (absent.size) missing.set(id, [...new Set([...absent].map(index => packs[index].name))]);
+      if (absent.size) missing.set(id, labels([...absent].map(index => packs[index])));
       else missing.delete(id);
     }
     pending.length = 0;

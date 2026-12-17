@@ -1,3 +1,4 @@
+import { addonLabels } from "../../src/export/chapterRequirements";
 import { technicalResource } from "../../src/editor/resourceCatalog";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
@@ -255,4 +256,30 @@ it("resolves companion items across add-ons without changing the standalone cata
   expect(catalog["lab:machine"].technical).toBe(false);
   expect(catalogs.get(0)!["lab:machine"].technical).toBe(true);
   expect(catalogs.get(0)!["lab:shared"].technical).toBe(true);
+});
+
+it.each([true, false])("groups manifest pairs for display only (UUID dependency: %s)", async linked => {
+  const zip = new JSZip();
+  const bp = "11111111-1111-4111-8111-111111111111";
+  const rp = "22222222-2222-4222-8222-222222222222";
+  const version = [2, 3, 4];
+  zip.file("bp/manifest.json", JSON.stringify({
+    header: { name: "pack.name", uuid: bp, version }, modules: [{ type: "data" }],
+    dependencies: linked ? [{ uuid: rp, version }] : [],
+  }));
+  zip.file("bp/texts/en_US.lang", "pack.name=Gems");
+  zip.file("bp/items/gem.json", JSON.stringify({ "minecraft:item": {
+    description: { identifier: "test:gem" }, components: { "minecraft:icon": "gem" },
+  } }));
+  zip.file("rp/manifest.json", JSON.stringify({
+    header: { name: linked ? "Art" : "pack.name", uuid: rp, version }, modules: [{ type: "resources" }],
+  }));
+  zip.file("rp/texts/en_US.lang", "pack.name=Textures");
+  zip.file("rp/textures/item_texture.json", JSON.stringify({ texture_data: { gem: { textures: "textures/items/gem" } } }));
+  zip.file("rp/textures/items/gem.png", encodePNG(Uint8Array.of(255, 0, 0, 255), 1, 1));
+  const resources = await readMainPackCatalog([await zip.generateAsync({ type: "uint8array" })]);
+  const refs = resources["test:gem"].packs;
+  expect(refs.map(p => p.uuid)).toEqual([bp, rp]);
+  expect(addonLabels(refs)).toEqual(["Gems · 2.3.4"]);
+  expect(addonLabels([...refs, { name: "Gems", version: [3, 0, 0] }])).toEqual(["Gems · 2.3.4", "Gems · 3.0.0"]);
 });

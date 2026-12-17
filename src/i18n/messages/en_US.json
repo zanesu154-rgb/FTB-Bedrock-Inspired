@@ -1245,6 +1245,7 @@
   "error.uiLayout.10": "Unsupported JSON UI anchor",
   "error.useComparison.11": "Failed to read overlay settings.",
   "error.useComparison.12": "Failed to save overlay settings.",
+  "error.checkChestUi.literal": "String literals in bindings cannot contain two consecutive vertical bars: {p0}",
   "error.checkChestUi.13": "{p0}: Container UI was not generated",
   "error.checkChestUi.14": "Register {chestFile} exactly once in {defsFile}",
   "error.checkChestUi.15": "Cannot parse {defsFile}",

@@ -1245,6 +1245,7 @@
   "error.uiLayout.10": "지원하지 않는 JSON UI 앵커",
   "error.useComparison.11": "겹쳐 보기 설정을 읽지 못했습니다.",
   "error.useComparison.12": "겹쳐 보기 설정을 저장하지 못했습니다.",
+  "error.checkChestUi.literal": "바인딩 식의 문자열 리터럴에 세로줄 두 개를 연속으로 사용할 수 없습니다: {p0}",
   "error.checkChestUi.13": "{p0}: 컨테이너 UI가 생성되지 않았습니다",
   "error.checkChestUi.14": "{defsFile}에 {chestFile}을(를) 정확히 한 번 등록하세요",
   "error.checkChestUi.15": "{defsFile}을(를) 구문 분석할 수 없습니다",

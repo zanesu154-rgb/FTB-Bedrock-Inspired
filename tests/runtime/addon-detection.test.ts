@@ -28,7 +28,9 @@ async function fixture(withChapter: boolean, required = false) {
       conditions: [{ id: "check", type: "checkmark" }], rewards: [gem],
     }] }],
   });
-  const packs = [{ name: "Mining" }];
+  const version: [number, number, number] = [1, 0, 0];
+  const packs = [{ name: "Mining", uuid: "bp", version },
+    { name: "Textures", uuid: "rp", addon: { name: "Mining", version } }];
   const { files } = await buildPackFiles({
     ...withLang(config), config, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, confirmOverLimit: true,
     importedResources: {
@@ -74,9 +76,9 @@ it("checks each distinct probe once per world, sharing lookups between chapters 
   expect(campaign.missingAddons("start").length).toBeGreaterThan(0);
   load();
   for (let i = 0; i < 5; i++) {
-    expect(campaign.missingAddons("start")).toEqual(["Sky", "Mining"]);
+    expect(campaign.missingAddons("start")).toEqual(["Sky", "Mining · 1.0.0"]);
     expect(campaign.missingAddons("other")).toEqual([]);
-    expect(bounty.missingAddons("offer")).toEqual(["Mining"]);
+    expect(bounty.missingAddons("offer")).toEqual(["Mining · 1.0.0"]);
   }
   for (const lookup of [api.ItemTypes.get, api.BlockTypes.get, api.EntityTypes.get, api.world.getDimension]) {
     expect(lookup).toHaveBeenCalledTimes(1);
@@ -93,7 +95,7 @@ it("supports bounty-only requirements and omits detection entirely in required m
   const optional = await fixture(false);
   const { load, bounty, campaign } = boot(optional.script, false);
   load();
-  expect(bounty.missingAddons("offer")).toEqual(["Mining"]);
+  expect(bounty.missingAddons("offer")).toEqual(["Mining · 1.0.0"]);
   expect(campaign.missingAddons).toBeUndefined();
   expect(optional.read("Quests_RP/texts/en_US.lang")).not.toContain("tzgq.ui.missing_addons");
   const required = await fixture(true, true);

@@ -1,3 +1,5 @@
+import { checkChestUi } from "../../src/export/checkChestUi";
+import type { LayoutIndex } from "../../src/export/checkJsonUi";
 import { expect, it } from "vitest";
 import type { ImportedResources } from "../../src/editor/mainPack";
 import { buildPackFiles } from "../../src/export/mcaddon";
@@ -104,4 +106,29 @@ it("reports missing-pack policy for ordered previous chapters and explicit unloc
   expect(hints().map(hint => hint.loc?.chapterId)).toEqual(["last"]);
   config.addonDependencyMode = "required";
   expect(hints()).toEqual([]);
+});
+
+it("splits the missing-addon marker and rejects consecutive bars inside a binding literal", async () => {
+  const input = fixture();
+  input.config.campaigns[0].quests[0].rewards = [gem];
+  const { files, built } = await buildPackFiles(input);
+  const path = "Quests_RP/ui/chest_screen.json";
+  const text = new TextDecoder().decode(files.get(path));
+  const split = "- '|chapter_locked|' - '|missing|'";
+  expect(text).toContain(split);
+  expect(checkChestUi(files, built.tree as LayoutIndex)).toEqual([]);
+  files.set(path, new TextEncoder().encode(text.replace(split, "- '|chapter_locked||missing|'")));
+  expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("|chapter_locked||missing|"))).toBe(true);
+});
+
+it("keeps both UUIDs for an add-on with one display title in required mode", async () => {
+  const input = fixture();
+  input.config.addonDependencyMode = "required";
+  input.config.campaigns[0].quests[0].rewards = [gem];
+  const rp = { ...pack, uuid: "22222222-2222-4222-8222-222222222222" };
+  const importedResources = structuredClone(input.importedResources);
+  importedResources["extra:gem"].packs.push(rp);
+  const { files } = await buildPackFiles({ ...input, importedResources });
+  const manifest = JSON.parse(new TextDecoder().decode(files.get("Quests_BP/manifest.json")));
+  for (const { uuid, version } of [pack, rp]) expect(manifest.dependencies).toContainEqual({ uuid, version });
 });

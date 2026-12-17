@@ -14,7 +14,7 @@ import { projectKeys, resolveProjectText } from "./schema/projectText";
 import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages, type SiteLocale } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
-import { chapterRequirements } from "./export/chapterRequirements";
+import { addonLabels, chapterRequirements } from "./export/chapterRequirements";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
@@ -1186,8 +1186,8 @@ function useChapterRequirements() {
   return useMemo(() => chapterRequirements(config, resources), [config, resources]);
 }
 
-function packNames(packs: readonly { name: string }[], locale: SiteLocale) {
-  return packs.map(pack => pack.name).join(message(locale, "validation.separator"));
+function packNames(packs: Parameters<typeof addonLabels>[0], locale: SiteLocale) {
+  return addonLabels(packs).join(message(locale, "validation.separator"));
 }
 
 function ChapterPackHint({ campaignId, chapterId }: { campaignId: string; chapterId: string }) {
@@ -1751,7 +1751,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         }))}</ul>
         {mainPacks.length > 0 && addonDependencyMode === "required" && <>
           <p>{uiText("ui.addOnsRequiredInTheWorld")}</p>
-          <ul>{mainPacks.map(pack => <li key={pack.uuid ?? pack.name}>{pack.name}{pack.version && ` · ${pack.version.join(".")}`}</li>)}</ul>
+          <ul>{addonLabels(mainPacks).map(label => <li key={label}>{label}</li>)}</ul>
         </>}
         {mainPacks.length > 0 && <label className="modal-check"><input type="checkbox" checked={copyImportedTextures}
           onChange={event => setCopyImportedTextures(event.target.checked)} />{uiText("ui.copyAllUsedTexturesIntoThisPack")}</label>}
@@ -2065,7 +2065,7 @@ function exportSummary(result: ExportSummary, locale: SiteLocale) {
   const omitted = result.omittedQuestButtons.map(({ campaignId, chapterId, pageId, questId }) =>
     `${campaignId}/${chapterId}/${pageId} · ${questId}`);
   const mainPacks = result.packDependencies.length ? `\n${uiText("ui.addOnsRequiredInTheWorld")}\n` +
-    result.packDependencies.map(pack => `${pack.name}${pack.version ? ` · ${pack.version.join(".")}` : ""}`).join("\n") : "";
+    addonLabels(result.packDependencies).join("\n") : "";
   const clipping = omitted.length ? `\n${uiText("ui.tasksOutsideTheCanvasExportedWithoutButtons")}:\n${omitted.join("\n")}` : "";
   const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
   const stats = message(locale, "ui.exportStats", { total, shared, graph, detail, averageDetail, maxDetail });

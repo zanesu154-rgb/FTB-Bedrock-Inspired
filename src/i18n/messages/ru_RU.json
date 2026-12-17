@@ -1245,6 +1245,7 @@
   "error.uiLayout.10": "Неподдерживаемая точка привязки JSON UI",
   "error.useComparison.11": "Не удалось прочитать настройки наложения.",
   "error.useComparison.12": "Не удалось сохранить настройки наложения.",
+  "error.checkChestUi.literal": "Строковый литерал в привязке не может содержать две вертикальные черты подряд: {p0}",
   "error.checkChestUi.13": "{p0}: интерфейс контейнера не создан",
   "error.checkChestUi.14": "Зарегистрируйте {chestFile} в {defsFile} ровно один раз",
   "error.checkChestUi.15": "Не удалось разобрать {defsFile}",

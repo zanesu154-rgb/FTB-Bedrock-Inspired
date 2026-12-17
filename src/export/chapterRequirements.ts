@@ -12,6 +12,15 @@ export function requiresAllAddons(config: QuestConfig, legacy = false) {
   return config.addonDependencyMode === undefined ? legacy : config.addonDependencyMode === "required";
 }
 
+export function packLabel(pack: PackReference) {
+  const { name, version } = pack.addon ?? pack;
+  return version ? `${name} · ${version.join(".")}` : name;
+}
+
+export function addonLabels(packs: readonly PackReference[]) {
+  return [...new Set(packs.map(packLabel))];
+}
+
 export const packKey = (pack: PackReference) => pack.uuid ?? pack.name;
 const proxyRank = (resource: ImportedResource) => (resource.technical ? "1" : "0") + resource.id + ":" + resource.kind;
 

@@ -705,7 +705,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   if (kind === "chapter" && addonHints) {
     // A missing chapter has no actionable slot. A hover-only button replaces the
     // disabled press target, keeping its explanation inside the clipped drawer.
-    const names = `(${normalized} - ('%.7s' * ${normalized}) - '|chapter_locked||missing|')`;
+    const names = `(${normalized} - ('%.7s' * ${normalized}) - '|chapter_locked|' - '|missing|')`;
     controls.push({ addon_hint: {
       ...box([0, 0], FULL_SCREEN, 8), type: "button", collection_index: slot,
       bindings: [details, hover, bind(hasTag("|missing|"), "#visible")],
