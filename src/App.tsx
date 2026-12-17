@@ -796,7 +796,11 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
         {phone && <div className="phone-proof-host" ref={setProofHost} />}
       </div>;
   return (
-    <main className="canvas-col">
+    <main className="canvas-col" onContextMenu={event => {
+      if (input.touch && !(event.target as Element).closest("input, textarea, [contenteditable], .detail-inline")) {
+        event.preventDefault();
+      }
+    }}>
       {phone === "landscape" && host ? createPortal(tools, host) : tools}
       {!phone && simulationMenu}
       {phone === "portrait" && fallbackLabels}
