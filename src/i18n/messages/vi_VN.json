@@ -469,6 +469,8 @@
   "ui.zoom": "Thu phóng",
   "ui.touch.connect": "Kết nối",
   "ui.touch.detail": "Chi tiết",
+  "ui.touch.addWaypoint": "Thêm điểm trung gian",
+  "ui.touch.deleteWaypoint": "Xóa điểm trung gian",
   "ui.touch.link": "Chạm vào nhiệm vụ khác để đặt làm nhiệm vụ kế tiếp. Chạm vào vùng trống để hủy.",
   "ui.touch.hint": "Tách hai ngón tay để phóng to và dễ chỉnh sửa hơn",
   "ui.fit": "Vừa khung",

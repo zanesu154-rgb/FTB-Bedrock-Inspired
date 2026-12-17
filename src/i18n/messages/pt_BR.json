@@ -469,6 +469,8 @@
   "ui.zoom": "Zoom",
   "ui.touch.connect": "Conectar",
   "ui.touch.detail": "Detalhes",
+  "ui.touch.addWaypoint": "Adicionar ponto",
+  "ui.touch.deleteWaypoint": "Excluir ponto",
   "ui.touch.link": "Toque em outra missão para defini-la como sucessora. Toque em um espaço vazio para cancelar.",
   "ui.touch.hint": "Afaste dois dedos para ampliar e editar",
   "ui.fit": "Ajustar",

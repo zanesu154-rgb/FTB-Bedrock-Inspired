@@ -41,7 +41,7 @@ try {
   const pos = () => node.getAttribute("transform");
   const scroll = () => stage.evaluate(n => [n.scrollLeft,n.scrollTop]);
   const box = await stage.boundingBox();
-  const blank = {x:box.x+40,y:box.y+60};
+  const blank = {x:box.x+40,y:box.y+box.height-50};
   const move = async (p, dx) => {
     await send("touchStart", p);
     await send("touchMove", {x:p.x+dx,y:p.y});
@@ -66,6 +66,72 @@ try {
   assert.notEqual(await pos(),initial);
   const supplies = page.locator('[data-quest="supplies"]');
   const hunter = page.locator('[data-quest="hunter"]');
+  const line = stage.locator('[data-edge="ready:supplies"]');
+  const edgePoint = () => line.evaluate(el => {
+    const p = el.getPointAtLength(el.getTotalLength() * 0.68).matrixTransform(el.getScreenCTM());
+    return {x:p.x, y:p.y};
+  });
+  const action = name => bar.getByRole("button", {name, exact:true});
+  const undo = page.getByRole("button",{name:"撤销",exact:true}).first();
+  await tap(blank);
+  const at = await edgePoint();
+  await send("touchStart", at);
+  await send("touchMove", {...at, x:at.x+6});
+  await send("touchEnd");
+  await action("删除连线").waitFor();
+  assert.ok(await buttons.evaluateAll(bs => bs.length === 3 && bs.every(b => b.offsetWidth >= 40 && b.offsetHeight >= 40)));
+  await tap(await center(action("删除连线")));
+  await line.waitFor({state:"detached"});
+  await undo.tap();
+  await line.waitFor({state:"attached"});
+  await tap(await edgePoint());
+  await tap(await center(action("添加拐点")));
+  // Automatic routing may have retained additional bends.
+  const index = await stage.locator("[data-waypoint]").evaluateAll((dots, p) => dots.findIndex(dot => {
+    const r = dot.getBoundingClientRect();
+    return Math.hypot(r.x+r.width/2-p.x,r.y+r.height/2-p.y) < 3;
+  }), at);
+  assert.ok(index >= 0);
+  const dot = stage.locator("[data-waypoint]").nth(index);
+  const old = await center(dot);
+  const startPoint = {...old, y:old.y + 11};
+  await send("touchStart", startPoint);
+  await send("touchMove", {...startPoint, y:startPoint.y+32});
+  await send("touchEnd");
+  assert.ok(Math.abs((await center(dot)).y - old.y - 32) < 3);
+  await tap(await center(dot)); // Direct selection must keep the waypoint action available.
+  const count = await stage.locator("[data-waypoint]").count();
+  await action("删除拐点").waitFor();
+  await tap(await center(action("删除拐点")));
+  await action("删除拐点").waitFor({state:"hidden"});
+  assert.equal(await stage.locator("[data-waypoint]").count(),count-1);
+  await tap(await center(action("添加拐点")));
+  await tap(await center(action("清除拐点")));
+  assert.equal(await stage.locator("[data-waypoint]").count(),0);
+  await tap(blank);
+  await send("touchStart", await edgePoint());
+  const menu = page.locator(".editor-context-menu");
+  await menu.getByRole("menuitem",{name:"清除拐点"}).waitFor();
+  await send("touchEnd");
+  await menu.getByRole("menuitem",{name:"删除这条依赖"}).tap();
+  await line.waitFor({state:"detached"});
+  await tap(await center(node));
+  const connect = action("连接");
+  assert.equal(await connect.locator("svg").count(),1);
+  await tap(await center(connect));
+  const hint = page.getByText("点另一个任务作为后续，点空白处取消",{exact:true});
+  await hint.waitFor();
+  await send("touchStart",blank);
+  await send("touchMove",{...blank,x:blank.x+12});
+  assert.ok(await hint.isVisible());
+  await send("touchEnd");
+  const a = await center(node), b = await center(supplies);
+  assert.ok(Math.abs(a.y-b.y)>10 && Math.abs(a.x-b.x)>10);
+  await tap(b);
+  await line.waitFor({state:"attached"});
+  await hint.waitFor({state:"hidden"});
+  await move({...blank,x:blank.x+12},-12);
+  await tap(blank); // Dismiss the source toolbar before selecting the next node.
   await tap(await center(supplies));
   await tap(await center(buttons.first()));
   await tap(await center(hunter));

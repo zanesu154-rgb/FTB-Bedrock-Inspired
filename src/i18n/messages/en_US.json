@@ -469,6 +469,8 @@
   "ui.zoom": "Zoom",
   "ui.touch.connect": "Connect",
   "ui.touch.detail": "Details",
+  "ui.touch.addWaypoint": "Add waypoint",
+  "ui.touch.deleteWaypoint": "Delete waypoint",
   "ui.touch.link": "Tap another quest to add it as a successor. Tap empty space to cancel.",
   "ui.touch.hint": "Pinch out to zoom in for editing",
   "ui.fit": "Fit",

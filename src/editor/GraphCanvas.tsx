@@ -106,7 +106,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const timer = setTimeout(() => setClipboardStatus(undefined), 2400);
     return () => clearTimeout(timer);
   }, [clipboardStatus]);
-  useEffect(() => { setLinkFrom(undefined); setHoveredQuest(null); }, [campaignId, chapterId, pageId]);
+  useEffect(() => { setLinkFrom(undefined); setEdgeHit(undefined); setHoveredQuest(null); }, [campaignId, chapterId, pageId]);
   useEffect(() => {
     const cancel = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -121,7 +121,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const space = useRef(false);
   const { touch, multi, fit, detail } = useContext(TouchGraph);
   const [moving, setMoving] = useState(false);
-  const finger = useRef<{ id?: string; moved: boolean } | null>(null);
+  type EdgeHit = { index: number; at: Point; waypoint?: number };
+  const [edgeHit, setEdgeHit] = useState<EdgeHit>();
+  const finger = useRef<{ id?: string; moved: boolean; edge?: EdgeHit } | null>(null);
   const heldMenu = useRef<Point | null>(null);
   const lastTap = useRef<{ id: string; at: number } | null>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -384,6 +386,23 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     }
   };
 
+  // Measure in screen pixels so the touch target survives both GUI and graph zoom.
+  // Keep the SVG hit area unchanged for mouse and pen.
+  const touchWaypoint = (node: Element, x: number, y: number) => {
+    let nearest: SVGCircleElement | undefined;
+    let distance = Infinity;
+    for (const dot of node.querySelectorAll<SVGCircleElement>("circle[data-waypoint]")) {
+      const box = dot.getBoundingClientRect();
+      const d = Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2);
+      if (d <= Math.max(12, box.width / 2) && d < distance) {
+        distance = d;
+        nearest = dot;
+      }
+    }
+    return nearest;
+  };
+  const activeEdge = edgeHit && selection?.kind === "edge" && selection.index === edgeHit.index ? edges[edgeHit.index] : undefined;
+  const selectedPoint = edgeHit?.waypoint === undefined ? undefined : activeEdge?.waypoints?.[edgeHit.waypoint];
   const contextMenu = (x: number, y: number, target: Element) => {
     const store = useEditor.getState();
     const id = target.closest("[data-quest]")?.getAttribute("data-quest");
@@ -466,7 +485,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       }}
       onPointerDownCapture={(event) => {
         if (event.pointerType !== "touch" || (event.target as Element).closest("[data-layer-handles]")) return;
-        const target = event.target as Element;
+        const hit = event.target as Element;
+        const dot = !linkFrom && !hit.closest("[data-quest]") ? touchWaypoint(event.currentTarget, event.clientX, event.clientY) : undefined;
+        const target = dot ?? hit;
+        const line = target.closest<SVGElement>("[data-edge-index]");
+        const edge = line ? { index: Number(line.dataset.edgeIndex), at: pointOf(event),
+          waypoint: dot ? Number(dot.dataset.waypoint) : undefined } : undefined;
         if (heldMenu.current) closeContextMenu();
         heldMenu.current = null;
         press.begin(event, (x, y) => {
@@ -475,6 +499,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           drag.current = null;
           setDragPreview(null);
           setMarquee(null);
+          setEdgeHit(edge);
           contextMenu(x, y, target);
         });
         touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -486,9 +511,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           const point = pointOf(event);
           const start = { px: event.clientX, py: event.clientY };
           const node = event.currentTarget;
-          finger.current = { id, moved: false };
-          drag.current = quest ? { ...start, kind: "node", id, ids, ox: quest.x - point.x, oy: quest.y - point.y }
-            : !id && multi ? { ...start, kind: "marquee", ox: point.x, oy: point.y }
+          finger.current = { id, moved: false, edge };
+          const waypoint = edge?.waypoint === undefined ? undefined : edges[edge.index]?.waypoints?.[edge.waypoint];
+          drag.current = edge && waypoint ? { ...start, kind: "point", index: edge.index, point: edge.waypoint,
+            ox: waypoint.x - point.x, oy: waypoint.y - point.y }
+            : quest ? { ...start, kind: "node", id, ids, ox: quest.x - point.x, oy: quest.y - point.y }
+            : !id && !edge && multi ? { ...start, kind: "marquee", ox: point.x, oy: point.y }
             : { ...start, kind: "pan", ox: node.scrollLeft, oy: node.scrollTop };
           node.setPointerCapture(event.pointerId);
           event.stopPropagation();
@@ -559,6 +587,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         if (pending && !pending.moved) {
           if (Math.hypot(event.clientX - current.px, event.clientY - current.py) <= 8) return;
           pending.moved = true;
+          if (current.kind === "point") setEdgeHit(pending.edge);
           lastTap.current = null;
           setMoving(true);
         }
@@ -587,7 +616,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         if (current.kind === "point" && current.index !== undefined && current.point !== undefined) {
           const point = pointOf(event);
           setDragPreview({ kind: "waypoint", edge: current.index, index: current.point,
-            point: { x: Math.round(point.x), y: Math.round(point.y) }, pointer: point });
+            point: { x: Math.round(point.x + (pending ? current.ox : 0)), y: Math.round(point.y + (pending ? current.oy : 0)) }, pointer: point });
         }
       }}
       onLostPointerCapture={event => {
@@ -609,9 +638,14 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           const recent = lastTap.current;
           const tapDistance = Math.hypot(event.clientX - currentStart.px, event.clientY - currentStart.py);
           lastTap.current = null;
+          if (tapDistance > 8) return;
           if (linkFrom) {
-            if (id && id !== linkFrom) addDep(linkFrom, id);
+            if (id === linkFrom || pending.edge) return;
+            if (id) addDep(linkFrom, id);
             setLinkFrom(undefined);
+          } else if (pending.edge) {
+            setEdgeHit(pending.edge);
+            select({ kind: "edge", index: pending.edge.index });
           } else if (!id) select(null);
           else if (multi) {
             const old = selectedIds(selection);
@@ -754,7 +788,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                 {labelPoint && <text className="canvas-id-label" x={labelPoint.x} y={labelPoint.y - 5}>{edge.from} → {edge.to}</text>}
                 {selected && (!edge.route || edge.route === "manual") && waypoints?.map((point, pointIndex) => (
                   <circle
-                    key={pointIndex} data-edge-index={index}
+                    key={pointIndex} data-edge-index={index} data-waypoint={pointIndex}
                     cx={point.x}
                     cy={point.y}
                     r={3}
@@ -920,7 +954,24 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           zoomGraphAt(node, 1, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
         }}>{Math.round(zoom * 100)}%</button>
       {touch && fit && !detail && zoom === 1 && <TouchFitHint stage={viewport} />}
-      {touch && !moving && !backgroundUnlocked && <TouchActions stage={viewport} ids={selectedIds(selection)} link={!!linkFrom} connect={setLinkFrom} />}
+      {touch && (linkFrom || (!moving && !backgroundUnlocked)) &&
+        <TouchActions stage={viewport} ids={selectedIds(selection)} link={!!linkFrom} connect={setLinkFrom}
+          anchor={activeEdge && edgeHit ? selectedPoint ?? edgeHit.at : undefined}>
+          {activeEdge && edgeHit ? <>
+            <button onClick={() => { useEditor.getState().removeDep(activeEdge.from, activeEdge.to); select(null); setEdgeHit(undefined); }}>
+              {uiText("ui.deleteConnection")}
+            </button>
+            <button onClick={() => insertWaypoint(edgeHit.index, edgeHit.at)}>{uiText("ui.touch.addWaypoint")}</button>
+            <button disabled={!activeEdge.waypoints?.length} onClick={() => {
+              useEditor.getState().clearWaypoints(edgeHit.index);
+              setEdgeHit({ index: edgeHit.index, at: selectedPoint ?? edgeHit.at });
+            }}>{uiText("ui.clearWaypoints")}</button>
+            {selectedPoint && <button onClick={() => {
+              if (edgeHit.waypoint !== undefined) removeWaypoint(edgeHit.index, edgeHit.waypoint);
+              setEdgeHit({ index: edgeHit.index, at: selectedPoint });
+            }}>{uiText("ui.touch.deleteWaypoint")}</button>}
+          </> : undefined}
+        </TouchActions>}
       <CanvasStatusBar cursor={cursor} page={page} />
       {!touch && wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
         <span>{uiText("ui.wheelToScrollShiftToPanOrResize")}</span>

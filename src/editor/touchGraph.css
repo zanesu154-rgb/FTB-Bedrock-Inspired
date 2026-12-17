@@ -10,6 +10,7 @@
   scrollbar-width: none;
 }
 .touch-actions button {
+  touch-action: manipulation;
   flex: 1 0 auto;
   min-width: 40px;
   min-height: 40px;
@@ -18,3 +19,4 @@
   font-size: 15px;
 }
 .touch-actions[role=status] { pointer-events: none; padding: 4px; }
+.touch-actions button svg { display: inline-block; vertical-align: middle; }

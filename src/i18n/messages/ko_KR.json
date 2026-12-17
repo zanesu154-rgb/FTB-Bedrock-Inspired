@@ -469,6 +469,8 @@
   "ui.zoom": "확대/축소",
   "ui.touch.connect": "연결",
   "ui.touch.detail": "상세",
+  "ui.touch.addWaypoint": "경유점 추가",
+  "ui.touch.deleteWaypoint": "경유점 삭제",
   "ui.touch.link": "다른 퀘스트를 눌러 후속으로 연결하세요. 빈 곳을 누르면 취소됩니다.",
   "ui.touch.hint": "두 손가락을 벌려 확대하면 편집하기 쉽습니다",
   "ui.fit": "화면에 맞춤",
