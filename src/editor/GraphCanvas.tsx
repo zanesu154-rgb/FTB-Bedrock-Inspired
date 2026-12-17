@@ -1,10 +1,11 @@
+import { TouchGraph, TouchActions, TouchFitHint } from "./TouchGraph";
 import { useSiteNotice } from "../ui/useSiteNotice";
 import { demoFrame } from "./tour/demo";
 import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
 import { carouselFrames, editorArtwork, useReleaseArt } from "./releaseArt";
-import { openContextMenu, useMenuLongPress } from "./ContextMenu";
+import { closeContextMenu, openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { structureMenu } from "./forms/StructureFields";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
@@ -14,7 +15,7 @@ import { layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlac
 import { canvasViewport, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { questShape } from "../schema/quest";
 import { NodeArtwork } from "./NodeArtwork";
 import { useExportedLayer } from "./exportedLayer";
@@ -118,6 +119,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const viewport = useRef<HTMLDivElement>(null);
   const widthLabel = useRef<HTMLSpanElement>(null);
   const space = useRef(false);
+  const { touch, multi, fit, detail } = useContext(TouchGraph);
+  const [moving, setMoving] = useState(false);
+  const finger = useRef<{ id?: string; moved: boolean } | null>(null);
+  const heldMenu = useRef<Point | null>(null);
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; screenToPage?: DOMMatrix; px: number; py: number; ox: number; oy: number } | null>(null);
@@ -140,6 +146,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     releaseNode();
     press.clear();
     touches.current.clear();
+    finger.current = null;
+    heldMenu.current = null;
+    setMoving(false);
     pinching.current = false;
     if (useEditor.getState().dragPreview) setDragPreview(null);
     setDraftLink(null);
@@ -451,18 +460,45 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       onClickCapture={event => {
         if (press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
       }}
-      onContextMenu={event => { event.preventDefault(); contextMenu(event.clientX, event.clientY, event.target as Element); }}
+      onContextMenu={event => {
+        event.preventDefault();
+        if (!touches.current.size) contextMenu(event.clientX, event.clientY, event.target as Element);
+      }}
       onPointerDownCapture={(event) => {
         if (event.pointerType !== "touch" || (event.target as Element).closest("[data-layer-handles]")) return;
         const target = event.target as Element;
+        if (heldMenu.current) closeContextMenu();
+        heldMenu.current = null;
         press.begin(event, (x, y) => {
+          heldMenu.current = { x, y };
+          lastTap.current = null;
           drag.current = null;
           setDragPreview(null);
           setMarquee(null);
           contextMenu(x, y, target);
         });
         touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (touches.current.size < 2) return;
+        if (touches.current.size === 1) {
+          if (target.closest("[data-page-resize]") || backgroundUnlocked) return;
+          const id = target.closest("[data-quest]")?.getAttribute("data-quest") ?? undefined;
+          const ids = selectedIds(selection);
+          const quest = quests.find(q => q.id === id && ids.includes(q.id));
+          const point = pointOf(event);
+          const start = { px: event.clientX, py: event.clientY };
+          const node = event.currentTarget;
+          finger.current = { id, moved: false };
+          drag.current = quest ? { ...start, kind: "node", id, ids, ox: quest.x - point.x, oy: quest.y - point.y }
+            : !id && multi ? { ...start, kind: "marquee", ox: point.x, oy: point.y }
+            : { ...start, kind: "pan", ox: node.scrollLeft, oy: node.scrollTop };
+          node.setPointerCapture(event.pointerId);
+          event.stopPropagation();
+          event.preventDefault();
+          return;
+        }
+        finger.current = null;
+        lastTap.current = null;
+        setPageSize(null);
+        setMoving(true);
         releaseNode();
         press.clear();
         event.stopPropagation();
@@ -497,6 +533,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           }
         }
         press.move(event);
+        const held = heldMenu.current;
+        if (held && Math.hypot(event.clientX - held.x, event.clientY - held.y) > 8) {
+          closeContextMenu();
+          heldMenu.current = null;
+        }
         if (event.pointerType === "touch" && touches.current.has(event.pointerId)) {
           const [a, b] = touches.current.values();
           touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -514,6 +555,20 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         }
         const current = drag.current;
         if (!current) return;
+        const pending = event.pointerType === "touch" ? finger.current : null;
+        if (pending && !pending.moved) {
+          if (Math.hypot(event.clientX - current.px, event.clientY - current.py) <= 8) return;
+          pending.moved = true;
+          lastTap.current = null;
+          setMoving(true);
+        }
+        if (current.kind === "pan" && pending) {
+          const node = event.currentTarget;
+          const bounds = node.getBoundingClientRect();
+          node.scrollTo(current.ox + (current.px - event.clientX) * node.clientWidth / bounds.width,
+            current.oy + (current.py - event.clientY) * node.clientHeight / bounds.height);
+          return;
+        }
         if (current.kind === "pan") {
           viewport.current?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
         }
@@ -536,14 +591,41 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         }
       }}
       onLostPointerCapture={event => {
-        if (capture.current?.id === event.pointerId) cancelPointer();
+        if (capture.current?.id === event.pointerId || (event.target === event.currentTarget && touches.current.has(event.pointerId))) cancelPointer();
       }}
       onPointerUp={(event) => {
         if (capture.current && capture.current.id !== event.pointerId) return;
         releaseNode();
         press.clear();
+        heldMenu.current = null;
         touches.current.delete(event.pointerId);
-        if (pinching.current) {
+        if (!touches.current.size) setMoving(false);
+        const pending = event.pointerType === "touch" ? finger.current : null;
+        finger.current = null;
+        if (pending && !pending.moved && drag.current) {
+          const currentStart = drag.current;
+          drag.current = null;
+          const { id } = pending;
+          const recent = lastTap.current;
+          const tapDistance = Math.hypot(event.clientX - currentStart.px, event.clientY - currentStart.py);
+          lastTap.current = null;
+          if (linkFrom) {
+            if (id && id !== linkFrom) addDep(linkFrom, id);
+            setLinkFrom(undefined);
+          } else if (!id) select(null);
+          else if (multi) {
+            const old = selectedIds(selection);
+            const ids = old.includes(id) ? old.filter(q => q !== id) : [...old, id];
+            select(ids.length > 1 ? { kind: "quests", ids } : ids.length ? { kind: "quest", id } : null);
+          } else {
+            select({ kind: "quest", id });
+            if (tapDistance <= 3 && recent?.id === id && event.timeStamp - recent.at < 350) {
+              window.dispatchEvent(new Event("tzgq:edit-detail"));
+            } else if (tapDistance <= 3) lastTap.current = { id, at: event.timeStamp };
+          }
+          return;
+        }
+        if (event.pointerType === "touch" && pinching.current) {
           if (!touches.current.size) pinching.current = false;
           return;
         }
@@ -595,6 +677,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       }}
       onPointerCancel={cancelPointer}
       onDoubleClick={(event) => {
+        if (touch) return;
         if ((event.target as Element).closest("[data-page-resize]")) return;
         const id = (event.target as Element).closest("[data-quest]")?.getAttribute("data-quest");
         if (id) {
@@ -663,6 +746,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                     select({ kind: "edge", index });
                   }}
                   onDoubleClick={(event) => {
+                    if (touch) return;
                     event.stopPropagation();
                     insertWaypoint(index, pointOf(event));
                   }}
@@ -755,8 +839,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                     {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
                   </text>}
                 {showIds && <text className="canvas-id-label" x={NODE_HALF} y={NODE_SIZE + 9}>{quest.id}</text>}
-                {selected && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
-                {selected && <g data-successor="true" className="quest-successor" onClick={() => {
+                {selected && !touch && <circle data-port="1" cx={NODE_HALF} cy={NODE_SIZE - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
+                {selected && !touch && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
                 }}>
@@ -774,7 +858,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           </text>}
           {draftLink && <line pointerEvents="none" x1={draftLink.source.x} y1={draftLink.source.y}
             x2={draftLink.target.x} y2={draftLink.target.y} stroke="var(--accent)" strokeWidth={2} />}
-          {marquee && <rect pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
+          {marquee && <rect data-marquee="" pointerEvents="none" x={Math.min(marquee.start.x, marquee.end.x)} y={Math.min(marquee.start.y, marquee.end.y)}
             width={Math.abs(marquee.end.x - marquee.start.x)} height={Math.abs(marquee.end.y - marquee.start.y)}
             fill="color-mix(in srgb, var(--accent) 20%, transparent)" stroke="var(--accent)" vectorEffect="non-scaling-stroke" />}
           {paintLayers(true)}
@@ -825,7 +909,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           }} />}
       </svg>
       {clipboardStatus && <div className="link-mode-hint" role="status">{clipboardStatus}</div>}
-      {linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("ui.clickADestinationToConnectOrPressEsc")}</div>}
+      {!touch && linkFrom && !clipboardStatus && <div className="link-mode-hint" role="status">{uiText("ui.clickADestinationToConnectOrPressEsc")}</div>}
     </div>
       {bookTarget.kind === "phone" && <span className="phone-width-label phone-width-header">{phoneLabel}</span>}
       <button type="button" className="graph-zoom-reset" title={uiText("ui.resetTo100")}
@@ -835,8 +919,10 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           const rect = node.getBoundingClientRect();
           zoomGraphAt(node, 1, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
         }}>{Math.round(zoom * 100)}%</button>
+      {touch && fit && !detail && zoom === 1 && <TouchFitHint stage={viewport} />}
+      {touch && !moving && !backgroundUnlocked && <TouchActions stage={viewport} ids={selectedIds(selection)} link={!!linkFrom} connect={setLinkFrom} />}
       <CanvasStatusBar cursor={cursor} page={page} />
-      {wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
+      {!touch && wheelHint && <div className={`graph-wheel-hint${wheelHintFaded ? " faded" : ""}`}>
         <span>{uiText("ui.wheelToScrollShiftToPanOrResize")}</span>
         <button type="button" onClick={() => {
           localStorage.setItem("tzgq.hideWheelHint", "true");

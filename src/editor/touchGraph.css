@@ -1,0 +1,20 @@
+.touch-actions {
+  position: fixed;
+  z-index: 35;
+  display: flex;
+  overflow-x: auto;
+  background: var(--panel, #181c24);
+  border: 1px solid var(--line, #697687);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #0006;
+  scrollbar-width: none;
+}
+.touch-actions button {
+  flex: 1 0 auto;
+  min-width: 40px;
+  min-height: 40px;
+  white-space: nowrap;
+  padding: 3px 6px;
+  font-size: 15px;
+}
+.touch-actions[role=status] { pointer-events: none; padding: 4px; }

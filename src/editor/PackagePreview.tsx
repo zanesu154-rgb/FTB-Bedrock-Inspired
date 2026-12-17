@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { TouchGraph } from "./TouchGraph";
 import { useTransientError } from "../ui/useSiteNotice";
 import { pagePanelLayer } from "../export/uiLayers";
 import type { BuiltPage } from "../export/layout";
@@ -31,7 +32,7 @@ import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
 import { useComparison } from "./useComparison";
 import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, DESKTOP_CANVAS, bookFitSize, canvasViewport, pageInset, projectBook } from "./canvasFit";
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useContext, useLayoutEffect, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { formatCooldown, simulatedNodeVisual } from "./preview";
@@ -248,8 +249,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ proofHost, phone, taskFit, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
-  proofHost?: HTMLDivElement | null; phone?: boolean; taskFit?: boolean;
+export function PackagePreview({ proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  proofHost?: HTMLDivElement | null; phone?: boolean;
   previewLocale: SiteLocale;
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
@@ -257,6 +258,8 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
   const state = useEditor();
   const release = useReleaseArt();
   const viewport = useRef<HTMLDivElement>(null);
+  const tools = useContext(TouchGraph);
+  const savedScroll = useRef<{ left: number; top: number; graph?: { left: number; top: number } } | null>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
   const [ready, setReady] = useState(() => {
     const cached = findPreview(state);
@@ -310,6 +313,18 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const widthFit = editing && tools.touch && !!detail;
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    if (widthFit) {
+      node.scrollTo(0, 0);
+    } else if (!widthFit && savedScroll.current) {
+      node.scrollTo(savedScroll.current);
+      if (savedScroll.current.graph) node.querySelector(".graph-embedded")?.scrollTo(savedScroll.current.graph);
+      savedScroll.current = null;
+    }
+  }, [widthFit]);
   const [bountyAbandon, setBountyAbandon] = useState(false);
   /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
   const [folded, setFolded] = useState<Record<string, boolean>>({});
@@ -356,11 +371,19 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
     if (!editing) return;
     const open = () => {
       const selection = useEditor.getState().selection;
-      if (selection?.kind === "quest") setDetail(selection.id);
+      if (selection?.kind === "quest") {
+        const node = viewport.current;
+        if (tools.touch && node && !savedScroll.current) {
+          const stage = node.querySelector(".graph-embedded");
+          savedScroll.current = { left: node.scrollLeft, top: node.scrollTop,
+            graph: stage ? { left: stage.scrollLeft, top: stage.scrollTop } : undefined };
+        }
+        setDetail(selection.id);
+      }
     };
     window.addEventListener("tzgq:edit-detail", open);
     return () => window.removeEventListener("tzgq:edit-detail", open);
-  }, [editing]);
+  }, [editing, tools.touch]);
   useEffect(() => {
     setModal(null);
     setModalReturn(null);
@@ -910,8 +933,16 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
         height: Math.max(screen.height, frame.height * gui.scale),
       } : screen;
       const fitScale = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
-      const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
+      // Only the detail body should occupy the preview width, independent of book chrome.
+      const layer = detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
+      const body = layer && layer.controls?.find(group => group.body)?.body;
+      const bookFrame = editing && tools.fit && !tools.taskFit && !proofOpen && !activeDetail && tools.frame;
+      const crop = widthFit && body && layer ? controlRect(controlRect(rect, layer), body)
+        : bookFrame ? controlRect(rect, { size: [bookFrame.width, bookFrame.height] }) : undefined;
+      const frameRect = crop ?? rect;
+      const displayScale = crop ? Math.min(space.width / crop.width, widthFit ? Infinity : space.height / crop.height) / gui.scale
+        : zoom === "fit" ? fitScale : Number(zoom) / 100;
       const offset = pageInset(canvas, page);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("ui.guiUnits")}
         {!gui.fits && <strong role="alert"> · {uiText("ui.thisPageDoesNotFitAtTheCurrent")} ({gui.maxScale ? uiText("ui.maximumN").replace("{n}", String(gui.maxScale)) : uiText("ui.noScaleFits")})</strong>}
@@ -955,39 +986,47 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
           .map(quest => [quest.id, quest])),
         page: previewCampaign.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId),
       } : undefined;
-      const pageOnly = !!taskFit && zoom === "fit" && !activeDetail && !detailEditor && !proofOpen;
+      const pageOnly = tools.taskFit && tools.fit && !activeDetail && !detailEditor && !proofOpen;
       const editor = editing && <>
-        <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas pageOnly={pageOnly} /></ExportedLayerContext.Provider>
+        <ExportedLayerContext.Provider value={exportedLayer}>
+          <TouchGraph.Provider value={{ ...tools, detail: !!detail }}><GraphCanvas pageOnly={pageOnly} /></TouchGraph.Provider>
+        </ExportedLayerContext.Provider>
         {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
           <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
       </>;
       if (pageOnly && authored && displayScale > 0) {
-        const ratio = Math.min(space.width / authored.width, space.height / authored.height);
+        const pageFrame = tools.frame ?? authored;
+        const ratio = Math.min(space.width / pageFrame.width, space.height / pageFrame.height);
         content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio }}>
           <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})` }}>
             {editor}
           </div>
         </div>;
       } else if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
-        width: surface.width * displayScale, height: surface.height * displayScale,
+        width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
+        height: (crop ? crop.height * gui.scale : surface.height) * displayScale,
       }}>
         <div className="simulated-screen" style={{
+          left: crop ? -crop.x * gui.scale * displayScale : 0, top: crop ? -crop.y * gui.scale * displayScale : 0,
           width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
           <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={previewLocale}
             data-package-scale={gui.scale} style={{
-              width: rect.width, height: rect.height, left: rect.x * gui.scale, top: rect.y * gui.scale,
+              width: frameRect.width, height: frameRect.height, left: frameRect.x * gui.scale, top: frameRect.y * gui.scale,
               transform: `scale(${gui.scale})`,
             }}>
+            <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
+              left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
             {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),
                 reward: editorRowShift(detailEntry.quest.rewards.length),
               } : undefined,
-              editor: editing ? editor : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined,
+              editor: editor || (liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined),
             })}
+            </div>
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
             style={{ opacity: overlay.opacity, mixBlendMode: overlay.difference ? "difference" : "normal" }} />}
@@ -1074,7 +1113,7 @@ export function PackagePreview({ proofHost, phone, taskFit, previewLocale, refer
         {error || uiText("ui.preparing") + "…"}
       </div>
     )}
-    <div ref={viewport} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
+    <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("ui.reopenQuestBook")}</button>
     </div> : content}</div>
     {inspect && <div className="texture-inspector">
