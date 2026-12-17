@@ -13,6 +13,7 @@ import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
 import { ResourceArt, ResourceField } from "../ResourcePicker";
 import { describeResource, entryTarget, withResource } from "../resourceCatalog";
+import { toolWarnings } from "../../schema/useOnBlock";
 import { supportsWhen, WhenFields } from "./WhenFields";
 import { AnyOfFields } from "./AnyOfFields";
 import { supportsAnyOf } from "../../schema/anyOf";
@@ -208,6 +209,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const icons = useEditor(state => state.iconUrls);
   const issue = useFieldIssues("conditions");
+  const resources = useEditor(state => state.importedResources);
   const setConditionText = useEditor(state => state.setConditionText);
   const initialTargets = useRef(new Map<string, string>());
   const entries = quest.conditions;
@@ -235,7 +237,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "kill" && <label className="field">{uiText("ui.matchBy")}
           <select value={isKillFamily ? "family" : "entityId"} onChange={event => {
-            const base = { id: entry.id, type: "kill" as const, count: entry.count, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
+            const base = { id: entry.id, type: "kill" as const, count: entry.count, when: entry.when, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
             replace(event.target.value === "family"
               ? { ...base, family: "monster" }
               : { ...base, entityId: "minecraft:zombie" });
@@ -316,7 +318,8 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           <CopySnippet label="ui.exampleCommand" code={`/execute as <${dictionaryText("default.player")}> run scriptevent tzgq:signal ${entry.eventId}`} />
           <CopySnippet label="ui.exampleScript" code={`player.runCommand("scriptevent tzgq:signal ${entry.eventId}")`} />
         </>}
-        {supportsWhen(entry.type) && <WhenFields field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
+        {supportsWhen(entry.type) && <WhenFields type={entry.type} field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
+        {toolWarnings(entry, resources).map(key => <small className="field-hint" key={key}>{uiText(key)}</small>)}
         {targetChanged && <Caption text="ui.keepingTheSameConditionIDPreservesExistingProgress" />}
         {"count" in entry && <IntegerField min={1} field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: value })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}

@@ -88,7 +88,11 @@ const condition = z.discriminatedUnion("type", [
 
 const whenHeight = z.object({ min: finiteNumber.optional(), max: finiteNumber.optional() }).strict();
 const whenArea = z.object({ dimensionId: resourceId, min: coord3, max: coord3 }).strict();
+const modifierIds = z.array(resourceId).min(1).max(8).refine(ids => new Set(ids).size === ids.length, () => (
+  { message: uiText("ui.tool.ids") }));
 const eventWhen = z.object({
+  held: z.object({ itemIds: modifierIds.optional(), itemTag: resourceId.optional(), empty: z.literal(true).optional() }).strict().optional(),
+  onBlock: z.object({ blockIds: modifierIds, sneaking: z.literal(true).optional() }).strict().optional(),
   dimension: resourceId.optional(),
   biome: z.array(resourceId).min(1).max(8).optional(),
   height: whenHeight.optional(),
@@ -148,8 +152,20 @@ const conditionV2 = z.discriminatedUnion("type", [
       }
     }
   }
-  if ("when" in value && value.when) refineWhen(value.when, ctx);
+  if ("when" in value && value.when) {
+    refineWhen(value.when, ctx);
+    const { held, onBlock } = value.when;
+    if (held && !supportsHeld(value.type)) ctx.addIssue({ code: "custom", path: ["when", "held"], message: uiText("ui.tool.unsupported") });
+    if (held && !held.itemIds?.length && !held.itemTag && !held.empty) {
+      ctx.addIssue({ code: "custom", path: ["when", "held"], message: uiText("ui.tool.required") });
+    }
+    if (onBlock && value.type !== "use_item") ctx.addIssue({ code: "custom", path: ["when", "onBlock"], message: uiText("ui.tool.unsupported") });
+  }
 });
+
+export function supportsHeld(type: string) {
+  return type === "kill" || type === "break_block" || type === "interact_entity";
+}
 
 function refineWhen(when: z.infer<typeof eventWhen>, ctx: z.RefinementCtx) {
   if (when.biome && new Set(when.biome).size !== when.biome.length) {

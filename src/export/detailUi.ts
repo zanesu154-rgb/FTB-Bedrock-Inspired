@@ -957,7 +957,7 @@ export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, 
 
 export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames) {
   return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>
-    detailName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
+    detailName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
 }
 
 export function defaultConditionText(entry: Condition, locale: SiteLocale, format: (key: string, args: string[]) => string, itemNames?: ItemNames, targetLocale?: SiteLocale) {

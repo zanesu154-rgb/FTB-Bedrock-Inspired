@@ -4,18 +4,31 @@ import baseline from "../i18n/legacyNames.json";
 import type { EventWhen } from "../schema/quest";
 
 export function whenIsActive(when: EventWhen | undefined): boolean {
-  return Boolean(when && (when.dimension || when.biome?.length || when.height || when.area || when.time));
+  return Boolean(when && (when.dimension || when.biome?.length || when.height || when.area || when.time || when.held || when.onBlock));
 }
 
 export function whenFieldCount(when: EventWhen | undefined): number {
   if (!when) return 0;
-  return [when.dimension, when.biome?.length, when.height, when.area, when.time].filter(Boolean).length;
+  return [when.dimension, when.biome?.length, when.height, when.area, when.time, when.held, when.onBlock].filter(Boolean).length;
 }
 
-export function withWhen(text: string, when: EventWhen | undefined, locale: SiteLocale, name: (id: string, kind: "dimension" | "biome") => string): string {
+export function withWhen(text: string, when: EventWhen | undefined, locale: SiteLocale, name: (id: string, kind: "dimension" | "biome" | "item") => string): string {
   if (!whenIsActive(when) || !when) return text;
   const labelFor = (key: string) => message(locale, "game.when." + key);
   const zh = locale === "zh_CN";
+  if (when.held) {
+    const held = when.held;
+    const items = (held.itemIds ?? []).map(id => name(id, "item"));
+    if (held.itemTag) items.push("#" + held.itemTag);
+    if (held.empty) items.push(message(locale, "ui.tool.empty"));
+    const tool = items.join(labelFor("or"));
+    text = zh && held.empty && items.length === 1 ? tool + text : message(locale, "ui.tool.using", { action: text, tool });
+  }
+  if (when.onBlock) {
+    const blocks = when.onBlock.blockIds.map(id => name(id, "item")).join(labelFor("or"));
+    text = message(locale, "ui.tool.target", { action: text, blocks });
+    if (when.onBlock.sneaking) text += " · " + message(locale, "ui.tool.sneak");
+  }
   const parts: string[] = [];
   const dimension = when.dimension ?? when.area?.dimensionId;
   if (dimension && (zh || dimension !== when.area?.dimensionId)) {

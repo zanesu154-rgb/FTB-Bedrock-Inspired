@@ -24,7 +24,8 @@ import { boxesOverlap, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
-import { usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { toolWarnings } from "./useOnBlock";
+import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -382,6 +383,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidEntityFamilyP0", { p0: condition.family }), loc: at("family") });
           }
         }
+        for (const key of toolWarnings(condition, ctx.importedResources)) {
+          push({ severity: "warning", code: key, message: message(site, key), loc: at("when.tool") });
+        }
         const conditionId = condition.id;
         if ("when" in condition && condition.when) {
           const allowed = condition.type === "kill" || condition.type === "break_block" || condition.type === "place_block"
@@ -390,6 +394,21 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             push({ severity: "error", code: "when.unsupported", message: message(site, "validation.conditionP0DoesNotSupportAdditionalRequirements", { p0: conditionId }), loc: at("when") });
           } else {
             const when = condition.when;
+            const invalid = (field: string, key: string) =>
+              push({ severity: "error", code: key, message: message(site, key), loc: at("when." + field) });
+            const idsValid = (ids: string[]) => ids.length >= 1 && ids.length <= 8 &&
+              new Set(ids).size === ids.length && ids.every(isResourceId);
+            if (when.held) {
+              const { itemIds, itemTag, empty } = when.held;
+              if (!supportsHeld(condition.type)) invalid("held", "ui.tool.unsupported");
+              if (!empty && !itemIds?.length && !itemTag) invalid("held", "ui.tool.required");
+              if (itemIds && !idsValid(itemIds)) invalid("held.itemIds", "ui.tool.ids");
+              if (itemTag !== undefined && !isResourceId(itemTag)) invalid("held.itemTag", "ui.tool.ids");
+            }
+            if (when.onBlock) {
+              if (condition.type !== "use_item") invalid("onBlock", "ui.tool.unsupported");
+              if (!idsValid(when.onBlock.blockIds ?? [])) invalid("onBlock.blockIds", "ui.tool.ids");
+            }
             if (when.biome && !when.biome.length) {
               push({ severity: "error", code: "when.biome", message: message(site, "validation.selectAtLeastOneBiomeForConditionP0", { p0: condition.id }), loc: at("when") });
             }

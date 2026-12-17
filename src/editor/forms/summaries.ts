@@ -128,7 +128,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
   }
   const sentence = uiText(label, context.locale).replace("{count}", String(count)).replace("{name}", () => target);
   return withWhen(sentence, "when" in condition ? condition.when : undefined, context.locale,
-    (id, kind) => resourceName(id, kind === "dimension" ? "reach_dimension" : "reach_biome", context));
+    (id, kind) => resourceName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", context));
 }
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {

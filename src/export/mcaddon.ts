@@ -186,6 +186,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
 
   const files = new Map<string, Uint8Array>();
+  const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
+    "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const pollers = pollerPlan(hasNearby, hasStructures);
@@ -197,6 +199,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
         let output = addonScript(script, checkAddons);
+        if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
         if (path === "Quests_BP/scripts/ui/chestSlots.js") {
           output = output.replace(/\/\*decor\*\/(.*?)\/\*end\*\//g, decorative ? "$1" : "");
@@ -754,4 +757,10 @@ export function estimateBookControls(config: QuestConfig, lang: LangPack, skin: 
   const count = estimateControls(config, lang, skin, target);
   estimates.set(config, { key, lang, count });
   return count;
+}
+
+// Remove optional tool arguments and handlers completely for legacy exports.
+export function toolScript(source: string, tools: boolean) {
+  return source.replace(/^\/\/ @tools-begin\n([\s\S]*?)^\/\/ @tools-end\n/gm, tools ? "$1" : "")
+    .replace(/\/\*@tools\*\/(.*?)\/\*@end\*\//g, tools ? "$1" : "");
 }

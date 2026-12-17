@@ -1,0 +1,69 @@
+import { expect, it } from "vitest";
+import { minimal, context } from "../helpers";
+import { parseConfig, type Condition } from "../../src/schema/quest";
+import { canonicalize } from "../../src/export/configJs";
+import { conditionSummary } from "../../src/editor/forms/summaries";
+import { resourceReferences } from "../../src/editor/packReferences";
+import { chapterRequirements } from "../../src/export/chapterRequirements";
+import { requiredMainPacks, usedImportedResources } from "../../src/export/importedIcons";
+import { validate } from "../../src/schema/validate";
+import { hasUseComponent } from "../../src/schema/useOnBlock";
+import type { ImportedResources } from "../../src/editor/mainPack";
+
+const mine = { id: "a", type: "break_block" as const, blockId: "minecraft:stone", count: 1 };
+const use = { id: "b", type: "use_item" as const, itemId: "minecraft:bone_meal", count: 1 };
+const held = { itemIds: ["tools:hammer"], empty: true as const, itemTag: "tools:tag" };
+const onBlock = { blockIds: ["extra:rock"], sneaking: true as const };
+function book(...conditions: unknown[]) {
+  const config = minimal();
+  config.campaigns[0].quests[0].conditions = conditions as Condition[];
+  return config;
+}
+
+it("round trips the three held alternatives, sneaking and the 1–8 ID boundary", () => {
+  const ids = Array.from({ length: 8 }, (_, i) => "demo:item" + i);
+  const config = book({ ...mine, when: { held } }, { ...use, when: { onBlock } });
+  expect(parseConfig(JSON.parse(JSON.stringify(config)))).toEqual(config);
+  expect((canonicalize(config).campaigns[0].quests[0] as { conditions: unknown }).conditions).toMatchObject([{ when: { held } }, { when: { onBlock } }]);
+  expect(() => parseConfig(book({ ...mine, when: { held: { itemIds: ids } } },
+    { ...use, when: { onBlock: { blockIds: ids } } }))).not.toThrow();
+  for (const invalid of [[], [...ids, "demo:nine"], ["invalid"], ["m:a", "m:a"]]) {
+    expect(() => parseConfig(book({ ...mine, when: { held: { itemIds: invalid } } }))).toThrow();
+    expect(() => parseConfig(book({ ...use, when: { onBlock: { blockIds: invalid } } }))).toThrow();
+  }
+  for (const invalid of [{ ...mine, when: { held: {} } }, { ...use, when: { held } }, { ...mine, when: { onBlock } },
+    { ...mine, type: "place_block", when: { held } }, { ...mine, when: { held: { itemTag: "bad" } } }]) {
+    expect(() => parseConfig(book(invalid))).toThrow();
+    expect(validate(book(invalid), context()).some(i => i.severity === "error" && i.loc?.field?.startsWith("conditions.0.when."))).toBe(true);
+  }
+});
+
+it("tracks held and onBlock pack references without treating a tag as an item", () => {
+  const config = book({ ...mine, when: { held } }, { ...use, when: { onBlock } });
+  const resources: ImportedResources = {
+    "tools:hammer": { id: "tools:hammer", kind: "item", names: {}, packs: [{ name: "Tools" }] },
+    "extra:rock": { id: "extra:rock", kind: "block", names: {}, packs: [{ name: "Rock" }] },
+  };
+  expect(resourceReferences(config, new Set([...Object.keys(resources), held.itemTag])).map(r => r.loc.field))
+    .toEqual(["conditions.0.when.held.itemIds.0", "conditions.1.when.onBlock.blockIds.0"]);
+  expect(chapterRequirements(config, resources).trail.start.probes.map(p => p.id)).toEqual(Object.keys(resources));
+  expect(requiredMainPacks(usedImportedResources(config, resources).values()).map(p => p.name)).toEqual(["Rock", "Tools"]);
+  const [a, b] = config.campaigns[0].quests[0].conditions;
+  expect(conditionSummary(a, { locale: "zh_CN" })).toMatch(/tools:hammer.*#tools:tag.*空手.*破坏/);
+  expect(conditionSummary(b, { locale: "zh_CN" })).toMatch(/extra:rock.*使用.*需要潜行/);
+});
+
+it("warns for empty-hand drops, unreliable vanilla interactions and script-only tools", () => {
+  const itemId = "tools:hammer";
+  const importedResources: ImportedResources = {
+    [itemId]: { id: itemId, kind: "item", names: {}, packs: [], hasUseComponent: hasUseComponent({ "tools:dig": {} }) },
+  };
+  const warnings = (entry: Condition) => validate(book(entry), context({ importedResources }))
+    .filter(i => i.severity === "warning" && i.code.startsWith("ui.tool.")).map(i => i.code);
+  expect(warnings({ ...use, itemId })).toEqual(["ui.tool.noUse"]);
+  expect(warnings({ ...use, itemId, when: { onBlock } })).toEqual([]);
+  expect(warnings({ ...mine, when: { held: { empty: true } } })).toEqual(["ui.tool.drop"]);
+  expect(warnings({ ...mine, when: { held } })).toEqual([]);
+  expect(warnings({ ...use, itemId: "minecraft:apple", when: { onBlock } })).toEqual(["ui.tool.unreliable"]);
+  expect(hasUseComponent({ "minecraft:use_modifiers": {} })).toBe(true);
+});

@@ -426,8 +426,31 @@ function indexedCandidates(campaign, type, target) {
   return out;
 }
 
-export function creditEvent(player, campaign, scope, type, target, snapshot, place) {
-  const candidates = eventCandidates(campaign, type, target);
+// @tools-begin
+function matchesTool(player, type, when, interaction) {
+  const on = when?.onBlock;
+  if (type === "use_item") {
+    if (!on) return !interaction?.blockId;
+    return on.blockIds.includes(interaction?.blockId) && (!on.sneaking || player.isSneaking);
+  }
+  const held = when?.held;
+  if (!held) return true;
+  try {
+    let stack = interaction?.hand;
+    if (type === "kill" || type === "kill_family") {
+      const equipment = player.getComponent("minecraft:equippable");
+      if (!equipment) return false;
+      stack = equipment.getEquipment("Mainhand");
+    }
+    if (!stack) return !!held.empty;
+    return held.itemIds?.includes(stack.typeId) || (held.itemTag && stackHasTag(stack, held.itemTag));
+  } catch {
+    return false;
+  }
+}
+// @tools-end
+export function creditEvent(player, campaign, scope, type, target, snapshot, place/*@tools*/, interaction/*@end*/) {
+  const candidates = eventCandidates(campaign, type, target)/*@tools*/?.filter(({ condition }) => matchesTool(player, type, condition.when, interaction))/*@end*/;
   if (!candidates?.length) return 0;
   snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
