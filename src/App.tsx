@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
 import { projectBook, bookFitSize } from "./editor/canvasFit";
 import { btbFrame } from "./export/chestUi";
+import { TouchGraph, useTouchTools } from "./editor/TouchGraph";
 import { repairProject, type NumberChange } from "./store/repairProject";
 import { packRemovalReferences } from "./editor/packReferences";
 import locales from "./i18n/locales.json";
@@ -724,6 +725,8 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
     return [...sources];
   }, [state.display, state.config, state.lang, previewLocale]);
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
+  const input = useTouchTools(JSON.stringify([state.campaignId, state.chapterId, state.pageId]));
+  const touchGraph = (phone || input.touch) && !bountyOpen && state.display === "graph";
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
   const [reference, setReference] = useState<string | null>(null);
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
@@ -759,6 +762,7 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
         }}>
           <option value="fit">{uiText("ui.fit")}</option>{phone && <option value="book">{uiText("ui.fitBook")}</option>}<option value="100">100%</option><option value="200">200%</option>
         </select>}
+        {touchGraph && <button className="touch-multi" aria-pressed={input.multi} onClick={() => input.setMulti(!input.multi)}>{uiText("ui.multipleSelection")}</button>}
         <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
           if (isProjectLocale(value)) state.setLocale(value);
         }}>
@@ -776,7 +780,9 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
       <div className="canvas-content" style={phone === "portrait" && frame ? { height: `min(${100 * frame.height / frame.width}vw, 55dvh)`, flex: "none" } : undefined}>
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
-          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview proofHost={proofHost} phone={!!phone} taskFit={taskFit} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
+          !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
+            value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone === "portrait" ? frame : undefined, fit: zoom === "fit", detail: false }}>
+          <PackagePreview proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -784,7 +790,7 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
               event.target.value = "";
             }} /></label>
             {reference && <button onClick={() => setReference(null)}>{uiText("ui.clearReference")}</button>}
-          </>} />}
+          </>} /></TouchGraph.Provider>}
       </div>
       {!bountyOpen && state.display === "graph" && <div className="canvas-actionbar quest-actions">
         <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />

@@ -85,9 +85,12 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
       const body = document.querySelector<HTMLElement>('.package-shell [data-ui-control="body"]');
       if (element) {
         const rect = body?.getBoundingClientRect();
+        const port = body?.closest("[data-fit-detail]")?.getBoundingClientRect();
         // Hide with the detail when something else covers it (the phone's bottom sheet, a drawer).
         const covered = rect && rect.width > 0 && [[175, 30], [12, 198], [338, 198]].some(([x, y]) => {
-          const hit = document.elementFromPoint(rect.left + x * rect.width / BODY.width, rect.top + y * rect.width / BODY.width);
+          const screenY = rect.top + y * rect.width / BODY.width;
+          if (port && (screenY < port.top || screenY >= port.bottom)) return false;
+          const hit = document.elementFromPoint(rect.left + x * rect.width / BODY.width, screenY);
           // Our own menus and tooltips float above the detail; they do not cover it.
           return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover, .editor-context-menu, .entry-tooltip");
         });
@@ -97,6 +100,8 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
           element.style.top = `${rect.top}px`;
           scale.current = rect.width / BODY.width;
           element.style.transform = `scale(${scale.current})`;
+          // This portal is outside the scroll port. Clip its hit targets along with the detail.
+          element.style.clipPath = port ? `inset(${Math.max(0, port.top - rect.top) / scale.current}px 0 ${Math.max(0, rect.bottom - port.bottom) / scale.current}px 0)` : "";
         }
       }
       frame = requestAnimationFrame(place);

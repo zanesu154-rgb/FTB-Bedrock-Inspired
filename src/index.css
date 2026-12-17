@@ -2450,4 +2450,5 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 
 /* Mouse instructions must not intercept touch gestures on the enlarged page. */
-.shell[data-phone][data-touch] .graph-wheel-hint { display: none; }
+.graph-wheel-hint { pointer-events: none; }
+.graph-wheel-hint:not(.faded) button { pointer-events: auto; }
