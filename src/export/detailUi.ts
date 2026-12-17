@@ -955,9 +955,12 @@ export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, 
   return dimension ? dimension + " · " + text : text;
 }
 
-export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames) {
+export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames, custom = false) {
+  const use = !custom && entry.type === "use_item" && entry.when?.onBlock?.sneaking
+    ? { item: `§e${anyOfName(entry, locale, itemNames)}§r`, n: entry.count }
+    : undefined;
   return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>
-    detailName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
+    detailName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id, use);
 }
 
 export function sameItemText(entry: Extract<Condition, { type: "collect" }>, locale: SiteLocale, name: (id: string) => string) {
@@ -1030,13 +1033,14 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         const count = String("count" in entry ? entry.count : 1);
         const key = entry.textKey;
         let text: string;
-        if (key && (!isConditionTextKey(key) || strings[key]?.trim())) {
+        const custom = key && (!isConditionTextKey(key) || strings[key]?.trim());
+        if (key && custom) {
           text = format(key, [count]);
         } else {
           text = defaultConditionText(entry, locale, format, itemNames, target);
           if (key) strings[key] = text;
         }
-        strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames);
+        strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames, !!custom);
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any
