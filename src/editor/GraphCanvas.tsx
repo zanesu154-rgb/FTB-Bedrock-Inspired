@@ -33,7 +33,7 @@ const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: 0, y: 1 }, cursor: "ns-resize" }, { edge: { x: 1, y: 1 }, cursor: "nwse-resize" },
 ];
 
-export function GraphCanvas() {
+export function GraphCanvas({ pageOnly = false } = {}) {
   const release = useReleaseArt();
   const highlighted = useDependencyHighlight(state => state.id);
   const config = useEditor((state) => state.config);
@@ -215,7 +215,8 @@ export function GraphCanvas() {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page]);
 
-  const book = canvasViewport(projectBook(config.campaigns, bookTarget, skinId), skinId);
+  const viewportBook = canvasViewport(projectBook(config.campaigns, bookTarget, skinId), skinId);
+  const book = pageOnly && page ? { ...viewportBook, width: page.width, height: page.height } : viewportBook;
   const authored = page ?? book;
   const inset = pageInset(book, authored);
   if (bookTarget.kind === "phone") inset.x = 0;

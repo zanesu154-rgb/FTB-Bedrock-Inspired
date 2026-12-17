@@ -35,10 +35,12 @@ try {
     });
     const worldPosition = await node.getAttribute("transform");
 
-    // Portrait: tree and properties sit side by side under the preview (docs/spec/mobile.md §4.2).
+    // Portrait: selecting a node switches from overview to properties.
     assert(await mobile.locator("#tree-panel .pack-col").isVisible());
-    assert(await mobile.locator("#details-panel .prop-col").isVisible());
+    assert(await mobile.locator("#details-panel .prop-col").isHidden());
     await node.locator("svg").tap();
+    await mobile.locator("#details-panel").waitFor();
+    assert(await mobile.locator("#details-panel .prop-col").isVisible());
     await mobile.locator("#details-panel .inspector-quest").waitFor();
 
     await mobile.locator(".compact-menu > summary").tap();
@@ -57,16 +59,18 @@ try {
       { x: midX + shift + radius, y: midY, id: 2 },
     ];
     const beforePinch = await book.boundingBox();
-    const nodeWidth = (await node.boundingBox()).width;
+    // Selection adornments change the group bounds independently of graph zoom.
+    const artwork = node.locator("svg").first();
+    const nodeWidth = (await artwork.boundingBox()).width;
     await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(12, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(26, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     assert.deepEqual(await book.boundingBox(), beforePinch);
-    assert((await node.boundingBox()).width > nodeWidth);
+    assert((await artwork.boundingBox()).width > nodeWidth);
     assert.equal(await node.getAttribute("transform"), worldPosition);
     await mobile.getByTitle("恢复到 100%").tap();
     assert.deepEqual(await book.boundingBox(), beforePinch);
-    assert(Math.abs((await node.boundingBox()).width - nodeWidth) <= 1);
+    assert(Math.abs((await artwork.boundingBox()).width - nodeWidth) <= 1);
 
     const openExport = () => mobile.getByRole("button", { name: "导出附加包", exact: true }).tap();
     await openExport();

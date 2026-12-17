@@ -64,6 +64,10 @@ try {
   await page.locator("[data-layer-field='x']").waitFor();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (width === 390) {
+      await page.locator(".phone-tabs button:last-child").click();
+      await page.locator("#details-panel").waitFor();
+    }
     await openTabs();
     await page.locator("#details-panel .prop-tabs button").nth(0).click();
     assert.deepEqual(await fits(), [], `zh overflow at ${width}`);
@@ -96,6 +100,10 @@ try {
   await page.locator("[data-layer-field='x']").waitFor();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    if (width === 390) {
+      await page.locator(".phone-tabs button:last-child").click();
+      await page.locator("#details-panel").waitFor();
+    }
     await openTabs();
     await page.locator("#details-panel .prop-tabs button").nth(0).click();
     await page.locator("[data-layer-field='x']").waitFor({ timeout: 4000 }).catch(() => {});
