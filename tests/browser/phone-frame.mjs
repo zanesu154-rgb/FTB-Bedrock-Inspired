@@ -76,6 +76,20 @@ try {
       assert.equal(await height(), initial);
     }
     const node = page.locator('[data-quest="ready"] svg').first();
+    const session = await page.context().newCDPSession(page);
+    const hold = async (target) => {
+      const { x, y, width, height } = await target.boundingBox();
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+      await page.waitForTimeout(600);
+      assert.equal(await page.evaluate(() => window.getSelection().toString()), "");
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const reset = page.locator(".graph-zoom-reset");
+    assert.equal(await reset.evaluate(el => getComputedStyle(el).userSelect), "none");
+    await hold(reset);
+    await hold(node);
+    await page.locator(".editor-context-menu").waitFor();
+    await page.keyboard.press("Escape");
     const openDetail = async () => {
       await node.tap();
       await page.locator(".touch-actions button").nth(3).tap();
@@ -92,6 +106,9 @@ try {
     await page.waitForFunction(() => document.querySelector(".shell").clientHeight === 390);
     assert.ok(await original.evaluate(el => el === document.activeElement));
     await field.fill("Keep this description");
+    assert.equal(await field.evaluate(el => getComputedStyle(el).userSelect), "text");
+    await field.selectText();
+    assert.equal(await page.evaluate(() => window.getSelection().toString()), "Keep this description");
     await page.waitForFunction(() => {
       const input = document.querySelector(".detail-inline-description")?.getBoundingClientRect();
       const port = document.querySelector(".package-viewport").getBoundingClientRect();
