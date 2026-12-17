@@ -55,7 +55,15 @@ try {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     assert.equal(await input.inputValue(), "wood, fire");
-    await page.locator(".tree-campaign .tree-children .tree-entry").first().click();
+    const chapters = page.locator(".tree-campaign > .tree-children > div > .tree-entry");
+    const icons = page.locator('.prop input[aria-label="章节图标"]');
+    for (let i = 0; i < 3; i++) {
+      await chapters.nth(i).click();
+      assert.equal(await icons.count(), 1, "chapter " + (i + 1));
+    }
+    await page.locator('[data-tour="bounty"]').click();
+    assert.equal(await icons.count(), 0, "bounty board");
+    await chapters.first().click();
     const chapter = page.getByLabel("章节图标", { exact: true });
     const previous = await chapter.inputValue();
     await commit(chapter, pair);
