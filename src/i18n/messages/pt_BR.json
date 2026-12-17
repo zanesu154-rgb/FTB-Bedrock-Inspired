@@ -1,4 +1,12 @@
 {
+  "ui.sameItem.label": "Exigir um único tipo de item",
+  "ui.sameItem.help": "Quando ativado, um único tipo deve atingir a quantidade exigida. Caso contrário, as quantidades das alternativas são somadas.",
+  "ui.sameItem.unused": "Sem alternativas ou etiqueta de item. A opção de tipo único será omitida na exportação.",
+  "ui.sameItem.amount": "{count} × {name}",
+  "ui.sameItem.or": " ou ",
+  "ui.sameItem.collect": "Coletar {items}",
+  "ui.sameItem.submit": "Entregar {items} (consumidos)",
+  "ui.sameItem.only": "apenas um tipo",
   "tour.editingInDetails": "Editar nos detalhes",
   "ui.recommendedFirst": "Recomendamos começar por aqui",
   "ui.rightClickTheDiamondReward": "Clique com o botão direito na recompensa de diamante.",

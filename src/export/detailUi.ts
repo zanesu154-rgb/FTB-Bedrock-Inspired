@@ -11,7 +11,7 @@ import { lootTableName } from "../editor/lootTables";
 import { entityReleaseKey, nodeReleaseKey } from "./releaseIcons";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { LOTTERY_RARITIES, lotteryAnimated, rarityCode } from "./lottery";
-import { carouselKey, carouselMembers, conditionTargets, groupName } from "../schema/anyOf";
+import { carouselKey, carouselMembers, conditionTargets, groupName, isAnyOf } from "../schema/anyOf";
 import { isConditionTextKey } from "../schema/conditionText";
 import { withWhen } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
@@ -960,11 +960,24 @@ export function conditionWithWhen(text: string, entry: Condition, locale: SiteLo
     detailName(id, kind === "item" ? "item" : kind === "dimension" ? "reach_dimension" : "reach_biome", itemNames)?.[locale === "zh_CN" ? 1 : 0] ?? id);
 }
 
+export function sameItemText(entry: Extract<Condition, { type: "collect" }>, locale: SiteLocale, name: (id: string) => string) {
+  const names = conditionTargets(entry).map(name);
+  if (entry.itemTag) names.push("#" + entry.itemTag);
+  const amount = (name: string) => message(locale, "ui.sameItem.amount", { count: entry.count, name });
+  const items = names.length > 3 || groupName(entry)
+    ? amount(anyOfName(entry, locale, undefined, name)) + " · " + message(locale, "ui.sameItem.only")
+    : names.map(amount).join(message(locale, "ui.sameItem.or"));
+  return message(locale, entry.consume ? "ui.sameItem.submit" : "ui.sameItem.collect", { items });
+}
+
 export function defaultConditionText(entry: Condition, locale: SiteLocale, format: (key: string, args: string[]) => string, itemNames?: ItemNames, targetLocale?: SiteLocale) {
   const index = locale === "zh_CN" ? 1 : 0;
   const count = String("count" in entry ? entry.count : 1);
   const group = groupName(entry) as Partial<Record<SiteLocale, string>> | undefined;
   const localizedGroup = group?.[targetLocale ?? locale];
+  if (entry.type === "collect" && entry.sameItem && isAnyOf(entry)) {
+    return sameItemText(entry, targetLocale ?? locale, id => detailName(id, entry.type, itemNames)?.[index] ?? id);
+  }
   if (entry.type === "nearby_block") {
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
     return nearbyText(entry, targetLocale ?? locale, anyOfName(entry, targetLocale ?? locale, itemNames), dimension);

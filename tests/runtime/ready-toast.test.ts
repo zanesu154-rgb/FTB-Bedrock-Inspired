@@ -121,3 +121,36 @@ describe("ready-to-submit node badge", () => {
     ]);
   });
 });
+
+describe("single-type collection", () => {
+  const [oak, spruce] = planks.ids;
+  const condition = { ...planks, count: 4, sameItem: true, itemTag: "minecraft:planks" };
+  function inventory(items: [string, number][]) {
+    const h = setup([condition]);
+    items.forEach(([id, amount], slot) => {
+      const stack = new Stack(id, amount);
+      stack.hasTag = () => true;
+      h.container.setItem(slot, stack as any);
+    });
+    return {
+      submit: () => h.conditions.submit(h.player, h.campaign, h.scope, h.quest, h.quest.conditions[0], h.snapshot()),
+      amounts: () => items.map((_, slot) => h.container.getItem(slot)?.amount ?? 0),
+    };
+  }
+
+  it("does not mix types or consume partial stacks on failure", () => {
+    const h = inventory([[oak, 2], [spruce, 2]]);
+    expect(h.submit()).toBe("missing");
+    expect(h.amounts()).toEqual([2, 2]);
+  });
+
+  it.each([
+    { items: [[spruce, 4], [oak, 4]], left: [4, 0] },
+    { items: [["mod:a", 5], [oak, 2], [spruce, 2], [spruce, 3]], left: [5, 2, 0, 1] },
+    { items: [["mod:b", 2], ["mod:a", 4], ["mod:b", 2]], left: [0, 4, 0] },
+  ])("picks primary, alternatives, then tags in first-slot order ($left)", ({ items, left }) => {
+    const h = inventory(items as [string, number][]);
+    expect(h.submit()).toBe("success");
+    expect(h.amounts()).toEqual(left);
+  });
+});

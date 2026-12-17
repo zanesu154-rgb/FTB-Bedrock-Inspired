@@ -97,8 +97,27 @@ export function itemMatches(condition, stack) {
   return Boolean(condition.itemTag) && stackHasTag(stack, condition.itemTag);
 }
 
+// @same-begin
+// Explicit targets win in author order. Map insertion order follows the first inventory slot.
+function matchingTypes(counts, condition) {
+  const ids = new Set(conditionIds(condition));
+  if (condition.itemTag) {
+    for (const [id, stack] of counts.samples) {
+      if (stackHasTag(stack, condition.itemTag)) ids.add(id);
+    }
+  }
+  return [...ids];
+}
+// @same-end
 /** How many items in an inventory count map satisfy a collect condition (any-of members are summed). */
 export function collectCount(counts, condition) {
+// @same-begin
+  if (condition.sameItem) {
+    let best = 0;
+    for (const id of matchingTypes(counts, condition)) best = Math.max(best, counts.get(id) ?? 0);
+    return best;
+  }
+// @same-end
   const ids = conditionIds(condition);
   if (!condition.itemTag && ids.length === 1) return counts.get(ids[0]) ?? 0;
   let total = 0;
@@ -580,8 +599,19 @@ export function submit(player, campaign, scope, quest, condition, snapshot = cre
     const container = inventory(player);
     const changes = [];
     let remaining = condition.count;
+// @same-begin
+    let selected;
+    if (condition.sameItem) {
+      const counts = countInventory(player);
+      selected = matchingTypes(counts, condition).find(id => counts.get(id) >= remaining);
+      if (!selected) return "missing";
+    }
+// @same-end
     for (let slot = 0; slot < container.size && remaining > 0; slot++) {
       const before = container.getItem(slot);
+// @same-begin
+      if (selected && before?.typeId !== selected) continue;
+// @same-end
       if (!itemMatches(condition, before)) continue;
       const taken = Math.min(before.amount, remaining);
       const after = taken < before.amount ? before.clone() : undefined;

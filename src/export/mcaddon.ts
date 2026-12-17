@@ -1,3 +1,4 @@
+import { isAnyOf } from "../schema/anyOf";
 import { addonScript, installAddonRuntime } from "./addonRuntime";
 import { chapterRequirements, requiresAllAddons } from "./chapterRequirements";
 import { packVersions } from "./packVersions";
@@ -190,6 +191,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
+  const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
+    entry.type === "collect" && entry.sameItem && isAnyOf(entry))));
   const pollers = pollerPlan(hasNearby, hasStructures);
   for (const [source, bytes] of input.template) {
     const path = pollers.outputPath(source);
@@ -203,6 +206,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
         if (path === "Quests_BP/scripts/ui/chestSlots.js") {
           output = output.replace(/\/\*decor\*\/(.*?)\/\*end\*\//g, decorative ? "$1" : "");
+        }
+        // Keep legacy scripts byte-identical unless at least one effective condition opts in.
+        if (path === "Quests_BP/scripts/conditions/index.js") {
+          output = output.replace(/^\/\/ @same-begin\n([\s\S]*?)^\/\/ @same-end\n/gm, sameItem ? "$1" : "");
         }
         if (script !== output) {
           putText(files, path, output);

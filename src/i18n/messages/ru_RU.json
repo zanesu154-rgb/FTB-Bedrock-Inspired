@@ -1,4 +1,12 @@
 {
+  "ui.sameItem.label": "Только один вид предметов",
+  "ui.sameItem.help": "Если включено, нужное количество надо собрать из одного вида. Иначе количества всех вариантов складываются.",
+  "ui.sameItem.unused": "Нет альтернатив или тега предмета. При экспорте настройка одного вида будет пропущена.",
+  "ui.sameItem.amount": "{count} × {name}",
+  "ui.sameItem.or": " или ",
+  "ui.sameItem.collect": "Собрать {items}",
+  "ui.sameItem.submit": "Сдать {items} (расходуются)",
+  "ui.sameItem.only": "только один вид",
   "tour.editingInDetails": "Редактирование в окне сведений",
   "ui.recommendedFirst": "Рекомендуем начать здесь",
   "ui.rightClickTheDiamondReward": "Щёлкните правой кнопкой мыши по награде с алмазом.",

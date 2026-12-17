@@ -1,4 +1,12 @@
 {
+  "ui.sameItem.label": "只能用同一种物品凑齐",
+  "ui.sameItem.help": "开启后，任意一种物品单独达到数量才算完成；关闭时各备选物品数量合计。",
+  "ui.sameItem.unused": "没有备选物品或物品标签，导出时将忽略同种计数。",
+  "ui.sameItem.amount": "{count} 个 {name}",
+  "ui.sameItem.or": " 或 ",
+  "ui.sameItem.collect": "收集 {items}",
+  "ui.sameItem.submit": "提交 {items}（会被消耗）",
+  "ui.sameItem.only": "同一种",
   "tour.editingInDetails": "详情内编辑",
   "ui.recommendedFirst": "推荐先看",
   "ui.rightClickTheDiamondReward": "右键点击钻石奖励。",

@@ -1,4 +1,12 @@
 {
+  "ui.sameItem.label": "한 종류의 아이템만 모으기",
+  "ui.sameItem.help": "켜면 한 종류만으로 필요 수량을 채워야 합니다. 끄면 모든 후보의 수량을 합산합니다.",
+  "ui.sameItem.unused": "다른 후보나 아이템 태그가 없어 내보낼 때 한 종류 설정을 생략합니다.",
+  "ui.sameItem.amount": "{name} {count}개",
+  "ui.sameItem.or": " 또는 ",
+  "ui.sameItem.collect": "{items} 수집",
+  "ui.sameItem.submit": "{items} 제출(소모됨)",
+  "ui.sameItem.only": "한 종류만",
   "tour.editingInDetails": "상세 화면에서 편집",
   "ui.recommendedFirst": "먼저 보기 추천",
   "ui.rightClickTheDiamondReward": "다이아몬드 보상을 마우스 오른쪽 버튼으로 클릭하세요.",

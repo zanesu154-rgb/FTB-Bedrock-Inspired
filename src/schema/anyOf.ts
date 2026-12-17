@@ -14,6 +14,7 @@ export function withTargets(entry: AnyOfCondition, primary: string, alternatives
   const list = alts.length ? alts : undefined;
   if (entry.type === "collect" || entry.type === "use_item") {
     const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
+    if (rest.type === "collect" && !list && !group?.tag) delete rest.sameItem;
     return { ...rest, itemId: primary, ...(list ? { itemIds: list } : {}), ...(group?.tag ? { itemTag: group.tag } : {}), ...(group ? { group: group.id } : {}) };
   }
   if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block") {

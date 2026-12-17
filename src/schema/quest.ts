@@ -112,7 +112,7 @@ const conditionV2 = z.discriminatedUnion("type", [
     radius: z.number().int().min(2).max(8).default(6), dimensionId: resourceId.optional(),
     count: positiveInt.default(1), textKey: langKey.optional(),
   }).strict(),
-  z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, ...itemAlts, count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, ...itemAlts, sameItem: z.literal(true).optional(), count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), entityIds: altIds, family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),

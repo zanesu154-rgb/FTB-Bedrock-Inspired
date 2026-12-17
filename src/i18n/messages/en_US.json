@@ -1,4 +1,12 @@
 {
+  "ui.sameItem.label": "Require a single item type",
+  "ui.sameItem.help": "When enabled, one type must meet the count on its own. Otherwise, all alternatives count together.",
+  "ui.sameItem.unused": "No alternatives or item tag. The single-type setting will be omitted on export.",
+  "ui.sameItem.amount": "{count} × {name}",
+  "ui.sameItem.or": " or ",
+  "ui.sameItem.collect": "Collect {items}",
+  "ui.sameItem.submit": "Submit {items} (consumed)",
+  "ui.sameItem.only": "one type only",
   "tour.editingInDetails": "Editing in details",
   "ui.recommendedFirst": "Recommended first",
   "ui.rightClickTheDiamondReward": "Right-click the diamond reward.",

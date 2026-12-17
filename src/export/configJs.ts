@@ -1,5 +1,5 @@
 import type { ChapterRequirements } from "./chapterRequirements";
-import { conditionItemTag, conditionTargets } from "../schema/anyOf";
+import { conditionItemTag, conditionTargets, isAnyOf } from "../schema/anyOf";
 import { exportedEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
@@ -83,6 +83,7 @@ function canonCondition(condition: Condition): unknown {
   if (condition.type === "collect") {
     base.itemId = condition.itemId;
     base.count = condition.count;
+    if (condition.sameItem && isAnyOf(condition)) base.sameItem = true;
     if (condition.consume) base.consume = true;
   } else if (condition.type === "kill") {
     if (condition.entityId) base.entityId = condition.entityId;
