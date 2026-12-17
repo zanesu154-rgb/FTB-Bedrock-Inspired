@@ -1245,6 +1245,7 @@
   "error.uiLayout.10": "Âncora não compatível com JSON UI",
   "error.useComparison.11": "Falha ao ler as configurações de sobreposição.",
   "error.useComparison.12": "Falha ao salvar as configurações de sobreposição.",
+  "error.checkChestUi.literal": "Textos literais em expressões de vinculação não podem conter duas barras verticais seguidas: {p0}",
   "error.checkChestUi.13": "{p0}: a interface do contêiner não foi gerada",
   "error.checkChestUi.14": "Registre {chestFile} exatamente uma vez em {defsFile}",
   "error.checkChestUi.15": "Não foi possível interpretar {defsFile}",

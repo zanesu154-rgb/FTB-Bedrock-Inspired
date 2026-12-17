@@ -35,7 +35,14 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
   } catch { fail(uiText("error.checkChestUi.15")); }
   let doc;
-  try { doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw))); }
+  try {
+    doc = expandChestTemplates(JSON.parse(new TextDecoder().decode(raw), (key, value) => {
+      if (key === "source_property_name" && typeof value === "string" && value.match(/'[^']*'|"[^"]*"/g)?.some(literal => literal.includes("||"))) {
+        fail(uiText("error.checkChestUi.literal", { p0: value }));
+      }
+      return value;
+    }));
+  }
   catch (error) { return [uiText("error.checkChestUi.16", { p0: path, p1: error instanceof Error ? error.message : error })]; }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;
   const matches = Array.isArray(routes) ? routes.filter(route => route.$screen_content === "chest.tzgq_quest_book") : [];

@@ -1245,6 +1245,7 @@
   "error.uiLayout.10": "Ancrage JSON UI non pris en charge",
   "error.useComparison.11": "Impossible de lire les paramètres de superposition.",
   "error.useComparison.12": "Impossible d’enregistrer les paramètres de superposition.",
+  "error.checkChestUi.literal": "Deux barres verticales consécutives sont interdites dans les chaînes littérales des liaisons : {p0}",
   "error.checkChestUi.13": "{p0} : interface de conteneur non générée",
   "error.checkChestUi.14": "Enregistrez {chestFile} une seule fois dans {defsFile}",
   "error.checkChestUi.15": "Impossible d’analyser {defsFile}",

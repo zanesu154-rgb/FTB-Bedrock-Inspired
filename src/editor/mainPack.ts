@@ -14,7 +14,8 @@ const locales = ["zh_CN", "en_US"] as const;
 export const isItemIdentifier = isResourceId;
 export const cleanItemName = (name: string) => name.replace(/§./g, "").split(/\t|\r|\n/)[0].trim();
 
-export type PackReference = { name: string; uuid?: string; version?: [number, number, number] };
+type PackTitle = { name: string; version?: [number, number, number] };
+export type PackReference = PackTitle & { uuid?: string; addon?: PackTitle };
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity" | "biome" | "dimension" | "structure"; placement?: Placement; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
@@ -153,10 +154,25 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     }
     const modules = Array.isArray(manifest.modules) ? manifest.modules.map(fields) : [];
     const behaviorScripts = !modules.length || modules.some(m => m.type === "data" || m.type === "script");
-    return { ...pack, behaviorScripts, reference, language, clients, models, dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(fields) : [],
+    const dependencies = new Set((Array.isArray(manifest.dependencies) ? manifest.dependencies : [])
+      .map(entry => fields(entry).uuid).filter((id): id is string => typeof id === "string").map(id => id.toLowerCase()));
+    return { ...pack, headerName: header.name, resourcePack: modules.some(m => m.type === "resources"),
+      behaviorScripts, reference, language, clients, models, dependencies,
       items: await readJson(pack, "textures/item_texture.json"), terrain: await readJson(pack, "textures/terrain_texture.json"),
       blocks: await readJson(pack, "blocks.json") };
   }));
+
+  // Keep each manifest identity intact. Only the display title follows the paired BP.
+  const behaviors = bundles.filter(b => b.behaviorScripts && !b.resourcePack);
+  for (const rp of bundles.filter(b => b.resourcePack)) {
+    const uuid = rp.reference.uuid?.toLowerCase();
+    const matching = behaviors.filter(b => typeof b.headerName === "string" && b.headerName === rp.headerName &&
+      b.reference.version && b.reference.version.join(".") === rp.reference.version?.join("."));
+    // Many unrelated archives use the same localization key ("pack.name").
+    const bp = (uuid ? behaviors.find(b => b.dependencies.has(uuid)) : undefined) ??
+      matching.find(b => b.archive === rp.archive) ?? (matching.length === 1 ? matching[0] : undefined);
+    if (bp) rp.reference.addon = { name: bp.reference.name, version: bp.reference.version };
+  }
 
   const catalog: ImportedResources = {};
   const structures = new Map<number, Structures>();
@@ -165,7 +181,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   for (const behavior of bundles) {
     // Explicit UUID dependencies win, then resources in the same add-on.
     const associated = bundles.filter(pack => pack !== behavior && pack.reference.uuid &&
-      behavior.dependencies.some(dependency => dependency.uuid === pack.reference.uuid));
+      behavior.dependencies.has(pack.reference.uuid.toLowerCase()));
     const resources = [...new Set([behavior, ...associated, ...bundles.filter(pack => pack.archive === behavior.archive),
       ...bundles.filter(pack => !pack.reference.uuid || !behavior.reference.uuid)])];
     const lang = (locale: keyof LangPack, key: string) => resources.map(pack => pack.language[locale][key]).find(Boolean);
