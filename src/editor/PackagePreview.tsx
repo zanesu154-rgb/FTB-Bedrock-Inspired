@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useTransientError } from "../ui/useSiteNotice";
 import { pagePanelLayer } from "../export/uiLayers";
 import type { BuiltPage } from "../export/layout";
@@ -247,7 +248,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+export function PackagePreview({ proofHost, phone, taskFit, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  proofHost?: HTMLDivElement | null; phone?: boolean; taskFit?: boolean;
   previewLocale: SiteLocale;
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
@@ -901,11 +903,13 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       const fitFrame = skinId === "btb" && bookTarget.kind === "phone" ? frame : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, editingDesktop ? DESKTOP_CANVAS : fitFrame);
       // Give the editable book room on screen even when the physical game viewport clips it.
-      const surface = editingDesktop ? {
+      const surface = phone && zoom === "fit" ? {
+        width: frame.width * gui.scale, height: frame.height * gui.scale,
+      } : editingDesktop ? {
         width: Math.max(screen.width, frame.width * gui.scale),
         height: Math.max(screen.height, frame.height * gui.scale),
       } : screen;
-      const fitScale = Math.min(space.width / surface.width, space.height / surface.height, 1);
+      const fitScale = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
       const displayScale = zoom === "fit" ? fitScale : Number(zoom) / 100;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       const offset = pageInset(canvas, page);
@@ -951,7 +955,20 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
           .map(quest => [quest.id, quest])),
         page: previewCampaign.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId),
       } : undefined;
-      if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
+      const pageOnly = !!taskFit && zoom === "fit" && !activeDetail && !detailEditor && !proofOpen;
+      const editor = editing && <>
+        <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas pageOnly={pageOnly} /></ExportedLayerContext.Provider>
+        {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
+          <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
+      </>;
+      if (pageOnly && authored && displayScale > 0) {
+        const ratio = Math.min(space.width / authored.width, space.height / authored.height);
+        content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio }}>
+          <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})` }}>
+            {editor}
+          </div>
+        </div>;
+      } else if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
         width: surface.width * displayScale, height: surface.height * displayScale,
       }}>
         <div className="simulated-screen" style={{
@@ -969,11 +986,7 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
                 condition: editorRowShift(detailEntry.quest.conditions.length),
                 reward: editorRowShift(detailEntry.quest.rewards.length),
               } : undefined,
-              editor: editing ? <>
-                <ExportedLayerContext.Provider value={exportedLayer}><GraphCanvas /></ExportedLayerContext.Provider>
-                {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
-                  <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
-              </> : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined,
+              editor: editing ? editor : liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined,
             })}
           </div>
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
@@ -982,13 +995,12 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       </div>;
     }
   }
-  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
-    <details className="proof-tools" open={proofOpen} onToggle={event => {
+  const proofTools = <details className="proof-tools" open={proofOpen} onToggle={event => {
       const open = event.currentTarget.open;
       setProofOpen(open);
       localStorage.setItem("tzgq.proofOpen", String(open));
     }}>
-      <summary>{uiText("ui.parityTools")}</summary>
+      <summary aria-label={uiText("ui.parityTools")}>{phone ? "⚙" : uiText("ui.parityTools")}</summary>
       <div className="preview-boundaries simulation-controls">
       {referenceControls}
       <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("ui.showControlBounds")}</label>
@@ -1053,7 +1065,9 @@ export function PackagePreview({ previewLocale, reference, referenceControls, si
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
       </div>
-    </details>
+    </details>;
+  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
+    {phone && proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
     {editing && activeDetail && !detailEditor && !fresh && (
       <div className="detail-preparing" role={error ? "alert" : "status"}>

@@ -1,3 +1,7 @@
+import { createPortal } from "react-dom";
+import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
+import { projectBook, bookFitSize } from "./editor/canvasFit";
+import { btbFrame } from "./export/chestUi";
 import { repairProject, type NumberChange } from "./store/repairProject";
 import { packRemovalReferences } from "./editor/packReferences";
 import locales from "./i18n/locales.json";
@@ -203,13 +207,25 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   }, [demoStep, bountyOpen, epoch]);
   const selection = useEditor((state) => state.selection);
   const display = useEditor((state) => state.display);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [ordinary, setOrdinary] = useState<Panel | null>(null);
+  const [phonePanel, setPhonePanel] = useState<Panel>(() => localStorage.getItem("tzgq.phonePanel") === "detail" ? "details" : "tree");
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<DetailsTab>("quest");
   const navigatingIssue = useRef(false);
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tzgq.advanced") !== "false");
   const issues = useIssues();
-  const layout = useLayout();
+  const base = useLayout();
   const touch = useTouch();
+  const { phone, keyboard, visible } = usePhoneLayout(touch);
+  const layout = phone === "landscape" ? "compact" : phone ?? base;
+  const panel = phone ? phonePanel : ordinary;
+  const setPanel = (next: Panel | null) => {
+    if (!phone) return setOrdinary(next);
+    if (next) {
+      setPhonePanel(next);
+      localStorage.setItem("tzgq.phonePanel", next === "tree" ? "overview" : "detail");
+    }
+  };
   const propertiesMode = usePropertiesMode();
   // Drawers only exist in the wide layout; portrait and compact have their own panels (spec mobile §4.1).
   const drawerMode = !demoFrame && layout === "wide" && propertiesMode === "drawer";
@@ -244,7 +260,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   }, [drawerMode, drawerOpen, treeDrawer, treeOpen]);
   useEffect(() => {
     if (navigatingIssue.current) { navigatingIssue.current = false; return; }
-    if (display === "graph" && selection?.kind === "quest" && currentLayout() !== "wide") {
+    if (display === "graph" && (selection?.kind === "quest" || phone && selection?.kind === "quests") && (phone || currentLayout() !== "wide")) {
       setTab("quest");
       setPanel("details");
     }
@@ -258,7 +274,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       window.removeEventListener("tzgq:inspect-quest", inspect);
       window.removeEventListener("tzgq:show-book-background", showBookBackground);
     };
-  }, []);
+  }, [phone]);
   const jumpToIssue = (issue: Issue) => {
     setBountyOpen(issue.code.startsWith("bounty."));
     const field = issue.loc?.field;
@@ -266,11 +282,12 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
     navigatingIssue.current = !!issue.loc;
     locateIssue(issue);
     if (field === "id" || field === "x" || field === "y") setAdvanced(true);
-    setTab(field ? "quest" : "issues");
+    setTab(field || phone && issue.loc ? "quest" : "issues");
     setPanel("details");
     requestAnimationFrame(() => {
       const target = field && document.querySelector<HTMLElement>(`#details-panel [data-issue-field="${CSS.escape(field)}"]`);
       if (!target) {
+        if (phone && issue.loc) return;
         setTab("issues");
         requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".issues-list button")?.focus());
         return;
@@ -282,11 +299,11 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       target.scrollIntoView({ block: "nearest" });
     });
   };
-  const toggle = (next: Panel) => setPanel((open) => open === next ? null : next);
+  const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   return (
-    <div className="shell" data-layout={layout} data-touch={touch || undefined}>
+    <div className="shell" data-phone={phone} data-keyboard={keyboard || undefined} style={phone ? { height: visible } : undefined} data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar onReference={jumpToIssue} epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar layout={layout} phone={phone} setHost={setHost} onReference={jumpToIssue} epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
@@ -303,9 +320,15 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
         <BottomPanel id="tree-panel" title={uiText("ui.projectChapters")} open={panel === "tree"} onClose={() => setPanel(null)}>
           <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setTab("quest"); setPanel("details"); openDrawer(); setTreeOpen(false); }}
-            onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(inspect ? "details" : null); }} />
+            onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(phone && useEditor.getState().selection?.kind !== "quest" ? "tree" : inspect ? "details" : null); }} />
         </BottomPanel>
-        <Center bountyOpen={bountyOpen} onBounty={setBountyOpen} />
+        {phone && <nav className="phone-tabs" aria-label={uiText("ui.editorPanels")}>
+          <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}>{uiText(phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</button>
+          {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}>{uiText("ui.phoneDetails")}</button> :
+            ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.skin"]] as const).map(([key,label]) =>
+              <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}>{uiText(label)}</button>)}
+        </nav>}
+        <Center phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
           <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
@@ -317,7 +340,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
           aria-expanded={treeOpen} aria-label={uiText("ui.projectChapters")} title={uiText("ui.projectChapters")} onClick={() => setTreeOpen(open => !open)}>
           {treeOpen ? "«" : "»"}
         </button>}
-        {layout === "portrait" && <PortraitSplit />}
+        {phone === "landscape" ? <PortraitSplit key="landscape" landscape /> : !phone && layout === "portrait" && <PortraitSplit />}
       </div>
     </div>
   );
@@ -325,14 +348,14 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
 
 const SPLIT_KEYS = { row: "tzgq.portraitSplit", column: "tzgq.portraitColumns" } as const;
 const SPLIT_DEFAULTS = { row: 0.42, column: 0.45 };
-const readSplit = (axis: keyof typeof SPLIT_KEYS) => {
+const readSplit = (axis: keyof typeof SPLIT_KEYS, landscape = false) => {
   const value = Number(localStorage.getItem(SPLIT_KEYS[axis]));
-  return value >= 0.2 && value <= 0.8 ? value : SPLIT_DEFAULTS[axis];
+  return value >= 0.2 && value <= 0.8 ? value : landscape ? 0.62 : SPLIT_DEFAULTS[axis];
 };
 
 /** Draggable dividers of the portrait layout: preview above, tree and properties side by side below (spec mobile §4.2). */
-function PortraitSplit() {
-  const [split, setSplit] = useState(() => ({ row: readSplit("row"), column: readSplit("column") }));
+function PortraitSplit({ landscape = false }) {
+  const [split, setSplit] = useState(() => ({ row: readSplit("row"), column: readSplit("column", landscape) }));
   useLayoutEffect(() => {
     const workspace = document.querySelector<HTMLElement>(".workspace");
     workspace?.style.setProperty("--portrait-row", `${split.row * 100}%`);
@@ -345,7 +368,7 @@ function PortraitSplit() {
   const divider = (axis: "row" | "column") => <div className={`portrait-divider portrait-divider-${axis}`} role="separator"
     aria-orientation={axis === "row" ? "horizontal" : "vertical"} aria-label={uiText(axis === "row" ? "ui.resizePreviewHeight" : "ui.resizeColumnWidth")}
     aria-valuenow={Math.round(split[axis] * 100)} aria-valuemin={20} aria-valuemax={80} tabIndex={0}
-    onDoubleClick={() => { localStorage.removeItem(SPLIT_KEYS[axis]); setSplit(current => ({ ...current, [axis]: SPLIT_DEFAULTS[axis] })); }}
+    onDoubleClick={() => { localStorage.removeItem(SPLIT_KEYS[axis]); setSplit(current => ({ ...current, [axis]: landscape ? 0.62 : SPLIT_DEFAULTS[axis] })); }}
     onKeyDown={event => {
       const step = event.key === (axis === "row" ? "ArrowUp" : "ArrowLeft") ? -0.05 : event.key === (axis === "row" ? "ArrowDown" : "ArrowRight") ? 0.05 : 0;
       if (!step) return;
@@ -376,7 +399,7 @@ function PortraitSplit() {
       element.addEventListener("pointerup", end);
       element.addEventListener("pointercancel", end);
     }} />;
-  return <>{divider("row")}{divider("column")}</>;
+  return <>{!landscape && divider("row")}{divider("column")}</>;
 }
 
 function BottomPanel({ id, title, open, onClose, children }: {
@@ -454,14 +477,14 @@ function useTopbarMenus() {
   return header;
 }
 
-function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference }: {
+function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference }: {
+  layout: ReturnType<typeof useLayout>; phone: Phone; setHost: (element: HTMLDivElement | null) => void;
   epoch?: number;
   onReference: (issue: Issue) => void;
   demoStep?: string;
   issues: Issue[]; advanced: boolean; setAdvanced: (value: boolean) => void; showIssues: () => void;
 }) {
   const state = useEditor();
-  const layout = useLayout();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
@@ -523,7 +546,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
   const parkedAt = useRef(0);
   useLayoutEffect(() => {
     const bar = header.current;
-    if (!bar) return;
+    if (!bar || phone) return;
     const measure = () => {
       const overflow = bar.scrollWidth > bar.clientWidth + 1;
       if (!parkedRef.current && overflow) {
@@ -539,7 +562,7 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     return () => observer.disconnect();
-  }, [header, layout, sponsors.length]);
+  }, [header, layout, phone, sponsors.length]);
   const linkButtons = <SiteLinkButtons sponsor={sponsors.length > 0} onSponsor={() => setExtra("sponsor")} onFeedback={() => setExtra("feedback")} />;
   useLayoutEffect(() => {
     if (!demoStep) return;
@@ -552,6 +575,9 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
   }, [demoStep, epoch, header]);
   const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
     <summary data-tour="language-toggle" className="site-language" title={uiText("ui.chooseSiteLanguage")} role="button" aria-label={uiText("ui.siteLanguage")}>
+      {phone && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M2 5h12M8 2v3M12 5Q10 14 2 17M5 8q2 5 7 7M12 22l5-13 5 13M14 18h6" />
+      </svg>}
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
     <div>{siteLanguages.map(({ id, label }) =>
@@ -603,13 +629,27 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
     </Modal>}
   </>;
   // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
-  if (layout !== "wide") return (
+  const parkLinks = phone ? phone === "landscape" : parked;
+  const compactMenu = <details key="compact" className="compact-menu project-picker">
+        <summary aria-label={uiText("ui.menu")}>☰</summary>
+        <div className="compact-menu-items">
+          {parkLinks && <div className="menu-group">{linkButtons}</div>}
+          {fileItems}
+          <div className="menu-group"><p className="menu-label">{uiText("ui.editorMode")}</p>{editorLevel}</div>
+          <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>{viewItems}</div>
+          {!phone && <div className="menu-group">{siteLanguage}</div>}
+        </div>
+      </details>;
+  if (phone || layout !== "wide") return (
     <header data-tour="topbar" ref={header} className="topbar topbar-compact">
       <strong className="wordmark">BTB</strong>
+      {phone && compactMenu}
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-dot" role="status" data-save={save ?? "saved"} aria-label={saveText} title={saveText} />
+      {phone === "landscape" && <div className="phone-tools-host" ref={setHost} />}
       <span className="topbar-spacer" />
+      {phone && siteLanguage}
       <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}
         aria-label={hintsOnly ? uiText("ui.hint") : issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
         {issues.length ? (blocking.length || warningCount || issues.length) : "✓"}
@@ -617,17 +657,8 @@ function TopBar({ issues, advanced, setAdvanced, showIssues, demoStep, epoch, on
       <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
       </button>
-      {!parked && linkButtons}
-      <details className="compact-menu project-picker">
-        <summary aria-label={uiText("ui.menu")}>☰</summary>
-        <div className="compact-menu-items">
-          {parked && <div className="menu-group">{linkButtons}</div>}
-          {fileItems}
-          <div className="menu-group"><p className="menu-label">{uiText("ui.editorMode")}</p>{editorLevel}</div>
-          <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>{viewItems}</div>
-          <div className="menu-group">{siteLanguage}</div>
-        </div>
-      </details>
+      {!parkLinks && linkButtons}
+      {!phone && compactMenu}
       {dialogs}
     </header>
   );
@@ -679,7 +710,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open: boolean) => void }) {
+function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
   const previewLocale = state.locale;
   const fallbackSources = useMemo(() => {
@@ -696,15 +727,37 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
   const [reference, setReference] = useState<string | null>(null);
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
-  return (
-    <main className="canvas-col">
-      <div className="canvas-tools">
+  const [bookFit, setBookFit] = useState(() => localStorage.getItem("tzgq.touchFit") === "book");
+  const [proofHost, setProofHost] = useState<HTMLDivElement | null>(null);
+  const page = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters
+    .find(c => c.id === state.chapterId)?.pages.find(p => p.id === state.pageId);
+  const taskFit = !!phone && !bookFit && state.display === "graph" && !bountyOpen && !!page;
+  const frame = useMemo(() => {
+    if (phone !== "portrait" || taskFit && page) return page;
+    const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
+    return state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
+  }, [phone, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId]);
+  const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
+    <label><span>{uiText("ui.simulateProgress")}</span> <select value={state.preview} aria-label={uiText("ui.simulateProgress")}
+      onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
+      {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
+    </select></label>
+  </div>;
+  const tools = <div className="canvas-tools">
         <div className="segments" role="group" aria-label={uiText("ui.view")}>
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
           <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("ui.playerView")}</button>
         </div>
-        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={zoom} onChange={event => { state.resetView(); setZoom(event.target.value as typeof zoom); }}>
-          <option value="fit">{uiText("ui.fit")}</option><option value="100">100%</option><option value="200">200%</option>
+        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={phone && bookFit && zoom === "fit" ? "book" : zoom} onChange={event => {
+          state.resetView();
+          const value = event.target.value;
+          if (phone && (value === "book" || value === "fit")) {
+            setBookFit(value === "book");
+            localStorage.setItem("tzgq.touchFit", value === "book" ? "book" : "page");
+          }
+          setZoom(value === "book" ? "fit" : value as typeof zoom);
+        }}>
+          <option value="fit">{uiText("ui.fit")}</option>{phone && <option value="book">{uiText("ui.fitBook")}</option>}<option value="100">100%</option><option value="200">200%</option>
         </select>}
         <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
           if (isProjectLocale(value)) state.setLocale(value);
@@ -713,15 +766,17 @@ function Center({ bountyOpen, onBounty }: { bountyOpen: boolean; onBounty: (open
             <option key={row.id} value={row.id}>{projectLabels[row.id]}{row.notice && " · " + uiText(row.notice)}</option>)}
         </select></label>
         {fallbackSources.map(language => <small key={language} data-project-fallback>{language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}</small>)}
-      </div>
-      {!bountyOpen && state.display === "package" && <div className="canvas-secondary"><label>{uiText("ui.simulateProgress")} <select value={state.preview}
-        onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
-        {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
-      </select></label></div>}
+        {phone && simulationMenu}
+        {phone && <div className="phone-proof-host" ref={setProofHost} />}
+      </div>;
+  return (
+    <main className="canvas-col">
+      {phone === "landscape" && host ? createPortal(tools, host) : tools}
+      {!phone && simulationMenu}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
-      <div className="canvas-content">
+      <div className="canvas-content" style={phone === "portrait" && frame ? { height: `min(${100 * frame.height / frame.width}vw, 55dvh)`, flex: "none" } : undefined}>
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
-          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
+          !bountyOpen && state.display === "list" ? <ListPreview /> : <PackagePreview proofHost={proofHost} phone={!!phone} taskFit={taskFit} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
               const file = event.target.files?.[0];
