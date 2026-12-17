@@ -24,13 +24,26 @@ export function usePhoneLayout(touch: boolean) {
       width = innerWidth;
       height = Math.max(height, innerHeight);
       const phone = orientation(width, height, touch);
-      const keyboard = editing && phone === "portrait" && height - visible > 100;
+      // Inline detail fields are portalled to body, but still belong to the canvas.
+      const canvasField = editing && field.closest(".canvas-content, .detail-editor");
+      const keyboard = editing && !canvasField && !!field.closest(".bottom-panel, .modal-root") &&
+        phone === "portrait" && height - visible > 100;
       setLayout(last => last.phone === phone && last.keyboard === keyboard && last.visible === visible
         ? last : { phone, keyboard, visible });
       clearTimeout(timer);
       if (editing && phone) {
         timer = window.setTimeout(() => {
-          if (document.activeElement === field) field.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (document.activeElement !== field) return;
+          field.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (field.closest(".detail-editor")) {
+            const port = document.querySelector<HTMLElement>(".package-viewport[data-fit-detail]");
+            if (!port) return;
+            const rect = field.getBoundingClientRect();
+            const area = port.getBoundingClientRect();
+            const bottom = Math.min(area.bottom, visible);
+            if (rect.top < area.top) port.scrollTop += rect.top - area.top;
+            else if (rect.bottom > bottom) port.scrollTop += Math.min(rect.top - area.top, rect.bottom - bottom);
+          }
         }, 150);
       }
     };
