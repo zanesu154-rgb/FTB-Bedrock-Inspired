@@ -49,7 +49,8 @@ export function languageTemplate(template: Map<string, Uint8Array>, locale: Site
 }
 
 export function writeLanguages(files: Map<string, Uint8Array>, template: Map<string, Uint8Array>, base: LangPack,
-  localizedName: boolean, generate: (locale: SiteLocale, strings: Table) => Table) {
+  localizedName: boolean, generate: (locale: SiteLocale, strings: Table) => Table,
+  bookNames?: Partial<Record<SiteLocale, string>>) {
   const output = new Map<SiteLocale, Table>();
   const required = new Set(fixed);
   for (const locale of gameLocales) {
@@ -71,6 +72,8 @@ export function writeLanguages(files: Map<string, Uint8Array>, template: Map<str
   const ordered = [...required].filter(key => key.startsWith("tzgq.ui.")).map(key => key + "=").join("\n");
   for (const [locale, strings] of output) {
     const table = fillLanguage(strings, base.en_US, base.zh_CN, required);
+    const name = bookNames?.[locale];
+    if (name?.trim()) table["tzgq.ui.book"] = name;
     put(path(locale), renderLang(ordered, table));
     if (localizedName) put(`Quests_BP/texts/${locale}.lang`, renderLang("", { "pack.name": table["pack.name"] }));
   }

@@ -1,15 +1,9 @@
 import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
 import { z } from "zod";
-import { CONFIG_ID_MAX, RESOURCE_ID_MAX } from "./limits";
-
-export function isConfigId(value: string): boolean {
-  return new RegExp(`^[a-z0-9_]{1,${CONFIG_ID_MAX}}$`).test(value);
-}
-
-export function isResourceId(value: string): boolean {
-  return value.length <= RESOURCE_ID_MAX && /^[a-z0-9_]+:[a-z0-9_./]+$/.test(value);
-}
+import { isConfigId, isResourceId } from "./ids";
+import { bookItemSchema } from "./bookItem";
+export { isConfigId, isResourceId } from "./ids";
 
 export function isLangKey(value: string): boolean {
   return /^[a-z0-9_.]+$/.test(value);
@@ -454,6 +448,7 @@ export type BountyCost = z.infer<typeof bountyCostSchema>;
 export const questConfigSchema = questConfigV1Schema.extend({
   addonDependencyMode: z.enum(["required", "optional"]).optional(),
   missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
+  bookItem: bookItemSchema.optional(),
   sounds: projectSounds.optional(),
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),

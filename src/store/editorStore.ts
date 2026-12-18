@@ -98,6 +98,7 @@ type EditorState = {
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   setClaimExclusion: (enabled: boolean) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
+  setBookItem: (value: QuestConfig["bookItem"]) => void;
   setGrantStarterBook: (value: boolean) => void;
   setAnimateIconSequences: (value: boolean) => void;
   questNaming: Record<string, QuestNaming>;
@@ -1521,6 +1522,13 @@ export const useEditor = create<EditorState>((set, get) => {
         const draft = renamedQuest(state, id, next, automatic);
         if (draft) commit(draft.config, draft.lang, draft.extra);
       }
+    },
+    setBookItem(value) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (value) next.bookItem = value;
+      else delete next.bookItem;
+      commit(next, lang);
     },
     setGrantStarterBook(value) {
       set({ grantStarterBook: value });

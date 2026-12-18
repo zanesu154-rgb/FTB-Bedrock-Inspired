@@ -28,9 +28,9 @@ export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?
   </span>;
 }
 
-type PickerProps = { target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string, alternatives?: string[]) => void };
+type PickerProps = { onClear?: () => void; target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string, alternatives?: string[]) => void };
 
-export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
+export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerProps) {
   const { kind } = target;
   const release = useReleaseArt();
   const { itemNames, lang, iconUrls, uploadedIconIds, importedResources, entityVisibility, setEntityVisibility, locale } = useEditor();
@@ -97,7 +97,9 @@ export function ResourcePicker({ target, onClose, onCommit }: PickerProps) {
   }
 
   return <Modal title={uiText("ui.chooseResource") + " · " + uiText(resourceLabels[kind])}
-    onClose={onClose} onSubmit={() => submit(value)} footer={<button data-tour="resource-confirm" className="primary" disabled={!valid(value) || !validCount}>{uiText("ui.confirm")}</button>}>
+    onClose={onClose} onSubmit={() => submit(value)} footer={<>
+      {onClear && <button type="button" className="ghost" onClick={() => { onClear(); onClose(); }}>{uiText("ui.clear")}</button>}
+      <button data-tour="resource-confirm" className="primary" disabled={!valid(value) || !validCount}>{uiText("ui.confirm")}</button></>}>
     <label className="field">{uiText("ui.searchChineseNamesEnglishNamesOrIDs")}
       <input data-tour="resource-search" autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(72); }}
         onKeyDown={event => {

@@ -97,7 +97,7 @@ export function QuestIconInput({ value, alternatives = [], choose }: {
 // Keep legacy projects selectable without offering two copies of the same block.
 const pickerIconId = (id: string) => id === "minecraft:magma" ? "minecraft:magma_block" : id;
 
-export function IconGrid({ value, alternatives, close, choose }: { value: string; alternatives?: string[]; close: () => void; choose: (id: string, alternatives?: string[]) => void }) {
+export function IconGrid({ value, alternatives, close, choose, itemOnly }: { itemOnly?: boolean; value: string; alternatives?: string[]; close: () => void; choose: (id: string, alternatives?: string[]) => void }) {
   const { iconUrls, uploadedIconIds, locale, itemNames } = useEditor();
   const release = useReleaseArt();
   const lookup = useResourceNames(locale);
@@ -107,6 +107,7 @@ export function IconGrid({ value, alternatives, close, choose }: { value: string
   const options = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release), ...Object.keys(iconUrls),
     ...(alternatives ? [value, ...alternatives] : [])].map(pickerIconId))]
     .flatMap(id => {
+      if (itemOnly && id.startsWith("entity:")) return [];
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
       if (!url) return [];
       const catalog = release?.catalog?.items[id];
@@ -114,7 +115,7 @@ export function IconGrid({ value, alternatives, close, choose }: { value: string
       const en = names?.[0] ?? catalog?.en_US ?? id;
       const zh = names?.[1] ?? catalog?.zh_CN ?? id;
       return [{ id, url, en, zh }];
-    }), [iconUrls, itemNames, release, uploadedIconIds, alternatives, value]);
+    }), [iconUrls, itemNames, release, uploadedIconIds, alternatives, value, itemOnly]);
   const needle = query.trim().toLowerCase().replaceAll("_", " ");
   const matches = options.filter(({ id, en, zh }) =>
     [id, en, zh, lookup("item", id, en)].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle)));

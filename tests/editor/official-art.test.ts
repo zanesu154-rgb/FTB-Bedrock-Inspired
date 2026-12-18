@@ -47,6 +47,10 @@ it("matches reordered and aliased texture keys, shares egg artwork, and reports 
     expect(names.names["entity/minecraft:cow"]).toBe("fixture-texts/ja_JP.lang");
     expect(names.source).toBe("official");
     expect(index.items).toEqual(["cow_spawn_egg", "empty_map", "experience_bottle", "frame", "glow_frame", "magenta_bundle", "pig_spawn_egg"]);
+    expect(index).toMatchObject({ texturePaths: {
+      "minecraft:empty_map": "textures/items/example_map",
+      "minecraft:glow_frame": "textures/items/example_frame",
+    } });
     expect(index.entities).toEqual(["cow", "dragon_fireball", "pig"]);
     expect(index.sources).toHaveProperty(["entities/dragon_fireball"], "official-flat");
     expect(report.technicalMissing).toEqual([{ id: "item/minecraft:disc_press", candidates: [] }]);

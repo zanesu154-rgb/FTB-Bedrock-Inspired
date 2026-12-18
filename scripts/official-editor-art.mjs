@@ -51,6 +51,7 @@ export async function fillOfficialArt(root, output, index, origin = "local/resou
     throw new Error("Required name index unavailable", { cause });
   }
   index.catalog = catalog;
+  index.texturePaths = {};
   const names = [
     ...Object.entries(catalog.items).map(([id, entry]) => [`item/${id}`, entry]),
     ...Object.entries(catalog.entities).map(([id, entry]) => [`entity/${id}`, entry]),
@@ -165,10 +166,17 @@ export async function fillOfficialArt(root, output, index, origin = "local/resou
       else reportMissing(qualified, [id, id + "_spawn_egg", "spawn_egg_" + id], evidence);
       continue;
     }
-    if (sets.blocks.has(id) || sets.items.has(id)) continue;
     const alias = textureAliases[`minecraft:${id}`] ?? id;
     const flatKeys = [id, alias, flatAliases[id], ...(itemKeys.get(wordKey(id)) ?? [])].filter(Boolean);
     const flatPaths = flatKeys.flatMap(key => [atlasTexture(items, key), `textures/items/${key}`]);
+    const block = blocks[id] ?? blocks[`minecraft:${id}`] ?? blocks[alias];
+    const faces = blockFaces(block?.textures ?? (atlasTexture(terrain, id) ? id : undefined));
+    const facePaths = [faces.top, faces.left, faces.right].map(face => lookup(terrain, face, "blocks"));
+    // Even items covered by the release artwork need their native Bedrock atlas path.
+    const nativePath = [...flatPaths, ...facePaths, `textures/blocks/${id}`, `textures/blocks/${alias}`]
+      .find(path => path && texturePaths.has(path.replace(/\.(png|tga)$/i, "")));
+    if (nativePath) index.texturePaths["minecraft:" + id] = nativePath.replace(/\.(png|tga)$/i, "");
+    if (sets.blocks.has(id) || sets.items.has(id)) continue;
     const flat = await first(flatPaths);
     if (flat) {
       await put("items", id, "official-flat", flatIcon(flat));
@@ -179,9 +187,6 @@ export async function fillOfficialArt(root, output, index, origin = "local/resou
       await put("items", id, "spawn-egg", egg.png);
       continue;
     }
-    const block = blocks[id] ?? blocks[`minecraft:${id}`] ?? blocks[alias];
-    const faces = blockFaces(block?.textures ?? (atlasTexture(terrain, id) ? id : undefined));
-    const facePaths = [faces.top, faces.left, faces.right].map(face => lookup(terrain, face, "blocks"));
     const [top, left, right] = await Promise.all(facePaths.map(pixels));
     if (blockId && top && left && right && !isPartialBlock(id)) {
       await put("blocks", id, "official-render", cubeIcon(top, left, right));

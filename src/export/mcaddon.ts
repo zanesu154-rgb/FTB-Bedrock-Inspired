@@ -1,3 +1,5 @@
+import { applyBookRecipe } from "./bookRecipe";
+import { applyBookArt } from "./bookArt";
 import { isAnyOf } from "../schema/anyOf";
 import { addonScript, installAddonRuntime } from "./addonRuntime";
 import { chapterRequirements, requiresAllAddons } from "./chapterRequirements";
@@ -76,7 +78,7 @@ export type PackInput = {
   loadFrame?: (path: string) => Promise<Uint8Array>;
   releaseIcons?: ReadonlyMap<string, Uint8Array>;
   /** Loaded editor-art index. Present only after index.json was read. */
-  releaseArt?: { items: ReadonlySet<string> };
+  releaseArt?: { items: ReadonlySet<string>; texturePaths?: Readonly<Record<string, string>> };
   /** The index or a clock PNG failed to download. */
   releaseArtFailed?: boolean;
   releaseIconSequences?: ReadonlyMap<string, readonly Uint8Array[]>;
@@ -125,12 +127,17 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const bounty = input.config.bounty;
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
-  const imported = usedImportedResources(artConfig, input.importedResources, uploadedIconIds);
+  // Ingredients need manifest dependencies but no textures or UI controls.
+  const imported = usedImportedResources(artConfig.bookItem ? {
+    ...artConfig, bookItem: { icon: artConfig.bookItem.icon },
+  } : artConfig, input.importedResources, uploadedIconIds);
   const structures = Object.fromEntries([...imported.values()].flatMap(resource =>
     resource.kind === "structure" && resource.placement ? [[resource.id, resource.placement] as const] : []));
   const hasStructures = Object.keys(structures).length > 0;
   const itemNames = hasStructures ? { ...input.itemNames, ...Object.fromEntries([...imported].filter(([, row]) => row.kind === "structure").map(([key, row]) => [key, row.names])) } : input.itemNames;
-  const packDependencies = requiredMainPacks(imported.values());
+  const dependencies = artConfig.bookItem
+    ? usedImportedResources(artConfig, input.importedResources, uploadedIconIds) : imported;
+  const packDependencies = requiredMainPacks(dependencies.values());
   const mandatory = requiresAllAddons(input.config, input.includeMainPackDependencies);
   // Each bounty is independent, so give it its own group in the same probe pass.
   const probeConfig = bounty ? { ...artConfig, campaigns: artConfig.campaigns.map(c => c.id === BOUNTY_CAMPAIGN
@@ -548,7 +555,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       strings["pack.name"] = strings["pack.name"]?.trim() || input.identity.name;
     }
   }
-  writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive);
+  writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive, input.config.bookItem?.name);
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
@@ -625,8 +632,20 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_RP/textures/tzgq/chest_panel_shade.json", `${JSON.stringify(LEGACY_CANVAS_SLICE)}\n`);
   for (const part of SHELL) copyTexture(input, put, `${PANEL_TEXTURES[part]}.json`);
 
+  const item = input.config.bookItem;
+  if (item && !forPreview) {
+    applyBookRecipe(files, item);
+    if (item.glint) {
+      const path = "Quests_BP/items/quest_book.json";
+      const definition = JSON.parse(decode(files.get(path)));
+      definition["minecraft:item"].components["minecraft:glint"] = true;
+      putText(files, path, JSON.stringify(definition, null, 2) + "\n");
+    }
+    await applyBookArt(files, input);
+  }
+
   // The preview skips the structural self-check; every real export still runs it.
-  const problems = forPreview ? [] : withUiLocale(input.siteLocale, () => [...selfCheck(files, required, externalTextures), ...checkSounds(files, input.config)]);
+  const problems = forPreview ? [] : withUiLocale(input.siteLocale, () => [...selfCheck(files, required, externalTextures, input), ...checkSounds(files, input.config)]);
   if (problems.length) throw new Error(problems.join("\n"));
   return { files, built, chestUi, uiStats, iconStats, packDependencies, omittedQuestButtons, ignoredWarnings: gate.ignored, overLimit: gate.overLimit.length };
 }
