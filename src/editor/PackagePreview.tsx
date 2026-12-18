@@ -1129,7 +1129,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       </div>
     </details>;
   return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
-    {phone && proofHost ? createPortal(proofTools, proofHost) : proofTools}
+    {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
     {editing && activeDetail && !detailEditor && !fresh && (
       <div className="detail-preparing" role={error ? "alert" : "status"}>

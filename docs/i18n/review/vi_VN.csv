@@ -550,6 +550,7 @@
 "ui.delete","ui","Delete","Xóa","pending","","","","","删除","sha256:ed384de5371e59fcebce9678f6cf8be8e0378739455fa8d4645b5bafdd32bfd4"
 "ui.undo","ui","Undo","Hoàn tác","pending","","","","","撤销","sha256:a981e5acc4f34a22b3672e4eb843645df14d30ad9e0acbb9cc600be6ff7f9bf8"
 "ui.redo","ui","Redo","Làm lại","pending","","","","","重做","sha256:0912547d79a1868bf702cc2089e9d04736e83a72e0fa97987add61efd915301e"
+"ui.exportShort","ui","Export","Xuất","pending","","","","","导出","sha256:9434e85307c84558f6d9438a3e11e7c9f0b7354d297fe46457ea63526cff6ea7"
 "ui.exportAddOn","ui","Export add-on","Xuất gói tiện ích","pending","","","","","导出附加包","sha256:c463637bb503d105940e0f0160dc4950613eaf0b7f90989fcabed1b30258cbe2"
 "ui.exportDesktopAndPhone","ui","Export desktop and phone together","Xuất cả bản máy tính và điện thoại","pending","","","","","同时导出电脑版和手机版","sha256:15ea0ce8c301d8be96f25ba2cf348f9f9c4bfa52042c751bf022053e8bf27821"
 "ui.ifTheBrowserBlockedADownload","ui","If the browser blocked a download, use these links.","Nếu trình duyệt chặn tải xuống, hãy dùng các liên kết này.","pending","","","","","如果浏览器拦截了下载，可以在这里再下载。","sha256:d5b298081905a67c00a88b630fb969192861870a648f875d64c44903093e14c6"

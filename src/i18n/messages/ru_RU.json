@@ -550,6 +550,7 @@
   "ui.delete": "Удалить",
   "ui.undo": "Отменить",
   "ui.redo": "Повторить",
+  "ui.exportShort": "Экспорт",
   "ui.exportAddOn": "Экспорт дополнения",
   "ui.exportDesktopAndPhone": "Экспортировать компьютер и телефон вместе",
   "ui.ifTheBrowserBlockedADownload": "Если браузер заблокировал загрузку, скачайте по этим ссылкам.",

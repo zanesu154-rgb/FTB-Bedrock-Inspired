@@ -550,6 +550,7 @@
   "ui.delete": "Delete",
   "ui.undo": "Undo",
   "ui.redo": "Redo",
+  "ui.exportShort": "Export",
   "ui.exportAddOn": "Export add-on",
   "ui.exportDesktopAndPhone": "Export desktop and phone together",
   "ui.ifTheBrowserBlockedADownload": "If the browser blocked a download, use these links.",

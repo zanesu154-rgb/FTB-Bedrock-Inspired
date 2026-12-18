@@ -17,10 +17,14 @@ async function setup(phone) {
     isMobile: phone, hasTouch: phone });
   await skipStartupDialogs(page);
   await page.addInitScript(() => localStorage.setItem("tzgq.hideWheelHint", "true"));
+  await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
   await page.goto(url);
   const ready = page.locator('[data-quest="ready"] svg').first();
   await ready.waitFor();
-  if (!phone) await ready.click();
+  if (phone) {
+    await ready.tap();
+    await page.locator(".touch-actions[data-docked]").waitFor();
+  } else await ready.click();
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
@@ -118,6 +122,7 @@ try {
     assert.ok(box.height <= 20 && box.x + box.width <= reset.x, JSON.stringify(box));
   }
   assert.equal(await status.locator("span").count(), 4);
+  await phone.locator(".phone-tabs button:first-child").tap();
   const name = phone.locator('[data-tour="project-name"]');
   const text = name.locator(".middle-text");
   for (const title of ["远征准备任务指南与补给清单", "Stronghold Explorer & End Portal", "冒険の準備と出発の手引き", "Путешествие в крепость"]) {

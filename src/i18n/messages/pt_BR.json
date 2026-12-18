@@ -550,6 +550,7 @@
   "ui.delete": "Excluir",
   "ui.undo": "Desfazer",
   "ui.redo": "Refazer",
+  "ui.exportShort": "Exportar",
   "ui.exportAddOn": "Exportar complemento",
   "ui.exportDesktopAndPhone": "Exportar computador e celular juntos",
   "ui.ifTheBrowserBlockedADownload": "Se o navegador bloqueou um download, use estes links.",
