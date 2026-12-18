@@ -1,0 +1,241 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { readFile } from "node:fs/promises";
+import JSZip from "jszip";
+import { createApp } from "../app.mjs";
+import { cleanup } from "../storage.mjs";
+import { review } from "../action/review.mjs";
+
+const env = {
+  BTB_Community: "mock",
+  BTB_COMMUNITY: "mock",
+  HCAPTCHA_SECRET: "test",
+  SERVICE_URL: "https://service.test",
+  DISCORD_WEBHOOK_URL: "https://discord.test",
+};
+const meta = {
+  type: "work",
+  title: "<b>Example</b>",
+  description: "<i>Test</i>",
+  author: "Player",
+  contact: "private@example.test",
+  language: "en_US",
+  hasScripts: true,
+  license: "CC0",
+  requiredAddons: ["Sample"],
+};
+const zip = await new JSZip().file("BP/manifest.json", "{}").generateAsync({ type: "nodebuffer" });
+const noManifest = await new JSZip().file("abc", "x").generateAsync({ type: "nodebuffer" });
+const png = Buffer.from("89504e470d0a1a0a", "hex");
+const standard = { mcaddon_pc: ["book.mcaddon", zip], screenshot_0: ["photo.png", png] };
+const apps = [];
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const app of apps.splice(0)) await app.close();
+});
+
+function fixture(captcha = true) {
+  let time = 0,
+    issue,
+    index,
+    releases = [],
+    tag = false;
+  const objects = new Map(),
+    notifications = [];
+  const store = {
+    put: async (id, name, bytes) => objects.set(id + "/" + name, bytes),
+    delete: async (id, name) => objects.delete(id + "/" + name),
+    sign: async (id, name) => "https://bucket.test/" + id + "/" + name,
+    record: async (id) => JSON.parse(objects.get(id + "/record.json") || "null"),
+    async *old(cutoff) {
+      expect(cutoff).toBe(1);
+      yield* [...objects.keys()].filter((k) => k.endsWith("/record.json")).map((k) => k.split("/")[0]);
+    },
+  };
+  const http = async (url, init) => {
+    const { hostname, pathname, searchParams } = new URL(url);
+    if (hostname === "api.hcaptcha.com") {
+      expect(init.body.get("response")).toBe("answer");
+      return Response.json({ success: captcha });
+    }
+    if (hostname === "discord.test") {
+      notifications.push(JSON.parse(init.body));
+      return new Response(null, { status: 503 });
+    }
+    if (hostname === "service.test") {
+      const res = await app.inject({ url: pathname, headers: init.headers });
+      return new Response(res.body, { status: res.statusCode });
+    }
+    if (hostname === "bucket.test") return new Response(objects.get(pathname.slice(1)));
+    const path = pathname.split("/BTB-Community/")[1];
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
+    if (path === "issues") {
+      issue = {
+        ...body,
+        number: 7,
+        html_url: "https://example.test/7",
+        state: "open",
+        labels: body.labels.map((name) => ({ name })),
+      };
+      return Response.json(issue);
+    }
+    if (path === "issues/7") return Response.json(issue);
+    if (path === "releases" && !body) return Response.json(releases);
+    if (path === "releases") {
+      releases.push({ ...body, id: 9, assets: [] });
+      return Response.json(releases[0]);
+    }
+    if (path === "releases/9/assets") {
+      const name = searchParams.get("name");
+      expect(init.body.byteLength).toBeGreaterThan(0);
+      releases[0].assets.push({ name, browser_download_url: "https://example.test/" + name });
+      return Response.json({});
+    }
+    if (path === "releases/9" && body) {
+      tag = true;
+      return Response.json(Object.assign(releases[0], body, { published_at: "2026-01-01T00:00:00Z" }));
+    }
+    if (path === "releases/9") releases = [];
+    else if (path.startsWith("git/refs/tags/sub-")) tag = false;
+    else if (path === "contents/community/index.json") {
+      if (!body) return index ? Response.json({ sha: "old" }) : new Response(null, { status: 404 });
+      if (index) expect(body.sha).toBe("old");
+      index = JSON.parse(Buffer.from(body.content, "base64"));
+      return Response.json({});
+    } else throw Error(path);
+    return new Response(null, { status: 204 });
+  };
+  const app = createApp({ env, store, http, clock: () => time });
+  apps.push(app);
+  async function submit(data = meta, files = standard, ip = "local") {
+    const form = new FormData();
+    form.set("meta", JSON.stringify(data));
+    form.set("hcaptchaToken", "answer");
+    for (const [key, [name, bytes]] of Object.entries(files)) form.set(key, new Blob([bytes]), name);
+    const req = new Request("https://service.test", { method: "POST", body: form });
+    return app.inject({
+      method: "POST",
+      url: "/api/submissions",
+      headers: { "content-type": req.headers.get("content-type"), "x-forwarded-for": ip },
+      payload: Buffer.from(await req.arrayBuffer()),
+    });
+  }
+  return {
+    submit,
+    app,
+    objects,
+    store,
+    http,
+    notifications,
+    advance: () => {
+      time += 3600000;
+    },
+    get issue() {
+      return issue;
+    },
+    get index() {
+      return index;
+    },
+    get tag() {
+      return tag;
+    },
+  };
+}
+
+describe("community", () => {
+  it("limits browser origins and serves health", async () => {
+    const { app } = fixture();
+    const origin = "http://localhost:5173";
+    const res = await app.inject({ url: "/api/health", headers: { origin } });
+    expect(res.json()).toEqual({ ok: true });
+    expect(res.headers["access-control-allow-origin"]).toBe(origin);
+    expect(
+      (await app.inject({ url: "/api/health", headers: { origin: "https://untrusted.test" } })).statusCode,
+    ).toBe(403);
+  });
+  it("rejects a closed unapproved submission without publishing", async () => {
+    const f = fixture();
+    const { id } = (await f.submit()).json();
+    f.issue.state = "closed";
+    await review(7, env, f.http);
+    expect(f.tag).toBe(false);
+    expect(f.index.items).toEqual([]);
+    expect((await f.app.inject("/api/submissions/" + id + "/status")).json()).toEqual({ status: "rejected" });
+  });
+  it("receives, authenticates, publishes, rebuilds and removes", async () => {
+    const f = fixture();
+    const response = await f.submit();
+    expect(response.statusCode).toBe(201);
+    const { id, issueNumber } = response.json();
+    expect(issueNumber).toBe(7);
+    const url = "/api/internal/submissions/" + id + "/files";
+    for (const authorization of ["", "Bearer invalid"])
+      expect((await f.app.inject({ url, headers: { authorization } })).statusCode).toBe(401);
+    const state = async () => (await f.app.inject("/api/submissions/" + id + "/status")).json().status;
+    expect(await state()).toBe("pending");
+    expect(f.issue.body).toContain("screenshot_0.png");
+    expect(f.issue.body).toContain("private");
+    f.issue.labels.push({ name: "approved" });
+    expect(await state()).toBe("approved");
+    await review(7, env, f.http);
+    expect(f.tag).toBe(true);
+    expect(f.index.items[0].id).toBe(id);
+    expect({
+      ...f.index,
+      generatedAt: "now",
+      items: f.index.items.map((item) => ({ ...item, id: "id" })),
+    }).toMatchSnapshot();
+    expect(JSON.stringify([f.index, f.notifications])).not.toContain("private");
+    expect(f.notifications).toHaveLength(2);
+    f.issue.state = "closed";
+    await review(7, env, f.http);
+    expect(f.index.items).toHaveLength(1);
+    f.issue.labels.push({ name: "removed" });
+    await review(7, env, f.http);
+    expect(f.tag).toBe(false);
+    expect(f.index.items).toEqual([]);
+    await cleanup(f.store, async () => f.issue, 30 * 86400000 + 1);
+    expect(f.objects.size).toBe(1);
+    expect(await state()).toBe("removed");
+  });
+  it("uses the editor backup validator", async () => {
+    const backup = await readFile("../../public/tour/demo-project.json");
+    const f = fixture();
+    const data = { ...meta, type: "template" };
+    const files = { backup: ["demo.json", backup], screenshot_0: standard.screenshot_0 };
+    expect((await f.submit(data, files)).statusCode).toBe(201);
+    expect((await f.submit({ ...data, license: "仅供下载游玩" }, files)).json().error).toBe(
+      "invalid_submission",
+    );
+  });
+  it.each([
+    ["captcha_failed", {}, false],
+    ["invalid_extension", { screenshot_0: ["photo.exe", png] }],
+    ["invalid_image", { screenshot_0: ["photo.png", zip] }],
+    ["invalid_addon", { mcaddon_pc: ["x.mcaddon", Buffer.from("PK\x03\x04broken")] }],
+    ["invalid_addon", { mcaddon_pc: ["x.mcaddon", noManifest] }],
+    ["invalid_backup", { backup: ["test.json", "{}"] }],
+    ["too_large", { screenshot_1: ["b.png", Buffer.alloc(2097153)] }],
+    [
+      "too_large",
+      {
+        mcaddon_pc: ["a.mcaddon", Buffer.alloc(20 * 1024 * 1024)],
+        mcaddon_mobile: ["b.mcaddon", Buffer.alloc(10 * 1024 * 1024)],
+      },
+    ],
+  ])("rejects %s", async (error, files, captcha = true) => {
+    const f = fixture(captcha);
+    expect((await f.submit(meta, { ...standard, ...files })).json()).toEqual({ error });
+    expect(f.objects.size).toBe(0);
+  });
+  it("counts first forwarded IP across rolling hour and day", async () => {
+    const f = fixture(false);
+    for (let i = 0; i < 10; i++) {
+      if (i && i % 3 === 0) {
+        expect((await f.submit(meta, standard, "a, proxy")).statusCode).toBe(429);
+        f.advance();
+      }
+      expect((await f.submit(meta, standard, "a, " + i)).statusCode).toBe(403);
+    }
+    expect((await f.submit(meta, standard, "a")).statusCode).toBe(429);
+  });
+});

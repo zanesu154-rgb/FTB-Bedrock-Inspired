@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`community > receives, authenticates, publishes, rebuilds and removes 1`] = `
+{
+  "generatedAt": "now",
+  "items": [
+    {
+      "approvedAt": "2026-01-01T00:00:00Z",
+      "author": "Player",
+      "description": "Test",
+      "downloads": {
+        "pc": "https://example.test/mcaddon_pc.mcaddon",
+      },
+      "hasScripts": true,
+      "id": "id",
+      "language": "en_US",
+      "license": "CC0",
+      "requiredAddons": [
+        "Sample",
+      ],
+      "screenshots": [
+        "https://example.test/screenshot_0.png",
+      ],
+      "title": "Example",
+      "type": "work",
+    },
+  ],
+  "version": 1,
+}
+`;
