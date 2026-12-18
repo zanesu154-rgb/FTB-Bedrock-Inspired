@@ -42,7 +42,7 @@ export function observeLabel(el: HTMLElement, update: () => void) {
   if (!labels.size) {
     theme = new MutationObserver(refresh);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-font", "data-theme", "style"] });
-    document.fonts.addEventListener("loadingdone", refresh);
+    document.fonts?.addEventListener("loadingdone", refresh);
   }
   labels.add(update);
   const resize = new ResizeObserver(update);
@@ -53,7 +53,7 @@ export function observeLabel(el: HTMLElement, update: () => void) {
     labels.delete(update);
     if (!labels.size) {
       theme?.disconnect();
-      document.fonts.removeEventListener("loadingdone", refresh);
+      document.fonts?.removeEventListener("loadingdone", refresh);
     }
   };
 }

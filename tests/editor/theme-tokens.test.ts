@@ -6,6 +6,8 @@ const css = readFileSync("src/ui/tokens.css", "utf8");
 const dark = css.split('data-theme="dark"]')[1].split("}")[0];
 const light = css.split('data-theme="light"]')[1].split("}")[0];
 function token(block: string, name: string): string {
+  // Custom colors are unset in this check. Resolve the default fallback.
+  if (name === "--accent") return token(block, "--default-accent");
   const alias = css.match(new RegExp(name + ": var\\((--[\\w-]+)\\);"));
   if (alias) return token(block, alias[1]);
   const match = block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
