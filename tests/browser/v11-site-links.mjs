@@ -17,12 +17,15 @@ try {
   await page.goto(url);
   await page.locator(".quest-map-svg").waitFor();
   assert.equal(await page.locator("script[src*='vercount']").count(), 0);
+  const more = () => page.locator(".more-menu > summary").click();
+  await more();
   assert.equal(await page.getByRole("button", { name: "支持作者", exact: true }).innerText(), "☕");
   assert.equal(await page.getByRole("button", { name: "反馈与建议", exact: true }).innerText(), "💬");
   await page.locator(".file-menu summary").first().click();
   assert.equal(await page.locator(".file-menu").getByRole("button", { name: "支持作者" }).count(), 0);
   assert.equal(await page.locator(".file-menu").getByRole("button", { name: "反馈与建议" }).count(), 0);
   await page.keyboard.press("Escape");
+  await more();
   await page.getByRole("button", { name: "支持作者", exact: true }).click();
   const sponsor = page.getByRole("dialog");
   await sponsor.getByRole("img", { name: "微信" }).waitFor();
@@ -30,6 +33,7 @@ try {
   assert.equal(await sponsor.getByRole("button", { name: "微信" }).count(), 0);
   assert.equal(await sponsor.getByRole("button", { name: "支付宝" }).count(), 0);
   await sponsor.getByRole("button", { name: "关闭" }).click();
+  await more();
   await page.getByRole("button", { name: "反馈与建议", exact: true }).click();
   const report = page.getByRole("link", { name: "报告问题" });
   assert.match(await report.getAttribute("href"), /template=bug\.yml/);
@@ -41,6 +45,7 @@ try {
   assert.equal(await page.getByRole("link", { name: "加入 Discord" }).getAttribute("href"), "https://discord.gg/dN8xkz7Quu");
   await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   for (let i = 0; i < 3; i++) {
+    await more();
     await page.getByRole("button", { name: "反馈与建议", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   }
@@ -61,6 +66,7 @@ try {
   await page.evaluate(() => localStorage.setItem("tzgq.siteLocale", "en_US"));
   await page.reload();
   await page.locator(".quest-map-svg").waitFor();
+  await more();
   await page.getByRole("button", { name: "Support the author", exact: true }).click();
   const englishSponsor = page.getByRole("dialog");
   await englishSponsor.getByRole("img", { name: "Alipay" }).waitFor();
@@ -71,6 +77,7 @@ try {
   await page.evaluate(() => localStorage.setItem("tzgq.siteLocale", "vi_VN"));
   await page.reload();
   await page.locator(".quest-map-svg").waitFor();
+  await more();
   await page.getByRole("button", { name: "Ủng hộ tác giả", exact: true }).click();
   await page.getByRole("dialog").getByRole("img", { name: "Alipay" }).waitFor();
   assert.equal(await page.getByRole("dialog").getByRole("button", { name: "WeChat" }).count(), 0);
@@ -78,6 +85,7 @@ try {
   await page.evaluate(() => localStorage.setItem("tzgq.siteLocale", "en_US"));
   await page.reload();
   await page.locator(".quest-map-svg").waitFor();
+  await more();
   await page.getByRole("button", { name: "Feedback", exact: true }).click();
   assert.match(await page.getByRole("link", { name: "Suggest a change" }).getAttribute("href"), /template=feature\.yml/);
   await page.close();

@@ -17,15 +17,51 @@ async function setup(phone) {
     isMobile: phone, hasTouch: phone });
   await skipStartupDialogs(page);
   await page.addInitScript(() => localStorage.setItem("tzgq.hideWheelHint", "true"));
+  await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
   await page.goto(url);
   const ready = page.locator('[data-quest="ready"] svg').first();
   await ready.waitFor();
-  if (!phone) await ready.click();
+  if (phone) {
+    await ready.tap();
+    await page.locator(".touch-actions[data-docked]").waitFor();
+  } else await ready.click();
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);
+    const ratios = await page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      function luminance(...colors) {
+        ctx.clearRect(0, 0, 1, 1);
+        for (const color of colors) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).reduce((sum, channel, i) => {
+          const v = channel / 255;
+          return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        }, 0);
+      }
+      const bar = document.querySelector(".topbar");
+      function ratio(button) {
+        const css = getComputedStyle(button);
+        const bg = luminance(getComputedStyle(bar).backgroundColor, css.backgroundColor);
+        const fg = luminance(css.color);
+        return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+      }
+      const result = { export: ratio(bar.querySelector(".primary")) };
+      for (const severity of ["warning", "error"]) {
+        const badge = document.createElement("button");
+        badge.className = "issue-dot";
+        Object.assign(badge.dataset, { issues: "true", severity });
+        bar.append(badge);
+        result[severity] = ratio(badge);
+        badge.remove();
+      }
+      return result;
+    });
+    for (const [name, value] of Object.entries(ratios)) assert.ok(value >= 4.5, name + " " + colorScheme + " " + value);
     await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll(".canvas-col img"), img => img.decode().catch(() => {}))));
     await page.screenshot({ path: `${dir}/editor-${phone ? "phone" : "desktop"}-${colorScheme}.png` });
   }
@@ -86,6 +122,7 @@ try {
     assert.ok(box.height <= 20 && box.x + box.width <= reset.x, JSON.stringify(box));
   }
   assert.equal(await status.locator("span").count(), 4);
+  await phone.locator(".phone-tabs button:first-child").tap();
   const name = phone.locator('[data-tour="project-name"]');
   const text = name.locator(".middle-text");
   for (const title of ["远征准备任务指南与补给清单", "Stronghold Explorer & End Portal", "冒険の準備と出発の手引き", "Путешествие в крепость"]) {

@@ -550,6 +550,7 @@
   "ui.delete": "삭제",
   "ui.undo": "실행 취소",
   "ui.redo": "다시 실행",
+  "ui.exportShort": "내보내기",
   "ui.exportAddOn": "애드온 내보내기",
   "ui.exportDesktopAndPhone": "컴퓨터용과 휴대폰용을 함께 내보내기",
   "ui.ifTheBrowserBlockedADownload": "브라우저가 다운로드를 막으면 여기에서 다시 받으세요.",

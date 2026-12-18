@@ -550,6 +550,7 @@
   "ui.delete": "削除",
   "ui.undo": "元に戻す",
   "ui.redo": "やり直す",
+  "ui.exportShort": "出力",
   "ui.exportAddOn": "アドオンをエクスポート",
   "ui.exportDesktopAndPhone": "PC版とスマホ版を同時に書き出す",
   "ui.ifTheBrowserBlockedADownload": "ブラウザがダウンロードを止めた場合は、ここから再取得できます。",

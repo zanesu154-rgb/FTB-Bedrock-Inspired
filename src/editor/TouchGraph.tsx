@@ -25,14 +25,21 @@ export function TouchActions({ stage, ids, link, connect, anchor, children }: {
   stage: RefObject<HTMLDivElement | null>; ids: string[]; link: boolean; connect: (id: string) => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
-  const { detail } = useContext(TouchGraph);
+  const { detail, frame } = useContext(TouchGraph);
   const id = ids[0];
+  const docked = !!frame && !link && !anchor && ids.length === 1;
   useLayoutEffect(() => {
     const node = stage.current, el = bar.current;
     if (!node || !el) return;
     const port = node.closest(".package-viewport")!;
     const place = () => {
       const p = port.getBoundingClientRect(), g = node.getBoundingClientRect();
+      if (docked) {
+        el.style.visibility = "visible";
+        el.style.left = p.left + 8 + "px";
+        el.style.top = Math.max(p.top, p.bottom - el.offsetHeight - 28) + "px";
+        return;
+      }
       const matrix = anchor && node.querySelector<SVGSVGElement>(".quest-map-svg")?.getScreenCTM();
       const point = matrix && new DOMPoint(anchor.x, anchor.y).matrixTransform(matrix);
       const r = link ? g : point ? new DOMRect(point.x - 12, point.y - 12, 24, 24)
@@ -57,20 +64,35 @@ export function TouchActions({ stage, ids, link, connect, anchor, children }: {
   const chain = (axis: "x" | "y") => {
     if (!store.generateChain(1, axis, id)) store.notifyPlacement();
   };
-  return createPortal(<div ref={bar} className="touch-actions" role={link ? "status" : "toolbar"}>
+  return createPortal(<div ref={bar} className="touch-actions" data-docked={docked || undefined} role={link ? "status" : "toolbar"}>
     {link ? uiText("ui.touch.link") : children ?? <>
       {ids.length === 1 && <>
-        <button onClick={() => connect(id)}>
+        <button aria-label={uiText("ui.touch.connect")} onClick={() => connect(id)}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />
-          </svg> {uiText("ui.touch.connect")}
+          </svg> {!docked && uiText("ui.touch.connect")}
         </button>
-        <button onClick={() => chain("x")}>+{uiText("ui.successor")}</button>
-        <button onClick={() => chain("y")}>+{uiText("ui.branch")}</button>
-        <button onClick={() => window.dispatchEvent(new Event("tzgq:edit-detail"))}>{uiText("ui.touch.detail")}</button>
+        {docked ? <>
+          <button aria-label={uiText("ui.successor")} onClick={() => chain("x")}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="1" y="7" width="6" height="6" rx="1"/><path d="M7 10h12m-4-4v8"/>
+            </svg>
+          </button>
+          <button aria-label={uiText("ui.delete")} onClick={store.deleteSelection}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M3 5h14M7 5V2h6v3M5 5l1 13h8l1-13M8 8v7m4-7v7"/>
+            </svg>
+          </button>
+        </> : <>
+          <button onClick={() => chain("x")}>+{uiText("ui.successor")}</button>
+          <button onClick={() => chain("y")}>+{uiText("ui.branch")}</button>
+          <button onClick={() => window.dispatchEvent(new Event("tzgq:edit-detail"))}>{uiText("ui.touch.detail")}</button>
+        </>}
       </>}
-      <button onClick={store.copyNodes}>{uiText("ui.copy")}</button>
-      <button onClick={store.deleteSelection}>{uiText("ui.delete")}</button>
+      {!docked && <>
+        <button onClick={store.copyNodes}>{uiText("ui.copy")}</button>
+        <button onClick={store.deleteSelection}>{uiText("ui.delete")}</button>
+      </>}
     </>}
   </div>, document.body);
 }

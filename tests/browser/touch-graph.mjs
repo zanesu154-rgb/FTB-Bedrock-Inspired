@@ -42,7 +42,7 @@ try {
   const pos = () => node.getAttribute("transform");
   const scroll = () => stage.evaluate(n => [n.scrollLeft,n.scrollTop]);
   const box = await stage.boundingBox();
-  const blank = {x:box.x+40,y:box.y+box.height-50};
+  const blank = {x:box.x+64,y:box.y+box.height-50};
   const move = async (p, dx) => {
     await send("touchStart", p);
     await send("touchMove", {x:p.x+dx,y:p.y});
@@ -58,7 +58,11 @@ try {
   await tap(await center(node));
   await bar.waitFor();
   const buttons = bar.locator("button");
-  assert.equal(await buttons.count(),6);
+  assert.equal(await buttons.count(),3);
+  assert.equal(await bar.locator("button svg").count(), 3);
+  const dock = await bar.boundingBox();
+  assert.ok(dock.x < area.x + 16 && dock.width === 42 && dock.height === 122);
+  assert.ok(dock.y + dock.height > area.y + area.height - 40);
   assert.ok(await buttons.evaluateAll(bs=>bs.every(b=>b.offsetHeight>=40 && b.offsetWidth>=40)));
   assert.equal(await stage.locator("[data-port],[data-successor]").count(),0);
   await move(await center(node),4);
@@ -179,7 +183,11 @@ try {
   const width = (await node.boundingBox()).width;
   assert.ok(width > originalWidth * 1.2);
   const camera = await scroll();
-  await tap(await center(buttons.nth(3)));
+  await send("touchStart", await center(node));
+  const openDetails = menu.getByRole("menuitem", {name:"打开详情"});
+  await openDetails.waitFor();
+  await send("touchEnd");
+  await openDetails.tap();
   const detail = page.locator("[data-detail-editor]");
   await detail.waitFor();
   assert.ok(Math.abs((await detail.boundingBox()).width - (await view.boundingBox()).width) < 2);

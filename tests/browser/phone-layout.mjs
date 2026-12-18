@@ -39,17 +39,17 @@ try {
     const undo = await bounds(".topbar > .tool-icon");
     assert.ok([menu, undo].every(b => b.width >= 32 && b.height >= 32));
     assert.ok(undo.x - menu.x - menu.width >= 8);
-    for (const selector of [".wordmark",".site-language",".export-icon",".site-links",".save-dot"]) {
+    for (const selector of [".issue-dot",".export-icon"]) {
       const box = await bounds(selector);
       assert.ok(box.y >= 0 && box.y + box.height <= top.height && box.x + box.width <= 412, selector);
     }
     await tap(".compact-menu > summary");
     await page.locator(".compact-menu[open]").waitFor();
-    assert.equal(await page.locator(".compact-menu .language-menu").count(), 0);
-    await tap(".compact-menu > summary");
+    assert.equal(await page.locator(".compact-menu .language-menu").count(), 1);
     await tap(".language-menu summary");
     await page.locator(".language-menu[open] button").first().waitFor();
     await tap(".language-menu summary");
+    await tap(".compact-menu > summary");
     assert.equal(await page.locator(".portrait-divider").count(), 0);
     const graph = await bounds(".graph-embedded");
     assert.ok(Math.abs(graph.width - 412) < 1);

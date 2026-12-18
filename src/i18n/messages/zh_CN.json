@@ -550,6 +550,7 @@
   "ui.delete": "删除",
   "ui.undo": "撤销",
   "ui.redo": "重做",
+  "ui.exportShort": "导出",
   "ui.exportAddOn": "导出附加包",
   "ui.exportDesktopAndPhone": "同时导出电脑版和手机版",
   "ui.ifTheBrowserBlockedADownload": "如果浏览器拦截了下载，可以在这里再下载。",

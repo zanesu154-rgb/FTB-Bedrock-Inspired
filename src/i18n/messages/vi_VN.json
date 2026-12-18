@@ -550,6 +550,7 @@
   "ui.delete": "Xóa",
   "ui.undo": "Hoàn tác",
   "ui.redo": "Làm lại",
+  "ui.exportShort": "Xuất",
   "ui.exportAddOn": "Xuất gói tiện ích",
   "ui.exportDesktopAndPhone": "Xuất cả bản máy tính và điện thoại",
   "ui.ifTheBrowserBlockedADownload": "Nếu trình duyệt chặn tải xuống, hãy dùng các liên kết này.",

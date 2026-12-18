@@ -38,12 +38,12 @@ try {
     const menuBox = await page.locator(".compact-menu > summary").boundingBox();
     const undo = await page.locator(".topbar > .tool-icon").first().boundingBox();
     assert.ok(menuBox.x + menuBox.width + 8 <= undo.x);
-    assert.equal(await page.locator(".compact-menu .language-menu").count(), 0);
+    assert.equal(await page.locator(".compact-menu .language-menu").count(), 1);
     await page.getByRole("button", { name: "导出附加包" }).waitFor();
     await page.locator(".compact-menu > summary").click();
     await page.locator(".compact-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
     await page.locator(".compact-menu").getByRole("button", { name: "简易" }).waitFor();
-    await page.locator(".topbar > .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
+    await page.locator(".compact-menu .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
     // The menu sits above the panels below the preview.
     assert.ok(await page.locator(".compact-menu").getByRole("button", { name: "简易" }).evaluate(button => {
       button.scrollIntoView({ block: "center" });

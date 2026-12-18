@@ -550,6 +550,7 @@
   "ui.delete": "Supprimer",
   "ui.undo": "Annuler",
   "ui.redo": "Rétablir",
+  "ui.exportShort": "Exporter",
   "ui.exportAddOn": "Exporter l’extension",
   "ui.exportDesktopAndPhone": "Exporter ordinateur et téléphone ensemble",
   "ui.ifTheBrowserBlockedADownload": "Si le navigateur a bloqué un téléchargement, utilisez ces liens.",

@@ -37,6 +37,7 @@ try {
     const initial = await height();
     assert.ok(Math.abs(initial - 412 * 120 / 158) < 2);
     for (const lang of ["zh-CN", "en-US"]) {
+      await page.locator(".compact-menu > summary").tap();
       await page.locator(".language-menu summary").tap();
       await page.locator(`.language-menu [lang="${lang}"]`).tap();
       await checkTools();
@@ -92,8 +93,8 @@ try {
     await page.locator(".editor-context-menu").waitFor();
     await page.keyboard.press("Escape");
     const openDetail = async () => {
-      await node.tap();
-      await page.locator(".touch-actions button").nth(3).tap();
+      await hold(node);
+      await page.getByRole("menuitem", { name: "Open details" }).tap();
       await page.locator(".detail-editor").waitFor();
     };
     await openDetail();
@@ -121,7 +122,7 @@ try {
     assert.equal(await page.locator("[data-keyboard]").count(), 0);
     await page.setViewportSize({ width: 412, height: 915 });
     await field.blur();
-    await page.locator('.save-dot[data-save="saved"]').waitFor();
+    await page.locator('.compact-menu [data-save="saved"]').waitFor({ state: "attached" });
     await page.reload();
     await node.waitFor();
     await openDetail();

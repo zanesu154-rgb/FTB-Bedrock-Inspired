@@ -55,10 +55,9 @@ try {
   await open(compact);
   assert.ok(await compact.evaluate(node => node.open));
   await open(language);
-  await closed(compact);
+  assert.ok(await compact.evaluate(node => node.open));
   await page.keyboard.press("Escape");
   await closed(language);
-  await open(compact);
   assert.ok(await compact.evaluate(node => node.open));
   await page.keyboard.press("Escape");
   await closed(compact);

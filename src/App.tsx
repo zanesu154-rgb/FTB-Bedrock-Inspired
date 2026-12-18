@@ -578,28 +578,6 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("ui.list")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
   const header = useTopbarMenus();
-  const [parked, setParked] = useState(false);
-  const parkedRef = useRef(false);
-  const parkedAt = useRef(0);
-  useLayoutEffect(() => {
-    const bar = header.current;
-    if (!bar || phone) return;
-    const measure = () => {
-      const overflow = bar.scrollWidth > bar.clientWidth + 1;
-      if (!parkedRef.current && overflow) {
-        parkedRef.current = true;
-        parkedAt.current = bar.clientWidth;
-        setParked(true);
-      } else if (parkedRef.current && bar.clientWidth > parkedAt.current + 4) {
-        parkedRef.current = false;
-        setParked(false);
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [header, layout, phone, sponsors.length]);
   const linkButtons = <SiteLinkButtons sponsor={sponsors.length > 0} onSponsor={() => setExtra("sponsor")} onFeedback={() => setExtra("feedback")} />;
   useLayoutEffect(() => {
     if (!demoStep) return;
@@ -610,20 +588,28 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         : demoStep === "theme" && !!menu.querySelector('[data-tour="theme"]');
     });
   }, [demoStep, epoch, header]);
-  const siteLanguage = <details data-tour="site-language" className="language-menu project-picker">
-    <summary data-tour="language-toggle" className="site-language" title={uiText("ui.chooseSiteLanguage")} role="button" aria-label={uiText("ui.siteLanguage")}>
+  const siteLanguage = <details data-tour="site-language" className={phone || layout !== "wide" ? "language-menu project-picker" : "more-menu language-menu project-picker"}>
+    <summary data-tour="language-toggle" className="site-language" title={uiText(phone || layout !== "wide" ? "ui.chooseSiteLanguage" : "ui.more")} role="button" aria-label={uiText("ui.siteLanguage")}>
       {phone && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M2 5h12M8 2v3M12 5Q10 14 2 17M5 8q2 5 7 7M12 22l5-13 5 13M14 18h6" />
       </svg>}
       {siteLanguages.find(item => item.id === state.siteLocale)?.label}
     </summary>
-    <div>{siteLanguages.map(({ id, label }) =>
+    <div>
+      {!phone && layout === "wide" && <>
+        {linkButtons}
+        {!demoFrame && <button onClick={() => window.open(publicUrl("community/"), "_blank", "noopener,noreferrer")}>{communityText("browse")}</button>}
+        <p className="menu-label">{uiText("ui.siteLanguage")}</p>
+      </>}
+      {siteLanguages.map(({ id, label }) =>
       <button data-tour={id === siteLanguages.find(row => row.id !== state.siteLocale)?.id ? "other-language" : undefined} key={id} type="button" lang={id.replace("_", "-")} aria-pressed={state.siteLocale === id}
         onClick={event => {
           state.setSiteLocale(id);
           const menu = event.currentTarget.closest("details")!;
+          const parent = menu.closest("details.compact-menu") ?? menu;
           menu.open = false;
-          menu.querySelector("summary")?.focus();
+          parent.removeAttribute("open");
+          parent.querySelector("summary")?.focus();
         }}>
         <span aria-hidden="true">{state.siteLocale === id ? "✓" : ""}</span>{label}
       </button>)}</div>
@@ -686,56 +672,50 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
     </Modal>}
   </>;
   // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
-  const parkLinks = phone ? phone === "landscape" : parked;
   const compactMenu = <details key="compact" className="compact-menu project-picker">
         <summary aria-label={uiText("ui.menu")}>☰</summary>
         <div className="compact-menu-items">
-          {parkLinks && <div className="menu-group">{linkButtons}</div>}
+          <div className="menu-group">{linkButtons}{siteLanguage}<small data-save={save ?? "saved"} role="status">{saveText}</small></div>
           {fileItems}
           <div className="menu-group"><p className="menu-label">{uiText("ui.editorMode")}</p>{editorLevel}</div>
           <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>{viewItems}</div>
-          {!phone && <div className="menu-group">{siteLanguage}</div>}
         </div>
       </details>;
   if (phone || layout !== "wide") return (
     <header data-tour="topbar" ref={header} className="topbar topbar-compact">
-      <strong className="wordmark">BTB</strong>
-      {phone && compactMenu}
+      {compactMenu}
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
-      <span className="save-dot" role="status" data-save={save ?? "saved"} aria-label={saveText} title={saveText} />
       {phone === "landscape" && <div className="phone-tools-host" ref={setHost} />}
       <span className="topbar-spacer" />
-      {phone && siteLanguage}
       <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}
         aria-label={hintsOnly ? uiText("ui.hint") : issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
         {issues.length ? (blocking.length || warningCount || issues.length) : "✓"}
       </button>
       <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
+        {uiText("ui.exportShort")}
       </button>
-      {!parkLinks && linkButtons}
-      {!phone && compactMenu}
       {dialogs}
     </header>
   );
   return (
     <header data-tour="topbar" ref={header} className="topbar">
-      <strong className="wordmark">{uiText("ui.btbQuestEditor")}</strong>
+      <strong className="wordmark"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">
+        <rect width="8" height="8" rx="2"/><rect x="10" width="8" height="8" rx="2"/><rect y="10" width="8" height="8" rx="2"/><rect x="10" y="10" width="8" height="8" rx="2"/>
+      </svg>{uiText("ui.btbQuestEditor")}</strong>
       <details className="file-menu project-picker">
         <summary data-tour="file-toggle">{uiText("ui.file")}</summary>
-        {parked && <div className="menu-group">{linkButtons}</div>}
         {fileItems}
       </details>
-      {!parked && linkButtons}
+      <details className="view-menu project-picker"><summary>{uiText("ui.view")}</summary>
+        <div>{viewItems}</div>
+      </details>
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-status" role="status">{saveText}</span>
+      <span className="topbar-spacer" />
       {editorLevel}
       <div className="topbar-actions">
-        <details className="view-menu project-picker"><summary>{uiText("ui.view")}</summary>
-          <div>{viewItems}</div>
-        </details>
         <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("ui.nToReview").replace("{n}", String(blocking.length))}
           {blocking.length > 0 && warningCount > 0 && " · "}
@@ -788,8 +768,8 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
   const [bookFit, setBookFit] = useState(() => localStorage.getItem("tzgq.touchFit") === "book");
   const [proofHost, setProofHost] = useState<HTMLDivElement | null>(null);
-  const page = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters
-    .find(c => c.id === state.chapterId)?.pages.find(p => p.id === state.pageId);
+  const chapter = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters.find(c => c.id === state.chapterId);
+  const page = chapter?.pages.find(p => p.id === state.pageId);
   const comparison = useComparison(state.projectId);
   const overlay = comparison.settings;
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
@@ -821,7 +801,13 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
           <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("ui.playerView")}</button>
         </div>
-        {(!bountyOpen || state.config.bounty) && <MiddleSelect aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
+        {!phone && !bountyOpen && chapter && <label className="page-choice">{uiText("ui.page")}
+          <MiddleSelect aria-label={uiText("ui.page")} value={state.pageId}
+            onChange={event => state.openPage(state.campaignId, chapter.id, event.target.value)}>
+            {chapter.pages.map(p => <option key={p.id} value={p.id}>{p.id}</option>)}
+          </MiddleSelect>
+        </label>}
+        {(!bountyOpen || state.config.bounty) && <MiddleSelect className="canvas-zoom" aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
           state.resetView();
           const value = event.target.value;
           if (phone && (value === "book" || value === "fit")) {
@@ -848,7 +834,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         </MiddleSelect></label>
         {phone !== "portrait" && fallbackLabels}
         {phone && simulationMenu}
-        {phone && <div className="phone-proof-host" ref={setProofHost} />}
+        <div className={phone ? "phone-proof-host" : "desktop-proof-host"} ref={setProofHost} />
       </div>;
   return (
     <main className="canvas-col" onContextMenu={event => {
@@ -1197,7 +1183,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
             {entry("chapter", campaign.id, chapter.id, localized(state.lang, state.locale, chapter.titleKey),
               () => go(campaign.id, chapter.id, chapter.pages[0].id, "chapter"), (title) => state.setLang(state.locale, chapter.titleKey, title),
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
-              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), undefined, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id))}
+              editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), campaign.quests.filter(q => q.chapterId === chapter.id).length, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
               {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
                 () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
@@ -1469,12 +1455,11 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
-      <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
-        onChange={event => onChange({ optional: event.target.checked || undefined })} />
-        <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
-        <span>{uiText("ui.optionalQuest")}</span></label>
-      <label className="field-check"><input type="checkbox" checked={!!quest.hideIncomingEdges}
-        onChange={event => onChange({ hideIncomingEdges: event.target.checked || undefined })} /><span>{uiText("ui.edges.incoming")}</span></label>
+      <Switch checked={Boolean(quest.optional)}
+        icon={<img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />}
+        onChange={enabled => onChange({ optional: enabled || undefined })}>{uiText("ui.optionalQuest")}</Switch>
+      <Switch checked={Boolean(quest.hideIncomingEdges)}
+        onChange={enabled => onChange({ hideIncomingEdges: enabled || undefined })}>{uiText("ui.edges.incoming")}</Switch>
       <label className="field">{uiText("ui.visibility")}
         <MiddleSelect data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
@@ -1486,10 +1471,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         </MiddleSelect>
       </label>
       {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
-      <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
-        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
-        <img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
-        <span>{uiText("ui.repeatable")}</span></label>
+      <Switch checked={Boolean(quest.repeatable)}
+        icon={<img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />}
+        onChange={enabled => onChange({ repeatable: enabled ? { cooldownSec: 300 } : undefined })}>{uiText("ui.repeatable")}</Switch>
       {quest.repeatable && <div className="field-indent"><CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} /></div>}
       <Switch checked={Boolean(quest.autoClaim)} onChange={enabled => onChange({ autoClaim: enabled || undefined })}>
