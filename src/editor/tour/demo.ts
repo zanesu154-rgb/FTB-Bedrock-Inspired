@@ -1,10 +1,10 @@
+import { pageArt, streamTourArt } from "./art";
 import { loadModule } from "../../ui/loadModule";
 import { projectLocale } from "../../i18n/registry";
 import { initWorkspace } from "./session";
 import { publicUrl } from "../../publicUrl";
 import { encodePNG } from "../../export/png";
-import { resolveIconBlobs } from "../../skin/uploads";
-import { decodeBackup } from "../../store/backup";
+import type { decodeBackup } from "../../store/backup";
 import { useEditor } from "../../store/editorStore";
 
 export const demoFrame = typeof window !== "undefined" && window.parent !== window && window.name === "btb-tour-demo";
@@ -12,29 +12,34 @@ export const demoFrame = typeof window !== "undefined" && window.parent !== wind
 // This frame owns a fresh store. Never boot the user's database or assign a
 // projectId: both session persistence and project autosave require one.
 export async function loadDemo(signal: AbortSignal) {
-  const response = await fetch(publicUrl("tour/demo-project.json"), { signal });
+  const [response, scripts] = await Promise.all([fetch(publicUrl("tour/demo-project.json"), { signal }), loadModule(import("./scripts")), streamTourArt(signal)]);
   if (!response.ok) throw new Error("Demo unavailable");
   const text = await response.text();
-  const data = await decodeBackup(text, useEditor.getState().siteLocale);
-  const { config, lang, skinId, identity, name, skinOverrides, lockedModes, progressModeLocked } = data;
+  // bundle-tour-art validates the sample and its attachments at build time.
+  type Sample = Omit<Awaited<ReturnType<typeof decodeBackup>>, "blobs" | "identity"> & {
+    blobs: { logicalId: string; type: string; base64: string }[];
+    exportIdentity: ReturnType<typeof useEditor.getState>["identity"];
+  };
+  const data: Sample = JSON.parse(text);
+  const { config, lang, skinId, exportIdentity: identity, name, skinOverrides, lockedModes, progressModeLocked } = data;
   const campaign = config.campaigns[0];
   const quest = campaign.quests[0];
-  const icons = await resolveIconBlobs(data.blobs, skinOverrides);
+  await pageArt(JSON.stringify([campaign.id, quest.chapterId, quest.pageId]));
   signal.throwIfAborted();
-  const iconUrls = Object.fromEntries([...icons].map(([id, blob]) => [id, URL.createObjectURL(blob)]));
-  signal.addEventListener("abort", () => Object.values(iconUrls).forEach(url => URL.revokeObjectURL(url)), { once: true });
+  const iconUrls = Object.fromEntries(data.blobs.map(({ logicalId, base64 }) => [logicalId, "data:image/png;base64," + base64]));
+  const bytes = (base64: string) => Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   useEditor.setState({
     locale: projectLocale(useEditor.getState().siteLocale),
     config, lang, name, identity, skinId, skinOverrides, lockedModes, progressModeLocked,
-    iconUrls, uploadedIconIds: new Set(icons.keys()),
-    readUploads: async () => new Map(await Promise.all([...icons].map(async ([id, blob]) =>
-      [id, new Uint8Array(await blob.arrayBuffer())] as const))),
+    iconUrls, uploadedIconIds: new Set(Object.keys(iconUrls)),
+    readUploads: async () => new Map(data.blobs.map(({ logicalId, base64 }) => [logicalId, bytes(base64)])),
     campaignId: campaign.id, chapterId: quest.chapterId, pageId: quest.pageId,
     selection: { kind: "quest", id: quest.id }, history: [{ config, lang }], historyIndex: 0,
     edgeWidth: data.edgeWidth ?? 6, bookTarget: data.bookTarget ?? useEditor.getState().bookTarget, ready: true,
   });
-  initWorkspace(text, signal,data.blobs);
-  window.tourWorkshop = (await loadModule(import("./scripts"))).workshop;
+  initWorkspace(text, signal, () => data.blobs.map(({ logicalId, type, base64 }) =>
+    ({ logicalId, blob: new Blob([bytes(base64)], { type }) })));
+  window.tourWorkshop = scripts.workshop;
 }
 
 // A plain Vite build has no Pages release-art download. Keep the sample's

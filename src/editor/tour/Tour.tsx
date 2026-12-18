@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
 import { demoFrame } from "./demo";
-import { chapters } from "./steps";
+import { chapters, needsTourPreview } from "./steps";
 import "./tour.css";
 import { results, frameTransform, visibleRect, place, placeBubble, reveal } from "./spotlight";
 
@@ -436,8 +436,12 @@ function Guide() {
       // download must not spend the missing-control timeout on each step.
       // A newly created blank book has no renderable pages. Its name and
       // backup controls (and other non-preview tools) work independently.
-      if (!session.previous || step.id.startsWith("d-") || ["player", "detail"].includes(step.id))
+      const pageReady = () => !doc.querySelector('[data-tour-ready="false"]');
+      if (needsTourPreview(step.id))
         await wait(fresh, 60000);
+      else if (!session.previous || step.id === "page" || step.id === "select")
+        await wait(() => doc.querySelector('[data-tour-ready="true"]'), 60000);
+      else await wait(pageReady, 60000);
       previewReady = true;
       track();
       const actions = api.script(step.id);
@@ -602,6 +606,7 @@ function Guide() {
         }
       }
       await wait(() => api.completed(step.id));
+      await wait(pageReady, 60000);
       pointer.hidden = true;
       showingResults = true;
       for (const result of resultTargets()) {

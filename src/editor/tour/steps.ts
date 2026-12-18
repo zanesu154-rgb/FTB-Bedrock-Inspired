@@ -225,3 +225,9 @@ export const chapters = [
     ],
   },
 ] as const;
+
+// Most exercises only need the editable graph. Detail controls and player
+// simulation come from the generated pack, as do bounties and the drag practice layer.
+export function needsTourPreview(step: string) {
+  return step.startsWith("d-") || ["player", "detail", "drag", "bounty", "pool", "refresh"].includes(step);
+}
