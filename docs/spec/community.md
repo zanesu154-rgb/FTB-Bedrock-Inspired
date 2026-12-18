@@ -23,11 +23,11 @@
 
 - **接收端**：Railway 上的一个小型 Node 服务（作者已有 Hobby 订阅，服务常驻不休眠）。只做：校验、限流、人机验证、写存储桶、在内容仓库开 Issue，以及给 Action 提供带签名的临时下载链接。GitHub 令牌只存在服务的环境变量里，前端不接触。
 - **存储**：Railway 存储桶，私有，只放待审文件。审核通过后由 Action 把文件发布为内容仓库的 Release 附件，公开下载不经过 Railway；被拒或下架的待审文件定期清理（保留 30 天）。
-- **内容仓库**：新建 `zanesu154-rgb/BTB-Community`（与主仓库分开，避免投稿刷屏主仓库的 Issue 和提交历史）。审核单是 Issue，正文包含元数据和截图；待审文件以签名临时链接给出，供站长下载检查。
+- **内容仓库**：新建 `zanesu154-rgb/BTB-Community`（与主仓库分开，避免投稿刷屏主仓库的 Issue 和提交历史）。审核单是 Issue，公开正文仅含摘要与公开元数据，联系方式仅存于私有桶 record.json 并发送至私密审核频道。
 - **索引**：Action 在 Issue 加上 `approved` 标签时，发布 Release 附件并生成 `community/index.json`（标题、作者、类型、语言、所需附属包、预览图、附件链接、通过时间），发布到 BTB-Community 的 Pages；编辑器跨域读取（Pages 默认允许跨域 GET）。
 - **下架**：Issue 改为 `removed` 标签或关闭，Action 重建索引并删除对应 Release 附件。
 - **人机验证**：hCaptcha（免费，不依赖其他云服务账号）。
-- **审核通知**：接收端在开出 Issue 后，向站长私密 DC 频道的 Webhook 推送一条消息（标题、类型、作者、Issue 链接、首张截图）；Action 处理 `approved` / `removed` 后也推送一条结果。Webhook 失败只记日志，不影响投稿。
+- **审核通知**：接收端在开出 Issue 后，向站长私密 DC 频道的 Webhook 推送一条消息（标题、类型、作者、语言、许可、含脚本、Issue 链接、联系方式、首张截图与所有文件的 72 小时签名链接）。添加 `relink` 标签时 Action 调用接收端重新签名并私发，成功后移除标签。Action 处理 `approved` / `removed` 后也推送一条结果。Webhook 失败只记日志，不影响投稿。
 - **社区页**：独立页面，作为网站的第二个 Vite 入口 `community/index.html`，地址为 `…/FTB-Bedrock-Inspired/community/`，单个作品用 `#/item/<编号>` 深链接，便于在 CF、DC 分享。与编辑器共用 i18n、主题和 schema 校验代码；“用作模板”跳回编辑器 `…/?template=<编号>`，由编辑器下载备份并打开新建项目确认框。
 
 ### 2.1 环境变量（Railway 服务）

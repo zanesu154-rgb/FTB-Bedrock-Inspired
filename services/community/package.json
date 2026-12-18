@@ -1,0 +1,27 @@
+{
+  "name": "btb-community",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --import tsx server.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
+    "@fastify/multipart": "^9.4.0",
+    "fastify": "^5.12.10",
+    "htmlparser2": "^10.1.0",
+    "tsx": "^4.23.16",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "light-my-request": "6.6.0"
+  }
+}
