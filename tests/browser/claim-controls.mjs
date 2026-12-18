@@ -14,13 +14,18 @@ try {
     await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${port}${base}`);
     const node = id => page.locator(`[data-quest="${id}"] svg`).first();
-    const exclude = page.getByRole("checkbox", { name: "不参与「全部领取」" });
+    const exclusion = { name: "不参与「全部领取」" };
+    const exclude = page.getByRole("switch", exclusion);
+    const batchExclude = page.getByRole("checkbox", exclusion);
     await node("ready").click();
-    await exclude.check();
+    await exclude.focus();
+    await page.keyboard.press("Space");
+    assert.ok(await exclude.isChecked());
     await node("supplies").click({ modifiers: ["Shift"] });
-    assert.ok(await exclude.evaluate(input => input.indeterminate));
-    await exclude.check();
-    await node("supplies").click();
+    assert.ok(await batchExclude.evaluate(input => input.indeterminate));
+    await batchExclude.check();
+    // Clicking a member retains the group for dragging. Shift-click to isolate supplies.
+    await node("ready").click({ modifiers: ["Shift"] });
     assert.ok(await exclude.isChecked());
     await node("ready").click();
     assert.ok(await exclude.isChecked());
