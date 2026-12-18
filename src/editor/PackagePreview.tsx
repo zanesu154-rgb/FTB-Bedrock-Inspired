@@ -1020,7 +1020,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       if (pageOnly && authored && displayScale > 0) {
         const pageFrame = tools.frame ?? authored;
         const ratio = zoom === "fit" ? Math.min(space.width / pageFrame.width, space.height / pageFrame.height) : Number(zoom) / 100;
-        content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio }}>
+        content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio, "--page-scale": ratio } as CSSProperties}>
           <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})` }}>
             {editor}
           </div>

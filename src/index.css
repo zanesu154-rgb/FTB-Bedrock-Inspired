@@ -2531,3 +2531,16 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell select:not(.json-ui-scene *):focus-visible { box-shadow: 0 0 0 2px var(--focus-ring); }
 .shell :is(.segments,.prop-tabs,.phone-tabs) button { border-radius: 8px; }
 .shell[data-phone] .bottom-panel .prop :is(.field select, .field input:not([type=checkbox],[type=radio],[type=file],[type=color],[type=range]), .field textarea) { min-height: 44px; }
+
+/* Keep the editor readout in screen pixels when a small page is fitted to a phone. */
+.phone-graph .canvas-status-bar[data-status-bar] {
+  transform-origin: bottom left;
+  transform: scale(calc(1 / var(--page-scale)));
+  width: calc(100% * var(--page-scale));
+  right: auto;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-right: calc(46px * var(--page-scale));
+  font-family: var(--game-font);
+}
+.phone-graph .canvas-status-bar[data-status-bar] span { white-space: nowrap; }

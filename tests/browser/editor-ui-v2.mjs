@@ -79,6 +79,13 @@ try {
   await page.close();
 
   const phone = await setup(true);
+  const status = phone.locator(".phone-graph [data-status-bar]");
+  const reset = await phone.locator(".graph-zoom-reset").boundingBox();
+  for (const part of await status.locator("span").all()) {
+    const box = await part.boundingBox();
+    assert.ok(box.height <= 20 && box.x + box.width <= reset.x, JSON.stringify(box));
+  }
+  assert.equal(await status.locator("span").count(), 4);
   const name = phone.locator('[data-tour="project-name"]');
   const text = name.locator(".middle-text");
   for (const title of ["远征准备任务指南与补给清单", "Stronghold Explorer & End Portal", "冒険の準備と出発の手引き", "Путешествие в крепость"]) {
