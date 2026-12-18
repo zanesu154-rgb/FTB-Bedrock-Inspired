@@ -1,4 +1,6 @@
-import { github, notify, status, validId } from "./shared.mjs";
+import { releases, updatePages } from "./pages.mjs";
+import { shapeOf } from "./shape.mjs";
+import { github, notify, status, validId, normalizeAddons } from "./shared.mjs";
 
 function publicFields({
   id,
@@ -16,11 +18,20 @@ function publicFields({
     !["work", "template"].includes(type) ||
     ![title, description, language, author, license].every((x) => typeof x === "string") ||
     !Array.isArray(requiredAddons) ||
-    !requiredAddons.every((x) => typeof x === "string") ||
     typeof hasScripts !== "boolean"
   )
     throw Error("Invalid submission metadata");
-  return { id, type, title, description, language, author, license, requiredAddons, hasScripts };
+  return {
+    id,
+    type,
+    title,
+    description,
+    language,
+    author,
+    license,
+    requiredAddons: normalizeAddons(requiredAddons),
+    hasScripts,
+  };
 }
 
 function payload(issue) {
@@ -45,50 +56,39 @@ function indexItem(release) {
   return { ...meta, screenshots, downloads, approvedAt: release.published_at };
 }
 
-async function* releases(api) {
-  for (let page = 1; ; page++) {
-    const rows = await api("releases?per_page=100&page=" + page);
-    yield* rows.filter((r) => /^sub-[a-f0-9]{32}$/.test(r.tag_name));
-    if (rows.length < 100) break;
-  }
-}
-
 const templatePath = (id) => "community/templates/" + id + ".json";
 const blob = (path, sha) => ({ path, mode: "100644", type: "blob", sha });
 
-async function rebuild(api, http, env, submittedId, uploadedBackup) {
-  const branch = (env.PAGES_BRANCH || "gh-pages").split("/").map(encodeURIComponent).join("/");
+async function rebuild(api, http, env, submittedId, uploadedBackup, featured) {
   const base = (env.PAGES_BASE_URL || "https://zanesu154-rgb.github.io/BTB-Community").replace(/\/+$/, "");
-  for (let attempt = 0; ; attempt++) {
-    const head = await api("git/ref/heads/" + branch);
-    const parent = head.object.sha;
-    const commit = await api("git/commits/" + parent);
-    const current = await api("git/trees/" + commit.tree.sha + "?recursive=1");
-    if (current.truncated) throw Error("Incomplete Pages tree");
-    const existing = new Set(current.tree.filter((row) => row.type === "blob").map((row) => row.path));
-    const tree = [];
+  await updatePages(api, env, async (index, existing, tree) => {
+    const previous = new Map(index.items.map((item) => [item.id, item]));
     const items = [];
     for await (const release of releases(api)) {
       if (release.draft) continue;
       const item = indexItem(release);
-      if (item.type === "template") {
-        const path = templatePath(item.id);
-        if (!existing.has(path)) {
-          let bytes = item.id === submittedId ? uploadedBackup : undefined;
-          if (!bytes) {
-            if (!item.downloads.backup) throw Error("Template has no backup");
-            // Public Release download follows redirects in Node, without repository credentials.
-            const file = await http(item.downloads.backup, { signal: AbortSignal.timeout(60000) });
-            if (!file.ok) throw Error("Template backfill failed");
-            bytes = new Uint8Array(await file.arrayBuffer());
-          }
+      const old = previous.get(item.id);
+      if (old?.stats) item.stats = old.stats;
+      if (item.id === submittedId ? featured : old?.featured) item.featured = true;
+      const path = templatePath(item.id);
+      const missing = item.type === "template" && !existing.has(path);
+      if (item.type === "template" && !item.downloads.backup) throw Error("Template has no backup");
+      if (item.downloads.backup) {
+        let bytes = item.id === submittedId ? uploadedBackup : undefined;
+        if (!bytes && (missing || !old?.shape)) {
+          const file = await http(item.downloads.backup, { signal: AbortSignal.timeout(60000) });
+          if (!file.ok) throw Error("Backup backfill failed");
+          bytes = new Uint8Array(await file.arrayBuffer());
+        }
+        item.shape = bytes ? shapeOf(bytes, item.language) : old.shape;
+        if (missing) {
           const saved = await api("git/blobs", "POST", {
             encoding: "base64",
             content: Buffer.from(bytes).toString("base64"),
           });
           tree.push(blob(path, saved.sha));
         }
-        item.downloads.backup = base + "/" + path;
+        if (item.type === "template") item.downloads.backup = base + "/" + path;
       }
       items.push(item);
     }
@@ -96,23 +96,9 @@ async function rebuild(api, http, env, submittedId, uploadedBackup) {
     if (existing.has(target) && !items.some((item) => item.id === submittedId && item.type === "template"))
       tree.push(blob(target, null));
     items.sort((a, b) => b.approvedAt.localeCompare(a.approvedAt) || a.id.localeCompare(b.id));
-    const content =
-      JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), items }, null, 2) + "\n";
-    tree.push({ path: "community/index.json", mode: "100644", type: "blob", content });
-    const next = await api("git/trees", "POST", { base_tree: commit.tree.sha, tree });
-    const revision = await api("git/commits", "POST", {
-      message: "同步社区投稿索引与模板",
-      tree: next.sha,
-      parents: [parent],
-    });
-    try {
-      // Only advance from the head read above. Rebuild against a concurrent writer's tree on conflict.
-      await api("git/refs/heads/" + branch, "PATCH", { sha: revision.sha, force: false });
-      return;
-    } catch (error) {
-      if (attempt >= 3 || ![409, 422].includes(error.githubStatus)) throw error;
-    }
-  }
+    index.items = items;
+    return true;
+  });
 }
 
 async function internal(http, env, id, operation, data) {
@@ -152,7 +138,7 @@ async function publish(api, http, env, issue, meta, tag) {
       if (!file.ok) throw Error("Cannot download submission file");
       const bytes = new Uint8Array(await file.arrayBuffer());
       await api(path + "/assets?name=" + encodeURIComponent(name), "POST", bytes);
-      if (meta.type === "template" && name === "backup.json") backup = bytes;
+      if (name === "backup.json") backup = bytes;
     }
   } catch (error) {
     await api(path, "DELETE");
@@ -194,6 +180,14 @@ export async function review(number, env, http = fetch) {
   if (result === "approved" && (!existing || existing.draft)) {
     backup = await publish(api, http, env, issue, meta, tag);
   }
-  await rebuild(api, http, env, meta.id, backup);
+  await rebuild(
+    api,
+    http,
+    env,
+    meta.id,
+    backup,
+    issue.labels.some((l) => l.name === "featured"),
+  );
+  if (env.TRIGGER_LABEL === "featured") return;
   await notify(env.DISCORD_WEBHOOK_URL, issue, meta, result, undefined, http);
 }

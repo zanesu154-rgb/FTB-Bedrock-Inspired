@@ -7,7 +7,7 @@ exports[`community > receives, authenticates, publishes, rebuilds and removes 1`
     {
       "approvedAt": "2026-01-01T00:00:00Z",
       "author": "Player",
-      "description": "Test",
+      "description": "<i>Test</i>",
       "downloads": {
         "pc": "https://example.test/mcaddon_pc.mcaddon",
       },
@@ -16,7 +16,9 @@ exports[`community > receives, authenticates, publishes, rebuilds and removes 1`
       "language": "en_US",
       "license": "CC0",
       "requiredAddons": [
-        "Sample",
+        {
+          "name": "Sample",
+        },
       ],
       "screenshots": [
         "https://example.test/screenshot_0.png",

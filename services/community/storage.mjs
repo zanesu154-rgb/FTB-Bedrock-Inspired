@@ -18,6 +18,17 @@ export function storage(env) {
   const Bucket = env.AWS_S3_BUCKET_NAME;
   const object = (id, name) => ({ Bucket, Key: prefix + id + "/" + name });
   return {
+    async readUses() {
+      try {
+        const res = await client.send(new GetObjectCommand({ Bucket, Key: "stats/uses.json" }));
+        return JSON.parse(await res.Body.transformToString());
+      } catch (error) {
+        if (error.name === "NoSuchKey") return null;
+        throw error;
+      }
+    },
+    writeUses: (data) =>
+      client.send(new PutObjectCommand({ Bucket, Key: "stats/uses.json", Body: JSON.stringify(data) })),
     put: (id, name, Body) => client.send(new PutObjectCommand({ ...object(id, name), Body })),
     delete: (id, name) => client.send(new DeleteObjectCommand(object(id, name))),
     sign: (id, name, expiresIn = 900) =>

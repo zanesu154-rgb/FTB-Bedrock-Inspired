@@ -1,3 +1,4 @@
+import { clientIP, registerUses } from "./uses.mjs";
 import Fastify from "fastify";
 import multipart from "@fastify/multipart";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -29,9 +30,16 @@ function issueData(id, meta) {
     escape(meta.description),
     escape(meta.author) + " · " + escape(meta.language) + " · " + escape(meta.license),
     meta.hasScripts ? "含脚本" : "无脚本",
-    "附属包 " + escape(meta.requiredAddons.join("、")),
+    "附属包 " + escape(meta.requiredAddons.map((a) => a.name).join("、")),
   ];
-  lines.push("```json\n" + JSON.stringify({ id, ...meta }).replaceAll("`", "\\u0060") + "\n```");
+  lines.push(
+    "```json\n" +
+      JSON.stringify({ id, ...meta }).replace(
+        /[`<>]/g,
+        (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+      ) +
+      "\n```",
+  );
   return {
     title: "[" + meta.type + "] " + meta.title,
     labels: ["submission", "type:" + meta.type],
@@ -51,6 +59,7 @@ export function createApp({
     .split(",")
     .map((s) => s.trim());
   const limit = rateLimiter(clock);
+  registerUses(app, { store, env, http, clock });
   app.register(multipart, {
     limits: { fileSize: totalLimit, files: 7, fields: 2, parts: 10, fieldSize: 65536 },
   });
@@ -127,11 +136,7 @@ export function createApp({
     "/api/submissions",
     {
       onRequest: async (req) => {
-        limit(
-          req.headers["x-real-ip"]?.trim() ||
-            req.headers["x-forwarded-for"]?.split(",").at(-1).trim() ||
-            req.ip,
-        );
+        limit(clientIP(req));
       },
     },
     async (req, reply) => {
