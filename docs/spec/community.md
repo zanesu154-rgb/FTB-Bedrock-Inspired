@@ -27,6 +27,21 @@
 - **索引**：Action 在 Issue 加上 `approved` 标签时，发布 Release 附件并生成 `community/index.json`（标题、作者、类型、语言、所需附属包、预览图、附件链接、通过时间），发布到 BTB-Community 的 Pages；编辑器跨域读取（Pages 默认允许跨域 GET）。
 - **下架**：Issue 改为 `removed` 标签或关闭，Action 重建索引并删除对应 Release 附件。
 - **人机验证**：hCaptcha（免费，不依赖其他云服务账号）。
+- **审核通知**：接收端在开出 Issue 后，向站长私密 DC 频道的 Webhook 推送一条消息（标题、类型、作者、Issue 链接、首张截图）；Action 处理 `approved` / `removed` 后也推送一条结果。Webhook 失败只记日志，不影响投稿。
+- **社区页**：独立页面，作为网站的第二个 Vite 入口 `community/index.html`，地址为 `…/FTB-Bedrock-Inspired/community/`，单个作品用 `#/item/<编号>` 深链接，便于在 CF、DC 分享。与编辑器共用 i18n、主题和 schema 校验代码；“用作模板”跳回编辑器 `…/?template=<编号>`，由编辑器下载备份并打开新建项目确认框。
+
+### 2.1 环境变量（Railway 服务）
+
+| 变量 | 来源 | 用途 |
+| --- | --- | --- |
+| `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`、`AWS_DEFAULT_REGION`、`AWS_ENDPOINT_URL`、`AWS_S3_BUCKET_NAME` | Railway 存储桶自动注入 | S3 兼容客户端（`@aws-sdk/client-s3`，`forcePathStyle` 按 Railway 文档设置） |
+| `BTB_Community` | 站长设置 | 细粒度 GitHub 令牌（仅 BTB-Community：Issues、Contents、Releases 读写） |
+| `HCAPTCHA_SECRET` | 站长设置 | hCaptcha 服务端校验 |
+| `DISCORD_WEBHOOK_URL` | 站长设置 | 审核通知；未设置时跳过通知 |
+| `ALLOWED_ORIGINS` | 站长设置，可选 | CORS 白名单，默认 `https://zanesu154-rgb.github.io` 与本地开发地址 |
+| `PORT` | Railway 自动注入 | 监听端口 |
+
+前端只需两个公开值，写进 `src/community/config.ts`：hCaptcha 站点密钥、接收端公开域名。任何密钥、令牌、Webhook 不得进入主仓库或前端构建；测试一律用假值。
 
 需要站长一次性准备：
 - Railway 项目：一个服务（从主仓库 `services/community/` 部署）+ 一个存储桶；
@@ -87,8 +102,8 @@
 - 编辑器：投稿表单字段校验、文件自动准备、上传成功与失败提示、社区页渲染（纯文本、无脚本注入）、模板导入。
 - 端到端：本地接收端 + 模拟存储桶 + 模拟 GitHub API 跑通“投稿 → 待审 → 通过 → 出现在社区页 → 用作模板”。
 
-## 8. 待作者决定
+## 8. 已定事项
 
-1. ~~托管选择~~：已定为 Railway（作者已有 Hobby 订阅）；新建 BTB-Community 仓库。
-2. 审核方式：只在 GitHub 上加标签，还是同时把待审通知推送到 DC 的某个私密频道（需要 DC Webhook）。
-3. 社区页放在编辑器内（弹窗 / 页签），还是单独一个页面（便于在 CF、DC 分享链接）。
+1. 托管：Railway（作者已有 Hobby 订阅）；内容仓库 BTB-Community。
+2. 审核通知：推送到站长私密 DC 频道（Webhook）。
+3. 社区页：独立页面 `community/`，支持深链接。
