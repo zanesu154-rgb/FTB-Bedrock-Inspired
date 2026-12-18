@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -12,7 +13,7 @@ try {
   const url = `http://127.0.0.1:${port}${base}`;
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(8000);
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(url);
   await page.locator(".quest-map-svg").waitFor();
   assert.equal(await page.locator("script[src*='vercount']").count(), 0);

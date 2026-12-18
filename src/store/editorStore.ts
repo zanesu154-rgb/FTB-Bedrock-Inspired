@@ -60,6 +60,7 @@ export type DragPreview = { pointer: Point } & (
 
 type EditorState = {
   ready: boolean;
+  hadStoredProjects: boolean;
   guide: boolean;
   corrupt: string | null;
   corruptReason?: string;
@@ -317,6 +318,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
     ready: false,
+    hadStoredProjects: false,
     automaticQuestIds: [],
     questNaming: {},
     frozenQuestIds: [],
@@ -1718,7 +1720,8 @@ async function dropUnusedBackgrounds(config: QuestConfig) {
 async function openEditor() {
   const boot = useEditor.getState();
   let rows = await db.projects.toArray();
-  if (!rows.length) {
+  const hadStoredProjects = rows.length > 0;
+  if (!hadStoredProjects) {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
     config.sounds = { questComplete: { source: "vanilla", id: "random.orb" } };
@@ -1727,7 +1730,7 @@ async function openEditor() {
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt })), publicAssets: true });
   await boot.selectProject(rows.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
-  useEditor.setState({ ready: true });
+  useEditor.setState({ ready: true, hadStoredProjects });
 }
 
 function scheduleProject() {

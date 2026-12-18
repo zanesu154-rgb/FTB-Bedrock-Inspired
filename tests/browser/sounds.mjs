@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import JSZip from "jszip";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -15,8 +16,8 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(12000);
+  await skipStartupDialogs(page);
   await page.addInitScript(() => {
-    localStorage.setItem("btb.tour.v1.seen", "1");
     // Observe real media playback (including decoding), without simulating success.
     const play = HTMLMediaElement.prototype.play;
     window.previews = [];

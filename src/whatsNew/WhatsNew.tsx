@@ -5,7 +5,9 @@ import { demoFrame } from "../editor/tour/demo";
 import { REPOSITORY } from "../site/siteLinks";
 import { Modal } from "../ui/Modal";
 import { message } from "../i18n/messages";
-import { currentVersion, history, markSeen, startupNotes, type Release } from "./releases";
+import { hasLegacySettings, currentVersion, history, markSeen, startupNotes, type Release } from "./releases";
+
+const hadSettings = hasLegacySettings();
 
 export function StartupNotes({ ready, corrupt }: { ready: boolean; corrupt: boolean }) {
   const checked = useRef(false);
@@ -13,7 +15,8 @@ export function StartupNotes({ ready, corrupt }: { ready: boolean; corrupt: bool
   useEffect(() => {
     if (!ready || checked.current || demoFrame) return;
     checked.current = true;
-    setPending(startupNotes(corrupt || tourPromptPending() || !!document.querySelector("dialog[open]")));
+    const blocked = corrupt || tourPromptPending() || !!document.querySelector("dialog[open]");
+    setPending(startupNotes(blocked, hadSettings || useEditor.getState().hadStoredProjects));
   }, [ready, corrupt]);
   return !corrupt && pending?.entries.length
     ? <WhatsNew pending={pending} close={() => setPending(undefined)} /> : null;

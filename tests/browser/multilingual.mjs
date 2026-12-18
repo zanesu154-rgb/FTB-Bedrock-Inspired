@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -9,7 +10,7 @@ const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 try {
   const page = await browser.newPage({ locale: "pt-PT", viewport: { width: 1600, height: 960 } });
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const menu = page.locator(".language-menu:visible");
   const button = menu.locator("summary");

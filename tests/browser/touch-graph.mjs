@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -8,7 +9,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(6000);
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const node = page.locator('[data-quest="ready"]');
   const stage = page.locator(".graph-embedded");
@@ -194,7 +195,7 @@ try {
   // A convertible uses the same screen for touch and mouse. Switching input
   // must restore the small desktop handles and commit the mouse drag on up.
   const laptop = await browser.newPage({ locale: "zh-CN", hasTouch: true, viewport: { width: 1500, height: 980 } });
-  await laptop.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(laptop);
   await laptop.goto(page.url());
   const ready = laptop.locator('[data-quest="ready"]');
   await ready.locator("svg").first().waitFor();

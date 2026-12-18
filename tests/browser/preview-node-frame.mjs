@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -11,7 +12,7 @@ await mkdir(shots, { recursive: true });
 
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.getByRole("button", { name: "玩家视角", exact: true }).click();
   const node = page.locator('.package-node:has([data-preview-quest="ready"])');

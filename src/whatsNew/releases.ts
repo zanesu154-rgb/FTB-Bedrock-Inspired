@@ -39,9 +39,18 @@ export function markSeen() {
   } catch { /* Storage may be unavailable. */ }
 }
 
-export function startupNotes(blocked: boolean) {
+// Capture before mounting the editor, which can persist default preferences.
+export function hasLegacySettings() {
   try {
-    const seen = localStorage.getItem(seenKey);
+    return Object.keys(localStorage).some(key =>
+      (key.startsWith("tzgq.") && key !== seenKey) ||
+      key === "btb.tour.v1.seen" || key === "btb.editorTheme");
+  } catch { return false; }
+}
+
+export function startupNotes(blocked: boolean, returning: boolean) {
+  try {
+    const seen = localStorage.getItem(seenKey) ?? (returning ? "1.3.0" : null);
     if (!seen || !/^\d+\.\d+\.\d+$/.test(seen)) {
       localStorage.setItem(seenKey, version);
     } else if (!blocked && compareVersion(version, seen) > 0) {
