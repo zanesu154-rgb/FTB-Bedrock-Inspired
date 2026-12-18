@@ -24,6 +24,7 @@ jobs:
       - run: node services/community/action/run.mjs
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          TRIGGER_LABEL: ${{ github.event.label.name }}
           BTB_COMMUNITY: ${{ secrets[vars.COMMUNITY_TOKEN_NAME || 'BTB_COMMUNITY'] }}
           SERVICE_URL: ${{ vars.SERVICE_URL || 'https://btb-community.up.railway.app' }}
           PAGES_BRANCH: ${{ vars.PAGES_BRANCH || 'gh-pages' }}

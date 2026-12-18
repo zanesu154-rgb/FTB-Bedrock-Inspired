@@ -31,7 +31,8 @@ npm start
 - 文件字段各至多一次。作品至少有 mcaddon_pc、mcaddon_mobile 之一（.mcaddon，单个 20 MiB，ZIP 目录含 manifest.json，最多 50000 项）。模板必须有 backup（.json，10 MiB）且许可允许修改。两类都需 screenshot_0 至 screenshot_3 中至少一张（PNG/JPEG，各 2 MiB）。文件合计 30 MiB。只使用规范化文件名，不运行包内脚本。文件格式检查不能代替人工审核。
 - GET /api/submissions/:id/status 返回 `{status}`，依次判断 removed、rejected、approved 标签，再将未通过的关闭单视作 rejected，其余 pending。
 - GET /api/internal/submissions/:id/files 需要 Authorization 头，值为 Bearer 加空格及服务令牌。返回 `{issueNumber,files}`，files 为文件名到 15 分钟有效的签名下载地址的映射。不要在日志中输出响应或凭据。
-- 限流按首个 X-Forwarded-For 地址，缺省使用连接地址。每个进程滚动一小时 3 次、24 小时 10 次，包含失败请求。部署时让可信入口覆盖客户端自带的转发头，使用单实例。每日和启动时清理已关闭或 rejected/removed 且超过 30 天的投稿文件，仅保留编号到 Issue 的映射供查状态。
+- POST /api/internal/submissions/:id/relink 使用同样的 Bearer 鉴权，正文为 `{"issueNumber":7}`。服务核对编号后重新签名并直接发送到 Discord，成功仅返回 `{"ok":true}`。
+- 限流优先使用 Railway 代理设置的 X-Real-IP，其次取 X-Forwarded-For 最后一个地址，最后使用连接地址。每个进程滚动一小时 3 次、24 小时 10 次，包含失败请求。部署时让可信入口覆盖客户端自带的转发头，使用单实例。每日和启动时清理已关闭或 rejected/removed 且超过 30 天的投稿文件，仅保留编号到 Issue 的映射供查状态。
 
 错误响应统一为 `{"error":"code"}`。
 
@@ -43,11 +44,11 @@ npm start
 | 404 | not_found（含已清理的附件） |
 | 413 | too_large |
 | 429 | rate_limited |
-| 502 | upstream_failed（外部服务或存储失败） |
+| 502 | upstream_failed（外部服务或存储失败）、notification_failed（重发私信失败或未配置通知） |
 
 ## 审核仓库的一次性设置
 
-1. 在 BTB-Community 建立 submission、type:work、type:template、approved、rejected、removed 标签。**Issue 的可见性由仓库决定**。公开仓库的 Issue 正文、邮箱和未过期附件链接对所有访问者可见。启用前告知投稿者，若要求邮箱保密，请勿在公开 Issue 收集邮箱。联系方式只进 Issue，机器元数据、通知、Release 和索引不含该字段。
+1. 在 BTB-Community 建立 submission、type:work、type:template、approved、rejected、removed、relink 标签。公开 Issue 仅含摘要与公开 JSON 元数据。联系方式仅保存在私有桶的 record.json，并随私密审核通知发送。Issue、Release 和索引均不写入联系方式或待审文件链接。
 2. 预建 gh-pages 分支，Pages 从该分支根目录发布。可用仓库变量 PAGES_BRANCH 指向其他已存在的 Pages 分支。复制 action/community-review.yml 到内容仓库默认分支的 .github/workflows/。模板从主仓库 main 检出审核脚本，需先合并服务 PR。
 3. 仓库 secret 默认名 BTB_COMMUNITY，值与 Railway 的 BTB_Community 相同。可用仓库变量 COMMUNITY_TOKEN_NAME 指定其他 secret 名。可选 secret DISCORD_WEBHOOK_URL。仓库变量 SERVICE_URL 默认 https://btb-community.up.railway.app ，只配置可信 HTTPS 地址。
-4. 审核 15 分钟内可直接看 Issue 附件，过期后用内部接口重新签名。通过时加 approved，拒绝时加 rejected 或关闭未通过的 Issue，下架时加 removed。关闭已通过的 Issue 保留 Release。不要改动正文的 JSON 块。每次读取当前 Issue，按编号核对后发布草稿附件或删除 Release 和 tag，从全部已发布投稿重建 community/index.json。并发写索引冲突会重读重试。失败时可在 Actions 重跑。
+4. 在 Railway 配置私密 Discord 频道的 Webhook，待审通知展示首张截图和所有文件的 72 小时签名链接。过期后给 Issue 添加 relink，Action 调用接收端重发私密通知，成功后移除标签，失败则保留标签供重跑。通过时加 approved，拒绝时加 rejected 或关闭未通过的 Issue，下架时加 removed。关闭已通过的 Issue 保留 Release。不要改动正文的 JSON 块。每次读取当前 Issue，按编号核对后发布草稿附件或删除 Release 和 tag，从全部已发布投稿重建 community/index.json。并发写索引冲突会重读重试。失败时可在 Actions 重跑。

@@ -23,7 +23,7 @@ function rateLimiter(clock) {
 
 // Escape Markdown in the summary and keep the fenced JSON unambiguous.
 const escape = (text) => text.replace(/[^\p{L}\p{N} ]/gu, (c) => "&#" + c.codePointAt(0) + ";");
-function issueData(id, meta, contact, links) {
+function issueData(id, meta) {
   const lines = [
     meta.type + " · " + escape(meta.title),
     escape(meta.description),
@@ -31,10 +31,6 @@ function issueData(id, meta, contact, links) {
     meta.hasScripts ? "含脚本" : "无脚本",
     "附属包 " + escape(meta.requiredAddons.join("、")),
   ];
-  if (contact) lines.push("联系 " + escape(contact));
-  lines.push("附件链接有效期 15 分钟");
-  for (const [name, link] of Object.entries(links))
-    lines.push((name.startsWith("screenshot_") ? "!" : "") + "[" + name + "](<" + link + ">)");
   lines.push("```json\n" + JSON.stringify({ id, ...meta }).replaceAll("`", "\\u0060") + "\n```");
   return {
     title: "[" + meta.type + "] " + meta.title,
@@ -81,8 +77,10 @@ export function createApp({
   });
   app.setNotFoundHandler(() => fail("not_found", 404));
   app.get("/api/health", async () => ({ ok: true }));
-  const links = async (id, names) =>
-    Object.fromEntries(await Promise.all(names.map(async (name) => [name, await store.sign(id, name)])));
+  const links = async (id, names, expiresIn) =>
+    Object.fromEntries(
+      await Promise.all(names.map(async (name) => [name, await store.sign(id, name, expiresIn)])),
+    );
   async function lookup(id) {
     const record = validId.test(id) && (await store.record(id));
     if (!record) fail("not_found", 404);
@@ -92,7 +90,7 @@ export function createApp({
     const record = await lookup(req.params.id);
     return { status: status(await api("issues/" + record.issueNumber)) };
   });
-  app.get("/api/internal/submissions/:id/files", async (req) => {
+  async function privateRecord(req) {
     if (
       !env.BTB_Community ||
       !timingSafeEqual(digest(req.headers.authorization ?? ""), digest("Bearer " + env.BTB_Community))
@@ -101,13 +99,39 @@ export function createApp({
     const { id } = req.params;
     const record = await lookup(id);
     if (!record.files.length) fail("not_found", 404);
-    return { issueNumber: record.issueNumber, files: await links(id, record.files) };
+    return record;
+  }
+  async function sendReview(id, record, issue, title) {
+    const files = await links(id, record.files, 72 * 3600);
+    return notify(
+      env.DISCORD_WEBHOOK_URL,
+      issue,
+      record.meta,
+      title,
+      { files, contact: record.contact },
+      http,
+    );
+  }
+  app.post("/api/internal/submissions/:id/relink", async (req) => {
+    const record = await privateRecord(req);
+    if (req.body?.issueNumber !== record.issueNumber) fail("not_found", 404);
+    const issue = await api("issues/" + record.issueNumber);
+    if (!(await sendReview(req.params.id, record, issue, "更新审核链接"))) fail("notification_failed", 502);
+    return { ok: true };
+  });
+  app.get("/api/internal/submissions/:id/files", async (req) => {
+    const record = await privateRecord(req);
+    return { issueNumber: record.issueNumber, files: await links(req.params.id, record.files) };
   });
   app.post(
     "/api/submissions",
     {
       onRequest: async (req) => {
-        limit(req.headers["x-forwarded-for"]?.split(",")[0].trim() || req.ip);
+        limit(
+          req.headers["x-real-ip"]?.trim() ||
+            req.headers["x-forwarded-for"]?.split(",").at(-1).trim() ||
+            req.ip,
+        );
       },
     },
     async (req, reply) => {
@@ -125,17 +149,10 @@ export function createApp({
       let issue;
       try {
         for (const [name, bytes] of files) await store.put(id, name, bytes);
-        const urls = await links(id, names);
-        issue = await api("issues", "POST", issueData(id, meta, contact, urls));
-        await store.put(id, "record.json", JSON.stringify({ issueNumber: issue.number, files: names }));
-        await notify(
-          env.DISCORD_WEBHOOK_URL,
-          issue,
-          meta,
-          "待审",
-          urls[names.find((n) => n.startsWith("screenshot_"))],
-          http,
-        );
+        issue = await api("issues", "POST", issueData(id, meta));
+        const record = { issueNumber: issue.number, files: names, contact, meta };
+        await store.put(id, "record.json", JSON.stringify(record));
+        await sendReview(id, record, issue, "待审").catch(() => console.warn("Review signing failed"));
         return reply.code(201).send({ id, issueNumber: issue.number });
       } catch (error) {
         await Promise.allSettled(names.map((name) => store.delete(id, name)));

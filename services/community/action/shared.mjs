@@ -29,15 +29,26 @@ export function github(token, http = fetch) {
   };
 }
 
-export async function notify(url, issue, meta, result, image, http = fetch) {
+export async function notify(url, issue, meta, result, review, http = fetch) {
   if (!url) return console.info("Discord disabled");
   try {
     const embed = {
       title: result + " · " + meta.title,
       url: issue.html_url,
       description: meta.type + " · " + meta.author,
-      image: image ? { url: image } : undefined,
     };
+    if (review) {
+      const entries = Object.entries(review.files);
+      const first = entries.find(([name]) => name.startsWith("screenshot_"));
+      if (first) embed.image = { url: first[1] };
+      embed.fields = [
+        { name: "语言", value: meta.language },
+        { name: "许可", value: meta.license },
+        { name: "含脚本", value: meta.hasScripts ? "是" : "否" },
+        { name: "联系方式", value: review.contact || "未填写" },
+        ...entries.map(([name, url]) => ({ name, value: "[下载（72 小时有效）](" + url + ")" })),
+      ];
+    }
     const res = await http(url, {
       method: "POST",
       signal: AbortSignal.timeout(5000),
@@ -45,7 +56,9 @@ export async function notify(url, issue, meta, result, image, http = fetch) {
       body: JSON.stringify({ allowed_mentions: { parse: [] }, embeds: [embed] }),
     });
     if (!res.ok) throw Error();
+    return true;
   } catch {
     console.warn("Discord notification failed");
+    return false;
   }
 }

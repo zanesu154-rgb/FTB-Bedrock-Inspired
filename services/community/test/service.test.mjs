@@ -33,7 +33,8 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.close();
 });
 
-function fixture(captcha = true) {
+function fixture(captcha = true, discordStatus = 204) {
+  let sequence = 0;
   let time = 0,
     issue,
     index,
@@ -44,7 +45,8 @@ function fixture(captcha = true) {
   const store = {
     put: async (id, name, bytes) => objects.set(id + "/" + name, bytes),
     delete: async (id, name) => objects.delete(id + "/" + name),
-    sign: async (id, name) => "https://bucket.test/" + id + "/" + name,
+    sign: async (id, name, seconds = 900) =>
+      "https://bucket.test/" + id + "/" + name + "?ttl=" + seconds + "&seq=" + ++sequence,
     record: async (id) => JSON.parse(objects.get(id + "/record.json") || "null"),
     async *old(cutoff) {
       expect(cutoff).toBe(1);
@@ -59,10 +61,15 @@ function fixture(captcha = true) {
     }
     if (hostname === "discord.test") {
       notifications.push(JSON.parse(init.body));
-      return new Response(null, { status: 503 });
+      return new Response(null, { status: discordStatus });
     }
     if (hostname === "service.test") {
-      const res = await app.inject({ url: pathname, headers: init.headers });
+      const res = await app.inject({
+        url: pathname,
+        method: init.method,
+        payload: init.body,
+        headers: init.headers,
+      });
       return new Response(res.body, { status: res.statusCode });
     }
     if (hostname === "bucket.test") return new Response(objects.get(pathname.slice(1)));
@@ -78,9 +85,14 @@ function fixture(captcha = true) {
       };
       return Response.json(issue);
     }
+    if (path === "issues/7/labels/relink" && init.method === "DELETE") {
+      issue.labels = issue.labels.filter((l) => l.name !== "relink");
+      return Response.json(issue.labels);
+    }
     if (path === "issues/7") return Response.json(issue);
     if (path === "releases" && !body) return Response.json(releases);
     if (path === "releases") {
+      expect(body.body).not.toMatch(/private|contact|bucket\.test/);
       releases.push({ ...body, id: 9, assets: [] });
       return Response.json(releases[0]);
     }
@@ -106,7 +118,7 @@ function fixture(captcha = true) {
   };
   const app = createApp({ env, store, http, clock: () => time });
   apps.push(app);
-  async function submit(data = meta, files = standard, ip = "local") {
+  async function submit(data = meta, files = standard, ip = "local", realIp) {
     const form = new FormData();
     form.set("meta", JSON.stringify(data));
     form.set("hcaptchaToken", "answer");
@@ -115,7 +127,11 @@ function fixture(captcha = true) {
     return app.inject({
       method: "POST",
       url: "/api/submissions",
-      headers: { "content-type": req.headers.get("content-type"), "x-forwarded-for": ip },
+      headers: {
+        "content-type": req.headers.get("content-type"),
+        "x-forwarded-for": ip,
+        ...(realIp && { "x-real-ip": realIp }),
+      },
       payload: Buffer.from(await req.arrayBuffer()),
     });
   }
@@ -172,8 +188,25 @@ describe("community", () => {
       expect((await f.app.inject({ url, headers: { authorization } })).statusCode).toBe(401);
     const state = async () => (await f.app.inject("/api/submissions/" + id + "/status")).json().status;
     expect(await state()).toBe("pending");
-    expect(f.issue.body).toContain("screenshot_0.png");
-    expect(f.issue.body).toContain("private");
+    expect(f.issue.body).not.toMatch(/private|contact|bucket\.test|https?:|screenshot_0|mcaddon_pc/);
+    expect((await f.store.record(id)).contact).toBe(meta.contact);
+    const embed = f.notifications[0].embeds[0];
+    expect(embed.url).toBe(f.issue.html_url);
+    expect(embed.image.url).toContain("screenshot_0.png?ttl=259200");
+    const text = JSON.stringify(embed);
+    for (const value of [
+      meta.contact,
+      meta.author,
+      meta.type,
+      meta.language,
+      meta.license,
+      "含脚本",
+      "mcaddon_pc.mcaddon?ttl=259200",
+    ])
+      expect(text).toContain(value);
+    const internal = (await f.app.inject({ url, headers: { authorization: "Bearer mock" } })).json();
+    expect(JSON.stringify(internal)).not.toContain("private");
+    expect(internal.files["mcaddon_pc.mcaddon"]).toContain("ttl=900");
     f.issue.labels.push({ name: "approved" });
     expect(await state()).toBe("approved");
     await review(7, env, f.http);
@@ -184,7 +217,7 @@ describe("community", () => {
       generatedAt: "now",
       items: f.index.items.map((item) => ({ ...item, id: "id" })),
     }).toMatchSnapshot();
-    expect(JSON.stringify([f.index, f.notifications])).not.toContain("private");
+    expect(JSON.stringify([f.index, f.notifications.slice(1)])).not.toContain("private");
     expect(f.notifications).toHaveLength(2);
     f.issue.state = "closed";
     await review(7, env, f.http);
@@ -227,14 +260,47 @@ describe("community", () => {
     expect((await f.submit(meta, { ...standard, ...files })).json()).toEqual({ error });
     expect(f.objects.size).toBe(0);
   });
-  it("counts first forwarded IP across rolling hour and day", async () => {
+  it.each([204, 503])("removes relink only after private delivery (%s)", async (code) => {
+    const f = fixture(true, code);
+    const res = await f.submit();
+    expect(res.statusCode).toBe(201);
+    const url = "/api/internal/submissions/" + res.json().id + "/relink";
+    expect((await f.app.inject({ method: "POST", url })).statusCode).toBe(401);
+    expect(
+      (
+        await f.app.inject({
+          method: "POST",
+          url,
+          headers: { authorization: "Bearer mock" },
+          payload: { issueNumber: 8 },
+        })
+      ).statusCode,
+    ).toBe(404);
+    f.issue.labels.push({ name: "relink" });
+    const job = review(7, { ...env, TRIGGER_LABEL: "relink" }, f.http);
+    if (code === 204) await job;
+    else await expect(job).rejects.toThrow();
+    expect(f.issue.labels.some((l) => l.name === "relink")).toBe(code !== 204);
+    expect(f.notifications).toHaveLength(2);
+    expect(f.notifications[1].embeds[0].image.url).not.toBe(f.notifications[0].embeds[0].image.url);
+    expect(JSON.stringify(f.notifications[1])).toContain("mcaddon_pc.mcaddon?ttl=259200");
+    expect(f.tag).toBe(false);
+    expect(f.index).toBeUndefined();
+  });
+  it("prefers X-Real-IP over changing forwarded chains", async () => {
+    const f = fixture(false);
+    for (let i = 0; i < 4; i++)
+      expect((await f.submit(meta, standard, "x, " + i, "real")).statusCode).toBe(i === 3 ? 429 : 403);
+    expect((await f.submit(meta, standard, "x, 3", "other")).statusCode).toBe(403);
+  });
+  it("ignores spoofed first forwarded addresses across rolling hour and day", async () => {
     const f = fixture(false);
     for (let i = 0; i < 10; i++) {
       if (i && i % 3 === 0) {
-        expect((await f.submit(meta, standard, "a, proxy")).statusCode).toBe(429);
+        expect((await f.submit(meta, standard, "spoofed, a")).statusCode).toBe(429);
         f.advance();
       }
-      expect((await f.submit(meta, standard, "a, " + i)).statusCode).toBe(403);
+      expect((await f.submit(meta, standard, i + ", a")).statusCode).toBe(403);
     }
     expect((await f.submit(meta, standard, "a")).statusCode).toBe(429);
   });

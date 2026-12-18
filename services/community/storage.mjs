@@ -20,7 +20,8 @@ export function storage(env) {
   return {
     put: (id, name, Body) => client.send(new PutObjectCommand({ ...object(id, name), Body })),
     delete: (id, name) => client.send(new DeleteObjectCommand(object(id, name))),
-    sign: (id, name) => getSignedUrl(client, new GetObjectCommand(object(id, name)), { expiresIn: 900 }),
+    sign: (id, name, expiresIn = 900) =>
+      getSignedUrl(client, new GetObjectCommand(object(id, name)), { expiresIn }),
     async record(id) {
       try {
         const res = await client.send(new GetObjectCommand(object(id, "record.json")));

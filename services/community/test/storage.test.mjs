@@ -10,6 +10,8 @@ it("signs a private path-style GET locally for 15 minutes", async () => {
     AWS_SECRET_ACCESS_KEY: "fake",
   });
   const url = new URL(await store.sign("abc", "backup.json"));
+  const review = new URL(await store.sign("abc", "backup.json", 72 * 3600));
+  expect(review.searchParams.get("X-Amz-Expires")).toBe("259200");
   expect(url.pathname).toBe("/private/submissions/abc/backup.json");
   expect(url.searchParams.get("X-Amz-Expires")).toBe("900");
 });

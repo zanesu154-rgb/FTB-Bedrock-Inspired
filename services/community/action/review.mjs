@@ -75,16 +75,25 @@ async function rebuild(api, branch) {
   }
 }
 
-async function publish(api, http, env, issue, meta, tag) {
-  const url = new URL("/api/internal/submissions/" + meta.id + "/files", env.SERVICE_URL);
+async function internal(http, env, id, operation, data) {
+  const url = new URL("/api/internal/submissions/" + id + "/" + operation, env.SERVICE_URL);
   if (url.protocol !== "https:") throw Error("HTTPS required");
   const response = await http(url, {
     redirect: "error",
     signal: AbortSignal.timeout(30000),
-    headers: { Authorization: "Bearer " + env.BTB_COMMUNITY },
+    method: data ? "POST" : "GET",
+    body: JSON.stringify(data),
+    headers: {
+      Authorization: "Bearer " + env.BTB_COMMUNITY,
+      ...(data && { "Content-Type": "application/json" }),
+    },
   });
   if (!response.ok) throw Error("Cannot retrieve submission");
-  const { issueNumber, files } = await response.json();
+  return response.json();
+}
+
+async function publish(api, http, env, issue, meta, tag) {
+  const { issueNumber, files } = await internal(http, env, meta.id, "files");
   if (issueNumber !== issue.number) throw Error("Issue mismatch");
   const draft = await api("releases", "POST", {
     tag_name: tag,
@@ -118,7 +127,15 @@ export async function review(number, env, http = fetch) {
   const api = github(env.BTB_COMMUNITY, http);
   const issue = await api("issues/" + number);
   const result = status(issue);
-  if (!issue.labels.some((l) => l.name === "submission") || result === "pending") return;
+  if (!issue.labels.some((l) => l.name === "submission")) return;
+  if (env.TRIGGER_LABEL === "relink") {
+    if (!issue.labels.some((l) => l.name === "relink")) return;
+    const receipt = await internal(http, env, payload(issue).id, "relink", { issueNumber: issue.number });
+    if (!receipt.ok) throw Error("Relink failed");
+    await api("issues/" + number + "/labels/relink", "DELETE", undefined, true);
+    return;
+  }
+  if (result === "pending") return;
   const meta = payload(issue);
   const tag = "sub-" + meta.id;
   let existing;
