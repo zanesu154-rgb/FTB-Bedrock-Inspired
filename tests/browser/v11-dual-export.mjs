@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -11,8 +12,8 @@ try {
   for (const [locale, label] of [["zh-CN", "同时导出电脑版和手机版"], ["en-US", "Export desktop and phone together"]]) {
     const page = await browser.newPage({ locale, viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(8000);
+    await skipStartupDialogs(page);
     await page.addInitScript((code) => {
-      localStorage.setItem("btb.tour.v1.seen", "1");
       if (code === "en-US") localStorage.setItem("tzgq.siteLocale", "en_US");
     }, locale);
     await page.goto(url);

@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -23,7 +24,7 @@ try {
   await page.route("**/editor-art/entities/*.png", route => route.fulfill({
     contentType: "image/png", body: Buffer.from(png, "base64"),
   }));
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.getByText("文件", { exact: true }).click();
   await page.getByRole("button", { name: "导入备份" }).click();

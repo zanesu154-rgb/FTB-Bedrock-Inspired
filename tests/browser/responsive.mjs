@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
@@ -14,7 +15,7 @@ try {
     const mobile = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     mobile.setDefaultTimeout(8000);
     mobile.on("pageerror", (error) => console.error(error));
-    await mobile.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    await skipStartupDialogs(mobile);
     await mobile.goto(url);
     const book = mobile.locator(".package-shell");
     await book.waitFor();
@@ -128,7 +129,7 @@ try {
     await dialog.waitFor({ state: "hidden" });
 
     const desktop = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
-    await desktop.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    await skipStartupDialogs(desktop);
     await desktop.goto(url);
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");

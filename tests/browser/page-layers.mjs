@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { encode, decode } from "fast-png";
@@ -10,7 +11,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
   page.setDefaultTimeout(10000);
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator(".tree-entry.active").last().click();
   const panel = page.locator("[data-page-layers]");

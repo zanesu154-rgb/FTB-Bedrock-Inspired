@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -10,7 +11,7 @@ try {
   try {
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1540, height: 960 } });
     page.setDefaultTimeout(6500);
-    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
     await page.evaluate(() => document.fonts.ready);

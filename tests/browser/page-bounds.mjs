@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -8,7 +9,7 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const stage = page.locator(".quest-map-stage");
   const svg = stage.locator(".quest-map-svg");

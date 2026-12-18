@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -8,7 +9,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(6000);
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const open = page.getByRole("button", { name: "生成整行" });
   const dialog = page.getByRole("dialog", { name: "生成整行" });

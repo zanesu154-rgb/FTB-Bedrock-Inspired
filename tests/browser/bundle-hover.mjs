@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -19,7 +20,7 @@ try {
   backup.lang.zh_CN[reward.textKey] = "战士礼包";
   backup.lang.en_US[reward.textKey] = "Warrior kit";
   quest.rewards = [{ id: "draw", type: "random", pool: [{ reward, weight: 1 }] }];
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.locator(".file-menu > summary").click();
   await page.getByRole("button", { name: "导入备份", exact: true }).click();

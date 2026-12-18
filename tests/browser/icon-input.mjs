@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -10,7 +11,7 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1600, height: 1600 } });
     page.setDefaultTimeout(5000);
-    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${port}${base}`);
     await page.locator('[data-quest="supplies"] svg').click();
     const form = page.locator(".inspector-quest");

@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 import { chromium } from "playwright-core";
@@ -9,7 +10,7 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   await page.getByText("文件", { exact: true }).click();
   page.setDefaultTimeout(5000);

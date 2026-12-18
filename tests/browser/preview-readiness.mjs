@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -25,7 +26,7 @@ try {
       if (!tour || route.request().frame().parentFrame()) await gate;
       await route.continue();
     });
-    if (!tour) await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    if (!tour) await skipStartupDialogs(page);
     await page.goto(url, { waitUntil: "domcontentloaded" });
     if (!tour) {
       await page.evaluate(() => {

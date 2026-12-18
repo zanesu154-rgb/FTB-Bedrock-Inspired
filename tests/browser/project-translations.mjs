@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parse } from "csv-parse/sync";
@@ -11,7 +12,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
   const page = await browser.newPage({ locale: "en-US", viewport: { width: 1560, height: 960 } });
   page.setDefaultTimeout(12000);
-  await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+  await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const button = name => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");

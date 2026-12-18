@@ -1,3 +1,4 @@
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
@@ -10,7 +11,7 @@ try {
     const { port } = server.httpServer.address();
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1600, height: 1600 } });
     page.setDefaultTimeout(15000);
-    await page.addInitScript(() => localStorage.setItem("btb.tour.v1.seen", "1"));
+    await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${port}${base}`);
     const node = id => page.locator(`[data-quest="${id}"] svg`).first();
     const exclude = page.getByRole("checkbox", { name: "不参与「全部领取」" });
