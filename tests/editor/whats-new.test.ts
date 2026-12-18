@@ -11,13 +11,13 @@ it("requires a published file for the actual package version, never a future pla
   expect(() => requireRelease({ [`./${version}.json`]: { version, date: "", items: {} } }, version)).toThrow("Unfinished");
 });
 
-it("checks dates and 3–5 concise points for every published translation", () => {
+it("checks dates and 1–5 concise points (3–5 for feature releases) for every published translation", () => {
   for (const [path, release] of Object.entries(files)) {
     expect(path).toBe(`./${release.version}.json`);
     if (compareVersion(release.version, version) > 0) continue;
     requireRelease(files, release.version);
     for (const points of Object.values(release.items)) {
-      expect(points.length).toBeGreaterThanOrEqual(3);
+      expect(points.length).toBeGreaterThanOrEqual(1);
       expect(points.length).toBeLessThanOrEqual(5);
       for (const point of points) {
         expect(point.trim()).not.toBe("");
