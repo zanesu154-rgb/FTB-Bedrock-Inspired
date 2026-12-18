@@ -1,0 +1,30 @@
+{
+  "version": "1.4.1",
+  "date": "2026-12-19",
+  "items": {
+    "zh_CN": [
+      "修复手动切换主题后文字颜色不变的问题；自定义字色现在按浅色、深色分别保存。"
+    ],
+    "en_US": [
+      "Fixed text colors not following a manually chosen theme; custom text colors are now saved separately for light and dark."
+    ],
+    "ja_JP": [
+      "テーマを手動で切り替えても文字色が変わらない問題を修正しました。カスタム文字色はライトとダークで別々に保存されます。"
+    ],
+    "ko_KR": [
+      "테마를 직접 바꿔도 글자색이 바뀌지 않던 문제를 고쳤습니다. 사용자 글자색은 라이트와 다크에 따로 저장됩니다."
+    ],
+    "vi_VN": [
+      "Sửa lỗi màu chữ không đổi theo giao diện được chọn thủ công; màu chữ tùy chỉnh giờ được lưu riêng cho sáng và tối."
+    ],
+    "ru_RU": [
+      "Исправлено: цвет текста не менялся при ручном выборе темы. Свои цвета текста теперь хранятся отдельно для светлой и тёмной темы."
+    ],
+    "fr_FR": [
+      "Correction : la couleur du texte ne suivait pas le thème choisi manuellement ; les couleurs personnalisées sont désormais enregistrées séparément pour le clair et le sombre."
+    ],
+    "pt_BR": [
+      "Corrigido: a cor do texto não acompanhava o tema escolhido manualmente; cores personalizadas agora são salvas separadamente para claro e escuro."
+    ]
+  }
+}
