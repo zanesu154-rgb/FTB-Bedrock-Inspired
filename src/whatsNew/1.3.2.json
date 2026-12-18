@@ -1,0 +1,30 @@
+{
+  "version": "1.3.2",
+  "date": "2026-12-18",
+  "items": {
+    "zh_CN": [
+      "修复老用户升级后不弹出更新说明的问题，现在会连同 1.3.1 的内容一起显示。"
+    ],
+    "en_US": [
+      "Fixed the What's new popup not appearing for returning users. It now also shows the 1.3.1 notes."
+    ],
+    "ja_JP": [
+      "既存ユーザーに更新情報が表示されない問題を修正しました。1.3.1 の内容も一緒に表示されます。"
+    ],
+    "ko_KR": [
+      "기존 사용자에게 업데이트 안내가 표시되지 않던 문제를 수정했습니다. 이제 1.3.1 내용도 함께 표시됩니다."
+    ],
+    "vi_VN": [
+      "Sửa lỗi người dùng cũ không thấy cửa sổ cập nhật. Giờ cửa sổ cũng hiển thị nội dung của bản 1.3.1."
+    ],
+    "ru_RU": [
+      "Исправлено: окно «Что нового» не показывалось вернувшимся пользователям. Теперь в нём есть и изменения 1.3.1."
+    ],
+    "fr_FR": [
+      "Correction : la fenêtre « Nouveautés » ne s’affichait pas pour les utilisateurs existants. Elle inclut désormais aussi les notes de la 1.3.1."
+    ],
+    "pt_BR": [
+      "Corrigido: a janela de novidades não aparecia para usuários antigos. Agora ela também mostra as notas da 1.3.1."
+    ]
+  }
+}
