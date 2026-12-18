@@ -2,6 +2,7 @@
 
 > 2026-12-18。作者已确认设计稿（Claude 画布「BTB 社区页设计稿」：找模板、玩任务书、模板详情、手机四张画板），并决定加入下载量、模板使用次数、Markdown 简介、前置附属包链接；评分暂不做（无账号体系，易被刷），以站长精选的「本周推荐」代替。
 > 前置：docs/spec/community.md（第一期已上线）。
+> 设计稿截图：[找模板 / 玩任务书](community-v2/desktop-templates-works.png)、[详情 / 手机](community-v2/detail-phone.png)。截图里的作者、标题、章节均为示例数据。
 
 ## 1. 视觉规范
 
