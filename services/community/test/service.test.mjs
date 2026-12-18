@@ -40,6 +40,13 @@ function fixture(captcha = true, discordStatus = 204) {
     index,
     releases = [],
     tag = false;
+  const pages = new Map(),
+    assets = new Map(),
+    blobs = new Map(),
+    commits = [];
+  let changes,
+    conflict = false,
+    head = 0;
   const objects = new Map(),
     notifications = [];
   const store = {
@@ -72,6 +79,10 @@ function fixture(captcha = true, discordStatus = 204) {
       });
       return new Response(res.body, { status: res.statusCode });
     }
+    if (hostname === "example.test") {
+      expect(init.headers).toBeUndefined();
+      return new Response(assets.get(pathname.slice(1)));
+    }
     if (hostname === "bucket.test") return new Response(objects.get(pathname.slice(1)));
     const path = pathname.split("/BTB-Community/")[1];
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
@@ -99,6 +110,7 @@ function fixture(captcha = true, discordStatus = 204) {
     if (path === "releases/9/assets") {
       const name = searchParams.get("name");
       expect(init.body.byteLength).toBeGreaterThan(0);
+      assets.set(name, init.body);
       releases[0].assets.push({ name, browser_download_url: "https://example.test/" + name });
       return Response.json({});
     }
@@ -108,10 +120,37 @@ function fixture(captcha = true, discordStatus = 204) {
     }
     if (path === "releases/9") releases = [];
     else if (path.startsWith("git/refs/tags/sub-")) tag = false;
-    else if (path === "contents/community/index.json") {
-      if (!body) return index ? Response.json({ sha: "old" }) : new Response(null, { status: 404 });
-      if (index) expect(body.sha).toBe("old");
-      index = JSON.parse(Buffer.from(body.content, "base64"));
+    else if (path === "git/ref/heads/gh-pages") return Response.json({ object: { sha: "c" + head } });
+    else if (path === "git/commits/c" + head) return Response.json({ tree: { sha: "t" + head } });
+    else if (path === "git/trees/t" + head)
+      return Response.json({
+        tree: [...pages.keys()].map((path) => ({ path, type: "blob" })),
+      });
+    else if (path === "git/blobs") {
+      const sha = "blob" + blobs.size;
+      blobs.set(sha, Buffer.from(body.content, body.encoding));
+      return Response.json({ sha });
+    } else if (path === "git/trees") {
+      expect(body.base_tree).toBe("t" + head);
+      changes = body.tree;
+      return Response.json({ sha: "next" });
+    } else if (path === "git/commits") {
+      expect(body.parents).toEqual(["c" + head]);
+      expect(body.tree).toBe("next");
+      return Response.json({ sha: "c" + (head + 1) });
+    } else if (path === "git/refs/heads/gh-pages") {
+      expect(body.force).toBe(false);
+      head++;
+      if (conflict) {
+        conflict = false;
+        return new Response(null, { status: 422 });
+      }
+      commits.push(changes.map((row) => row.path));
+      for (const row of changes) {
+        if (row.sha === null) pages.delete(row.path);
+        else pages.set(row.path, row.content ?? blobs.get(row.sha));
+      }
+      index = JSON.parse(pages.get("community/index.json"));
       return Response.json({});
     } else throw Error(path);
     return new Response(null, { status: 204 });
@@ -137,6 +176,12 @@ function fixture(captcha = true, discordStatus = 204) {
   }
   return {
     submit,
+    pages,
+    assets,
+    commits,
+    conflictOnce: () => {
+      conflict = true;
+    },
     app,
     objects,
     store,
@@ -229,6 +274,37 @@ describe("community", () => {
     await cleanup(f.store, async () => f.issue, 30 * 86400000 + 1);
     expect(f.objects.size).toBe(1);
     expect(await state()).toBe("removed");
+  });
+  it("publishes and removes the Pages backup atomically, repairing old releases on rebuild", async () => {
+    const f = fixture();
+    const backup = await readFile("../../public/tour/demo-project.json");
+    const { id } = (
+      await f.submit({ ...meta, type: "template" }, { ...standard, backup: ["test.json", backup] })
+    ).json();
+    const path = "community/templates/" + id + ".json";
+    const index = "community/index.json";
+    f.issue.labels.push({ name: "approved" });
+    f.conflictOnce();
+    await review(7, env, f.http);
+    expect(f.commits).toEqual([[path, index]]);
+    expect(f.pages.get(path).equals(backup)).toBe(true);
+    expect(Buffer.from(f.assets.get("backup.json")).equals(backup)).toBe(true);
+    expect(f.index.items[0].downloads).toMatchObject({
+      pc: "https://example.test/mcaddon_pc.mcaddon",
+      backup: "https://zanesu154-rgb.github.io/BTB-Community/" + path,
+    });
+    f.pages.delete(path);
+    f.objects.clear();
+    await review(7, { ...env, PAGES_BASE_URL: "https://pages.test/custom/" }, f.http);
+    expect(f.pages.get(path).equals(backup)).toBe(true);
+    expect(f.index.items[0].downloads.backup).toBe("https://pages.test/custom/" + path);
+    await review(7, env, f.http);
+    expect(f.commits.at(-1)).toEqual([index]);
+    f.issue.labels.push({ name: "removed" });
+    await review(7, env, f.http);
+    expect(f.commits.at(-1)).toEqual([path, index]);
+    expect(f.pages.has(path)).toBe(false);
+    expect(f.index.items).toEqual([]);
   });
   it("uses the editor backup validator", async () => {
     const backup = await readFile("../../public/tour/demo-project.json");
