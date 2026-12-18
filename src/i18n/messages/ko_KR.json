@@ -270,7 +270,7 @@
   "ui.mainText": "기본 텍스트",
   "ui.accent": "강조색",
   "ui.reset": "초기화",
-  "ui.contrastRatio1IsBelow451": "명암비 {ratio}:1이 4.5:1보다 낮습니다",
+  "ui.themeColorPaused": "현재 테마에서 대비가 부족하여 이 색상 사용을 일시 중지했습니다.",
   "ui.fitPageToContent": "내용에 맞게 페이지 크기 조절",
   "ui.phoneViewWidthWidth": "휴대폰 표시 너비 {width}",
   "ui.nGUIUnitsPastPhoneWidth": "휴대폰 너비를 {n} GUI 단위만큼 초과",

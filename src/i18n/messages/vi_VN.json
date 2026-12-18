@@ -270,7 +270,7 @@
   "ui.mainText": "Văn bản chính",
   "ui.accent": "Màu nhấn",
   "ui.reset": "Đặt lại",
-  "ui.contrastRatio1IsBelow451": "Độ tương phản {ratio}:1 thấp hơn 4,5:1",
+  "ui.themeColorPaused": "Độ tương phản không đủ trong chủ đề hiện tại. Đã tạm ngừng dùng màu này.",
   "ui.fitPageToContent": "Điều chỉnh trang cho vừa nội dung",
   "ui.phoneViewWidthWidth": "Chiều rộng hiển thị trên điện thoại {width}",
   "ui.nGUIUnitsPastPhoneWidth": "Vượt chiều rộng điện thoại {n} đơn vị GUI",

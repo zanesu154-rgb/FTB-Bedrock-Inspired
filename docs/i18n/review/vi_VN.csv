@@ -270,7 +270,7 @@
 "ui.mainText","ui","Main text","Văn bản chính","pending","","","","","主文字","sha256:7122c45bd5c26318ae6a9ad13b8b84c4046ca733a88761ef51d0bed9fe4d25eb"
 "ui.accent","ui","Accent","Màu nhấn","pending","","","","","强调色","sha256:8f6405b1b852ab4075230704a16b8e479e34556c07c5a1e48cc5f7835ee0f124"
 "ui.reset","ui","Reset","Đặt lại","pending","","","","","恢复默认","sha256:cd43801d53cff9d874d2991f50be62f4e9f42546067da829cc44c63d91019645"
-"ui.contrastRatio1IsBelow451","ui","Contrast {ratio}:1 is below 4.5:1","Độ tương phản {ratio}:1 thấp hơn 4,5:1","pending","","","","","对比度 {ratio}:1，低于 4.5:1","sha256:7f4630d953073f4c84aaf8d61e3f293211e7c5c219f3dcd4c8a682afa94894f8"
+"ui.themeColorPaused","ui","Insufficient contrast in this theme. Color paused.","Độ tương phản không đủ trong chủ đề hiện tại. Đã tạm ngừng dùng màu này.","pending","","","","","当前主题下对比度不足，已暂停使用","sha256:1bc1e257363e1875f226d418db10e838bcf9eba81bed286279d0b0a5407cf52f"
 "ui.fitPageToContent","ui","Fit page to content","Điều chỉnh trang cho vừa nội dung","pending","","","","","收紧到内容","sha256:addff0e0e423883cc8e97efb28860dc22c68bb8a71e0aa3b5357e4bcd7f62128"
 "ui.phoneViewWidthWidth","ui","Phone view width {width}","Chiều rộng hiển thị trên điện thoại {width}","pending","","","","","手机可视宽度 {width}","sha256:b1f518cd012c2dade844ce74c4cacf6f36191de22df0b170376e0880b779ce30"
 "ui.nGUIUnitsPastPhoneWidth","ui","{n} GUI units past phone width","Vượt chiều rộng điện thoại {n} đơn vị GUI","pending","","","","","超出手机宽度 {n} GUI 单位","sha256:88ae40eaaf69d0ab893d31409fa00d08470052618a601191f7c48dab83f24775"

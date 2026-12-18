@@ -270,7 +270,7 @@
   "ui.mainText": "本文",
   "ui.accent": "アクセントカラー",
   "ui.reset": "初期設定に戻す",
-  "ui.contrastRatio1IsBelow451": "コントラスト比 {ratio}:1 は 4.5:1 未満です",
+  "ui.themeColorPaused": "現在のテーマではコントラストが不足しているため、この色の使用を一時停止しました。",
   "ui.fitPageToContent": "ページを内容に合わせる",
   "ui.phoneViewWidthWidth": "スマホの表示幅 {width}",
   "ui.nGUIUnitsPastPhoneWidth": "スマホの幅を{n} GUI単位超えています",
