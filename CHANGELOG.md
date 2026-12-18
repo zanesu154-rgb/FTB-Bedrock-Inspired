@@ -7,8 +7,31 @@
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
-- **v1.3.x**　社区建议：[手持物品与对方块使用](docs/spec/conditions-tool.md)（含潜行右键、不可使用物品提示）、[奖励物品组](docs/spec/reward-bundle.md)、[领取控制](docs/spec/claim-controls.md)；社区投稿规范；按反馈多轮优化。
+- **v1.3.x**　手机新手引导；社区投稿规范；按反馈多轮优化。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
+- **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.3.1] - 2026-12-18
+
+汇总 #221–#232，规范见[领取控制](docs/spec/claim-controls.md)、[手持物品与目标方块](docs/spec/conditions-tool.md)、[奖励物品组](docs/spec/reward-bundle.md)、[生成整行](docs/spec/row-generator.md)和[更新说明弹窗](docs/spec/whats-new.md)。
+
+### 新增
+
+- 奖励物品组：自选奖励选项和随机奖励池条目可放 2–8 种物品，占一格显示，悬停列出清单，领取时逐项发放，满包掉落只提示一次。
+- 条件修饰：破坏方块、击杀、与实体交互可限定手持物品（物品、物品标签或空手）；使用物品可指定对哪些方块使用并要求潜行，覆盖附属包脚本驱动的右键工具（如 UtilityCraft 锤子）。导入物品没有“使用”类组件时给出提示。
+- 收集条件「只能用同一种物品凑齐」：按种类分别计数，提交只扣达到数量的那一种。
+- 领取控制：任务可设为不参与底部「全部领取」；任务已完成且有 2 个以上可直接领取的奖励时，详情左下角变为「领取全部」。
+- 生成整行可选横向或纵向，并设置间距，设置记在浏览器中。
+- 更新说明弹窗：网站版本更新后首次进入时弹出本次要点（8 种语言），新用户不弹；菜单中可随时查看历史版本。
+
+### 变更
+
+- 新手引导只等待当前页节点与图标即可开始，示例图标按页打包为单个文件流式加载，演示请求由约 230 个降至 10 个。
+- 网站更新后，已打开页面动态加载代码失败时提示刷新，不再显示原始报错。
+
+### 修复
+
+- 潜行使用的条件文字改为各语言完整句子（如“潜行对 泥土 使用 锤子 1 次”）。
 
 ## [1.3.0] - 2026-12-17
 
@@ -168,7 +191,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.1.0...v1.2.0

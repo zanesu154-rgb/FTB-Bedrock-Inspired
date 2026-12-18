@@ -1,5 +1,62 @@
 {
   "version": "1.3.1",
-  "date": "",
-  "items": { "zh_CN": [], "en_US": [] }
+  "date": "2026-12-18",
+  "items": {
+    "zh_CN": [
+      "自选和随机奖励可以放入物品组，一次领取整套物品，适合做礼包。",
+      "条件可以限定手持物品，「使用物品」可以指定对哪种方块使用并要求潜行，支持附属包工具。",
+      "收集条件可以要求只用同一种物品凑齐数量。",
+      "可以把任务排除在「全部领取」之外；任务详情里也能一键领取全部奖励。",
+      "新手引导加载更快；生成整行可以选择方向和间距。"
+    ],
+    "en_US": [
+      "Choice and random rewards can hold item bundles, so one pick gives a whole kit.",
+      "Conditions can require a held item, and Use item can target specific blocks and require sneaking, including add-on tools.",
+      "Collect conditions can require a single item type to reach the count.",
+      "Exclude quests from Claim all, or claim every reward at once from a quest's page.",
+      "The guided tour loads much faster, and Generate row now has direction and spacing options."
+    ],
+    "ja_JP": [
+      "選択報酬とランダム報酬にアイテムセットを入れられ、1 回でセット一式を受け取れます。",
+      "条件で手に持つアイテムを指定でき、「アイテムを使う」は対象ブロックとスニークも指定できます（アドオンの道具にも対応）。",
+      "収集条件で、同じ種類のアイテムだけで数を満たすよう指定できます。",
+      "クエストを「すべて受け取る」の対象外にでき、クエスト詳細から報酬をまとめて受け取れます。",
+      "ガイドツアーの読み込みが大幅に速くなり、「行を生成」で向きと間隔を選べます。"
+    ],
+    "ko_KR": [
+      "선택 보상과 무작위 보상에 아이템 묶음을 넣어 한 번에 세트를 받을 수 있습니다.",
+      "조건에 손에 든 아이템을 지정할 수 있고, 「아이템 사용」은 대상 블록과 웅크리기를 요구할 수 있습니다(애드온 도구 포함).",
+      "수집 조건에서 한 종류의 아이템만으로 수량을 채우도록 할 수 있습니다.",
+      "퀘스트를 「모두 받기」에서 제외하거나 퀘스트 화면에서 보상을 한 번에 받을 수 있습니다.",
+      "가이드 투어가 훨씬 빨리 열리고, 「줄 생성」에서 방향과 간격을 고를 수 있습니다."
+    ],
+    "vi_VN": [
+      "Phần thưởng tự chọn và ngẫu nhiên có thể chứa gói vật phẩm, nhận cả bộ chỉ với một lần chọn.",
+      "Điều kiện có thể yêu cầu vật phẩm cầm trên tay; «Dùng vật phẩm» có thể chỉ định khối mục tiêu và yêu cầu ngồi xuống, hỗ trợ cả công cụ từ gói bổ trợ.",
+      "Điều kiện thu thập có thể yêu cầu chỉ dùng một loại vật phẩm để đủ số lượng.",
+      "Có thể loại nhiệm vụ khỏi «Nhận tất cả», hoặc nhận mọi phần thưởng cùng lúc trong trang nhiệm vụ.",
+      "Hướng dẫn mở nhanh hơn nhiều; «Tạo hàng» có thêm tùy chọn hướng và khoảng cách."
+    ],
+    "ru_RU": [
+      "В награды на выбор и случайные награды можно добавлять наборы предметов — весь комплект за один выбор.",
+      "Условия могут требовать предмет в руке, а «Использовать предмет» — указывать целевые блоки и требовать приседания, включая инструменты из дополнений.",
+      "Условие сбора может требовать набрать нужное количество предметами одного вида.",
+      "Задания можно исключить из «Забрать всё» или забрать все награды сразу на странице задания.",
+      "Обучение загружается намного быстрее, а в «Создать ряд» появились направление и интервал."
+    ],
+    "fr_FR": [
+      "Les récompenses au choix et aléatoires peuvent contenir des lots d’objets : un seul choix donne un kit complet.",
+      "Les conditions peuvent exiger un objet en main, et « Utiliser un objet » peut cibler des blocs précis et exiger d’être accroupi, y compris avec des outils d’extensions.",
+      "Les conditions de collecte peuvent exiger un seul type d’objet pour atteindre la quantité.",
+      "Excluez des quêtes de « Tout récupérer », ou récupérez toutes les récompenses d’une quête en une fois depuis sa page.",
+      "La visite guidée se charge bien plus vite, et « Générer une rangée » propose une direction et un espacement."
+    ],
+    "pt_BR": [
+      "Recompensas de escolha e aleatórias podem conter pacotes de itens, entregando um kit inteiro de uma vez.",
+      "Condições podem exigir um item na mão, e «Usar item» pode definir blocos-alvo e exigir agachar, inclusive com ferramentas de complementos.",
+      "Condições de coleta podem exigir que a quantidade seja atingida com um único tipo de item.",
+      "Exclua missões de «Resgatar tudo» ou resgate todas as recompensas de uma missão de uma só vez na página dela.",
+      "O tutorial carrega muito mais rápido, e «Gerar linha» agora tem opções de direção e espaçamento."
+    ]
+  }
 }

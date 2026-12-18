@@ -6,13 +6,13 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.3.0**. In-game editing is planned for v2.0.0.
+Current version: **v1.3.1**. In-game editing is planned for v2.0.0.
 
 ## Features
 
 - **Quest trees**: drag-and-drop layout, dependency links, "any N of" dependencies, chapter unlocks, and optional, hidden, repeatable and team quests. A link can be hidden (the dependency still applies) or made decorative (drawn, but not a requirement).
-- **Tasks**: collect or submit items, kill entities, break or place blocks, use items, interact with entities, reach an area, biome, dimension or height, check tags or scoreboards, script events and manual checkmarks. Event tasks can be filtered by place and time of day, and any task can be "one of several".
-- **Rewards**: items, XP, commands, loot tables, random rewards (with a lottery animation) and choice rewards, with optional auto-claim.
+- **Tasks**: collect or submit items, kill entities, break or place blocks, use items, interact with entities, reach an area, biome, dimension or height, check tags or scoreboards, script events and manual checkmarks. Event tasks can be filtered by place, time of day and held item; Use item can target specific blocks and require sneaking. Any task can be "one of several", and Collect can require a single item type.
+- **Rewards**: items, XP, commands, loot tables, random rewards (with a lottery animation) and choice rewards; choice and random rewards can hold item bundles (kits). Rewards can auto-claim, be excluded from Claim all, or be claimed all at once from the quest page.
 - **Animated icons**: pick several icons in the picker, or enter comma-separated IDs, and the quest icon cycles through them in game.
 - **Bounty board**: solo bounties with configurable pools and refresh rules.
 - **In-game UI**: an FTB-style quest book built on the chest screen. Completion toasts adapt to WUPO, BedrockAdvancements or BTB's own HUD.
