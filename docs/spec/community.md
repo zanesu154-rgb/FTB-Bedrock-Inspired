@@ -1,6 +1,6 @@
 # 社区投稿（v1.4.0）
 
-> 第一版（2026-12-18）。作者决定：投稿内容包括任务书作品、编辑器模板、附属包适配数据、翻译与素材；渠道为网站内直接上传。
+> 第二版（2026-12-18）。作者决定：投稿内容包括任务书作品、编辑器模板、附属包适配数据、翻译与素材；渠道为网站内直接上传；接收端托管在 Railway。
 
 ## 1. 背景与约束
 
@@ -12,21 +12,27 @@
 ## 2. 架构
 
 ```
-编辑器 ──上传──▶ 接收端（Cloudflare Worker）──存文件──▶ 对象存储（Cloudflare R2）
+编辑器 ──上传──▶ 接收端（Railway 上的 Node 服务）──存待审文件──▶ Railway 存储桶（私有）
                         │
                         └─开审核单──▶ GitHub 内容仓库 Issue（标签 submission）
 站长审核通过（给 Issue 加 approved 标签）
-        ──GitHub Action──▶ 生成 community/index.json 并发布到 Pages
-编辑器 ◀──读取── community/index.json + R2 公开链接
+        ──GitHub Action──▶ 从存储桶取文件，作为 Release 附件发布到内容仓库
+                         ──▶ 生成 community/index.json 并发布到内容仓库的 Pages
+编辑器 ◀──读取── community/index.json + Release 附件链接
 ```
 
-- **接收端**：Cloudflare Worker（免费额度足够）。只做：校验、限流、人机验证、写 R2、在内容仓库开 Issue。GitHub 令牌只存在 Worker 的密钥里，前端不接触。
-- **存储**：Cloudflare R2。待审文件放 `pending/`，通过后由 Action 移到 `public/`（或改为公开读取的前缀）。
-- **内容仓库**：新建 `zanesu154-rgb/BTB-Community`（与主仓库分开，避免投稿刷屏主仓库的 Issue 和提交历史）。审核单是 Issue，正文包含元数据、预览图和文件链接。
-- **索引**：GitHub Action 在 Issue 加上 `approved` 标签时生成 `community/index.json`（标题、作者、类型、语言、所需附属包、预览图、文件链接、通过时间），发布到 BTB-Community 的 Pages；编辑器跨域读取（设置 CORS）。
-- **下架**：Issue 改为 `removed` 标签或关闭，Action 重建索引并删除 R2 公开文件。
+- **接收端**：Railway 上的一个小型 Node 服务（作者已有 Hobby 订阅，服务常驻不休眠）。只做：校验、限流、人机验证、写存储桶、在内容仓库开 Issue，以及给 Action 提供带签名的临时下载链接。GitHub 令牌只存在服务的环境变量里，前端不接触。
+- **存储**：Railway 存储桶，私有，只放待审文件。审核通过后由 Action 把文件发布为内容仓库的 Release 附件，公开下载不经过 Railway；被拒或下架的待审文件定期清理（保留 30 天）。
+- **内容仓库**：新建 `zanesu154-rgb/BTB-Community`（与主仓库分开，避免投稿刷屏主仓库的 Issue 和提交历史）。审核单是 Issue，正文包含元数据和截图；待审文件以签名临时链接给出，供站长下载检查。
+- **索引**：Action 在 Issue 加上 `approved` 标签时，发布 Release 附件并生成 `community/index.json`（标题、作者、类型、语言、所需附属包、预览图、附件链接、通过时间），发布到 BTB-Community 的 Pages；编辑器跨域读取（Pages 默认允许跨域 GET）。
+- **下架**：Issue 改为 `removed` 标签或关闭，Action 重建索引并删除对应 Release 附件。
+- **人机验证**：hCaptcha（免费，不依赖其他云服务账号）。
 
-需要站长一次性准备：Cloudflare 账号（Worker、R2、Turnstile）、BTB-Community 仓库、一个只对该仓库有 Issue 权限的细粒度 GitHub 令牌。
+需要站长一次性准备：
+- Railway 项目：一个服务（从主仓库 `services/community/` 部署）+ 一个存储桶；
+- BTB-Community 仓库，开启 Pages；
+- 一个只对 BTB-Community 有 Issue、Contents、Releases 权限的细粒度 GitHub 令牌（放进 Railway 环境变量和该仓库的 Action 密钥）；
+- hCaptcha 站点密钥。
 
 ## 3. 投稿类型
 
@@ -51,8 +57,8 @@
 1. 文件菜单「投稿到社区」，选择类型。
 2. 编辑器自动准备文件：作品类自动导出（可选电脑 / 手机版），模板类自动生成备份，适配类自动生成元数据 JSON；截图可从预览一键截取当前页。
 3. 填写：标题、简介（≤ 500 字）、语言、署名、联系方式（可选）、许可、所需附属包（自动带出）。
-4. Cloudflare Turnstile 人机验证 → 上传 → 显示“已提交，审核通过后会在社区页面出现”，附审核编号。
-5. 本地记录投稿历史（编号、标题、状态），状态从索引和 Worker 的状态接口读取。
+4. hCaptcha 人机验证 → 上传 → 显示“已提交，审核通过后会在社区页面出现”，附审核编号。
+5. 本地记录投稿历史（编号、标题、状态），状态从索引和接收端的状态接口读取。
 
 ## 5. 限制与安全
 
@@ -61,7 +67,7 @@
 | 单个文件 | `.mcaddon` ≤ 20 MiB；备份 ≤ 10 MiB；截图 ≤ 2 MiB；音效遵循现有 500 KiB |
 | 单次投稿合计 | ≤ 30 MiB |
 | 频率 | 同一 IP 每小时 3 次、每天 10 次 |
-| 文件校验 | Worker 端校验扩展名与魔数；`.mcaddon` 必须是 zip 且含 manifest；备份用与编辑器相同的 schema 校验（Worker 内打包同一份校验代码） |
+| 文件校验 | 服务端校验扩展名与魔数；`.mcaddon` 必须是 zip 且含 manifest；备份用与编辑器相同的 schema 校验（服务直接引用主仓库的校验代码） |
 | 文本 | 标题、简介去除 HTML；展示时一律按纯文本渲染 |
 | 脚本风险 | 任务包含脚本。卡片上标注“含脚本”，并说明 BTB 生成的脚本来源；社区页不提供一键导入游戏，只提供下载 |
 | 隐私 | 不收集邮箱以外的个人信息（邮箱也可不填）；联系方式不公开展示 |
@@ -72,17 +78,17 @@
 - **阶段 2（v1.4.x）**：附属包适配（元数据生成、导入时匹配）。
 - **阶段 3（v1.4.x）**：翻译建议与素材。
 
-每个阶段单独 PR；阶段 1 的 Worker 代码放主仓库 `workers/community/`，部署由站长执行（`wrangler deploy`）。
+每个阶段单独 PR；阶段 1 的接收端代码放主仓库 `services/community/`（独立 package.json，不进网站构建），由站长在 Railway 连接仓库并设置根目录后自动部署。
 
 ## 7. 测试
 
-- Worker：单元测试校验、限流、Turnstile 失败、超限文件、伪造扩展名、坏备份；用 Miniflare 本地跑。
+- 接收端：单元测试校验、限流、人机验证失败、超限文件、伪造扩展名、坏备份；存储桶与 GitHub API 用本地模拟。
 - Action：用固定 Issue 样本生成 index.json 的快照测试。
 - 编辑器：投稿表单字段校验、文件自动准备、上传成功与失败提示、社区页渲染（纯文本、无脚本注入）、模板导入。
-- 端到端：本地 Worker + 假 R2 + 假 GitHub API 跑通“投稿 → 待审 → 通过 → 出现在社区页 → 用作模板”。
+- 端到端：本地接收端 + 模拟存储桶 + 模拟 GitHub API 跑通“投稿 → 待审 → 通过 → 出现在社区页 → 用作模板”。
 
 ## 8. 待作者决定
 
-1. 是否同意使用 Cloudflare（Worker、R2、Turnstile）与新建 BTB-Community 仓库。
+1. ~~托管选择~~：已定为 Railway（作者已有 Hobby 订阅）；新建 BTB-Community 仓库。
 2. 审核方式：只在 GitHub 上加标签，还是同时把待审通知推送到 DC 的某个私密频道（需要 DC Webhook）。
 3. 社区页放在编辑器内（弹窗 / 页签），还是单独一个页面（便于在 CF、DC 分享链接）。
