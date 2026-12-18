@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "Bộ vật phẩm phải có từ 2 đến 8 mục.",
   "validation.bundle.name": "Nhập tên bộ vật phẩm.",
   "validation.bundle.duplicate": "{id} xuất hiện nhiều lần trong bộ này. Bạn nên gộp số lượng lại.",
-  "validation.bundle.choice": "Bộ này có các vật phẩm và số lượng giống hệt một lựa chọn khác."
+  "validation.bundle.choice": "Bộ này có các vật phẩm và số lượng giống hệt một lựa chọn khác.",
+  "ui.row.horizontal": "Ngang",
+  "ui.row.vertical": "Dọc",
+  "ui.row.spacing": "Khoảng cách",
+  "ui.row.help": "Khoảng cách giữa tâm hai nhiệm vụ liền kề theo đơn vị giao diện."
 }

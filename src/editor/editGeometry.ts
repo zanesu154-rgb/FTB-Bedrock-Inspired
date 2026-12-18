@@ -1,6 +1,7 @@
 import { firstSafeCenter, inPageSafeArea } from "./safeArea";
 import { NODE_HALF, NODE_SIZE, boxesOverlap, type Point } from "./geometry";
 
+export const MAX_ROW_STEP = 256;
 export const NODE_STEP = NODE_SIZE + 6;
 export const STARTER_PAGE = { width: 158, height: 120 };
 export const WIDE_PAGE = { width: 512, height: 200 };
@@ -26,10 +27,10 @@ export function canPlace(points: Point[], occupied: Point[], page: { width: numb
     && !points.slice(0, index).some((other) => boxesOverlap(point, other)));
 }
 
-export function chainPoints(origin: Point, count: number, axis: "x" | "y", skipOrigin: boolean): Point[] {
+export function chainPoints(origin: Point, count: number, axis: "x" | "y", skipOrigin: boolean, step = NODE_STEP): Point[] {
   return Array.from({ length: count }, (_, index) => ({
     ...origin,
-    [axis]: origin[axis] + (index + Number(skipOrigin)) * NODE_STEP,
+    [axis]: origin[axis] + (index + Number(skipOrigin)) * step,
   }));
 }
 

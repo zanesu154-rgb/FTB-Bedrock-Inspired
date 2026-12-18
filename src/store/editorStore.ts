@@ -21,8 +21,8 @@ import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
-import { arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
+import { NODE_SIZE, boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
+import { MAX_ROW_STEP, NODE_STEP, arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
 import { projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
@@ -110,7 +110,7 @@ type EditorState = {
   resizePage: (width: number, height: number, shift?: Point) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
-  generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }) => boolean;
+  generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }, step?: number) => boolean;
   copyNodes: () => void;
   pasteNodes: (withDependencies?: boolean) => boolean;
   arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
@@ -409,13 +409,14 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!page || page.width === width && page.height === height && !shift.x && !shift.y) return;
       commit(resizePageConfig(state, width, height, shift), state.lang);
     },
-    generateChain(count, axis = "x", after, at) {
+    generateChain(count, axis = "x", after, at, step = NODE_STEP) {
+      if (!Number.isInteger(step) || step < NODE_SIZE || step > MAX_ROW_STEP) return false;
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       const occupied = pageQuests(state);
       const parent = occupied.find((quest) => quest.id === after);
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
-      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent);
+      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step);
       if (!canPlace(points, occupied, page)) return false;
       const used = reservedQuestIds(state);
       const lang = cloneLang(state.lang);

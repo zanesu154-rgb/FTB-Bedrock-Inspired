@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "アイテムセットには2～8件のアイテムを登録してください。",
   "validation.bundle.name": "アイテムセットの名前を入力してください。",
   "validation.bundle.duplicate": "セット内に{id}が複数あります。数量を合算することをおすすめします。",
-  "validation.bundle.choice": "このセットは別の選択肢とアイテムの種類も数量も同じです。"
+  "validation.bundle.choice": "このセットは別の選択肢とアイテムの種類も数量も同じです。",
+  "ui.row.horizontal": "横方向",
+  "ui.row.vertical": "縦方向",
+  "ui.row.spacing": "間隔",
+  "ui.row.help": "隣り合うクエストの中心間の距離（GUI 単位）。"
 }

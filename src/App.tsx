@@ -55,7 +55,9 @@ import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
 import { BountyEditor, defaultBoardTitleKey } from "./editor/BountyEditor";
 import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
-import { STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
+import { inputInteger } from "./schema/numeric";
+import { NODE_SIZE } from "./editor/geometry";
+import { MAX_ROW_STEP, NODE_STEP, STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
 import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
 import { buildPack, controlsWarning, estimateBookControls } from "./export/mcaddon";
@@ -829,23 +831,69 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   );
 }
 
+const rowPreference = "tzgq.rowGenerator";
+
+function readRowPreference(): { axis: "x" | "y"; step: number } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(rowPreference) ?? "null");
+    if (saved && (saved.axis === "x" || saved.axis === "y") &&
+        Number.isInteger(saved.step) && saved.step >= NODE_SIZE && saved.step <= MAX_ROW_STEP) return saved;
+  } catch { /* Preferences are optional. */ }
+  return { axis: "x", step: NODE_STEP };
+}
+
 function RowGenerator() {
   const [generator, setGenerator] = useState(false);
   const [row, setRow] = useState({ count: 5, ...firstSafeCenter });
+  const [settings, setSettings] = useState(readRowPreference);
+  const [spacing, setSpacing] = useState(String(settings.step));
+  const step = inputInteger(spacing, NODE_SIZE, MAX_ROW_STEP);
   const [error, setError] = useSiteNotice();
   const generateChain = useEditor(state => state.generateChain);
+  function remember(next: typeof settings) {
+    setSettings(next);
+    if (!demoFrame) {
+      try { localStorage.setItem(rowPreference, JSON.stringify(next)); } catch { /* Keep in memory. */ }
+    }
+  }
   return <>
-    <button className="ghost" onClick={() => { setError(undefined); setGenerator(true); }}>{uiText("ui.generateRow")}</button>
-      {generator && <Modal title={uiText("ui.generateRow")} onClose={() => setGenerator(false)} onSubmit={() => {
-        if (generateChain(row.count, "x", undefined, row)) setGenerator(false);
-        else setError({ key: "ui.theRowDoesNotFitHereChangeThe" });
-      }} footer={<button className="modal-action">{uiText("ui.generate")}</button>}>
-        {([["count", uiText("ui.count")], ["x", uiText("ui.startX")], ["y", uiText("ui.startY")]] as const).map(([key, label]) => <label key={key} className="field">{label}
-          <input type="number" required step="1" min={key === "count" ? 1 : 0} max={key === "count" ? 100 : 4096}
-            value={row[key]} onChange={(event) => setRow({ ...row, [key]: event.target.valueAsNumber })} />
-        </label>)}
-        {error && <p role="alert">{error}</p>}
-      </Modal>}
+    <button className="ghost" onClick={() => {
+      setError(undefined);
+      setSpacing(String(settings.step));
+      setGenerator(true);
+    }}>{uiText("ui.generateRow")}</button>
+    {generator && <Modal title={uiText("ui.generateRow")} onClose={() => setGenerator(false)} onSubmit={() => {
+      if (step === undefined) return;
+      if (generateChain(row.count, settings.axis, undefined, row, step)) setGenerator(false);
+      else setError({ key: "ui.theRowDoesNotFitHereChangeThe" });
+    }} footer={<button className="modal-action">{uiText("ui.generate")}</button>}>
+      <label className="field">{uiText("ui.count")}
+        <input type="number" required min={1} max={100} value={row.count}
+          onChange={event => setRow({ ...row, count: event.target.valueAsNumber })} />
+      </label>
+      <label className="field">{uiText("ui.direction")}
+        <select value={settings.axis} onChange={event => remember({ ...settings, axis: event.target.value === "y" ? "y" : "x" })}>
+          <option value="x">{uiText("ui.row.horizontal")}</option>
+          <option value="y">{uiText("ui.row.vertical")}</option>
+        </select>
+      </label>
+      <label className="field">{uiText("ui.row.spacing")}
+        <input type="number" required min={NODE_SIZE} max={MAX_ROW_STEP} step={1} value={spacing}
+          aria-invalid={step === undefined} aria-label={uiText("ui.row.spacing")} onChange={event => {
+            const value = event.target.value;
+            setSpacing(value);
+            const valid = inputInteger(value, NODE_SIZE, MAX_ROW_STEP);
+            if (valid !== undefined) remember({ ...settings, step: valid });
+          }} />
+        <small className="field-hint">{uiText("ui.row.help")}</small>
+        {step === undefined && <small role="alert">{dictionaryText("ui.integerBounds", { min: NODE_SIZE, max: MAX_ROW_STEP })}</small>}
+      </label>
+      {([["x", uiText("ui.startX")], ["y", uiText("ui.startY")]] as const).map(([key, label]) => <label key={key} className="field">{label}
+        <input type="number" required min={0} max={4096} value={row[key]}
+          onChange={event => setRow({ ...row, [key]: event.target.valueAsNumber })} />
+      </label>)}
+      {error && step !== undefined && <p role="alert">{error}</p>}
+    </Modal>}
   </>;
 }
 

@@ -1887,3 +1887,7 @@
 "validation.bundle.name","validation","Enter a name for the item bundle.","Nhập tên bộ vật phẩm.","pending","","","","","请填写物品组名称。","sha256:6fea3d35dc5c82afd68ad5696cae45ab934e4c6a95a6aff67fa67179b74ae230"
 "validation.bundle.duplicate","validation","{id} appears more than once in this bundle. Consider combining the quantities.","{id} xuất hiện nhiều lần trong bộ này. Bạn nên gộp số lượng lại.","pending","","","","","物品组中重复出现 {id}，建议合并数量。","sha256:accfc20640a4e85c2b85db8dbf953818693a1cda2e7335b165b246cda3c13abf"
 "validation.bundle.choice","validation","This bundle contains the same items in the same quantities as another option.","Bộ này có các vật phẩm và số lượng giống hệt một lựa chọn khác.","pending","","","","","此物品组与另一选项的物品和数量完全相同。","sha256:6758f3b97b54daceeda0b967a3d6e63190d2b3a3ce9e40a59d173bb07b22c280"
+"ui.row.horizontal","ui","Horizontal","Ngang","pending","","","","","横向","sha256:3c3dcf84df39ec7300d0f96f2cec89d9987e7bc3d2958e5248fa00e8abf56d69"
+"ui.row.vertical","ui","Vertical","Dọc","pending","","","","","纵向","sha256:289a6f0a4f7ca62da8b19b2f74682aefe429bd0ee17ee6a189e20c83322c90e0"
+"ui.row.spacing","ui","Spacing","Khoảng cách","pending","","","","","间距","sha256:134ccda394c7d5000f0ea263b6612f8d865fd5c0cfe5af82171da18c74a98df2"
+"ui.row.help","ui","Distance between adjacent task centers in GUI units.","Khoảng cách giữa tâm hai nhiệm vụ liền kề theo đơn vị giao diện.","pending","","","","","相邻任务中心之间的距离（GUI 单位）。","sha256:934cc4ebdffe650c11d3694dbcfaa0d1c301627c5a1ed8d85bb8e83ef5560ef2"

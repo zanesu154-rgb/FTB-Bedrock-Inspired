@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "An item bundle must contain 2–8 entries.",
   "validation.bundle.name": "Enter a name for the item bundle.",
   "validation.bundle.duplicate": "{id} appears more than once in this bundle. Consider combining the quantities.",
-  "validation.bundle.choice": "This bundle contains the same items in the same quantities as another option."
+  "validation.bundle.choice": "This bundle contains the same items in the same quantities as another option.",
+  "ui.row.horizontal": "Horizontal",
+  "ui.row.vertical": "Vertical",
+  "ui.row.spacing": "Spacing",
+  "ui.row.help": "Distance between adjacent task centers in GUI units."
 }
