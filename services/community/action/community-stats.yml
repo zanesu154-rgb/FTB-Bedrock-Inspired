@@ -1,0 +1,28 @@
+name: Community statistics
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: community-statistics
+  cancel-in-progress: false
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: zanesu154-rgb/FTB-Bedrock-Inspired
+          ref: main
+          sparse-checkout: services/community/action
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --input-type=module -e 'import {syncStats} from "./services/community/action/stats.mjs"; await syncStats(process.env)'
+        env:
+          BTB_COMMUNITY: ${{ secrets[vars.COMMUNITY_TOKEN_NAME || 'BTB_COMMUNITY'] }}
+          SERVICE_URL: ${{ vars.SERVICE_URL || 'https://btb-community.up.railway.app' }}
+          PAGES_BRANCH: ${{ vars.PAGES_BRANCH || 'gh-pages' }}

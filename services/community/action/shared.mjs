@@ -29,21 +29,28 @@ export function github(token, http = fetch) {
   };
 }
 
+const discordText = (text) => text.replace(/[\\`*_~|<>@#\[\]()]/g, "\\$&").replace(/^([>+\-])/gm, "\\$1");
+
 export async function notify(url, issue, meta, result, review, http = fetch) {
   if (!url) return console.info("Discord disabled");
   try {
     const embed = {
-      title: result + " · " + meta.title,
+      title: result + " · " + discordText(meta.title),
       url: issue.html_url,
-      description: meta.type + " · " + meta.author,
+      description:
+        meta.type +
+        " · " +
+        discordText(meta.author) +
+        "\n" +
+        discordText([...meta.description].slice(0, 300).join("")),
     };
     if (review) {
       const entries = Object.entries(review.files);
       const first = entries.find(([name]) => name.startsWith("screenshot_"));
       if (first) embed.image = { url: first[1] };
       embed.fields = [
-        { name: "语言", value: meta.language },
-        { name: "许可", value: meta.license },
+        { name: "语言", value: discordText(meta.language) },
+        { name: "许可", value: discordText(meta.license) },
         { name: "含脚本", value: meta.hasScripts ? "是" : "否" },
         { name: "联系方式", value: review.contact || "未填写" },
         ...entries.map(([name, url]) => ({ name, value: "[下载（72 小时有效）](" + url + ")" })),
@@ -61,4 +68,25 @@ export async function notify(url, issue, meta, result, review, http = fetch) {
     console.warn("Discord notification failed");
     return false;
   }
+}
+
+const hosts = new Set([
+  "curseforge.com",
+  "www.curseforge.com",
+  "mcpedl.com",
+  "www.mcpedl.com",
+  "github.com",
+  "modrinth.com",
+]);
+export function normalizeAddons(rows) {
+  return rows.map((row) => {
+    const { name, url } = typeof row === "string" ? { name: row } : row;
+    if (typeof name !== "string" || !name.trim() || [...name].length > 100) throw Error("Invalid addon");
+    if (url === undefined) return { name };
+    if (typeof url !== "string" || !/^https:\/\//i.test(url) || /[\s\\]/.test(url))
+      throw Error("Invalid addon URL");
+    const parsed = new URL(url);
+    if (!hosts.has(parsed.hostname) || parsed.username || parsed.password) throw Error("Invalid addon host");
+    return { name, url };
+  });
 }

@@ -16,7 +16,18 @@ for (const key of [
 }
 const store = storage(env);
 const api = github(env.BTB_Community);
-await createApp({ env, store, api }).listen({ host: "0.0.0.0", port: Number(env.PORT || 3000) });
+const app = createApp({ env, store, api });
+await app.listen({ host: "0.0.0.0", port: Number(env.PORT || 3000) });
 const sweep = () => cleanup(store, api).catch(() => console.warn("Storage sweep failed"));
 sweep();
 setInterval(sweep, 86400000).unref();
+
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, async () => {
+    try {
+      await app.close();
+    } catch {
+      console.error("Final usage save failed");
+      process.exitCode = 1;
+    }
+  });

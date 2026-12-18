@@ -1,3 +1,4 @@
+import { normalizeAddons } from "./action/shared.mjs";
 import { parseDocument, DomUtils } from "htmlparser2";
 import yauzl from "yauzl";
 import { decodeBackup } from "../../src/store/backup.ts";
@@ -40,15 +41,28 @@ function metadata(raw) {
       m.contact.length > 254)
   )
     fail("invalid_meta");
+  if (
+    typeof m.description !== "string" ||
+    !m.description.trim() ||
+    [...m.description].length > 2000 ||
+    /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(m.description)
+  )
+    fail("invalid_meta");
+  let requiredAddons;
+  try {
+    requiredAddons = normalizeAddons(m.requiredAddons).map((a) => ({ ...a, name: plain(a.name, 100) }));
+  } catch {
+    fail("invalid_meta");
+  }
   return {
     contact: m.contact,
     type: m.type,
     title: plain(m.title, 100),
-    description: plain(m.description, 500),
+    description: m.description,
     author: plain(m.author, 80),
     language: plain(m.language, 32),
     license: m.license,
-    requiredAddons: m.requiredAddons.map((a) => plain(a, 100)),
+    requiredAddons,
     hasScripts: m.hasScripts,
   };
 }

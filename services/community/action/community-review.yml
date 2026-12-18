@@ -1,7 +1,7 @@
 name: Community review
 on:
   issues:
-    types: [labeled, closed]
+    types: [labeled, unlabeled, closed]
 permissions:
   contents: read
 concurrency:
@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   review:
-    if: contains(github.event.issue.labels.*.name, 'submission')
+    if: (github.event.action != 'unlabeled' || github.event.label.name == 'featured') && contains(github.event.issue.labels.*.name, 'submission')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

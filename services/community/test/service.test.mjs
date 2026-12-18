@@ -1,3 +1,4 @@
+import { syncStats } from "../action/stats.mjs";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
@@ -50,6 +51,7 @@ function fixture(captcha = true, discordStatus = 204) {
   const objects = new Map(),
     notifications = [];
   const store = {
+    readUses: async () => null,
     put: async (id, name, bytes) => objects.set(id + "/" + name, bytes),
     delete: async (id, name) => objects.delete(id + "/" + name),
     sign: async (id, name, seconds = 900) =>
@@ -62,6 +64,7 @@ function fixture(captcha = true, discordStatus = 204) {
   };
   const http = async (url, init) => {
     const { hostname, pathname, searchParams } = new URL(url);
+    if (hostname === "zanesu154-rgb.github.io") return Response.json(index ?? { version: 1, items: [] });
     if (hostname === "api.hcaptcha.com") {
       expect(init.body.get("response")).toBe("answer");
       return Response.json({ success: captcha });
@@ -111,7 +114,11 @@ function fixture(captcha = true, discordStatus = 204) {
       const name = searchParams.get("name");
       expect(init.body.byteLength).toBeGreaterThan(0);
       assets.set(name, init.body);
-      releases[0].assets.push({ name, browser_download_url: "https://example.test/" + name });
+      releases[0].assets.push({
+        name,
+        download_count: name.startsWith("screenshot") ? 100 : 2,
+        browser_download_url: "https://example.test/" + name,
+      });
       return Response.json({});
     }
     if (path === "releases/9" && body) {
@@ -124,8 +131,10 @@ function fixture(captcha = true, discordStatus = 204) {
     else if (path === "git/commits/c" + head) return Response.json({ tree: { sha: "t" + head } });
     else if (path === "git/trees/t" + head)
       return Response.json({
-        tree: [...pages.keys()].map((path) => ({ path, type: "blob" })),
+        tree: [...pages.keys()].map((path) => ({ path, type: "blob", sha: "previous" })),
       });
+    else if (path === "git/blobs/previous")
+      return Response.json({ content: Buffer.from(pages.get("community/index.json")).toString("base64") });
     else if (path === "git/blobs") {
       const sha = "blob" + blobs.size;
       blobs.set(sha, Buffer.from(body.content, body.encoding));
@@ -176,6 +185,9 @@ function fixture(captcha = true, discordStatus = 204) {
   }
   return {
     submit,
+    get release() {
+      return releases[0];
+    },
     pages,
     assets,
     commits,
@@ -243,7 +255,7 @@ describe("community", () => {
       meta.contact,
       meta.author,
       meta.type,
-      meta.language,
+      JSON.stringify(meta.language.replace("_","\\_")),
       meta.license,
       "含脚本",
       "mcaddon_pc.mcaddon?ttl=259200",
@@ -305,6 +317,80 @@ describe("community", () => {
     expect(f.commits.at(-1)).toEqual([path, index]);
     expect(f.pages.has(path)).toBe(false);
     expect(f.index.items).toEqual([]);
+  });
+  it("preserves Markdown, escapes notifications and accepts exactly 2000 code points", async () => {
+    const f = fixture();
+    const description = "**<tag>**\n" + "😀".repeat(1990);
+    const url = "https://www.curseforge.com/minecraft/foo";
+    const res = await f.submit({ ...meta, description, requiredAddons: ["old", { name: "new", url }] });
+    expect(res.statusCode).toBe(201);
+    expect(f.issue.body).not.toContain("<tag>");
+    const text = f.notifications[0].embeds[0].description;
+    expect(text).not.toContain("**");
+    expect(text.match(/😀/gu)).toHaveLength(290);
+    f.issue.labels.push({ name: "approved" });
+    await review(7, env, f.http);
+    expect(f.index.items[0]).toMatchObject({
+      description,
+      requiredAddons: [{ name: "old" }, { name: "new", url }],
+    });
+    for (const value of [description + "a", "abc\u0001"])
+      expect((await f.submit({ ...meta, description: value })).json().error).toBe("invalid_meta");
+  });
+  it.each([
+    "http://github.com",
+    "https://github.com.example.org",
+    "https://github.com@other.test",
+    "javascript:alert(1)",
+    "https://www.modrinth.com",
+    "invalid",
+  ])("blocks %s", async (url) => {
+    expect((await fixture().submit({ ...meta, requiredAddons: [{ name: "bad", url }] })).json()).toEqual({
+      error: "invalid_meta",
+    });
+  });
+  it.each(["work", "template"])("keeps %s shape, stats and featured independent", async (type) => {
+    const f = fixture();
+    const backup = await readFile("../../public/tour/demo-project.json");
+    const data = JSON.parse(backup);
+    const { id } = (
+      await f.submit(
+        { ...meta, type },
+        { ...standard, mcaddon_mobile: standard.mcaddon_pc, backup: ["a.json", backup] },
+      )
+    ).json();
+    f.issue.labels.push({ name: "approved" });
+    await review(7, env, f.http);
+    const shape = f.index.items[0].shape;
+    expect(shape.quests).toBe(data.config.campaigns[0].quests.length);
+    expect(shape.chapters).toBe(data.config.campaigns[0].chapters.length);
+    expect(shape.preview.nodes.length).toBeGreaterThan(0);
+    let count = 7;
+    const http = (url, init) =>
+      new URL(url).pathname === "/api/stats" ? Response.json({ uses: { [id]: count } }) : f.http(url, init);
+    await syncStats(env, http);
+    const expected = type === "template" ? { downloads: 2, uses: 7 } : { downloads: 4 };
+    expect(f.index.items[0].stats).toEqual(expected);
+    const at = f.index.statsAt;
+    expect(Date.parse(at)).toBeGreaterThan(0);
+    await syncStats(env, http);
+    expect(f.commits).toHaveLength(2);
+    f.issue.labels.push({ name: "featured" });
+    const toggle = () => review(7, { ...env, TRIGGER_LABEL: "featured" }, f.http);
+    await toggle();
+    expect(f.index.items[0]).toMatchObject({ featured: true, shape, stats: expected });
+    expect(f.index.statsAt).toBe(at);
+    if (type === "template") count++;
+    else f.release.assets.find((a) => a.name === "mcaddon_pc.mcaddon").download_count++;
+    await syncStats(env, http);
+    expect(f.index.items[0].featured).toBe(true);
+    f.issue.labels.pop();
+    await toggle();
+    expect(f.index.items[0].featured).toBeUndefined();
+    expect(f.index.items[0].stats).toEqual(
+      type === "template" ? { downloads: 2, uses: 8 } : { downloads: 5 },
+    );
+    expect(f.commits).toHaveLength(5);
   });
   it("uses the editor backup validator", async () => {
     const backup = await readFile("../../public/tour/demo-project.json");
