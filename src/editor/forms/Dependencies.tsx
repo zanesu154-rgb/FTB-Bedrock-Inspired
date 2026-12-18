@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { jumpToQuest } from "../questSearch";
 import { deadlockPath } from "../../schema/dependencies";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -77,12 +78,12 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         {feedback}
       </label>
       <label className="field">{uiText("ui.dependencyMode")}
-        <select aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
+        <MiddleSelect aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
           const depMode = event.target.value as Quest["depMode"];
           onChange({ depMode, depCount: depMode === "count" ? quest.depCount ?? 1 : undefined });
         }}>
           <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option><option value="count">{uiText("ui.completeNPrerequisites")}</option>
-        </select>
+        </MiddleSelect>
       </label>
     </div>
     {quest.depMode === "count" && <label className="field">{uiText("ui.requiredPrerequisiteCount")}

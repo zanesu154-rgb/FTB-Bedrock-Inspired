@@ -20,7 +20,7 @@ try {
     await page.locator(".package-shell").waitFor();
     if (!mobile) {
       await page.getByRole("button", { name: "皮肤", exact: true }).click();
-      await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+      await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
     }
     const tree = page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true });
     if (!(await tree.isVisible())) await page.getByRole("button", { name: "项目 / 章节", exact: true }).click();

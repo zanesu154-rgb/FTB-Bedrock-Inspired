@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { catalogLocale } from "../../i18n/registry";
 import { useState } from "react";
 import { anyOfKind, conditionTargets, MAX_ALTERNATIVES, withTargets, type AnyOfCondition } from "../../schema/anyOf";
@@ -38,10 +39,10 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
   };
   return <div className="field any-of-fields">
     {families.length > 0 && <label className="field">{uiText("ui.itemFamily")}
-      <select value={group?.id ?? ""} onChange={event => chooseFamily(event.target.value)}>
+      <MiddleSelect value={group?.id ?? ""} onChange={event => chooseFamily(event.target.value)}>
         <option value="">{alternatives.length ? uiText("ui.customAlternatives") : uiText("ui.none2")}</option>
         {families.map(family => <option key={family.id} value={family.id}>{family.name[siteLocale] ?? family.name[catalogLocale(locale)]}</option>)}
-      </select>
+      </MiddleSelect>
     </label>}
     <span>{uiText("ui.alternativesAnyOfThemCountsTowardTheSame")}</span>
     <div className="any-of-chips">

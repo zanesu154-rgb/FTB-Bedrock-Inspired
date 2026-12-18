@@ -82,7 +82,7 @@ try {
     await modal.getByRole("button", { name: "确认", exact: true }).click();
     await modal.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "皮肤", exact: true }).click();
-    await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
     const toggle = shell.locator('[data-ui-control="btb_drawer_toggle"]');
     const drawer = shell.locator('[data-ui-control="btb_drawer"]');
     const graph = shell.locator('[data-ui-control="graph"]');

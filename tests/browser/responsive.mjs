@@ -139,6 +139,10 @@ try {
     const desktop = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
     await skipStartupDialogs(desktop);
     await desktop.goto(url);
+    await desktop.locator(".view-menu summary").click();
+    assert.match(await desktop.locator("body").evaluate(el => getComputedStyle(el).fontFamily), /^Inter/);
+    await desktop.getByRole("combobox", { name: "界面字体" }).selectOption("pixel");
+    await desktop.locator(".view-menu summary").click();
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");
       return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith(`"mac's Minecraft", Unifont`);

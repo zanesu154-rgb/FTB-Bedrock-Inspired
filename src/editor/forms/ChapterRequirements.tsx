@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useState } from "react";
 import type { Campaign, Chapter } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -23,7 +24,7 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
   return <section>
     <p>{uiText("ui.requiredQuests")} · {campaign.quests.filter(quest => quest.chapterId === chapter.id).length || uiText("ui.noRequiredQuests")}</p>
     <label className="field">{uiText("ui.chapterUnlock")}
-      <select {...attributes} value={showPicker ? "quests" : requirement ? "previous" : "none"} onChange={event => {
+      <MiddleSelect {...attributes} value={showPicker ? "quests" : requirement ? "previous" : "none"} onChange={event => {
         const mode = event.target.value;
         setPicking(mode === "quests");
         setQuery("");
@@ -32,14 +33,14 @@ export function ChapterRequirements({ campaign, chapter }: { campaign: Campaign;
         <option value="none">{uiText("ui.noRequirements")}</option>
         <option value="quests">{uiText("ui.specificQuests")}</option>
         <option value="previous">{uiText("ui.previousChapter")}{previous ? ` · ${title(previous.titleKey)}` : ""}</option>
-      </select>
+      </MiddleSelect>
       {feedback}
     </label>
     {showPicker && <>
       <label className="field">{uiText("ui.dependencyMode")}
-        <select disabled={!explicit} value={selection.mode} onChange={event => update({ requires: { ...selection, mode: event.target.value as "all" | "any" } })}>
+        <MiddleSelect disabled={!explicit} value={selection.mode} onChange={event => update({ requires: { ...selection, mode: event.target.value as "all" | "any" } })}>
           <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       <div className="dependency-tags">{selection.quests.map(id => {
         const quest = campaign.quests.find(value => value.id === id);

@@ -7,21 +7,21 @@ import { Markdown, summary } from "../../src/community/Markdown";
 import { item, metadata, validAddonUrl } from "../../src/community/api";
 
 it.each(["light", "dark"])("checks %s theme text on allowed surfaces", (mode) => {
-  const css = readFileSync("src/community/theme.css", "utf8");
+  const css = readFileSync("src/ui/tokens.css", "utf8");
   const body = css.split('data-theme="' + mode + '"]')[1].split("}")[0];
   const colors = Object.fromEntries(
     [...body.matchAll(/--([\w-]+):\s*(#[a-fA-F0-9]{6})/g)].map((m) => [m[1], m[2]]),
   );
-  expect(Object.keys(colors)).toHaveLength(15);
+  expect(Object.keys(colors)).toHaveLength(20);
   function check(fg: string, bg: string) {
     expect(contrastRatio(colors[fg], colors[bg]), mode + " " + fg + " on " + bg).toBeGreaterThanOrEqual(4.5);
   }
   for (const bg of ["bg", "surface", "subtle"]) {
-    for (const fg of ["text", "text-2", "muted"]) check(fg, bg);
-    if (bg !== "subtle") for (const fg of ["faint", "accent", "accent-hover"]) check(fg, bg);
+    for (const fg of ["default-text", "text-2", "muted", "success", "danger", "info", "warning"]) check(fg, bg);
+    if (bg !== "subtle") for (const fg of ["faint", "default-accent", "accent-hover"]) check(fg, bg);
   }
-  for (const bg of ["accent", "accent-hover"]) check("on-accent", bg);
-  check("bg", "text");
+  for (const bg of ["default-accent", "accent-hover"]) check("on-accent", bg);
+  check("bg", "default-text");
 });
 it("renders only safe markdown and makes plain summaries", () => {
   const html = renderToStaticMarkup(

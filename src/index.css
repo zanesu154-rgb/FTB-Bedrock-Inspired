@@ -1,3 +1,4 @@
+@import "./ui/tokens.css";
 @import "tailwindcss";
 
 @font-face {
@@ -20,29 +21,7 @@
 
 
 :root {
-  color-scheme: dark;
-  --bg: #0f1115;
-  --panel: #161a21;
-  --panel-2: #1d222b;
-  --overlay: #1d222b;
-  --input: #0f1115;
-  /* Suggested #2a313c / #3d4756 sit under 3:1 on these surfaces, so borders are lighter. */
-  --line: #64748b;
-  --line-hover: #8b98a8;
-  --default-text: #ffffff;
-  --muted: #b6bfcc;
-  --faint: #8a94a3;
-  --default-accent: #4ade80;
-  --accent-2: #143024;
-  --error: #f87171;
-  --warning: #fbbf24;
-  --info: #60a5fa;
-  --success: #4ade80;
-  --action: #4ade80;
-  --on-action: #0f1115;
-  --danger: #f87171;
-  --on-danger: #0f1115;
-  --focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-family: var(--ui-font);
   --shade: #000000;
   --game-text: #f0f2f4;
   --game-dark-text: #232629;
@@ -56,40 +35,10 @@
   --game-overflow: #f87171;
   --game-outline: #6ef3da;
   --game-label-shadow: #101827;
-  --text: var(--custom-text, var(--default-text));
-  --accent: var(--custom-accent, var(--default-accent));
-  --fallback-font: "Unifont", "Noto Sans SC", sans-serif;
-  --editor-font: "mac's Minecraft", var(--fallback-font);
-  font-family: var(--editor-font);
 }
 
 .json-ui-scene[lang="zh_CN"] {
-  --editor-font: var(--fallback-font);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f6f8f7;
-  --panel: #ffffff;
-  --panel-2: #e7eee9;
-  --overlay: #ffffff;
-  --input: #ffffff;
-  --line: #6d7c74;
-  --line-hover: #3e4c44;
-  --default-text: #122017;
-  --muted: #3e4c44;
-  --faint: #5c6b63;
-  /* #4ade80 on white is 1.74:1, so light-theme text and focus use a darker green. Buttons keep the bright fill. */
-  --default-accent: #15803d;
-  --accent-2: #dcfce7;
-  --error: #b91c1c;
-  --warning: #a16207;
-  --info: #1d4ed8;
-  --success: #166534;
-  --action: #4ade80;
-  --on-action: #0f1115;
-  --danger: #b91c1c;
-  --on-danger: #ffffff;
+  --game-font: var(--fallback-font);
 }
 
 html,
@@ -113,7 +62,7 @@ textarea {
 }
 
 code, kbd, pre, samp {
-  font-family: var(--editor-font);
+  font-family: var(--ui-font);
 }
 
 button {
@@ -137,7 +86,7 @@ svg image {
   gap: 8px;
   height: 44px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   background: var(--input);
   font-size: 13px;
 }
@@ -151,8 +100,9 @@ svg image {
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
 select,
 textarea {
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-height: 36px;
   background: var(--input);
   color: var(--text);
   padding: 6px 8px;
@@ -162,7 +112,7 @@ textarea {
 /* Unifont's tall line box gets clipped by Chrome's select on Windows when the height comes from
    vertical padding; a fixed height with no vertical padding lets the browser centre the text. */
 select {
-  height: calc(1em + 17px);
+  height: 36px;
   padding-block: 0;
   line-height: normal;
 }
@@ -178,7 +128,7 @@ select:focus-visible,
 textarea:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 input:disabled,
@@ -229,7 +179,7 @@ input { accent-color: var(--accent); }
 .secondary:hover {
   background: var(--panel-2);
   color: var(--text);
-  border-color: var(--line-hover);
+  border-color: var(--border-strong);
 }
 
 .topbar button:active,
@@ -242,7 +192,7 @@ input { accent-color: var(--accent); }
 
 button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .secondary {
@@ -254,9 +204,9 @@ button:focus-visible {
 .modal-action {
   border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--action);
+  background: var(--surface);
   padding: 6px 12px;
-  color: var(--on-action);
+  color: var(--accent);
 }
 
 .primary:hover,
@@ -290,14 +240,14 @@ button:focus-visible {
 }
 
 .pack-col {
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--border);
   padding: 16px 12px;
 }
 
 .prop-col {
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--border);
 }
 
 .pack-label {
@@ -344,8 +294,7 @@ button:focus-visible {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  background:
-    radial-gradient(circle at 50% 40%, var(--panel-2) 0, var(--bg) 55%);
+  background: var(--canvas);
 }
 
 .canvas-tools {
@@ -368,7 +317,7 @@ button:focus-visible {
 }
 
 .page-frame {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--input);
   box-shadow: 0 18px 50px color-mix(in srgb, var(--shade) 35%, transparent);
@@ -378,7 +327,7 @@ button:focus-visible {
   display: flex;
   justify-content: space-between;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-size: 12px;
 }
@@ -393,7 +342,7 @@ button:focus-visible {
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   padding: 8px;
   font-size: 13px;
 }
@@ -407,7 +356,7 @@ button:focus-visible {
 }
 
 .prop-tabs button:hover {
-  border-color: var(--line-hover);
+  border-color: var(--border-strong);
   color: var(--text);
   background: var(--panel-2);
 }
@@ -522,7 +471,7 @@ button:focus-visible {
 .tech {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .icon-row {
@@ -534,7 +483,7 @@ button:focus-visible {
 .icon-swatch {
   width: 42px;
   height: 42px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--input);
   object-fit: contain;
@@ -584,7 +533,7 @@ button:focus-visible {
 
 .quest-page-boundary {
   fill: var(--panel-2);
-  stroke: var(--line);
+  stroke: var(--border);
 }
 
 .quest-map-svg {
@@ -593,7 +542,7 @@ button:focus-visible {
 
 .chapter-name {
   width: 7rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--input);
   color: var(--text);
@@ -622,10 +571,7 @@ button:focus-visible {
   margin-inline-start: auto;
 }
 
-.topbar .primary {
-  background: var(--action);
-  color: var(--on-action);
-}
+
 
 .canvas-col,
 .quest-map-stage {
@@ -664,7 +610,7 @@ dialog.modal-root[open] {
   width: min(92vw, 32rem);
   max-height: min(86dvh, 100% - 24px);
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
   box-shadow: 0 18px 50px color-mix(in srgb, var(--shade) 50%, transparent);
@@ -695,7 +641,7 @@ dialog.modal-root[open] {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .modal-footer button {
@@ -705,9 +651,9 @@ dialog.modal-root[open] {
 
 .modal-action {
   border-radius: 6px;
-  background: var(--action);
+  background: var(--surface);
   padding: 6px 14px;
-  color: var(--on-action);
+  color: var(--accent);
 }
 
 .modal-panel button:disabled {
@@ -751,7 +697,7 @@ dialog.modal-root[open] {
     gap: 4px;
     width: min(92vw, 340px);
     padding: 8px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--panel);
     box-shadow: 0 10px 30px color-mix(in srgb, var(--shade) 40%, transparent);
@@ -780,7 +726,7 @@ dialog.modal-root[open] {
     display: flex;
     gap: 6px;
     padding: 4px 8px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
 
   .mobile-panel-tabs button {
@@ -833,7 +779,7 @@ dialog.modal-root[open] {
     flex-direction: column;
     max-height: min(55dvh, 520px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 12px 12px 0 0;
     background: var(--panel);
     box-shadow: 0 -8px 28px color-mix(in srgb, var(--shade) 35%, transparent);
@@ -849,7 +795,7 @@ dialog.modal-root[open] {
     justify-content: space-between;
     flex: none;
     padding: 0 12px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
     color: var(--muted);
     touch-action: none;
   }
@@ -960,7 +906,7 @@ dialog.modal-root[open] {
   left: 0;
   width: min(80vw, 22rem);
   padding: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
 }
@@ -1019,7 +965,7 @@ dialog.modal-root[open] {
   flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--panel);
 }
@@ -1046,7 +992,7 @@ dialog.modal-root[open] {
 }
 
 .locale-picker {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 5px;
   padding: 4px;
   background: var(--panel);
@@ -1099,7 +1045,7 @@ dialog.modal-root[open] {
   max-width: min(28rem, calc(100vw - 24px));
   margin: 0;
   padding: 6px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--panel);
   color: var(--warning);
@@ -1126,7 +1072,7 @@ dialog.modal-root[open] {
 .tree-children {
   margin-left: 10px;
   padding-left: 6px;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--border);
 }
 
 .tree-entry,
@@ -1157,7 +1103,7 @@ dialog.modal-root[open] {
 
 .inspector-quest details {
   padding: 6px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 6px;
 }
 
@@ -1185,7 +1131,7 @@ dialog.modal-root[open] {
   gap: 8px 12px;
   padding: 0.35rem 0.65rem;
   color: var(--muted);
-  font: normal 0.8rem / 1.4 var(--editor-font);
+  font: normal 0.8rem / 1.4 var(--ui-font);
 }
 
 .preview-boundaries > label {
@@ -1205,7 +1151,7 @@ dialog.modal-root[open] {
   min-width: max-content;
   height: calc(1em + 9px);
   padding: 0 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--input);
 }
@@ -1242,7 +1188,7 @@ dialog.modal-root[open] {
 .json-ui-scene {
   color-scheme: dark;
   color: var(--game-text);
-  font: 8px var(--editor-font);
+  font: 8px var(--game-font);
 }
 
 .json-ui-control {
@@ -1431,7 +1377,7 @@ dialog.modal-root[open] {
   inset: 100% auto auto 0;
   min-width: 104px;
   padding: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--panel);
 }
@@ -1579,7 +1525,7 @@ dialog.modal-root[open] {
   min-width: 5.5rem;
   flex: none;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: .35rem;
   padding: 0 .5rem;
   box-sizing: border-box;
@@ -1624,7 +1570,7 @@ dialog.modal-root[open] {
   padding: 4px 0;
 }
 .menu-group + .menu-group {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .menu-label {
   margin: 0;
@@ -1653,7 +1599,7 @@ dialog.modal-root[open] {
 .file-menu-items label.tree-btn:hover,
 .file-menu-items summary:hover {
   background: var(--panel-2);
-  border-color: var(--line-hover);
+  border-color: var(--border-strong);
 }
 .file-menu-items button[aria-current="true"] {
   color: var(--accent);
@@ -1667,7 +1613,7 @@ dialog.modal-root[open] {
 .shortcut-list kbd {
   margin-left: auto;
   flex: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 1px 6px;
   background: var(--bg);
@@ -1703,7 +1649,7 @@ dialog.modal-root[open] {
   gap: .3rem;
   padding: .75rem 1rem;
   margin: .3rem .35rem .65rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: .45rem;
   background: var(--accent-2);
 }
@@ -1715,16 +1661,16 @@ dialog.modal-root[open] {
   background: var(--success);
 }
 .project-card[data-issues="true"]::after { background: var(--error); }
-.tree-tools button { border: 1px dashed var(--line); }
+.tree-tools button { border: 1px dashed var(--border); }
 .tree-entry small { margin-left: auto; color: var(--muted); }
 .current-tasks {
   padding: .7rem .4rem;
   margin-top: .7rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .current-tasks h3 { margin: 0 0 .35rem; font-size: .85rem; }
 .current-tasks .tree-btn[aria-current="true"] { background: var(--accent-2); }
-.next-version { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .7rem; }
+.next-version { border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .7rem; }
 @media (max-width: 900px) {
   .topbar { flex-wrap: wrap; }
   .editor-level { order: 2; }
@@ -1754,25 +1700,25 @@ dialog.modal-root[open] {
 .addon-list ul { padding-left: 1.2rem; margin: .4rem 0 0; }
 @media (min-width: 960px) {
   .file-menu > .file-menu-items:has(.addon-list) { padding-right: 18rem; width: 40rem; box-sizing: border-box; }
-  .file-menu .addon-list { position: absolute; right: 0; top: 0; width: 17.5rem; box-sizing: border-box; max-height: 100%; border-left: 1px solid var(--line); }
+  .file-menu .addon-list { position: absolute; right: 0; top: 0; width: 17.5rem; box-sizing: border-box; max-height: 100%; border-left: 1px solid var(--border); }
 }
 .pack-catalog-import label { cursor: pointer; }
 .pack-catalog-import small, .item-picker code { color: var(--muted); overflow-wrap: anywhere; }
-.item-picker-results { display: grid; max-height: 12rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--line); border-radius: .4rem; }
+.item-picker-results { display: grid; max-height: 12rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--border); border-radius: .4rem; }
 .item-picker-results button { text-align: left; padding: .25rem .4rem; }
 .item-picker-results button:hover, .item-picker-results button:focus-visible { background: var(--accent-2); }
 .pack-catalog-import label:focus-within { outline: 2px solid var(--accent); border-radius: .3rem; }
 
-.entry-card { margin: 8px 0; padding: 10px; background: var(--input); border: 1px solid var(--line); border-radius: 8px; }
+.entry-card { margin: 8px 0; padding: 10px; background: var(--input); border: 1px solid var(--border); border-radius: 8px; }
 .entry-card header, .entry-card footer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .entry-card header strong { flex: 1; }
-.entry-card footer { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.entry-card footer { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
 .entry-ordinal { color: var(--muted); }
 .entry-type-icon { color: var(--accent); }
 .entry-summary { color: var(--success); margin: 7px 0; overflow-wrap: anywhere; }
 .entry-checkbox { display: flex; gap: 7px; align-items: center; }
 .entry-type-options { display: grid; gap: 6px; }
-.entry-type-options button { padding: 8px; text-align: left; display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 6px; }
+.entry-type-options button { padding: 8px; text-align: left; display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; align-items: center; border: 1px solid var(--border); border-radius: 6px; }
 .entry-type-options button[aria-pressed="true"] { border-color: var(--accent); }
 .entry-type-options small { grid-column: 2; color: var(--muted); }
 .field-issues { display: grid; gap: 2px; }
@@ -1783,13 +1729,13 @@ dialog.modal-root[open] {
 .outline-issues .tree-warning { margin: 0; flex-shrink: 0; }
 .outline-issues .tree-warning[data-severity="warning"] { background: var(--warning); }
 .appearance-icon { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.appearance-thumbnail { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 6px; }
+.appearance-thumbnail { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--border); border-radius: 6px; }
 .appearance-thumbnail img, .icon-grid img { width: 29px; height: 29px; object-fit: contain; image-rendering: pixelated; }
 .appearance-icon > div:last-child { display: flex; gap: 6px; flex-wrap: wrap; }
 .shape-picker, .icon-grid { display: grid; gap: 6px; }
 .shape-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
 .icon-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); margin: 10px 0; }
-.shape-picker button, .icon-grid button { display: grid; place-items: center; gap: 5px; padding: 7px 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
+.shape-picker button, .icon-grid button { display: grid; place-items: center; gap: 5px; padding: 7px 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; }
 .shape-picker button[aria-pressed="true"], .icon-grid button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-2); }
 .icon-grid span { font-size: .8rem; }
 .dependency-tags, .dependency-fields, .quest-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -1798,14 +1744,14 @@ dialog.modal-root[open] {
 .dependency-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 7px; border-radius: 6px; background: var(--accent-2); }
 .dependency-tag button { font-size: 1.15rem; padding-inline: 3px; }
 .dependency-tag img, .dependency-options img { width: 20px; height: 20px; image-rendering: pixelated; object-fit: contain; }
-.dependency-options { max-height: 195px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.dependency-options { max-height: 195px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
 .dependency-options > button { display: flex; gap: 8px; align-items: center; width: 100%; padding: 6px; text-align: start; }
 .dependency-options button:hover, .dependency-options button:focus-visible { background: var(--accent-2); }
 .dependency-options small { display: block; color: var(--muted); }
 .dependency-options .dependency-location { color: var(--warning); }
 [data-dependency-highlight] .node-ring { stroke: var(--warning); stroke-width: 2; }
 .quest-actions { padding: 6px 0; }
-.canvas-actionbar { padding-inline: 12px; border-top: 1px solid var(--line); }
+.canvas-actionbar { padding-inline: 12px; border-top: 1px solid var(--border); }
 .section-summary { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; width: calc(100% - 1.2em); vertical-align: middle; }
 .section-summary-value { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .82em; }
 
@@ -1817,7 +1763,7 @@ dialog.modal-root[open] {
   max-height: calc(100vh - 8px);
   overflow: auto;
   padding: 5px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--panel-2);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 53%, transparent);
@@ -1885,7 +1831,7 @@ dialog.modal-root[open] {
 .dependency-tag button.dependency-location { width: auto; padding: 0 4px; text-decoration: underline; }
 
 .resource-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: min(42vh, 360px); overflow: auto; }
-.resource-options button, .resource-trigger { display: flex; align-items: center; gap: 8px; padding: 5px; border: 1px solid var(--line); border-radius: 5px; text-align: left; }
+.resource-options button, .resource-trigger { display: flex; align-items: center; gap: 8px; padding: 5px; border: 1px solid var(--border); border-radius: 5px; text-align: left; }
 .resource-options button:is(:hover, [aria-pressed="true"]) { background: var(--accent-2); border-color: var(--accent); }
 .resource-item button { justify-content: center; }
 .resource-entity, .resource-dimension { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
@@ -1895,14 +1841,14 @@ dialog.modal-root[open] {
 .resource-selected > .field { margin-left: auto; width: 85px; }
 .resource-art { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; background: var(--panel-2); border-radius: 3px; }
 .any-of-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.any-of-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 3px; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; }
+.any-of-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 3px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; }
 .any-of-chip .resource-art { width: 20px; height: 20px; }
 .any-of-chip .resource-art img { width: 18px; height: 18px; }
 .any-of-chip button { padding: 0 5px; min-height: 0; line-height: 18px; }
 .any-of-chips > button { font-size: 12px; padding: 2px 8px; }
 .resource-art img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .resource-selected > .resource-art { width: 44px; height: 44px; }
-.entry-toolbar { display: grid; gap: 6px; margin-bottom: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.entry-toolbar { display: grid; gap: 6px; margin-bottom: 10px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
 .entry-toolbar-row { display: grid; grid-template-columns: 42px 1fr; gap: 6px; align-items: start; }
 .entry-toolbar-row > span { align-self: start; padding-top: 6px; color: var(--text); }
 /* Share the wider English label across both rows, even while the font loads. */
@@ -1926,11 +1872,11 @@ dialog.modal-root[open] {
   :root[lang="en"] .entry-toolbar-row > span { min-height: 0; }
 }
 .entry-toolbar-icons { display: flex; flex-wrap: wrap; gap: 5px; }
-.entry-toolbar-icons button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 4px; }
+.entry-toolbar-icons button { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 4px; }
 .entry-toolbar-icons button:is(:hover, :focus-visible) { border-color: var(--accent); }
 .entry-toolbar-icons small { position: absolute; inset: auto 0 0 auto; background: var(--input); padding: 0 2px; border-radius: 3px; line-height: 1; }
 .entry-toolbar-icons .entry-toolbar-add { border-style: dashed; font-size: 18px; }
-.bundle-fields [data-bundle-row] { margin: 8px 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.bundle-fields [data-bundle-row] { margin: 8px 0; padding-top: 6px; border-top: 1px solid var(--border); }
 .bundle-fields [data-drag-over] { outline: 2px solid var(--accent); }
 .bundle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
 .bundle-grip { cursor: grab; touch-action: none; margin-right: auto; }
@@ -1943,7 +1889,7 @@ dialog.modal-root[open] {
   stroke-width: 3px;
   paint-order: stroke;
   fill: var(--game-text);
-  font: 8px var(--editor-font);
+  font: 8px var(--game-font);
   pointer-events: none;
 }
 
@@ -1959,18 +1905,18 @@ dialog.modal-root[open] {
 .detail-add:is(:hover, :focus-visible) { filter: brightness(1.2); outline: 1px solid rgb(255 255 255 / 0.85); }
 .detail-edit-menu { display: grid; place-items: center; border: 1px solid rgb(0 0 0 / 0.35); background: rgb(255 255 255 / 0.25); color: #303030; cursor: pointer; }
 .detail-edit-menu:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / 0.55); outline: none; }
-.detail-inline { border: 1px solid #f0b93a; background: rgb(0 0 0 / 0.8); color: #fff; font-size: 8px; line-height: 10px; padding: 1px 2px; outline: none; resize: none; }
+.detail-editor .detail-inline { min-height: 0; border: 1px solid #f0b93a; background: rgb(0 0 0 / 0.8); color: #fff; font-size: 8px; line-height: 10px; padding: 1px 2px; outline: none; resize: none; }
 .detail-inline-title { text-align: center; }
-.detail-popover { position: fixed; z-index: 95; overflow: auto; overscroll-behavior: contain; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); font-size: 13px; }
+.detail-popover { position: fixed; z-index: 95; overflow: auto; overscroll-behavior: contain; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); font-size: 13px; }
 .entry-tooltip { position: fixed; z-index: 120; max-width: 260px; padding: 4px 6px; pointer-events: none; color: #fff; background: rgb(16 0 16 / 0.94); border: 1px solid #2b0f63; border-radius: 2px; font-size: 12px; line-height: 1.35; }
 .entry-tooltip-sub { color: #aaa; }
 .entry-tooltip-error { color: #ff6b6b; }
 .family-choices { display: grid; gap: 6px; }
-.family-choices > button:not(.ghost) { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; padding: 6px; text-align: left; border: 1px solid var(--line); border-radius: 6px; }
+.family-choices > button:not(.ghost) { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; padding: 6px; text-align: left; border: 1px solid var(--border); border-radius: 6px; }
 .family-choices > button small { grid-column: 2; color: var(--muted); }
 .family-preview { display: grid; grid-template-columns: repeat(auto-fill, 36px); gap: 4px; margin-bottom: 8px; }
-.family-member, .family-add { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); }
-.family-member > button { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; padding: 0; line-height: 12px; font-size: 11px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); display: none; }
+.family-member, .family-add { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
+.family-member > button { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; padding: 0; line-height: 12px; font-size: 11px; border-radius: 50%; background: var(--panel); border: 1px solid var(--border); display: none; }
 .family-member:is(:hover, :focus-within) > button { display: block; }
 .canvas-status-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 12px; padding: 2px 8px; font-size: 11px; color: var(--game-text, #ddd); background: rgb(0 0 0 / 0.45); pointer-events: none; font-variant-numeric: tabular-nums; }
 .entry-error-dot { position: absolute; inset: -3px -3px auto auto; background: var(--error); width: 8px; height: 8px; border-radius: 50%; }
@@ -2079,7 +2025,7 @@ dialog.modal-root[open] {
   gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .theme-settings label, .theme-swatches {
@@ -2090,7 +2036,7 @@ dialog.modal-root[open] {
 }
 
 .theme-settings fieldset {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 5px;
   padding: 6px;
 }
@@ -2102,7 +2048,7 @@ dialog.modal-root[open] {
 .theme-swatches button[aria-pressed] {
   width: 25px;
   height: 25px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--swatch);
 }
@@ -2123,7 +2069,7 @@ dialog.modal-root[open] {
   right: 8px;
   bottom: 8px;
   padding: 2px 5px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--game-text);
   background: var(--game-info);
@@ -2195,7 +2141,7 @@ dialog.modal-root[open] {
   .workspace[data-properties="drawer"] { position: relative; grid-template-columns: 280px minmax(0, 1fr); }
   .workspace[data-properties="drawer"] > #details-panel {
     position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 340px; display: flex; flex-direction: column;
-    border-left: 1px solid var(--line); background: var(--panel);
+    border-left: 1px solid var(--border); background: var(--panel);
     box-shadow: -8px 0 24px color-mix(in srgb, var(--shade) 35%, transparent);
     transform: translateX(100%); visibility: hidden; transition: transform 0.15s ease, visibility 0.15s;
   }
@@ -2203,7 +2149,7 @@ dialog.modal-root[open] {
   .workspace[data-properties="drawer"] > #details-panel > .prop-col { flex: 1; min-height: 0; }
   .workspace[data-properties="drawer"] > .properties-drawer-handle {
     display: grid; place-items: center; position: absolute; z-index: 31; right: 0; top: 50%; width: 18px; height: 64px; padding: 0;
-    transform: translateY(-50%); border: 1px solid var(--line); border-right: 0; border-radius: 6px 0 0 6px; background: var(--panel); color: var(--text);
+    transform: translateY(-50%); border: 1px solid var(--border); border-right: 0; border-radius: 6px 0 0 6px; background: var(--panel); color: var(--text);
   }
   .workspace[data-drawer-open="true"] > .properties-drawer-handle { right: 340px; }
 }
@@ -2247,7 +2193,7 @@ dialog.modal-root[open] {
 .shell[data-layout="portrait"] .bottom-panel-header { display: none; }
 .shell[data-layout="portrait"] .bottom-panel > .pack-col,
 .shell[data-layout="portrait"] .bottom-panel > .prop-col { flex: 1; min-height: 0; overflow: auto; }
-.portrait-divider { position: relative; z-index: 1; background: var(--line); touch-action: none; outline: none; }
+.portrait-divider { position: relative; z-index: 1; background: var(--border); touch-action: none; outline: none; }
 .portrait-divider::after { content: ""; position: absolute; border-radius: 2px; background: var(--muted); opacity: 0.7; }
 .portrait-divider:is(:hover, :focus-visible, :active) { background: var(--accent-2); }
 .portrait-divider-row { grid-area: hdiv; cursor: row-resize; }
@@ -2269,7 +2215,7 @@ dialog.modal-root[open] {
   .workspace[data-tree="drawer"][data-properties="drawer"] { grid-template-columns: minmax(0, 1fr); }
   .workspace[data-tree="drawer"] > #tree-panel {
     position: absolute; z-index: 30; top: 0; left: 0; bottom: 0; width: 300px; display: flex; flex-direction: column;
-    border-right: 1px solid var(--line); background: var(--panel);
+    border-right: 1px solid var(--border); background: var(--panel);
     box-shadow: 8px 0 24px color-mix(in srgb, var(--shade) 35%, transparent);
     transform: translateX(-100%); visibility: hidden; transition: transform 0.15s ease, visibility 0.15s;
   }
@@ -2277,7 +2223,7 @@ dialog.modal-root[open] {
   .workspace[data-tree="drawer"] > #tree-panel > .pack-col { flex: 1; min-height: 0; overflow: auto; }
   .workspace[data-tree="drawer"] > .tree-drawer-handle {
     display: grid; place-items: center; position: absolute; z-index: 31; left: 0; top: 50%; width: 22px; height: 72px; padding: 0;
-    transform: translateY(-50%); border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--text);
+    transform: translateY(-50%); border: 1px solid var(--border); border-left: 0; border-radius: 0 6px 6px 0; background: var(--panel); color: var(--text);
   }
   .workspace[data-tree-open="true"] > .tree-drawer-handle { left: 300px; }
   .workspace[data-tree="drawer"] > .properties-drawer-handle { width: 22px; height: 72px; }
@@ -2323,11 +2269,11 @@ dialog.modal-root[open] {
 }
 .bounty-editor details {
   padding: .75rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: .5rem;
 }
 .bounty-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
-.bounty-actions .ghost { border: 1px dashed var(--line); color: var(--text); }
+.bounty-actions .ghost { border: 1px dashed var(--border); color: var(--text); }
 .bounty-editor summary { cursor: pointer; }
 .bounty-fields {
   display: grid;
@@ -2382,7 +2328,7 @@ dialog.modal-root[open] {
   z-index: 96;
   background: var(--panel);
   padding: 10px 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 6px;
   pointer-events: none;
 }
@@ -2450,7 +2396,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone="landscape"] .proof-tools .simulation-controls { top: 32px; }
 .shell[data-phone] .bottom-panel .prop { font-size: 14px; overscroll-behavior: contain; }
 .shell[data-phone] .package-viewport { padding: 0; }
-.shell[data-phone] .phone-graph { background: var(--panel-2); }
+.shell[data-phone] .phone-graph { background: var(--canvas); }
 .shell[data-phone] .canvas-actionbar { display: flex; flex-wrap: nowrap; height: 32px; padding: 0 6px; }
 .shell[data-phone="landscape"] .canvas-actionbar { position: absolute; bottom: 0; left: 0; z-index: 2; }
 .shell[data-phone] .canvas-actionbar button { font-size: 12px; min-height: 32px; padding-block: 0; }
@@ -2484,7 +2430,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone="portrait"] .canvas-tools .touch-multi { display: grid; place-items: center; width: 30px; }
 .shell[data-phone="portrait"] .canvas-tools .touch-multi[aria-pressed=true] { color: var(--accent); background: var(--accent-2); }
 .shell[data-phone="portrait"] .canvas-tools .canvas-secondary select { width: 74px; }
-.site-update { position: fixed; inset: 8px 8px auto; margin: auto; width: fit-content; max-width: calc(100% - 16px); z-index: 9999; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 12px; }
+.site-update { position: fixed; inset: 8px 8px auto; margin: auto; width: fit-content; max-width: calc(100% - 16px); z-index: 9999; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: 12px; }
 
 .whats-new section { margin-bottom: 1rem; }
 .whats-new h3 { color: var(--accent); }
@@ -2494,3 +2440,107 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 @media (orientation: portrait) and (max-width: 900px) {
   .modal-panel:has(.whats-new) { width: 100%; max-height: 100dvh; }
 }
+
+[data-tour="project-name"], .quest-title { font-family: var(--title-font); }
+.canvas-id-label, .detail-inline, .json-ui-scene, .graph-embedded text { font-family: var(--game-font); }
+.package-viewport { background: var(--canvas); }
+.middle-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  -webkit-touch-callout: none;
+}
+.middle-tip {
+  position: fixed;
+  inset-inline: 12px;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  max-height: 45vh;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  z-index: 10000;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.tree-entry small, .issue-dot, .tree-icon { flex-shrink: 0; }
+.entry-card header strong, .resource-selected > div { min-width: 0; }
+:is(.prop-tabs, .phone-tabs, .segments) button {
+  min-width: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+}
+:is(.prop-tabs, .phone-tabs, .segments) { background: var(--subtle); }
+.shell :is(.segments, .phone-tabs, .prop-tabs) button:is([aria-pressed=true], .on) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+:is(.primary,.modal-action,.ghost,.secondary,.text-link,.danger) { border-radius: 8px; }
+.primary, .modal-action { border: 1px solid var(--border-strong); }
+.shell .topbar .primary { background: var(--action); color: var(--on-action); }
+.text-link { color: var(--accent); }
+.text-link:hover { text-decoration: underline; }
+.danger { border-color: transparent; }
+.switch-row { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.switch-row input[role=switch] {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--muted);
+  cursor: pointer;
+}
+.switch-row input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.switch-row input:checked { background: var(--accent); }
+.switch-row input:checked::before { transform: translateX(14px); }
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  :is(.prop,.modal-body,.modal-footer,.bottom-panel,.view-menu) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), select, textarea, .ghost,.primary,.secondary,.danger,.modal-action,.switch-row) { min-height: 44px; }
+}
+/* Preserve the intrinsic width when an abbreviated label is measured again. */
+.middle-text::after { content: attr(title); display: block; height: 0; visibility: hidden; }
+.tree-entry .middle-text { flex: 1 1 auto; }
+@media (forced-colors: none) {
+  .shell select[data-middle], dialog select[data-middle], select[data-middle] {
+    background: var(--selected-label), var(--bg);
+    text-indent: -9999px;
+  }
+  select[data-middle] option { text-indent: 0; }
+}
+
+.shell:not([data-phone]) .canvas-tools select { height: 36px; }
+.shell select:not(.json-ui-scene *), .modal-panel select { border-radius: 9px; }
+.shell select:not(.json-ui-scene *):focus-visible { box-shadow: 0 0 0 2px var(--focus-ring); }
+.shell :is(.segments,.prop-tabs,.phone-tabs) button { border-radius: 8px; }
+.shell[data-phone] .bottom-panel .prop :is(.field select, .field input:not([type=checkbox],[type=radio],[type=file],[type=color],[type=range]), .field textarea) { min-height: 44px; }
+
+/* Keep the editor readout in screen pixels when a small page is fitted to a phone. */
+.phone-graph .canvas-status-bar[data-status-bar] {
+  transform-origin: bottom left;
+  transform: scale(calc(1 / var(--page-scale)));
+  width: calc(100% * var(--page-scale));
+  right: auto;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-right: calc(46px * var(--page-scale));
+  font-family: var(--game-font);
+}
+.phone-graph .canvas-status-bar[data-status-bar] span { white-space: nowrap; }

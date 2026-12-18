@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
 import { defaultText, message } from "../i18n/messages";
 import { useState } from "react";
 import { publicUrl } from "../publicUrl";
@@ -116,17 +117,17 @@ export function BountyEditor() {
         <Numeric label="ui.turnInRefillGameMinutes" value={board.cooldownMinutes} max={1440} step={0.1} onChange={cooldownMinutes => cooldownMinutes !== undefined && update({ cooldownMinutes })} />
         <Numeric label="ui.failedBountyRefillGameMinutes" value={board.failedCooldownMinutes} max={1440} step={0.1} onChange={failedCooldownMinutes => failedCooldownMinutes !== undefined && update({ failedCooldownMinutes })} />
         <Numeric label="ui.abandonedBountyRefillGameMinutes" value={board.abandonCooldownMinutes} max={1440} step={0.1} onChange={abandonCooldownMinutes => abandonCooldownMinutes !== undefined && update({ abandonCooldownMinutes })} />
-        <label className="field">{uiText("ui.unlockBoard")}<select value={board.unlock ? "questId" in board.unlock ? `q:${board.unlock.questId}` : `c:${board.unlock.chapterId}` : ""}
+        <label className="field">{uiText("ui.unlockBoard")}<MiddleSelect value={board.unlock ? "questId" in board.unlock ? `q:${board.unlock.questId}` : `c:${board.unlock.chapterId}` : ""}
           onChange={event => { const value = event.target.value; update({ unlock: value ? value.startsWith("q:") ? { questId: value.slice(2) } : { chapterId: value.slice(2) } : undefined }); }}>
           <option value="">{uiText("ui.noRequirements")}</option>
           {questIds.map(id => <option key={`q:${id}`} value={`q:${id}`}>{uiText("ui.quest")} · {id}</option>)}
           {chapterIds.map(id => <option key={`c:${id}`} value={`c:${id}`}>{uiText("ui.chapters2")} · {id}</option>)}
-        </select></label>
-        <label className="field">{uiText("ui.bountyRefreshCost")}<select value={board.reroll?.cost.type ?? ""}
+        </MiddleSelect></label>
+        <label className="field">{uiText("ui.bountyRefreshCost")}<MiddleSelect value={board.reroll?.cost.type ?? ""}
           onChange={event => update({ reroll: event.target.value ? { cost: defaultCost(event.target.value as BountyCost["type"]) } : undefined })}>
           <option value="">{uiText("ui.disabled")}</option>
           <option value="item">{uiText("ui.item")}</option><option value="xp">{uiText("ui.experience")}</option><option value="scoreboard">{uiText("ui.scoreboard")}</option>
-        </select></label>
+        </MiddleSelect></label>
         {board.reroll && <CostFields cost={board.reroll.cost} onChange={cost => update({ reroll: { cost } })} />}
       </div>
       <label><input type="checkbox" checked={!!reputation} onChange={event => update({ reputation: event.target.checked ? { objective: "tzgq_rep", unlocks: [] } : undefined })} /> {uiText("ui.configureReputationUnlocks")}</label>
@@ -150,10 +151,10 @@ export function BountyEditor() {
       <div className="bounty-fields">
         <Numeric label="ui.poolWeight" value={pool.weight} min={1} onChange={weight => weight && updatePool(pool.id, { weight })} />
         <Numeric label="ui.minimumReputation" value={pool.requires?.reputation} onChange={reputation => updatePool(pool.id, { requires: { ...pool.requires, reputation } })} />
-        <label className="field">{uiText("ui.prerequisiteQuests")}<select value={pool.requires?.questId ?? ""}
+        <label className="field">{uiText("ui.prerequisiteQuests")}<MiddleSelect value={pool.requires?.questId ?? ""}
           onChange={event => updatePool(pool.id, { requires: { ...pool.requires, questId: event.target.value || undefined } })}>
           <option value="">{uiText("ui.noRequirements")}</option>{questIds.map(id => <option key={id}>{id}</option>)}
-        </select></label>
+        </MiddleSelect></label>
         <button disabled={board.pools.length <= 1} onClick={() => update({ pools: board.pools.filter(entry => entry !== pool) })}>{uiText("ui.removePool")}</button>
       </div>
       <div className="bounty-cards">{pool.bounties.map(offer => <button key={offer.id} onClick={() => select(offer.id)}>
@@ -178,9 +179,9 @@ function CostFields({ cost, onChange }: { cost: BountyCost; onChange: (cost: Bou
   return <>
     {cost.type === "item" && <Field label={uiText("ui.itemID")} value={cost.itemId} onCommit={itemId => onChange({ ...cost, itemId })} />}
     {cost.type === "scoreboard" && <Field label={uiText("ui.scoreboard")} value={cost.objective} onCommit={objective => onChange({ ...cost, objective })} />}
-    {cost.type === "xp" && <label className="field">{uiText("ui.unit")}<select value={cost.unit} onChange={event => onChange({ ...cost, unit: event.target.value as "points" | "levels" })}>
+    {cost.type === "xp" && <label className="field">{uiText("ui.unit")}<MiddleSelect value={cost.unit} onChange={event => onChange({ ...cost, unit: event.target.value as "points" | "levels" })}>
       <option value="levels">{uiText("ui.levels")}</option><option value="points">{uiText("ui.xpPoints")}</option>
-    </select></label>}
+    </MiddleSelect></label>}
     <Numeric label="ui.cost" value={cost.type === "item" ? cost.count : cost.amount} onChange={value => {
       if (value !== undefined) onChange(cost.type === "item" ? { ...cost, count: value } : { ...cost, amount: value });
     }} />
@@ -214,12 +215,12 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
         {description.fallbackLabel && <small className="field-hint">{description.fallbackLabel}</small>}
       </label>
       <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
-      <label className="field">{uiText("ui.rarity")}<select value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
+      <label className="field">{uiText("ui.rarity")}<MiddleSelect value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
         {rarity.options.map(value => <option key={value} value={value}>{message(state.locale, `tzgq.ui.bounty_rarity_${value}`)}</option>)}
-      </select></label>
-      <label className="field">{uiText("ui.signMaterial")}<select value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
+      </MiddleSelect></label>
+      <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
         <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value, state.locale)}</option>)}
-      </select></label>
+      </MiddleSelect></label>
       <Numeric label="ui.weight" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
       <Numeric label="ui.reputationEarned" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />
       <Numeric label="ui.reputationLostOnFailure" value={offer.failReputation} onChange={failReputation => onChange({ failReputation })} />

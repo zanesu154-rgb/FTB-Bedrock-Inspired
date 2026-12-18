@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
@@ -746,7 +747,7 @@ function Guide() {
             <p>{text(step.text)}</p>
             <label>
               {text("ui.speed")}{" "}
-              <select
+              <MiddleSelect
                 defaultValue={speed.current}
                 onChange={(e) => {
                   speed.current = Number(e.target.value);
@@ -755,7 +756,7 @@ function Guide() {
                 <option value="1.5">{text("ui.slow")}</option>
                 <option value="1">{text("ui.normal")}</option>
                 <option value="0.6">{text("ui.fast")}</option>
-              </select>
+              </MiddleSelect>
             </label>
             {instruction && <div className="tour-instruction">{instruction}</div>}
           </div>

@@ -1,3 +1,5 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
+import { MiddleText } from "../ui/MiddleText";
 import { catalogLocale } from "../i18n/registry";
 import { useResourceNames } from "./useResourceNames";
 import { useAnimatedEntityIcon } from "./entityArtMotion";
@@ -90,7 +92,7 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
           disabled={selection.multiple && selection.ids.length >= selectionLimit && !selection.ids.includes(entry.id)}
           onClick={() => { setManual(""); selection.pick(entry.id); }}>
           <ResourceArt icon={entry.icon} entityId={entry.id} label={display(entry)} source={artSource(release, entry.icon)} />
-          {kind !== "item" && <span>{display(entry)}{kind === "biome" && <small>{entry.id}</small>}</span>}
+          {kind !== "item" && <span><MiddleText>{display(entry)}</MiddleText>{kind === "biome" && <small>{entry.id}</small>}</span>}
         </button>
       </Fragment>)}
     </div>;
@@ -113,7 +115,7 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
         }} />
     </label>
     <div className="resource-selected">
-      <ResourceArt icon={selected.icon} entityId={selected.id} label={display(selected)} source={artSource(release, selected.icon)} /><div><strong>{display(selected)}</strong><small>{selected.id}</small></div>
+      <ResourceArt icon={selected.icon} entityId={selected.id} label={display(selected)} source={artSource(release, selected.icon)} /><div><strong><MiddleText>{display(selected)}</MiddleText></strong><small>{selected.id}</small></div>
       {count !== undefined && <label className="field">{uiText("ui.count")}
         <input data-tour="amount" aria-label={uiText("ui.count")} type={target.allowCountRange ? "text" : "number"} min={1} step={1} required
           title={target.allowCountRange ? uiText("ui.enterAFixedQuantityOrARangeFor") : undefined}
@@ -131,12 +133,12 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
     </div>}
     {((kind === "entity" && options.some(entry => entry.id === value)) || (kind === "item" && importedResources[value])) && <label className="field">
       {uiText(kind === "item" ? "ui.itemPickerVisibility" : "ui.entityPickerVisibility")}
-      <select value={entityVisibility[visibilityId] === undefined ? "auto" : entityVisibility[visibilityId] ? "shown" : "hidden"}
+      <MiddleSelect value={entityVisibility[visibilityId] === undefined ? "auto" : entityVisibility[visibilityId] ? "shown" : "hidden"}
         onChange={event => setEntityVisibility(visibilityId, event.target.value === "auto" ? undefined : event.target.value === "shown")}>
         <option value="auto">{uiText("ui.auto")}</option>
         <option value="shown">{uiText("ui.show")}</option>
         <option value="hidden">{uiText("ui.hide")}</option>
-      </select>
+      </MiddleSelect>
     </label>}
     {renderEntries(results)}
     {technical.length > 0 && <details onToggle={event => setTechnicalEntitiesOpen(event.currentTarget.open)}>
@@ -164,7 +166,7 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
   const name = lookup(target.kind, entry.id, entry[catalogLocale(locale)]);
   return <div className="field">
     <button type="button" data-tour="entry-resource" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
-      <ResourceArt icon={entry.icon} entityId={entry.id} label={name} /><span>{label} · {name || uiText("ui.choose")}</span>
+      <ResourceArt icon={entry.icon} entityId={entry.id} label={name} /><MiddleText>{label + " · " + (name || uiText("ui.choose"))}</MiddleText>
     </button>
     {advanced ? <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
     {(target.kind === "dimension" || target.kind === "biome") && !field.startsWith("when.") && <Caption text="ui.world.limits" />}

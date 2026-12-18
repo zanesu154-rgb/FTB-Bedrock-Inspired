@@ -22,6 +22,21 @@ try {
   await panel.getByText("Docked").waitFor();
   await panel.getByText("Drawer").waitFor();
   assert.equal(await page.evaluate(async () => (await document.fonts.load(`16px "mac's Minecraft"`, "Properties")).length), 1);
+  const uiFont = page.getByRole("combobox", { name: "Interface font" });
+  assert.equal(await uiFont.inputValue(), "standard");
+  assert.match(await font(".properties-mode button"), /^Inter/);
+  const gameFont = () => page.locator(".package-shell").evaluate(el => {
+    const probe = document.createElement("span");
+    probe.style.fontFamily = "var(--game-font)";
+    el.append(probe);
+    const family = getComputedStyle(probe).fontFamily;
+    probe.remove();
+    return family;
+  });
+  assert.match(await font(".package-shell"), /^Unifont/);
+  assert.equal(await font(".package-shell"), await gameFont());
+  await uiFont.selectOption("pixel");
+  assert.equal(await font(".package-shell"), await gameFont());
   assert.match(await font(".properties-mode button"), /^"mac's Minecraft"/);
   assert.match(await font(".package-shell"), /^Unifont/);
   await page.locator(".view-menu summary").click();
@@ -66,6 +81,11 @@ try {
   const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
   assert.deepEqual(Object.fromEntries(fonts.map(f => [f.familyName, f.glyphCount])), { Unifont: 2, "mac's Minecraft": 5 });
   assert.match(await font(".package-shell"), /^"mac's Minecraft"/);
+  assert.equal(await font(".package-shell"), await gameFont());
+  await page.locator(".view-menu summary").click();
+  await page.getByRole("combobox", { name: "界面字体" }).selectOption("standard");
+  assert.match(await font(".package-shell"), /^"mac's Minecraft"/);
+  assert.equal(await font(".package-shell"), await gameFont());
 } finally {
   await browser.close();
   await new Promise(resolve => server.httpServer.close(resolve));

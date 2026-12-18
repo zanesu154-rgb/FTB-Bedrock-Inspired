@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { ClaimExclusion } from "./ClaimExclusion";
 import { questShape, shapes, type Quest } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
@@ -19,14 +20,14 @@ export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (
       onChange={event => onChange({ optional: event.target.checked || undefined })} />
       <span>{uiText("ui.optionalQuest")}</span></label>
     <label className="field">{uiText("ui.visibility")}
-      <select value={quest.visibility ?? "visible"} onChange={event => {
+      <MiddleSelect value={quest.visibility ?? "visible"} onChange={event => {
         const value = event.target.value as "visible" | "secret" | "hidden";
         onChange({ visibility: value === "visible" ? undefined : value });
       }}>
         <option value="visible">{uiText("ui.visible")}</option>
         <option value="secret">{uiText("ui.secretQuestionMark")}</option>
         <option value="hidden">{uiText("ui.hide")}</option>
-      </select>
+      </MiddleSelect>
     </label>
     <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
       onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
@@ -38,9 +39,9 @@ export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (
       <span>{uiText("ui.autoClaim")}</span></label>
       <ClaimExclusion quests={[quest]} change={enabled => onChange({ excludeFromClaimAll: enabled ? true : undefined })} />
     <label className="field">{uiText("ui.shape")}
-      <select value={questShape(quest)} onChange={event => onChange({ shape: event.target.value as Quest["shape"] })}>
+      <MiddleSelect value={questShape(quest)} onChange={event => onChange({ shape: event.target.value as Quest["shape"] })}>
         {shapes.map(shape => <option key={shape} value={shape}>{uiText(shapeLabels[shape])}</option>)}
-      </select>
+      </MiddleSelect>
     </label>
   </>;
 }

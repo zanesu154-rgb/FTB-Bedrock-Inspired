@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useSiteNotice } from "../../ui/useSiteNotice";
 import { StructureDialog, structureMenu } from "./StructureFields";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -164,7 +165,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       setPending(undefined);
     }} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
       <label className="field">{uiText("ui.count")}<input name="amount" type="number" min={1} defaultValue={1} required /></label>
-      <label className="field">{uiText("ui.experienceUnit")}<select name="unit"><option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option></select></label>
+      <label className="field">{uiText("ui.experienceUnit")}<MiddleSelect name="unit"><option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option></MiddleSelect></label>
     </Modal>}
     {counting && (() => {
       const item = (quest[counting.group] as (Condition | Reward)[]).find(row => row.id === counting.id);

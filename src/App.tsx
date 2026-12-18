@@ -1,3 +1,6 @@
+import { MiddleSelect } from "./ui/MiddleSelect";
+import { Switch } from "./ui/Switch";
+import { MiddleText } from "./ui/MiddleText";
 import "./community/community.css";
 import { c as communityText } from "./community/labels";
 import { Catalog } from "./community/Catalog";
@@ -327,8 +330,8 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       }} />
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
-        <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}>{uiText("ui.projectChapters")}</button>
-        <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}>{uiText("ui.propertiesValidation")}</button>
+        <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText("ui.projectChapters")}</MiddleText></button>
+        <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}><MiddleText>{uiText("ui.propertiesValidation")}</MiddleText></button>
       </nav>
       <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
@@ -337,10 +340,10 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
             onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(phone && useEditor.getState().selection?.kind !== "quest" ? "tree" : inspect ? "details" : null); }} />
         </BottomPanel>
         {phone && <nav className="phone-tabs" aria-label={uiText("ui.editorPanels")}>
-          <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}>{uiText(phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</button>
-          {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}>{uiText("ui.phoneDetails")}</button> :
+          <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}><MiddleText>{uiText(phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</MiddleText></button>
+          {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}><MiddleText>{uiText("ui.phoneDetails")}</MiddleText></button> :
             ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.skin"]] as const).map(([key,label]) =>
-              <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}>{uiText(label)}</button>)}
+              <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}><MiddleText>{uiText(label)}</MiddleText></button>)}
         </nav>}
         <Center liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
@@ -655,15 +658,15 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       </div>}
       {communityTab ? <Catalog choose={item => { setCreating(false); setCommunitySource(item); }} /> : <>
         <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
-        <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
+        <label className="field">{uiText("ui.projectTemplate")}<MiddleSelect disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
           <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
-        </select></label>
+        </MiddleSelect></label>
         {!demoFrame && template === "blank" && <label className="field">{uiText("csv.sourceLocale")}
-          <select value={sourceLocale} onChange={event => {
+          <MiddleSelect value={sourceLocale} onChange={event => {
             if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
           }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>
             {label}{notice && " · " + uiText(notice)}
-          </option>)}</select>
+          </option>)}</MiddleSelect>
         </label>}
         {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("ui.downloadOriginalTestPack")}</a>}
       </>}
@@ -805,10 +808,10 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   }, [phone, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
   const phoneHeight = phone === "portrait" && frame ? `min(${100 * frame.height / frame.width}vw, 55dvh)` : undefined;
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
-    <label><span>{uiText("ui.simulateProgress")}</span> <select value={state.preview} aria-label={uiText("ui.simulateProgress")}
+    <label><span>{uiText("ui.simulateProgress")}</span> <MiddleSelect value={state.preview} aria-label={uiText("ui.simulateProgress")}
       onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
       {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
-    </select></label>
+    </MiddleSelect></label>
   </div>;
   const fallbackLabels = fallbackSources.map(language => <small key={language} data-project-fallback>
     {language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}
@@ -818,7 +821,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
           <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
           <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("ui.playerView")}</button>
         </div>
-        {(!bountyOpen || state.config.bounty) && <select aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
+        {(!bountyOpen || state.config.bounty) && <MiddleSelect aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
           state.resetView();
           const value = event.target.value;
           if (phone && (value === "book" || value === "fit")) {
@@ -830,19 +833,19 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
           {(!phone || allowTaskFit) && <option value="fit">{uiText(phone ? "ui.fitTasks" : "ui.fit")}</option>}
           {phone && <option value="book">{uiText("ui.fitBook")}</option>}
           <option value="100">100%</option><option value="200">200%</option>
-        </select>}
+        </MiddleSelect>}
         {touchGraph && <button className="touch-multi" aria-label={uiText("ui.multipleSelection")} aria-pressed={input.multi} onClick={() => input.setMulti(!input.multi)}>
           {phone === "portrait" ? <svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true">
             <rect x="6" y="6" width="12" height="12" rx="2" /><path d="M3 14H2V2h12v1M8 12l3 3 5-6" />
           </svg> : uiText("ui.multipleSelection")}
         </button>}
-        <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><select data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
+        <label className="preview-locale"><span>{uiText("ui.previewLanguage")}</span><MiddleSelect data-tour="preview-language" className="locale-picker" aria-label={uiText("ui.previewLanguage")} title={uiText("ui.previewLanguage")} value={previewLocale} onChange={({ target: { value } }) => {
           if (isProjectLocale(value)) state.setLocale(value);
         }}>
           {registered.filter(row => row.published || Object.hasOwn(state.lang, row.id)).map(row =>
             <option key={row.id} value={row.id}>{phone === "portrait" ? row.id.split("_")[0].toUpperCase() :
               projectLabels[row.id] + (row.notice ? " · " + uiText(row.notice) : "")}</option>)}
-        </select></label>
+        </MiddleSelect></label>
         {phone !== "portrait" && fallbackLabels}
         {phone && simulationMenu}
         {phone && <div className="phone-proof-host" ref={setProofHost} />}
@@ -920,10 +923,10 @@ function RowGenerator() {
           onChange={event => setRow({ ...row, count: event.target.valueAsNumber })} />
       </label>
       <label className="field">{uiText("ui.direction")}
-        <select value={settings.axis} onChange={event => remember({ ...settings, axis: event.target.value === "y" ? "y" : "x" })}>
+        <MiddleSelect value={settings.axis} onChange={event => remember({ ...settings, axis: event.target.value === "y" ? "y" : "x" })}>
           <option value="x">{uiText("ui.row.horizontal")}</option>
           <option value="y">{uiText("ui.row.vertical")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       <label className="field">{uiText("ui.row.spacing")}
         <input type="number" required min={NODE_SIZE} max={MAX_ROW_STEP} step={1} value={spacing}
@@ -992,7 +995,7 @@ function PackTitle() {
         event.preventDefault();
         setDraft(title);
       }
-    }}>{title}</strong>;
+    }}><MiddleText>{title}</MiddleText></strong>;
   return <input data-tour="name-input" autoFocus className="tree-rename" aria-label={uiText("ui.packName")} value={draft}
     onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)}
     onKeyDown={event => {
@@ -1114,7 +1117,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(caption); setRenaming(key); }}
-    >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<span>{caption}</span>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
+    >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<MiddleText>{caption}</MiddleText>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const newGroup = (chapterId?: string) => {
     const title = defaultText("group", state.locale);
@@ -1146,7 +1149,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       onContextMenu={event => { event.preventDefault(); menu(event.clientX, event.clientY); }}
       onPointerDown={event => press.begin(event, menu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}>
       <span className="tree-group-caret" aria-hidden="true">{folded ? "▸" : "▾"}</span>
-      <span>{caption}</span>
+      <MiddleText>{caption}</MiddleText>
       {group.collapsed && <small title={uiText("ui.collapsedInGameByDefault")}>{uiText("ui.collapsed")}</small>}
     </button>;
   };
@@ -1262,10 +1265,10 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
   return (
     <aside className="prop-col">
       <div className="prop-tabs">
-        <button className={tab === "quest" ? "on" : ""} onClick={() => setTab("quest")}>{uiText("ui.properties")}</button>
-        <button className={tab === "issues" ? "on" : ""} onClick={() => setTab("issues")}>{uiText("ui.validation")} {errors ? `(${errors})` : ""}</button>
-        <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}>{uiText("ui.language")}</button>
-        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}>{uiText("ui.skin")}</button>
+        <button className={tab === "quest" ? "on" : ""} onClick={() => setTab("quest")}><MiddleText>{uiText("ui.properties")}</MiddleText></button>
+        <button className={tab === "issues" ? "on" : ""} onClick={() => setTab("issues")}><MiddleText>{uiText("ui.validation")}</MiddleText> {errors ? `(${errors})` : ""}</button>
+        <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}><MiddleText>{uiText("ui.language")}</MiddleText></button>
+        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.skin")}</MiddleText></button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
         {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
@@ -1339,13 +1342,13 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       <div className="multi-tools">{(["x", "y"] as const).map(axis =>
         <label key={axis} className="field">{axis.toUpperCase()}<input readOnly value={state.dragPreview?.kind === "waypoint" ? state.dragPreview.point[axis] : ""} /></label>)}</div>}
     <label className="field">{uiText("ui.routeType")}
-      <select value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "tree")} onChange={event => {
+      <MiddleSelect value={edge?.route ?? (edge?.waypoints?.length ? "manual" : "tree")} onChange={event => {
         const route = event.target.value;
         if (route === "tree" || route === "diagonal" || route === "angled" || route === "orthogonal" || route === "manual") state.setEdgeRoute(selection.index, route);
       }}>
         <option value="diagonal">{uiText("ui.45Diagonal")}</option><option value="angled">{uiText("ui.freeAngleDiagonal")}</option>
         <option value="tree">{uiText("ui.treeBranches")}</option><option value="orthogonal">{uiText("ui.orthogonal2")}</option><option value="manual">{uiText("ui.manual2")}</option>
-      </select>
+      </MiddleSelect>
     </label>
     <p>{uiText("ui.doubleClickTheConnectionToAddAWaypoint")}</p>
     <button className="danger" onClick={state.deleteSelection}>{uiText("ui.deleteConnection")}</button>
@@ -1359,7 +1362,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
       validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
       hint={uiText("ui.shownInTheInGameChapterList")} />
     <label className="field">{uiText("ui.group")}
-      <select aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
+      <MiddleSelect aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
         if (value === "+") {
           const title = window.prompt(uiText("ui.groupName"), defaultText("group", state.locale));
@@ -1371,21 +1374,21 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
         <option value="">{uiText("ui.ungrouped")}</option>
         {(campaign.chapterGroups ?? []).map(group => <option key={group.id} value={group.id}>{text(group.titleKey)}</option>)}
         <option value="+">{uiText("ui.newGroup2")}</option>
-      </select>
+      </MiddleSelect>
       <Caption text="ui.collapsibleChapterGroupsInTheGameSidebarUngrouped" />
     </label>
     <FieldIssues.Provider value={issues.filter(issue => issue.loc?.campaignId === campaign.id && issue.loc.chapterId === chapter.id && !issue.loc.questId)}>
       <ChapterRequirements key={chapter.id} campaign={campaign} chapter={chapter} />
     </FieldIssues.Provider>
     <label className="field">{uiText("ui.completionNotice")}
-      <select aria-label={uiText("ui.completionNotice")} value={chapter.completionToast ?? "inherit"} onChange={event => {
+      <MiddleSelect aria-label={uiText("ui.completionNotice")} value={chapter.completionToast ?? "inherit"} onChange={event => {
         const value = event.target.value;
         state.updateChapter(chapter.id, { completionToast: value === "on" || value === "off" ? value : undefined });
       }}>
         <option value="inherit">{uiText("ui.followTheBook")}</option>
         <option value="on">{uiText("ui.onForThisChapter")}</option>
         <option value="off">{uiText("ui.offForThisChapter")}</option>
-      </select>
+      </MiddleSelect>
       <Caption text="ui.followTheBookUsesTheCompletionNoticeSwitch" />
     </label>
     <SoundPicker key={"sound/" + chapter.id} event="chapterSound" value={chapter.completionSound}
@@ -1400,17 +1403,17 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <LockedProgressField level="campaign" value={campaign.lockedProgress} campaign={campaign} />
     <LockedProgressHint campaign={campaign} />
     <label className="field">{uiText("ui.addons.policy")}
-      <select aria-label={uiText("ui.addons.policy")} value={state.config.missingChapterPolicy ?? "satisfied"}
+      <MiddleSelect aria-label={uiText("ui.addons.policy")} value={state.config.missingChapterPolicy ?? "satisfied"}
         onChange={event => state.setMissingChapterPolicy(event.target.value === "blocked" ? "blocked" : "satisfied")}>
         <option value="satisfied">{uiText("ui.addons.satisfied")}</option>
         <option value="blocked">{uiText("ui.addons.blocked")}</option>
-      </select>
+      </MiddleSelect>
     </label>
     {advanced && <details><SectionSummary label="ui.technical" value={campaign.id} /><label className="field">{uiText("ui.campaignID")}<input aria-label={uiText("ui.campaignID")} readOnly value={campaign.id} /><Caption text="ui.usedForDependenciesAndSavedProgress" /></label>
     <label className="field">{uiText("ui.progressMode")}
-      <select aria-label={uiText("ui.progressMode")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
+      <MiddleSelect aria-label={uiText("ui.progressMode")} value={campaign.progressMode} onChange={(event) => setMessage(state.setProgress(event.target.value as "solo" | "team"))}>
         <option value="solo">{uiText("ui.solo")}</option><option value="team">{uiText("ui.team")}</option>
-      </select>
+      </MiddleSelect>
       <Caption text="ui.chooseIndividualOrSharedTeamProgress" />
     </label>
     {message && <p role="alert">{message}</p>}
@@ -1422,12 +1425,12 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
     <p className="pack-label">{uiText("ui.page")}</p>
     <PageBackgroundCard />
     <label className="field">{uiText("ui.pageVisibility")}
-      <select aria-label={uiText("ui.pageVisibility")} value={page.visibilityMode ?? "all"} onChange={event => {
+      <MiddleSelect aria-label={uiText("ui.pageVisibility")} value={page.visibilityMode ?? "all"} onChange={event => {
         state.setPageVisibilityMode(event.target.value as "all" | "lookahead");
       }}>
         <option value="all">{uiText("ui.showAll")}</option>
         <option value="lookahead">{uiText("ui.lookAhead")}</option>
-      </select>
+      </MiddleSelect>
       <Caption text="ui.showStartingQuestsAndUpToTwoSteps" />
     </label>
     {advanced && <details><SectionSummary label="ui.technical" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("ui.pageID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
@@ -1473,14 +1476,14 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <label className="field-check"><input type="checkbox" checked={!!quest.hideIncomingEdges}
         onChange={event => onChange({ hideIncomingEdges: event.target.checked || undefined })} /><span>{uiText("ui.edges.incoming")}</span></label>
       <label className="field">{uiText("ui.visibility")}
-        <select data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
+        <MiddleSelect data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
           onChange({ visibility: value === "visible" ? undefined : value });
         }}>
           <option value="visible">{uiText("ui.visible")}</option>
           <option value="secret">{uiText("ui.secretQuestionMark")}</option>
           <option value="hidden">{uiText("ui.hide")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
       <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
@@ -1489,9 +1492,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         <span>{uiText("ui.repeatable")}</span></label>
       {quest.repeatable && <div className="field-indent"><CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} /></div>}
-      <label className="field-check"><input type="checkbox" checked={Boolean(quest.autoClaim)}
-        onChange={event => onChange({ autoClaim: event.target.checked || undefined })} />
-        <span>{uiText("ui.autoClaim")}</span></label>
+      <Switch checked={Boolean(quest.autoClaim)} onChange={enabled => onChange({ autoClaim: enabled || undefined })}>
+        {uiText("ui.autoClaim")}
+      </Switch>
       <ClaimExclusion quests={[quest]} change={enabled => onChange({ excludeFromClaimAll: enabled ? true : undefined })} />
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
@@ -1568,12 +1571,12 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
     ? message(locale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective]) })
     : "";
   return <label className="field">{uiText("ui.lockedProgress")}
-    <select aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
+    <MiddleSelect aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
       {level !== "campaign" && <option value="">{uiText("ui.inheritSetting")}</option>}
       <option value="complete">{uiText("ui.lockedProgressComplete")}</option>
       <option value="remember">{uiText("ui.lockedProgressRemember")}</option>
       <option value="afterUnlock">{uiText("ui.lockedProgressAfterUnlock")}</option>
-    </select>
+    </MiddleSelect>
     {sourceText && <small className="field-hint">{sourceText}</small>}
     {warn && <small className="field-hint">{uiText("ui.lockedProgressPublished")}</small>}
   </label>;
@@ -1664,14 +1667,14 @@ function SkinPanel() {
   return (
     <div className="space-y-3">
       <label className="field">{uiText("ui.targetDevice")}
-        <select value={bookTarget.kind} onChange={event => {
+        <MiddleSelect value={bookTarget.kind} onChange={event => {
           const kind = event.target.value;
           setBookTarget(kind === "custom" ? { kind, width: 360, height: 170 } : { kind: kind === "phone" ? "phone" : "desktop" });
         }}>
           <option value="desktop">{uiText("ui.desktop")}</option>
           <option value="phone">{uiText("ui.phone")}（360×170）</option>
           <option value="custom">{uiText("ui.custom")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       {bookTarget.kind === "desktop" && <p className="text-xs text-[var(--muted)]">{uiText("ui.desktopCanvasIsAtMost512292At")}</p>}
       {bookTarget.kind === "custom" && (["width", "height"] as const).map(axis =>
@@ -1680,15 +1683,15 @@ function SkinPanel() {
           if (Number.isFinite(number)) setBookTarget({ ...bookTarget, [axis]: Math.max(80, Math.min(1024, Math.round(number))) });
         }} />)}
       <label className="field">{uiText("ui.connectionWidth")}
-        <select value={edgeWidth} onChange={event => setEdgeWidth(Number(event.target.value) as typeof edgeWidth)}>
+        <MiddleSelect value={edgeWidth} onChange={event => setEdgeWidth(Number(event.target.value) as typeof edgeWidth)}>
           <option value={4}>{uiText("ui.thin")}（4）</option><option value={6}>{uiText("ui.medium")}（6）</option><option value={8}>{uiText("ui.thick")}（8）</option>
-        </select>
+        </MiddleSelect>
       </label>
       <label className="block">{uiText("ui.skin")}
-        <select data-tour="skin" aria-label={uiText("ui.skin")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
+        <MiddleSelect data-tour="skin" aria-label={uiText("ui.skin")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       <BookBackgroundCard />
@@ -1805,25 +1808,25 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       <label className="modal-check"><input type="checkbox" checked={bothTargets} onChange={event => setBothTargets(event.target.checked)} />{uiText("ui.exportDesktopAndPhone")}</label>
       <label className="mb-2 block">{uiText("ui.version")} {previewing && <span role="status">{uiText("ui.calculating")}</span>} <input className="mt-1 w-full px-2 py-1" value={version} onChange={(event) => { setVersionEdited(true); setVersion(event.target.value); }} /></label>
       <label className="mb-2 block">{uiText("ui.skin")}
-        <select aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
+        <MiddleSelect aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
-        </select>
+        </MiddleSelect>
       </label>
       <label className="mb-2 block">{uiText("ui.completionToastStyle")}
-        <select aria-label={uiText("ui.completionToastStyle")} value={toastStyle} onChange={event => setToastStyle(event.target.value as ToastStyle)}>
+        <MiddleSelect aria-label={uiText("ui.completionToastStyle")} value={toastStyle} onChange={event => setToastStyle(event.target.value as ToastStyle)}>
           <option value="auto">{uiText("ui.auto")}</option>
           <option value="btb">{uiText("ui.btbBuiltIn")}</option>
           <option value="wupo">{uiText("ui.mainPackWUPO")}</option>
           <option value="ba">BedrockAdvancements</option>
-        </select>
+        </MiddleSelect>
       </label>
       <label className="mb-2 block">{uiText("ui.maxVisibleToasts")}
-        <select aria-label={uiText("ui.maxVisibleToasts")} value={toastMaxVisible} onChange={event => setToastMaxVisible(Number(event.target.value))}>
+        <MiddleSelect aria-label={uiText("ui.maxVisibleToasts")} value={toastMaxVisible} onChange={event => setToastMaxVisible(Number(event.target.value))}>
           {Array.from({ length: TOAST_MAX_VISIBLE_MAX - TOAST_MAX_VISIBLE_MIN + 1 }, (_, i) => TOAST_MAX_VISIBLE_MIN + i).map(n => (
             <option key={n} value={n}>{n}</option>
           ))}
-        </select>
+        </MiddleSelect>
         <span className="ml-2 text-xs opacity-75">{uiText("ui.upTo5ExtraToastsWaitInQueue")}</span>
       </label>
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
