@@ -12,7 +12,6 @@ import { useEntryActions, type Group } from "./forms/entryActions";
 import { FieldIssues } from "./forms/FieldIssues";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
 import { projectField } from "./forms/Field";
-import { publicUrl } from "../publicUrl";
 import { releaseItemIconIds, useReleaseArt } from "./releaseArt";
 
 /** Width and height of the detail body in GUI units (detailUi.questDetailUi). */
@@ -30,11 +29,11 @@ type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { 
 
 /**
  * Editing controls laid over the exported quest detail (spec §4.7): hotspots on the title,
- * description and entry icons, a green "+" after the last condition and reward, and an "编辑 ▾"
+ * description and entry icons, a dashed "+" after the last condition and reward, and an "编辑 ▾"
  * menu for quest switches. Positioned over the detail body drawn by the preview, so the player
  * view and the edit view show the same detail.
  */
-export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest; coveredByModal: boolean; onClose: () => void }) {
+export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
   const state = useEditor();
   const { config, lang, itemNames, skinId, iconUrls, campaignId, locale } = state;
   const layer = useRef<HTMLDivElement>(null);
@@ -165,14 +164,14 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);
-        }}><img src={publicUrl("skin/ui/detail_plus.png")} width={16} height={16} alt="" draggable={false} /></button>}
+        }}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" /></svg></button>}
     </>;
   };
 
   const popoverBody = (): ReactNode => {
     if (!popover) return null;
     if (popover.kind === "props") return <>
-      <QuestQuickProps quest={quest} onChange={onChange} />
+      <div className="quick-props"><QuestQuickProps quest={quest} onChange={onChange} /></div>
       <button type="button" className="ghost" onClick={() => {
         setPopover(undefined);
         onClose();
@@ -238,7 +237,7 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
       {row("conditions", 91)}
       {row("rewards", 259)}
     </div>, document.body)}
-    {popover && content && createPortal(<Popover anchor={popover.anchor} refObject={popoverRef}
+    {popover && content && createPortal(<Popover phone={phone} close={() => setPopover(undefined)} anchor={popover.anchor} refObject={popoverRef}
       label={uiText(popover.kind === "props" ? "ui.questProperties" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
       {content}
     </Popover>, document.body)}
@@ -246,12 +245,13 @@ export function DetailEditor({ quest, coveredByModal, onClose }: { quest: Quest;
   </FieldIssues.Provider>;
 }
 
-function Popover({ anchor, refObject, label, children }: {
+function Popover({ anchor, refObject, label, children, phone, close }: {
+  phone: boolean; close: () => void;
   anchor: DOMRect; refObject: React.RefObject<HTMLDivElement | null>; label: string; children: ReactNode;
 }) {
   useLayoutEffect(() => {
     const element = refObject.current;
-    if (!element) return;
+    if (!element || phone) return;
     // Below the anchor (above when there is no room), so the icon row and its "+" stay reachable.
     const place = () => {
       // onAdded initially only has the plus button. After the commit the row
@@ -274,9 +274,13 @@ function Popover({ anchor, refObject, label, children }: {
     const observer = new ResizeObserver(place);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [anchor, refObject]);
+  }, [anchor, refObject, phone]);
   return <div ref={refObject} className="detail-popover" role="dialog" aria-label={label}
-    style={{ width: `min(${POPOVER_WIDTH}px, calc(100vw - 16px))`, maxHeight: "calc(100vh - 16px)" }}>
+    data-sheet={phone || undefined} style={phone ? undefined : { width: `min(${POPOVER_WIDTH}px, calc(100vw - 16px))`, maxHeight: "calc(100vh - 16px)" }}>
+    {phone && <div className="detail-sheet-header">
+      <strong>{label}</strong>
+      <button type="button" aria-label={uiText("ui.close")} onClick={close}>×</button>
+    </div>}
     {children}
   </div>;
 }

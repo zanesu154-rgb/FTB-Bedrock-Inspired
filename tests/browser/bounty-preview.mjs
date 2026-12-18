@@ -19,7 +19,7 @@ try {
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
     if (!mobile) {
-      await page.getByRole("button", { name: "皮肤", exact: true }).click();
+      await page.getByRole("button", { name: "外观", exact: true }).click();
       await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
     }
     const tree = page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true });

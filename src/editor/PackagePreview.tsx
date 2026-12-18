@@ -762,7 +762,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       }
     }
     if (editing && detailEntry && activeDetail) {
-      detailEditor = <DetailEditor quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
+      detailEditor = <DetailEditor phone={!!phone} quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
         if (activeModal) {
           setModal(modalReturn);
           setModalReturn(null);

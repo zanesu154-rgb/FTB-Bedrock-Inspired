@@ -342,7 +342,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         {phone && <nav className="phone-tabs" aria-label={uiText("ui.editorPanels")}>
           <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}><MiddleText>{uiText(phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</MiddleText></button>
           {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}><MiddleText>{uiText("ui.phoneDetails")}</MiddleText></button> :
-            ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.skin"]] as const).map(([key,label]) =>
+            ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.appearance"]] as const).map(([key,label]) =>
               <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}><MiddleText>{uiText(label)}</MiddleText></button>)}
         </nav>}
         <Center liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
@@ -1254,7 +1254,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         <button className={tab === "quest" ? "on" : ""} onClick={() => setTab("quest")}><MiddleText>{uiText("ui.properties")}</MiddleText></button>
         <button className={tab === "issues" ? "on" : ""} onClick={() => setTab("issues")}><MiddleText>{uiText("ui.validation")}</MiddleText> {errors ? `(${errors})` : ""}</button>
         <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}><MiddleText>{uiText("ui.language")}</MiddleText></button>
-        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.skin")}</MiddleText></button>
+        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.appearance")}</MiddleText></button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
         {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
@@ -1287,6 +1287,7 @@ function ChapterPackHint({ campaignId, chapterId }: { campaignId: string; chapte
 
 function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
+  const release = useReleaseArt();
   const [unlocking, setUnlocking] = useState(false);
   const [message, setMessage] = useTransientError();
   const campaign = state.config.campaigns.find(({ id }) => id === state.campaignId);
@@ -1297,6 +1298,11 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
+    <div className="inspector-heading">
+      <img width="44" height="44" alt="" src={editorArtwork(quest.icon, state.iconUrls, release, state.uploadedIconIds) ?? undefined} />
+      <div><strong className="quest-title"><MiddleText>{text(quest.titleKey) || quest.id}</MiddleText></strong>
+        <small><MiddleText>{quest.id + " · " + quest.pageId}</MiddleText></small></div>
+    </div>
     <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
@@ -1455,6 +1461,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <h3 className="quest-options-title">{uiText("ui.questOptions")}</h3>
       <Switch checked={Boolean(quest.optional)}
         icon={<img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />}
         onChange={enabled => onChange({ optional: enabled || undefined })}>{uiText("ui.optionalQuest")}</Switch>
@@ -1579,7 +1586,7 @@ function LockedProgressHint({ campaign }: { campaign: Campaign }) {
 
 function SectionSummary({ label, value }: { label: string; value: string }) {
   return <summary><span className="section-summary">
-    <span>{uiText(label)}</span><span className="section-summary-value" title={value}>{value}</span>
+    <span>{uiText(label)}</span><span className="section-summary-value" title={value}><MiddleText>{value}</MiddleText></span>
   </span></summary>;
 }
 
@@ -1680,19 +1687,23 @@ function SkinPanel() {
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       <BookBackgroundCard />
       <BookItemPanel />
+      <section className="icon-assets">
+        <h3>{uiText("ui.iconAssets")}</h3>
+        <p>{uiText("ui.iconAssetsHint")}</p>
+        <div className="flex flex-wrap gap-2">
+          <label className="ghost">{uiText("ui.importZIP")}
+            <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
+          </label>
+          <label className="ghost">{uiText("ui.importFolder")}
+            <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
+          </label>
+        </div>
+        <IconUpload standalone onSelect={icon => {
+          const state = useEditor.getState();
+          if (state.selection?.kind === "quest") state.updateQuest(state.selection.id, { icon });
+        }} />
+      </section>
       <ProjectSounds />
-      <div className="flex flex-wrap gap-2">
-        <label className="ghost">{uiText("ui.importZIP")}
-          <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
-        </label>
-        <label className="ghost">{uiText("ui.importFolder")}
-          <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
-        </label>
-      </div>
-      <IconUpload standalone onSelect={icon => {
-        const state = useEditor.getState();
-        if (state.selection?.kind === "quest") state.updateQuest(state.selection.id, { icon });
-      }} />
     </div>
   );
 }
