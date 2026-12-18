@@ -82,6 +82,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __BTB_BUILD__: JSON.stringify(buildId),
     },
+    build: { rollupOptions: { input: { index: path.resolve("index.html"), community: path.resolve("community/index.html") } } },
     plugins: [react(), tailwindcss(), templateBuildInfo(buildId), excludePublicAssets()],
   };
 });
