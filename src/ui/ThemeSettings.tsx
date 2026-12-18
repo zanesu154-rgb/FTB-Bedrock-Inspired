@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { contrastRatio, minimumTextContrast } from "./contrast";
-import { uiText } from "./siteLanguage";
+import { uiText } from "../i18n/messages";
 
 type Theme = "system" | "dark" | "light";
 type Color = "text" | "accent";

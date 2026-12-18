@@ -1,3 +1,7 @@
+import { Catalog, c as communityText } from "./community/Catalog";
+import { Submit } from "./community/Submit";
+import { Template as CommunityTemplate } from "./community/Template";
+import type { Item as CommunityItem } from "./community/api";
 import { needsTourPreview } from "./editor/tour/steps";
 import { ClaimExclusion } from "./editor/forms/ClaimExclusion";
 import { createPortal } from "react-dom";
@@ -495,6 +499,10 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
+  const [posting, setPosting] = useState(false);
+  const [communityTab, setCommunityTab] = useState(false);
+  const [communitySource, setCommunitySource] = useState<CommunityItem | string | null>(() =>
+    demoFrame ? null : new URLSearchParams(location.search).get("template"));
   const [creating, setCreating] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -523,8 +531,8 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             })}
           </div>
           <div className="menu-group">
-            <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setSourceLocale(state.siteLocale); setCreating(true); }}>{uiText("ui.new")}</button>
-            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
+            <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.new")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} /></div>
@@ -533,6 +541,13 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>
           </div>
           <div className="menu-group">
+            {!demoFrame && <>
+              <button onClick={event => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                setPosting(true);
+              }}>{communityText("submit")}</button>
+              <button onClick={() => window.open(publicUrl("community/"), "_blank", "noopener,noreferrer")}>{communityText("browse")}</button>
+            </>}
             <TourEntry />
             {!demoFrame && <button onClick={event => {
               event.currentTarget.closest("details")?.removeAttribute("open");
@@ -609,23 +624,37 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
     {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}
+    {posting && <Submit close={() => setPosting(false)} />}
+    {communitySource !== null && <CommunityTemplate source={communitySource} close={() => {
+      setCommunitySource(null);
+      const url = new URL(location.href);
+      url.searchParams.delete("template");
+      window.history.replaceState(window.history.state, "", url);
+    }}/>}
     {creating && <Modal tour="project-form" title={uiText("ui.newProject")} onClose={() => setCreating(false)} onSubmit={() => {
+      if (communityTab) return;
       setCreating(false);
       if (demoFrame) newPracticeProject(newName.trim());
       else void state.createProject(newName.trim() || undefined, template, sourceLocale);
-    }} footer={<button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("ui.new")}</button>}>
-      <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
-      <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
-        <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
-      </select></label>
-      {!demoFrame && template === "blank" && <label className="field">{uiText("csv.sourceLocale")}
-        <select value={sourceLocale} onChange={event => {
-          if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
-        }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>
-          {label}{notice && " · " + uiText(notice)}
-        </option>)}</select>
-      </label>}
-      {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("ui.downloadOriginalTestPack")}</a>}
+    }} footer={!communityTab && <button data-tour="create-submit" className="modal-action" disabled={demoFrame && !newName.trim()}>{uiText("ui.new")}</button>}>
+      {!demoFrame && <div className="co-bar">
+        <button type="button" aria-pressed={!communityTab} onClick={() => setCommunityTab(false)}>{uiText("ui.projectTemplate")}</button>
+        <button type="button" aria-pressed={communityTab} onClick={() => setCommunityTab(true)}>{communityText("templates")}</button>
+      </div>}
+      {communityTab ? <Catalog choose={item => { setCreating(false); setCommunitySource(item); }} /> : <>
+        <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
+        <label className="field">{uiText("ui.projectTemplate")}<select disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
+          <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
+        </select></label>
+        {!demoFrame && template === "blank" && <label className="field">{uiText("csv.sourceLocale")}
+          <select value={sourceLocale} onChange={event => {
+            if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
+          }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>
+            {label}{notice && " · " + uiText(notice)}
+          </option>)}</select>
+        </label>}
+        {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("ui.downloadOriginalTestPack")}</a>}
+      </>}
     </Modal>}
     {shortcuts && <Modal title={uiText("ui.keyboardShortcuts")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("ui.close")}</button>}>
       <dl className="shortcut-list">

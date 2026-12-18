@@ -124,6 +124,7 @@ function Guide() {
   useEffect(() => {
     let timer: number;
     function prompt() {
+      if (new URLSearchParams(location.search).has("template")) return;
       if (hasSeen()) return;
       if (document.querySelector("dialog[open]")) timer = window.setTimeout(prompt, 300);
       else setScreen("prompt");

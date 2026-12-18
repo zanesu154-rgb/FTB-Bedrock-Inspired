@@ -206,7 +206,7 @@ type EditorState = {
   noteIdentity: (identity: ExportIdentity) => void;
   noteExported: () => void;
   importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>;
-  backupProject: () => Promise<string>;
+  backupProject: (catalog?: PackCatalog) => Promise<string>;
   restoreProject: (text: string) => Promise<void>;
   readUploads: () => Promise<Map<string, Uint8Array>>;
   downloadCorrupt: () => void;
@@ -1589,7 +1589,7 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: get().dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async backupProject() {
+    async backupProject(catalog) {
       const state = get();
       if (!state.projectId) throw new Error(message(get().siteLocale, "ui.noProjectIsOpen"));
       return encodeBackup(
@@ -1597,7 +1597,7 @@ export const useEditor = create<EditorState>((set, get) => {
         viewFrom(state),
         [...(await readBlobs(state.projectId)).filter(row => row.logicalId !== MAIN_PACK_CATALOG), ...(state.packCatalog.packs.length || state.packCatalog.removedIds.length ? [{
           id: `${state.projectId}:${MAIN_PACK_CATALOG}`, projectId: state.projectId, logicalId: MAIN_PACK_CATALOG,
-          blob: new Blob([JSON.stringify(state.packCatalog)], { type: "application/json" }),
+          blob: new Blob([JSON.stringify(catalog ?? state.packCatalog)], { type: "application/json" }),
         }] : [])],
       );
     },

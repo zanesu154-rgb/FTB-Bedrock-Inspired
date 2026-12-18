@@ -653,6 +653,7 @@ dialog.modal-root[open] {
   place-items: center;
 }
 
+.modal-root[data-external-challenge],
 .modal-root::backdrop {
   background: color-mix(in srgb, var(--shade) 65%, transparent);
 }
