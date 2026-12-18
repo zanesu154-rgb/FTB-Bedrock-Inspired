@@ -12,6 +12,8 @@ export const demoFrame = typeof window !== "undefined" && window.parent !== wind
 // This frame owns a fresh store. Never boot the user's database or assign a
 // projectId: both session persistence and project autosave require one.
 export async function loadDemo(signal: AbortSignal) {
+  // Live-only chapters never generate a pack. Expose an explicit zero across replays.
+  document.body.dataset.generations = "0";
   const [response, scripts] = await Promise.all([fetch(publicUrl("tour/demo-project.json"), { signal }), loadModule(import("./scripts")), streamTourArt(signal)]);
   if (!response.ok) throw new Error("Demo unavailable");
   const text = await response.text();
