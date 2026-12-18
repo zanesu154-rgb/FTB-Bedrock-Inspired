@@ -82,13 +82,21 @@ try {
     await dialog.waitFor({ state: "hidden" });
     assert.equal(await mobile.evaluate(() => document.body.style.overflow), "");
 
-    await openExport();
-    const starterBook = dialog.getByLabel("开局赠送任务书");
+    const openBookItem = async () => {
+      await mobile.locator(".compact-menu > summary").tap();
+      await mobile.locator(".compact-menu [data-book-item-open]").tap();
+    };
+    const panel = mobile.getByRole("dialog", { name: "任务书道具" });
+    const starterBook = panel.getByLabel("开局赠送任务书");
+    await openBookItem();
     await starterBook.uncheck();
-    await dialog.getByRole("button", { name: "取消" }).click();
-    await openExport();
+    await panel.locator(".modal-action").tap();
+    await openBookItem();
     assert.equal(await starterBook.isChecked(), false);
     await starterBook.check();
+    await panel.locator(".modal-action").tap();
+    await openExport();
+    assert.equal(await dialog.getByLabel("开局赠送任务书").count(), 0);
     await dialog.locator(".modal-body").evaluate((body) => {
       const content = document.createElement("div");
       content.style.height = "1200px";

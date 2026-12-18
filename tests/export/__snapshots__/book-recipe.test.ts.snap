@@ -1,0 +1,110 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`crops the occupied rectangle without removing internal blanks or merging different data values 1`] = `
+{
+  "format_version": "1.26.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "tzgq:quest_book",
+    },
+    "key": {
+      "A": {
+        "data": 0,
+        "item": "extra:gem",
+      },
+      "B": {
+        "data": 2,
+        "item": "extra:gem",
+      },
+      "C": {
+        "item": "minecraft:book",
+      },
+    },
+    "pattern": [
+      "AB",
+      "CA",
+    ],
+    "result": {
+      "count": 1,
+      "item": "tzgq:quest_book",
+    },
+    "tags": [
+      "crafting_table",
+    ],
+    "unlock": [
+      {
+        "item": "minecraft:compass",
+      },
+    ],
+  },
+}
+`;
+
+exports[`keeps the default book and compass with a custom unlock and preserves ingredient data 1`] = `
+{
+  "format_version": "1.26.0",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "tzgq:quest_book",
+    },
+    "ingredients": [
+      {
+        "item": "minecraft:book",
+      },
+      {
+        "item": "minecraft:compass",
+      },
+    ],
+    "result": {
+      "count": 1,
+      "item": "tzgq:quest_book",
+    },
+    "tags": [
+      "crafting_table",
+    ],
+    "unlock": [
+      {
+        "item": "minecraft:compass",
+      },
+      {
+        "data": 0,
+        "item": "extra:gem",
+      },
+    ],
+  },
+}
+`;
+
+exports[`keeps the default book and compass with a custom unlock and preserves ingredient data 2`] = `
+{
+  "format_version": "1.26.0",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "tzgq:quest_book",
+    },
+    "ingredients": [
+      {
+        "item": "minecraft:book",
+      },
+      {
+        "data": 0,
+        "item": "extra:gem",
+      },
+      {
+        "data": 0,
+        "item": "extra:gem",
+      },
+    ],
+    "result": {
+      "count": 1,
+      "item": "tzgq:quest_book",
+    },
+    "tags": [
+      "crafting_table",
+    ],
+    "unlock": {
+      "context": "AlwaysUnlocked",
+    },
+  },
+}
+`;

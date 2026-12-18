@@ -1,6 +1,7 @@
+import { bookItemSchema, bookMaterials, knownBookItem } from "./bookItem";
 import { isAnyOf } from "./anyOf";
 import { MAX_POOL_WEIGHT } from "./numeric";
-import { chapterRequirements, packKey, requiresAllAddons, type ChapterRequirements } from "../export/chapterRequirements";
+import { addonLabels, chapterRequirements, packKey, requiresAllAddons, type ChapterRequirements } from "../export/chapterRequirements";
 import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
@@ -98,6 +99,26 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     message: message(ctx.siteLocale ?? "zh_CN", "ui.structure.engine") });
   const removed = new Set(ctx.removedResourceIds);
   let providerHint = !requiresAllAddons(config, ctx.includeMainPackDependencies);
+  if (config.bookItem) {
+    const site = ctx.siteLocale ?? "zh_CN";
+    const parsed = bookItemSchema.safeParse(config.bookItem);
+    const loc = { field: "bookItem" };
+    if (!parsed.success) {
+      issues.push({ code: "bookItem.invalid", severity: "error", loc, message: message(site, "ui.bookItem.invalidRecipe") });
+    } else {
+      const packs: PackReference[] = [];
+      for (const id of new Set(bookMaterials(parsed.data).map(row => row.itemId))) {
+        if (removed.has(id)) continue;
+        const resource = ctx.importedResources?.[id];
+        if (!knownBookItem(id, ctx.importedResources) && (ctx.importedResources || !ctx.itemNames?.[id])) {
+          issues.push({ code: "bookItem.missing", severity: "error", loc,
+            message: message(site, "ui.bookItem.missingItem", { id }) });
+        } else if (resource) packs.push(...resource.packs);
+      }
+      if (providerHint && packs.length) issues.push({ code: "bookItem.addon", severity: "warning", loc,
+        message: message(site, "ui.bookItem.addon", { name: addonLabels(packs).join(message(site, "validation.separator")) }) });
+    }
+  }
   if (providerHint) {
     const requirements = ctx.requirements ?? (ctx.importedResources && chapterRequirements(config, ctx.importedResources));
     if (requirements) issues.push(...addonHints(config, ctx, requirements));

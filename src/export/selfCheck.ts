@@ -1,3 +1,6 @@
+import { BOOK_RECIPE, checkBookRecipe } from "./bookRecipe";
+import { bookIconId, bookVanillaTexture } from "./bookArt";
+import type { PackInput } from "./mcaddon";
 import { packVersions, STRUCTURE_SCRIPT } from "./packVersions";
 import { uiText } from "../i18n/messages";
 import { checkChestUi } from "./checkChestUi";
@@ -13,7 +16,7 @@ const TEMPLATE_UUIDS = [
 
 const TEXT = /\.(json|js|lang)$/i;
 
-export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[], externalTextures?: ReadonlySet<string>): string[] {
+export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[], externalTextures?: ReadonlySet<string>, input?: PackInput): string[] {
   const errors: string[] = [];
   const text = (path: string) => new TextDecoder().decode(files.get(path) ?? new Uint8Array());
   for (const [path, bytes] of files) {
@@ -68,12 +71,31 @@ export function selfCheck(files: Map<string, Uint8Array>, requiredPng: string[],
       if (!requiredPng.includes(png)) errors.push(uiText("error.selfCheck.97", { p0: rel }));
     } else if (!requiredPng.includes(rel)) errors.push(uiText("error.selfCheck.98", { p0: rel }));
   }
+  const book = input?.config.bookItem;
+  if (book?.recipe?.kind === "none") {
+    if (files.has(BOOK_RECIPE)) errors.push(uiText("ui.bookItem.invalidRecipe"));
+  } else if (input || files.has(BOOK_RECIPE)) {
+    const recipe = readJson(files, BOOK_RECIPE, errors);
+    if (recipe !== undefined) errors.push(...checkBookRecipe(recipe, input?.importedResources));
+  }
   const referenced = new Set<string>();
   const itemTexture = readJson(files, "Quests_RP/textures/item_texture.json", errors);
   if (itemTexture) collectTextures(itemTexture, referenced);
+  const atlas = itemTexture as { texture_data?: { tzgq_quest_book?: { textures?: unknown } } } | undefined;
+  const bookTexture = atlas?.texture_data?.tzgq_quest_book?.textures;
+  const native = input ? bookVanillaTexture(bookIconId(input), input.releaseArt?.texturePaths) : undefined;
+  const missing = (id: string) => errors.push(uiText("ui.bookItem.missingTexture", { id }));
+  if (typeof bookTexture !== "string" || !bookTexture.startsWith("textures/")) missing("tzgq_quest_book");
+  if (book?.packIcon) {
+    for (const path of ["Quests_BP/pack_icon.png", "Quests_RP/pack_icon.png"]) {
+      if (!files.get(path)?.length) missing(path);
+    }
+  }
   for (const texture of referenced) {
-    if (!texture.startsWith("textures/tzgq/")) continue;
-    if (!files.has(`Quests_RP/${texture}.png`)) errors.push(uiText("error.selfCheck.99", { p0: texture }));
+    if (externalTextures?.has(texture) || files.get(`Quests_RP/${texture}.png`)?.length) continue;
+    if (texture === bookTexture) {
+      if ((input && texture !== native) || texture === "textures/items/tzgq_quest_book" || texture.startsWith("textures/tzgq/")) missing(texture);
+    } else if (texture.startsWith("textures/tzgq/")) errors.push(uiText("error.selfCheck.99", { p0: texture }));
   }
   for (const name of ["time_day", "time_night"] as const) {
     const texture = `textures/tzgq/${name}`;

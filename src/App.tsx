@@ -40,6 +40,7 @@ import { Dependencies } from "./editor/forms/Dependencies";
 import { Appearance, IconGrid, IconUpload, shapeLabels, singleIconError } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { BookItemPanel } from "./editor/BookItemPanel";
 import { ProjectSounds, SoundPicker } from "./editor/SoundPicker";
 import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
 import { Caption, Field, projectField } from "./editor/forms/Field";
@@ -543,6 +544,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
           <div className="menu-group"><Backup epoch={epoch} /></div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /></div>
           <div className="menu-group">
+            <BookItemPanel />
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>
           </div>
           <div className="menu-group">
@@ -1690,6 +1692,7 @@ function SkinPanel() {
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       <BookBackgroundCard />
+      <BookItemPanel />
       <ProjectSounds />
       <div className="flex flex-wrap gap-2">
         <label className="ghost">{uiText("ui.importZIP")}
@@ -1725,7 +1728,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [versionEdited, setVersionEdited] = useState(false);
   const [bothTargets, setBothTargets] = useState(false);
   const [downloads, replaceDownloads] = useDownloadLinks();
-  const { grantStarterBook, setGrantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
+  const { grantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
   const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
   const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
@@ -1779,7 +1782,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const same = state.identity?.contentHash === exportContentHash(built.files);
     setVersion(nextPackVersion(state.identity?.version, published, same).join("."));
   });
-  const issues = validate(state.config, { requirements, siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
+  const issues = validate(state.config, { requirements, siteLocale: state.siteLocale, lang: state.lang, itemNames: state.itemNames, importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds, uploadedIconIds: state.uploadedIconIds, bookTarget: state.bookTarget, edgeWidth: state.edgeWidth, skin, progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes, soundFiles: new Map(Object.entries(state.soundFiles)), backgrounds: new Map(Object.entries(state.backgroundFiles)) });
   const [estimate, setEstimate] = useState(0);
   useEffect(() => {
     let current = true;
@@ -1823,8 +1826,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         </select>
         <span className="ml-2 text-xs opacity-75">{uiText("ui.upTo5ExtraToastsWaitInQueue")}</span>
       </label>
-      <label className="modal-check"><input type="checkbox" checked={grantStarterBook}
-        onChange={event => setGrantStarterBook(event.target.checked)} />{uiText("ui.giveAQuestBookOnFirstJoin")}</label>
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>
       <Caption text="ui.animateIconsHelp" />

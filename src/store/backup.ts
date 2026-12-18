@@ -1,3 +1,4 @@
+import { validateBookPng } from "../export/bookArt";
 import { MAIN_PACK_CATALOG, importedNames, readStoredCatalog } from "../editor/mainPack";
 import { currentSound, validateSoundFiles } from "./soundFiles";
 import { usedBackgroundIds } from "../export/background";
@@ -130,6 +131,17 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   const skinId: ProjectRow["skinId"] = full?.skinId === "btb" ? "btb" : "adrift";
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
+  const book = document.config.bookItem;
+  if (book) {
+    const checkUpload = async (id: string, kind: "book" | "pack") => {
+      const file = icons.get(id);
+      if (!file) throw Error(message(siteLocale, "ui.bookItem.missingTexture", { id }));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      withUiLocale(siteLocale, () => validateBookPng(bytes, kind));
+    };
+    if (book.icon && icons.has(book.icon)) await checkUpload(book.icon, "book");
+    if (book.packIcon?.kind === "upload") await checkUpload(book.packIcon.asset, "pack");
+  }
   for (const [id, source] of Object.entries(skinOverrides)) {
     if (!icons.has(id)) throw new Error(message(siteLocale, "validation.skin", { id, source }));
   }
@@ -144,7 +156,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   }
   const catalog = await readStoredCatalog(blobs.find(row => row.logicalId === MAIN_PACK_CATALOG)?.blob);
   const errors = validate(document.config, {
-    itemNames: importedNames(catalog.resources),
+    itemNames: importedNames(catalog.resources), importedResources: catalog.resources,
     siteLocale,
     lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes, backgrounds,
   }).filter((issue) => issue.severity === "error");

@@ -14,7 +14,7 @@ import { publicUrl } from "../publicUrl";
 import { isPng } from "../skin/uploads";
 
 export type ArtSource = "release" | "official-render" | "official-flat" | "spawn-egg";
-export type ReleaseArt = { blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource>; catalog?: OfficialCatalog };
+export type ReleaseArt = { texturePaths?: Readonly<Record<string, string>>; blocks: ReadonlySet<string>; items: ReadonlySet<string>; entities?: ReadonlySet<string>; entityAliases?: Record<string, string>; sources?: Record<string, ArtSource>; catalog?: OfficialCatalog };
 const INDEX_TIMEOUT_MS = 20_000;
 const PNG_TIMEOUT_MS = 15_000;
 const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
@@ -64,7 +64,7 @@ async function readIndex() {
   if (!response.ok) throw new Error(String(response.status));
   const data = await response.json();
   if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) throw new Error("format");
-  art = { blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
+  art = { texturePaths: data.texturePaths, blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
   indexFailed = false;
   retries = 0;
   artEpoch++;
@@ -179,6 +179,15 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
   const ids = [...new Set([...usedVanillaIcons(config, uploadedIds), ...carouselIds])];
   const explicitIcons = new Set(config.campaigns.flatMap(campaign => campaign.quests.flatMap(quest =>
     quest.iconIds?.length ? [quest.icon, ...quest.iconIds] : [])));
+  // Book art may supply a pack icon but must not create extra quest UI textures.
+  const bookIcon = config.bookItem?.icon;
+  if (bookIcon && !uploadedIds?.has(bookIcon)) {
+    const id = releaseIdFor(bookIcon);
+    if (id) {
+      if (!ids.includes(id)) ids.push(id);
+      explicitIcons.add(id);
+    }
+  }
   for (const campaign of config.campaigns) {
     for (const quest of campaign.quests) {
       for (const condition of quest.conditions) {
