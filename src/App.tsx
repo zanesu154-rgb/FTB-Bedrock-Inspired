@@ -1,4 +1,6 @@
-import { Catalog, c as communityText } from "./community/Catalog";
+import "./community/community.css";
+import { c as communityText } from "./community/labels";
+import { Catalog } from "./community/Catalog";
 import { Submit } from "./community/Submit";
 import { Template as CommunityTemplate } from "./community/Template";
 import type { Item as CommunityItem } from "./community/api";
@@ -499,7 +501,10 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
-  const [posting, setPosting] = useState(false);
+  const [posting, setPosting] = useState(() => {
+    const entry = new URLSearchParams(location.search).get("community");
+    return !demoFrame && !new URLSearchParams(location.search).has("template") && (entry === "submit" || entry === "history") ? entry : "";
+  });
   const [communityTab, setCommunityTab] = useState(false);
   const [communitySource, setCommunitySource] = useState<CommunityItem | string | null>(() =>
     demoFrame ? null : new URLSearchParams(location.search).get("template"));
@@ -544,7 +549,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             {!demoFrame && <>
               <button onClick={event => {
                 event.currentTarget.closest("details")?.removeAttribute("open");
-                setPosting(true);
+                setPosting("submit");
               }}>{communityText("submit")}</button>
               <button onClick={() => window.open(publicUrl("community/"), "_blank", "noopener,noreferrer")}>{communityText("browse")}</button>
             </>}
@@ -624,7 +629,12 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
     {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}
-    {posting && <Submit close={() => setPosting(false)} />}
+    {posting && <Submit historyOnly={posting === "history"} close={() => {
+      setPosting("");
+      const url = new URL(location.href);
+      url.searchParams.delete("community");
+      window.history.replaceState(window.history.state, "", url);
+    }} />}
     {communitySource !== null && <CommunityTemplate source={communitySource} close={() => {
       setCommunitySource(null);
       const url = new URL(location.href);

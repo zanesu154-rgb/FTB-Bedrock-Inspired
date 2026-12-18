@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SITE_KEY } from "./config";
-import { c } from "./Catalog";
+import { c } from "./labels";
 
 type Widget = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string;
