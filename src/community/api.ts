@@ -9,16 +9,56 @@ const clean = z
   .transform((value) => value.replace(/<[^>]*>/g, "").trim())
   .pipe(z.string().min(1));
 const limited = (n: number) => clean.refine((value) => Array.from(value).length <= n);
+const allowedHosts = new Set([
+  "curseforge.com",
+  "www.curseforge.com",
+  "mcpedl.com",
+  "www.mcpedl.com",
+  "github.com",
+  "modrinth.com",
+]);
+export function validAddonUrl(value: string) {
+  try {
+    const u = new URL(value);
+    return (
+      /^https:\/\//i.test(value) &&
+      u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      allowedHosts.has(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+const addon = z.object({ name: limited(100), url: z.string().refine(validAddonUrl).optional() });
+const count = z.number().int().nonnegative();
+const coord = z.number().min(0).max(100);
+const shape = z.object({
+  chapters: count,
+  quests: count,
+  chapterList: z.array(z.object({ name: z.string(), quests: count })).max(60),
+  preview: z
+    .object({
+      nodes: z.array(z.object({ x: coord, y: coord, kind: z.enum(["start", "normal", "end"]) })).max(40),
+      edges: z.array(z.tuple([count, count])),
+    })
+    .optional(),
+});
 export const metadata = z
   .object({
     type: z.enum(["work", "template"]),
     title: limited(100),
-    description: limited(500),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .refine((v) => Array.from(v).length <= 2000 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v)),
     author: limited(80),
     language: limited(32),
     contact: z.string().max(254).email().optional(),
     license: z.enum(licenses),
-    requiredAddons: z.array(limited(100)).max(50),
+    requiredAddons: z.array(addon).max(50),
     hasScripts: z.boolean(),
   })
   .refine((m) => m.type !== "template" || m.license !== licenses[0]);
@@ -28,7 +68,7 @@ const url = z
   .string()
   .url()
   .refine((s) => /^https?:\/\//i.test(s));
-const item = z.object({
+export const item = z.object({
   id,
   type: z.enum(["work", "template"]),
   title: z.string(),
@@ -36,7 +76,20 @@ const item = z.object({
   author: z.string(),
   language: z.string(),
   license: z.string(),
-  requiredAddons: z.array(z.string()),
+  requiredAddons: z.array(
+    z
+      .union([z.string(), z.object({ name: z.string(), url: z.string().optional() })])
+      .transform((entry): { name: string; url?: string } =>
+        typeof entry === "string"
+          ? { name: entry }
+          : entry.url && validAddonUrl(entry.url)
+            ? entry
+            : { name: entry.name },
+      ),
+  ),
+  stats: z.object({ downloads: count, uses: count.optional() }).optional(),
+  featured: z.boolean().optional(),
+  shape: shape.optional(),
   hasScripts: z.boolean(),
   screenshots: z.array(url),
   downloads: z.object({ pc: url.optional(), mobile: url.optional(), backup: url.optional() }),

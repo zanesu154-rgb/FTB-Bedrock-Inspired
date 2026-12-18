@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { API } from "./config";
 import { Modal } from "../ui/Modal";
 import { uiText as t } from "../i18n/messages";
 import { useEditor } from "../store/editorStore";
 import { decodeBackup } from "../store/backup";
 import { readIndex, reusable, MiB, type Item } from "./api";
-import { c, licenseName } from "./Catalog";
+import { c, licenseName } from "./labels";
 
 export async function fetchTemplate(source: Item | string, signal: AbortSignal) {
   const item = typeof source === "string" ? (await readIndex()).find((row) => row.id === source) : source;
@@ -51,6 +52,10 @@ export function Template({ source, close }: { source: Item | string; close: () =
         setBusy(true);
         try {
           await useEditor.getState().restoreProject(ready.text);
+          void fetch(API + "/api/items/" + encodeURIComponent(ready.item.id) + "/use", {
+            method: "POST",
+            keepalive: true,
+          }).catch(() => {});
           close();
         } catch {
           fail(true);

@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
+import { Markdown } from "./Markdown";
 import { Modal } from "../ui/Modal";
 import { uiText as t } from "../i18n/messages";
 import { siteLanguages } from "../i18n/registry";
 import { useEditor } from "../store/editorStore";
-import { c, licenseName } from "./Catalog";
+import { c, licenseName } from "./labels";
 import { Captcha } from "./Captcha";
 import { prepare, capture } from "./files";
 import {
+  validAddonUrl,
   multipart,
   metadata,
   upload,
@@ -36,9 +38,9 @@ function Shot({ file, remove }: { file: Blob; remove: () => void }) {
     </div>
   );
 }
-export function Submit({ close }: { close: () => void }) {
+export function Submit({ close, historyOnly = false }: { close: () => void; historyOnly?: boolean }) {
   const s = useEditor.getState();
-  const [step, go] = useState(0),
+  const [step, go] = useState(historyOnly ? 5 : 0),
     [busy, wait] = useState(false),
     [error, warn] = useState("");
   const [type, kind] = useState<Meta["type"]>("work"),
@@ -54,7 +56,10 @@ export function Submit({ close }: { close: () => void }) {
     [author, sign] = useState(""),
     [email, contact] = useState(""),
     [language, lang] = useState<string>(s.locale),
-    [addons, requireList] = useState("");
+    [preview, setPreview] = useState(false),
+    [addons, requireList] = useState<{ name: string; url: string }[]>([]);
+  const length = Array.from(description).length;
+  const invalidAddons = addons.some((a) => !a.name.trim() || (!!a.url && !validAddonUrl(a.url)));
   const [license, permit] = useState<Meta["license"]>(licenses[0]),
     [rights, agree] = useState(false),
     [modify, allow] = useState(false);
@@ -102,17 +107,14 @@ export function Submit({ close }: { close: () => void }) {
     language,
     license,
     contact: email.trim() || undefined,
-    requiredAddons: addons
-      .split("\n")
-      .map((a) => a.trim())
-      .filter(Boolean),
+    requiredAddons: addons.map(({ name, url }) => ({ name, url: url || undefined })),
     hasScripts: work,
   };
   async function next() {
     if (step === 0) {
       const ready = await prepare(type, pc, phone, backup, copy);
       setFiles(ready.files);
-      if (!prepared) requireList(ready.addons.join("\n"));
+      if (!prepared) requireList(ready.addons.map((name) => ({ name, url: "" })));
       setPrepared(true);
       go(1);
     } else if (step === 1) {
@@ -145,7 +147,10 @@ export function Submit({ close }: { close: () => void }) {
     (step === 2 &&
       (!rights ||
         (!work && !modify) ||
-        [title, description, author].some((v) => !v.replace(/<[^>]*>/g, "").trim()))) ||
+        invalidAddons ||
+        length > 2000 ||
+        !description.trim() ||
+        [title, author].some((v) => !v.replace(/<[^>]*>/g, "").trim()))) ||
     (step === 3 && !token);
   function check(label: string, value: boolean, set: (v: boolean) => void) {
     return (
@@ -157,11 +162,11 @@ export function Submit({ close }: { close: () => void }) {
   }
   return (
     <Modal
-      title={c("submit")}
+      title={c(step === 5 ? "mine" : "submit")}
       busy={busy}
       onClose={close}
       onSubmit={() => void run(next)}
-      hideCancel={step === 4}
+      hideCancel={step === 4 || historyOnly}
       externalChallenge={step === 3}
       footer={
         <>
@@ -172,7 +177,8 @@ export function Submit({ close }: { close: () => void }) {
               onClick={() => {
                 warn("");
                 setToken("");
-                go(step === 5 ? 0 : step - 1);
+                if (historyOnly) close();
+                else go(step === 5 ? 0 : step - 1);
               }}
             >
               {t("ui.back")}
@@ -273,15 +279,30 @@ export function Submit({ close }: { close: () => void }) {
               {t("ui.title")}
               <input required maxLength={100} value={title} onChange={(e) => name(e.target.value)} />
             </label>
-            <label className="field">
-              {t("ui.description")} · {description.length}/500
-              <textarea
-                required
-                maxLength={500}
-                value={description}
-                onChange={(e) => describe(e.target.value)}
-              />
-            </label>
+            <div>
+              <div className="co-bar">
+                <span>
+                  {t("ui.description")} · {length}/2000
+                </span>
+                <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>
+                  {t("ui.edit")}
+                </button>
+                <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}>
+                  {c("preview")}
+                </button>
+              </div>
+              {preview ? (
+                <Markdown text={description} />
+              ) : (
+                <textarea
+                  aria-label={t("ui.description")}
+                  required
+                  value={description}
+                  aria-invalid={length > 2000}
+                  onChange={(e) => describe(e.target.value)}
+                />
+              )}
+            </div>
             <label className="field">
               {t("ui.language")}
               <select value={language} onChange={(e) => lang(e.target.value)}>
@@ -300,10 +321,50 @@ export function Submit({ close }: { close: () => void }) {
               {c("email")}
               <input type="email" maxLength={254} value={email} onChange={(e) => contact(e.target.value)} />
             </label>
-            <label className="field">
-              {c("addons")}
-              <textarea value={addons} onChange={(e) => requireList(e.target.value)} />
-            </label>
+            <section>
+              <div className="co-bar">
+                {c("addons")}
+                <button
+                  type="button"
+                  disabled={addons.length >= 50}
+                  onClick={() => requireList([...addons, { name: "", url: "" }])}
+                >
+                  {t("ui.add")}
+                </button>
+              </div>
+              {addons.map((a, i) => (
+                <div className="co-bar" key={i}>
+                  <label>
+                    {t("ui.name")}
+                    <input
+                      required
+                      maxLength={100}
+                      value={a.name}
+                      onChange={(e) =>
+                        requireList(addons.map((v, j) => (i === j ? { ...v, name: e.target.value } : v)))
+                      }
+                    />
+                  </label>
+                  <label>
+                    {c("url")}
+                    <input
+                      type="url"
+                      value={a.url}
+                      aria-invalid={!!a.url && !validAddonUrl(a.url)}
+                      onChange={(e) =>
+                        requireList(
+                          addons.map((v, j) => (i === j ? { ...v, url: e.target.value.trim() } : v)),
+                        )
+                      }
+                    />
+                  </label>
+                  <button type="button" onClick={() => requireList(addons.filter((_, j) => i !== j))}>
+                    {t("ui.delete")}
+                  </button>
+                </div>
+              ))}
+              {addons.some((a) => a.url && !validAddonUrl(a.url)) && <p role="alert">{c("hosts")}</p>}
+            </section>
             <label className="field">
               {c("license")}
               <select value={license} onChange={(e) => permit(e.target.value as Meta["license"])}>

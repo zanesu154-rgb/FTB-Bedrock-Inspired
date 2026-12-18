@@ -22,6 +22,7 @@
     "html-to-image": "1.11.13",
     "jsonc-parser": "3.3.1",
     "jszip": "3.10.1",
+    "markdown-it": "15.1.0",
     "pinyin-pro": "3.29.5",
     "react": "19.0.0",
     "react-dom": "19.0.0",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.0.9",
+    "@types/markdown-it": "14.2.0",
     "@types/node": "22.13.5",
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",

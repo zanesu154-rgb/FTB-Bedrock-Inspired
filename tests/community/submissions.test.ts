@@ -21,7 +21,7 @@ it("checks rights, editable licenses, fields, attachments and size limits", () =
   for (const patch of [
     { title: " " },
     { author: "" },
-    { description: "a".repeat(501) },
+    { description: "a".repeat(2001) },
     { contact: "invalid" },
     { license: licenses[0] },
     { type: "work" },
