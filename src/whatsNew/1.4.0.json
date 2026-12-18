@@ -1,0 +1,62 @@
+{
+  "version": "1.4.0",
+  "date": "2026-12-18",
+  "items": {
+    "zh_CN": [
+      "新增社区页：浏览、下载其他作者的任务书，或直接用他人公开的模板新建项目。",
+      "在「文件 → 投稿到社区」上传你的作品或模板，审核通过后公开；简介支持 Markdown，前置附属包可附下载链接。",
+      "模板显示章数、任务数和结构预览，作品显示下载量，模板显示使用次数。",
+      "任务书道具可以自定义名称、贴图、附魔光效、合成配方和解锁条件。",
+      "导出包的图标可以上传，或由任务书贴图自动生成。"
+    ],
+    "en_US": [
+      "New community page: browse and download other creators' quest books, or start a project from a shared template.",
+      "Submit your own work or template from File → Submit to community; it goes public after review. Descriptions support Markdown, and required add-ons can link to their downloads.",
+      "Templates show chapter and quest counts with a structure preview; works show downloads and templates show how often they've been used.",
+      "Customize the quest book item: name, texture, enchant glint, crafting recipe and unlock condition.",
+      "Upload a pack icon for the exported add-on, or generate one from the book texture."
+    ],
+    "ja_JP": [
+      "コミュニティページを追加：他の作者のクエストブックを閲覧・ダウンロードしたり、公開テンプレートからプロジェクトを始めたりできます。",
+      "「ファイル → コミュニティに投稿」から作品やテンプレートを投稿でき、審査後に公開されます。説明文は Markdown に対応し、前提アドオンにダウンロードリンクを付けられます。",
+      "テンプレートには章数・クエスト数・構造プレビュー、作品にはダウンロード数、テンプレートには利用回数が表示されます。",
+      "クエストブックのアイテムの名前、テクスチャ、エンチャントの輝き、レシピ、解放条件をカスタマイズできます。",
+      "エクスポートするパックのアイコンをアップロード、またはブックのテクスチャから自動生成できます。"
+    ],
+    "ko_KR": [
+      "커뮤니티 페이지 추가: 다른 제작자의 퀘스트북을 둘러보고 다운로드하거나, 공개된 템플릿으로 프로젝트를 시작할 수 있습니다.",
+      "「파일 → 커뮤니티에 제출」에서 작품이나 템플릿을 올리면 검토 후 공개됩니다. 소개는 Markdown을 지원하고, 필수 애드온에 다운로드 링크를 달 수 있습니다.",
+      "템플릿에는 챕터·퀘스트 수와 구조 미리보기, 작품에는 다운로드 수, 템플릿에는 사용 횟수가 표시됩니다.",
+      "퀘스트북 아이템의 이름, 텍스처, 마법 부여 광택, 조합법, 해금 조건을 바꿀 수 있습니다.",
+      "내보낸 팩의 아이콘을 업로드하거나 퀘스트북 텍스처로 자동 생성할 수 있습니다."
+    ],
+    "vi_VN": [
+      "Trang cộng đồng mới: duyệt và tải sổ nhiệm vụ của các tác giả khác, hoặc bắt đầu dự án từ mẫu được chia sẻ.",
+      "Gửi tác phẩm hoặc mẫu của bạn từ Tệp → Gửi lên cộng đồng; nội dung được công khai sau khi duyệt. Mô tả hỗ trợ Markdown, add-on yêu cầu có thể kèm liên kết tải.",
+      "Mẫu hiển thị số chương, số nhiệm vụ và bản xem trước cấu trúc; tác phẩm hiển thị lượt tải, mẫu hiển thị số lần được dùng.",
+      "Tùy chỉnh vật phẩm sổ nhiệm vụ: tên, kết cấu, hiệu ứng phù phép, công thức chế tạo và điều kiện mở khóa.",
+      "Tải lên biểu tượng gói cho add-on xuất ra, hoặc tạo tự động từ kết cấu sổ."
+    ],
+    "ru_RU": [
+      "Новая страница сообщества: смотрите и скачивайте книги заданий других авторов или начинайте проект с открытого шаблона.",
+      "Отправляйте свои работы и шаблоны через «Файл → Отправить в сообщество» — после проверки они станут публичными. Описание поддерживает Markdown, к обязательным аддонам можно добавить ссылки.",
+      "У шаблонов видно число глав и заданий и превью структуры; у работ — число скачиваний, у шаблонов — сколько раз их использовали.",
+      "Настраивайте предмет книги заданий: название, текстуру, блеск зачарования, рецепт и условие открытия.",
+      "Загрузите значок пака для экспорта или создайте его из текстуры книги."
+    ],
+    "fr_FR": [
+      "Nouvelle page communauté : parcourez et téléchargez les livres de quêtes d'autres créateurs, ou démarrez un projet à partir d'un modèle partagé.",
+      "Soumettez vos créations ou modèles via Fichier → Publier dans la communauté ; ils sont publiés après validation. Les descriptions acceptent le Markdown et les add-ons requis peuvent avoir un lien de téléchargement.",
+      "Les modèles affichent le nombre de chapitres et de quêtes avec un aperçu de la structure ; les créations affichent leurs téléchargements et les modèles leur nombre d'utilisations.",
+      "Personnalisez l'objet livre de quêtes : nom, texture, reflet d'enchantement, recette et condition de déblocage.",
+      "Importez une icône de pack pour l'add-on exporté, ou générez-la à partir de la texture du livre."
+    ],
+    "pt_BR": [
+      "Nova página da comunidade: explore e baixe livros de missões de outros criadores ou comece um projeto a partir de um modelo compartilhado.",
+      "Envie suas criações ou modelos em Arquivo → Enviar à comunidade; eles ficam públicos após a revisão. As descrições aceitam Markdown e os add-ons necessários podem ter link de download.",
+      "Modelos mostram número de capítulos e missões com uma prévia da estrutura; criações mostram downloads e modelos mostram quantas vezes foram usados.",
+      "Personalize o item do livro de missões: nome, textura, brilho de encantamento, receita e condição de desbloqueio.",
+      "Envie um ícone de pacote para o add-on exportado ou gere um a partir da textura do livro."
+    ]
+  }
+}
