@@ -87,7 +87,7 @@ svg image {
   height: 44px;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--input);
+  background: var(--surface);
   font-size: 13px;
 }
 
@@ -451,7 +451,7 @@ button:focus-visible {
   flex: none;
 }
 
-.field-check img {
+.field-check img, .switch-row img {
   display: block;
   width: 16px;
   height: 14px;
@@ -2115,7 +2115,7 @@ dialog.modal-root[open] {
 .canvas-id-label.page-size-limited { fill: var(--error); }
 
 :root[data-theme="dark"] :is(
-  .topbar button,
+  .topbar button:where(:not(.primary, .issue-dot)),
   .ghost,
   .pack-label,
   .tree-btn,
@@ -2163,10 +2163,10 @@ dialog.modal-root[open] {
 .save-dot[data-save="saving"] { background: var(--warning); }
 .save-dot[data-save="failed"] { background: var(--error); }
 .issue-dot { display: grid; place-items: center; padding: 0 8px; border-radius: 999px; font-size: 12px; color: var(--muted); }
-.issue-dot[data-issues="true"] { color: #111; background: var(--warning); }
+.issue-dot[data-issues="true"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 16%, transparent); }
 .issue-count[data-issues="true"][data-severity="info"]::before { background: var(--muted); }
 .issue-dot[data-issues="true"][data-severity="info"] { color: var(--muted); background: transparent; }
-.issue-dot[data-issues="true"][data-severity="error"] { color: #fff; background: var(--error); }
+.issue-dot[data-issues="true"][data-severity="error"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .export-icon { display: grid; place-items: center; padding: 0 10px; }
 .compact-menu > summary { min-width: 40px; min-height: 40px; display: grid; place-items: center; padding: 0 8px; font-size: 18px; list-style: none; }
 .compact-menu > summary::-webkit-details-marker { display: none; }
@@ -2487,7 +2487,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 :is(.primary,.modal-action,.ghost,.secondary,.text-link,.danger) { border-radius: 8px; }
 .primary, .modal-action { border: 1px solid var(--border-strong); }
-.shell .topbar .primary { background: var(--action); color: var(--on-action); }
+.shell .topbar .primary { background: var(--action); color: var(--on-accent); }
 .text-link { color: var(--accent); }
 .text-link:hover { text-decoration: underline; }
 .danger { border-color: transparent; }

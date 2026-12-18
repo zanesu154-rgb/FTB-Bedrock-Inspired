@@ -25,7 +25,7 @@ try {
     } else {
       await page.locator(".tree-btn").last().click();
     }
-    await page.locator(".inspector-quest .field-check").first().waitFor();
+    await page.locator(".inspector-quest .switch-row").first().waitFor();
 
     // 1. Dark mode text color: body, form labels, card titles, sidebar text must be rgb(245, 244, 238)
     const darkColors = await page.evaluate(() => {
@@ -38,13 +38,13 @@ try {
         fieldLabel: colorOf(".inspector-quest .field"),
         sidebarText: colorOf(".tree-btn"),
         sectionTitle: colorOf(".inspector h2, .inspector h3, .section-head"),
-        checkboxLabel: colorOf(".inspector-quest .field-check > span"),
+        checkboxLabel: colorOf(".inspector-quest .switch-row > span"),
       };
     });
     assert.equal(darkColors.body, "rgb(245, 244, 238)", `body color: ${darkColors.body}`);
     assert.equal(darkColors.fieldLabel, "rgb(245, 244, 238)", `.field color: ${darkColors.fieldLabel}`);
     assert.equal(darkColors.sidebarText, "rgb(245, 244, 238)", `.tree-btn color: ${darkColors.sidebarText}`);
-    assert.equal(darkColors.checkboxLabel, "rgb(245, 244, 238)", `.field-check > span color: ${darkColors.checkboxLabel}`);
+    assert.equal(darkColors.checkboxLabel, "rgb(245, 244, 238)", `.switch-row > span color: ${darkColors.checkboxLabel}`);
     if (darkColors.sectionTitle) {
       assert.equal(darkColors.sectionTitle, "rgb(245, 244, 238)", `section title color: ${darkColors.sectionTitle}`);
     }
@@ -52,7 +52,7 @@ try {
     // 2. Quest inspector checkboxes: each on its own row, no overlap, vertical center diff <= 1px
     const checkSwitchRows = async (themeLabel) => {
       const rows = await page.evaluate(() => {
-        return [...document.querySelectorAll(".inspector-quest .field-check")].map(label => {
+        return [...document.querySelectorAll(".inspector-quest .switch-row")].map(label => {
           const input = label.querySelector('input[type="checkbox"]');
           const img = label.querySelector("img");
           const span = label.querySelector("span");
@@ -70,7 +70,7 @@ try {
           };
         });
       });
-      assert.ok(rows.length >= 3, `${themeLabel}: expected >= 3 quest switch rows, got ${rows.length}`);
+      assert.ok(rows.length === 5, `${themeLabel}: expected 5 quest switch rows, got ${rows.length}`);
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         assert.ok(r.input && r.span, `${themeLabel}: row ${r.text} missing input or span`);
@@ -97,7 +97,7 @@ try {
     await checkSwitchRows("dark");
 
     // Check "可重复" -> CooldownField appears on next line and is indented
-    const repeatableLabel = page.locator(".inspector-quest .field-check", { hasText: "可重复" });
+    const repeatableLabel = page.locator(".inspector-quest .switch-row", { hasText: "可重复" });
     const repeatableInput = repeatableLabel.locator('input[type="checkbox"]');
     if (!(await repeatableInput.isChecked())) {
       await repeatableInput.check();

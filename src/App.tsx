@@ -1469,12 +1469,11 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
-      <label className="field-check"><input type="checkbox" checked={Boolean(quest.optional)}
-        onChange={event => onChange({ optional: event.target.checked || undefined })} />
-        <img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />
-        <span>{uiText("ui.optionalQuest")}</span></label>
-      <label className="field-check"><input type="checkbox" checked={!!quest.hideIncomingEdges}
-        onChange={event => onChange({ hideIncomingEdges: event.target.checked || undefined })} /><span>{uiText("ui.edges.incoming")}</span></label>
+      <Switch checked={Boolean(quest.optional)}
+        icon={<img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />}
+        onChange={enabled => onChange({ optional: enabled || undefined })}>{uiText("ui.optionalQuest")}</Switch>
+      <Switch checked={Boolean(quest.hideIncomingEdges)}
+        onChange={enabled => onChange({ hideIncomingEdges: enabled || undefined })}>{uiText("ui.edges.incoming")}</Switch>
       <label className="field">{uiText("ui.visibility")}
         <MiddleSelect data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
           const value = event.target.value as "visible" | "secret" | "hidden";
@@ -1486,10 +1485,9 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         </MiddleSelect>
       </label>
       {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
-      <label className="field-check"><input type="checkbox" checked={Boolean(quest.repeatable)}
-        onChange={event => onChange({ repeatable: event.target.checked ? { cooldownSec: 300 } : undefined })} />
-        <img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />
-        <span>{uiText("ui.repeatable")}</span></label>
+      <Switch checked={Boolean(quest.repeatable)}
+        icon={<img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />}
+        onChange={enabled => onChange({ repeatable: enabled ? { cooldownSec: 300 } : undefined })}>{uiText("ui.repeatable")}</Switch>
       {quest.repeatable && <div className="field-indent"><CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
         onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} /></div>}
       <Switch checked={Boolean(quest.autoClaim)} onChange={enabled => onChange({ autoClaim: enabled || undefined })}>

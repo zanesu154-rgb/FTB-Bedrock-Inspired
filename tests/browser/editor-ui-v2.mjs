@@ -26,6 +26,38 @@ async function setup(phone) {
     await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);
+    const ratios = await page.evaluate(() => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      function luminance(...colors) {
+        ctx.clearRect(0, 0, 1, 1);
+        for (const color of colors) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3).reduce((sum, channel, i) => {
+          const v = channel / 255;
+          return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        }, 0);
+      }
+      const bar = document.querySelector(".topbar");
+      function ratio(button) {
+        const css = getComputedStyle(button);
+        const bg = luminance(getComputedStyle(bar).backgroundColor, css.backgroundColor);
+        const fg = luminance(css.color);
+        return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+      }
+      const result = { export: ratio(bar.querySelector(".primary")) };
+      for (const severity of ["warning", "error"]) {
+        const badge = document.createElement("button");
+        badge.className = "issue-dot";
+        Object.assign(badge.dataset, { issues: "true", severity });
+        bar.append(badge);
+        result[severity] = ratio(badge);
+        badge.remove();
+      }
+      return result;
+    });
+    for (const [name, value] of Object.entries(ratios)) assert.ok(value >= 4.5, name + " " + colorScheme + " " + value);
     await page.evaluate(() => Promise.all(Array.from(document.querySelectorAll(".canvas-col img"), img => img.decode().catch(() => {}))));
     await page.screenshot({ path: `${dir}/editor-${phone ? "phone" : "desktop"}-${colorScheme}.png` });
   }
