@@ -1,0 +1,46 @@
+{
+  "version": "1.2.1",
+  "date": "2026-12-16",
+  "items": {
+    "zh_CN": [
+      "导入附属包时会识别战利品表里的物品。",
+      "条件、过滤和奖励中的无效数值会恢复原值。",
+      "项目无法打开时，可以先预览修复结果再决定是否应用。"
+    ],
+    "en_US": [
+      "Importing add-ons now detects items in loot tables.",
+      "Invalid numbers in conditions, filters and rewards revert to their previous values.",
+      "If a project cannot open, preview repairs before applying them."
+    ],
+    "ja_JP": [
+      "アドオンの読み込み時にルートテーブル内のアイテムを検出します。",
+      "条件、フィルター、報酬に無効な数値を入力すると元の値に戻ります。",
+      "プロジェクトが開けない場合、修復を適用する前に結果を確認できます。"
+    ],
+    "ko_KR": [
+      "애드온을 가져올 때 전리품 표의 아이템을 인식합니다.",
+      "조건, 필터, 보상에 잘못된 숫자를 입력하면 이전 값으로 돌아갑니다.",
+      "프로젝트가 열리지 않으면 복구 결과를 미리 확인한 후 적용할 수 있습니다."
+    ],
+    "vi_VN": [
+      "Khi nhập gói bổ trợ, trình biên tập sẽ nhận diện vật phẩm trong bảng chiến lợi phẩm.",
+      "Số không hợp lệ trong điều kiện, bộ lọc và phần thưởng sẽ trở về giá trị cũ.",
+      "Nếu không mở được dự án, bạn có thể xem trước kết quả sửa lỗi trước khi áp dụng."
+    ],
+    "ru_RU": [
+      "При импорте дополнений распознаются предметы из таблиц добычи.",
+      "Недопустимые числа в условиях, фильтрах и наградах заменяются прежними значениями.",
+      "Если проект не открывается, можно проверить исправления до их применения."
+    ],
+    "fr_FR": [
+      "Les objets des tables de butin sont détectés lors de l’importation des extensions.",
+      "Les valeurs numériques invalides des conditions, filtres et récompenses reprennent leur valeur précédente.",
+      "Si un projet ne s’ouvre pas, vous pouvez prévisualiser les réparations avant de les appliquer."
+    ],
+    "pt_BR": [
+      "A importação de complementos identifica itens nas tabelas de saque.",
+      "Números inválidos em condições, filtros e recompensas voltam ao valor anterior.",
+      "Se um projeto não abrir, confira os reparos antes de aplicá-los."
+    ]
+  }
+}

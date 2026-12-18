@@ -29,7 +29,7 @@ function excel(entries: Row[], path = file) {
 
 beforeEach(() => {
   cwd = mkdtempSync(join(tmpdir(), "review-"));
-  for (const path of ["src/i18n/messages", "src/i18n/official-keys.json", "src/i18n/locales.json", template]) {
+  for (const path of ["src/whatsNew", "src/i18n/messages", "src/i18n/official-keys.json", "src/i18n/locales.json", template]) {
     cpSync(path, join(cwd, path), { recursive: true });
   }
   run("review");
@@ -148,4 +148,12 @@ it("exports only the command placeholder and restores its fixed value in the gam
   run("apply", [file, "--write"]);
   expect(read(template)).toContain("使い方：/tzgq:bounty_settings <refresh|failed|abandon> <分>");
   expect(JSON.parse(read(dict))[row.key]).toBe(row.translation);
+});
+
+it("reports release notes that fall back to English", () => {
+  save("src/whatsNew/9.9.9.json", JSON.stringify({ version: "9.9.9", items: { en_US: ["Test"] } }));
+  run("review");
+  const line = read("docs/i18n/report.md").split("\n").find(row => row.startsWith("- 9.9.9 "));
+  expect(line).toContain("ja_JP");
+  expect(line).not.toContain("en_US");
 });

@@ -70,6 +70,7 @@ import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
+import { StartupNotes, WhatsNew } from "./whatsNew/WhatsNew";
 import { Tour, TourEntry } from "./editor/tour/Tour";
 import { Workshop } from "./editor/tour/workshop";
 import { newPracticeProject, resetEvent, supplyFile } from "./editor/tour/session";
@@ -189,7 +190,7 @@ export function App() {
           {demoStep === "install" && <Workshop key={epoch} />}
         </div>
       : <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
-  return screen;
+  return <>{screen}<StartupNotes ready={ready} corrupt={!!corrupt} /></>;
 }
 
 type Panel = "tree" | "details";
@@ -495,6 +496,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [deleting, setDeleting] = useState(false);
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
   const [creating, setCreating] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [extra, setExtra] = useState<"sponsor" | "feedback" | null>(null);
   const sponsors = useSponsorMenu();
@@ -532,6 +534,10 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
           </div>
           <div className="menu-group">
             <TourEntry />
+            {!demoFrame && <button onClick={event => {
+              event.currentTarget.closest("details")?.removeAttribute("open");
+              setHistoryOpen(true);
+            }}>{dictionaryText("news.menu")}</button>}
             <button onClick={() => setShortcuts(true)}>{uiText("ui.keyboardShortcuts")}</button>
           </div>
           <div className="menu-group">
@@ -599,6 +605,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   </details>;
   const saveText = uiText(save === "saving" ? "ui.saving" : save === "failed" ? "ui.saveFailed" : "ui.savedInThisBrowser");
   const dialogs = <>
+    {historyOpen && <WhatsNew close={() => setHistoryOpen(false)} />}
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
     {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}

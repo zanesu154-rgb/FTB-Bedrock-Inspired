@@ -17,6 +17,9 @@ function hasSeen() {
   }
 }
 const media = "(min-width: 1101px) and (pointer: fine)";
+export function tourPromptPending() {
+  return !demoFrame && matchMedia(media).matches && !hasSeen();
+}
 function subscribe(change: () => void) {
   const query = matchMedia(media);
   query.addEventListener("change", change);

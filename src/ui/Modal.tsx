@@ -7,12 +7,13 @@ type ModalProps = {
   title: string;
   onClose: () => void;
   busy?: boolean;
+  hideCancel?: boolean;
   onSubmit: FormEventHandler<HTMLFormElement>;
   children: ReactNode;
   footer: ReactNode;
 };
 
-export function Modal({ tour, title, onClose, busy = false, onSubmit, children, footer }: ModalProps) {
+export function Modal({ tour, title, onClose, busy = false, hideCancel, onSubmit, children, footer }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -48,7 +49,7 @@ export function Modal({ tour, title, onClose, busy = false, onSubmit, children, 
         <h2 className="modal-title" id={titleId}>{title}</h2>
         <div className="modal-body">{children}</div>
         <div className="modal-footer">
-          <button type="button" className="ghost" disabled={busy} onClick={onClose}>{uiText("ui.cancel")}</button>
+          {!hideCancel && <button type="button" className="ghost" disabled={busy} onClick={onClose}>{uiText("ui.cancel")}</button>}
           {footer}
         </div>
       </form>
