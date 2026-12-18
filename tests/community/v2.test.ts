@@ -21,7 +21,7 @@ it.each(["light", "dark"])("checks %s theme text on allowed surfaces", (mode) =>
     if (bg !== "subtle") for (const fg of ["faint", "default-accent", "accent-hover"]) check(fg, bg);
   }
   for (const bg of ["default-accent", "accent-hover"]) check("on-accent", bg);
-  check("bg", "text");
+  check("bg", "default-text");
 });
 it("renders only safe markdown and makes plain summaries", () => {
   const html = renderToStaticMarkup(
