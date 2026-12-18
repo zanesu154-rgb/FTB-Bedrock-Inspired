@@ -11,7 +11,7 @@ npm test
 npm start
 ```
 
-测试无需凭据。使用本地模拟存储、GitHub、hCaptcha 和 Discord，另用假凭据离线生成 S3 签名。Railway 使用仓库根作为构建上下文，安装命令为 `npm ci && npm ci --prefix services/community`，启动命令为 `npm start --prefix services/community`。不运行网站构建。健康检查使用 `/api/health`。
+测试无需凭据。使用本地模拟存储、GitHub、hCaptcha 和 Discord，另用假凭据离线生成 S3 签名。Railway 使用仓库根作为构建上下文，在 Railway 服务设置中填写（新服务不再支持 railway.json）：Root Directory 留空，Build Command `npm ci --prefix services/community`，Start Command `npm start --prefix services/community`，Healthcheck Path `/api/health`，Watch Paths `services/community/**`、`src/**`。Railpack 会先在根目录执行 `npm install`（仅正式依赖，`decodeBackup` 所需的包都在其中），构建命令只再安装服务依赖 `npm ci --prefix services/community`；不要在构建命令里对根目录执行 `npm ci`，Railpack 挂载的 `node_modules/.vite` 缓存会导致 EBUSY。不运行网站构建。
 
 | 服务变量 | 说明 |
 | --- | --- |
