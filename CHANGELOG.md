@@ -11,6 +11,12 @@
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
+## [1.3.2] - 2026-12-18
+
+### 修复
+
+- 更新说明弹窗对老用户不弹出：版本记录是 1.3.1 新增的，老用户没有记录被当作新用户。现在检测到已有项目或旧版本的本地设置时按“已看过 1.3.0”处理（#234）。
+
 ## [1.3.1] - 2026-12-18
 
 汇总 #221–#232，规范见[领取控制](docs/spec/claim-controls.md)、[手持物品与目标方块](docs/spec/conditions-tool.md)、[奖励物品组](docs/spec/reward-bundle.md)、[生成整行](docs/spec/row-generator.md)和[更新说明弹窗](docs/spec/whats-new.md)。
@@ -191,7 +197,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.1...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.2.0...v1.2.1
