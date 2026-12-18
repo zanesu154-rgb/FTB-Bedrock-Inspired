@@ -6,36 +6,10 @@ import { decodeBackup } from "../store/backup";
 import { readIndex, reusable, MiB, type Item } from "./api";
 import { c, licenseName } from "./Catalog";
 
-// GitHub's browser_download_url may redirect without a CORS header.
-// The public Releases API also serves the same asset as octet-stream.
-export async function downloadBackup(url: string, signal: AbortSignal) {
-  try {
-    const direct = await fetch(url, { signal, credentials: "omit" });
-    if (direct.ok) return direct;
-  } catch (error) {
-    if (signal.aborted) throw error;
-  }
-  const match =
-    /^https:\/\/github\.com\/zanesu154-rgb\/BTB-Community\/releases\/download\/(sub-[\w-]+)\/backup\.json$/i.exec(
-      url,
-    );
-  if (!match) throw Error();
-  const releases = "https://api.github.com/repos/zanesu154-rgb/BTB-Community/releases/";
-  const info = await fetch(releases + "tags/" + match[1], { signal, credentials: "omit" });
-  if (!info.ok) throw Error();
-  const asset = (await info.json()).assets.find((a: { name: string }) => a.name === "backup.json");
-  if (!Number.isSafeInteger(asset?.id) || asset.size > 10 * MiB) throw Error();
-  return fetch(releases + "assets/" + asset.id, {
-    signal,
-    credentials: "omit",
-    headers: { Accept: "application/octet-stream" },
-  });
-}
-
 export async function fetchTemplate(source: Item | string, signal: AbortSignal) {
   const item = typeof source === "string" ? (await readIndex()).find((row) => row.id === source) : source;
   if (!item || !reusable(item)) throw Error();
-  const response = await downloadBackup(item.downloads.backup!, signal);
+  const response = await fetch(item.downloads.backup!, { signal, credentials: "omit" });
   if (!response.ok || Number(response.headers.get("content-length")) > 10 * MiB) throw Error();
   const blob = await response.blob();
   if (blob.size > 10 * MiB) throw Error();

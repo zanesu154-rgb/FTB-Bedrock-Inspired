@@ -52,3 +52,11 @@ npm start
 2. 预建 gh-pages 分支，Pages 从该分支根目录发布。可用仓库变量 PAGES_BRANCH 指向其他已存在的 Pages 分支。复制 action/community-review.yml 到内容仓库默认分支的 .github/workflows/。模板从主仓库 main 检出审核脚本，需先合并服务 PR。
 3. 仓库 secret 默认名 BTB_COMMUNITY，值与 Railway 的 BTB_Community 相同。可用仓库变量 COMMUNITY_TOKEN_NAME 指定其他 secret 名。可选 secret DISCORD_WEBHOOK_URL。仓库变量 SERVICE_URL 默认 https://btb-community.up.railway.app ，只配置可信 HTTPS 地址。
 4. 在 Railway 配置私密 Discord 频道的 Webhook，待审通知展示首张截图和所有文件的 72 小时签名链接。过期后给 Issue 添加 relink，Action 调用接收端重发私密通知，成功后移除标签，失败则保留标签供重跑。通过时加 approved，拒绝时加 rejected 或关闭未通过的 Issue，下架时加 removed。关闭已通过的 Issue 保留 Release。不要改动正文的 JSON 块。每次读取当前 Issue，按编号核对后发布草稿附件或删除 Release 和 tag，从全部已发布投稿重建 community/index.json。并发写索引冲突会重读重试。失败时可在 Actions 重跑。
+
+## 模板跨域下载与旧数据补写
+
+审核通过的模板在 Release 中保留原始 backup.json，同时将相同内容写到 Pages 分支的 `community/templates/<id>.json`。Action 用 Git 数据接口将模板与 `community/index.json` 放进同一提交，非强制更新分支，遇到并发冲突时重新读取分支和 Release 后重试。下架或未通过即关闭时，同步移除对应模板文件。电脑、手机安装包和普通作品的附件仍使用 Release 下载链接。
+
+模板的 `downloads.backup` 默认指向 `https://zanesu154-rgb.github.io/BTB-Community/community/templates/<id>.json`。可用内容仓库变量 `PAGES_BASE_URL` 覆盖站点根地址（默认 `https://zanesu154-rgb.github.io/BTB-Community`，不含 /community）。使用自定义地址时需同步最新 workflow 并允许编辑器跨域 GET。编辑器仅请求索引给出的地址，不再尝试 Releases API。
+
+升级后，在 BTB-Community 的 Actions 中重跑一次已通过投稿的审核任务。每次重建索引都会扫描所有已发布模板，从公开 Release 附件补齐 Pages 上缺失的备份，无需重新投稿或访问暂存桶。等待 Pages 部署完成后，再验证“用作模板”。补写失败时不会提交指向缺失文件的新索引。

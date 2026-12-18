@@ -25,7 +25,7 @@ const item = {
   hasScripts: false,
   approvedAt: "2026",
   screenshots: [],
-  downloads: { backup: root + "demo.json" },
+  downloads: { backup: "https://zanesu154-rgb.github.io/BTB-Community/community/templates/sample.json" },
 };
 await page.route("**/community/index.json", (route) => {
   if (failIndex) {
@@ -44,7 +44,18 @@ await page.route("**/community/index.json", (route) => {
     },
   });
 });
-await page.route("**/demo.json", (route) => route.fulfill({ body: backup, contentType: "application/json" }));
+const downloads = [];
+await page.route(item.downloads.backup, (route) => {
+  downloads.push(route.request().url());
+  if (backup === null) return route.abort();
+  return route.fulfill({
+    body: backup, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" },
+  });
+});
+await page.route(/^https:\/\/(?:api\.)?github\.com\/.*\/releases\//, route => {
+  downloads.push(route.request().url());
+  return route.abort();
+});
 await page.route("https://js.hcaptcha.com/**", (route) =>
   route.fulfill({
     contentType: "application/javascript",
@@ -144,6 +155,11 @@ try {
   await page.goto(root + "?template=sample");
   await dialog.getByRole("alert").waitFor();
   assert.ok(await dialog.locator(".modal-action").isDisabled());
+  backup = null;
+  await page.reload();
+  await dialog.getByRole("alert").waitFor();
+  assert.ok(await dialog.locator(".modal-action").isDisabled());
+  assert.deepEqual(downloads, Array(4).fill(item.downloads.backup));
   console.log("community ok");
 } catch (e) {
   console.error((await page.locator("body").innerText()).slice(-520));
