@@ -6,7 +6,7 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.3.2**. In-game editing is planned for v2.0.0.
+Current version: **v1.4.0**. In-game editing is planned for v2.0.0.
 
 ## Features
 
@@ -19,6 +19,8 @@ Current version: **v1.3.2**. In-game editing is planned for v2.0.0.
 - **Backgrounds and sounds**: layered backgrounds at book, chapter and page level, plus quest-complete, chapter-complete and reward-claim sounds (vanilla, built-in or your own OGG).
 - **8 languages**: the editor and the exported pack support Simplified Chinese, English, Vietnamese, Japanese, Korean, Russian, French and Brazilian Portuguese. Quest content can be written in several languages and handed to translators as CSV.
 - **Guided tour**: on desktop, the first visit offers a tour with a demo cursor and hands-on practice. You can replay it from the menu at any time.
+- **Quest book item and pack icon**: customize the book's name (8 languages), texture, enchant glint, crafting recipe and unlock condition; upload a pack icon or generate one from the book texture.
+- **Community**: browse and download quest books on the [community page](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/community/), or start from someone else's shared template. Submit your own work or template from **File → Submit to community**; it goes public after review.
 - **Phone editing**: in portrait, the canvas sits on top with "Chapter overview / Chapter details" tabs below; in landscape, the canvas is on the left with a tabbed panel on the right. Pan with one finger, zoom with two, and use the floating toolbar on a selected quest to connect, add successors or delete.
 
 ## From editor to game
