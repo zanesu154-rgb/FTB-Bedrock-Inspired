@@ -270,7 +270,7 @@
   "ui.mainText": "主文字",
   "ui.accent": "强调色",
   "ui.reset": "恢复默认",
-  "ui.contrastRatio1IsBelow451": "对比度 {ratio}:1，低于 4.5:1",
+  "ui.themeColorPaused": "当前主题下对比度不足，已暂停使用",
   "ui.fitPageToContent": "收紧到内容",
   "ui.phoneViewWidthWidth": "手机可视宽度 {width}",
   "ui.nGUIUnitsPastPhoneWidth": "超出手机宽度 {n} GUI 单位",

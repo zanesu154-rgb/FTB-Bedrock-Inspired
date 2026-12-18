@@ -270,7 +270,7 @@
   "ui.mainText": "Texte principal",
   "ui.accent": "Couleur d’accentuation",
   "ui.reset": "Réinitialiser",
-  "ui.contrastRatio1IsBelow451": "Le contraste de {ratio}:1 est inférieur à 4,5:1",
+  "ui.themeColorPaused": "Contraste insuffisant pour ce thème. Couleur suspendue.",
   "ui.fitPageToContent": "Ajuster la page au contenu",
   "ui.phoneViewWidthWidth": "Largeur visible sur téléphone : {width}",
   "ui.nGUIUnitsPastPhoneWidth": "Dépassement de la largeur du téléphone de {n} unités d’interface",

@@ -270,7 +270,7 @@
   "ui.mainText": "Основной текст",
   "ui.accent": "Акцент",
   "ui.reset": "Сбросить",
-  "ui.contrastRatio1IsBelow451": "Контрастность {ratio}:1 ниже 4,5:1",
+  "ui.themeColorPaused": "Недостаточный контраст в этой теме. Цвет временно отключён.",
   "ui.fitPageToContent": "Подогнать страницу под содержимое",
   "ui.phoneViewWidthWidth": "Ширина экрана телефона: {width}",
   "ui.nGUIUnitsPastPhoneWidth": "За пределами ширины телефона: {n} ед. интерфейса",

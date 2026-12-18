@@ -270,7 +270,7 @@
   "ui.mainText": "Texto principal",
   "ui.accent": "Destaque",
   "ui.reset": "Redefinir",
-  "ui.contrastRatio1IsBelow451": "O contraste de {ratio}:1 é inferior a 4,5:1",
+  "ui.themeColorPaused": "Contraste insuficiente neste tema. Cor temporariamente desativada.",
   "ui.fitPageToContent": "Ajustar página ao conteúdo",
   "ui.phoneViewWidthWidth": "Largura visível no celular: {width}",
   "ui.nGUIUnitsPastPhoneWidth": "{n} unidades da interface além da largura do celular",

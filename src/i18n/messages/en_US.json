@@ -270,7 +270,7 @@
   "ui.mainText": "Main text",
   "ui.accent": "Accent",
   "ui.reset": "Reset",
-  "ui.contrastRatio1IsBelow451": "Contrast {ratio}:1 is below 4.5:1",
+  "ui.themeColorPaused": "Insufficient contrast in this theme. Color paused.",
   "ui.fitPageToContent": "Fit page to content",
   "ui.phoneViewWidthWidth": "Phone view width {width}",
   "ui.nGUIUnitsPastPhoneWidth": "{n} GUI units past phone width",

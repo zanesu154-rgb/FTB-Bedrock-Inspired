@@ -4,7 +4,9 @@ import { uiText } from "../i18n/messages";
 
 type Theme = "system" | "dark" | "light";
 type Color = "text" | "accent";
-type Preferences = { theme: Theme } & Partial<Record<Color, string>>;
+type Scheme = Exclude<Theme, "system">;
+type Overrides = Partial<Record<Color, string>>;
+type Preferences = { theme: Theme; light: Overrides; dark: Overrides };
 
 const storageKey = "btb.editorTheme";
 const themes = { system: "ui.system", dark: "ui.dark", light: "ui.light" } as const;
@@ -13,22 +15,57 @@ const colors = [
   { key: "accent", label: "ui.accent", presets: ["#4ade80", "#15803d", "#166534"] },
 ] as const;
 
-function readPreferences(): Preferences {
+function readPalette(scheme: Scheme) {
+  document.documentElement.dataset.theme = scheme;
+  const css = getComputedStyle(document.documentElement);
+  // Production CSS may shorten #rrggbb to #rgb.
+  const read = (name: string) => css.getPropertyValue(name).trim()
+    .replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");
+  return {
+    scheme, text: read("--default-text"), accent: read("--default-accent"),
+    surfaces: ["--bg", "--panel", "--panel-2", "--overlay", "--input", "--accent-2"].map(read),
+  };
+}
+
+function readable(value: string, surfaces: string[]) {
+  return surfaces.every(surface => contrastRatio(value, surface) >= minimumTextContrast);
+}
+
+function save(next: Preferences) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    return {
-      theme: saved?.theme === "dark" || saved?.theme === "light" ? saved.theme : "system",
-      text: typeof saved?.text === "string" && /^#[0-9a-f]{6}$/i.test(saved.text) ? saved.text : undefined,
-      accent: typeof saved?.accent === "string" && /^#[0-9a-f]{6}$/i.test(saved.accent) ? saved.accent : undefined,
-    };
+    if (window.name !== "btb-tour-demo") localStorage.setItem(storageKey, JSON.stringify(next));
   } catch {
-    return { theme: "system" };
+    // Keep the in-memory choice when storage is unavailable.
   }
 }
 
+function readPreferences(): Preferences {
+  const next: Preferences = { theme: "system", light: {}, dark: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    if (saved?.theme === "dark" || saved?.theme === "light") next.theme = saved.theme;
+    const legacy = saved?.text !== undefined || saved?.accent !== undefined;
+    for (const scheme of ["light", "dark"] as const) {
+      // Only legacy colors are discarded. New settings can be paused and edited.
+      const surfaces = legacy ? readPalette(scheme).surfaces : [];
+      for (const { key } of colors) {
+        const value = (legacy ? saved : saved?.[scheme])?.[key];
+        if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) && readable(value, surfaces)) {
+          next[scheme][key] = value;
+        }
+      }
+    }
+    if (legacy) save(next);
+  } catch {
+    // Use defaults for invalid JSON or unavailable storage.
+  }
+  return next;
+}
+
 export function ThemeSettings() {
-  const [preferences, setPreferences] = useState(readPreferences);
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
   useLayoutEffect(() => {
+    setPreferences(readPreferences());
     if (window.name !== "btb-tour-demo") return;
     const reset = (event: Event) => {
       if ((event as CustomEvent).detail === "theme") setPreferences(readPreferences());
@@ -36,27 +73,23 @@ export function ThemeSettings() {
     window.addEventListener("btb:tour-reset", reset);
     return () => window.removeEventListener("btb:tour-reset", reset);
   }, []);
-  const [palette, setPalette] = useState({ text: "#ffffff", accent: "#4ade80", surfaces: ["#0f1115"] });
+  const [palette, setPalette] = useState<ReturnType<typeof readPalette> | null>(null);
 
   useLayoutEffect(() => {
+    if (!preferences) return;
+    const { theme, light, dark } = preferences;
     const root = document.documentElement;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
     function apply() {
-      root.dataset.theme = preferences.theme === "system" ? system.matches ? "dark" : "light" : preferences.theme;
+      const scheme = theme === "system" ? system.matches ? "dark" : "light" : theme;
+      const current = readPalette(scheme);
+      const overrides = scheme === "light" ? light : dark;
       for (const { key } of colors) {
-        const value = preferences[key];
-        if (value) root.style.setProperty(`--custom-${key}`, value);
+        const value = overrides[key];
+        if (value && readable(value, current.surfaces)) root.style.setProperty(`--custom-${key}`, value);
         else root.style.removeProperty(`--custom-${key}`);
       }
-      const css = getComputedStyle(root);
-      // Production CSS can shorten #rrggbb to #rgb. Color inputs and contrast checks need six digits.
-      const readColor = (name: string) => css.getPropertyValue(name).trim()
-        .replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, "#$1$1$2$2$3$3");
-      setPalette({
-        text: readColor("--default-text"),
-        accent: readColor("--default-accent"),
-        surfaces: ["--bg", "--panel", "--panel-2", "--accent-2"].map(readColor),
-      });
+      setPalette(current);
     }
     apply();
     if (preferences.theme !== "system") return;
@@ -64,15 +97,15 @@ export function ThemeSettings() {
     return () => system.removeEventListener("change", apply);
   }, [preferences]);
 
-  function update(changes: Partial<Preferences>) {
+  if (!preferences || !palette) return null;
+  const overrides = preferences[palette.scheme];
+  const update = (changes: Partial<Preferences>) => {
     const next = { ...preferences, ...changes };
     setPreferences(next);
-    try {
-      if (window.name !== "btb-tour-demo") localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // The in-memory choice still applies when browser storage is unavailable.
-    }
-  }
+    save(next);
+  };
+  const setColor = (key: Color, value?: string) =>
+    update({ [palette.scheme]: { ...overrides, [key]: value } });
 
   return <section className="theme-settings" aria-label={uiText("ui.editorTheme")}>
     <label>{uiText("ui.editorTheme")}
@@ -83,18 +116,17 @@ export function ThemeSettings() {
     <fieldset>
       <legend>{uiText("ui.customColors")}</legend>
       {colors.map(({ key, label, presets }) => {
-        const value = preferences[key];
-        const ratio = value === undefined ? undefined : Math.min(...palette.surfaces.map(surface => contrastRatio(value, surface)));
+        const value = overrides[key];
         return <div key={key} className="theme-color">
-          <label>{uiText(label)}<input type="color" value={value ?? palette[key]} onChange={event => update({ [key]: event.target.value })} /></label>
+          <label>{uiText(label)}<input type="color" value={value ?? palette[key]} onChange={event => setColor(key, event.target.value)} /></label>
           <div className="theme-swatches">
             {presets.map(preset => <button key={preset} type="button" aria-label={`${uiText(label)} ${preset}`} title={preset}
               aria-pressed={value === preset} style={{ "--swatch": preset } as React.CSSProperties}
-              onClick={() => update({ [key]: preset })} />)}
-            <button type="button" className="ghost" disabled={value === undefined} onClick={() => update({ [key]: undefined })}>{uiText("ui.reset")}</button>
+              onClick={() => setColor(key, preset)} />)}
+            <button type="button" className="ghost" disabled={value === undefined} onClick={() => setColor(key)}>{uiText("ui.reset")}</button>
           </div>
-          {ratio !== undefined && ratio < minimumTextContrast &&
-            <small role="status">{uiText("ui.contrastRatio1IsBelow451").replace("{ratio}", ratio.toFixed(2))}</small>}
+          {value && !readable(value, palette.surfaces) &&
+            <small role="status">{uiText("ui.themeColorPaused")}</small>}
         </div>;
       })}
     </fieldset>
