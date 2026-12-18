@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "아이템 세트에는 항목이 2~8개 있어야 합니다.",
   "validation.bundle.name": "아이템 세트 이름을 입력하세요.",
   "validation.bundle.duplicate": "세트에 {id} 항목이 여러 개 있습니다. 수량을 합치는 것이 좋습니다.",
-  "validation.bundle.choice": "이 세트의 아이템 종류와 수량이 다른 선택지와 동일합니다."
+  "validation.bundle.choice": "이 세트의 아이템 종류와 수량이 다른 선택지와 동일합니다.",
+  "ui.row.horizontal": "가로",
+  "ui.row.vertical": "세로",
+  "ui.row.spacing": "간격",
+  "ui.row.help": "인접한 퀘스트의 중심 사이 거리입니다(GUI 단위)."
 }

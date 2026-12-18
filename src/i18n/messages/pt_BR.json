@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "O conjunto de itens deve conter de 2 a 8 entradas.",
   "validation.bundle.name": "Digite o nome do conjunto de itens.",
   "validation.bundle.duplicate": "{id} aparece mais de uma vez neste conjunto. Considere somar as quantidades em uma só entrada.",
-  "validation.bundle.choice": "Este conjunto contém os mesmos itens nas mesmas quantidades que outra opção."
+  "validation.bundle.choice": "Este conjunto contém os mesmos itens nas mesmas quantidades que outra opção.",
+  "ui.row.horizontal": "Horizontal",
+  "ui.row.vertical": "Vertical",
+  "ui.row.spacing": "Espaçamento",
+  "ui.row.help": "Distância entre os centros de missões adjacentes em unidades da interface."
 }

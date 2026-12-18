@@ -66,3 +66,22 @@ it("builds three chains and a cross on an explicit wide page, and exports the re
   expect(pageEdges(independent.config, "trail", "start", independent.pageId)).toEqual(edges);
 
 });
+
+it("places five tasks vertically at the requested spacing and rejects invalid steps atomically", () => {
+  const config = loadSampleConfig();
+  useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: "trail", chapterId: "start", pageId: "route",
+    history: [{ config, lang: sampleLang }], historyIndex: 0 });
+  const state = useEditor.getState();
+  state.addPage();
+  state.resizePage(320, 320);
+  const before = useEditor.getState();
+  const origin = { x: 48, y: 32 };
+  for (const step of [33, 257, 43.5]) expect(state.generateChain(1, "y", undefined, origin, step)).toBe(false);
+  expect(state.generateChain(5, "y", undefined, origin, 90)).toBe(false);
+  expect(useEditor.getState().config).toBe(before.config);
+  expect(state.generateChain(5, "y", undefined, origin, 52)).toBe(true);
+  const after = useEditor.getState();
+  const tasks = after.config.campaigns[0].quests.filter(q => q.pageId === after.pageId && q.chapterId === after.chapterId);
+  expect(tasks.map(({ x, y }) => [x, y])).toEqual([32, 84, 136, 188, 240].map(y => [48, y]));
+  expect(after.historyIndex).toBe(before.historyIndex + 1);
+});

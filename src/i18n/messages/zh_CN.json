@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "物品组必须包含 2–8 项物品。",
   "validation.bundle.name": "请填写物品组名称。",
   "validation.bundle.duplicate": "物品组中重复出现 {id}，建议合并数量。",
-  "validation.bundle.choice": "此物品组与另一选项的物品和数量完全相同。"
+  "validation.bundle.choice": "此物品组与另一选项的物品和数量完全相同。",
+  "ui.row.horizontal": "横向",
+  "ui.row.vertical": "纵向",
+  "ui.row.spacing": "间距",
+  "ui.row.help": "相邻任务中心之间的距离（GUI 单位）。"
 }

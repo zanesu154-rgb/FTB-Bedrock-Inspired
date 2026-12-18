@@ -1886,5 +1886,9 @@
   "validation.bundle.size": "Un lot d’objets doit contenir entre 2 et 8 entrées.",
   "validation.bundle.name": "Saisissez le nom du lot d’objets.",
   "validation.bundle.duplicate": "{id} figure plusieurs fois dans ce lot. Pensez à regrouper les quantités.",
-  "validation.bundle.choice": "Ce lot contient les mêmes objets dans les mêmes quantités qu’une autre option."
+  "validation.bundle.choice": "Ce lot contient les mêmes objets dans les mêmes quantités qu’une autre option.",
+  "ui.row.horizontal": "Horizontal",
+  "ui.row.vertical": "Vertical",
+  "ui.row.spacing": "Espacement",
+  "ui.row.help": "Distance entre les centres de deux quêtes voisines, en unités d’interface."
 }
