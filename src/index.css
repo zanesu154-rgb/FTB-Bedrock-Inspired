@@ -2484,3 +2484,12 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone="portrait"] .canvas-tools .touch-multi[aria-pressed=true] { color: var(--accent); background: var(--accent-2); }
 .shell[data-phone="portrait"] .canvas-tools .canvas-secondary select { width: 74px; }
 .site-update { position: fixed; inset: 8px 8px auto; margin: auto; width: fit-content; max-width: calc(100% - 16px); z-index: 9999; display: flex; align-items: center; gap: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 12px; }
+
+.whats-new section { margin-bottom: 1rem; }
+.whats-new h3 { color: var(--accent); }
+.whats-new ul { list-style: disc; padding-left: 1.4em; }
+.whats-new li { margin-top: .6em; line-height: 1.5; }
+.whats-new a { text-decoration: underline; }
+@media (orientation: portrait) and (max-width: 900px) {
+  .modal-panel:has(.whats-new) { width: 100%; max-height: 100dvh; }
+}

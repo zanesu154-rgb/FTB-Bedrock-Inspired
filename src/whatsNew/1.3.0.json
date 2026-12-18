@@ -1,0 +1,46 @@
+{
+  "version": "1.3.0",
+  "date": "2026-12-17",
+  "items": {
+    "zh_CN": [
+      "可以按章节设置可选附属包，缺包时不影响其他章节。",
+      "手机上可以双指缩放画布，用浮动工具条编辑任务和连线。",
+      "可以隐藏依赖线，也可以绘制不影响任务解锁的装饰线。"
+    ],
+    "en_US": [
+      "Add-ons can be optional by chapter, so missing packs leave other chapters playable.",
+      "On phones, pinch to zoom and use floating tools to edit quests and connections.",
+      "Hide dependency lines or draw decorative lines without affecting quest unlocks."
+    ],
+    "ja_JP": [
+      "章ごとにアドオンを任意にでき、不足していてもほかの章を遊べます。",
+      "スマホではピンチで拡大縮小し、フローティングツールバーでクエストや接続線を編集できます。",
+      "依存関係の線を隠したり、クエストの解放に影響しない装飾線を描いたりできます。"
+    ],
+    "ko_KR": [
+      "챕터별로 애드온을 선택 사항으로 설정하면 해당 팩이 없어도 다른 챕터를 플레이할 수 있습니다.",
+      "휴대폰에서 두 손가락으로 확대하고 플로팅 도구 모음으로 퀘스트와 연결선을 편집할 수 있습니다.",
+      "선행 조건 연결선을 숨기거나 퀘스트 잠금 해제에 영향을 주지 않는 장식선을 그릴 수 있습니다."
+    ],
+    "vi_VN": [
+      "Có thể đặt gói bổ trợ là tùy chọn theo chương để các chương khác vẫn chơi được khi thiếu gói.",
+      "Trên điện thoại, chụm hai ngón tay để thu phóng và dùng thanh công cụ nổi để sửa nhiệm vụ và đường nối.",
+      "Ẩn đường nối điều kiện tiên quyết hoặc vẽ đường trang trí không ảnh hưởng đến việc mở khóa nhiệm vụ."
+    ],
+    "ru_RU": [
+      "Можно сделать дополнения необязательными для отдельных глав, чтобы без них оставались доступны другие главы.",
+      "На телефоне меняйте масштаб двумя пальцами и редактируйте задания и связи на плавающей панели.",
+      "Скрывайте линии зависимостей или рисуйте декоративные линии, не влияющие на открытие заданий."
+    ],
+    "fr_FR": [
+      "Les extensions peuvent être facultatives par chapitre afin que les autres chapitres restent jouables en leur absence.",
+      "Sur téléphone, pincez pour zoomer et utilisez la barre flottante pour modifier les quêtes et les liens.",
+      "Masquez les liens de dépendance ou tracez des lignes décoratives sans modifier le déblocage des quêtes."
+    ],
+    "pt_BR": [
+      "É possível tornar complementos opcionais por capítulo para continuar jogando os outros capítulos sem eles.",
+      "No celular, use dois dedos para ajustar o zoom e a barra flutuante para editar missões e conexões.",
+      "Oculte linhas de dependência ou desenhe linhas decorativas sem afetar o desbloqueio de missões."
+    ]
+  }
+}
