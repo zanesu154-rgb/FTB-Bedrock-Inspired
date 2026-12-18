@@ -1,3 +1,4 @@
+import { pageArt } from "./tour/art";
 import { edgeHidden, visibleEdges } from "../schema/edges";
 import { TouchGraph, TouchActions, TouchFitHint } from "./TouchGraph";
 import { useSiteNotice } from "../ui/useSiteNotice";
@@ -118,6 +119,32 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     return () => { window.removeEventListener("keydown", cancel); setDragPreview(null); };
   }, [setDragPreview]);
   const viewport = useRef<HTMLDivElement>(null);
+  const [loadingPage, setLoadingPage] = useState(false);
+  useLayoutEffect(() => {
+    if (!demoFrame || !viewport.current) return;
+    const root = viewport.current;
+    root.dataset.tourReady = "false";
+    let canceled = false;
+    const timer = setTimeout(() => setLoadingPage(true), 150);
+    async function ready() {
+      await pageArt(JSON.stringify([campaignId, chapterId, pageId]));
+      await new Promise(requestAnimationFrame);
+      if (canceled) return;
+      const images = root.querySelectorAll<SVGImageElement>("[data-quest] image.node-icon, [data-quest] image.node-frame");
+      const urls = new Set(Array.from(images, image => image.href.baseVal));
+      await Promise.allSettled([...urls].map(url => {
+        const image = new Image();
+        image.src = url;
+        return image.decode();
+      }));
+      if (canceled) return;
+      clearTimeout(timer);
+      root.dataset.tourReady = "true";
+      setLoadingPage(false);
+    }
+    void ready();
+    return () => { canceled = true; clearTimeout(timer); };
+  }, [campaignId, chapterId, pageId]);
   const widthLabel = useRef<HTMLSpanElement>(null);
   const space = useRef(false);
   const { touch, multi, fit, detail } = useContext(TouchGraph);
@@ -474,6 +501,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
 
   return (
     <>
+    {loadingPage && <small data-tour-page-loading role="status" className="absolute right-2 top-2 z-50 rounded bg-black/75 px-2 text-white pointer-events-none">{uiText("ui.loadingTextures")}</small>}
     <div
       ref={viewport}
       data-tour="canvas" className="quest-map-stage graph-embedded"

@@ -38,7 +38,7 @@ export async function supplyFile(input: HTMLInputElement) {
   input.files = transfer.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
-export function initWorkspace(text: string, signal: AbortSignal, blobs: Parameters<typeof encodeBackup>[2]) {
+export function initWorkspace(text: string, signal: AbortSignal, blobs: () => Parameters<typeof encodeBackup>[2]) {
   document.addEventListener(
     "click",
     (event) => {
@@ -79,7 +79,7 @@ export function initWorkspace(text: string, signal: AbortSignal, blobs: Paramete
       const json = await encodeBackup(
         { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
         viewFrom(state),
-        blobs,
+        blobs(),
       );
       current.throwIfAborted();
       if (JSON.parse(json).config.campaigns[0].id === state.campaignId) result = "backup";
@@ -167,11 +167,11 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
     campaignId: campaign.id,
     chapterId: quest?.chapterId ?? campaign.chapters[0].id,
     pageId: quest?.pageId ?? campaign.chapters[0].pages[0].id,
-    selection: quest ? { kind: "quest", id: quest.id } : null,
+    selection: id === "page" ? { kind: "page" } : quest ? { kind: "quest", id: quest.id } : null,
     display: id === "detail" ? "package" : "graph",
     dragPreview: null,
   };
-  if (current.selection?.kind === "quest" && current.selection.id === quest?.id) delete navigation.selection;
+  if (navigation.selection?.kind === "quest" && current.selection?.kind === "quest" && current.selection.id === quest?.id) delete navigation.selection;
   for (const [key, value] of Object.entries(navigation)) {
     if (current[key as keyof Snapshot] !== value) Object.assign(patch, { [key]: value });
   }

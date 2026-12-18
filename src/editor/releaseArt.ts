@@ -31,6 +31,16 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
+export function installTourIndex(sources: Record<string, ArtSource>, entityAliases?: Record<string, string>) {
+  const folders = { blocks: new Set<string>(), items: new Set<string>(), entities: new Set<string>() };
+  for (const key of Object.keys(sources)) {
+    const [folder, name] = key.split("/");
+    folders[folder as keyof typeof folders].add(name);
+  }
+  art = { ...folders, entityAliases, sources: { ...sources } };
+  notify();
+}
+
 export const getReleaseArt = () => art;
 export const releaseArtEpoch = () => artEpoch;
 export const releaseArtDownloadFailed = () => indexFailed || iconDownloadFailed;
@@ -191,6 +201,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
     let cached = releasePngCache.get(url);
     if (!cached) {
       cached = (async () => {
+        if (url.startsWith("data:image/png;base64,")) return Uint8Array.from(atob(url.slice(22)), c => c.charCodeAt(0));
         let last: unknown;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {

@@ -1,3 +1,4 @@
+import { needsTourPreview } from "./editor/tour/steps";
 import { ClaimExclusion } from "./editor/forms/ClaimExclusion";
 import { createPortal } from "react-dom";
 import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
@@ -177,7 +178,7 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const screen = !ready
+  const screen = !ready || (demoFrame && !demoStep)
     ? <div className="grid h-full place-items-center text-[var(--text)]">{uiText("ui.restoringLocalProject")}</div>
     : corrupt ? <Corrupt key={corrupt} />
     : demoFrame
@@ -331,7 +332,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
             ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.skin"]] as const).map(([key,label]) =>
               <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}>{uiText(label)}</button>)}
         </nav>}
-        <Center phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
+        <Center liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
           <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
@@ -713,7 +714,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
+function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boolean; phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
   const previewLocale = state.locale;
   const fallbackSources = useMemo(() => {
@@ -810,7 +811,7 @@ function Center({ phone, host, bountyOpen, onBounty }: { phone: Phone; host: HTM
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
             value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
-          <PackagePreview proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} phoneHeight={phoneHeight}
+          <PackagePreview liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} phoneHeight={phoneHeight}
           proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
@@ -2035,6 +2036,8 @@ function useIssues(): Issue[] {
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
+  // The demo preview always supplies both missing time icons via demoClocks.
+  if (demoFrame) return { day: true, night: true };
   if (!release && !artFailed) return undefined;
   if (!release) return { day: false, night: false, downloadFailed: true as const };
   const dayListed = release.items.has("clock");

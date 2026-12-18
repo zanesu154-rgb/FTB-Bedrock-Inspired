@@ -1,3 +1,4 @@
+import { pageArt } from "./tour/art";
 import { createPortal } from "react-dom";
 import { TouchGraph } from "./TouchGraph";
 import { useTransientError } from "../ui/useSiteNotice";
@@ -115,7 +116,7 @@ function findPreview(inputs: PreviewInputs) {
       cached.lang === inputs.lang && cached.itemNames === inputs.itemNames && cached.importedResources === inputs.importedResources && cached.skinId === inputs.skinId && cached.edgeWidth === inputs.edgeWidth &&       cached.bookTarget === inputs.bookTarget && cached.iconUrls === inputs.iconUrls &&
       (inputs.artEpoch === undefined || cached.artEpoch === inputs.artEpoch) &&
       cached.readUploads === inputs.readUploads && cached.backgroundFiles === inputs.backgroundFiles &&
-      (demoFrame || (cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId))) return lastPreview;
+      cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId) return lastPreview;
 }
 
 // Object URLs for texture bytes, shared between consecutive previews: most bytes (cached edge
@@ -183,14 +184,14 @@ function cachedPreview(inputs: PreviewInputs): PreviewEntry {
 
 async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs, urls: string[]): Promise<Artifact> {
   if (demoFrame) document.body.dataset.generations = String(Number(document.body.dataset.generations ?? 0) + 1);
+  if (demoFrame) await pageArt(JSON.stringify([campaignId, chapterId, pageId]) + ":details");
   previewTemplate ??= loadPreviewInputs().catch((error: unknown) => { previewTemplate = undefined; throw error; });
   const [template, uploads, release] = await Promise.all([previewTemplate, readUploads(), loadPackReleaseIcons(config, uploadedIconIds), verifyBuild()]);
   if (demoFrame) demoClocks(release.icons);
   const result = await buildPackFiles({
     tutorialPreview: demoFrame, config, lang, itemNames, importedResources, edgeWidth, bookTarget, skin: skinView(skinId, Object.keys(iconUrls)), identity: newIdentity(),
     template, uploads, releaseIcons: release.icons, releaseArt: getReleaseArt(), releaseArtFailed: release.unavailable, uploadedIconIds, loadFrame: async path => template.get(path) ?? fetchAsset(path), confirmOverLimit: true,
-    // The fixed tour book includes all pages, so validation jumps and page practice can reuse the artifact.
-    backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: demoFrame ? undefined : { campaignId, chapterId, pageId },
+    backgrounds: new Map(Object.entries(backgroundFiles)), focusPage: { campaignId, chapterId, pageId },
   }, true);
   const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
@@ -249,8 +250,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeight, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
-  proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
+export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, phoneHeight, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
   phoneHeight?: string;
   proofHost?: HTMLDivElement | null; phone?: boolean;
   previewLocale: SiteLocale;
@@ -311,7 +312,7 @@ export function PackagePreview({ proofOpen, setProofOpen, comparison, phoneHeigh
   };
   useEffect(() => { if (editing) setClosed(false); }, [editing]);
   // Both views draw from the generated pack; editing adds an interaction layer on top (spec §4.1).
-  const loadPack = true;
+  const loadPack = !liveOnly || !editing;
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const widthFit = editing && tools.touch && !!detail;
