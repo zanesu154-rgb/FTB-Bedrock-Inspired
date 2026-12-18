@@ -71,7 +71,5 @@
   --line-hover: var(--muted);
   --accent-2: var(--subtle);
   --action: var(--accent);
-  --on-action: var(--on-accent);
-  --on-danger: var(--on-accent);
   --error: var(--danger);
 }

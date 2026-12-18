@@ -11,7 +11,7 @@ try {
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1640, height: 1000 } });
     await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-    await page.getByRole("button", { name: "皮肤", exact: true }).click();
+    await page.getByRole("button", { name: "外观", exact: true }).click();
     await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
     await page.getByText("layout_demo", { exact: true }).first().click();
     const stage = page.locator(".quest-map-stage");

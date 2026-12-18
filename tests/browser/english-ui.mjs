@@ -58,7 +58,7 @@ try {
     assert.ok(rows.every(row => row.fits && (width === 390 ? row.below : row.beside)), JSON.stringify(rows));
   }
   await page.setViewportSize({ width: 1440, height: 950 });
-  await page.getByRole("button", { name: "Skin", exact: true }).click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   assert.equal(await page.locator(".prop .text-xs").first().evaluate(el => getComputedStyle(el).fontSize), "13px");
   await page.getByRole("button", { name: "Upload PNG icon" }).waitFor();
   assert.doesNotMatch(await page.locator(".prop").innerText(), /\p{Script=Han}/u);

@@ -59,7 +59,7 @@ try {
   };
   const stopped = () => page.waitForFunction(() => window.previews.every(p => p.paused));
 
-  await button("Skin").click();
+  await button("Appearance").click();
   await event("questComplete").click();
   await tab("vanilla").click();
   for (const key of ["random.orb", "random.levelup", "random.toast", "note.pling", "random.totem", "beacon.activate"]) {
@@ -148,7 +148,7 @@ try {
   await tour("create-name").fill("No imported audio");
   await tour("create-submit").click();
   await page.getByText("No imported audio", { exact: true }).first().waitFor();
-  await button("Skin").click();
+  await button("Appearance").click();
   await event("rewardClaimed").click();
   await tab("imported").click();
   assert.equal(await choice(id).count(), 0);
@@ -165,7 +165,7 @@ try {
   });
   await tour("backup-confirm").click();
   await dialog.waitFor({ state: "hidden" });
-  await button("Skin").click();
+  await button("Appearance").click();
   await event("rewardClaimed").click();
   await tab("imported").click();
   await choice(id).click();

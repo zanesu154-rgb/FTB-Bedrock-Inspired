@@ -129,7 +129,7 @@ try {
   console.log(`Page expansion screen drift: manual ${manualDrift.toFixed(2)}px, automatic ${autoDrift.toFixed(2)}px`);
   await page.keyboard.press("Control+z");
 
-  await page.getByRole("button", { name: "皮肤", exact: true }).click();
+  await page.getByRole("button", { name: "外观", exact: true }).click();
   await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
   await resizeRight(40, 198);
   await resizeRight(260, 358);

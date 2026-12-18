@@ -22,10 +22,10 @@ it("keeps editor text at 4.5:1 and borders at 3:1", () => {
   expect(contrastRatio(token(dark, "--faint"), token(dark, "--panel"))).toBeGreaterThanOrEqual(minimumTextContrast);
   expect(contrastRatio(token(dark, "--line"), token(dark, "--panel"))).toBeGreaterThanOrEqual(3);
   expect(contrastRatio(token(dark, "--line-hover"), token(dark, "--panel"))).toBeGreaterThanOrEqual(3);
-  expect(contrastRatio(token(dark, "--on-action"), token(dark, "--action"))).toBeGreaterThanOrEqual(minimumTextContrast);
+  expect(contrastRatio(token(dark, "--on-accent"), token(dark, "--action"))).toBeGreaterThanOrEqual(minimumTextContrast);
   expect(contrastRatio(token(dark, "--default-accent"), token(dark, "--bg"))).toBeGreaterThanOrEqual(3);
   expect(contrastRatio(token(light, "--default-text"), "#ffffff")).toBeGreaterThanOrEqual(minimumTextContrast);
   expect(contrastRatio(token(light, "--default-accent"), "#ffffff")).toBeGreaterThanOrEqual(minimumTextContrast);
   expect(contrastRatio(token(light, "--line"), "#ffffff")).toBeGreaterThanOrEqual(3);
-  expect(contrastRatio(token(light, "--on-action"), token(light, "--action"))).toBeGreaterThanOrEqual(minimumTextContrast);
+  expect(contrastRatio(token(light, "--on-accent"), token(light, "--action"))).toBeGreaterThanOrEqual(minimumTextContrast);
 });
