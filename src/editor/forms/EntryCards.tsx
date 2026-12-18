@@ -1,3 +1,5 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
+import { MiddleText } from "../../ui/MiddleText";
 import { MAX_POOL_WEIGHT } from "../../schema/numeric";
 import { firstStructure, StructureFields } from "./StructureFields";
 import { defaultText, message, uiText as dictionaryText } from "../../i18n/messages";
@@ -47,13 +49,13 @@ export const conditionChoices = {
 /** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
 function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
   const locale = useEditor(state => state.locale);
-  return <select data-tour="rarity" aria-label={uiText("ui.rarity")} value={value.rarity ?? "common"} onChange={event => {
+  return <MiddleSelect data-tour="rarity" aria-label={uiText("ui.rarity")} value={value.rarity ?? "common"} onChange={event => {
     const rarity = event.target.value as Rarity;
     const { rarity: _rarity, ...rest } = value;
     onChange((rarity === "common" ? rest : { ...rest, rarity }) as T);
   }}>
     {LOTTERY_RARITIES.map(entry => <option key={entry} value={entry}>{uiText("ui.rarity." + entry, locale)}</option>)}
-  </select>;
+  </MiddleSelect>;
 }
 
 const COMMON_FAMILIES = [
@@ -68,11 +70,11 @@ function FamilyPicker({ value, onChange }: { value: string; onChange: (family: s
   const rest = Object.keys(ENTITY_FAMILY_ART).filter(id => !common.includes(id as typeof common[number]))
     .sort((a, b) => ENTITY_FAMILY_ART[a].name[locale].localeCompare(ENTITY_FAMILY_ART[b].name[locale], locale.replace("_", "-")));
   return <label className="field">{uiText("ui.entityFamily")}
-    <select value={ENTITY_FAMILY_ART[value] ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
+    <MiddleSelect value={ENTITY_FAMILY_ART[value] ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
       <option value="">{uiText("ui.custom")}</option>
       <optgroup label={uiText("ui.common")}>{common.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
       <optgroup label={uiText("ui.all")}>{rest.map(id => <option key={id} value={id}>{label(id)}</option>)}</optgroup>
-    </select>
+    </MiddleSelect>
   </label>;
 }
 
@@ -81,14 +83,14 @@ function LootTablePicker({ value, onChange }: { value: string; onChange: (table:
   const locale = useEditor(state => state.siteLocale);
 
   return <label className="field">{uiText("ui.vanillaLootTable")}
-    <select value={OFFICIAL_LOOT_TABLES.includes(value) ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
+    <MiddleSelect value={OFFICIAL_LOOT_TABLES.includes(value) ? value : ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
       <option value="">{uiText("ui.custom")}</option>
       {LOOT_TABLE_GROUPS.map(group => <optgroup key={group.id} label={message(locale, group.name)}>
         {OFFICIAL_LOOT_TABLES.filter(path => lootTableGroup(path) === group.id).map(path => <option key={path} value={path}>
           {lootTableName(path, locale) ?? path}
         </option>)}
       </optgroup>)}
-    </select>
+    </MiddleSelect>
   </label>;
 }
 export const rewardChoices = {
@@ -113,7 +115,7 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
   return <article className="entry-card" data-entry-key={entryKey}
     data-tour={index === count - 1 ? (entryKey.startsWith("conditions/") ? "last-condition" : "last-reward") : undefined} tabIndex={-1}>
     <header><span className="entry-ordinal">{index + 1}</span>{art ?? <EntryTypeIcon source={icon} />}
-      <strong>{uiText(title)}</strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("ui.change")}</button></header>
+      <strong><MiddleText>{uiText(title)}</MiddleText></strong><button data-tour="entry-change" type="button" className="ghost" onClick={() => setPicking(true)}>{uiText("ui.change")}</button></header>
     <p className="entry-summary">{summary}</p>
     {children}
     <footer>
@@ -237,7 +239,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         </>} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
         {entry.type === "kill" && <label className="field">{uiText("ui.matchBy")}
-          <select value={isKillFamily ? "family" : "entityId"} onChange={event => {
+          <MiddleSelect value={isKillFamily ? "family" : "entityId"} onChange={event => {
             const base = { id: entry.id, type: "kill" as const, count: entry.count, when: entry.when, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
             replace(event.target.value === "family"
               ? { ...base, family: "monster" }
@@ -245,7 +247,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           }}>
             <option value="entityId">{uiText("ui.entityID")}</option>
             <option value="family">{uiText("ui.entityFamily")}</option>
-          </select>
+          </MiddleSelect>
         </label>}
         {isKillFamily && <>
           <FamilyPicker value={entry.family ?? ""} onChange={family => replace({ ...entry, family })} />
@@ -275,10 +277,10 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           <IntegerField field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
             onCommit={value => replace({ ...entry, y: value })} />
           <label className="field">{uiText("ui.direction")}
-            <select value={entry.direction} onChange={event => replace({ ...entry, direction: event.target.value as "above" | "below" })}>
+            <MiddleSelect value={entry.direction} onChange={event => replace({ ...entry, direction: event.target.value as "above" | "below" })}>
               <option value="above">{uiText("ui.aboveOrEqual")}</option>
               <option value="below">{uiText("ui.belowOrEqual")}</option>
-            </select>
+            </MiddleSelect>
           </label>
         </>}
         {entry.type === "enter_structure" && <StructureFields field={`conditions.${index}`} entry={entry} onChange={replace} />}
@@ -423,7 +425,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
               const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
               return <div key={j} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
                 <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
-                  <select value={item.reward.type} onChange={event => {
+                  <MiddleSelect value={item.reward.type} onChange={event => {
                     const nextType = event.target.value as LeafReward["type"];
                     const key = commandTextKey(entry.id, `_p${j}`);
                     const nextLeaf = blankLeafReward(nextType, key);
@@ -435,7 +437,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     <option value="xp">{uiText("ui.experience")}</option>
                     <option value="command">{uiText("ui.command")}</option>
                     <option value="loot_table">{uiText("ui.lootTable")}</option>
-                  </select>
+                  </MiddleSelect>
                   <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("ui.chance")}: {pct}%</span>
                   <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
                   {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("ui.delete")}</button>}
@@ -458,7 +460,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
               const replaceOptions = (nextOptions: typeof entry.options) => replace({ ...entry, options: nextOptions });
               return <div key={k} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
                 <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
-                  <select value={option.type} onChange={event => {
+                  <MiddleSelect value={option.type} onChange={event => {
                     const nextType = event.target.value as LeafReward["type"];
                     const key = commandTextKey(entry.id, `_o${k}`);
                     const nextLeaf = blankLeafReward(nextType, key);
@@ -470,7 +472,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                     <option value="xp">{uiText("ui.experience")}</option>
                     <option value="command">{uiText("ui.command")}</option>
                     <option value="loot_table">{uiText("ui.lootTable")}</option>
-                  </select>
+                  </MiddleSelect>
                   <RaritySelect value={option} onChange={next => replaceOptions(changeAt(entry.options, k, next))} />
                   <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("ui.moveUp")}</button>
                   <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("ui.moveDown")}</button>
@@ -499,9 +501,9 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
 
 function RewardUnit({ field, value, onChange }: { field: string; value: "points" | "levels"; onChange: (unit: "points" | "levels") => void }) {
   const { attributes, feedback } = useFieldIssues(field);
-  return <><select {...attributes} value={value} onChange={event => onChange(event.target.value as "points" | "levels")}>
+  return <><MiddleSelect {...attributes} value={value} onChange={event => onChange(event.target.value as "points" | "levels")}>
     <option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option>
-  </select>{feedback}</>;
+  </MiddleSelect>{feedback}</>;
 }
 
 export function blankCondition(id: string, type: Condition["type"]): Condition {

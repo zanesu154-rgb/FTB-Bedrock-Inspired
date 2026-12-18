@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useTransientError } from "../../ui/useSiteNotice";
 import { useRef } from "react";
 import { canvasViewport, projectBook } from "../canvasFit";
@@ -192,12 +193,12 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
     {scope === "book" && <p className="text-xs text-[var(--muted)]">{uiText("ui.chaptersAndPagesCanSetTheirOwnBackground")}</p>}
     {scope !== "book" && independent && !!layers.length &&
       <p className="text-xs">{uiText(scope === "page" ? "ui.layers.independent" : "ui.layers.chapterIndependent")}</p>}
-    {!!Object.keys(state.backgroundFiles).length && <select className="w-full" value="" onChange={e => {
+    {!!Object.keys(state.backgroundFiles).length && <MiddleSelect className="w-full" value="" onChange={e => {
       const key = e.target.value;
       if (key) void add(state.backgroundFiles[key], layers.find(l => l.assetId === key)?.fileName ?? key);
     }}><option value="">{uiText("ui.layers.reuse")}</option>
       {Object.keys(state.backgroundFiles).map(key => <option key={key} value={key}>{layers.find(l => l.assetId === key)?.fileName ?? key}</option>)}
-    </select>}
+    </MiddleSelect>}
     {layers.map((layer, i) => <div key={layer.id} draggable onDragStart={e => e.dataTransfer.setData("application/x-layer", String(i))}
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(parseInt(e.dataTransfer.getData("application/x-layer")), i); }}
       className="flex min-w-0 items-center gap-1 rounded border"
@@ -232,17 +233,17 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
       </div>
       {box && pixels && <PlacementFields box={box} pixels={pixels} locked={selected.lockAspect !== false}
         onChange={placement => patch(selected, { placement })} />}
-      <label className="field">{uiText("ui.fit2")}<select value={selected.fit ?? "cover"} onChange={e => {
+      <label className="field">{uiText("ui.fit2")}<MiddleSelect value={selected.fit ?? "cover"} onChange={e => {
         const fit = e.target.value as BackgroundFit;
         patch(selected, fit === "original" && pixels && box
           ? { fit, placement: { ...box, width: pixels[0], height: pixels[1] } } : { fit });
       }}>
         <option value="original">{uiText("ui.layers.original")}</option>
-        {FITS.map(f => <option key={f.id} value={f.id}>{uiText(f.label)}</option>)}</select></label>
+        {FITS.map(f => <option key={f.id} value={f.id}>{uiText(f.label)}</option>)}</MiddleSelect></label>
       <label className="field">{uiText("ui.opacity")} {Math.round((selected.opacity ?? BG_DEFAULT_OPACITY)*100)}%
         <input type="range" min="5" max="100" value={(selected.opacity ?? BG_DEFAULT_OPACITY)*100} onChange={e => patch(selected,{ opacity: Number(e.target.value)/100 })}/></label>
-      <label className="field">{uiText("ui.scrolling")}<select value={selected.scroll ?? "fixed"} onChange={e => patch(selected, { scroll: e.target.value as BackgroundScroll })}>
-        {SCROLLS.map(s => <option key={s.id} value={s.id}>{uiText(s.label)}</option>)}</select></label>
+      <label className="field">{uiText("ui.scrolling")}<MiddleSelect value={selected.scroll ?? "fixed"} onChange={e => patch(selected, { scroll: e.target.value as BackgroundScroll })}>
+        {SCROLLS.map(s => <option key={s.id} value={s.id}>{uiText(s.label)}</option>)}</MiddleSelect></label>
     </div>}
   </fieldset>;
 }

@@ -29,7 +29,7 @@ try {
     await dialog.getByRole("button", { name: "导入", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "皮肤", exact: true }).click();
-    await page.getByLabel("皮肤", { exact: true }).selectOption("btb");
+    await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
     // Imports may restore the saved player/edit mode.
     const player = page.getByRole("button", { name: "玩家视角", exact: true });
     await player.click();

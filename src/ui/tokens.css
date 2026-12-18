@@ -1,0 +1,77 @@
+:root[data-theme="light"] {
+  color-scheme: light;
+  --warning: #8a5a00;
+  --danger: #b3261e;
+  --success: #166534;
+  --info: #1d4ed8;
+  --canvas: #eeece4;
+  --bg: #faf9f5;
+  --surface: #ffffff;
+  --subtle: #f0eee6;
+  --thumb: #f5f3ec;
+  --border: #e8e6dc;
+  --border-strong: #d6d3c7;
+  --default-text: #141413;
+  --text-2: #3d3d3a;
+  --muted: #5e5d59;
+  --faint: #73726c;
+  --default-accent: #b4532f;
+  --accent-hover: #8f3f22;
+  --on-accent: #ffffff;
+  --node: #d97757;
+  --node-muted: #c9c5b8;
+}
+:root:not([data-theme]),
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --warning: #e0b75a;
+  --danger: #f08a80;
+  --success: #86efac;
+  --info: #93c5fd;
+  --canvas: #1a1918;
+  --bg: #1f1e1c;
+  --surface: #262624;
+  --subtle: #30302e;
+  --thumb: #2a2927;
+  --border: #3a3936;
+  --border-strong: #4a4842;
+  --default-text: #f5f4ee;
+  --text-2: #dedcd1;
+  --muted: #b7b5a9;
+  --faint: #9c9a90;
+  --default-accent: #e5926f;
+  --accent-hover: #f0a989;
+  --on-accent: #1f1e1c;
+  --node: #d97757;
+  --node-muted: #5a5852;
+}
+
+:root {
+  --text: var(--custom-text, var(--default-text));
+  --accent: var(--custom-accent, var(--default-accent));
+  --focus-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  --ui-font: Inter, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --title-font: "Source Serif 4", "Noto Serif SC", Georgia, serif;
+  --fallback-font: "Unifont", "Noto Sans SC", sans-serif;
+  --game-font: "mac's Minecraft", var(--fallback-font);
+}
+:root[data-font="pixel"] {
+  --ui-font: var(--game-font);
+  --title-font: var(--game-font);
+}
+
+/* 编辑器旧变量别名，迁移完成后删除 */
+:root {
+  --panel: var(--surface);
+  --panel-2: var(--subtle);
+  --overlay: var(--surface);
+  --input: var(--bg);
+  /* Interactive outlines retain 3:1 contrast. Separators use --border. */
+  --line: var(--faint);
+  --line-hover: var(--muted);
+  --accent-2: var(--subtle);
+  --action: var(--accent);
+  --on-action: var(--on-accent);
+  --on-danger: var(--on-accent);
+  --error: var(--danger);
+}

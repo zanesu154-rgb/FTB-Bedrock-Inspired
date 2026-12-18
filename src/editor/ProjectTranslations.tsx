@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
 import { translationReport } from "../export/gameLanguages";
 import { useEffect, useRef, useState } from "react";
 import { uiText as t } from "../i18n/messages";
@@ -68,14 +69,14 @@ function ExportDialog({ close }: { close: () => void }) {
   return <Modal title={t("csv.export")} busy={busy} onClose={close} onSubmit={save}
     footer={<button className="modal-action" disabled={busy || (!!missing.length && !exclude)}>{t("ui.download")}</button>}>
     <label className="field">{t("csv.sourceLocale")}
-      <select value={source} disabled={busy} onChange={({ target: input }) => {
+      <MiddleSelect value={source} disabled={busy} onChange={({ target: input }) => {
         if (input.value === target) setTarget(source);
         setSource(input.value);
         setExclude(false);
-      }}>{options(sources)}</select>
+      }}>{options(sources)}</MiddleSelect>
     </label>
     <label className="field">{t("csv.targetLocale")}
-      <select value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>{options(targets)}</select>
+      <MiddleSelect value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>{options(targets)}</MiddleSelect>
     </label>
     <p className="field-hint">{t("csv.tip")}</p>
     {missing.length > 0 && <>
@@ -239,8 +240,8 @@ function CoverageRows() {
     return t("project.direct");
   };
   return <>
-    <select className="w-full" aria-label={t("project.coverage")} value={selected}
-      onChange={event => select(event.target.value as SiteLocale)}>{options(registered)}</select>
+    <MiddleSelect className="w-full" aria-label={t("project.coverage")} value={selected}
+      onChange={event => select(event.target.value as SiteLocale)}>{options(registered)}</MiddleSelect>
     <ul className="max-h-72 overflow-auto text-sm">
       {rows.map(row => <li className="border-b border-[var(--line)] py-2 break-all" key={row.key}>
         <div>{row.key}</div>

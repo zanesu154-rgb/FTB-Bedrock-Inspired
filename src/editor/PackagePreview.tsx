@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
 import { createPortal } from "react-dom";
 import { TouchGraph } from "./TouchGraph";
@@ -1067,7 +1068,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("ui.showControlBounds")}</label>
       {detailToggle}
       <button type="button" aria-pressed={inspect} onClick={() => setInspect(!inspect)}>{uiText("ui.textureInspector")}</button>
-      <label>{uiText("ui.screenSimulation")} <select aria-label={uiText("ui.screenSimulation")} value={preset} onChange={(event) => {
+      <label>{uiText("ui.screenSimulation")} <MiddleSelect aria-label={uiText("ui.screenSimulation")} value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
         if (value === "phone") {
@@ -1084,7 +1085,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         </>}
         <option value="phone">{uiText("ui.phoneApprox427240GUI")}</option>
         <option value="custom">{uiText("ui.custom")}</option>
-      </select></label>
+      </MiddleSelect></label>
       {preset === "custom" && (["width", "height"] as const).map((axis) => {
         const label = uiText(axis === "width" ? "ui.screenWidth" : "ui.screenHeight");
         return <label key={axis}>{label}<input type="number" min={1} max={16384}
@@ -1093,11 +1094,11 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
             if (Number.isFinite(value)) setResolution({ ...resolution, [axis]: Math.min(16384, Math.max(1, Math.round(value))) });
           }} /></label>;
       })}
-      <label>{uiText("ui.guiScale")} <select value={guiScale} onChange={(event) => {
+      <label>{uiText("ui.guiScale")} <MiddleSelect value={guiScale} onChange={(event) => {
         setGuiScale(event.target.value === "auto" ? "auto" : Number(event.target.value) as GuiScale);
       }}>
         <option value="auto">{uiText("ui.auto")}</option>{GUI_SCALES.map((value) => <option key={value}>{value}</option>)}
-      </select></label>
+      </MiddleSelect></label>
       {overlay && <label><input type="checkbox" checked={overlay.enabled}
         onChange={event => comparison.update({ enabled: event.target.checked })} />{uiText("ui.screenshotOverlay")}</label>}
       {overlay?.enabled && <>
@@ -1115,9 +1116,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
               else event.target.value = String(overlay[axis]);
             }} />
         </label>)}
-        <label>{uiText("ui.screenshotGUIScale")} <select value={overlay.scale} onChange={event => comparison.update({
+        <label>{uiText("ui.screenshotGUIScale")} <MiddleSelect value={overlay.scale} onChange={event => comparison.update({
           scale: Number(event.target.value) as typeof overlay.scale,
-        })}>{GUI_SCALES.map(value => <option key={value}>{value}</option>)}</select></label>
+        })}>{GUI_SCALES.map(value => <option key={value}>{value}</option>)}</MiddleSelect></label>
         <label>{uiText("ui.overlayOpacity")} <input type="range" min={0} max={1} step={.05} value={overlay.opacity}
           onChange={event => comparison.update({ opacity: event.target.valueAsNumber })} /></label>
         <label><input type="checkbox" checked={overlay.difference}

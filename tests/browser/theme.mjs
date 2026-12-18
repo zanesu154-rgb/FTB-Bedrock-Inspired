@@ -21,8 +21,8 @@ try {
     const theme = page.getByRole("combobox", { name: "编辑器主题" });
     assert.equal(await theme.inputValue(), "system");
     const dark = await root();
-    assert.match(dark[1], /^#(?:fff|ffffff)$/i);
-    assert.equal(await page.getByLabel("主文字", { exact: true }).getAttribute("value"), "#ffffff");
+    assert.equal(dark[1], "#f5f4ee");
+    assert.equal(await page.getByLabel("主文字", { exact: true }).getAttribute("value"), "#f5f4ee");
     const scene = page.locator(".package-shell.json-ui-scene");
     const simulatedColor = () => scene.evaluate(node => getComputedStyle(node).color);
     const game = await simulatedColor();
@@ -91,17 +91,17 @@ try {
       await open();
     }
     await capture("dark", "rgb(255, 255, 255)");
-    await capture("light", "rgb(18, 32, 23)");
+    await capture("light", "rgb(20, 20, 19)");
     await page.getByLabel("主文字", { exact: true }).fill("#102030");
     await theme.selectOption("system");
-    assert.deepEqual(await root(), dark);
+    assert.deepEqual(await root(), [dark[0], "#ffffff", ...dark.slice(2)]);
     await page.emulateMedia({ colorScheme: "light" });
     await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
     assert.equal((await root())[1], "#102030");
     assert.equal((await root())[3], "#166534");
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-    assert.deepEqual(await root(), dark);
+    assert.deepEqual(await root(), [dark[0], "#ffffff", ...dark.slice(2)]);
     assert.deepEqual(await saved(), { theme: "system", light: { text: "#102030", accent: "#166534" }, dark: { text: "#ffffff" } });
   } finally {
     await browser.close();

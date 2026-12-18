@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useEffect, useState } from "react";
 import { publicUrl } from "../../publicUrl";
 import { MAX_COOLDOWN_SEC } from "../../schema/quest";
@@ -42,13 +43,13 @@ export function CooldownField({ cooldownSec, onChange }: { cooldownSec: number; 
           onChange={event => setDraft(event.target.value)}
           onBlur={event => commit(event.target.value, unit.factor)}
           onKeyDown={event => { if (event.key === "Enter") commit(event.currentTarget.value, unit.factor); }} />
-        <select aria-label={uiText("ui.cooldown")} value={unitId} onChange={event => {
+        <MiddleSelect aria-label={uiText("ui.cooldown")} value={unitId} onChange={event => {
           const next = COOLDOWN_UNITS.find(entry => entry.id === event.target.value) ?? COOLDOWN_UNITS[0];
           setUnitId(next.id);
           commit(draft, next.factor);
         }}>
           {COOLDOWN_UNITS.map(entry => <option key={entry.id} value={entry.id}>{uiText(entry.label)}</option>)}
-        </select>
+        </MiddleSelect>
       </div>
     </label>
   );

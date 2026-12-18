@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { IntegerField } from "./Field";
 import { useState } from "react";
 import type { Condition } from "../../schema/quest";
@@ -24,11 +25,11 @@ export function StructureFields({ entry, onChange, field }: { entry: Entry; onCh
   const radius = useFieldIssues(field && field + ".radius");
   return <>
     <label className="field">{uiText("ui.structure.target")}
-      <select {...id.attributes} value={entry.structureId} onChange={e => onChange({ ...entry, structureId: e.target.value })}>
+      <MiddleSelect {...id.attributes} value={entry.structureId} onChange={e => onChange({ ...entry, structureId: e.target.value })}>
         {!resources["structure:" + entry.structureId] && <option disabled value={entry.structureId}>{entry.structureId}</option>}
         {Object.values(resources).filter(row => row.kind === "structure").map(row =>
           <option key={row.id} value={row.id}>{row.names[locale] || row.names.en_US || row.names.zh_CN || row.id} · {row.packs[0]?.name}</option>)}
-      </select>{id.feedback}
+      </MiddleSelect>{id.feedback}
     </label>
     {field ? <IntegerField field={field + ".radius"} min={16} max={64} label={uiText("ui.structure.radius")}
       value={String(entry.radius)} onCommit={radius => onChange({ ...entry, radius })} /> :

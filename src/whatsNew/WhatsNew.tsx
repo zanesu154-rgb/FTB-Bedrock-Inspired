@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEffect, useRef, useState } from "react";
 import { useEditor } from "../store/editorStore";
 import { tourPromptPending } from "../editor/tour/Tour";
@@ -33,9 +34,9 @@ export function WhatsNew({ pending, close }: {
     footer={<button className="modal-action">{message(locale, "news.close")}</button>}>
     <div className="whats-new">
       {!pending && <label className="field">{message(locale, "ui.version")}
-        <select value={version} onChange={e => select(e.target.value)}>
+        <MiddleSelect value={version} onChange={e => select(e.target.value)}>
           {history.map(entry => <option key={entry.version} value={entry.version}>v{entry.version}</option>)}
-        </select>
+        </MiddleSelect>
       </label>}
       {entries.map(entry => {
         const local = entry.items[locale];

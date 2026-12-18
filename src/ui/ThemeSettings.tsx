@@ -1,3 +1,4 @@
+import { MiddleSelect } from "./MiddleSelect";
 import { useLayoutEffect, useState } from "react";
 import { contrastRatio, minimumTextContrast } from "./contrast";
 import { uiText } from "../i18n/messages";
@@ -6,7 +7,7 @@ type Theme = "system" | "dark" | "light";
 type Color = "text" | "accent";
 type Scheme = Exclude<Theme, "system">;
 type Overrides = Partial<Record<Color, string>>;
-type Preferences = { theme: Theme; light: Overrides; dark: Overrides };
+type Preferences = { theme: Theme; font?: "standard" | "pixel"; light: Overrides; dark: Overrides };
 
 const storageKey = "btb.editorTheme";
 const themes = { system: "ui.system", dark: "ui.dark", light: "ui.light" } as const;
@@ -44,6 +45,7 @@ function readPreferences(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (saved?.theme === "dark" || saved?.theme === "light") next.theme = saved.theme;
+    if (saved?.font === "pixel" || saved?.font === "standard") next.font = saved.font;
     const legacy = saved?.text !== undefined || saved?.accent !== undefined;
     for (const scheme of ["light", "dark"] as const) {
       // Only legacy colors are discarded. New settings can be paused and edited.
@@ -79,6 +81,7 @@ export function ThemeSettings() {
     if (!preferences) return;
     const { theme, light, dark } = preferences;
     const root = document.documentElement;
+    root.dataset.font = preferences.font ?? "standard";
     const system = window.matchMedia("(prefers-color-scheme: dark)");
     function apply() {
       const scheme = theme === "system" ? system.matches ? "dark" : "light" : theme;
@@ -109,9 +112,15 @@ export function ThemeSettings() {
 
   return <section className="theme-settings" aria-label={uiText("ui.editorTheme")}>
     <label>{uiText("ui.editorTheme")}
-      <select data-tour="theme" value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
+      <MiddleSelect data-tour="theme" value={preferences.theme} onChange={event => update({ theme: event.target.value as Theme })}>
         {Object.entries(themes).map(([key, label]) => <option key={key} value={key}>{uiText(label)}</option>)}
-      </select>
+      </MiddleSelect>
+    </label>
+    <label>{uiText("ui.interfaceFont")}
+      <MiddleSelect value={preferences.font ?? "standard"} onChange={event => update({ font: event.target.value === "pixel" ? "pixel" : "standard" })}>
+        <option value="standard">{uiText("ui.standardFont")}</option>
+        <option value="pixel">{uiText("ui.pixelFont")}</option>
+      </MiddleSelect>
     </label>
     <fieldset>
       <legend>{uiText("ui.customColors")}</legend>

@@ -27,7 +27,7 @@ try {
     }
     await page.locator(".inspector-quest .field-check").first().waitFor();
 
-    // 1. Dark mode text color: body, form labels, card titles, sidebar text must be rgb(255, 255, 255)
+    // 1. Dark mode text color: body, form labels, card titles, sidebar text must be rgb(245, 244, 238)
     const darkColors = await page.evaluate(() => {
       const colorOf = selector => {
         const el = document.querySelector(selector);
@@ -41,12 +41,12 @@ try {
         checkboxLabel: colorOf(".inspector-quest .field-check > span"),
       };
     });
-    assert.equal(darkColors.body, "rgb(255, 255, 255)", `body color: ${darkColors.body}`);
-    assert.equal(darkColors.fieldLabel, "rgb(255, 255, 255)", `.field color: ${darkColors.fieldLabel}`);
-    assert.equal(darkColors.sidebarText, "rgb(255, 255, 255)", `.tree-btn color: ${darkColors.sidebarText}`);
-    assert.equal(darkColors.checkboxLabel, "rgb(255, 255, 255)", `.field-check > span color: ${darkColors.checkboxLabel}`);
+    assert.equal(darkColors.body, "rgb(245, 244, 238)", `body color: ${darkColors.body}`);
+    assert.equal(darkColors.fieldLabel, "rgb(245, 244, 238)", `.field color: ${darkColors.fieldLabel}`);
+    assert.equal(darkColors.sidebarText, "rgb(245, 244, 238)", `.tree-btn color: ${darkColors.sidebarText}`);
+    assert.equal(darkColors.checkboxLabel, "rgb(245, 244, 238)", `.field-check > span color: ${darkColors.checkboxLabel}`);
     if (darkColors.sectionTitle) {
-      assert.equal(darkColors.sectionTitle, "rgb(255, 255, 255)", `section title color: ${darkColors.sectionTitle}`);
+      assert.equal(darkColors.sectionTitle, "rgb(245, 244, 238)", `section title color: ${darkColors.sectionTitle}`);
     }
 
     // 2. Quest inspector checkboxes: each on its own row, no overlap, vertical center diff <= 1px

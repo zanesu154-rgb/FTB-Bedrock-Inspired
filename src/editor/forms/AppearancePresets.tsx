@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useState } from "react";
 import type { Quest } from "../../schema/quest";
 import { questShape } from "../../schema/quest";
@@ -24,9 +25,9 @@ export function AppearancePresets({ quest }: { quest?: Quest }) {
   const index = Number(chosen) - builtIn.length;
   return <div className="appearance-presets">
     <label className="field">{uiText("ui.preset")}
-      <select value={chosen} onChange={event => { setChosen(event.target.value); setRenaming(null); }}>
+      <MiddleSelect value={chosen} onChange={event => { setChosen(event.target.value); setRenaming(null); }}>
         {presets.map((preset, i) => <option key={i} value={i}>{i < builtIn.length ? uiText(preset.name) : preset.name} · {preset.frameSize}</option>)}
-      </select>
+      </MiddleSelect>
     </label>
     <div className="quest-actions">
       <button type="button" className="ghost" onClick={() => apply(selected)}>{uiText("ui.applyPreset")}</button>

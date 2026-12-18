@@ -1,3 +1,4 @@
+import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEffect, useState } from "react";
 import { validateBookPng } from "../export/bookArt";
 import { message, uiText as t } from "../i18n/messages";
@@ -202,9 +203,9 @@ function BookDialog({ close }: { close: () => void }) {
             <span>{t("ui.bookItem.none")}</span>}
         </section>
         <label className="field">{t("ui.bookItem.recipe")}
-          <select data-book-recipe value={recipe} onChange={e => setRecipe(e.target.value as typeof recipe)}>
+          <MiddleSelect data-book-recipe value={recipe} onChange={e => setRecipe(e.target.value as typeof recipe)}>
             {(["none", "shapeless", "shaped"] as const).map(id => <option value={id} key={id}>{t("ui.bookItem." + id)}</option>)}
-          </select>
+          </MiddleSelect>
         </label>
         <section>
           {nameField(state.locale)}
@@ -226,10 +227,10 @@ function BookDialog({ close }: { close: () => void }) {
         <section>
           {recipe !== "none" && <>
             <label className="field">{t("ui.bookItem.unlock")}
-              <select data-book-unlock value={unlock} onChange={event => setUnlock(event.target.value as typeof unlock)}>
+              <MiddleSelect data-book-unlock value={unlock} onChange={event => setUnlock(event.target.value as typeof unlock)}>
                 <option value="always">{t("ui.bookItem.always")}</option>
                 <option value="items">{t("ui.bookItem.items")}</option>
-              </select>
+              </MiddleSelect>
             </label>
             {unlock === "items" && <IngredientSlots unlock slots={items.length === 8 ? items : [...items, null]}
               change={next => setItems(next.filter((slot): slot is BookIngredient => !!slot))} pick={pick} />}
@@ -240,11 +241,11 @@ function BookDialog({ close }: { close: () => void }) {
         </section>
         <section>
           <label className="field">{t("ui.bookItem.packIcon")}
-            <select data-book-pack value={pack} onChange={event => { setPack(event.target.value as typeof pack); setError(null); }}>
+            <MiddleSelect data-book-pack value={pack} onChange={event => { setPack(event.target.value as typeof pack); setError(null); }}>
               <option value="default">{t("ui.default")}</option>
               <option value="book">{t("ui.bookItem.fromBook")}</option>
               <option value="upload">{t("ui.uploadPNG")}</option>
-            </select>
+            </MiddleSelect>
           </label>
           <div className="book-actions">
             {pack !== "default" && packSource && <img className="book-pack-icon" data-kind={pack} src={packSource} alt={t("ui.bookItem.packIcon")} />}
