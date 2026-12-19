@@ -1,3 +1,4 @@
+import { version } from "./package.json";
 import { zipSync } from "fflate";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -33,6 +34,7 @@ function templateBuildInfo(buildId: string): Plugin {
     // Serve preview inputs in one round trip. Keep the original files and
     // manifest untouched for real exports, including the build identity check.
     generateBundle() {
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version }) });
       const files: Record<string, Uint8Array> = {};
       const manifest: string[] = JSON.parse(fs.readFileSync("public/template/manifest.json", "utf8"));
       for (const file of manifest) files[file] = fs.readFileSync(path.join("public/template", file));

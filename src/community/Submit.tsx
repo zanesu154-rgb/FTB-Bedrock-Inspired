@@ -1,3 +1,4 @@
+import { transfer } from "../whatsNew/transfers";
 import { useState, useEffect } from "react";
 import { Markdown } from "./Markdown";
 import { Modal } from "../ui/Modal";
@@ -128,7 +129,7 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
       report(0);
       try {
         const data = multipart(meta, files, images, rights, modify, token);
-        const row = await upload(data, report);
+        const row = await transfer(upload(data, report));
         const rows = [{ ...row, title, status: "pending" as const }, ...historyRows()];
         update(rows);
         if (!saveHistory(rows)) warn(c("history") + " · " + c("failed"));

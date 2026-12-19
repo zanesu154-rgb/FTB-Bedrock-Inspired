@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "Chọn ít nhất một nguyên liệu.",
   "ui.bookItem.emptyUnlock": "Chọn ít nhất một vật phẩm để mở khóa công thức.",
   "ui.bookItem.packRequired": "Tải biểu tượng gói lên.",
-  "ui.bookItem.invalidName": "Tên có tối đa 48 ký tự và không được chứa ký tự điều khiển."
+  "ui.bookItem.invalidName": "Tên có tối đa 48 ký tự và không được chứa ký tự điều khiển.",
+  "ui.update.available": "Có phiên bản mới v{version}. Nhấn vào đây để tải lại.",
+  "ui.update.busy": "Đang lưu, tải lên hoặc xuất. Vui lòng tải lại sau."
 }

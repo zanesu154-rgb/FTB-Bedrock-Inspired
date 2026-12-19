@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "Choisissez au moins un ingrédient.",
   "ui.bookItem.emptyUnlock": "Choisissez au moins un objet pour débloquer la recette.",
   "ui.bookItem.packRequired": "Importez une icône pour le pack.",
-  "ui.bookItem.invalidName": "Le nom est limité à 48 caractères. Les caractères de contrôle sont interdits."
+  "ui.bookItem.invalidName": "Le nom est limité à 48 caractères. Les caractères de contrôle sont interdits.",
+  "ui.update.available": "Version v{version} disponible. Cliquez ici pour actualiser.",
+  "ui.update.busy": "Enregistrement, envoi ou exportation en cours. Actualisez la page plus tard."
 }

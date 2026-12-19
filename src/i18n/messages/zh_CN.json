@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "请至少选择一种材料。",
   "ui.bookItem.emptyUnlock": "请至少选择一种解锁物品。",
   "ui.bookItem.packRequired": "请上传包图标。",
-  "ui.bookItem.invalidName": "名称最多 48 个字符，不能包含控制字符。"
+  "ui.bookItem.invalidName": "名称最多 48 个字符，不能包含控制字符。",
+  "ui.update.available": "有新版本 v{version}，点此刷新",
+  "ui.update.busy": "正在保存、上传或导出，请稍后再刷新。"
 }

@@ -1,3 +1,4 @@
+import { transfer } from "../whatsNew/transfers";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEffect, useState } from "react";
 import { validateBookPng } from "../export/bookArt";
@@ -170,7 +171,7 @@ function BookDialog({ close }: { close: () => void }) {
     void run(async () => {
       // Keep uploads in the draft until confirmation, so Cancel leaves no project assets behind.
       const files = [bookFile, pack === "upload" ? packFile : undefined].filter((file): file is Upload => !!file);
-      if (files.length) await state.importBlobs(files.map(({ logicalId, blob }) => ({ logicalId, blob })));
+      if (files.length) await transfer(state.importBlobs(files.map(({ logicalId, blob }) => ({ logicalId, blob }))));
       if (useEditor.getState().projectId !== state.projectId) return;
       state.setBookItem(Object.keys(value).length ? value : undefined);
       if (starter !== state.grantStarterBook) state.setGrantStarterBook(starter);
