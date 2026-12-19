@@ -1916,8 +1916,8 @@ dialog.modal-root[open] {
 .entry-toolbar-icons .resource-art, .entry-toolbar-add img { width: 24px; height: 24px; image-rendering: pixelated; }
 .entry-toolbar-icons small {
   justify-self: end; align-self: end; z-index: 1; padding: 0 2px 2px;
-  color: white; font: 14px/1 var(--game-font); white-space: nowrap;
-  text-shadow: 1px 1px 0 #222; pointer-events: none;
+  color: var(--overview-count); font: 14px/1 var(--game-font); white-space: nowrap;
+  text-shadow: 1px 1px 0 var(--overview-count-shadow); pointer-events: none;
 }
 .shell[data-phone] .entry-toolbar-icons button::before {
   content: ""; position: absolute; inset: -4px -3px;

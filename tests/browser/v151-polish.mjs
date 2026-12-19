@@ -11,6 +11,15 @@ const dir = "tests/browser/screenshots";
 await mkdir(dir, { recursive: true });
 
 
+function luminance(color) {
+  assert.match(color, /^rgb[(]/); // Both the text and its backing surface must be opaque.
+  const [r, g, b] = color.match(/[0-9]+/g).map(value => {
+    const v = Number(value) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 async function check(phone) {
   const page = await browser.newPage({locale:"zh-CN", isMobile:phone, hasTouch:phone,
     viewport:phone ? {width:390,height:844} : {width:1440,height:900}});
@@ -22,10 +31,21 @@ async function check(phone) {
   else await supplies.click();
   const toolbar = page.locator(".entry-toolbar");
   await toolbar.waitFor();
-  for (const colorScheme of phone ? ["light"] : ["light","dark"]) {
+  for (const colorScheme of ["light","dark"]) {
     await page.emulateMedia({colorScheme});
     await page.waitForFunction(theme => document.documentElement.dataset.theme === theme,colorScheme);
     await page.evaluate(() => document.fonts.ready);
+    const badges = await toolbar.locator(".entry-toolbar-icons small").evaluateAll(nodes => nodes.map(node => ({
+      color: getComputedStyle(node).color,
+      background: getComputedStyle(node.closest(".entry-toolbar")).backgroundColor,
+    })));
+    assert.equal(badges.length, 2);
+    for (const {color, background} of badges) {
+      const [a,b] = [color, background].map(luminance);
+      const ratio = (Math.max(a,b) + 0.05) / (Math.min(a,b) + 0.05);
+      console.log(colorScheme, color, background, ratio.toFixed(2));
+      assert.ok(ratio >= 4.5, JSON.stringify({colorScheme, color, background, ratio}));
+    }
     const rows = await toolbar.locator(".entry-toolbar-row").evaluateAll(rows => rows.map(row => {
       const rect = selector => row.querySelector(selector).getBoundingClientRect();
       const label = rect("span"), art = rect(".resource-art"), plus = rect(".entry-toolbar-add img");

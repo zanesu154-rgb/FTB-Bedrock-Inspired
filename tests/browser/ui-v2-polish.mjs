@@ -34,7 +34,7 @@ async function check(phone) {
   await badge.waitFor();
   assert.ok(await badge.evaluate(el => {
     const s = getComputedStyle(el);
-    return s.color === "rgb(255, 255, 255)" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.textShadow !== "none";
+    return s.backgroundColor === "rgba(0, 0, 0, 0)" && s.textShadow !== "none";
   }));
   assert.ok(await page.locator(".entry-toolbar-add img").first().evaluate(el =>
     el.src.endsWith("/skin/ui/detail_plus.png") && el.naturalWidth > 0 && getComputedStyle(el.parentElement).borderStyle === "none"));
