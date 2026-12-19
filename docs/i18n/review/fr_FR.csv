@@ -1,4 +1,6 @@
 ﻿"key","context","english","translation","status","reviewer","notes","max_width","term_refs","chinese","source_fingerprint"
+"ui.resetSimulation","ui","Reset simulation","Réinitialiser la simulation","pending","","","","","重置模拟","sha256:71e668cb0b39c8cabc4b6376fd5665e2be163f5a4b174d314de443cd9c24aba9"
+"ui.simulateClaim","ui","Claim rewards","Récupérer les récompenses","pending","","","","","领取奖励","sha256:6bffedbac61962cec55cf315a11a4374b1db5fb999510d19ca814309eeeea928"
 "ui.sameItem.label","ui","Require a single item type","Exiger un seul type d’objet","pending","","","","","只能用同一种物品凑齐","sha256:5f88a9b92c7ccd6a9ba0cb50b147003d8f744fa61da5d88c52ba73fb191486a2"
 "ui.sameItem.help","ui","When enabled, one type must meet the count on its own. Otherwise, all alternatives count together.","Si activé, un seul type doit atteindre la quantité requise. Sinon, les quantités de tous les choix sont additionnées.","pending","","","","","开启后，任意一种物品单独达到数量才算完成；关闭时各备选物品数量合计。","sha256:5733f4d3446f9db11427fcb7e09df6538cf7bc934e8c1a233b69ac4d1c3e53e8"
 "ui.sameItem.unused","ui","No alternatives or item tag. The single-type setting will be omitted on export.","Aucune alternative ni étiquette d’objet. Cette option sera omise à l’export.","pending","","","","","没有备选物品或物品标签，导出时将忽略同种计数。","sha256:b7a7e045660944523956972caaf0cdb2ad6da900a06cf5e83e10d705ffd460a4"

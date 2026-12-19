@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "Đặt lại mô phỏng",
+  "ui.simulateClaim": "Nhận thưởng",
   "ui.sameItem.label": "Chỉ dùng một loại vật phẩm",
   "ui.sameItem.help": "Khi bật, một loại phải đủ số lượng yêu cầu. Khi tắt, cộng số lượng của mọi loại được chấp nhận.",
   "ui.sameItem.unused": "Không có lựa chọn khác hoặc thẻ vật phẩm. Khi xuất sẽ bỏ qua cài đặt một loại.",

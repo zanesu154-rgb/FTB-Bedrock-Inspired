@@ -43,7 +43,30 @@ async function check(phone) {
     }
     await toolbar.screenshot({path:dir+"/v151-"+(phone?"phone":"desktop")+"-"+colorScheme+".png"});
   }
-  if (phone) return page.close();
+  const frame = page.locator(".quest-overview");
+  assert.equal(await toolbar.locator("small").first().evaluate(el => getComputedStyle(el).fontSize), "14px");
+  const before = await frame.boundingBox();
+  const top = (await toolbar.boundingBox()).y;
+  await page.locator(".quest-sections").evaluate(el => el.scrollTop = 155);
+  assert.deepEqual(await frame.boundingBox(),before);
+  assert.equal((await toolbar.boundingBox()).y < top,phone);
+  assert.ok(await frame.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    return css.borderBottomWidth === "1px" && css.backgroundColor.startsWith("rgb(") &&
+      [0.15,0.5,0.9].every(x => [0.1,0.5,0.95].every(y =>
+        el.contains(document.elementFromPoint(rect.x + rect.width*x, rect.y + rect.height*y))));
+  }));
+  if (phone) {
+    assert.ok(Math.abs(before.height-53)<=1);
+    assert.equal((await frame.locator("img").boundingBox()).width,32);
+    await page.locator('[data-tour="player-toggle"]').tap();
+    const reset = page.getByRole("button",{name:"重置模拟"});
+    const box = await reset.boundingBox();
+    assert.ok(box && box.x+box.width <= 390 && box.y >= 0);
+    await reset.tap();
+    return page.close();
+  }
   const site = async code => {
     await page.locator(".site-language:visible").click();
     await page.locator('.language-menu button[lang="'+code+'"]').click();

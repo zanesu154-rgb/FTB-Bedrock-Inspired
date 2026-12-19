@@ -1,6 +1,8 @@
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { ResourceField } from "../ResourcePicker";
-import { whenFieldCount } from "../../export/whenText";
+import { useEditor } from "../../store/editorStore";
+import { resourceName } from "./summaries";
+import { whenFieldCount, withWhen } from "../../export/whenText";
 import { supportsHeld, type EventWhen } from "../../schema/quest";
 import { uiText } from "../../ui/siteLanguage";
 import { Field, IntegerField } from "./Field";
@@ -15,7 +17,10 @@ export function supportsWhen(type: string) {
 export function WhenFields({ type, when, field, onChange }: { type: string; when: EventWhen | undefined; field: string; onChange: (when: EventWhen | undefined) => void }) {
   const release = useReleaseArt();
   const issues = useFieldIssues(field);
-  const count = whenFieldCount(when);
+  const locale = useEditor(state => state.siteLocale);
+  const itemNames = useEditor(state => state.itemNames);
+  const lang = useEditor(state => state.lang);
+  const name = (id: string, type = "item") => resourceName(id, type, { locale, itemNames, lang });
   const current = when ?? {};
   const write = (patch: Partial<EventWhen>) => {
     const next: EventWhen = { ...current, ...patch };
@@ -35,8 +40,18 @@ export function WhenFields({ type, when, field, onChange }: { type: string; when
   const setIds = (list: string[]) => blocks
     ? write({ onBlock: { ...current.onBlock, blockIds: list } })
     : updateHeld({ itemIds: list.length ? list : undefined });
-  return <details className="when-fields">
-    <summary>{uiText("ui.whereAndWhen")}{count > 0 ? ` ${count}` : ""}</summary>
+  const { held: tool, onBlock, ...environment } = current;
+  const names = ids.map(id => name(id));
+  if (tool?.itemTag) names.push("#" + tool.itemTag);
+  if (tool?.empty) names.push(uiText("ui.tool.empty"));
+  const summary = [
+    names.length && uiText(blocks ? "ui.tool.on" : "ui.tool.held") + (locale === "zh_CN" ? "：" : ": ") + names.join(" / "),
+    onBlock?.sneaking && uiText("ui.tool.sneak"),
+    withWhen("", environment, locale, (id, kind) => name(id, kind === "dimension" ? "reach_dimension" : "reach_biome"))
+      .replace(/^ · /, ""),
+  ].filter(Boolean).join(" · ");
+  return <details className="when-fields" key={type} open={type === "break_block" || type === "kill"}>
+    <summary>{uiText("ui.whereAndWhen")}{summary && <small className="muted"> · {summary}</small>}</summary>
     {(blocks || supportsHeld(type)) && <fieldset>
       <legend>{uiText(blocks ? "ui.tool.on" : "ui.tool.held")}</legend>
       <ResourceField advanced={false} field={field + (blocks ? ".onBlock.blockIds" : ".held.itemIds")}

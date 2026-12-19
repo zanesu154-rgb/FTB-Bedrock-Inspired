@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "シミュレーションをリセット",
+  "ui.simulateClaim": "報酬を受け取る",
   "ui.sameItem.label": "同じ種類のアイテムだけで揃える",
   "ui.sameItem.help": "有効にすると、いずれか一種類だけで必要数を満たす必要があります。無効なら候補を合算します。",
   "ui.sameItem.unused": "候補やアイテムタグがないため、書き出し時に同種の設定を省略します。",

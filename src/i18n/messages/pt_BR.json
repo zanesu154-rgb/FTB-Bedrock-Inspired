@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "Redefinir simulação",
+  "ui.simulateClaim": "Resgatar recompensas",
   "ui.sameItem.label": "Exigir um único tipo de item",
   "ui.sameItem.help": "Quando ativado, um único tipo deve atingir a quantidade exigida. Caso contrário, as quantidades das alternativas são somadas.",
   "ui.sameItem.unused": "Sem alternativas ou etiqueta de item. A opção de tipo único será omitida na exportação.",

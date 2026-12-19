@@ -47,7 +47,8 @@ try {
     await page.getByRole("menuitem", {name:new RegExp(type)}).click();
     await pick(id);
     if (type === "使用物品") await last.getByText(/在空中右键不会计数/).waitFor();
-    await when.locator("summary").click();
+    if (type === "使用物品") await when.locator("summary").click();
+    else assert.equal(await when.evaluate(el => el.open), true);
     await when.locator("fieldset .resource-trigger").click();
   }
   await add("使用物品", "test:hammer");
@@ -63,6 +64,8 @@ try {
   await when.getByLabel("物品标签").press("Tab");
   assert.match(await when.innerText(), /test:hammer/);
   assert.match(await when.innerText(), /minecraft:iron_pickaxe/);
+  await when.locator("summary").click();
+  assert.match(await when.locator("summary").innerText(), /手持物品.*铁镐.*minecraft:is_pickaxe/);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

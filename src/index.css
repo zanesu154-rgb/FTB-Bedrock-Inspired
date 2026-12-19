@@ -2492,7 +2492,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 .shell[data-phone] .canvas-tools select { width: 80px; }
 .shell[data-phone] .phone-proof-host { margin-left: auto; }
-.shell[data-phone] .canvas-secondary { padding: 0; }
+.shell[data-phone] .canvas-secondary { padding: 0; flex-wrap: nowrap; gap: 3px; flex: none; }
 .shell[data-phone] .canvas-secondary span { display: none; }
 .shell[data-phone] .canvas-tools:has(.canvas-secondary) select { width: 68px; }
 .shell[data-phone] .proof-tools { padding: 0; }
@@ -2776,8 +2776,19 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 .prop:has(> .inspector-quest) { overflow: hidden; padding-block: 0; }
 .inspector-quest { display: flex; flex-direction: column; height: 100%; min-height: 0; margin-bottom: 0; }
-.quest-overview { flex: none; padding-top: 12px; max-height: 60%; overflow: auto; }
-.quest-sections { flex: 1; min-height: 0; overflow: auto; padding: 2px 3px 16px; }
+.quest-overview {
+  position: relative; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border);
+  flex: none; padding-top: 12px; max-height: 60%; overflow: auto;
+}
+.shell[data-phone] .quest-overview { padding: 0; max-height: none; }
+.shell[data-phone] .inspector-heading {
+  grid-template-columns: 32px minmax(0, 1fr); height: 52px; margin: 0;
+}
+.shell[data-phone] .inspector-heading img { width: 32px; height: 32px; padding: 2px; }
+.shell[data-phone] .inspector-heading strong { font-size: 15px; line-height: 20px; }
+.shell[data-phone] .inspector-heading small { display: block; line-height: 16px; }
+.shell[data-phone] .quest-sections .entry-toolbar-icons small { font: 14px/1 var(--game-font); }
+.quest-sections { isolation: isolate; flex: 1; min-height: 0; overflow: auto; padding: 2px 3px 16px; }
 @media (prefers-reduced-motion: no-preference) {
   .switch-row input[role=switch] { transition: background-color 150ms ease-out; }
   .switch-row input[role=switch]::before { transition: transform 150ms ease-out; }
