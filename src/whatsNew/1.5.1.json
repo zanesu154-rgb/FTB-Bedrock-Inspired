@@ -1,0 +1,38 @@
+{
+  "version": "1.5.1",
+  "date": "2026-12-19",
+  "items": {
+    "zh_CN": [
+      "玩家视角里可以点「立即检查」「领取奖励」「全部领取」走完任务流程，验证后继解锁和隐藏任务；「重置模拟」一键清空。",
+      "修复界面中英混杂、画布残留灰色遮罩；手机只固定任务头部，速览行更紧凑、数量更清楚。"
+    ],
+    "en_US": [
+      "In Player view, \"Check now\", \"Claim\" and \"Claim all\" now play through quests so you can test unlocks and hidden quests; \"Reset simulation\" clears it.",
+      "Fixed mixed-language hints and the leftover gray overlay on the canvas; on phones only the quest header stays pinned, and the conditions/rewards row is tighter and easier to read."
+    ],
+    "ja_JP": [
+      "プレイヤー視点で「今すぐ確認」「報酬を受け取る」「すべて受け取る」を押してクエストを進め、解放や隠しクエストを確認できます。「シミュレーションをリセット」で元に戻せます。",
+      "言語が混ざる表示とキャンバスに残っていた灰色の幕を修正しました。スマホではクエストの見出しだけを固定し、条件・報酬の行をコンパクトで読みやすくしました。"
+    ],
+    "ko_KR": [
+      "플레이어 시점에서 「지금 확인」「보상 받기」「모두 받기」로 퀘스트를 진행하며 해금과 숨김 퀘스트를 확인할 수 있습니다. 「시뮬레이션 초기화」로 되돌립니다.",
+      "언어가 섞여 보이던 문구와 캔버스에 남은 회색 막을 고쳤습니다. 휴대폰에서는 퀘스트 머리글만 고정하고, 조건·보상 줄을 더 촘촘하고 읽기 쉽게 했습니다."
+    ],
+    "vi_VN": [
+      "Trong góc nhìn người chơi, \"Kiểm tra ngay\", \"Nhận thưởng\" và \"Nhận tất cả\" giờ chạy thử nhiệm vụ để kiểm tra mở khóa và nhiệm vụ ẩn; \"Đặt lại mô phỏng\" để xóa.",
+      "Sửa lỗi lẫn ngôn ngữ và lớp phủ xám còn sót trên khung vẽ; trên điện thoại chỉ ghim phần đầu nhiệm vụ, hàng điều kiện/phần thưởng gọn và dễ đọc hơn."
+    ],
+    "ru_RU": [
+      "В режиме игрока кнопки «Проверить», «Забрать» и «Забрать всё» проходят задания, чтобы проверить открытие и скрытые задания; «Сбросить симуляцию» всё очищает.",
+      "Исправлены подсказки на смеси языков и оставшееся серое затемнение холста; на телефоне закреплён только заголовок задания, а строка условий и наград стала компактнее и читаемее."
+    ],
+    "fr_FR": [
+      "En vue joueur, « Vérifier », « Récupérer » et « Tout récupérer » font avancer les quêtes pour tester les déblocages et les quêtes cachées ; « Réinitialiser la simulation » efface tout.",
+      "Correction des textes mélangeant deux langues et du voile gris resté sur le canevas ; sur téléphone, seul l'en-tête de la quête reste épinglé et la ligne conditions/récompenses est plus compacte et lisible."
+    ],
+    "pt_BR": [
+      "Na visão do jogador, \"Verificar agora\", \"Resgatar\" e \"Resgatar tudo\" avançam as missões para testar desbloqueios e missões ocultas; \"Redefinir simulação\" limpa tudo.",
+      "Corrigidos textos com idiomas misturados e o véu cinza que sobrava na tela; no celular só o cabeçalho da missão fica fixo, e a linha de condições/recompensas ficou mais compacta e legível."
+    ]
+  }
+}
