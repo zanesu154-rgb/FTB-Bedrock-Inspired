@@ -62,6 +62,8 @@ try {
       await zoom.selectOption("fit");
       await proof.tap();
       await page.locator(".proof-tools[open]").waitFor();
+      // The native details attribute changes before React handles toggle.
+      await page.locator(".simulation-controls").waitFor();
       assert.equal(await height(), initial);
       assert.equal(await zoom.inputValue(), "book");
       assert.equal(await page.locator(".tree-drawer-handle, .properties-drawer-handle").count(), 0);
@@ -74,6 +76,7 @@ try {
       await page.locator(".simulation-controls select").first().selectOption("1920x1080");
       await page.locator(".simulation-controls select").last().selectOption("auto");
       await proof.tap();
+      await page.locator(".simulation-controls").waitFor({state: "detached"});
       await page.locator(".phone-graph").waitFor();
       assert.equal(await height(), initial);
     }
