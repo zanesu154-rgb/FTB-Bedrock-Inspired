@@ -6,7 +6,7 @@ BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java
 
 **[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [更新日志](CHANGELOG.md)
 
-当前版本 **v1.5.1**。游戏内编辑计划在 v2.0.0 推出。
+当前版本 **v1.6.0**。游戏内编辑计划在 v2.0.0 推出。
 
 ## 功能一览
 

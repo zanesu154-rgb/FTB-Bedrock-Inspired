@@ -1,0 +1,62 @@
+{
+  "version": "1.6.0",
+  "date": "2026-12-19",
+  "items": {
+    "zh_CN": [
+      "隐藏任务可以先显示、后解锁：在依赖里分别勾选「解锁需要」「显示需要」，完成揭示前置后任务带锁出现。",
+      "页面可开启「没有可见任务时跳过此页」，翻页自动越过还看不到任务的页面。",
+      "任务详情新增「置顶」，置顶任务显示在任务列表顶部，进度变化时在动作栏提示。",
+      "页面可以命名，游戏标题栏显示「章节 · 页名」。",
+      "自定义条件文字不再被自动追加手持物品等描述。"
+    ],
+    "en_US": [
+      "Hidden quests can now be revealed before they unlock: tick \"Required to unlock\" and \"Required to reveal\" separately in Dependencies. Once revealed, the quest shows up locked.",
+      "Pages can skip themselves when none of their quests are visible yet, so page turns jump over them.",
+      "Quests can be pinned from their detail. Pinned quests sit at the top of the quest list and show progress on the action bar.",
+      "Pages can have names, shown as \"Chapter · Page\" in the book's title bar.",
+      "Custom condition text no longer gets the held item and other requirements appended."
+    ],
+    "ja_JP": [
+      "隠しクエストを解放前に表示できるようになりました。依存関係で「解放に必要」「表示に必要」を個別にチェックでき、表示条件を満たすとロック状態で現れます。",
+      "ページに「表示できるクエストがないときはスキップ」を設定でき、まだクエストが見えないページはページ送りで飛ばされます。",
+      "クエスト詳細から「固定」でき、固定したクエストは一覧の先頭に表示され、進捗がアクションバーに出ます。",
+      "ページに名前を付けられ、本のタイトルに「章 · ページ名」と表示されます。",
+      "カスタム条件テキストに持ち物などの説明が自動で付け足されなくなりました。"
+    ],
+    "ko_KR": [
+      "숨김 퀘스트를 해금 전에 보이게 할 수 있습니다. 의존 항목에서 「잠금 해제에 필요」「표시에 필요」를 따로 체크하면, 표시 조건을 채운 뒤 잠긴 상태로 나타납니다.",
+      "페이지에 「보이는 퀘스트가 없으면 건너뛰기」를 켜면 아직 퀘스트가 보이지 않는 페이지를 넘길 때 건너뜁니다.",
+      "퀘스트 상세에서 「고정」할 수 있고, 고정한 퀘스트는 목록 맨 위에 표시되며 진행도가 액션 바에 나옵니다.",
+      "페이지에 이름을 붙일 수 있고, 책 제목에 「챕터 · 페이지 이름」으로 표시됩니다.",
+      "사용자 조건 문구에 들고 있는 아이템 등의 설명이 자동으로 덧붙지 않습니다."
+    ],
+    "vi_VN": [
+      "Nhiệm vụ ẩn giờ có thể hiện ra trước khi mở khóa: đánh dấu riêng \"Cần để mở khóa\" và \"Cần để hiển thị\" trong phần phụ thuộc. Khi được hiển thị, nhiệm vụ xuất hiện ở trạng thái khóa.",
+      "Trang có thể tự bỏ qua khi chưa có nhiệm vụ nào hiển thị, nên lật trang sẽ nhảy qua.",
+      "Có thể \"Ghim\" nhiệm vụ từ chi tiết; nhiệm vụ đã ghim nằm đầu danh sách và hiện tiến độ trên thanh hành động.",
+      "Trang có thể đặt tên, hiện thành \"Chương · Tên trang\" trên thanh tiêu đề sách.",
+      "Văn bản điều kiện tùy chỉnh không còn bị tự động thêm mô tả vật phẩm cầm tay và các yêu cầu khác."
+    ],
+    "ru_RU": [
+      "Скрытые задания теперь можно показать до разблокировки: в зависимостях отдельно отмечайте «Для разблокировки» и «Для показа». После показа задание видно, но заблокировано.",
+      "Страница может пропускаться, пока на ней нет видимых заданий, — листание перескакивает её.",
+      "Задания можно «Закрепить» в деталях: они появляются вверху списка, а прогресс показывается на панели действий.",
+      "Страницам можно давать названия — в заголовке книги отображается «Глава · Страница».",
+      "К собственному тексту условия больше не дописываются предмет в руке и другие требования."
+    ],
+    "fr_FR": [
+      "Les quêtes cachées peuvent désormais apparaître avant d'être débloquées : cochez séparément « Requis pour débloquer » et « Requis pour révéler » dans les dépendances. Une fois révélée, la quête s'affiche verrouillée.",
+      "Une page peut être ignorée tant qu'aucune de ses quêtes n'est visible : on passe directement à la suivante.",
+      "Les quêtes peuvent être « Épinglées » depuis leur détail : elles apparaissent en haut de la liste et leur progression s'affiche dans la barre d'action.",
+      "Les pages peuvent avoir un nom, affiché « Chapitre · Page » dans le titre du livre.",
+      "Le texte de condition personnalisé ne reçoit plus automatiquement l'objet en main et les autres exigences."
+    ],
+    "pt_BR": [
+      "Missões ocultas agora podem aparecer antes de serem desbloqueadas: marque separadamente \"Exigir para desbloquear\" e \"Exigir para revelar\" nas dependências. Depois de revelada, a missão aparece bloqueada.",
+      "Uma página pode ser pulada enquanto nenhuma de suas missões estiver visível, então a troca de página passa direto por ela.",
+      "Missões podem ser \"Fixadas\" pelo detalhe: ficam no topo da lista e mostram o progresso na barra de ação.",
+      "Páginas podem ter nome, exibido como \"Capítulo · Página\" no título do livro.",
+      "O texto personalizado de condição não recebe mais o item na mão e outros requisitos automaticamente."
+    ]
+  }
+}
