@@ -23,7 +23,11 @@ try {
   zip.file("entities/pet.json", JSON.stringify({ "minecraft:entity": {
     description: { identifier: "ms:pet", is_spawnable: true }, components: { "minecraft:health": { value: 20 }, "minecraft:physics": {} }
   } }));
-  zip.file("texts/zh_CN.lang", "entity.ms:pet.name=宠物");
+  zip.file("entities/kitten.json", JSON.stringify({ "minecraft:entity": {
+    description: { identifier: "ms:kitten", is_spawnable: true },
+    component_groups: { wild: { "minecraft:tameable": {} } }
+  } }));
+  zip.file("texts/zh_CN.lang", "entity.ms:pet.name=宠物\nentity.ms:kitten.name=幼猫");
   await page.getByLabel("导入主包", { exact: true }).setInputFiles({
     name: "world.mcaddon", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
@@ -34,7 +38,9 @@ try {
   await page.getByRole("menuitem", { name: /驯服动物/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.locator('[data-tour="pick-minecraft:wolf"]').waitFor();
-  const ids = await dialog.locator('[data-tour^="pick-"]').evaluateAll(nodes => nodes.map(n => n.dataset.tour.slice(15)).sort());
+  await dialog.locator('[data-tour="pick-ms:kitten"]').waitFor();
+  assert.equal(await dialog.locator('[data-tour="pick-ms:pet"]').count(), 0);
+  const ids = await dialog.locator('[data-tour^="pick-minecraft:"]').evaluateAll(nodes => nodes.map(n => n.dataset.tour.slice(15)).sort());
   assert.deepEqual(ids, ["cat","donkey","horse","llama","mule","parrot","wolf"]);
   await dialog.getByLabel("全部显示").check();
   await dialog.locator('[data-tour="resource-search"]').fill("ms:pet");

@@ -2029,5 +2029,8 @@
   "ui.bookItem.packRequired": "Upload a pack icon.",
   "ui.bookItem.invalidName": "Names can contain up to 48 characters. Control characters are not allowed.",
   "ui.update.available": "Version v{version} is available. Click to refresh.",
-  "ui.update.busy": "Saving, uploading or exporting. Please refresh later."
+  "ui.update.busy": "Saving, uploading or exporting. Please refresh later.",
+  "ui.projects.actions": "Project actions",
+  "ui.projects.open": "Open",
+  "ui.projects.backup": "Export backup"
 }

@@ -151,8 +151,8 @@ type EditorState = {
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
   createProject: (name?: string, template?: "blank" | "sample", sourceLocale?: SiteLocale) => Promise<void>;
-  duplicate: () => Promise<void>;
-  removeProject: () => Promise<void>;
+  duplicate: (id?: string) => Promise<void>;
+  removeProject: (id?: string) => Promise<void>;
   undo: () => void;
   redo: () => void;
   setPreview: (preview: PreviewMode) => void;
@@ -185,7 +185,7 @@ type EditorState = {
   setLang: (locale: SiteLocale, key: string, value: string | undefined, draft?: HistoryEntry) => void;
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
-  setName: (name: string) => void;
+  setName: (name: string, id?: string) => Promise<void>;
   updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background" | "lockedProgress">>) => void;
   setCampaignLockedProgress: (value: Chapter["lockedProgress"]) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
@@ -212,7 +212,7 @@ type EditorState = {
   noteIdentity: (identity: ExportIdentity) => void;
   noteExported: () => void;
   importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>;
-  backupProject: (catalog?: PackCatalog) => Promise<string>;
+  backupProject: (catalogOrId?: PackCatalog | string) => Promise<string>;
   restoreProject: (text: string) => Promise<void>;
   readUploads: () => Promise<Map<string, Uint8Array>>;
   downloadCorrupt: () => void;
@@ -738,47 +738,52 @@ export const useEditor = create<EditorState>((set, get) => {
       await get().selectProject(id);
       if (get().projectId === id) get().setLocale(sourceLocale);
     },
-    async duplicate() {
-      const current = get();
-      const sourceId = current.projectId;
+    async duplicate(sourceId = get().projectId ?? undefined) {
       if (!sourceId) return;
+      const { project, blobs } = await projectSource(sourceId);
       const id = crypto.randomUUID();
-      const copied = duplicateProject(modeOf(current));
-      const name = defaultText("copy", current.siteLocale, { name: current.name });
+      const copied = duplicateProject(modeOf(project));
+      const name = defaultText("copy", get().siteLocale, { name: project.name });
+      const row = {
+        ...rowFrom(id, name, copied.config, project.lang),
+        ...copied,
+        skinId: project.skinId,
+        edgeWidth: project.edgeWidth,
+        bookTarget: project.bookTarget,
+        skinOverrides: project.skinOverrides,
+        entityVisibility: project.entityVisibility,
+        automaticQuestIds: project.automaticQuestIds,
+        questNaming: project.questNaming,
+        frozenQuestIds: project.frozenQuestIds,
+        grantStarterBook: project.grantStarterBook,
+        animateIconSequences: project.animateIconSequences,
+        appearancePresets: project.appearancePresets,
+      };
       await db.transaction("rw", db.projects, db.blobs, async () => {
-        const blobs = (await readBlobs(sourceId)).filter(b => b.logicalId !== MAIN_PACK_CATALOG && currentSound(copied.config, b.logicalId));
-        if (current.packCatalog.packs.length || current.packCatalog.removedIds.length) blobs.push({
-          id: `${sourceId}:${MAIN_PACK_CATALOG}`, projectId: sourceId, logicalId: MAIN_PACK_CATALOG,
-          blob: new Blob([JSON.stringify(current.packCatalog)], { type: "application/json" }),
-        });
-        await db.projects.add({
-          ...rowFrom(id, name, copied.config, current.lang),
-          identity: copied.identity,
-          progressModeLocked: copied.progressModeLocked,
-          lockedModes: copied.lockedModes,
-          skinId: current.skinId,
-          edgeWidth: current.edgeWidth,
-          bookTarget: current.bookTarget,
-          skinOverrides: current.skinOverrides,
-          entityVisibility: current.entityVisibility,
-        });
-        await db.blobs.bulkAdd(blobs.map(({ logicalId, blob }) => ({
+        await db.projects.add(row);
+        await db.blobs.bulkAdd(blobs.filter(b => currentSound(copied.config, b.logicalId)).map(({ logicalId, blob }) => ({
           id: `${id}:${logicalId}`, projectId: id, logicalId, blob,
         })));
       });
-      set((state) => ({ projects: [...state.projects, { id, name, updatedAt: Date.now() }] }));
-      await get().selectProject(id);
+      set(state => ({ projects: [...state.projects, { id, name, updatedAt: row.updatedAt }] }));
     },
-    async removeProject() {
-      const id = get().projectId;
+    async removeProject(id = get().projectId ?? undefined) {
       if (!id) return;
+      await waitForProjectSave(id);
+      await db.transaction("rw", db.projects, db.sessions, db.blobs, db.comparisons, async () => {
+        await db.projects.delete(id);
+        await db.sessions.delete(id);
+        await db.blobs.where("projectId").equals(id).delete();
+        await db.comparisons.delete(id);
+      });
       pendingMigration.delete(id);
-      await db.projects.delete(id);
-      await db.sessions.delete(id);
-      await db.blobs.where("projectId").equals(id).delete();
-      await db.comparisons.delete(id);
-      const projects = get().projects.filter((project) => project.id !== id);
-      set({ projects });
+      savedCatalogs.delete(id);
+      projectRevisions.delete(id);
+      const projects = get().projects.filter(project => project.id !== id);
+      const saveStates = { ...get().saveStates };
+      delete saveStates[id];
+      set({ projects, saveStates });
+      if (get().projectId !== id) return;
       if (projects.length) await get().selectProject(projects[0].id);
       else await get().createProject();
     },
@@ -1293,13 +1298,19 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ skinId });
       scheduleProject();
     },
-    setName(name) {
-      const projectId = get().projectId;
-      set({
-        name,
-        projects: get().projects.map((project) => project.id === projectId ? { ...project, name, updatedAt: Date.now() } : project),
-      });
-      scheduleProject();
+    async setName(name, id = get().projectId ?? undefined) {
+      name = name.trim();
+      if (!id || !name) return;
+      if (id !== get().projectId) {
+        await waitForProjectSave(id);
+        if (!await db.projects.update(id, { name, updatedAt: Date.now() })) throw Error(message(get().siteLocale, "ui.noProjectIsOpen"));
+      }
+      const current = get().projectId === id;
+      set(state => ({
+        ...(current ? { name } : {}),
+        projects: state.projects.map(project => project.id === id ? { ...project, name, updatedAt: Date.now() } : project),
+      }));
+      if (current) scheduleProject();
     },
     setCampaignLockedProgress(lockedProgress) {
       const { config, campaignId, lang } = get();
@@ -1652,17 +1663,11 @@ export const useEditor = create<EditorState>((set, get) => {
         guide: shouldShowImportGuide({ dismissed: get().dismissedGuide, blobCount, publicAssets: get().publicAssets }),
       });
     },
-    async backupProject(catalog) {
-      const state = get();
-      if (!state.projectId) throw new Error(message(get().siteLocale, "ui.noProjectIsOpen"));
-      return encodeBackup(
-        { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION },
-        viewFrom(state),
-        [...(await readBlobs(state.projectId)).filter(row => row.logicalId !== MAIN_PACK_CATALOG), ...(state.packCatalog.packs.length || state.packCatalog.removedIds.length ? [{
-          id: `${state.projectId}:${MAIN_PACK_CATALOG}`, projectId: state.projectId, logicalId: MAIN_PACK_CATALOG,
-          blob: new Blob([JSON.stringify(catalog ?? state.packCatalog)], { type: "application/json" }),
-        }] : [])],
-      );
+    async backupProject(catalogOrId): Promise<string> {
+      const id = typeof catalogOrId === "string" ? catalogOrId : get().projectId;
+      if (!id) throw Error(message(get().siteLocale, "ui.noProjectIsOpen"));
+      const { project, view, blobs } = await projectSource(id, typeof catalogOrId === "object" ? catalogOrId : undefined);
+      return encodeBackup(project, view, blobs);
     },
     async restoreProject(text) {
       const restored = await decodeBackup(text, get().siteLocale, get().locale);
@@ -1710,6 +1715,55 @@ async function bootOnce() {
   } catch (error) {
     useEditor.setState({ ready: true, corrupt: error instanceof Error ? error.message : String(error) });
   }
+}
+
+// A project can still have a debounced write after switching to a different book.
+async function waitForProjectSave(id: string): Promise<void> {
+  if (useEditor.getState().saveStates[id] !== "saving") return;
+  await new Promise<void>(resolve => {
+    const stop = useEditor.subscribe(state => {
+      if (state.saveStates[id] === "saving") return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+async function projectSource(id: string, catalog?: PackCatalog) {
+  const state = useEditor.getState();
+  if (id === state.projectId) {
+    const blobs = (await readBlobs(id)).filter(b => b.logicalId !== MAIN_PACK_CATALOG);
+    const packs = catalog ?? state.packCatalog;
+    if (packs.packs.length || packs.removedIds.length || packs.legacyAddons.length) blobs.push({
+      id: `${id}:${MAIN_PACK_CATALOG}`, projectId: id, logicalId: MAIN_PACK_CATALOG,
+      blob: new Blob([JSON.stringify(packs)], { type: "application/json" }),
+    });
+    return { project: { ...state, editorSchemaVersion: EDITOR_SCHEMA_VERSION }, view: viewFrom(state), blobs };
+  }
+  await waitForProjectSave(id);
+  if (useEditor.getState().saveStates[id] === "failed") throw Error(message(state.siteLocale, "ui.saveFailed"));
+  return db.transaction("r", db.projects, db.sessions, db.blobs, async () => {
+    const row = await db.projects.get(id);
+    if (!row) throw Error(message(state.siteLocale, "ui.noProjectIsOpen"));
+    const loaded = loadOrKeep(row, null);
+    if (!loaded.project) throw Error(loaded.error);
+    const session = await db.sessions.get(id);
+    // A damaged or empty undo history must not block copy or backup: fall back to the saved project.
+    let current: HistoryEntry | undefined;
+    try {
+      const { history, historyIndex, missingCurrent } = readHistory(session, row.editorSchemaVersion);
+      if (!missingCurrent) current = history[historyIndex];
+    } catch { /* Same content the corrupt-project screen would offer to repair from. */ }
+    const { config, lang } = current ?? loaded.project;
+    const project = { ...row, ...loaded.project, config, lang };
+    const view = session ? {
+      campaignId: session.campaignId, chapterId: session.chapterId, pageId: session.pageId,
+      zoom: session.zoom, panX: session.panX, panY: session.panY, preview: session.preview,
+      display: session.display, locale: session.locale,
+      selection: typeof session.selection === "string" ? { kind: "quest" as const, id: session.selection } : session.selection,
+    } : { ...firstLocation(config), zoom: 1, panX: 0, panY: 0, preview: "derived", display: "graph" as const, selection: null };
+    return { project, view, blobs: await readBlobs(id) };
+  });
 }
 
 function readBlobs(projectId: string) {
@@ -1912,7 +1966,7 @@ function rowFrom(id: string, name: string, config: QuestConfig, lang: LangPack):
   };
 }
 
-function modeOf(state: EditorState) {
+function modeOf(state: EditorState | ProjectRow) {
   return {
     config: state.config,
     progressModeLocked: state.progressModeLocked,

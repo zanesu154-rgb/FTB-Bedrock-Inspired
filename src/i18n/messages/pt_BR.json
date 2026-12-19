@@ -2029,5 +2029,8 @@
   "ui.bookItem.packRequired": "Envie um ícone para o pacote.",
   "ui.bookItem.invalidName": "O nome pode ter até 48 caracteres. Não são permitidos caracteres de controle.",
   "ui.update.available": "Nova versão v{version} disponível. Clique aqui para atualizar.",
-  "ui.update.busy": "Salvando, enviando ou exportando. Atualize a página mais tarde."
+  "ui.update.busy": "Salvando, enviando ou exportando. Atualize a página mais tarde.",
+  "ui.projects.actions": "Ações do projeto",
+  "ui.projects.open": "Abrir",
+  "ui.projects.backup": "Exportar backup"
 }

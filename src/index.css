@@ -2812,3 +2812,28 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 .update-banner button { min-height: 44px; min-width: 44px; color: var(--accent); }
 body:has(.tour-dialog) .update-banner { display: none; }
+
+.project-current-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--muted);
+}
+.project-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+.project-list-row > button:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.project-list-row > button[aria-haspopup] { justify-content: center; text-align: center; }

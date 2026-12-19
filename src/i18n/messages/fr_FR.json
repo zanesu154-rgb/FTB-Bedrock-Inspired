@@ -2029,5 +2029,8 @@
   "ui.bookItem.packRequired": "Importez une icône pour le pack.",
   "ui.bookItem.invalidName": "Le nom est limité à 48 caractères. Les caractères de contrôle sont interdits.",
   "ui.update.available": "Version v{version} disponible. Cliquez ici pour actualiser.",
-  "ui.update.busy": "Enregistrement, envoi ou exportation en cours. Actualisez la page plus tard."
+  "ui.update.busy": "Enregistrement, envoi ou exportation en cours. Actualisez la page plus tard.",
+  "ui.projects.actions": "Actions du projet",
+  "ui.projects.open": "Ouvrir",
+  "ui.projects.backup": "Exporter la sauvegarde"
 }

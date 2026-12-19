@@ -31,12 +31,14 @@ it("deduplicates sounds, guards references and preserves the undo library only i
   expect(state().config.soundAssets?.[id].name).toBe("test.ogg");
   state().redo();
   await state().duplicate();
+  await state().selectProject(state().projects.at(-1)!.id);
   expect(state().soundFiles).toEqual({});
   await state().restoreProject(text);
   expect(state().projectId).not.toBe(source);
   expect(state().soundFiles[id].length).toBe(bytes.length);
   expect(JSON.parse(await state().backupProject())).toEqual(JSON.parse(text));
   await state().duplicate();
+  await state().selectProject(state().projects.at(-1)!.id);
   expect(state().soundFiles[id].length).toBe(bytes.length);
   await state().selectProject(source);
   expect(state().config.soundAssets?.[id]).toBeUndefined();

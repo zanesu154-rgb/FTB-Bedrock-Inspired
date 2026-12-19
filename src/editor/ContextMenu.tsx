@@ -15,7 +15,7 @@ export function openContextMenu(x: number, y: number, items: MenuItem[]) {
   useMenu.setState({ menu: { x, y, items, previous: document.activeElement instanceof HTMLElement ? document.activeElement : null } });
 }
 
-export function useMenuLongPress() {
+export function useMenuLongPress(delay = 550) {
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const start = useRef({ x: 0, y: 0 });
   const held = useRef(false);
@@ -28,7 +28,7 @@ export function useMenuLongPress() {
       if (event.pointerType !== "touch" || !event.isPrimary) return;
       const { clientX: x, clientY: y } = event;
       start.current = { x, y };
-      pending.current = setTimeout(() => { held.current = true; open(x, y); }, 550);
+      pending.current = setTimeout(() => { held.current = true; open(x, y); }, delay);
     },
     move(event: PointerEvent) {
       if (Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 8) clear();
