@@ -10,16 +10,23 @@ export function separateReveal(quest: Quest) {
   return quest.visibility === "hidden" || quest.visibility === "secret";
 }
 
-/** Equal sets inherit deps. The editor alone distinguishes explicitly
+export type RevealMode = NonNullable<Quest["reveal"]>["mode"];
+
+export function revealGroup(deps: string[], display: string[], mode?: RevealMode): Quest["reveal"] {
+  if (!display.length) return undefined;
+  if (mode === undefined && deps.length === display.length && display.every(id => deps.includes(id))) return undefined;
+  return mode === undefined ? { quests: display } : { quests: display, mode };
+}
+
+/** Equal sets inherit deps only in follow mode. The editor alone distinguishes explicitly
  * unchecking every display box from inheriting the unlock group. */
 export function withGroups(quest: Quest, deps: string[], display: string[]): Quest {
   const next = { ...quest, deps };
   delete next.reveal;
   delete next.revealEmpty;
-  if (deps.length !== display.length || !display.every(id => deps.includes(id))) {
-    if (display.length) next.reveal = { quests: display };
-    else next.revealEmpty = true;
-  }
+  const group = revealGroup(deps, display, quest.reveal?.mode);
+  if (group) next.reveal = group;
+  else if (!display.length && deps.length) next.revealEmpty = true;
   if (next.depMode === "count" && next.depCount && next.depCount > deps.length) {
     if (deps.length) next.depCount = deps.length;
     else {

@@ -73,7 +73,7 @@ export function canonQuest(quest: Quest): unknown {
     depMode: questDepMode(quest),
     ...(quest.depMode === "count" ? { depCount: quest.depCount } : {}),
     ...(quest.optional ? { optional: true } : {}),
-    ...(quest.reveal ? { reveal: { quests: [...quest.reveal.quests] } } : {}),
+    ...(quest.reveal ? { reveal: { quests: [...quest.reveal.quests], ...(quest.reveal.mode !== undefined ? { mode: quest.reveal.mode } : {}) } } : {}),
     ...(quest.visibility && quest.visibility !== "visible" ? { visibility: quest.visibility } : {}),
     ...(quest.repeatable ? { repeatable: { cooldownSec: quest.repeatable.cooldownSec } } : {}),
     ...(quest.excludeFromClaimAll ? { excludeFromClaimAll: true } : {}),

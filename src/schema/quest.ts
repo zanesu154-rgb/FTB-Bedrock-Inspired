@@ -390,7 +390,7 @@ const questV2 = quest.extend({
   depMode: z.enum(["all", "any", "count"]).optional(),
   depCount: positiveInt.optional(),
   optional: z.boolean().optional(),
-  reveal: z.object({ quests: z.array(configId).min(1).max(REVEAL_LIMIT) }).strict().optional(),
+  reveal: z.object({ quests: z.array(configId).min(1).max(REVEAL_LIMIT), mode: z.union([z.enum(["all", "any"]), positiveInt]).optional() }).strict().optional(),
   // Editor-only, omitted from runtime configuration (see reveal.ts).
   revealEmpty: z.literal(true).optional(),
   visibility: z.enum(["visible", "secret", "hidden"]).optional(),

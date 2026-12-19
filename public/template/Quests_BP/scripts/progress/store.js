@@ -232,7 +232,9 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
 function revealed(node, snapshot) {
   const ids = node.reveal?.quests;
   if (!ids?.length || !node.visibility || node.visibility === "visible") return false;
-  return meets(ids, node.depMode, Math.min(node.depCount ?? 1, new Set(ids).size), snapshot.complete);
+  const mode = node.reveal?.mode ?? node.depMode ?? "all";
+  const count = typeof mode === "number" ? mode : node.depCount ?? 1;
+  return meets(ids, typeof mode === "number" ? "count" : mode, Math.min(count, new Set(ids).size), snapshot.complete);
 }
 
 // Mirrors src/editor/visibility.ts questVisibility. Reveal never changes unlocked().

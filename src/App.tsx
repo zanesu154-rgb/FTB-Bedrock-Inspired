@@ -1551,14 +1551,15 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
   const title = localized(lang, locale, quest.titleKey);
   const icon = resourceName(quest.icon, "item", summaryContext);
   const appearance = uiText("ui.shapeIconIcon").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
-  const summarize = (ids: string[]) => {
+  const dependencyMode = questDepMode(quest);
+  const summarize = (ids: string[], rule = dependencyMode === "count" ? quest.depCount ?? 1 : dependencyMode) => {
     if (!ids.length) return uiText("ui.none");
-    const mode = quest.depMode === "count" ? uiText("ui.completeCount").replace("{count}", String(Math.min(ids.length, quest.depCount ?? 1))) :
-      uiText(questDepMode(quest) === "all" ? "ui.allComplete" : "ui.anyComplete");
+    const mode = typeof rule === "number" ? uiText("ui.completeCount").replace("{count}", String(Math.min(ids.length, rule))) :
+      uiText(rule === "all" ? "ui.allComplete" : "ui.anyComplete");
     return uiText("ui.countMode").replace("{count}", String(ids.length)).replace("{mode}", () => mode);
   };
   const dependency = separateReveal(quest) && (quest.reveal || quest.revealEmpty)
-    ? message(siteLocale, "ui.reveal.summary", { unlock: summarize(quest.deps), display: summarize(revealIds(quest)) })
+    ? message(siteLocale, "ui.reveal.summary", { unlock: summarize(quest.deps), display: summarize(revealIds(quest), quest.reveal?.mode) })
     : summarize(quest.deps);
   return (
     <div className="quest-sections space-y-2">

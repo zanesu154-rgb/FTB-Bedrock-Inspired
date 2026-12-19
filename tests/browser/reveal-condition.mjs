@@ -47,6 +47,13 @@ try {
   await form.getByPlaceholder("搜索标题或 ID").fill("supplies");
   await form.locator(".dependency-options button").first().click();
   assert.ok(await unlock("supplies").isChecked() && await reveal("supplies").isChecked());
+  const mode = form.locator('select[aria-label="显示模式"]');
+  assert.equal(await mode.inputValue(), "follow");
+  await mode.selectOption("count");
+  await form.getByLabel("显示所需完成数").fill("2");
+  assert.match(await summary.textContent(), /显示：.*满足 2 个/);
+  await mode.selectOption("follow");
+  assert.doesNotMatch(await summary.textContent(), /显示：/);
   await reveal("supplies").uncheck();
   await unlock("ready").uncheck();
   assert.match(await summary.textContent(),/解锁：.*显示：/);
@@ -54,6 +61,10 @@ try {
   assert.equal(await form.locator(".dependency-checks").count(),0);
   await visibility.selectOption("hidden");
   assert.ok(!await unlock("ready").isChecked() && await reveal("ready").isChecked());
+  await unlock("ready").check();
+  await reveal("supplies").check();
+  await mode.selectOption("any");
+  assert.match(await summary.textContent(), /解锁：.*显示：.*任一完成/);
   await page.getByRole("button", {name:"玩家视角",exact:true}).click();
   const node = id => page.locator('[data-preview-quest="'+id+'"]');
   const state = status => page.locator('.package-node:has([data-preview-quest="hunter"]) [data-texture$="_'+status+'"]').first().waitFor();

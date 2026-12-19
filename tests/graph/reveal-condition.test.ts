@@ -19,6 +19,18 @@ function check(quest: VisibilityQuest, completed: string[], open: boolean, expec
 }
 
 for (const visibility of ["hidden", "secret"] as const) {
+  it("reveals independently of all three unlock prerequisites for " + visibility, () => {
+    const deps = ["a", "b", "d"];
+    const node = { id: "c", visibility, deps, depMode: "all" as const, reveal: { quests: deps, mode: "any" as const } };
+    check(node, [], false, visibility);
+    check(node, ["a"], false, "visible");
+    check(node, ["b"], false, "visible", true);
+    check(node, deps, true, "visible");
+    check({ ...node, reveal: { quests: deps, mode: 2 } }, ["a"], false, visibility);
+    check({ ...node, reveal: { quests: deps, mode: 2 } }, ["a", "d"], false, "visible");
+    check({ ...node, reveal: { quests: ["a"], mode: 4 } }, ["a"], false, "visible");
+    check({ ...node, depMode: "any", deps: ["x"], reveal: { quests: deps, mode: "all" } }, ["a"], false, visibility);
+  });
   const quest = {id:"c", visibility, deps:["b"], reveal:{quests:["a","d"]}};
   it("matches the runtime for locked, revealed, unlocked and completed " + visibility, () => {
     for (const open of [true,false]) {
