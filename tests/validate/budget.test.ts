@@ -61,7 +61,7 @@ describe("page budget", () => {
       }
       return validate(config, withLang(config)).find(issue => issue.code === "budget.slots");
     };
-    const capacity = 456 - MODAL_SLOTS - extra;
+    const capacity = 455 - MODAL_SLOTS - extra;
     expect(inspect(capacity)).toBeUndefined();
     expect(inspect(capacity + 1)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
   });
@@ -71,8 +71,8 @@ describe("page budget", () => {
       const config = wide(count);
       return validate(config, withLang(config)).find(issue => issue.code === "budget.slots");
     };
-    expect(inspect(456 - MODAL_SLOTS)).toBeUndefined();
-    expect(inspect(457 - MODAL_SLOTS)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
+    expect(inspect(455 - MODAL_SLOTS)).toBeUndefined();
+    expect(inspect(456 - MODAL_SLOTS)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
   });
 
   it("refuses to pack an over-limit page until the user confirms", async () => {

@@ -11,7 +11,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
       helpers.createProgressSnapshot = (scope: unknown, campaign: unknown) => create(scope, campaign, recordFor);
     }
     const slots = loadRuntime<Record<string, unknown>>("ui/chestSlots.js", ["modalStatusSlot"], {});
-    dependencies = { system: { currentTick: 0 }, ...helpers, ...slots, ...dependencies };
+    dependencies = { system: { currentTick: 0 }, pinStatus: () => undefined, pinnedQuests: () => [], ...helpers, ...slots, ...dependencies };
   }
   if (["ui/chest.js", "ui/chestDetail.js"].includes(path)) {
     const lottery = loadRuntime<Record<string, unknown>>("ui/lottery.js",

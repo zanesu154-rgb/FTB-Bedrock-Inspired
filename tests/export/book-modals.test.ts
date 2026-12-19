@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { parseLang } from "../../src/schema/lang";
 import { selectedSeriesKey } from "../../src/export/bookModals";
-import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
+import { PIN_START, MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
 import { DETAIL_SLOTS } from "../../src/export/detailUi";
 import { newIdentity } from "../../src/store/progressMode";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
@@ -19,6 +19,15 @@ it("allocates the global modal after detail slots and gates it with slot zero", 
   expect(built.modalStart).toBe(built.pages[0].detailStart! + DETAIL_SLOTS);
   const ui = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const modal = ui.tzgq_quest_book.controls[0].tzgq_data.controls.find((entry: Record<string, unknown>) => entry.tzgq_modal_0).tzgq_modal_0;
+  const panels = Object.assign({}, ...ui.tzgq_quest_book.controls[0].tzgq_data.controls);
+  const pins = panels["tzgq_pins_" + built.pages[0].campaignId];
+  const group = Object.assign({}, ...pins.controls);
+  expect(group.modal_title.text).toBe("tzgq.ui.pinned");
+  for (let i = 0; i < 3; i++) {
+    const row = group["pin_row_" + i];
+    expect(row.collection_index).toBe(built.modalStart + PIN_START + i);
+    expect(Object.assign({}, ...row.controls).press.collection_index).toBe(row.collection_index);
+  }
   expect(modal.collection_index).toBe(0);
   expect(JSON.stringify(modal.bindings)).toContain(NO_TEAM_MODAL);
   const body = modal.controls.find((entry: Record<string, unknown>) => entry.modal_body).modal_body;
@@ -106,7 +115,7 @@ it.each(["btb", "adrift", "prototype"] as const)("exports full-screen %s input s
   const doc = JSON.parse(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json")));
   const data = doc.tzgq_quest_book.controls[0].tzgq_data;
   const entries: [string, UiControl][] = data.controls.flatMap(Object.entries);
-  const graphLayer = Math.max(...entries.filter(([name]) => !/^tzgq_(modal|detail|shared_detail)_/.test(name)).map(([, control]) => control.layer ?? 0));
+  const graphLayer = Math.max(...entries.filter(([name]) => !/^tzgq_(modal|pins|detail|shared_detail)_/.test(name)).map(([, control]) => control.layer ?? 0));
   const overlays = entries.filter(([name]) => name.startsWith("tzgq_modal_") || name === "tzgq_shared_detail_underlay");
   expect(overlays.length).toBeGreaterThan(4);
   for (const [name, overlay] of overlays) {

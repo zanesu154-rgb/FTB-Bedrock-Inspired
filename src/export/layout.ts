@@ -1,3 +1,4 @@
+import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
 import { exportedEdges } from "../schema/edges";
@@ -52,6 +53,8 @@ export type BuiltPage = {
   chapterTitles: Record<string, string>;
   groupTitles?: Record<string, string>;
   pageId: string;
+  pageTitleKey?: string;
+  pageHints?: ReturnType<typeof pageHints>;
   skippableChapter?: boolean;
   visibilityMode?: Page["visibilityMode"];
   layoutId: string;
@@ -71,12 +74,12 @@ export function containerSlots(actionsAndEdges: number, bounty: boolean) {
     + (bounty ? BOUNTY_METADATA_SLOTS : 0);
 }
 
-export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
+export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
     for (const chapter of chapters) {
-      for (const page of chapter.pages) {
+      for (const [index, page] of chapter.pages.entries()) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
         const edges = exportedEdges(config, campaign.id, chapter.id, page.id);
@@ -89,6 +92,8 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
             chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map((group) => [group.id, group.titleKey])),
             pageId: page.id,
+            pageTitleKey: namedPageKey(page, lang),
+            pageHints: pageHints(chapter.pages, index, lang),
             skippableChapter: chapter.pages.some(p => p.skipWhenEmpty),
             visibilityMode: page.visibilityMode,
             width: page.width,

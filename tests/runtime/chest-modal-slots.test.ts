@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
+import { PIN_START, MODAL_ROWS, NO_TEAM_MODAL } from "../../src/export/contract";
 import { createBookModals } from "../../src/export/bookModals";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
@@ -56,4 +56,28 @@ it("requires confirmation before claiming available rewards in the current chapt
   expect(claim).toHaveBeenCalledExactlyOnceWith(player, view.campaign, scope, quest, reward, expect.any(Object));
   expect(sendMessage).not.toHaveBeenCalledWith("success");
   expect(container.getItem(0)?.nameTag).toBe("page:sample");
+});
+
+it("binds personal pins in order above the chapter list and clears their slots on close", () => {
+  const tag = "|modal:list:series:chapter|";
+  const modalStart = 90;
+  const runtime = loadRuntime<{
+    openModal(view: unknown, tag: string, origin: undefined, snapshot: unknown): void;
+    pollModal(view: unknown): void;
+    closeModal(view: unknown): void;
+  }>("ui/chest.js", ["openModal", "pollModal", "closeModal"], {
+    key: () => "", ItemStack, modalStart, bookModals: [{ tag, rows: [], footer: [] }],
+    pinnedQuests: () => [{ quest: { id: "b" }, progress: "2/3" }, { quest: { id: "a" }, progress: "4/7" }],
+  });
+  const container = mockContainer(500);
+  const view = { container, campaign: { id: "series" }, slots: [], modal: undefined };
+  runtime.openModal(view, tag, undefined, {});
+  runtime.pollModal(view);
+  expect(container.getItem(0)?.nameTag).toBe("|modal:pinlist:series:chapter||pinned:series||overlay|");
+  const first = modalStart + PIN_START;
+  expect(container.getItem(first)).toMatchObject({ nameTag: "|pin:b|2/3", amount: 2 });
+  expect(container.getItem(first + 1)).toMatchObject({ nameTag: "|pin:a|4/7", amount: 2 });
+  expect(container.getItem(first + 2)).toMatchObject({ nameTag: "|hidden|", amount: 1 });
+  runtime.closeModal(view);
+  for (let i = 0; i < 3; i++) expect(container.getItem(first + i)).toBeUndefined();
 });

@@ -24,8 +24,8 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty) {
-  const slots = Array.from({ length: 38 }, () => undefined);
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin) {
+  const slots = Array.from({ length: 39 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
     slots[index] = { text: "|enabled|", action: { kind, entry, ...extra } };
@@ -112,6 +112,10 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   } else {
     button(0, "back");
     if (!bounty) {
+      // Slot 38 is shared by all three pin button states; a claimable quest is not yet finished.
+      if (pin && (state === "active" || state === "claimable")) {
+        slots[38] = { text: `|${pin}|`, action: { kind: pin } };
+      }
       const batch = record.complete && quest.rewards.filter(reward =>
         reward.type !== "choice" && !Object.hasOwn(record.rewards, reward.id)).length >= 2;
       const kind = batch ? "claim_all_quest" : "inspect";

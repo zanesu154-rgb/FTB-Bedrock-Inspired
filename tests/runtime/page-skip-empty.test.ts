@@ -84,3 +84,14 @@ it("falls back to the first usable page, or page one if all are hidden, and refr
   turn("next");
   expect(view.page.id).toBe("middle");
 });
+
+it("points the page hover label at the actual destination when skipping empty pages", () => {
+  const { pages, view, refresh, unlocked } = setup();
+  Object.assign(pages[1], { titleKey: "middle.title" });
+  Object.assign(pages[2], { titleKey: "last.title" });
+  refresh();
+  expect(view.slots[2].text).toBe("|page:2|");
+  unlocked.mockReturnValue(true);
+  refresh();
+  expect(view.slots[2].text).toBe("|page:1|");
+});

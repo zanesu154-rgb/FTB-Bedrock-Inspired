@@ -44,8 +44,8 @@ import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
-import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
-import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, LOCKED, type QuestState } from "../export/contract";
+import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
+import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
 import { effectiveLockedProgress } from "../schema/lockedProgress";
 import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
 import { type UiControl } from "../export/jsonUi";
@@ -289,6 +289,30 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const editing = !bountyOpen && state.display === "graph";
   const [closed, setClosed] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown" | "hourglass">>({});
+  const [pins, setPins] = useState(new Map<string, string[]>());
+  const [pinLimit, setPinLimit] = useState(false);
+  useEffect(() => {
+    if (!pinLimit) return;
+    const timer = window.setTimeout(() => setPinLimit(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [pinLimit]);
+  // Remove completed pins even when completion came from the simulation menu.
+  useEffect(() => {
+    setPins(current => {
+      let next = current;
+      for (const [campaign, ids] of current) {
+        const remaining = ids.filter(id => {
+          const mode = overrides[campaign + "/" + id] ?? state.preview;
+          return mode !== COMPLETE && mode !== "cooldown";
+        });
+        if (ids.length !== remaining.length) {
+          if (next === current) next = new Map(current);
+          next.set(campaign, remaining);
+        }
+      }
+      return next;
+    });
+  }, [overrides, state.preview]);
   const questStatus = (quest: Quest) => simulatedNodeVisual(editing ? "derived" : state.preview, quest.deps,
     editing ? undefined : overrides[`${state.campaignId}/${quest.id}`]);
   const contextQuest = editing ? undefined : (id: string, x: number, y: number) => {
@@ -338,6 +362,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
   useEffect(() => {
     setOverrides({});
+    setPins(new Map());
     setModal(null);
     setModalReturn(null);
     setDetailReturn(null);
@@ -346,7 +371,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const [lotteryPreview, setLotteryPreview] = useState<{
     reward: number; size: number; position: number; sub: number; phase: LotteryPhase; pick: number; started: number; claimed: boolean;
   } | null>(null);
-  useEffect(() => { setConfirmBatch(false); setChoicePreview(null); setLotteryPreview(null); }, [detail]);
+  useEffect(() => { setPinLimit(false); setConfirmBatch(false); setChoicePreview(null); setLotteryPreview(null); }, [detail]);
   useEffect(() => {
     if (lotteryPreview?.phase !== "spin") return;
     // One game tick is 50 ms; the strip follows the same ease-out curve as the runtime.
@@ -599,9 +624,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         index += members.length;
       } else if (action.kind === "chapter" && shownChapter(action.id)) sidebarRow.set(index, sidebarRowTag(nextRow++));
     }
+    const allPages = chapter.pages;
     const slots: Slot[] = page.actions.map((action, index) => {
-      if ((action.kind === "prev" || action.kind === "next") && !adjacent(action.kind)) {
-        return { index, label: text("tzgq.ui." + action.kind), data: "|batch_disabled|" };
+      if (action.kind === "prev" || action.kind === "next") {
+        const target = adjacent(action.kind);
+        return { index, label: text("tzgq.ui." + action.kind), data: target ? `|page:${allPages.indexOf(target)}|` : "|batch_disabled|" };
       }
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       if (action.kind === "group") {
@@ -662,9 +689,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
+    const pinned = (pins.get(campaign.id) ?? []).map(id => quests.get(id)).filter((quest): quest is Quest => {
+      if (!quest || questVis(quest) !== "visible") return false;
+      const visual = status(quest);
+      return visual === ACTIVE || visual === CLAIMABLE;
+    });
+    const showPins = !editing && activeModal && activeModal.tag.startsWith("|modal:list:") && pinned.length > 0;
+    const modalMarker = showPins
+      ? activeModal.tag.replace("|modal:list:", "|modal:pinlist:") + `|pinned:${campaign.id}|`
+      : activeModal?.tag ?? "";
     const rootData = (bountyOpen ? BOUNTY_PAGE : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
       (bountyDetail ? `|detail:${bountyDetailId(bountyDetail.offer.id)}|bounty_panel|` : detailEntry ? detailMarker(detailEntry.id) : "") +
-      (activeModal?.tag ?? "") + (detailEntry || activeModal ? OVERLAY_MARKER : "");
+      modalMarker + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };
@@ -708,6 +744,19 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         : entry.action.kind === "modal_bounty" ? (!bountyAvailable ? "|unavailable|" : bountyOpen ? "|selected|" : "")
         : !bountyOpen && target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
+    }
+    if (showPins) {
+      for (let i = 0; i < 3; i++) {
+        const quest = pinned[i];
+        const slot = modalStart + PIN_START + i;
+        if (!quest) addData(slot, "|hidden|");
+        else {
+          const ready = status(quest) === CLAIMABLE;
+          const entry = ready ? quest.conditions.at(-1) : quest.conditions[0];
+          const progress = entry ? conditionProgressText(entry, ready) : "";
+          addData(slot, `|pin:${quest.id}|${progress}`, text(quest.titleKey), quest.id);
+        }
+      }
     }
     const detailNav = (quest: Quest) => {
       const prev = quest.deps.map(id => quests.get(id)).filter((q): q is Quest => Boolean(q && questVis(q) === "visible"));
@@ -776,6 +825,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           addData(d + 29, "|enabled|", text("tzgq.ui.confirm"));
           addData(d + 30, "|enabled|", text("tzgq.ui.back"));
         } else if (!bountyDetail) {
+          if (!editing && (visual === ACTIVE || visual === CLAIMABLE)) {
+            const pin = pinned.some(q => q.id === quest.id) ? "unpin" : pinned.length >= 3 ? "pin_limit" : "pin";
+            addData(d + DETAIL_PIN_SLOT, `|${pin}|`, text(`tzgq.ui.${pin}`));
+          }
           const kind = visual === "claimable" && quest.rewards.filter(r => r.type !== "choice").length >= 2
             ? "claim_all_quest" : "inspect";
           addData(d + 1, `|enabled|${kind}|`, text(`tzgq.ui.${kind}`));
@@ -851,6 +904,15 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     };
     const act = (slot: Slot) => {
       if (activeModal) {
+        if (showPins && slot.index + 1 >= modalStart + PIN_START) {
+          const target = pinned[slot.index + 1 - modalStart - PIN_START];
+          if (target) {
+            setModal(null);
+            setDetailReturn(activeModal.tag);
+            navigatePreviewQuest(target);
+          }
+          return;
+        }
         const action = controls.find(entry => entry.offset === slot.index + 1 - modalStart)?.action;
         if (action?.kind === "modal_close") { setModal(modalReturn); setModalReturn(null); }
         if (action?.kind === "modal_quest" && action.id) {
@@ -933,7 +995,14 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           if (offset === 29 || offset === 30) setConfirmBatch(false);
           return;
         }
-        if (!editing && offset === 1 && slot.data?.includes("|claim_all_quest|")) {
+        if (!editing && !bountyDetail && offset === DETAIL_PIN_SLOT) {
+          if (slot.data === "|pin_limit|") setPinLimit(true);
+          else {
+            const ids = pinned.map(q => q.id);
+            const next = slot.data === "|unpin|" ? ids.filter(id => id !== quest.id) : [...ids, quest.id];
+            setPins(current => new Map(current).set(campaign.id, next));
+          }
+        } else if (!editing && offset === 1 && slot.data?.includes("|claim_all_quest|")) {
           setConfirmBatch(true);
         } else if (!editing && !bountyDetail && offset === 1) {
           if (visual === ACTIVE) simulate([quest], quest.autoClaim ? COMPLETE : CLAIMABLE);
@@ -1109,6 +1178,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             })}
             </div>
           </div>
+          {pinLimit && <div className="detail-preparing" role="status">{text("tzgq.ui.pin_limit")}</div>}
           {overlay?.enabled && comparison.url && <img className="screenshot-overlay" src={comparison.url} alt=""
             style={{ opacity: overlay.opacity, mixBlendMode: overlay.difference ? "difference" : "normal" }} />}
         </div>

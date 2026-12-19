@@ -44,7 +44,8 @@ export const SETTINGS_SCRIPT = "Quests_BP/scripts/generated/settings.js";
 
 export const OVERLAY_MARKER = "|overlay|";
 export const MODAL_ROWS = 8;
-export const MODAL_SLOTS = MODAL_ROWS + 3;
+export const PIN_START = MODAL_ROWS + 3; // after the pagination footer
+export const MODAL_SLOTS = PIN_START + 3;
 export const NO_TEAM_MODAL = "|modal:no_team|";
 export const CONTAINER_SLOTS = 500;
 

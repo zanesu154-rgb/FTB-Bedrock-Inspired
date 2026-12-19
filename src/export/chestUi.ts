@@ -1,3 +1,4 @@
+import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
@@ -17,7 +18,7 @@ import { resolveForeground } from "../skin/vanilla-icons";
 import { DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker, sharedDetailLayers } from "./detailUi";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
-import { FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
+import { PIN_START, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
 import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
 import type { UiBinding, UiControl } from "./jsonUi";
 import { bountyBoardUi, bountyMetadataStart } from "./bountyUi";
@@ -367,6 +368,14 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     innerWidth: book.width, footerY: chrome.top + book.height,
   }, language) }] : [];
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
+  for (const [index, modal] of modals.entries()) {
+    if (!modal.tag.startsWith("|modal:list:")) continue;
+    const pinned = { ...modal, tag: modal.tag.replace("|modal:list:", "|modal:pinlist:") };
+    modalControls.push({ [`tzgq_modal_pinned_${index}`]: modalUi(pinned, modalStart, foreground, skin, iconStrips, usedAnims) });
+  }
+  for (const campaign of new Set(pages.map(page => page.campaignId))) {
+    modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims) });
+  }
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
@@ -519,7 +528,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
       ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
-      { title: { ...label(page.chapterTitleKey, [canvasX, compact ? 2 : 5], [book.width - 14, 14], true),
+      { title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [book.width - 14, 14], true),
         ...(compact ? {
           "$btb_title_scale|default": 1,
           variables: [{ requires: "$pocket_edition", $btb_title_scale: 0.8 }],
@@ -689,7 +698,24 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     // Hover and pressed only overlay the grown frame and glow. The ordinary frame (layer 3) stays put.
     const grown = [-HOVER_GROW, -HOVER_GROW] as [number, number];
     const grownSize: [string, string] = [`100% + ${2 * HOVER_GROW}px`, `100% + ${2 * HOVER_GROW}px`];
-    const highlight: UiControl = kind === "quest" ? {
+    const hints = (kind === "prev" || kind === "next") && page.pageHints?.[kind];
+    const highlight: UiControl = hints && hints.length ? {
+      ...box([0, 0], FULL_SCREEN, 5), type: "collection_panel", collection_name: COLLECTION,
+      controls: [
+        { glow: { ...image("textures/tzgq/start_hover", [0, 0], FULL_SCREEN), alpha: 0.2 } },
+        ...hints.map(({ index, key }) => {
+          const hint: UiControl = {
+            ...box([0, -17], [124, 16], 6), type: "panel", anchor_from: "top_middle", anchor_to: "top_middle",
+            ...(page.skippableChapter ? { collection_index: slot, bindings: [hover, bind(hasTag(`|page:${index}|`), "#visible")] } : {}),
+            controls: [
+              { backdrop: { ...image("textures/ui/Black", [0, 0], FULL_SCREEN), alpha: 0.9 } },
+              { page_name: { ...label(pageHintKey(key), [2, 3], [120, 12], true), font_scale_factor: 0.8 } },
+            ],
+          };
+          return { [`page_hint_${index}`]: hint };
+        }),
+      ],
+    } : kind === "quest" ? {
       ...box([0, 0], FULL_SCREEN, 0), type: "panel",
       controls: [
         { grown_frame: {
@@ -737,6 +763,52 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
   };
 }
 
+// One header per series, shared by every page of its chapter lists. Only the
+// matching id in each of the three slots exposes its localized title and icon.
+function pinHeader(campaign: string, pages: BuiltPage[], start: number, foreground: (id: string, key?: string) => string,
+  skin: SkinId, strips?: IconStripRegistry, animations?: UsedFlipAnimations): UiControl {
+  const quests = pages.filter(page => page.campaignId === campaign).flatMap(page => page.details ?? []);
+  const header: UiControl = {
+    type: "collection_panel", collection_name: COLLECTION, collection_index: 0, layer: 420,
+    size: [250, 64], anchor_from: "center", anchor_to: "center", offset: [0, -82],
+    bindings: [details, hover, bind(hasTag(`|pinned:${campaign}|`), "#visible")],
+    controls: [
+      { modal_title: { ...label("tzgq.ui.pinned", [10, 4], [230, 12]), color: [0.137, 0.137, 0.137] } },
+      ...Array.from({ length: 3 }, (_, row) => {
+        const slot = start + PIN_START + row;
+        const size: [number, number] = [236, 15];
+        const panel: UiControl = {
+          ...box([7, 17 + 16 * row], size), type: "collection_panel", collection_name: COLLECTION,
+          collection_index: slot, bindings: [details, hover, bind(`(not ${hasTag("|hidden|")})`, "#visible")],
+          controls: [
+            { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
+            ...quests.map(({ quest }, index) => {
+              const tag = `|pin:${quest.id}|`;
+              const content: UiControl = {
+                ...box([0, 0], size, 1), type: "panel", collection_index: slot,
+                bindings: [hover, bind(hasTag(tag), "#visible")],
+                controls: [
+                  { icon: resolveIconControl(foreground(quest.icon, campaign + "/" + quest.id), box([3, 1], [13, 13], 3), strips, animations) },
+                  { caption: label(quest.titleKey, [21, 2], [146, 12]) },
+                  { progress: { ...label("#text", [168, 2], [65, 12], true), localize: false, collection_index: slot,
+                    bindings: [hover, bind(subtractAll(normalized, `'${tag}'`), "#text")] } },
+                ],
+              };
+              return { [`pin_target_${index}`]: content };
+            }),
+            { press: { ...box([0, 0], size, 8), type: "button", collection_index: slot, bindings: [details],
+              button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
+              controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }] } },
+          ],
+        };
+        return { [`pin_row_${row}`]: panel };
+      }),
+    ],
+  };
+  if (skin === "btb") btbChrome(header);
+  return header;
+}
+
 function modalUi(modal: BookModal, start: number, foreground: (id: string, questKey?: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
   // A prerequisite / follow-up list opens compact beside the detail's arrow, over the detail, without
   // dimming it; a click anywhere outside closes it (docs/spec/ftb-parity.md §3).
@@ -746,10 +818,12 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
   const back = compact ? buttons.find(entry => entry.action.kind === "modal_close") : undefined;
   const shown = buttons.filter(entry => entry !== back);
   const footerCount = shown.length - modal.rows.length;
-  const rowStep = compact ? 18 : 20;
-  const rowTop = compact ? 21 : 23;
-  const footerY = compact ? rowTop + modal.rows.length * rowStep + 1 : Math.max(59, 25 + modal.rows.length * 20);
-  const height = compact ? footerY + (footerCount ? 19 : 0) + 4 : footerY + 23;
+  // 64 units for the pinned group, eight 15-unit rows and a footer fit at 240 high.
+  const pinned = modal.tag.startsWith("|modal:pinlist:");
+  const rowStep = pinned ? 15 : compact ? 18 : 20;
+  const rowTop = pinned ? 81 : compact ? 21 : 23;
+  const footerY = pinned ? 203 : compact ? rowTop + modal.rows.length * rowStep + 1 : Math.max(59, 25 + modal.rows.length * 20);
+  const height = pinned ? 228 : compact ? footerY + (footerCount ? 19 : 0) + 4 : footerY + 23;
   const footerWidth = Math.floor((width - 14) / Math.max(1, footerCount));
   const navPlacement: UiControl = compact ? {
     anchor_from: "center", anchor_to: modal.anchor === "left" ? "top_left" : "top_right",
@@ -771,23 +845,23 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
         controls: [
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
           ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/creator_icon", [10, 6], [14, 12], 3) }] : []),
-          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : compact ? 7 : 10, compact ? 5 : 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : compact ? 14 : 20), compact ? 12 : 14]), color: [0.137, 0.137, 0.137] } },
+          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : compact ? 7 : 10, pinned ? 66 : compact ? 5 : 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : compact ? 14 : 20), compact ? 12 : 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
           ...shown.map(({ label: caption, icon, offset, action }, index) => {
             const row = index < modal.rows.length;
             const x = row ? (compact ? 4 : 7) : 7 + (index - modal.rows.length) * footerWidth;
             const y = row ? rowTop + index * rowStep : footerY;
-            const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, compact ? 17 : 18];
+            const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, pinned && row ? 15 : compact ? 17 : 18];
             const slot = start + offset;
             const isQuestRow = action.kind === "modal_quest";
             const isSeriesRow = action.kind === "modal_campaign" || action.kind === "modal_bounty";
             const notSecret = [hover, bind(`(not ${hasTag("|secret|")})`, "#visible")];
             const selected = hasTag("|selected|");
-            const title = label(caption, [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row);
+            const title = label(caption, [icon ? 21 : 2, pinned && row ? 2 : compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row);
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: {
-                  ...resolveIconControl(icon.startsWith("textures/") ? icon : foreground(icon), box([3, 2], [14, 14], 3), iconStrips, usedAnims),
+                  ...resolveIconControl(icon.startsWith("textures/") ? icon : foreground(icon), box([3, pinned ? 0 : 2], [14, 14], 3), iconStrips, usedAnims),
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : {}),
                 } }] : []),
                 { caption: {
@@ -801,11 +875,11 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 } }] : []),
                 ...(isQuestRow ? [
                   { secret_icon: {
-                    ...image("textures/tzgq/question_icon", [3, 2], [14, 14], 3),
+                    ...image("textures/tzgq/question_icon", [3, pinned ? 0 : 2], [14, 14], 3),
                     collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
                   } },
                   { secret_caption: {
-                    ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, compact ? 3 : 4], [size[0] - (compact ? 38 : 88), 13], false),
+                    ...label("tzgq.ui.secret_quest", [icon ? 21 : 2, pinned && row ? 2 : compact ? 3 : 4], [size[0] - (compact ? 38 : 88), 13], false),
                     collection_index: slot, bindings: [hover, bind(hasTag("|secret|"), "#visible")],
                   } },
                 ] : []),

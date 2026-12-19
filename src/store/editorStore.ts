@@ -25,7 +25,7 @@ import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
 import { NODE_SIZE, boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
 import { MAX_ROW_STEP, NODE_STEP, arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
 import type { PreviewMode } from "../editor/preview";
-import { projectKeys } from "../schema/projectText";
+import { newPageTitleKey, projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
@@ -111,6 +111,8 @@ type EditorState = {
   setLocale: (locale: SiteLocale) => void;
   tightenPage: () => void;
   resizePage: (width: number, height: number, shift?: Point) => void;
+  setPageTitle: (campaignId: string, chapterId: string, pageId: string, value: string) => void;
+  setPinActionBar: (enabled: boolean) => void;
   setPageSkipWhenEmpty: (enabled: boolean) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
@@ -393,6 +395,22 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
+    setPinActionBar(enabled) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (enabled) delete next.pinActionBar;
+      else next.pinActionBar = false;
+      commit(next, lang);
+    },
+    setPageTitle(campaignId, chapterId, pageId, value) {
+      const state = get();
+      const page = currentPage(state.config, campaignId, chapterId, pageId);
+      if (!page || (!page.titleKey && !value.trim())) return;
+      const titleKey = page.titleKey ?? newPageTitleKey(state.config, campaignId, chapterId, pageId);
+      const config = page.titleKey ? state.config : mapPages(state.config, campaignId, chapterId, entry =>
+        entry.id === pageId ? { ...entry, titleKey } : entry);
+      state.setLang(state.locale, titleKey, value.trim() || undefined, { config, lang: state.lang });
     },
     setPageSkipWhenEmpty(enabled) {
       const state = get();
@@ -692,6 +710,9 @@ export const useEditor = create<EditorState>((set, get) => {
             pages: [{ id: "page_1", ...defaultPageSize() }] }],
         }],
       };
+      for (const campaign of config.campaigns) for (const chapter of campaign.chapters) {
+        for (const page of chapter.pages) page.titleKey ??= newPageTitleKey(config, campaign.id, chapter.id, page.id);
+      }
       config.sounds = { questComplete: { source: "vanilla", id: "random.orb" } };
       const lang = template === "sample" ? sampleLang : Object.fromEntries(defaultLocales(sourceLocale).map(locale => [
         locale, { [titleKey]: defaultText("book", locale), [chapterKey]: defaultText("chapter", locale) },
@@ -1406,7 +1427,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const order = Math.max(...campaign.chapters.map((chapter) => chapter.order)) + 1;
       const config = mapCampaign(state.config, state.campaignId, (entry) => ({
         ...entry,
-        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, ...defaultPageSize(state.bookTarget) }] }],
+        chapters: [...entry.chapters, { id, titleKey, icon: "book", order, branch, pages: [{ id: pageId, titleKey: newPageTitleKey(state.config, state.campaignId, id, pageId), ...defaultPageSize(state.bookTarget) }] }],
       }));
       const lang = cloneLang(state.lang);
       for (const locale of defaultLocales(state.siteLocale)) (lang[locale] ??= {})[titleKey] = id;
@@ -1498,7 +1519,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const pageId = uniqueId("page", new Set(chapter.pages.map((page) => page.id)));
       const next = mapCampaign(state.config, state.campaignId, (campaign) => ({
         ...campaign,
-        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, ...defaultPageSize(state.bookTarget) }] } : entry),
+        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, titleKey: newPageTitleKey(state.config, state.campaignId, state.chapterId, pageId), ...defaultPageSize(state.bookTarget) }] } : entry),
       }));
       commit(next, state.lang, { pageId, ...resetCamera });
     },
