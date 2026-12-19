@@ -62,12 +62,26 @@ async function check(width) {
     await open.tap();
   } else await node.dblclick();
   const detail = page.locator(".detail-editor");
+  const plus = detail.locator(".detail-add").first();
+  await plus.locator("img").waitFor();
+  assert.match(await plus.locator("img").getAttribute("src"), /skin\/ui\/detail_plus.png$/);
+  if (phone) assert.ok(await plus.evaluate(el => parseFloat(getComputedStyle(el, "::before").top) < 0));
+  else {
+    await plus.hover();
+    assert.ok(await plus.evaluate(el => getComputedStyle(el).filter === "brightness(1.2)" && getComputedStyle(el).outlineStyle === "solid"));
+  }
   const dialog = page.locator(".detail-popover");
   for (const kind of ["entry", "menu"]) {
     await press(detail.locator(kind === "entry" ? "[data-detail-entry]" : ".detail-edit-menu").first());
     await dialog.waitFor();
     if (kind === "entry") await dialog.locator(".entry-card").first().waitFor();
-    else assert.equal(await dialog.getByRole("switch").count(), 4);
+    else {
+      assert.equal(await dialog.getByRole("switch").count(), 4);
+      const icons = root => root.locator(".switch-row img").evaluateAll(images => images.map(img => img.src));
+      const paths = await icons(dialog);
+      assert.equal(paths.length, 2);
+      assert.deepEqual(paths, await icons(page.locator(".inspector-quest")));
+    }
     if (phone) {
       const box = await dialog.boundingBox();
       assert.ok(box.x === 0 && box.width === width && box.height <= height * .7 + 1 && Math.abs(box.y + box.height - height) <= 1, JSON.stringify(box));

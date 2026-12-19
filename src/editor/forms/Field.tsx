@@ -1,3 +1,4 @@
+import { MiddleText } from "../../ui/MiddleText";
 import { resolveProjectText } from "../../schema/projectText";
 import type { LangPack } from "../../schema/lang";
 import { projectLabels, type SiteLocale } from "../../i18n/registry";
@@ -75,7 +76,7 @@ export function Field({ label, list, resetOnCommit, value, onCommit, validate, h
   };
   return (
     <label className="field" title={title}>{labelExtra
-      ? <span className="field-label"><span className="field-label-text">{label}</span>{labelExtra}</span>
+      ? <span className="field-label"><span className="field-label-text"><MiddleText>{label}</MiddleText></span>{labelExtra}</span>
       : label}
       {multiline ? (
         <textarea key={debounce === undefined ? value : undefined} rows={4} {...commonProps}

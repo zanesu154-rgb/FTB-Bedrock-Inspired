@@ -85,6 +85,10 @@ try {
       await item.press("Enter");
       await form.getByText("请输入有效的资源标识符。").waitFor();
       await page.locator(".issue-count").click();
+      const first = page.locator('.issues-list li:first-child[data-severity="error"] button').first();
+      await first.waitFor();
+      await page.waitForFunction(() => document.activeElement === document.querySelector(".issues-list button"));
+      await first.click();
       await page.waitForFunction(() => document.activeElement?.getAttribute("data-issue-field") === "conditions.0.itemId");
       assert.equal(await item.getAttribute("aria-invalid"), "true");
       for (const scope of [".current-tasks", ".tree-children"]) {

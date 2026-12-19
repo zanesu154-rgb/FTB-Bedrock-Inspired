@@ -32,7 +32,7 @@ import type { SkinId } from "./skin/frames";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
-import { CooldownField } from "./editor/forms/CooldownField";
+import { QuestSwitches } from "./editor/forms/QuestSwitches";
 import { editorArtwork, getReleaseArt, loadPackReleaseIcons, releaseItemIconIds, retryReleaseArt, useReleaseArt, useReleaseArtProblem } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
@@ -78,7 +78,7 @@ import { dependencyWarning, exportGate, validate, type Issue } from "./schema/va
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
-import { useEditor } from "./store/editorStore";
+import { selectedIds, useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { StartupNotes, WhatsNew } from "./whatsNew/WhatsNew";
 import { Tour, TourEntry } from "./editor/tour/Tour";
@@ -324,9 +324,15 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         setAdvanced(value);
         if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
-        const first = issues.find(issue => issue.severity === "error") ?? issues[0];
-        if (first) jumpToIssue(first);
-        else { setTab("issues"); setPanel("details"); openDrawer(); }
+        setTab("issues");
+        setPanel("details");
+        setTreeOpen(false);
+        openDrawer();
+        requestAnimationFrame(() => {
+          const list = document.querySelector<HTMLElement>('#details-panel [data-tab="issues"]');
+          list?.scrollTo({ top: 0 });
+          list?.querySelector<HTMLButtonElement>(".issues-list button")?.focus({ preventScroll: true });
+        });
       }} />
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
@@ -767,26 +773,48 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   const [reference, setReference] = useState<string | null>(null);
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
   const [bookFit, setBookFit] = useState(() => localStorage.getItem("tzgq.touchFit") === "book");
+  const [proofPanel, setProofPanel] = useState<HTMLDivElement | null>(null);
+  const [actionBar, setActionBar] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!actionBar) return;
+    const tail = actionBar.parentElement!;
+    const measure = () => tail.style.setProperty("--action-height", actionBar.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(actionBar);
+    return () => {
+      observer.disconnect();
+      tail.style.removeProperty("--action-height");
+    };
+  }, [actionBar]);
   const [proofHost, setProofHost] = useState<HTMLDivElement | null>(null);
   const chapter = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters.find(c => c.id === state.chapterId);
   const page = chapter?.pages.find(p => p.id === state.pageId);
   const comparison = useComparison(state.projectId);
   const overlay = comparison.settings;
   const [proofOpen, setProofOpen] = useState(() => localStorage.getItem("tzgq.proofOpen") === "true");
-  const allowTaskFit = !proofOpen && !bountyOpen && state.display === "graph" && !!page;
+  const pageView = !bountyOpen && state.display === "graph" && !!page;
+  const allowTaskFit = !proofOpen && pageView;
   const taskFit = !!phone && !bookFit && allowTaskFit;
-  const frame = useMemo(() => {
-    if (!phone || taskFit) return page;
+  // The proof simulation can change the inner frame, never the outer canvas.
+  const bookFrame = useMemo(() => {
+    if (!phone) return;
     const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
-    const shell = state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
-    if (!proofOpen) return shell;
+    return state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
+  }, [phone, state.config.campaigns, state.bookTarget, state.skinId]);
+  const canvasFrame = pageView && !bookFit ? page : bookFrame;
+  const frame = useMemo(() => {
+    if (!bookFrame || taskFit) return page;
+    if (!proofOpen) return bookFrame;
+    const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
+    const shell = bookFrame;
     const screen = overlay?.enabled ? overlay : simulation.resolution;
     const scale = overlay?.enabled ? overlay.scale : simulation.guiScale;
     const fit = state.skinId === "btb" && state.bookTarget.kind === "phone" ? shell : bookFitSize(book, book.chapterCount);
     const gui = computeGuiLayout(screen, scale, fit);
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
-  }, [phone, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
-  const phoneHeight = phone === "portrait" && frame ? `min(${100 * frame.height / frame.width}vw, 55dvh)` : undefined;
+  }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
+  const phoneHeight = phone === "portrait" && canvasFrame ? `min(${100 * canvasFrame.height / canvasFrame.width}vw, 55dvh)` : undefined;
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
     <label><span>{uiText("ui.simulateProgress")}</span> <MiddleSelect value={state.preview} aria-label={uiText("ui.simulateProgress")}
       onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
@@ -837,7 +865,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         <div className={phone ? "phone-proof-host" : "desktop-proof-host"} ref={setProofHost} />
       </div>;
   return (
-    <main className="canvas-col" onContextMenu={event => {
+    <main className="canvas-col" style={{ "--phone-canvas-height": phoneHeight } as React.CSSProperties} onContextMenu={event => {
       if (input.touch && !(event.target as Element).closest("input, textarea, [contenteditable], .detail-inline")) {
         event.preventDefault();
       }
@@ -850,7 +878,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
             value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
-          <PackagePreview liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} phoneHeight={phoneHeight}
+          <PackagePreview liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
           proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
@@ -861,9 +889,13 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
             {reference && <button onClick={() => setReference(null)}>{uiText("ui.clearReference")}</button>}
           </>} /></TouchGraph.Provider>}
       </div>
-      {!bountyOpen && state.display === "graph" && <div className="canvas-actionbar quest-actions">
-        <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />
-      </div>}
+      <div className="canvas-tail">
+        <div ref={setProofPanel} className="proof-panel" />
+        {!bountyOpen && state.display === "graph" && <div ref={setActionBar} className="canvas-actionbar quest-actions">
+          {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
+            <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
+        </div>}
+      </div>
     </main>
   );
 }
@@ -1462,31 +1494,21 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <h3 className="quest-options-title">{uiText("ui.questOptions")}</h3>
-      <Switch checked={Boolean(quest.optional)}
-        icon={<img src={publicUrl("skin/vanilla/trade_icon.png")} alt="" />}
-        onChange={enabled => onChange({ optional: enabled || undefined })}>{uiText("ui.optionalQuest")}</Switch>
-      <Switch checked={Boolean(quest.hideIncomingEdges)}
-        onChange={enabled => onChange({ hideIncomingEdges: enabled || undefined })}>{uiText("ui.edges.incoming")}</Switch>
-      <label className="field">{uiText("ui.visibility")}
-        <MiddleSelect data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
-          const value = event.target.value as "visible" | "secret" | "hidden";
-          onChange({ visibility: value === "visible" ? undefined : value });
-        }}>
-          <option value="visible">{uiText("ui.visible")}</option>
-          <option value="secret">{uiText("ui.secretQuestionMark")}</option>
-          <option value="hidden">{uiText("ui.hide")}</option>
-        </MiddleSelect>
-      </label>
-      {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
-      <Switch checked={Boolean(quest.repeatable)}
-        icon={<img src={publicUrl("skin/vanilla/refresh_hover.png")} alt="" />}
-        onChange={enabled => onChange({ repeatable: enabled ? { cooldownSec: 300 } : undefined })}>{uiText("ui.repeatable")}</Switch>
-      {quest.repeatable && <div className="field-indent"><CooldownField key={quest.id} cooldownSec={quest.repeatable.cooldownSec}
-        onChange={cooldownSec => onChange({ repeatable: { cooldownSec } })} /></div>}
-      <Switch checked={Boolean(quest.autoClaim)} onChange={enabled => onChange({ autoClaim: enabled || undefined })}>
-        {uiText("ui.autoClaim")}
-      </Switch>
-      <ClaimExclusion quests={[quest]} change={enabled => onChange({ excludeFromClaimAll: enabled ? true : undefined })} />
+      <QuestSwitches quest={quest} onChange={onChange}>
+        <Switch checked={Boolean(quest.hideIncomingEdges)}
+          onChange={enabled => onChange({ hideIncomingEdges: enabled || undefined })}>{uiText("ui.edges.incoming")}</Switch>
+        <label className="field">{uiText("ui.visibility")}
+          <MiddleSelect data-tour="visibility" aria-label={uiText("ui.visibility")} value={quest.visibility ?? "visible"} onChange={event => {
+            const value = event.target.value as "visible" | "secret" | "hidden";
+            onChange({ visibility: value === "visible" ? undefined : value });
+          }}>
+            <option value="visible">{uiText("ui.visible")}</option>
+            <option value="secret">{uiText("ui.secretQuestionMark")}</option>
+            <option value="hidden">{uiText("ui.hide")}</option>
+          </MiddleSelect>
+        </label>
+        {campaign && <LockedProgressField level="quest" value={quest.lockedProgress} campaign={campaign} quest={quest} />}
+      </QuestSwitches>
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
@@ -1590,6 +1612,25 @@ function SectionSummary({ label, value }: { label: string; value: string }) {
   </span></summary>;
 }
 
+function PhoneNodeActions({ ids }: { ids: string[] }) {
+  const single = ids.length === 1;
+  return <>
+    {ids.length > 1 ? <button className="ghost" onClick={useEditor.getState().copyNodes}>{uiText("ui.copy")}</button> : <>
+      <button className="ghost" disabled={!single} onClick={() => window.dispatchEvent(new Event("tzgq:connect-node"))}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />
+        </svg>{uiText("ui.connection")}
+      </button>
+      <QuestChainButtons id={ids[0]} />
+    </>}
+    <button className="ghost danger" disabled={!ids.length} onClick={useEditor.getState().deleteSelection}>
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M3 5h14M7 5V2h6v3M5 5l1 13h8l1-13M8 8v7m4-7v7"/>
+      </svg>{uiText("ui.delete")}
+    </button>
+  </>;
+}
+
 function QuestChainButtons({ id }: { id?: string }) {
   const add = (axis: "x" | "y") => {
     const state = useEditor.getState();
@@ -1618,7 +1659,7 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
   if (!issues.length) return <p className="text-[var(--muted)]">{uiText("ui.noIssues2")}</p>;
   const ordered = [...issues.filter(issue => issue.severity === "error"), ...issues.filter(issue => issue.severity === "warning"), ...issues.filter(issue => issue.severity === "info")];
   return <ul className="space-y-2 issues-list">{ordered.map((issue, index) => (
-    <li key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
+    <li data-severity={issue.severity} key={`${issue.code}-${index}`}><button className="text-left" onClick={() => onIssue(issue)}>
       <span className={issue.severity === "info" ? "text-[var(--muted)]" : issue.severity === "error" ? "text-[var(--error)]" : "text-[var(--warning)]"}>{uiText(issue.severity === "info" ? "ui.hint" : issue.severity === "error" ? "ui.error" : "ui.warning")}</span> {issue.message}
     </button>
     {issue.code === "id.keylength" && issue.loc?.questId && <button className="ghost" type="button" onClick={() => {

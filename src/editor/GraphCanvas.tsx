@@ -71,7 +71,17 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const backgroundUnlocked = useEditor(state => state.backgroundUnlocked);
   const press = useMenuLongPress();
   const [creation, setCreation] = useState<{ id: string; condition: Condition }>();
+  const { touch, multi, fit, detail } = useContext(TouchGraph);
   const [linkFrom, setLinkFrom] = useState<string>();
+  useEffect(() => {
+    if (detail) return;
+    const connect = () => {
+      const ids = selectedIds(useEditor.getState().selection);
+      if (ids.length === 1) setLinkFrom(ids[0]);
+    };
+    window.addEventListener("tzgq:connect-node", connect);
+    return () => window.removeEventListener("tzgq:connect-node", connect);
+  }, [detail]);
   useEffect(() => {
     const clear = () => { cancelPointer(); setLinkFrom(undefined); };
     window.addEventListener("btb:tour-reset", clear);
@@ -147,7 +157,6 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   }, [campaignId, chapterId, pageId]);
   const widthLabel = useRef<HTMLSpanElement>(null);
   const space = useRef(false);
-  const { touch, multi, fit, detail } = useContext(TouchGraph);
   const [moving, setMoving] = useState(false);
   type EdgeHit = { index: number; at: Point; waypoint?: number };
   const [edgeHit, setEdgeHit] = useState<EdgeHit>();

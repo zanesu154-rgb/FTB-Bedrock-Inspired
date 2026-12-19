@@ -20,19 +20,3 @@
 }
 .touch-actions[role=status] { pointer-events: none; padding: 4px; }
 .touch-actions button svg { display: inline-block; vertical-align: middle; }
-.touch-actions[data-docked] {
-  flex-direction: column;
-  border: 1px solid var(--border-strong);
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px #0002;
-}
-.touch-actions[data-docked] button {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  color: #1f1e1c;
-}
-.touch-actions[data-docked] button + button { border-top: 1px solid var(--border); }
-.touch-actions[data-docked] button:last-child { color: #b3261e; }
