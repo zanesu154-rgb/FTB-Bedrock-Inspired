@@ -82,7 +82,8 @@ try {
     const hold = async (target) => {
       const { x, y, width, height } = await target.boundingBox();
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
-      await page.waitForTimeout(600);
+      if (target === node) await page.locator(".editor-context-menu").waitFor();
+      else await page.waitForTimeout(600);
       assert.equal(await page.evaluate(() => window.getSelection().toString()), "");
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
@@ -129,5 +130,10 @@ try {
     await description.waitFor();
     await description.tap();
     assert.equal(await field.inputValue(), "Keep this description");
+  } catch (error) {
+    if (process.env.GITHUB_ACTIONS) {
+      console.error("::error file=tests/browser/phone-frame.mjs::" + String(error.stack).slice(0, 900).replaceAll("\n", "%0A"));
+    }
+    throw error;
   } finally { await browser.close(); }
 } finally { await server.close(); }

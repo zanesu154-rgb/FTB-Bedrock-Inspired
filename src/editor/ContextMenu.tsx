@@ -61,7 +61,19 @@ export function ContextMenu() {
   }, [menu, child]);
   useEffect(() => {
     if (!menu) return;
+    // A scroll event queued before the menu opened may arrive after it mounts.
+    const positions = new Map<Element, [number, number]>();
+    for (const node of document.querySelectorAll(".canvas-col, .canvas-col .package-viewport, .canvas-col .graph-embedded")) {
+      positions.set(node, [node.scrollLeft, node.scrollTop]);
+    }
     const outside = (event: Event) => {
+      // The inspector can still be scrolling to a newly added card when the next menu opens.
+      if (event.type === "scroll") {
+        const node = event.target;
+        if (!(node instanceof Element) || !node.closest(".canvas-col")) return;
+        const initial = positions.get(node);
+        if (initial && initial[0] === node.scrollLeft && initial[1] === node.scrollTop) return;
+      }
       if (!(event.target instanceof Node && list.current?.contains(event.target))) close(false);
     };
     const escape = (event: KeyboardEvent) => {
