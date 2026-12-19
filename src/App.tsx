@@ -470,7 +470,9 @@ function useTopbarMenus() {
     const closeOutside = (target: Node) => {
       for (const menu of opened()) if (!menu.contains(target)) menu.open = false;
     };
-    const pointer = (event: PointerEvent) => closeOutside(event.target as Node);
+    const pointer = (event: PointerEvent) => {
+      if (!document.querySelector(".editor-context-menu")) closeOutside(event.target as Node);
+    };
     // Native summary activation also dispatches click for Enter and Space.
     // toggle is deferred, so a late open event must not close a newer menu.
     const activate = (event: MouseEvent) => {
@@ -483,7 +485,7 @@ function useTopbarMenus() {
       if (!menu.open) menu.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(child => { child.open = false; });
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], .editor-context-menu")) return;
       const menu = opened().at(-1);
       if (!menu) return;
       event.preventDefault();

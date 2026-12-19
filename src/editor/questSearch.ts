@@ -34,16 +34,36 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
   });
 }
 
+let jumpFrame = 0;
+
 export function jumpToQuest(campaignId: string, quest: Quest) {
   const store = useEditor.getState();
   store.openPage(campaignId, quest.chapterId, quest.pageId);
   store.setDisplay("graph");
   store.select({ kind: "quest", id: quest.id });
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  cancelAnimationFrame(jumpFrame);
+  document.querySelector<HTMLElement>(".package-viewport .package-scaled")?.style.removeProperty("margin");
+  let previous: DOMRect | undefined;
+  let frames = 0;
+  const settle = () => {
+    frames++;
+    const current = useEditor.getState();
+    if (current.campaignId !== campaignId || current.chapterId !== quest.chapterId || current.pageId !== quest.pageId) return;
     const node = document.querySelector<SVGGElement>(`[data-quest="${CSS.escape(quest.id)}"]`);
     const viewport = node?.closest(".package-viewport");
     const scene = node?.closest<HTMLElement>(".package-scaled");
+    const size = scene?.getBoundingClientRect();
+    // Fit is recalculated after the new page and side panels are measured.
+    if (frames < 10 && (!size?.width || !size.height || size.width !== previous?.width || size.height !== previous.height)) {
+      previous = size;
+      jumpFrame = requestAnimationFrame(settle);
+      return;
+    }
     if (!node || !viewport || !scene) return;
+    node.animate([{ filter: "brightness(2) drop-shadow(0 0 4px #78aaff)" }, { filter: "none" }],
+      { duration: 430, iterations: 2 });
+    node.closest<HTMLElement>(".graph-embedded")?.focus({ preventScroll: true });
+    if (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) return;
     const centerOffset = () => {
       const bounds = node.getBoundingClientRect();
       const visible = viewport.getBoundingClientRect();
@@ -55,14 +75,12 @@ export function jumpToQuest(campaignId: string, quest: Quest) {
     const target = centerOffset();
     const left = viewport.scrollLeft + target.left;
     const top = viewport.scrollTop + target.top;
-    // Allow the camera to reach nodes near the edges, including in Fit mode.
+    // Allow the camera to reach nodes near the edges.
     if (left < -1 || left > viewport.scrollWidth - viewport.clientWidth + 1 ||
         top < -1 || top > viewport.scrollHeight - viewport.clientHeight + 1) {
       scene.style.margin = `${viewport.clientHeight / 2}px ${viewport.clientWidth / 2}px`;
     }
     viewport.scrollBy({ ...centerOffset(), behavior: "smooth" });
-    node.animate([{ filter: "brightness(2) drop-shadow(0 0 4px #78aaff)" }, { filter: "none" }],
-      { duration: 430, iterations: 2 });
-    node.closest<HTMLElement>(".graph-embedded")?.focus({ preventScroll: true });
-  }));
+  };
+  jumpFrame = requestAnimationFrame(settle);
 }

@@ -85,6 +85,9 @@ try {
       if (!node || !viewport) return false;
       const a = node.getBoundingClientRect();
       const b = viewport.getBoundingClientRect();
+      if (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight) {
+        return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+      }
       return Math.abs(a.left + a.width / 2 - b.left - viewport.clientWidth / 2) < 3
         && Math.abs(a.top + a.height / 2 - b.top - viewport.clientHeight / 2) < 3;
     }, id, { timeout: 15000 });

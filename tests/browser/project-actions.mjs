@@ -25,6 +25,16 @@ try {
     const more = name => row(name).getByRole("button", { name: "项目操作 " + name, exact: true });
     await list();
     const original = await active.innerText();
+    for (const dismiss of [() => page.mouse.click(5, 5), () => page.keyboard.press("Escape")]) {
+      await more(original).click();
+      await menu.waitFor();
+      await dismiss();
+      await menu.waitFor({ state: "hidden" });
+      assert.ok(await more(original).isVisible());
+      await dismiss();
+      await more(original).waitFor({ state: "hidden" });
+      await list();
+    }
     await more(original).click();
     await menu.waitFor();
     assert.equal(await action("打开").count(), 0);
