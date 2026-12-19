@@ -41,11 +41,13 @@ try {
     await dialog.waitFor({state:"hidden"});
   }
   const last = page.locator('[data-tour="last-condition"]:visible').last();
+  const hint = last.getByText("自定义文字会完整替换自动描述", { exact: false });
   const when = last.locator(".when-fields");
   async function add(type, id) {
     await page.locator(".entry-toolbar").getByRole("button", {name:"添加条件"}).click();
     await page.getByRole("menuitem", {name:new RegExp(type)}).click();
     await pick(id);
+    assert.equal(await hint.count(), 0);
     if (type === "使用物品") await last.getByText(/在空中右键不会计数/).waitFor();
     if (type === "使用物品") await when.locator("summary").click();
     else assert.equal(await when.evaluate(el => el.open), true);
@@ -59,6 +61,7 @@ try {
   assert.doesNotMatch(await last.innerText(), /在空中右键不会计数/);
   await add("破坏方块", "minecraft:stone");
   await pick("test:hammer", "minecraft:iron_pickaxe");
+  await hint.waitFor();
   await when.getByLabel("空手").check();
   await when.getByLabel("物品标签").fill("minecraft:is_pickaxe");
   await when.getByLabel("物品标签").press("Tab");

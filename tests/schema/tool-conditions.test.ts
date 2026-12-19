@@ -91,3 +91,27 @@ it.each([
     expect(strings[locale]["tzgq.detail.q1.condition.0"].replace(/§[er]/g, "")).toBe(expected);
   }
 });
+
+it.each([
+  { ...mine, when: { held: { itemIds: ["tools:hammer"] } } },
+  { ...mine, when: { held: { itemIds: ["tools:hammer", "minecraft:iron_pickaxe"] } } },
+  { ...mine, when: { held: { itemTag: "minecraft:is_pickaxe" } } },
+  { ...mine, when: { held: { empty: true } } },
+  { ...mine, when: { dimension: "minecraft:overworld", biome: ["minecraft:plains"] } },
+  { ...use, when: { onBlock } },
+])("keeps custom text intact for $type with $when", entry => {
+  const key = "tzgq.campaign.trail.quest.ready.cond." + entry.id;
+  const quest = book({ ...entry, textKey: key }).campaigns[0].quests[0];
+  const lang = {
+    ...editLanguage,
+    en_US: { ...editLanguage.en_US, [key]: "Follow the instructions" },
+    zh_CN: { ...editLanguage.zh_CN, [key]: "按提示操作" },
+  };
+  const strings = detailLanguage([{ id: "q1", quest }], lang);
+  for (const locale of ["en_US", "zh_CN"] as const) {
+    const expected = lang[locale][key];
+    expect(strings[locale]["tzgq.detail.q1.condition.0"]).toBe(expected);
+    expect(conditionSummary(quest.conditions[0], { locale, lang })).toBe(expected);
+    expect(conditionPlaceholder(quest.conditions[0], { locale, lang })).toBe(expected);
+  }
+});

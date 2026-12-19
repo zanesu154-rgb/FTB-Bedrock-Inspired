@@ -84,7 +84,7 @@ describe("when schema", () => {
     expect(issues.some(issue => issue.code === "when.height")).toBe(true);
   });
 
-  it("appends the where-and-when clause and a time icon only when time is set", () => {
+  it("keeps custom text unchanged while still showing the time icon when set", () => {
     const parsed = questConfigSchema.parse(config([
       { id: "c", type: "kill", entityId: "minecraft:zombie", count: 1, when: { dimension: "minecraft:nether", time: "night" }, textKey: "tzgq.custom.kill" },
     ]));
@@ -93,8 +93,8 @@ describe("when schema", () => {
       en_US: { "tzgq.ui.kill": "Defeat %1", "tzgq.custom.kill": "Slay the zombie" },
       zh_CN: { "tzgq.ui.kill": "击败 %1", "tzgq.custom.kill": "击杀僵尸" },
     });
-    expect(lang.zh_CN[`tzgq.detail.${quest.id}.condition.0`]).toBe("夜晚在下界击杀僵尸");
-    expect(lang.en_US[`tzgq.detail.${quest.id}.condition.0`]).toBe("Slay the zombie · In the Nether · Night");
+    expect(lang.zh_CN[`tzgq.detail.${quest.id}.condition.0`]).toBe("击杀僵尸");
+    expect(lang.en_US[`tzgq.detail.${quest.id}.condition.0`]).toBe("Slay the zombie");
     const body = JSON.stringify(questDetailUi(quest, "test", 40));
     expect(body).toContain("textures/tzgq/time_night");
     const plain = questConfigSchema.parse(config([

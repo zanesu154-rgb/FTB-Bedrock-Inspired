@@ -22,6 +22,7 @@ import { AnyOfFields } from "./AnyOfFields";
 import { isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
+import { whenIsActive } from "../../export/whenText";
 import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
 import { ENTITY_FAMILY_ART } from "../../skin/itemFamilies";
@@ -338,6 +339,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           {...projectField(context.lang, context.projectLocale, entry.textKey, placeholder)}
           hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}
           onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
+        {"when" in entry && whenIsActive(entry.when) && <Caption text="ui.customConditionWhen" />}
       </EntryCard>;
     })}
     {issue.feedback}

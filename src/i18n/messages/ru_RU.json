@@ -427,6 +427,7 @@
   "ui.countXPPoints": "Очки опыта: {count}",
   "ui.countXPLevels": "Уровни опыта: {count}",
   "ui.textKey": "Ключ текста",
+  "ui.customConditionWhen": "Ваш текст полностью заменит автоматическое описание. Укажите в нём требования к предмету в руке, измерению и другим условиям.",
   "ui.leaveBlankToUseTheDefaultTextAbove": "Оставьте поле пустым, чтобы использовать стандартный текст выше.",
   "ui.addCondition": "Добавить условие",
   "ui.addReward": "Добавить награду",

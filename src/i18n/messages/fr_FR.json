@@ -427,6 +427,7 @@
   "ui.countXPPoints": "{count} points d’EXP",
   "ui.countXPLevels": "{count} niveaux d’EXP",
   "ui.textKey": "Clé du texte",
+  "ui.customConditionWhen": "Le texte personnalisé remplace toute la description automatique. Pensez à préciser les conditions comme l’objet en main ou la dimension.",
   "ui.leaveBlankToUseTheDefaultTextAbove": "Laissez vide pour utiliser le texte par défaut ci-dessus.",
   "ui.addCondition": "Ajouter une condition",
   "ui.addReward": "Ajouter une récompense",

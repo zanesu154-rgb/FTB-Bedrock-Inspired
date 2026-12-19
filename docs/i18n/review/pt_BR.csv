@@ -427,6 +427,7 @@
 "ui.countXPPoints","ui","{count} XP points","{count} pontos de XP","pending","","","","","{count} 点经验","sha256:2acf94ae46c26e0baa6c91953bb8f73e3fbfb362a6d60b497803a5f66b4c3c47"
 "ui.countXPLevels","ui","{count} XP levels","{count} níveis de XP","pending","","","","","{count} 级经验","sha256:b62a1e80c803a7810dd7fd51a56bd0b1ef0e37dab3f539c21b65d4adbd7b13c2"
 "ui.textKey","ui","Text key","Chave de texto","pending","","","","","文案键","sha256:1d38be991b1547fd41dd1a7f2a0b30cdd6552c2d711562c061eea2d4324c7f9d"
+"ui.customConditionWhen","ui","Custom text replaces the entire automatic description. Include requirements such as held items and dimensions yourself.","O texto personalizado substitui toda a descrição automática. Inclua requisitos como o item na mão e a dimensão no texto.","pending","","","","","自定义文字会完整替换自动描述，手持物品、维度等要求不会再自动加上，请写在文字里。","sha256:0884327244de324612687eae7728da033a5bf4261a1ec29b5e60d4024686e395"
 "ui.leaveBlankToUseTheDefaultTextAbove","ui","Leave blank to use the default text above.","Deixe em branco para usar o texto padrão acima.","pending","","","","","留空时使用上面的默认文案。","sha256:353b08cc05a51cc4754c41b635bcce9903e1b619e2e0a68efd6f1c33b45cc668"
 "ui.addCondition","ui","Add condition","Adicionar condição","pending","","","","","添加条件","sha256:648acd2450347576da4b79619e31e70d4e795f918099daa2dd405e9e99cb81fe"
 "ui.addReward","ui","Add reward","Adicionar recompensa","pending","","","","","添加奖励","sha256:fcce52a633333b21a4805f7c2e569292a651200ef6a0ee5304fce3eaede36b56"

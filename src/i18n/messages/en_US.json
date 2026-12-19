@@ -427,6 +427,7 @@
   "ui.countXPPoints": "{count} XP points",
   "ui.countXPLevels": "{count} XP levels",
   "ui.textKey": "Text key",
+  "ui.customConditionWhen": "Custom text replaces the entire automatic description. Include requirements such as held items and dimensions yourself.",
   "ui.leaveBlankToUseTheDefaultTextAbove": "Leave blank to use the default text above.",
   "ui.addCondition": "Add condition",
   "ui.addReward": "Add reward",

@@ -427,6 +427,7 @@
   "ui.countXPPoints": "{count} 点经验",
   "ui.countXPLevels": "{count} 级经验",
   "ui.textKey": "文案键",
+  "ui.customConditionWhen": "自定义文字会完整替换自动描述，手持物品、维度等要求不会再自动加上，请写在文字里。",
   "ui.leaveBlankToUseTheDefaultTextAbove": "留空时使用上面的默认文案。",
   "ui.addCondition": "添加条件",
   "ui.addReward": "添加奖励",

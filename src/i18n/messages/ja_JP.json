@@ -427,6 +427,7 @@
   "ui.countXPPoints": "経験値{count}ポイント",
   "ui.countXPLevels": "経験値{count}レベル",
   "ui.textKey": "テキストキー",
+  "ui.customConditionWhen": "カスタムテキストは自動説明全体を置き換えます。手に持つアイテムやディメンションなどの条件は自動で追加されないため、本文に記載してください。",
   "ui.leaveBlankToUseTheDefaultTextAbove": "空欄にすると上の既定のテキストを使用します。",
   "ui.addCondition": "条件を追加",
   "ui.addReward": "報酬を追加",

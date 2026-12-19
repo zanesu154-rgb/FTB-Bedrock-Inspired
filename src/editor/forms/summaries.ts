@@ -38,7 +38,15 @@ export function resourceName(id: string, type: string, { lang, locale, itemNames
   return detailName(id, type, itemNames)?.[catalogLocale(locale) === "zh_CN" ? 1 : 0] ?? id;
 }
 
+export function customConditionText(entry: Condition, { lang, locale, projectLocale }: SummaryContext) {
+  if (!lang || !entry.textKey) return "";
+  const { value } = resolveProjectText(lang, projectLocale ?? locale, entry.textKey);
+  return value.replace(/%1(?!\d)/g, String("count" in entry ? entry.count : 1));
+}
+
 export function conditionSummary(condition: Condition, context: SummaryContext): string {
+  const custom = customConditionText(condition, context);
+  if (custom) return custom;
   const single = (id: string) => resourceName(id, condition.type, context);
   const anyOf = conditionTargets(condition).length > 1 || Boolean(groupName(condition));
   const name = (id: string) => anyOf ? anyOfName(condition, context.locale, context.itemNames, single) : single(id);
