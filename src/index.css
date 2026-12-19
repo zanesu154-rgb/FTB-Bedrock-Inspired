@@ -541,6 +541,8 @@ button:focus-visible {
   stroke: var(--border);
 }
 
+.fixed-layer-origin { transform: var(--fixed-layer-origin, none); }
+
 .quest-map-svg {
   display: block;
 }

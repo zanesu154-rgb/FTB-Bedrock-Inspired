@@ -100,11 +100,19 @@ function usePreview() {
   return { playing, failed, play, stop };
 }
 
+function UploadIcon() {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+  </svg>;
+}
+
 function SoundDialog({ title, event, value, close, onChange }: Props & { title: string; close: () => void }) {
   const config = useEditor(state => state.config);
   const files = useEditor(state => state.soundFiles);
   const name = useSoundName();
   const preview = usePreview();
+  const picker = useRef<HTMLInputElement>(null);
   const initial = value ?? (event === "chapterComplete" || event === "rewardClaimed" ? { source: "silent" as const } : undefined);
   const [draft, setDraft] = useState(initial);
   const [tab, setTab] = useState<Tab>(value && value.source !== "silent" ? value.source : "vanilla");
@@ -167,19 +175,23 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
       </div>
       <div className="flex flex-wrap gap-2">
         {tabs.map(source => <button key={source} type="button" data-sound-tab={source} aria-pressed={tab === source}
-          className={tab === source ? "primary" : "ghost"} onClick={() => {
+          className={source === "imported" ? "secondary inline-flex items-center gap-2 aria-pressed:border-current" : tab === source ? "primary" : "ghost"} onClick={() => {
             preview.stop();
             setError("");
             setTab(source);
-          }}>{t("sound." + source)}</button>)}
+          }}>{source === "imported" && <UploadIcon />}{t("sound." + source)}</button>)}
       </div>
-      {tab === "imported" && <label className="field">{t("sound.upload")}
-        <input type="file" className="max-w-full" data-sound="file" accept=".ogg,audio/ogg" onChange={event => {
+      {tab === "imported" && <div>
+        <button type="button" className="secondary inline-flex items-center gap-2" disabled={busy}
+          onClick={() => picker.current?.click()}>
+          <UploadIcon />{t("sound.upload")}
+        </button>
+        <input ref={picker} hidden aria-label={t("sound.upload")} type="file" data-sound="file" accept=".ogg,audio/ogg" onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (file) void upload(file);
         }} />
-      </label>}
+      </div>}
       <div className="grid gap-1 sm:grid-cols-2 max-h-[24vh] overflow-y-auto">
         {choices.map(key => <button key={key} type="button" data-sound-id={key} aria-pressed={current === key}
           className={(current === key ? "primary" : "secondary") + " text-left break-all"}

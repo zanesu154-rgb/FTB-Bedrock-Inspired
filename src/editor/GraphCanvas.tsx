@@ -321,13 +321,15 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     node.toggleAttribute("data-width-label-in-header", x + label.offsetWidth + 4 > node.clientWidth);
   };
 
-  const [fixedOrigin, setFixedOrigin] = useState({ x: 0, y: 0 });
+  // Native scrolling moves the whole SVG immediately. Compensate fixed images,
+  // masks and handles together, without waiting for a React state commit.
+  const hasFixed = pictures.some(l => l.scroll === "fixed");
   const updateFixed = () => {
     const el = viewport.current;
-    if (!el || !el.clientWidth || !el.clientHeight) return;
+    if (!hasFixed || !el || !el.clientWidth || !el.clientHeight) return;
     const x = left + el.scrollLeft * book.width / (zoom * el.clientWidth);
     const y = top + el.scrollTop * book.height / (zoom * el.clientHeight);
-    setFixedOrigin(old => old.x === x && old.y === y ? old : { x, y });
+    el.style.setProperty("--fixed-layer-origin", `translate(${x}px, ${y}px)`);
   };
   const viewportOrigin = useRef<{ key: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
@@ -352,6 +354,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const svg = viewport.current?.querySelector<SVGSVGElement>(".quest-map-svg");
     if (!svg) return;
     const measure = () => {
+      updateFixed();
       updatePhoneLabel();
       const matrix = svg.getScreenCTM();
       if (!matrix || !matrix.a || !matrix.d) return;
@@ -364,14 +367,14 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const container = viewport.current?.closest(".package-scaled");
     if (container) observer.observe(container);
     return () => observer.disconnect();
-  }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, left, phoneLimit, phoneLabel]);
+  }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, book.height, left, top, hasFixed, phoneLimit, phoneLabel]);
 
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const selected = layers.find(l => l.id === activeLayer) ?? layers.filter(l => l.aboveGraph).at(-1) ?? layers.at(-1);
   const scrollBackground = pictures.find(l => l.id === selected?.id);
-  const origin = (scroll?: string) => scroll === "fixed" ? fixedOrigin : draftPage;
-  const handleOrigin = origin(scrollBackground?.scroll);
+  const origin = (scroll?: string) => scroll === "fixed" ? { x: 0, y: 0 } : draftPage;
+  const fixedClass = (scroll?: string) => scroll === "fixed" ? "fixed-layer-origin" : undefined;
   const paintLayers = (above: boolean) => <g pointerEvents="none">
     {pictures.filter(l => l.aboveGraph === above).map(l => {
       const box = l === scrollBackground && layerPreview ? layerPreview : l.box;
@@ -379,7 +382,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       const limit = l.scroll === "fixed" ? book : draftPage;
       const overflow = box.x < 0 || box.y < 0 || box.x + box.width > limit.width || box.y + box.height > limit.height;
       return <g key={l.id} data-layer={l.id} mask={overflow ? `url(#${layerMask}-${l.scroll})` : undefined}>
-        <ScrollBackground background={l} url={l.url} x={offset.x + box.x} y={offset.y + box.y} width={box.width} height={box.height} />
+        <g className={fixedClass(l.scroll)}>
+          <ScrollBackground background={l} url={l.url} x={offset.x + box.x} y={offset.y + box.y} width={box.width} height={box.height} />
+        </g>
       </g>;
     })}
   </g>;
@@ -518,7 +523,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       aria-label={uiText("ui.questCanvas")}
       style={{ cursor: linkFrom ? "crosshair" : spaceDown ? "grab" : "default", touchAction: "none", overflow: "auto" }}
       onScroll={() => {
-        if (pictures.some(l => l.scroll === "fixed")) updateFixed();
+        updateFixed();
         updatePhoneLabel();
         if (dragPointer.current) updatePageDrag(dragPointer.current);
       }}
@@ -646,6 +651,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         }
         if (current.kind === "pan") {
           viewport.current?.scrollTo(current.ox - event.clientX + current.px, current.oy - event.clientY + current.py);
+          updateFixed();
         }
         if (current.kind === "link") {
           const source = quests.find(quest => quest.id === current.id);
@@ -780,7 +786,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             return <mask key={mode} id={`${layerMask}-${mode}`} maskUnits="userSpaceOnUse"
               x={left} y={top} width={editingWidth} height={editingHeight}>
               <rect x={left} y={top} width={editingWidth} height={editingHeight} fill="white" opacity={0.35} />
-              <rect x={origin(mode).x} y={origin(mode).y} width={area.width} height={area.height} fill="white" />
+              <rect className={fixedClass(mode)} x={origin(mode).x} y={origin(mode).y} width={area.width} height={area.height} fill="white" />
             </mask>;
           })}</defs>
           {paintLayers(false)}
@@ -987,7 +993,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           </g>;
         })}
         {scrollBackground && backgroundUnlocked && <BackgroundHandles
-          key={`${layerScope}:${scrollBackground.id}`} origin={handleOrigin} locked={scrollBackground.lockAspect !== false}
+          key={`${layerScope}:${scrollBackground.id}`} origin={origin(scrollBackground.scroll)} fixed={scrollBackground.scroll === "fixed"} locked={scrollBackground.lockAspect !== false}
           initial={scrollBackground.box} pixels={scrollBackground.pixels} preview={layerPreview} setPreview={setLayerPreview}
           handleSize={handleSize}
           onChange={placement => {
@@ -1060,10 +1066,11 @@ function zoomGraphAt(node: HTMLDivElement, value: number, from: Point, to = from
   node.scrollBy((projected.x - to.x) * svg.clientWidth / rect.width, (projected.y - to.y) * svg.clientHeight / rect.height);
 }
 
-function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onChange, locked, handleSize }: {
+function BackgroundHandles({ origin, fixed, initial, preview, setPreview, pixels, onChange, locked, handleSize }: {
   handleSize: Point;
   origin: Point;
   locked: boolean;
+  fixed: boolean;
   initial: BackgroundPlacement;
   preview?: BackgroundPlacement;
   setPreview: (value?: BackgroundPlacement) => void;
@@ -1171,7 +1178,7 @@ function BackgroundHandles({ origin, initial, preview, setPreview, pixels, onCha
   // Match the hit area to the physical screen, even with a zoomed-out graph.
   const hitX = Math.max(6, handleSize.x * 3);
   const hitY = Math.max(6, handleSize.y * 3);
-  return <g data-layer-handles="" transform={`translate(${origin.x} ${origin.y})`}
+  return <g data-layer-handles="" className={fixed ? "fixed-layer-origin" : undefined} transform={`translate(${origin.x} ${origin.y})`}
     onDoubleClick={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}>
     <rect className="background-handles" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent"
       stroke="var(--accent)" strokeDasharray="4 3" style={{ cursor: "move" }} {...handlers(false)} />
