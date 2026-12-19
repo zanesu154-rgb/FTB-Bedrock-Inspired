@@ -216,10 +216,10 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
       </label>
       <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <label className="field">{uiText("ui.rarity")}<MiddleSelect value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
-        {rarity.options.map(value => <option key={value} value={value}>{message(state.locale, `tzgq.ui.bounty_rarity_${value}`)}</option>)}
+        {rarity.options.map(value => <option key={value} value={value}>{message(state.siteLocale, `tzgq.ui.bounty_rarity_${value}`)}</option>)}
       </MiddleSelect></label>
       <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
-        <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value, state.locale)}</option>)}
+        <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value)}</option>)}
       </MiddleSelect></label>
       <Numeric label="ui.weight" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
       <Numeric label="ui.reputationEarned" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />

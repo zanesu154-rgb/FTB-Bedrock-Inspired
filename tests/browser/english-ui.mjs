@@ -45,6 +45,8 @@ try {
   await toolbar.waitFor();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 950 });
+    if (width === 390) await page.locator(".phone-tabs button:last-child").click();
+    await toolbar.waitFor();
     const rows = await toolbar.locator(".entry-toolbar-row").evaluateAll(nodes => nodes.map(row => {
       const label = document.createRange();
       label.selectNodeContents(row.querySelector("span"));
@@ -55,7 +57,7 @@ try {
     }));
     assert.equal(rows.length, 2);
     assert.equal(rows[0].x, rows[1].x);
-    assert.ok(rows.every(row => row.fits && (width === 390 ? row.below : row.beside)), JSON.stringify(rows));
+    assert.ok(rows.every(row => row.fits && row.beside), JSON.stringify(rows));
   }
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.getByRole("button", { name: "Appearance", exact: true }).click();

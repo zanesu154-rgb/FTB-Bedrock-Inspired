@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "Réinitialiser la simulation",
+  "ui.simulateClaim": "Récupérer les récompenses",
   "ui.sameItem.label": "Exiger un seul type d’objet",
   "ui.sameItem.help": "Si activé, un seul type doit atteindre la quantité requise. Sinon, les quantités de tous les choix sont additionnées.",
   "ui.sameItem.unused": "Aucune alternative ni étiquette d’objet. Cette option sera omise à l’export.",

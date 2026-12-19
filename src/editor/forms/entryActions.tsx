@@ -54,7 +54,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
   }, [siteLocale]);
   const press = useMenuLongPress();
   const issues = useContext(FieldIssues);
-  const context = { itemNames, lang, locale };
+  const context = { itemNames, lang, locale: siteLocale, projectLocale: locale };
   const nextId = (group: Group) => nextEntryId(quest[group], group === "conditions" ? "cond" : "reward");
   const append = (value: Pending) => {
     if (value.group === "conditions") onChange({ conditions: [...quest.conditions, value.entry] });

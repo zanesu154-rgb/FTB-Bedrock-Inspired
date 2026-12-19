@@ -354,7 +354,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         </nav>}
         <Center liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          <Aside phone={!!phone} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("ui.propertiesPanel")} title={uiText("ui.propertiesPanel")} onClick={() => setDrawerOpen(open => !open)}>
@@ -802,11 +802,16 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
   const phoneHeight = phone === "portrait" && canvasFrame ? `min(${100 * canvasFrame.height / canvasFrame.width}vw, 55dvh)` : undefined;
+  const [resetSimulation, setResetSimulation] = useState(0);
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
     <label><span>{uiText("ui.simulateProgress")}</span> <MiddleSelect value={state.preview} aria-label={uiText("ui.simulateProgress")}
       onChange={event => state.setPreview(event.target.value as typeof state.preview)}>
       {PREVIEW.map(({ id, label }) => <option key={id} value={id}>{uiText(label)}</option>)}
     </MiddleSelect></label>
+    <button type="button" aria-label={uiText("ui.resetSimulation")} title={uiText("ui.resetSimulation")}
+      onClick={() => setResetSimulation(value => value + 1)}>
+      {phone ? "↺" : uiText("ui.resetSimulation")}
+    </button>
   </div>;
   const fallbackLabels = fallbackSources.map(language => <small key={language} data-project-fallback>
     {language ? dictionaryText("project.fallback", { language }) : dictionaryText("project.missingBase")}
@@ -866,7 +871,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
             value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
-          <PackagePreview liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
+          <PackagePreview resetSimulation={resetSimulation} liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
           proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
@@ -1263,7 +1268,7 @@ function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolea
   </span>;
 }
 
-function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
+function Aside({ phone, bountyOpen, tab, setTab, advanced, issues, onIssue }: { phone: boolean; bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {
   const prop = useRef<HTMLDivElement>(null);
   const projectId = useEditor(state => state.projectId);
   useEffect(() => { prop.current?.scrollTo({ top: 0 }); }, [bountyOpen]);
@@ -1283,7 +1288,7 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.appearance")}</MiddleText></button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
-        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector advanced={advanced} issues={issues} />)}
+        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector phone={phone} advanced={advanced} issues={issues} />)}
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
@@ -1315,7 +1320,7 @@ function ChapterPackHint({ campaignId, chapterId }: { campaignId: string; chapte
   </p> : null;
 }
 
-function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] }) {
+function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: boolean; issues: Issue[] }) {
   const state = useEditor();
   const release = useReleaseArt();
   const [unlocking, setUnlocking] = useState(false);
@@ -1327,6 +1332,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const text = (key: string) => localized(state.lang, state.locale, key);
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
+  const toolbar = quest && <EntryToolbar key={quest.id} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
     <div className="quest-overview">
       <div className="inspector-heading">
@@ -1334,9 +1340,9 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
         <div><strong className="quest-title"><MiddleText>{text(quest.titleKey) || quest.id}</MiddleText></strong>
           <small><MiddleText>{quest.id + " · " + quest.pageId}</MiddleText></small></div>
       </div>
-      <EntryToolbar key={quest.id} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />
+      {!phone && toolbar}
     </div>
-    <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+    <QuestForm toolbar={phone && toolbar} key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <ClaimExclusion quests={campaign.quests.filter(q => selection.ids.includes(q.id))} change={state.setClaimExclusion} />
@@ -1471,7 +1477,7 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   </>;
 }
 
-function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
+function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar: ReactNode; quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
@@ -1479,7 +1485,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
   const itemNames = useEditor(state => state.itemNames);
-  const summaryContext = { locale, lang, itemNames };
+  const siteLocale = useEditor(state => state.siteLocale);
+  const summaryContext = { locale: siteLocale, projectLocale: locale, lang, itemNames };
   const title = localized(lang, locale, quest.titleKey);
   const icon = resourceName(quest.icon, "item", summaryContext);
   const appearance = uiText("ui.shapeIconIcon").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
@@ -1490,6 +1497,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     : uiText("ui.none");
   return (
     <div className="quest-sections space-y-2">
+      {toolbar}
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
@@ -1512,8 +1520,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("ui.frameSize")}
@@ -1567,7 +1575,7 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
   chapter?: Chapter;
   quest?: Quest;
 }) {
-  const locale = useEditor(state => state.locale);
+  const siteLocale = useEditor(state => state.siteLocale);
   const published = useEditor(state => state.progressModeLocked);
   const [warn, setWarn] = useState(false);
   const effective = effectiveLockedProgress(campaign, quest, chapter);
@@ -1582,7 +1590,7 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
   };
   const inherited = level !== "campaign" && !value;
   const sourceText = inherited
-    ? message(locale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective]) })
+    ? message(siteLocale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective], siteLocale) })
     : "";
   return <label className="field">{uiText("ui.lockedProgress")}
     <MiddleSelect aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>

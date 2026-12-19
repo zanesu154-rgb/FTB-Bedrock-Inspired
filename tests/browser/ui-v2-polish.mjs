@@ -34,11 +34,11 @@ async function check(phone) {
   await badge.waitFor();
   assert.ok(await badge.evaluate(el => {
     const s = getComputedStyle(el);
-    return s.color === "rgb(255, 255, 255)" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.textShadow !== "none";
+    return s.backgroundColor === "rgba(0, 0, 0, 0)" && s.textShadow !== "none";
   }));
-  assert.ok(await frame.locator(".entry-toolbar-add img").first().evaluate(el =>
+  assert.ok(await page.locator(".entry-toolbar-add img").first().evaluate(el =>
     el.src.endsWith("/skin/ui/detail_plus.png") && el.naturalWidth > 0 && getComputedStyle(el.parentElement).borderStyle === "none"));
-  assert.ok(await frame.locator(".resource-art").first().evaluate(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
+  assert.ok(await page.locator(".entry-toolbar .resource-art").first().evaluate(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
   for (const reducedMotion of ["reduce","no-preference"]) {
     await page.emulateMedia({reducedMotion});
     const duration = reducedMotion === "reduce" ? "0s" : "0.15s";

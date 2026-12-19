@@ -94,9 +94,10 @@ try {
     for (const [resolution, ratio] of [["1920x1080", 16 / 9], ["2340x1080", 19.5 / 9], ["1440x1080", 4 / 3]]) {
       await presets.selectOption(resolution);
       const screen = await page.locator(".simulated-screen").boundingBox();
-      const backdrop = await shell.locator('[data-ui-control="btb_fullscreen"]').boundingBox();
-      assert.ok(screen && backdrop && Math.abs(screen.width / screen.height - ratio) < 0.01);
-      assert.ok(Math.abs(backdrop.width - screen.width) < 1 && Math.abs(backdrop.height - screen.height) < 1);
+      assert.equal(await shell.locator('[data-ui-control="btb_fullscreen"]').count(), 0);
+      const scene = await shell.boundingBox();
+      assert.ok(screen && scene && Math.abs(screen.width / screen.height - ratio) < 0.01);
+      assert.ok(Math.abs(scene.width - screen.width) < 1 && Math.abs(scene.height - screen.height) < 1);
       const graphLayout = () => graph.evaluate(node => {
         // Compare the geometry assigned by the UI renderer, independent of focus and visibility.
         const { left, top, width, height } = node.style;

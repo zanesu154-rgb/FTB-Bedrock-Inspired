@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "Reset simulation",
+  "ui.simulateClaim": "Claim rewards",
   "ui.sameItem.label": "Require a single item type",
   "ui.sameItem.help": "When enabled, one type must meet the count on its own. Otherwise, all alternatives count together.",
   "ui.sameItem.unused": "No alternatives or item tag. The single-type setting will be omitted on export.",

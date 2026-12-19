@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "시뮬레이션 초기화",
+  "ui.simulateClaim": "보상 받기",
   "ui.sameItem.label": "한 종류의 아이템만 모으기",
   "ui.sameItem.help": "켜면 한 종류만으로 필요 수량을 채워야 합니다. 끄면 모든 후보의 수량을 합산합니다.",
   "ui.sameItem.unused": "다른 후보나 아이템 태그가 없어 내보낼 때 한 종류 설정을 생략합니다.",

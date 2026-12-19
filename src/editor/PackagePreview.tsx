@@ -251,8 +251,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
-  liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
+export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  resetSimulation: number; liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
   proofPanel?: HTMLDivElement | null;
   proofHost?: HTMLDivElement | null; phone?: boolean;
   previewLocale: SiteLocale;
@@ -288,7 +288,6 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
   const editing = !bountyOpen && state.display === "graph";
   const [closed, setClosed] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, QuestState | "cooldown" | "hourglass">>({});
-  useEffect(() => setOverrides({}), [state.projectId]);
   const questStatus = (quest: Quest) => simulatedNodeVisual(editing ? "derived" : state.preview, quest.deps,
     editing ? undefined : overrides[`${state.campaignId}/${quest.id}`]);
   const contextQuest = editing ? undefined : (id: string, x: number, y: number) => {
@@ -336,6 +335,12 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
+  useEffect(() => {
+    setOverrides({});
+    setModal(null);
+    setModalReturn(null);
+    setDetailReturn(null);
+  }, [state.projectId, resetSimulation]);
   /** The lottery panel as the preview player sees it (docs/spec/lottery.md). */
   const [lotteryPreview, setLotteryPreview] = useState<{
     reward: number; size: number; position: number; sub: number; phase: LotteryPhase; pick: number; started: number; claimed: boolean;
@@ -369,7 +374,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
     if (!demoFrame || !editing) setDetail(null);
     setBountyAbandon(false);
     setClosed(false);
-  }, [editing, bountyOpen, state.projectId]);
+  }, [editing, bountyOpen, state.projectId, resetSimulation]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
     if (!editing) return;
@@ -540,6 +545,16 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       const questPage = campaign.chapters.find(entry => entry.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
       return questVisibility(quest, visibilitySnapshot, questPage);
     };
+    const available = campaign.quests.filter(q => q.chapterId === state.chapterId && q.pageId === state.pageId &&
+      questVis(q) === "visible" && status(q) === CLAIMABLE);
+    const simulate = (targets: Quest[], result: QuestState) => {
+      if (editing || bountyOpen || !targets.length) return;
+      setOverrides(current => {
+        const next = { ...current };
+        for (const quest of targets) next[campaign.id + "/" + quest.id] = result;
+        return next;
+      });
+    };
     // Sidebar rows, as chestSlots.js assigns them: hidden chapters and folded groups take no row.
     const shownChapter = (id?: string) => {
       const entry = campaign.chapters.find(chapter => chapter.id === id);
@@ -595,8 +610,6 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
 
       }
       if (action.kind === "claim_all") {
-        const available = campaign.quests.filter(q => q.chapterId === state.chapterId &&
-          questVis(q) === "visible" && status(q) === "claimable");
         // Keep the confirmation demo accessible when no reward is being simulated.
         if (available.length && available.every(q => q.excludeFromClaimAll)) {
           return { index, label: text("tzgq.ui.claim_all_short"), data: "|batch_disabled|" };
@@ -619,6 +632,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       activeDetail && questVis(activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
     const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
+    const claimLabel = !editing && !bountyDetail && detailEntry && status(detailEntry.quest) === CLAIMABLE;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
     const modalStart = artifact?.built.modalStart ?? Infinity;
     const controls = activeModal ? modalButtons(activeModal) : [];
@@ -825,7 +839,10 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
             setDetail(action.id);
           }
         }
-        if (action?.kind === "modal_claim_all") setModal(null);
+        if (action?.kind === "modal_claim_all") {
+          simulate(available.filter(q => !q.excludeFromClaimAll), COMPLETE);
+          setModal(null);
+        }
         if (action?.kind === "modal_page") setModal(action.id ?? null);
         if (action?.kind === "modal_bounty" && bountyAvailable) {
           setModal(null);
@@ -883,12 +900,18 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
             return;
           }
         }
+        const quest = detailEntry.quest;
+        const visual = status(quest);
         if (confirmBatch) {
+          if (offset === 29 && visual === CLAIMABLE) simulate([quest], COMPLETE);
           if (offset === 29 || offset === 30) setConfirmBatch(false);
           return;
         }
         if (!editing && offset === 1 && slot.data?.includes("|claim_all_quest|")) {
           setConfirmBatch(true);
+        } else if (!editing && !bountyDetail && offset === 1) {
+          if (visual === ACTIVE) simulate([quest], quest.autoClaim ? COMPLETE : CLAIMABLE);
+          if (visual === CLAIMABLE) simulate([quest], COMPLETE);
         } else if (editing && offset === 1) {
           window.dispatchEvent(new Event("tzgq:inspect-quest"));
         } else if (offset === 0) {
@@ -910,6 +933,8 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         } else if (offset >= 23 && offset < 29 && lotteryAnimated(detailEntry.quest.rewards[offset - 23] ?? { type: "" })) {
           const reward = detailEntry.quest.rewards[offset - 23];
           if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
+        } else if (offset >= 23 && offset < 29 && quest.rewards[offset - 23] && visual === CLAIMABLE) {
+          simulate([quest], COMPLETE);
         }
         return;
       }
@@ -974,7 +999,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         // Export can trim unused phone columns. The warning needs the original width.
         pageSize: authoredPage ?? page,
         scrollThumb: artifact?.scrollThumb,
-        textures: liveShell ? liveTextures : artifact!.textures, slots, page, text, act, contextQuest, rootData, bounty: bountyOpen,
+        textures: liveShell ? liveTextures : artifact!.textures, slots, page,
+        text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
+        act, contextQuest, rootData, bounty: bountyOpen,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
@@ -1294,6 +1321,9 @@ function ReelHover({ name, style, label, children }: { name: string; style: CSSP
 }
 
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
+  // The game darkens the world behind the book. The editor stage and
+  // reference image must remain visible, including during live generation.
+  if (name === "btb_fullscreen") return null;
   // Keep fixed pictures in the same stacking context as the scrollable siblings.
   // The sticky wrappers consume no layout space and clip to the viewport.
   if (name === "graph" && !scene.editor && control.controls?.some(g => g.graph_port)) {

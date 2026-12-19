@@ -1,4 +1,6 @@
 {
+  "ui.resetSimulation": "重置模拟",
+  "ui.simulateClaim": "领取奖励",
   "ui.sameItem.label": "只能用同一种物品凑齐",
   "ui.sameItem.help": "开启后，任意一种物品单独达到数量才算完成；关闭时各备选物品数量合计。",
   "ui.sameItem.unused": "没有备选物品或物品标签，导出时将忽略同种计数。",
