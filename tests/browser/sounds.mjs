@@ -96,7 +96,29 @@ try {
 
   await event("rewardClaimed").click();
   await tab("imported").click();
-  await field("file").setInputFiles({ name: "broken.ogg", mimeType: "audio/ogg", buffer: Buffer.from("not audio") });
+  const upload = button("Import OGG");
+  for (const [width, height] of [[1600, 980], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const control of [tab("imported"), upload]) {
+      await control.locator("svg").waitFor();
+      const box = await control.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width);
+      if (width === 390) assert.ok(box.height >= 44);
+      assert.ok(await control.evaluate(el => {
+        const css = getComputedStyle(el);
+        return css.borderStyle === "solid" && parseFloat(css.borderWidth) >= 1 && css.borderColor !== "rgba(0, 0, 0, 0)";
+      }));
+    }
+    if (process.env.SOUND_SHOTS) for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, colorScheme);
+      await capture("upload-" + width + "-" + colorScheme);
+    }
+  }
+  await page.setViewportSize({ width: 1600, height: 980 });
+  const picker = page.waitForEvent("filechooser");
+  await upload.click();
+  await (await picker).setFiles({ name: "broken.ogg", mimeType: "audio/ogg", buffer: Buffer.from("not audio") });
   await dialog.getByRole("alert").filter({ hasText: "broken.ogg" }).waitFor();
   await field("file").setInputFiles({ name: "Victory.ogg", mimeType: "audio/ogg", buffer: audio });
   await choice(id).click();
