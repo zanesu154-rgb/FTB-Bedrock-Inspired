@@ -223,3 +223,41 @@ it("writes the catalog once per import, removal, undo or redo and never for task
   await pause();
   expect(writes()).toBe(3);
 });
+
+it("manages an inactive project with its own resources without switching or replacing undo history", async () => {
+  await state().createProject("Source");
+  const id = state().projectId!;
+  await state().importMainPack([await file("base")]);
+  state().setSkin("btb");
+  state().setZoom(1.5, { x: 10, y: 20 });
+  const original = JSON.parse(await state().backupProject());
+  await state().createProject("Current", "blank");
+  state().setName("Working");
+  state().setLang("en_US", "pack.name", "Working copy");
+  const current = state();
+  const changes: unknown[] = [];
+  const stop = useEditor.subscribe(next => {
+    if (next.projectId !== current.projectId || next.config !== current.config || next.lang !== current.lang ||
+        next.history !== current.history || next.historyIndex !== current.historyIndex || next.name !== current.name ||
+        next.packCatalog !== current.packCatalog || next.selection !== current.selection) changes.push(next.projectId);
+  });
+  try {
+    await state().setName("Archived", id);
+    expect((await db.projects.get(id))?.name).toBe("Archived");
+    expect(JSON.parse(await state().backupProject(id))).toEqual({ ...original, name: "Archived" });
+    await state().duplicate(id);
+    const copy = state().projects.at(-1)!;
+    expect(copy.name).toContain("Archived");
+    expect((await db.projects.get(copy.id))?.skinId).toBe("btb");
+    expect(JSON.parse(await state().backupProject(copy.id)).blobs).toEqual(original.blobs);
+    expect(original.blobs.some((b: { logicalId: string }) => b.logicalId === MAIN_PACK_CATALOG)).toBe(true);
+    await state().removeProject(id);
+    expect(await db.projects.get(id)).toBeUndefined();
+    expect(await db.sessions.get(id)).toBeUndefined();
+    expect(await db.blobs.where("projectId").equals(id).count()).toBe(0);
+    expect(state().projects.some(p => p.id === id)).toBe(false);
+    expect(changes).toEqual([]);
+  } finally { stop(); }
+  await state().removeProject();
+  expect(state().projectId).not.toBe(current.projectId);
+});

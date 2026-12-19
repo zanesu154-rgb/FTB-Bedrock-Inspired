@@ -505,6 +505,75 @@ function useTopbarMenus() {
   return header;
 }
 
+type ListedProject = { id: string; name: string; updatedAt: number };
+type ProjectDialog = { action: "rename" | "delete"; project: ListedProject };
+
+function ProjectList() {
+  const projects = useEditor(state => state.projects);
+  const current = useEditor(state => state.projectId);
+  const site = useEditor(state => state.siteLocale);
+  const [dialog, setDialog] = useState<ProjectDialog>();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const press = useMenuLongPress(500);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await action();
+      setDialog(undefined);
+    } catch (error) {
+      window.alert(errorMessage(error));
+    } finally { setBusy(false); }
+  }
+  return <>
+    {projects.map(project => {
+      const { id } = project;
+      const duplicateName = projects.some(other => other.id !== id && other.name === project.name);
+      const when = duplicateName ? new Date(project.updatedAt).toLocaleString(locales[site].tag, {
+        hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+      }) : "";
+      const open = () => void run(() => useEditor.getState().selectProject(id));
+      const menu = (x: number, y: number) => openContextMenu(x, y, [
+        ...(current === id ? [] : [{ label: uiText("ui.projects.open"), run: open }]),
+        { label: uiText("ui.rename"), run: () => { setName(project.name); setDialog({ action: "rename", project }); } },
+        { label: uiText("ui.copy"), run: () => void run(() => transfer(useEditor.getState().duplicate(id))) },
+        { label: uiText("ui.projects.backup"), run: () => void run(() => exportBackup(id)) },
+        { label: uiText("ui.delete"), run: () => setDialog({ action: "delete", project }) },
+      ]);
+      return <div key={id} className="project-list-row"
+        onPointerDown={event => { if (!busy) press.begin(event, menu); }}
+        onPointerMove={press.move} onPointerCancel={press.clear} onPointerUp={press.clear}
+        onContextMenu={event => event.preventDefault()}
+        onClickCapture={event => {
+          if (event.detail && press.suppressClick()) { event.preventDefault(); event.stopPropagation(); }
+        }}>
+        <button disabled={busy} aria-current={current === id || undefined} title={project.name} onClick={event => {
+          event.currentTarget.closest("details")?.removeAttribute("open");
+          if (id !== current) open();
+        }}>{current === id ? "✓ " : ""}{project.name}{when && " · " + when}</button>
+        <button disabled={busy} aria-label={uiText("ui.projects.actions") + " " + project.name} aria-haspopup="menu"
+          onClick={event => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            menu(rect.left, rect.bottom);
+          }}>⋯</button>
+      </div>;
+    })}
+    {dialog && <Modal busy={busy} title={uiText(dialog.action === "rename" ? "ui.renameProject" : "ui.deleteProject")}
+      onClose={() => setDialog(undefined)} onSubmit={() => {
+        if (dialog.action === "rename" && !name.trim()) return;
+        void run(() => dialog.action === "rename" ? useEditor.getState().setName(name, dialog.project.id)
+          : useEditor.getState().removeProject(dialog.project.id));
+      }} footer={dialog.action === "rename"
+        ? <button className="modal-action" disabled={busy || !name.trim()}>{uiText("ui.confirm")}</button>
+        : <button className="danger" disabled={busy}>{uiText("ui.delete")}</button>}>
+      {dialog.action === "rename"
+        ? <label className="field">{uiText("ui.projectName")}<input autoFocus required value={name} onChange={event => setName(event.target.value)} /></label>
+        : <><strong style={{ overflowWrap: "anywhere" }}>{dialog.project.name}</strong><p>{uiText("ui.deleteThisProjectThisCannotBeUndone")}</p></>}
+    </Modal>}
+  </>;
+}
+
 function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference }: {
   layout: ReturnType<typeof useLayout>; phone: Phone; setHost: (element: HTMLDivElement | null) => void;
   epoch?: number;
@@ -514,7 +583,6 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
 }) {
   const state = useEditor();
   const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [sourceLocale, setSourceLocale] = useState(state.siteLocale);
   const [posting, setPosting] = useState(() => {
     const entry = new URLSearchParams(location.search).get("community");
@@ -539,21 +607,12 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         <div className="file-menu-items" data-tour="file">
           <div className="menu-group">
             <p className="menu-label">{uiText("ui.myProjects")}</p>
-            <Field label={uiText("ui.renameProject")} value={state.name} onCommit={state.setName} />
-            {state.projects.map(project => {
-              const duplicated = state.projects.filter(entry => entry.name === project.name).length > 1;
-              const when = new Date(project.updatedAt).toLocaleString(locales[state.siteLocale].tag, { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
-              const current = project.id === state.projectId;
-              return <button key={project.id} aria-current={current || undefined} onClick={event => {
-                event.currentTarget.closest(".file-menu")?.removeAttribute("open");
-                void state.selectProject(project.id);
-              }}>{current ? "✓ " : ""}{project.name}{duplicated ? ` · ${when}` : ""}</button>;
-            })}
+            <ProjectList />
           </div>
           <div className="menu-group">
             <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.new")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
-            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void state.duplicate(); }}>{uiText("ui.duplicateThisProject")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} /></div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /></div>
@@ -575,9 +634,6 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
               setHistoryOpen(true);
             }}>{dictionaryText("news.menu")}</button>}
             <button onClick={() => setShortcuts(true)}>{uiText("ui.keyboardShortcuts")}</button>
-          </div>
-          <div className="menu-group">
-            <button className="danger" onClick={() => setDeleting(true)}>{uiText("ui.deleteThisProject")}</button>
           </div>
         </div>
   );
@@ -675,12 +731,6 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
           .map(([label, key]) => <div key={key}><dt>{uiText(label)}</dt><dd><kbd>{key}</kbd></dd></div>)}
       </dl>
     </Modal>}
-    {deleting && <Modal title={uiText("ui.deleteProject")} onClose={() => setDeleting(false)} onSubmit={() => {
-      setDeleting(false);
-      void state.removeProject();
-    }} footer={<button className="danger">{uiText("ui.delete")}</button>}>
-      <p>{uiText("ui.deleteThisProjectThisCannotBeUndone")}</p>
-    </Modal>}
   </>;
   // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
   const compactMenu = <details key="compact" className="compact-menu project-picker">
@@ -698,7 +748,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       {phone === "landscape" && <div className="phone-tools-host" ref={setHost} />}
-      <span className="topbar-spacer" />
+      <span className="topbar-spacer project-current-name" title={state.name}>{state.name}</span>
       <button className="issue-dot" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}
         aria-label={hintsOnly ? uiText("ui.hint") : issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
         {issues.length ? (blocking.length || warningCount || issues.length) : "✓"}
@@ -722,7 +772,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-status" role="status">{saveText}</span>
-      <span className="topbar-spacer" />
+      <span className="topbar-spacer project-current-name" title={state.name}>{state.name}</span>
       {editorLevel}
       <div className="topbar-actions">
         <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}>
@@ -2162,8 +2212,8 @@ function Backup({ epoch }: { epoch?: number }) {
   );
 }
 
-async function exportBackup() {
-  const json = await transfer(useEditor.getState().backupProject());
+async function exportBackup(id?: string) {
+  const json = await transfer(useEditor.getState().backupProject(id));
   downloadFile(new Blob([json], { type: "application/json" }), "tzgq-project.json");
 }
 

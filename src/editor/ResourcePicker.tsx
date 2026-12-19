@@ -62,8 +62,17 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
       .map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
   }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, restriction, importedResources]);
   const needle = query.trim().toLowerCase();
-  const matches = options.filter(entry => (!target.tame || allEntities || tameable.has(entry.id)) && [entry.id, entry.en_US, entry.zh_CN, display(entry)].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
-  const isTechnical = (id: string) => technicalResource(kind, id, importedResources, entityVisibility, release);
+  const canTame = (id: string) => tameable.has(id) || importedResources[catalogKeyFor("entity", id)]?.tameable === true;
+  const matches = options.filter(entry => {
+    if (target.tame && !allEntities && !canTame(entry.id)) return false;
+    return [entry.id, entry.en_US, entry.zh_CN, display(entry)].some(text =>
+      text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " ")));
+  });
+  const isTechnical = (id: string) => {
+    // A tameable component is stronger evidence than the missing-health heuristic.
+    if (target.tame && canTame(id) && entityVisibility[id] === undefined) return false;
+    return technicalResource(kind, id, importedResources, entityVisibility, release);
+  };
   function groupEntries(entries: typeof matches) {
     const groups = new Map<string, typeof matches>();
     for (const entry of entries) {

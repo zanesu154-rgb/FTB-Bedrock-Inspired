@@ -2029,5 +2029,8 @@
   "ui.bookItem.packRequired": "Tải biểu tượng gói lên.",
   "ui.bookItem.invalidName": "Tên có tối đa 48 ký tự và không được chứa ký tự điều khiển.",
   "ui.update.available": "Có phiên bản mới v{version}. Nhấn vào đây để tải lại.",
-  "ui.update.busy": "Đang lưu, tải lên hoặc xuất. Vui lòng tải lại sau."
+  "ui.update.busy": "Đang lưu, tải lên hoặc xuất. Vui lòng tải lại sau.",
+  "ui.projects.actions": "Thao tác dự án",
+  "ui.projects.open": "Mở",
+  "ui.projects.backup": "Xuất bản sao lưu"
 }

@@ -46,6 +46,8 @@ it("round-trips the complete backup and leaves the database intact when import f
   expect(await restored.backupProject()).toBe(text);
 
   await restored.duplicate();
+  expect(useEditor.getState().projectId).toBe(restored.projectId);
+  await restored.selectProject(useEditor.getState().projects.at(-1)!.id);
   const copy = useEditor.getState();
   expect(copy.projectId).not.toBe(restored.projectId);
   expect(copy.config).toEqual(restored.config);
