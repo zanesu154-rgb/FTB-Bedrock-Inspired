@@ -38,6 +38,7 @@ export function canonicalize(config: QuestConfig, requirements?: ChapterRequirem
             id: page.id,
             width: page.width,
             height: page.height,
+            ...(page.skipWhenEmpty ? { skipWhenEmpty: true } : {}),
             ...(page.visibilityMode && page.visibilityMode !== "all" ? { visibilityMode: page.visibilityMode } : {}),
             edges: exportedEdges(config, campaign.id, chapter.id, page.id).map((edge) => ({
               from: edge.from,

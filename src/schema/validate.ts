@@ -693,6 +693,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
+        if (page.skipWhenEmpty && page.visibilityMode !== "lookahead" && !onPage.some(q => q.visibility === "hidden")) {
+          push({ severity: "info", code: "page.skipUnused", message: message(site, "ui.page.skipUnused"),
+            loc: { ...ploc, field: "skipWhenEmpty" } });
+        }
         const drawn = visibleEdges(edges, onPage);
         for (const quest of onPage) {
           if (quest.deps.length && quest.deps.every(id => onPage.some(q => q.id === id) &&

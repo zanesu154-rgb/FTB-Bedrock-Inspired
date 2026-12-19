@@ -348,6 +348,7 @@ const backgroundLayers = z.array(backgroundLayer).refine(list => new Set(list.ma
 
 const pageV2 = page.extend({
   backgroundLayers,
+  skipWhenEmpty: z.boolean().optional(),
   visibilityMode: z.enum(["all", "lookahead"]).optional(),
   /** undefined follows the chapter, null clears this page, an object overrides it. */
   background: backgroundConfig.nullable().optional(),

@@ -802,6 +802,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
   const phoneHeight = phone === "portrait" && canvasFrame ? `min(${100 * canvasFrame.height / canvasFrame.width}vw, 55dvh)` : undefined;
+  const [skippedPages, setSkippedPages] = useState<string[]>([]);
   const [resetSimulation, setResetSimulation] = useState(0);
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
     <label><span>{uiText("ui.simulateProgress")}</span> <MiddleSelect value={state.preview} aria-label={uiText("ui.simulateProgress")}
@@ -824,7 +825,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         {!phone && !bountyOpen && chapter && <label className="page-choice">{uiText("ui.page")}
           <MiddleSelect aria-label={uiText("ui.page")} value={state.pageId}
             onChange={event => state.openPage(state.campaignId, chapter.id, event.target.value)}>
-            {chapter.pages.map(p => <option key={p.id} value={p.id}>{p.id}</option>)}
+            {chapter.pages.filter(p => state.display === "graph" || !skippedPages.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.id}</option>)}
           </MiddleSelect>
         </label>}
         {(!bountyOpen || state.config.bounty) && <MiddleSelect className="canvas-zoom" aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
@@ -871,7 +872,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
             value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
-          <PackagePreview resetSimulation={resetSimulation} liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
+          <PackagePreview onSkippedPages={setSkippedPages} resetSimulation={resetSimulation} liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
           proofHost={proofHost} phone={!!phone} previewLocale={previewLocale} reference={reference} zoom={zoom} bountyOpen={bountyOpen} onBounty={onBounty}
           simulation={simulation} setSimulation={setSimulation} referenceControls={<>
             <label className="ghost reference-picker">{uiText("ui.referenceImage")}<input type="file" accept="image/*" onChange={(event) => {
@@ -1464,6 +1465,8 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       </MiddleSelect>
       <Caption text="ui.showStartingQuestsAndUpToTwoSteps" />
     </label>
+    <Switch checked={!!page.skipWhenEmpty} onChange={state.setPageSkipWhenEmpty}>{uiText("ui.page.skip")}</Switch>
+    <Caption text="ui.page.skipHelp" />
     {advanced && <details><SectionSummary label="ui.technical" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("ui.pageID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
     <Field hint={uiText("ui.horizontalSpaceAvailableForNodes")} label={uiText("ui.width")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("ui.verticalSpaceAvailableForNodes")} label={uiText("ui.height")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />

@@ -52,6 +52,7 @@ export type BuiltPage = {
   chapterTitles: Record<string, string>;
   groupTitles?: Record<string, string>;
   pageId: string;
+  skippableChapter?: boolean;
   visibilityMode?: Page["visibilityMode"];
   layoutId: string;
   token: string;
@@ -88,6 +89,7 @@ export async function buildLayouts(config: QuestConfig, _lang?: LangPack): Promi
             chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map((group) => [group.id, group.titleKey])),
             pageId: page.id,
+            skippableChapter: chapter.pages.some(p => p.skipWhenEmpty),
             visibilityMode: page.visibilityMode,
             width: page.width,
             height: page.height,

@@ -200,6 +200,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
+  const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     entry.type === "collect" && entry.sameItem && isAnyOf(entry))));
@@ -212,6 +213,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
         let output = addonScript(script, checkAddons);
+        // Omit the navigation hooks entirely in books without skippable pages.
+        if (output.includes("@skipPages")) {
+          output = output.replace(/^\/\/ @skipPages-begin\n([\s\S]*?)^\/\/ @skipPages-end\n/gm, skipPages ? "$1" : "")
+            .replace(/\/\*@skipPages\*\/(.*?)\/\*@end\*\//g, skipPages ? "$1" : "");
+        }
         // Omit all bundle handlers and arguments for byte-identical legacy output.
         if (output.includes("@bundle")) {
           output = output.replace(/^\/\/ @bundle-begin\n([\s\S]*?)^\/\/ @bundle-end\n/gm, bundles ? "$1" : "")
