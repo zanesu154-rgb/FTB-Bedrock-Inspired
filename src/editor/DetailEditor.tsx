@@ -43,7 +43,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
   const [popover, setPopover] = useState<Popover>();
   const [editing, setEditing] = useState<"title" | "description">();
   const release = useReleaseArt();
-  const issues = useMemo(() => validate(config, { siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
+  const issues = useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
     .filter(issue => issue.loc?.campaignId === campaignId && issue.loc?.questId === quest.id),
   [config, state.siteLocale, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release]);
   const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };

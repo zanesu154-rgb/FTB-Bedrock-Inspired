@@ -35,10 +35,12 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, draftError, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { draftError?: string; list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+export function Field({ label, draftError, liveWarning, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { draftError?: string; liveWarning?: (text: string) => string | undefined; list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+  const [typing, setTyping] = useState<string>();
   const [validationError, setError] = useState<string>();
   const error = validationError ?? draftError;
   const { attributes, feedback } = useFieldIssues(field);
+  const warning = typing === undefined && feedback ? undefined : liveWarning?.(typing ?? value);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);
   commit.current = onCommit;
@@ -53,6 +55,7 @@ export function Field({ label, draftError, list, resetOnCommit, value, onCommit,
     placeholder,
     defaultValue: value,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (liveWarning) setTyping(event.currentTarget.value);
       if (error) setError(undefined);
       if (debounce === undefined) return;
       const next = event.currentTarget.value;
@@ -61,6 +64,7 @@ export function Field({ label, draftError, list, resetOnCommit, value, onCommit,
     },
     onBlur: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       clearTimeout(timer.current);
+      if (liveWarning) setTyping(undefined);
       const input = event.currentTarget;
       if (input.value === value) return;
       const problem = validate?.(input.value);
@@ -94,7 +98,7 @@ export function Field({ label, draftError, list, resetOnCommit, value, onCommit,
       )}
       {fallbackLabel && <small className="field-hint" data-project-fallback>{fallbackLabel}</small>}
       {error && <small role="alert" style={{ color: "var(--error)" }}>{error}</small>}
-      {feedback}
+      {warning ? <small role="status" data-severity="warning">{warning}</small> : typing === undefined ? feedback : null}
       {(hint || help) && <small className="field-hint">{hint ?? uiText(fieldHelp[help!])}</small>}
     </label>
   );

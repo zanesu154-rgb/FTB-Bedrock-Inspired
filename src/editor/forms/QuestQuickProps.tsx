@@ -9,7 +9,7 @@ export function QuestQuickProps({ quest, onChange }: { quest: Quest; onChange: (
   const [pickingIcon, setPickingIcon] = useState(false);
   return <>
     <button type="button" className="ghost" data-tour="detail-icon" onClick={() => setPickingIcon(true)}>{uiText("ui.chooseIcon")}</button>
-    <QuestIconInput value={quest.icon} alternatives={quest.iconIds} choose={(icon, iconIds) => onChange({ icon, iconIds })} />
+    <QuestIconInput questId={quest.id} value={quest.icon} alternatives={quest.iconIds} choose={(icon, iconIds) => onChange({ icon, iconIds })} />
     {pickingIcon && <IconGrid value={quest.icon} alternatives={quest.iconIds ?? []} close={() => setPickingIcon(false)}
       choose={(icon, alternatives) => {
         onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined });

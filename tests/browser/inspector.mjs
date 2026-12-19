@@ -36,6 +36,14 @@ try {
     if (process.env.BASELINE !== "1") {
       assert(await form.locator(".entry-card").count() >= 2);
       assert.match(await form.locator("summary").filter({ hasText: /^条件/ }).locator(".section-summary-value").textContent(), /提交/);
+      const iconInput = form.locator('[data-issue-field="icon"]');
+      const originalIcon = await iconInput.inputValue();
+      await iconInput.fill("mortar");
+      const missing = form.getByText("任务 supplies 的图标 mortar 缺少素材", { exact: true });
+      await missing.waitFor();
+      assert(await iconInput.evaluate(input => document.activeElement === input));
+      await iconInput.fill(originalIcon);
+      await missing.waitFor({ state: "hidden" });
       const displayText = form.getByRole("textbox", { name: "显示文字", exact: true });
       await displayText.fill("自定义补给要求");
       await displayText.press("Tab");

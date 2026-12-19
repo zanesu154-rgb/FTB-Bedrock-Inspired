@@ -25,7 +25,7 @@ export const shapeLabels = { circle: "ui.circle", square: "ui.square", diamond: 
 export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
   const skinId = useEditor(state => state.skinId);
   return <>
-    <IconField value={quest.icon} alternatives={quest.iconIds ?? []} onCommit={icon => onChange({ icon })}
+    <IconField questId={quest.id} value={quest.icon} alternatives={quest.iconIds ?? []} onCommit={icon => onChange({ icon })}
       onChoose={(icon, alternatives) => onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined })} />
     <div className="shape-picker" role="group" aria-label={uiText("ui.shape")}>
       {shapes.map(shape => <button type="button" key={shape} aria-pressed={questShape(quest) === shape} onClick={() => onChange({ shape })}>
@@ -37,8 +37,8 @@ export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch
   </>;
 }
 
-export function IconField({ value, alternatives, onCommit, onChoose, field = "icon" }: {
-  field?: string;
+export function IconField({ questId, value, alternatives, onCommit, onChoose, field = "icon" }: {
+  questId?: string; field?: string;
   value: string; alternatives?: string[]; onCommit: (icon: string) => void;
   onChoose?: (icon: string, alternatives?: string[]) => void;
 }) {
@@ -54,7 +54,7 @@ export function IconField({ value, alternatives, onCommit, onChoose, field = "ic
         <IconUpload onSelect={onCommit} />
       </div>
     </div>
-    {onChoose ? <QuestIconInput value={value} alternatives={alternatives} choose={onChoose} /> :
+    {onChoose ? <QuestIconInput questId={questId} value={value} alternatives={alternatives} choose={onChoose} /> :
       <Field field={field} label={uiText("ui.icon")} value={value} onCommit={onCommit}
         validate={singleIconError} hint={uiText("ui.enterAVanillaIdentifierOrSelectAnImported")} />}
     {picking && <IconGrid value={value} alternatives={alternatives} close={() => setPicking(false)} choose={(icon, ids) => {
@@ -64,20 +64,27 @@ export function IconField({ value, alternatives, onCommit, onChoose, field = "ic
   </>;
 }
 
+export function missingIconWarning(text: string, known: ReadonlySet<string>, id: string, chapter = false) {
+  const icon = text.split(",").map(part => part.trim()).find(part => part && !part.includes(":") && !known.has(part));
+  return icon ? translate(chapter ? "validation.chapterIcon" : "validation.questIcon", { id, icon }) : undefined;
+}
+
 export function singleIconError(text: string) {
   return text.includes(",") ? uiText("ui.singleIconOnly") : undefined;
 }
 
-export function QuestIconInput({ value, alternatives = [], choose }: {
-  value: string; alternatives?: string[]; choose: (icon: string, ids?: string[]) => void;
+export function QuestIconInput({ questId, value, alternatives = [], choose }: {
+  questId?: string; value: string; alternatives?: string[]; choose: (icon: string, ids?: string[]) => void;
 }) {
   const skin = useEditor(state => state.skinId);
   const urls = useEditor(state => state.iconUrls);
   const [warningFor, setWarningFor] = useState<string>();
   const current = [value, ...alternatives].join(", ");
-  const parse = (text: string) => parseQuestIcons(text, skinView(skin, Object.keys(urls)).icons);
+  const known = useMemo(() => skinView(skin, Object.keys(urls)).icons, [skin, urls]);
+  const parse = (text: string) => parseQuestIcons(text, known);
   return <>
     <Field key={current} resetOnCommit field="icon" label={uiText("ui.icon")} value={current} hint={uiText("ui.iconSequenceHint")}
+      liveWarning={text => missingIconWarning(text, known, questId ?? "")}
       validate={text => {
         const { error } = parse(text);
         return error && translate("ui.invalidIconEntry", error);

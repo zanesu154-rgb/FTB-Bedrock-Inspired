@@ -156,6 +156,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   }
   const catalog = await readStoredCatalog(blobs.find(row => row.logicalId === MAIN_PACK_CATALOG)?.blob);
   const errors = validate(document.config, {
+    missingIconSeverity: "warning",
     itemNames: importedNames(catalog.resources), importedResources: catalog.resources,
     siteLocale,
     lang: document.lang, skin: skinView(skinId, icons.keys()), progressModeLocked, lockedModes, backgrounds,

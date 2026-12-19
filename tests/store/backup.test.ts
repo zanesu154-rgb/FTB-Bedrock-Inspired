@@ -1,5 +1,7 @@
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
+import { validate } from "../../src/schema/validate";
+import { skinView } from "../../src/skin/vanilla-icons";
 import { BOOK_BACKGROUND_ID } from "../../src/export/background";
 import { encodePNG } from "../../src/export/png";
 import { useEditor } from "../../src/store/editorStore";
@@ -83,4 +85,26 @@ it("migrates the retired prototype skin when opening projects and importing back
 
   await editor.restoreProject(JSON.stringify({ ...backup, skinId: "prototype" }));
   expect(useEditor.getState().skinId).toBe("adrift");
+});
+
+it("restores missing task and chapter icons as editable warnings until replaced", async () => {
+  const state = useEditor.getState;
+  await state().createProject();
+  const backup = JSON.parse(await state().backupProject());
+  const campaign = backup.config.campaigns[0];
+  const quest = campaign.quests[0];
+  const chapter = campaign.chapters[0];
+  quest.icon = chapter.icon = "mortar";
+  await state().restoreProject(JSON.stringify(backup));
+  const warnings = () => validate(state().config, {
+    missingIconSeverity: "warning", siteLocale: "zh_CN", lang: state().lang,
+    skin: skinView(state().skinId, Object.keys(state().iconUrls)),
+  }).filter(issue => issue.code === "texture.unknown");
+  expect(warnings()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ severity: "warning", message: `任务 ${quest.id} 的图标 mortar 缺少素材` }),
+    expect.objectContaining({ severity: "warning", message: `章节 ${chapter.id} 的图标 mortar 缺少素材` }),
+  ]));
+  await state().updateQuest(quest.id, { icon: "minecraft:stone" });
+  state().setChapterIcon(chapter.id, "minecraft:book");
+  expect(warnings()).toEqual([]);
 });
