@@ -42,7 +42,7 @@ import { openContextMenu } from "./ContextMenu";
 import type { Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
-import { compactCount } from "../export/compactCount";
+import { conditionProgressText } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, dependencyState, LOCKED, type QuestState } from "../export/contract";
@@ -698,10 +698,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       } else if (activeChoice && choicePreview !== null) {
         addData(d + 4, `|choice:${choicePreview}|`);
         quest.conditions.forEach((entry, i) => {
-          const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
           const complete = visual === "claimable" || visual === "complete";
           addData(d + 5 + i, complete ? "|done|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, `${compactCount(complete ? count : 0)}/${compactCount(count)}`);
+          addData(d + DETAIL_PROGRESS_START + i, conditionProgressText(entry, complete));
         });
         quest.rewards.forEach((_, i) => {
           addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
@@ -744,11 +743,10 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         if (prev.length) addData(d + DETAIL_PREV_SLOT, "|enabled|", text("tzgq.ui.nav_view_prev"));
         if (next.length) addData(d + DETAIL_NEXT_SLOT, "|enabled|", text("tzgq.ui.nav_view_next"));
         quest.conditions.forEach((entry, i) => {
-          const count = "count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1;
           const complete = visual === "claimable" || visual === "complete";
           const ready = visual === "active" && entry.type === "checkmark";
           addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, `${compactCount(complete ? count : 0)}/${compactCount(count)}`);
+          addData(d + DETAIL_PROGRESS_START + i, conditionProgressText(entry, complete));
           if (ready) {
             addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
           }
@@ -1029,7 +1027,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         </div>;
       } else if (displayScale > 0) content = <div className="package-scaled"
         data-fit-width={zoom === "fit" && !crop ? surface.width * Math.min(space.height / surface.height, 1) : undefined}
-        key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
+        key={state.display} style={{
         width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
         height: (crop ? crop.height * gui.scale : surface.height) * displayScale,
       }}>
@@ -1061,6 +1059,21 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       </div>;
     }
   }
+  // The editor can lay out the live graph synchronously. The player view
+  // depends on generated slots. Keep its last committed scene inert until
+  // the new page has both a control and measured viewport dimensions.
+  const previous = useRef<{ project: typeof projectId; content: ReactNode } | null>(null);
+  const player = !editing && !bountyOpen && !closed && !inspect;
+  const measured = !!artifactPage && space.width > 0 && space.height > 0;
+  const pending = player && !measured && !error && previous.current?.project === projectId;
+  useLayoutEffect(() => {
+    if (!player || error) previous.current = null;
+    else if (measured) previous.current = { project: projectId, content };
+  });
+  useLayoutEffect(() => {
+    if (!pending && !widthFit) viewport.current?.scrollTo(0, 0);
+  }, [state.campaignId, state.chapterId, state.pageId, pending]);
+
   const proofTools = <details className="proof-tools" open={proofOpen} onToggle={event => {
       const open = event.currentTarget.open;
       setProofOpen(open);
@@ -1140,9 +1153,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
         {error || uiText("ui.preparing") + "…"}
       </div>
     )}
-    <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" hidden={inspect}>{closed && !editing ? <div className="preview-message">
+    <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" inert={pending} hidden={inspect}>{closed && !editing ? <div className="preview-message">
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("ui.reopenQuestBook")}</button>
-    </div> : content}</div>
+    </div> : pending ? previous.current?.content : content}</div>
     {inspect && <div className="texture-inspector">
       {artifact ? [...artifact.textures.entries()].map(([name, texture]) => <section key={name}>
         <h3>{name}</h3>

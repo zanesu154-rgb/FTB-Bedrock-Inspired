@@ -1,4 +1,4 @@
-import { publicUrl } from "../publicUrl";
+import { EntryPlus } from "./EntryVisuals";
 import { demoFrame } from "./tour/demo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -165,7 +165,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);
-        }}><img src={publicUrl("skin/ui/detail_plus.png")} width={16} height={16} alt="" draggable={false} /></button>}
+        }}><EntryPlus /></button>}
     </>;
   };
 
