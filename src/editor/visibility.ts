@@ -4,7 +4,7 @@ import type { PageVisibilityMode, QuestVisibility } from "../schema/quest";
 export type VisibilityQuest = {
   id: string;
   deps: readonly string[];
-  reveal?: { quests: readonly string[] };
+  reveal?: { quests: readonly string[]; mode?: "all" | "any" | number };
   depMode?: "all" | "any" | "count";
   depCount?: number;
   visibility?: QuestVisibility;
@@ -19,7 +19,9 @@ export type VisibilitySnapshot = {
 function revealed(node: VisibilityQuest, snapshot: VisibilitySnapshot) {
   const ids = node.reveal?.quests;
   if (!ids?.length || !node.visibility || node.visibility === "visible") return false;
-  return thresholdMet(ids, node.depMode ?? "all", Math.min(node.depCount ?? 1, new Set(ids).size), snapshot.complete);
+  const mode = node.reveal?.mode ?? node.depMode ?? "all";
+  const count = typeof mode === "number" ? mode : node.depCount ?? 1;
+  return thresholdMet(ids, typeof mode === "number" ? "count" : mode, Math.min(count, new Set(ids).size), snapshot.complete);
 }
 
 /** Mirrors public/template/Quests_BP/scripts/progress/store.js questVisibility. */

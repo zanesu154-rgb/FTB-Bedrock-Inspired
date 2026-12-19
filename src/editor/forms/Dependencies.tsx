@@ -1,4 +1,4 @@
-import { REVEAL_LIMIT, revealIds, separateReveal } from "../../schema/reveal";
+import { REVEAL_LIMIT, revealGroup, type RevealMode, revealIds, separateReveal } from "../../schema/reveal";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { jumpToQuest } from "../questSearch";
 import { deadlockPath } from "../../schema/dependencies";
@@ -47,6 +47,8 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
   const countField = useFieldIssues("depCount");
   const split = separateReveal(quest);
   const display = revealIds(quest);
+  const mode = quest.reveal?.mode;
+  const setMode = (value: RevealMode) => onChange({ reveal: revealGroup(quest.deps, display, value) });
   const rows = split ? [...new Set([...quest.deps, ...display])] : quest.deps;
   const full = !!quest.reveal && display.length >= REVEAL_LIMIT;
   const candidates = all.filter(entry => !blocked.has(entry.id) && !rows.includes(entry.id) &&
@@ -55,6 +57,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
   return <div className="dependency-picker" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setShow(false);
   }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(135px, 100%), 1fr))", gap: 8 }}>
     <label className="field">{uiText("ui.dependencyMode")}
       <MiddleSelect aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
         const depMode = event.target.value as Quest["depMode"];
@@ -63,6 +66,24 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
         <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option><option value="count">{uiText("ui.completeNPrerequisites")}</option>
       </MiddleSelect>
     </label>
+    {split && display.length > 0 && <label className="field">{uiText("ui.reveal.mode")}
+      <MiddleSelect aria-label={uiText("ui.reveal.mode")} disabled={display.length > REVEAL_LIMIT}
+        value={typeof mode === "number" ? "count" : mode ?? "follow"}
+        onChange={event => {
+          const value = event.target.value;
+          setMode(value === "count" ? 1 : value === "all" || value === "any" ? value : undefined);
+        }}>
+        <option value="follow">{uiText("ui.reveal.follow")}</option>
+        <option value="all">{uiText("ui.all")}</option>
+        <option value="any">{uiText("ui.any")}</option>
+        <option value="count">{uiText("ui.completeNPrerequisites")}</option>
+      </MiddleSelect>
+    </label>}
+    </div>
+    {split && typeof mode === "number" && <label className="field">{uiText("ui.reveal.count")}
+      <input type="number" min={1} value={mode}
+        onChange={event => setMode(Math.max(1, Math.floor(Number(event.target.value) || 1)))} />
+    </label>}
     {quest.depMode === "count" && <label className="field">{uiText("ui.requiredPrerequisiteCount")}
       <input {...countField.attributes} type="number" min={1} value={quest.depCount ?? 1}
         onChange={event => onChange({ depCount: Math.max(1, Math.floor(Number(event.target.value) || 1)) })} />

@@ -12,12 +12,17 @@ it("keeps old backups unchanged and round trips separated and explicitly empty d
   const [, a, b] = project.config.campaigns[0].quests;
   expect(a).not.toHaveProperty("reveal");
   a.visibility = "hidden";
-  a.reveal = {quests:[b.id]};
+  a.reveal = {quests:[b.id], mode: 2};
   b.visibility = "secret";
   b.revealEmpty = true;
   const restored = await decodeBackup(await encodeBackup(project, project.view!, []));
   expect(restored.config.campaigns[0].quests.slice(1,3)).toEqual([a,b]);
   expect(JSON.stringify(canonicalize(restored.config))).not.toContain("revealEmpty");
+  for (const invalid of [0, -1, 1.5]) {
+    a.reveal.mode = invalid;
+    expect(() => parseConfig(project.config)).toThrow();
+  }
+  delete a.reveal.mode;
   a.reveal.quests = [];
   expect(() => parseConfig(project.config)).toThrow();
   a.reveal.quests = Array.from({length:16}, (_,i) => "id_" + i);
@@ -45,4 +50,10 @@ it("changes only the quest configuration and conditional visibility handler, not
   const source = new TextDecoder().decode(after.files.get(store));
   expect(source).toContain("function revealed");
   expect(source).not.toContain("@reveal");
+  target.reveal.mode = "any";
+  const independent = await buildPackFiles(input);
+  expect(canonicalize(config).campaigns[0].quests[1]).toMatchObject({ reveal: { quests: ["hunter"], mode: "any" } });
+  expect([...independent.files.keys()].filter(key =>
+    !Buffer.from(independent.files.get(key)!).equals(Buffer.from(after.files.get(key)!))
+  )).toEqual(["Quests_BP/scripts/config/quests_config.js"]);
 });
