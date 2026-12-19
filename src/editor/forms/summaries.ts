@@ -11,7 +11,7 @@ import type { ItemNames } from "../mainPack";
 import { catalogLocale, type SiteLocale as Locale } from "../../i18n/registry";
 import { pickerName } from "../resourceNames";
 import { resolveProjectText } from "../../schema/projectText";
-export type SummaryContext = { locale: Locale; itemNames?: ItemNames; lang?: LangPack };
+export type SummaryContext = { locale: Locale; projectLocale?: Locale; itemNames?: ItemNames; lang?: LangPack };
 
 const isEntityType = (type: string) => type === "kill" || type === "interact_entity";
 const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
@@ -135,7 +135,7 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
 
 export function leafRewardSummary(reward: LeafReward, context: SummaryContext): string {
   if (reward.type === "bundle") {
-    const name = context.lang && resolveProjectText(context.lang, context.locale, reward.textKey).value.trim();
+    const name = context.lang && resolveProjectText(context.lang, context.projectLocale ?? context.locale, reward.textKey).value.trim();
     return message(context.locale, "ui.bundle.summary", { name: name || "…", n: reward.items.length });
   }
   if (reward.type === "item") {
@@ -147,7 +147,7 @@ export function leafRewardSummary(reward: LeafReward, context: SummaryContext): 
       .replace("{count}", String(reward.amount));
   }
   if (reward.type === "command") {
-    const label = context.lang && resolveProjectText(context.lang, context.locale, reward.textKey).value.trim();
+    const label = context.lang && resolveProjectText(context.lang, context.projectLocale ?? context.locale, reward.textKey).value.trim();
     return label || reward.command || uiText("ui.commandReward", context.locale);
   }
   return uiText("ui.lootTableName", context.locale).replace("{name}", () => {

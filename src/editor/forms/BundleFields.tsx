@@ -6,6 +6,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { ResourceField } from "../ResourcePicker";
 import { IconField } from "./Appearance";
 import { Field, projectField } from "./Field";
+import { useEditor } from "../../store/editorStore";
 import { leafRewardSummary } from "./summaries";
 
 type Bundle = Extract<LeafReward, { type: "bundle" }>;
@@ -44,9 +45,10 @@ export function BundleFields({ entry, fieldPrefix, advanced, locale, lang, setLa
       return Number(row.getAttribute("data-bundle-row"));
     }
   }
+  const siteLocale = useEditor(state => state.siteLocale);
   const icon = (id: string) => onChange({ ...entry, icon: id.trim() || undefined });
   return <div className="bundle-fields">
-    <p className="entry-summary">{leafRewardSummary(entry, { locale, lang })}</p>
+    <p className="entry-summary">{leafRewardSummary(entry, { locale: siteLocale, projectLocale: locale, lang })}</p>
     <Field field={`${fieldPrefix}.textKey`} label={uiText("ui.name")} labelExtra="*"
       {...projectField(lang, locale, entry.textKey)}
       onCommit={value => setLang(locale, entry.textKey, value.trim() || undefined)} />

@@ -48,7 +48,7 @@ export const conditionChoices = {
 } as const;
 /** Rarity picker for a reward or a lottery / choice option: frame in the lottery, name colour in tooltips. */
 function RaritySelect<T extends { rarity?: Rarity }>({ value, onChange }: { value: T; onChange: (next: T) => void }) {
-  const locale = useEditor(state => state.locale);
+  const locale = useEditor(state => state.siteLocale);
   return <MiddleSelect data-tour="rarity" aria-label={uiText("ui.rarity")} value={value.rarity ?? "common"} onChange={event => {
     const rarity = event.target.value as Rarity;
     const { rarity: _rarity, ...rest } = value;
@@ -153,10 +153,11 @@ export function nextEntryId(entries: { id: string }[], prefix: string) {
 }
 
 function useContextForSummary() {
-  const locale = useEditor(state => state.locale);
+  const locale = useEditor(state => state.siteLocale);
+  const projectLocale = useEditor(state => state.locale);
   const lang = useEditor(state => state.lang);
   const itemNames = useEditor(state => state.itemNames);
-  return { locale, lang, itemNames };
+  return { locale, projectLocale, lang, itemNames };
 }
 
 function conditionTargetKey(entry: Condition): string {
@@ -226,7 +227,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       const targetChanged = initialTargets.current.get(trackKey) !== currentTarget;
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
-      const placeholder = conditionPlaceholder(entry, context);
+      const placeholder = conditionPlaceholder(entry, { ...context, locale: context.projectLocale });
       const entityId = entry.type === "kill" ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
       const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
       const target = entryTarget(entry);
@@ -334,7 +335,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
         {entry.type === "collect" && entry.consume === true && <small className="field-hint">{uiText("ui.submitAfterUnlock")}</small>}
         <Field field={`conditions.${index}.textKey`} label={uiText("ui.displayText")}
-          {...projectField(context.lang, context.locale, entry.textKey, placeholder)}
+          {...projectField(context.lang, context.projectLocale, entry.textKey, placeholder)}
           hint={uiText("ui.leaveBlankToUseTheDefaultTextAbove")}
           onCommit={value => onConditionText ? onConditionText(entry.id, value) : setConditionText(quest.id, entry.id, value)} />
       </EntryCard>;
@@ -445,7 +446,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                 <IntegerField min={1} max={MAX_POOL_WEIGHT} field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
                   onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: value }))} />
                 <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
-                  locale={context.locale} lang={context.lang} setLang={setLang}
+                  locale={context.projectLocale} lang={context.lang} setLang={setLang}
                   onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />
               </div>;
             })}
@@ -479,7 +480,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                   {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("ui.delete")}</button>}
                 </div>
                 <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
-                  locale={context.locale} lang={context.lang} setLang={setLang}
+                  locale={context.projectLocale} lang={context.lang} setLang={setLang}
                   onChange={nextLeaf => replaceOptions(changeAt(entry.options, k, nextLeaf))} />
               </div>;
             })}
@@ -490,7 +491,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         ) : (<>
           <div data-tour="reward-rarity" className="field"><span>{uiText("ui.rarity")}</span><RaritySelect value={entry} onChange={replace} /></div>
           <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
-            locale={context.locale} lang={context.lang} setLang={setLang}
+            locale={context.projectLocale} lang={context.lang} setLang={setLang}
             onChange={next => { if (next.type !== "bundle") replace({ id: entry.id, ...next }); }} />
         </>)}
       </EntryCard>;

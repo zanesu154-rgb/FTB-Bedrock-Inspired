@@ -1294,6 +1294,9 @@ function ReelHover({ name, style, label, children }: { name: string; style: CSSP
 }
 
 function drawControl(name: string, control: UiControl, parent: Rect, scene: Scene, inherited?: Slot, caption?: string): ReactNode {
+  // The game darkens the world behind the book. The editor stage and
+  // reference image must remain visible, including during live generation.
+  if (name === "btb_fullscreen") return null;
   // Keep fixed pictures in the same stacking context as the scrollable siblings.
   // The sticky wrappers consume no layout space and clip to the viewport.
   if (name === "graph" && !scene.editor && control.controls?.some(g => g.graph_port)) {

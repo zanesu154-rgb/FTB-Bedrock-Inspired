@@ -1479,7 +1479,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
   const lang = useEditor((state) => state.lang);
   const setLang = useEditor((state) => state.setLang);
   const itemNames = useEditor(state => state.itemNames);
-  const summaryContext = { locale, lang, itemNames };
+  const siteLocale = useEditor(state => state.siteLocale);
+  const summaryContext = { locale: siteLocale, projectLocale: locale, lang, itemNames };
   const title = localized(lang, locale, quest.titleKey);
   const icon = resourceName(quest.icon, "item", summaryContext);
   const appearance = uiText("ui.shapeIconIcon").replace("{shape}", uiText(shapeLabels[questShape(quest)])).replace("{icon}", () => icon);
@@ -1512,8 +1513,8 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
-      <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), locale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), locale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("ui.frameSize")}
@@ -1567,7 +1568,7 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
   chapter?: Chapter;
   quest?: Quest;
 }) {
-  const locale = useEditor(state => state.locale);
+  const siteLocale = useEditor(state => state.siteLocale);
   const published = useEditor(state => state.progressModeLocked);
   const [warn, setWarn] = useState(false);
   const effective = effectiveLockedProgress(campaign, quest, chapter);
@@ -1582,7 +1583,7 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
   };
   const inherited = level !== "campaign" && !value;
   const sourceText = inherited
-    ? message(locale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective]) })
+    ? message(siteLocale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective], siteLocale) })
     : "";
   return <label className="field">{uiText("ui.lockedProgress")}
     <MiddleSelect aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
