@@ -427,6 +427,7 @@
   "ui.countXPPoints": "{count} điểm kinh nghiệm",
   "ui.countXPLevels": "{count} cấp kinh nghiệm",
   "ui.textKey": "Khóa văn bản",
+  "ui.customConditionWhen": "Văn bản tùy chỉnh sẽ thay thế toàn bộ mô tả tự động. Hãy ghi rõ các yêu cầu như vật phẩm cầm trên tay và chiều không gian vì chúng sẽ không được thêm tự động.",
   "ui.leaveBlankToUseTheDefaultTextAbove": "Để trống để dùng văn bản mặc định ở trên.",
   "ui.addCondition": "Thêm điều kiện",
   "ui.addReward": "Thêm phần thưởng",

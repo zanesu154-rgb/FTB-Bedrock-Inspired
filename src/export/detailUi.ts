@@ -984,7 +984,8 @@ export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, 
 }
 
 export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames, custom = false) {
-  const use = !custom && entry.type === "use_item" && entry.when?.onBlock?.sneaking
+  if (custom) return text;
+  const use = entry.type === "use_item" && entry.when?.onBlock?.sneaking
     ? { item: `§e${anyOfName(entry, locale, itemNames)}§r`, n: entry.count }
     : undefined;
   return withWhen(text, "when" in entry ? entry.when : undefined, locale, (id, kind) =>

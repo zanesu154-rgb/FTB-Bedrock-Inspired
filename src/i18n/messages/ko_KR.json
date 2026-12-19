@@ -427,6 +427,7 @@
   "ui.countXPPoints": "경험치 {count}점",
   "ui.countXPLevels": "경험치 {count}레벨",
   "ui.textKey": "텍스트 키",
+  "ui.customConditionWhen": "직접 입력한 문구가 자동 설명 전체를 대체합니다. 손에 든 아이템이나 차원 등의 조건은 자동으로 추가되지 않으므로 문구에 포함하세요.",
   "ui.leaveBlankToUseTheDefaultTextAbove": "비워 두면 위의 기본 텍스트를 사용합니다.",
   "ui.addCondition": "조건 추가",
   "ui.addReward": "보상 추가",
