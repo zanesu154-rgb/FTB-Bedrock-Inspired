@@ -347,6 +347,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       if ((quest.reveal || quest.revealEmpty) && !separateReveal(quest)) {
         push({ severity: "info", code: "reveal.ignored", message: message(site, "ui.reveal.ignored"), loc: revealLoc });
       }
+      if (separateReveal(quest) && quest.reveal && !quest.deps.length) {
+        push({ severity: "warning", code: "reveal.noUnlock", message: message(site, "ui.reveal.noUnlock"), loc: revealLoc });
+      }
       if (quest.visibility === "hidden" && !revealIds(quest).length) {
         push({ severity: "warning", code: "reveal.empty", message: message(site, "ui.reveal.empty"), loc: revealLoc });
       }

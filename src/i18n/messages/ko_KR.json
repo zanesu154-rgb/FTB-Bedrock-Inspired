@@ -635,6 +635,7 @@
   "ui.reveal.unlock": "잠금 해제에 필요",
   "ui.reveal.display": "표시에 필요",
   "ui.reveal.summary": "잠금 해제: {unlock} / 표시: {display}",
+  "ui.reveal.noUnlock": "잠금 해제 조건이 없으면 퀘스트가 처음부터 잠금 해제되어 표시됩니다. 표시 조건은 적용되지 않습니다. 하나 이상의 퀘스트에서 ‘잠금 해제에 필요’를 선택하세요.",
   "ui.reveal.empty": "표시 조건이 없어 잠금이 해제될 때까지 보이지 않습니다.",
   "ui.reveal.ignored": "공개 퀘스트에는 표시 조건이 적용되지 않습니다.",
   "ui.reveal.missing": "표시 조건의 퀘스트 {id}이(가) 없습니다.",

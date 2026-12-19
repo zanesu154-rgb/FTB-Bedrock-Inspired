@@ -37,6 +37,13 @@ try {
   const row = id => form.locator('.dependency-tag[data-id="'+id+'"]');
   const unlock = id => row(id).getByRole("checkbox",{name:"解锁需要"});
   const reveal = id => row(id).getByRole("checkbox",{name:"显示需要"});
+  const warning = form.locator('.dependency-picker .field-issues [data-severity="warning"]')
+    .filter({ hasText: "没有解锁条件，任务一开始就解锁并显示，显示条件不会生效。请至少勾选一个「解锁需要」。" });
+  await unlock("ready").uncheck();
+  assert.ok(await reveal("ready").isChecked());
+  await warning.waitFor();
+  await unlock("ready").check();
+  await warning.waitFor({ state: "detached" });
   await form.getByPlaceholder("搜索标题或 ID").fill("supplies");
   await form.locator(".dependency-options button").first().click();
   assert.ok(await unlock("supplies").isChecked() && await reveal("supplies").isChecked());

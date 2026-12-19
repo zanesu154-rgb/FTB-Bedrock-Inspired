@@ -99,3 +99,17 @@ it("reports missing reveal targets, circular reveal-only references and empty hi
   expect(issues()).toContainEqual(["reveal.missing","error"]);
   expect(issues()).toContainEqual(["reveal.cycle","warning"]);
 });
+
+it.each(["hidden", "secret"] as const)("warns when %s has only display prerequisites until an unlock is checked", async visibility => {
+  const {current, setDepRow, updateQuest} = setup(true);
+  const warning = () => validate(current(), context()).find(issue => issue.code === "reveal.noUnlock");
+  await updateQuest("supplies", {visibility});
+  expect(warning()).toBeUndefined();
+  setDepRow("ready", "supplies", false, true);
+  expect(warning()).toMatchObject({severity: "warning", loc: {questId: "supplies", field: "deps"}});
+  await updateQuest("supplies", {visibility: "visible"});
+  expect(warning()).toBeUndefined();
+  await updateQuest("supplies", {visibility});
+  setDepRow("hunter", "supplies", true, false);
+  expect(warning()).toBeUndefined();
+});

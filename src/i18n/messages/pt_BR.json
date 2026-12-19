@@ -635,6 +635,7 @@
   "ui.reveal.unlock": "Exigir para desbloquear",
   "ui.reveal.display": "Exigir para revelar",
   "ui.reveal.summary": "Desbloqueio: {unlock}; exibição: {display}",
+  "ui.reveal.noUnlock": "Sem requisitos de desbloqueio, a missão começa desbloqueada e visível. As condições de exibição não têm efeito. Marque “Exigir para desbloquear” em pelo menos uma missão.",
   "ui.reveal.empty": "Sem condições de exibição, a missão fica oculta até ser desbloqueada.",
   "ui.reveal.ignored": "Esta missão é pública. As condições de exibição não têm efeito.",
   "ui.reveal.missing": "A missão {id} das condições de exibição não existe.",

@@ -635,6 +635,7 @@
   "ui.reveal.unlock": "解放に必要",
   "ui.reveal.display": "表示に必要",
   "ui.reveal.summary": "解放：{unlock}／表示：{display}",
+  "ui.reveal.noUnlock": "解放条件がないため、クエストは最初から解放されて表示され、表示条件は適用されません。少なくとも一つのクエストで「解放に必要」にチェックを入れてください。",
   "ui.reveal.empty": "表示条件がないため、解放されるまで表示されません。",
   "ui.reveal.ignored": "公開クエストには表示条件が適用されません。",
   "ui.reveal.missing": "表示条件のクエスト {id} が存在しません。",

@@ -635,6 +635,7 @@
   "ui.reveal.unlock": "Cần để mở khóa",
   "ui.reveal.display": "Cần để hiển thị",
   "ui.reveal.summary": "Mở khóa: {unlock}; hiển thị: {display}",
+  "ui.reveal.noUnlock": "Nếu không có điều kiện mở khóa, nhiệm vụ sẽ được mở khóa và hiển thị ngay từ đầu. Điều kiện hiển thị sẽ không có tác dụng. Hãy đánh dấu “Cần để mở khóa” cho ít nhất một nhiệm vụ.",
   "ui.reveal.empty": "Không có điều kiện hiển thị. Nhiệm vụ sẽ bị ẩn cho đến khi mở khóa.",
   "ui.reveal.ignored": "Nhiệm vụ này công khai nên điều kiện hiển thị không có tác dụng.",
   "ui.reveal.missing": "Nhiệm vụ {id} trong điều kiện hiển thị không tồn tại.",
