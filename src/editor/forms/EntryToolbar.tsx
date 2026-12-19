@@ -1,4 +1,5 @@
-import { publicUrl } from "../../publicUrl";
+import { EntryPlus, conditionProgressText } from "../EntryVisuals";
+import { rewardCountText } from "../../export/detailUi";
 import { catalogLocale } from "../../i18n/registry";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
@@ -48,7 +49,8 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
   const row = (group: Group, label: string) => <div className="entry-toolbar-row">
     <span>{uiText(label)}</span>
     <div className="entry-toolbar-icons">{quest[group].map((entry, index) => {
-      const { target, summary, count, hasError, handlers } = actions.entry(group, index);
+      const { target, summary, hasError, handlers } = actions.entry(group, index);
+      const count = group === "conditions" ? conditionProgressText(quest.conditions[index]) : rewardCountText(quest.rewards[index]);
       const art = target && describeResource(target.kind, target.id, context, iconUrls, release, uploadedIconIds);
       const source = group === "conditions" ? conditionChoices[(entry as Condition).type][0] : rewardChoices[(entry as Reward).type][0];
       return <button data-entry-error={hasError || undefined} key={entry.id} type="button" aria-label={summary} {...handlers}>
@@ -62,7 +64,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         actions.openAddMenu(group, rect.left, rect.bottom + 2);
-      }}><img alt="" width="16" height="16" draggable={false} src={publicUrl("skin/ui/detail_plus.png")} /></button></div>
+      }}><EntryPlus /></button></div>
   </div>;
   return <div className="entry-toolbar">
     {row("conditions", "ui.conditions")}{row("rewards", "ui.rewards")}

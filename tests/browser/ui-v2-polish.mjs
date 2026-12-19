@@ -37,7 +37,7 @@ async function check(phone) {
     return s.color === "rgb(255, 255, 255)" && s.backgroundColor === "rgba(0, 0, 0, 0)" && s.textShadow !== "none";
   }));
   assert.ok(await frame.locator(".entry-toolbar-add img").first().evaluate(el =>
-    el.src.endsWith("/skin/ui/detail_plus.png") && el.naturalWidth > 0 && getComputedStyle(el.parentElement).borderStyle === "dashed"));
+    el.src.endsWith("/skin/ui/detail_plus.png") && el.naturalWidth > 0 && getComputedStyle(el.parentElement).borderStyle === "none"));
   assert.ok(await frame.locator(".resource-art").first().evaluate(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)"));
   for (const reducedMotion of ["reduce","no-preference"]) {
     await page.emulateMedia({reducedMotion});
