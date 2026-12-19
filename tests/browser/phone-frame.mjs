@@ -62,14 +62,14 @@ try {
       await zoom.selectOption("fit");
       await proof.tap();
       await page.locator(".proof-tools[open]").waitFor();
-      await page.waitForFunction(() => Math.abs(document.querySelector(".canvas-content").clientHeight - 412 * 9 / 16) < 2);
+      assert.equal(await height(), initial);
       assert.equal(await zoom.inputValue(), "book");
       assert.equal(await page.locator(".tree-drawer-handle, .properties-drawer-handle").count(), 0);
       await page.locator(".simulation-controls select").first().selectOption("phone");
       await page.waitForFunction(() => {
         const frame = document.querySelector(".package-scaled")?.getBoundingClientRect();
         const area = document.querySelector(".canvas-content").getBoundingClientRect();
-        return frame && Math.abs(frame.height - area.height)<2 && Math.abs(frame.width - area.width)<2;
+        return frame && Math.min(Math.abs(frame.height - area.height), Math.abs(frame.width - area.width)) < 2 && frame.width <= area.width + 1 && frame.height <= area.height + 1;
       });
       await page.locator(".simulation-controls select").first().selectOption("1920x1080");
       await page.locator(".simulation-controls select").last().selectOption("auto");

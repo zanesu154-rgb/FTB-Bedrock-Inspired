@@ -1,3 +1,4 @@
+import { publicUrl } from "../publicUrl";
 import { demoFrame } from "./tour/demo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -29,7 +30,7 @@ type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { 
 
 /**
  * Editing controls laid over the exported quest detail (spec §4.7): hotspots on the title,
- * description and entry icons, a dashed "+" after the last condition and reward, and an "编辑 ▾"
+ * description and entry icons, a pixel "+" after the last condition and reward, and an "编辑 ▾"
  * menu for quest switches. Positioned over the detail body drawn by the preview, so the player
  * view and the edit view show the same detail.
  */
@@ -164,7 +165,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);
-        }}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" /></svg></button>}
+        }}><img src={publicUrl("skin/ui/detail_plus.png")} width={16} height={16} alt="" draggable={false} /></button>}
     </>;
   };
 

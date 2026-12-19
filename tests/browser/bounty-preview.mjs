@@ -83,8 +83,8 @@ try {
       });
     });
     assert.deepEqual(controlsOverFrame, [true, true, true, true]);
-    const proof = page.locator(".proof-tools");
-    await proof.locator("summary").click();
+    const proof = page.locator(".simulation-controls");
+    await page.locator(".proof-tools summary").click();
     for (const [name, value] of [["预览刷新（游戏分钟）", "0.5"], ["预览失败补位（游戏分钟）", "0.25"], ["预览放弃补位（游戏分钟）", "0.2"]]) {
       const field = proof.getByRole("spinbutton", { name });
       await field.fill(value);
@@ -93,7 +93,7 @@ try {
     const balance = proof.getByRole("spinbutton", { name: "预览刷新余额" });
     await balance.fill("6");
     await balance.press("Tab");
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     assert.equal(await board.locator('[data-ui-control="refresh_time"]').innerText(), "30s");
     const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
     assert.equal(await refresh.isDisabled(), true);
@@ -102,15 +102,15 @@ try {
       await refresh.hover();
       await refresh.getByText("你需要 7 x 绿宝石").waitFor();
     }
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     await balance.fill("5");
     await balance.press("Tab");
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     assert.equal(await refresh.isDisabled(), true);
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     await balance.fill("");
     await balance.press("Tab");
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     if (!mobile) {
       await refresh.hover();
       await refresh.getByText("消耗 7 x 绿宝石").waitFor();
@@ -160,16 +160,16 @@ try {
     await page.clock.fastForward(16000);
     await offer.click();
     await detail.getByRole("button", { name: "接取", exact: true }).click();
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     await proof.getByRole("button", { name: "设为可交付", exact: true }).click();
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     await detail.getByRole("button", { name: "领取", exact: true }).click();
     assert.equal(await board.locator('[data-ui-control="reputation"]').innerText(), "1");
     assert.equal(await board.getByText("声望值未达标").count(), 0);
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     await balance.fill("5");
     await balance.press("Tab");
-    await proof.locator("summary").click();
+    await page.locator(".proof-tools summary").click();
     assert.equal(await refresh.isEnabled(), true);
     if (!mobile) {
       await refresh.hover();

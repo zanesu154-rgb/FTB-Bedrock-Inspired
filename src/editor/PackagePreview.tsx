@@ -251,9 +251,9 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, phoneHeight, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
   liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
-  phoneHeight?: string;
+  proofPanel?: HTMLDivElement | null;
   proofHost?: HTMLDivElement | null; phone?: boolean;
   previewLocale: SiteLocale;
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
@@ -1063,7 +1063,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       localStorage.setItem("tzgq.proofOpen", String(open));
     }}>
       <summary aria-label={uiText("ui.parityTools")}>{phone ? "⚙" : uiText("ui.parityTools")}</summary>
-      <div className="preview-boundaries simulation-controls" style={phoneHeight ? { top: `calc(64px + ${phoneHeight})`, maxHeight: `calc(100dvh - 64px - ${phoneHeight})` } : undefined}>
+      {proofOpen && proofPanel && createPortal(<div className="preview-boundaries simulation-controls">
       {referenceControls}
       <label><input type="checkbox" checked={bounds} onChange={(event) => setBounds(event.target.checked)} />{uiText("ui.showControlBounds")}</label>
       {detailToggle}
@@ -1126,7 +1126,7 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
       </>}
       {comparison.error && <span role="alert">{comparison.error}</span>}
       {screenStatus}
-      </div>
+      </div>, proofPanel)}
     </details>;
   return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
