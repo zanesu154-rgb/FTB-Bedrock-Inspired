@@ -87,7 +87,32 @@ function savePreference(player, preference) {
   }
 }
 
-function rememberedPage(chapter, preference) {
+// @skipPages-begin
+// The generated details map indexes just this page's quests, including hidden ones.
+function skipPage(campaign, chapter, page, snapshot) {
+  if (!page.skipWhenEmpty) return false;
+  const ids = Object.keys(layouts[campaign.id][chapter.id][page.id].details);
+  return ids.length > 0 && ids.every(id => questVisibility(campaign.questsById.get(id), snapshot, page) === "hidden");
+}
+
+function turnPage(view, kind, snapshot) {
+  const { campaign, chapter, page } = view;
+  const step = kind === "next" ? 1 : -1;
+  for (let i = chapter.pages.indexOf(page) + step; chapter.pages[i]; i += step) {
+    const candidate = chapter.pages[i];
+    if (!skipPage(campaign, chapter, candidate, snapshot)) return candidate;
+  }
+}
+
+// @skipPages-end
+function rememberedPage(chapter, preference/*@skipPages*/, campaign, snapshot/*@end*/) {
+// @skipPages-begin
+  if (chapter.pages.some(page => page.skipWhenEmpty)) {
+    const saved = chapter.pages.find(page => page.id === preference.pages?.[chapter.id]);
+    if (saved && !skipPage(campaign, chapter, saved, snapshot)) return saved;
+    return chapter.pages.find(page => !skipPage(campaign, chapter, page, snapshot)) ?? chapter.pages[0];
+  }
+// @skipPages-end
   return chapter.pages.find(entry => entry.id === preference.pages?.[chapter.id]) ?? chapter.pages[0];
 }
 
@@ -103,7 +128,7 @@ function selectPage(player, preferredCampaign) {
   const unlocked = campaign.chapters.filter(entry => chapterForScope(chosen.scope, campaign, entry, snapshot));
   const chapter = unlocked.find(entry => entry.id === preference.chapter) ?? unlocked[0];
   if (!chapter) return { ...chosen, chapter: undefined, page: undefined };
-  const page = rememberedPage(chapter, preference);
+  const page = rememberedPage(chapter, preference/*@skipPages*/, campaign, snapshot/*@end*/);
   return { ...chosen, chapter, page };
 }
 
@@ -199,6 +224,14 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       const record = snapshot.record(quest.id);
       return Boolean(quest.conditions?.length) && quest.conditions.every(entry => record?.conditions?.[entry.id]?.done);
     });
+// @skipPages-begin
+  const actions = layouts[campaign.id][chapter.id][page.id].actions;
+  actions?.forEach(({ kind }, index) => {
+    if ((kind === "prev" || kind === "next") && !turnPage(view, kind, snapshot)) {
+      slots[index + 1] = { text: "|batch_disabled|" };
+    }
+  });
+// @skipPages-end
   // Slot 0 is managed separately because quest details can replace its marker.
   for (let index = 1; index < Math.max(slots.length, view.slots.length); index++) {
     syncSlot(container, index, slots[index]);
@@ -887,11 +920,19 @@ function activate(view, action) {
     const chapter = campaign.chapters.find(entry => entry.id === action.id);
     if (chapter && chapter !== view.chapter && canUseChapter(view, chapter, snapshot)) {
       view.chapter = chapter;
-      view.page = rememberedPage(chapter, campaignPreference(readPreference(player), campaign.id));
+      view.page = rememberedPage(chapter, campaignPreference(readPreference(player), campaign.id)/*@skipPages*/, campaign, snapshot/*@end*/);
     }
   }
   if (action.kind === "prev" || action.kind === "next") {
     const index = view.chapter.pages.indexOf(view.page) + (action.kind === "next" ? 1 : -1);
+// @skipPages-begin
+    if (view.chapter.pages[index]?.skipWhenEmpty) {
+      const target = turnPage(view, action.kind, snapshot);
+      if (!target) return;
+      view.page = target;
+      return populate(view, snapshot);
+    }
+// @skipPages-end
     view.page = view.chapter.pages[index] ?? view.page;
   }
   if (action.kind === "claim_all") return openModal(view, "|modal:claim_all|");

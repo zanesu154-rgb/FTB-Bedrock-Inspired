@@ -110,6 +110,7 @@ type EditorState = {
   setLocale: (locale: SiteLocale) => void;
   tightenPage: () => void;
   resizePage: (width: number, height: number, shift?: Point) => void;
+  setPageSkipWhenEmpty: (enabled: boolean) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }, step?: number) => boolean;
@@ -390,6 +391,16 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
+    setPageSkipWhenEmpty(enabled) {
+      const state = get();
+      commit(mapPages(state.config, state.campaignId, state.chapterId, page => {
+        if (page.id !== state.pageId) return page;
+        const copy = { ...page };
+        if (enabled) copy.skipWhenEmpty = true;
+        else delete copy.skipWhenEmpty;
+        return copy;
+      }), state.lang);
     },
     setPageVisibilityMode(mode) {
       const state = get();

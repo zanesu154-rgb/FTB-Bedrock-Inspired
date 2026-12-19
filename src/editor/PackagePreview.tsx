@@ -251,7 +251,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
-export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
+  onSkippedPages: (ids: string[]) => void;
   resetSimulation: number; liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
   proofPanel?: HTMLDivElement | null;
   proofHost?: HTMLDivElement | null; phone?: boolean;
@@ -480,6 +481,10 @@ export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofO
   } : undefined;
   const page = editPage ?? artifactPage;
   const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
+  const remembered = useRef(new Map<string, string>());
+  const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
+  let pageFallback: string | undefined;
+  let skipped = "";
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
   let detailEditor: ReactNode;
@@ -545,6 +550,24 @@ export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofO
       const questPage = campaign.chapters.find(entry => entry.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
       return questVisibility(quest, visibilitySnapshot, questPage);
     };
+    // Use the very same visibility snapshot as the graph. A question mark is
+    // visible, and a page without any quests may contain instructions or art.
+    let pages = chapter.pages;
+    if (!editing && !bountyOpen && !chapterLocked && chapter.pages.some(p => p.skipWhenEmpty)) {
+      const populated = new Set<string>();
+      const visible = new Set<string>();
+      for (const quest of quests.values()) {
+        if (quest.chapterId !== chapter.id) continue;
+        populated.add(quest.pageId);
+        if (!visible.has(quest.pageId) && questVis(quest) !== "hidden") visible.add(quest.pageId);
+      }
+      pages = chapter.pages.filter(p => !p.skipWhenEmpty || !populated.has(p.id) || visible.has(p.id));
+      if (!pages.length) pages = [chapter.pages[0]];
+      skipped = chapter.pages.filter(p => !pages.includes(p)).map(p => p.id).join(",");
+      if (!pages.some(p => p.id === state.pageId)) pageFallback = pages[0].id;
+    }
+    const pageIndex = pages.findIndex(p => p.id === state.pageId);
+    const adjacent = (kind: string) => pages[pageIndex + (kind === "prev" ? -1 : 1)];
     const available = campaign.quests.filter(q => q.chapterId === state.chapterId && q.pageId === state.pageId &&
       questVis(q) === "visible" && status(q) === CLAIMABLE);
     const simulate = (targets: Quest[], result: QuestState) => {
@@ -577,6 +600,9 @@ export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofO
       } else if (action.kind === "chapter" && shownChapter(action.id)) sidebarRow.set(index, sidebarRowTag(nextRow++));
     }
     const slots: Slot[] = page.actions.map((action, index) => {
+      if ((action.kind === "prev" || action.kind === "next") && !adjacent(action.kind)) {
+        return { index, label: text("tzgq.ui." + action.kind), data: "|batch_disabled|" };
+      }
       const chapter = campaign.chapters.find(({ id }) => id === action.id);
       if (action.kind === "group") {
         const row = sidebarRow.get(index);
@@ -956,15 +982,18 @@ export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofO
         setFolded(current => ({ ...current, [key]: !(current[key] ?? action.collapsed === true) }));
       } else if (action.kind === "chapter") {
         const target = campaign.chapters.find(({ id }) => id === action.id);
-        if (target && chapterOpen(campaign, target)) state.openPage(campaign.id, target.id, target.pages[0].id);
+        if (target && chapterOpen(campaign, target)) {
+          const saved = !editing && target.pages.find(p => p.id === remembered.current.get(memoryKey(target.id)));
+          state.openPage(campaign.id, target.id, saved ? saved.id : target.pages[0].id);
+        }
       } else if (action.kind === "quest" && action.id) {
         const targetQuest = quests.get(action.id);
         if (!targetQuest || questVis(targetQuest) !== "visible") return;
         state.select({ kind: "quest", id: action.id });
         setDetail(action.id);
       } else if (action.kind === "prev" || action.kind === "next") {
-        const index = chapter.pages.findIndex(({ id }) => id === state.pageId) + (action.kind === "prev" ? -1 : 1);
-        if (chapter.pages[index]) state.openPage(campaign.id, chapter.id, chapter.pages[index].id);
+        const target = adjacent(action.kind);
+        if (target) state.openPage(campaign.id, chapter.id, target.id);
       } else if (action.kind === "close" && !editing) {
         setDetail(null);
         setClosed(true);
@@ -1089,6 +1118,15 @@ export function PackagePreview({ resetSimulation, liveOnly, proofOpen, setProofO
   // The editor can lay out the live graph synchronously. The player view
   // depends on generated slots. Keep its last committed scene inert until
   // the new page has both a control and measured viewport dimensions.
+  useLayoutEffect(() => {
+    onSkippedPages(skipped ? skipped.split(",") : []);
+  }, [skipped, onSkippedPages]);
+  const chapterKey = memoryKey(state.chapterId);
+  useLayoutEffect(() => {
+    if (editing || bountyOpen || chapterLocked) return;
+    if (pageFallback) state.openPage(state.campaignId, state.chapterId, pageFallback);
+    else remembered.current.set(chapterKey, state.pageId);
+  }, [chapterKey, state.pageId, state.campaignId, state.chapterId, state.openPage, pageFallback, editing, bountyOpen, chapterLocked]);
   const previous = useRef<{ project: typeof projectId; content: ReactNode } | null>(null);
   const player = !editing && !bountyOpen && !closed && !inspect;
   const measured = !!artifactPage && space.width > 0 && space.height > 0;

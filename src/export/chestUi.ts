@@ -603,6 +603,8 @@ function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pag
 }
 
 function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foreground: (id: string, questKey?: string) => string, offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]> = action.size, interactive = true, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, addonHints = false): UiControl {
+  // Reuse the existing disabled shade and press binding without adding slots.
+  const canDisable = action.kind === "claim_all" || (page.skippableChapter && (action.kind === "prev" || action.kind === "next"));
   const { kind, index } = action;
   const slot = index + 1;
   const controls: Record<string, UiControl>[] = [];
@@ -663,7 +665,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     } });
   } else {
     controls.push({ background: { ...image("textures/tzgq/start_hover", [0, 0], ["100%", "100%"], 2), alpha: 0.2 } });
-    if (kind === "claim_all") controls.push({ disabled_shade: {
+    if (canDisable) controls.push({ disabled_shade: {
       ...image("textures/ui/Black", [0, 0], FULL_SCREEN, 6), alpha: 0.5, collection_index: slot,
       bindings: [hover, bind(hasTag("|batch_disabled|"), "#visible")],
     } });
@@ -701,7 +703,7 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ press: {
       ...box([0, 0], ["100%", "100%"], kind === "quest" ? 2 : 5), type: "button", collection_index: slot, bindings: kind === "chapter"
         ? [details, hover, bind("(not " + hasTag("|chapter_locked|") + ")", "#visible")]
-        : kind === "claim_all" ? [details, hover, bind("(not " + hasTag("|batch_disabled|") + ")", "#visible")]
+        : canDisable ? [details, hover, bind("(not " + hasTag("|batch_disabled|") + ")", "#visible")]
         : kind === "quest" ? [details, hover, bind(`(not ${hasTag("_concealed")})`, "#visible")] : [details],
       button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
       ...(kind === "quest" ? { pressed_control: "highlight" } : {}),
