@@ -84,13 +84,21 @@ try {
       await item.fill("");
       await item.press("Enter");
       await form.getByText("请输入有效的资源标识符。").waitFor();
+      assert.equal(await item.getAttribute("aria-invalid"), "true");
+      // Incomplete item IDs stay local. Use a persistable command draft for issue navigation.
+      await page.locator(".entry-toolbar").getByRole("button", { name: "添加奖励" }).click();
+      await page.getByRole("menu").getByRole("menuitem", { name: "命令", exact: true }).click();
+      const command = form.locator('[data-issue-field$=".command"]').last();
+      await command.fill("");
+      await command.press("Enter");
+      const field = await command.getAttribute("data-issue-field");
       await page.locator(".issue-count").click();
       const first = page.locator('.issues-list li:first-child[data-severity="error"] button').first();
       await first.waitFor();
       await page.waitForFunction(() => document.activeElement === document.querySelector(".issues-list button"));
       await first.click();
-      await page.waitForFunction(() => document.activeElement?.getAttribute("data-issue-field") === "conditions.0.itemId");
-      assert.equal(await item.getAttribute("aria-invalid"), "true");
+      await page.waitForFunction(id => document.activeElement?.getAttribute("data-issue-field") === id, field);
+      assert.equal(await command.getAttribute("aria-invalid"), "true");
       for (const scope of [".current-tasks", ".tree-children"]) {
         assert(await page.locator(`${scope} [data-severity="error"]`).count() > 0);
       }

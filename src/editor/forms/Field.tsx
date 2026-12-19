@@ -35,8 +35,9 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
-  const [error, setError] = useState<string>();
+export function Field({ label, draftError, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { draftError?: string; list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+  const [validationError, setError] = useState<string>();
+  const error = validationError ?? draftError;
   const { attributes, feedback } = useFieldIssues(field);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const commit = useRef(onCommit);

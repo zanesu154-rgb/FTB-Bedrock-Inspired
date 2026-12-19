@@ -9,7 +9,7 @@ import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
 import { useRef, useState, type ReactNode } from "react";
-import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
+import { isResourceId, normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
 import { uiText } from "../../ui/siteLanguage";
@@ -390,6 +390,26 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
   </>;
 }
 
+// Keep an incomplete option in this card, including reorders and quantity
+// edits. Other cards still work with the last committed reward array.
+function RewardDraft({ saved, commit, children }: {
+  saved: Reward;
+  commit: (reward: Reward) => void;
+  children: (entry: Reward, replace: (reward: Reward) => void) => ReactNode;
+}) {
+  const [draft, setDraft] = useState<{ base: Reward; value: Reward }>();
+  if (draft && draft.base !== saved) setDraft(undefined);
+  return children(draft?.base === saved ? draft.value : saved, next => {
+    const leaves = next.type === "choice" ? next.options : next.type === "random" ? next.pool.map(row => row.reward) : [next];
+    if (leaves.some(leaf => leaf.type === "bundle" && leaf.items.some(item => !isResourceId(item.itemId)))) {
+      setDraft({ base: saved, value: next });
+    } else {
+      setDraft(undefined);
+      commit(next);
+    }
+  });
+}
+
 export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }: EntryProps & { namespace?: string }) {
   const context = useContextForSummary();
   const campaignId = useEditor(state => state.campaignId);
@@ -405,98 +425,101 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
   return <div>
     {entries.map((entry, index) => {
       if (onlyId && entry.id !== onlyId) return null;
-      const replace = (value: Reward) => change(changeAt(entries, index, value));
-      const totalWeight = entry.type === "random" ? entry.pool.reduce((sum, item) => sum + (item.weight > 0 ? item.weight : 0), 0) : 0;
-      return <EntryCard key={entry.id} entryKey={`rewards/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={rewardChoices}
-        summary={rewardSummary(entry, context)}
-        onType={kind => {
-          const next = blankReward(entry.id, kind, commandTextKey(entry.id));
-          if (kind === "command") initializeCommandText(next.textKey!);
-          replace(next);
+      return <RewardDraft key={entry.id} saved={entry} commit={value => change(changeAt(entries, index, value))}>
+        {(entry, replace) => {
+          const totalWeight = entry.type === "random" ? entry.pool.reduce((sum, item) => sum + (item.weight > 0 ? item.weight : 0), 0) : 0;
+          return <EntryCard key={entry.id} entryKey={`rewards/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={rewardChoices}
+            summary={rewardSummary(entry, context)}
+            onType={kind => {
+              const next = blankReward(entry.id, kind, commandTextKey(entry.id));
+              if (kind === "command") initializeCommandText(next.textKey!);
+              replace(next);
+            }}
+            onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
+            {entry.type === "random" ? (
+              <div className="field">
+                <label className="entry-checkbox"><input data-tour="animation" type="checkbox" checked={entry.animation !== false}
+                  onChange={event => {
+                    const { animation: _animation, ...rest } = entry;
+                    replace(event.target.checked ? rest : { ...rest, animation: false });
+                  }} />{uiText("ui.lotteryAnimation")}</label>
+                <span>{uiText("ui.randomPoolMax8")}</span>
+                {entry.pool.map((item, j) => {
+                  const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
+                  const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
+                  return <div key={j} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
+                    <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
+                      <MiddleSelect value={item.reward.type} onChange={event => {
+                        const nextType = event.target.value as LeafReward["type"];
+                        const key = commandTextKey(entry.id, `_p${j}`);
+                        const nextLeaf = blankLeafReward(nextType, key);
+                        if (nextType === "command") initializeCommandText(key);
+                        replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
+                      }}>
+                        <option value="item">{uiText("ui.item")}</option>
+                        <option value="bundle">{uiText("ui.bundle.label")}</option>
+                        <option value="xp">{uiText("ui.experience")}</option>
+                        <option value="command">{uiText("ui.command")}</option>
+                        <option value="loot_table">{uiText("ui.lootTable")}</option>
+                      </MiddleSelect>
+                      <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("ui.chance")}: {pct}%</span>
+                      <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
+                      {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("ui.delete")}</button>}
+                    </div>
+                    <IntegerField min={1} max={MAX_POOL_WEIGHT} field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
+                      onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: value }))} />
+                    <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
+                      locale={context.projectLocale} lang={context.lang} setLang={setLang}
+                      onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />
+                  </div>;
+                })}
+                {entry.pool.length < 8 && <button type="button" className="ghost" onClick={() => replace({
+                  ...entry, pool: [...entry.pool, { reward: blankLeafReward("item"), weight: 1 }],
+                })}>+ {uiText("ui.addPoolEntry")}</button>}
+              </div>
+            ) : entry.type === "choice" ? (
+              <div className="field">
+                <span>{uiText("ui.choiceOptions24")}</span>
+                {entry.options.map((option, k) => {
+                  const replaceOptions = (nextOptions: typeof entry.options) => replace({ ...entry, options: nextOptions });
+                  return <div key={k} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
+                    <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
+                      <MiddleSelect value={option.type} onChange={event => {
+                        const nextType = event.target.value as LeafReward["type"];
+                        const key = commandTextKey(entry.id, `_o${k}`);
+                        const nextLeaf = blankLeafReward(nextType, key);
+                        if (nextType === "command") initializeCommandText(key);
+                        replaceOptions(changeAt(entry.options, k, nextLeaf));
+                      }}>
+                        <option value="item">{uiText("ui.item")}</option>
+                        <option value="bundle">{uiText("ui.bundle.label")}</option>
+                        <option value="xp">{uiText("ui.experience")}</option>
+                        <option value="command">{uiText("ui.command")}</option>
+                        <option value="loot_table">{uiText("ui.lootTable")}</option>
+                      </MiddleSelect>
+                      <RaritySelect value={option} onChange={next => replaceOptions(changeAt(entry.options, k, next))} />
+                      <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("ui.moveUp")}</button>
+                      <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("ui.moveDown")}</button>
+                      {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("ui.delete")}</button>}
+                    </div>
+                    <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
+                      locale={context.projectLocale} lang={context.lang} setLang={setLang}
+                      onChange={nextLeaf => replaceOptions(changeAt(entry.options, k, nextLeaf))} />
+                  </div>;
+                })}
+                {entry.options.length < 4 && <button type="button" className="ghost" onClick={() => replace({
+                  ...entry, options: [...entry.options, blankLeafReward("item")],
+                })}>+ {uiText("ui.addOption")}</button>}
+              </div>
+            ) : (<>
+              <div data-tour="reward-rarity" className="field"><span>{uiText("ui.rarity")}</span><RaritySelect value={entry} onChange={replace} /></div>
+              <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
+                locale={context.projectLocale} lang={context.lang} setLang={setLang}
+                onChange={next => { if (next.type !== "bundle") replace({ id: entry.id, ...next }); }} />
+            </>)}
+          </EntryCard>;
         }}
-        onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "random" ? (
-          <div className="field">
-            <label className="entry-checkbox"><input data-tour="animation" type="checkbox" checked={entry.animation !== false}
-              onChange={event => {
-                const { animation: _animation, ...rest } = entry;
-                replace(event.target.checked ? rest : { ...rest, animation: false });
-              }} />{uiText("ui.lotteryAnimation")}</label>
-            <span>{uiText("ui.randomPoolMax8")}</span>
-            {entry.pool.map((item, j) => {
-              const pct = totalWeight > 0 && item.weight > 0 ? Math.round((item.weight / totalWeight) * 1000) / 10 : 0;
-              const replacePool = (nextPool: typeof entry.pool) => replace({ ...entry, pool: nextPool });
-              return <div key={j} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
-                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
-                  <MiddleSelect value={item.reward.type} onChange={event => {
-                    const nextType = event.target.value as LeafReward["type"];
-                    const key = commandTextKey(entry.id, `_p${j}`);
-                    const nextLeaf = blankLeafReward(nextType, key);
-                    if (nextType === "command") initializeCommandText(key);
-                    replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }));
-                  }}>
-                    <option value="item">{uiText("ui.item")}</option>
-                    <option value="bundle">{uiText("ui.bundle.label")}</option>
-                    <option value="xp">{uiText("ui.experience")}</option>
-                    <option value="command">{uiText("ui.command")}</option>
-                    <option value="loot_table">{uiText("ui.lootTable")}</option>
-                  </MiddleSelect>
-                  <span style={{ fontSize: "12px", opacity: 0.8 }}>{uiText("ui.chance")}: {pct}%</span>
-                  <RaritySelect value={item.reward} onChange={reward => replacePool(changeAt(entry.pool, j, { ...item, reward }))} />
-                  {entry.pool.length > 1 && <button type="button" className="danger" onClick={() => replacePool(entry.pool.filter((_, k) => k !== j))}>{uiText("ui.delete")}</button>}
-                </div>
-                <IntegerField min={1} max={MAX_POOL_WEIGHT} field={`rewards.${index}.pool.${j}.weight`} label={uiText("ui.weight")} value={String(item.weight)}
-                  onCommit={value => replacePool(changeAt(entry.pool, j, { ...item, weight: value }))} />
-                <LeafRewardFields entry={item.reward} fieldPrefix={`rewards.${index}.pool.${j}.reward`} advanced={advanced}
-                  locale={context.projectLocale} lang={context.lang} setLang={setLang}
-                  onChange={nextLeaf => replacePool(changeAt(entry.pool, j, { ...item, reward: nextLeaf }))} />
-              </div>;
-            })}
-            {entry.pool.length < 8 && <button type="button" className="ghost" onClick={() => replace({
-              ...entry, pool: [...entry.pool, { reward: blankLeafReward("item"), weight: 1 }],
-            })}>+ {uiText("ui.addPoolEntry")}</button>}
-          </div>
-        ) : entry.type === "choice" ? (
-          <div className="field">
-            <span>{uiText("ui.choiceOptions24")}</span>
-            {entry.options.map((option, k) => {
-              const replaceOptions = (nextOptions: typeof entry.options) => replace({ ...entry, options: nextOptions });
-              return <div key={k} style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "6px", padding: "8px", marginTop: "6px" }}>
-                <div style={{ display: "flex", gap: "6px", alignItems: "center", marginBottom: "6px", flexWrap: "wrap" }}>
-                  <MiddleSelect value={option.type} onChange={event => {
-                    const nextType = event.target.value as LeafReward["type"];
-                    const key = commandTextKey(entry.id, `_o${k}`);
-                    const nextLeaf = blankLeafReward(nextType, key);
-                    if (nextType === "command") initializeCommandText(key);
-                    replaceOptions(changeAt(entry.options, k, nextLeaf));
-                  }}>
-                    <option value="item">{uiText("ui.item")}</option>
-                    <option value="bundle">{uiText("ui.bundle.label")}</option>
-                    <option value="xp">{uiText("ui.experience")}</option>
-                    <option value="command">{uiText("ui.command")}</option>
-                    <option value="loot_table">{uiText("ui.lootTable")}</option>
-                  </MiddleSelect>
-                  <RaritySelect value={option} onChange={next => replaceOptions(changeAt(entry.options, k, next))} />
-                  <button type="button" className="ghost" disabled={k === 0} onClick={() => replaceOptions(move(entry.options, k, k - 1))}>{uiText("ui.moveUp")}</button>
-                  <button type="button" className="ghost" disabled={k + 1 === entry.options.length} onClick={() => replaceOptions(move(entry.options, k, k + 1))}>{uiText("ui.moveDown")}</button>
-                  {entry.options.length > 2 && <button type="button" className="danger" onClick={() => replaceOptions(entry.options.filter((_, idx) => idx !== k))}>{uiText("ui.delete")}</button>}
-                </div>
-                <LeafRewardFields entry={option} fieldPrefix={`rewards.${index}.options.${k}`} advanced={advanced}
-                  locale={context.projectLocale} lang={context.lang} setLang={setLang}
-                  onChange={nextLeaf => replaceOptions(changeAt(entry.options, k, nextLeaf))} />
-              </div>;
-            })}
-            {entry.options.length < 4 && <button type="button" className="ghost" onClick={() => replace({
-              ...entry, options: [...entry.options, blankLeafReward("item")],
-            })}>+ {uiText("ui.addOption")}</button>}
-          </div>
-        ) : (<>
-          <div data-tour="reward-rarity" className="field"><span>{uiText("ui.rarity")}</span><RaritySelect value={entry} onChange={replace} /></div>
-          <LeafRewardFields entry={entry} fieldPrefix={`rewards.${index}`} advanced={advanced}
-            locale={context.projectLocale} lang={context.lang} setLang={setLang}
-            onChange={next => { if (next.type !== "bundle") replace({ id: entry.id, ...next }); }} />
-        </>)}
-      </EntryCard>;
+      </RewardDraft>;
     })}
     {!onlyId && <button data-tour="add-reward" type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("ui.addReward")}</button>}
   </div>;
