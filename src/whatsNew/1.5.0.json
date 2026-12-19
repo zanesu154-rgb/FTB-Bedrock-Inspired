@@ -1,0 +1,54 @@
+{
+  "version": "1.5.0",
+  "date": "2026-12-19",
+  "items": {
+    "zh_CN": [
+      "编辑器界面全新设计，和社区页同一套风格，浅色、深色都重新调过配色。",
+      "界面默认改用标准字体；想要原来的像素风，可在「视图 → 编辑器主题」把「界面字体」切回像素。游戏预览不受影响。",
+      "右栏「皮肤」改名「外观」，任务选项改为开关；过长的名称会在中间省略，悬停或长按可看全名。",
+      "手机上节点操作并入画布下方的操作栏，不再遮挡画布；条目和编辑菜单改为从底部弹出。"
+    ],
+    "en_US": [
+      "The editor has a fresh look that matches the community page, with reworked light and dark colors.",
+      "The interface now uses a standard font by default; switch Interface font back to Pixel under View → Editor theme. The game preview is unchanged.",
+      "The Skin tab is now Appearance, quest options use switches, and long names are shortened in the middle — hover or long-press to see the full name.",
+      "On phones, node actions now live in the bar below the canvas instead of covering it, and entry editing and the Edit menu open as bottom sheets."
+    ],
+    "ja_JP": [
+      "エディターのデザインを一新し、コミュニティページと同じスタイルにしました。ライト・ダークの配色も見直しました。",
+      "UI は標準フォントが既定になりました。「表示 → エディターのテーマ」の「画面のフォント」でピクセルに戻せます。ゲームプレビューは変わりません。",
+      "右パネルの「スキン」は「外観」に、クエストオプションはスイッチになりました。長い名前は中央を省略し、ホバーまたは長押しで全体を表示します。",
+      "スマホではノード操作がキャンバス下のバーにまとまり、キャンバスを隠さなくなりました。項目編集と編集メニューは下から開きます。"
+    ],
+    "ko_KR": [
+      "에디터 디자인을 새로 바꿔 커뮤니티 페이지와 같은 스타일이 되었고, 라이트·다크 색상도 다시 다듬었습니다.",
+      "인터페이스는 기본적으로 표준 글꼴을 씁니다. 「보기 → 편집기 테마」에서 「인터페이스 글꼴」을 픽셀로 되돌릴 수 있습니다. 게임 미리보기는 그대로입니다.",
+      "오른쪽 패널의 「스킨」은 「외형」으로 바뀌고 퀘스트 옵션은 스위치가 되었습니다. 긴 이름은 가운데를 줄이며, 마우스를 올리거나 길게 누르면 전체 이름이 보입니다.",
+      "휴대폰에서는 노드 작업이 캔버스 아래 막대로 옮겨져 캔버스를 가리지 않고, 항목 편집과 편집 메뉴가 아래에서 열립니다."
+    ],
+    "vi_VN": [
+      "Trình chỉnh sửa có giao diện mới, cùng phong cách với trang cộng đồng, màu sáng và tối được làm lại.",
+      "Giao diện mặc định dùng phông chữ tiêu chuẩn; có thể chuyển Phông giao diện về Pixel trong Hiển thị → Chủ đề trình biên tập. Bản xem trước trong game không đổi.",
+      "Thẻ Skin đổi tên thành Diện mạo, tùy chọn nhiệm vụ dùng công tắc; tên dài được rút gọn ở giữa — rê chuột hoặc nhấn giữ để xem đầy đủ.",
+      "Trên điện thoại, thao tác nút chuyển xuống thanh bên dưới khung vẽ thay vì che khung vẽ; chỉnh mục và menu Chỉnh sửa mở từ dưới lên."
+    ],
+    "ru_RU": [
+      "Редактор получил новый дизайн в стиле страницы сообщества с обновлёнными светлой и тёмной палитрами.",
+      "По умолчанию интерфейс использует обычный шрифт; вернуть пиксельный можно в «Вид → Тема редактора» → «Шрифт интерфейса». Игровой предпросмотр не меняется.",
+      "Вкладка «Скин» теперь называется «Внешний вид», параметры задания стали переключателями, а длинные названия сокращаются посередине — наведите или удерживайте, чтобы увидеть полностью.",
+      "На телефоне действия с узлами перенесены на панель под холстом и больше его не закрывают, а редактирование записей и меню «Правка» открываются снизу."
+    ],
+    "fr_FR": [
+      "L'éditeur adopte un nouveau design, dans le même style que la page communauté, avec des thèmes clair et sombre retravaillés.",
+      "L'interface utilise désormais une police standard par défaut ; repassez « Police de l’interface » en Pixel dans Affichage → Thème de l’éditeur. L'aperçu du jeu ne change pas.",
+      "L'onglet Skin devient Apparence, les options de quête deviennent des interrupteurs et les noms trop longs sont abrégés au milieu — survolez ou appuyez longuement pour les voir en entier.",
+      "Sur téléphone, les actions de nœud sont dans la barre sous le canevas au lieu de le masquer, et l'édition d'entrée et le menu Modifier s'ouvrent depuis le bas."
+    ],
+    "pt_BR": [
+      "O editor ganhou um visual novo, no mesmo estilo da página da comunidade, com cores claras e escuras refeitas.",
+      "A interface agora usa fonte padrão; volte a Fonte da interface para Pixel em Exibir → Tema do editor. A prévia do jogo não muda.",
+      "A aba Skin agora se chama Aparência, as opções da missão viraram interruptores e nomes longos são abreviados no meio — passe o mouse ou toque e segure para ver o nome completo.",
+      "No celular, as ações do nó ficam na barra abaixo da tela em vez de cobri-la, e a edição de entradas e o menu Editar abrem de baixo para cima."
+    ]
+  }
+}
