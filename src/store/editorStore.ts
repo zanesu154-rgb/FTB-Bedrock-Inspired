@@ -1748,8 +1748,13 @@ async function projectSource(id: string, catalog?: PackCatalog) {
     const loaded = loadOrKeep(row, null);
     if (!loaded.project) throw Error(loaded.error);
     const session = await db.sessions.get(id);
-    const { history, historyIndex, missingCurrent } = readHistory(session, row.editorSchemaVersion);
-    const { config, lang } = missingCurrent ? loaded.project : history[historyIndex];
+    // A damaged or empty undo history must not block copy or backup: fall back to the saved project.
+    let current: HistoryEntry | undefined;
+    try {
+      const { history, historyIndex, missingCurrent } = readHistory(session, row.editorSchemaVersion);
+      if (!missingCurrent) current = history[historyIndex];
+    } catch { /* Same content the corrupt-project screen would offer to repair from. */ }
+    const { config, lang } = current ?? loaded.project;
     const project = { ...row, ...loaded.project, config, lang };
     const view = session ? {
       campaignId: session.campaignId, chapterId: session.chapterId, pageId: session.pageId,
