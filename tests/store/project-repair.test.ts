@@ -75,3 +75,82 @@ it("clamps other invalid numbers and preserves valid legacy signed coordinates",
   const { changes } = await repairProject(row.id);
   expect(changes.map(c => c.after).sort((a, b) => a-b)).toEqual([1,8,16,1_000_000]);
 });
+
+async function withBadHistory(historyIndex: number, onlyBad = false) {
+  await state().createProject("history");
+  const id = state().projectId!;
+  const { config, lang } = (await db.projects.get(id))!;
+  const entry = (itemId: string) => {
+    const copy = structuredClone(config);
+    copy.campaigns[0].quests[0].rewards = [{ id: "choice", type: "choice", options: [
+      { type: "bundle", textKey: "tzgq.kit", items: [{ itemId, count: 1 }, { itemId: "minecraft:apple", count: 1 }] },
+      { type: "xp", amount: 1, unit: "levels" },
+    ] }];
+    return { config: copy, lang };
+  };
+  const bad = [entry(""), entry("diamond")];
+  await db.sessions.put({ projectId: id, campaignId: "trail", chapterId: "start", pageId: "route",
+    zoom: 1, panX: 0, panY: 0, preview: "derived", display: "graph", selection: null,
+    historyIndex, history: onlyBad ? bad : [entry("minecraft:stone"), ...bad, { config, lang }, entry("minecraft:iron_ingot")] });
+  return { id, config };
+}
+
+it("discards only invalid snapshots and remaps the cursor without writing on open", async () => {
+  const { id, config } = await withBadHistory(3);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await state().selectProject(id);
+    expect(state().corrupt).toBeNull();
+    expect(state().config).toEqual(config);
+    expect(state().history).toHaveLength(3);
+    expect(state().historyIndex).toBe(1);
+    expect(warn).toHaveBeenCalled();
+    expect((await db.sessions.get(id))!.history).toHaveLength(5);
+    state().undo();
+    expect(state().config.campaigns[0].quests[0].rewards[0]).toMatchObject({ id: "choice" });
+    state().redo();
+    expect(state().config).toEqual(config);
+  } finally { warn.mockRestore(); }
+});
+
+it("keeps the project as the current state when the selected snapshot is invalid", async () => {
+  const { id, config } = await withBadHistory(2);
+  await state().selectProject(id);
+  expect(state().corrupt).toBeNull();
+  expect(state().historyIndex).toBe(1);
+  expect(state().history).toHaveLength(3);
+  expect(state().config).toEqual(config);
+  expect(state().history[state().historyIndex].config).toEqual(config);
+});
+
+it("resets entirely invalid history and can repair it without modifying project data", async () => {
+  const { id, config } = await withBadHistory(0, true);
+  const row = await db.projects.get(id);
+  await state().selectProject(id);
+  expect(state().corrupt).toBeNull();
+  expect(state().history).toHaveLength(1);
+  expect(state().historyIndex).toBe(0);
+  expect(state().config).toEqual(config);
+  expect(await repairProject(id)).toEqual({ changes: [], saved: true });
+  expect(await db.projects.get(id)).toEqual(row);
+  expect(await db.sessions.get(id)).toMatchObject({ history: [], historyIndex: 0 });
+});
+
+it("rejects incomplete bundle changes before pushing undo history, including a lone blank ID", async () => {
+  const { id } = await withBadHistory(3);
+  const session = (await db.sessions.get(id))!;
+  const [before, blank, bare, current] = session.history;
+  await db.sessions.put({ ...session, history: [before, blank, current], historyIndex: 2 });
+  await state().selectProject(id);
+  expect(state().corrupt).toBeNull();
+  const { config, history, historyIndex } = state();
+  expect(history).toHaveLength(2);
+  expect(historyIndex).toBe(1);
+  for (const entry of [blank, bare]) {
+    const { id, rewards } = entry.config.campaigns[0].quests[0];
+    await state().updateQuest(id, { rewards });
+    expect(state().config).toBe(config);
+    expect(state().history).toBe(history);
+    expect(state().historyIndex).toBe(historyIndex);
+  }
+});

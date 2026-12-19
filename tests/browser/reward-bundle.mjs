@@ -67,8 +67,45 @@ try {
   assert.equal(await append.count(), 0);
   for (let i = 8; i > 2; i--) await rows.last().getByRole("button", { name: "删除" }).click();
   assert.ok(await rows.last().getByRole("button", { name: "删除" }).isDisabled());
+  await page.locator('[data-tour="advanced"]:visible').click();
   await add("随机奖励");
   assert.equal(await name.inputValue(), "");
+  const idField = i => rows.nth(i).getByLabel("物品 ID", { exact: true });
+  const enter = async (i, id) => {
+    await idField(i).fill(id);
+    await idField(i).press("Enter");
+  };
+  await enter(0, "diamond");
+  assert.equal(await idField(0).inputValue(), "minecraft:diamond");
+  await enter(1, "other:");
+  assert.equal(await idField(1).inputValue(), "other:");
+  await enter(1, "other:gem");
+  await append.click();
+  assert.equal(await rows.count(), 3);
+  // Wait for autosave. No transient empty selectors or incomplete IDs in
+  // either the project or any of its undo/redo snapshots.
+  await page.waitForFunction(async () => {
+    const db = await new Promise(resolve => { indexedDB.open("tzgq").onsuccess = e => resolve(e.target.result); });
+    const tx = db.transaction(["projects", "sessions"]);
+    const read = name => new Promise(resolve => { tx.objectStore(name).getAll().onsuccess = e => resolve(e.target.result[0]); });
+    const [project, session] = await Promise.all([read("projects"), read("sessions")]);
+    db.close();
+    const rewards = config => config.campaigns[0].quests.find(q => q.id === "ready").rewards;
+    const bundle = rewards(project.config).at(-1)?.pool?.[0]?.reward;
+    if (bundle?.type !== "bundle") return false;
+    if (bundle.items.map(item => item.itemId).join() !== "minecraft:diamond,other:gem") throw Error("Invalid saved items");
+    for (const { config } of session.history) {
+      for (const reward of rewards(config)) {
+        const leaves = reward.options ?? reward.pool?.map(row => row.reward) ?? [];
+        for (const leaf of leaves) if (leaf.type === "bundle" && leaf.items.some(item => !/^[a-z0-9_]+:[a-z0-9_./]+$/.test(item.itemId))) {
+          throw Error("Invalid item in undo history");
+        }
+      }
+    }
+    return true;
+  });
+  await page.reload();
+  await page.locator('[data-quest="ready"] svg').waitFor();
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

@@ -30,7 +30,7 @@ export function migrateLang(raw: unknown, version: number): LangPack {
 // Autosave can capture unfinished commands and empty bundle item selectors, even in older undo snapshots.
 // Revalidate the entire structure on a copy and restore the exact text before returning.
 // Import and export must continue using the strict validators.
-export function parseLocalDraft(raw: unknown): QuestConfig {
+export function parseLocalDraft(raw: unknown, allowLegacyBlankItems = true): QuestConfig {
   try {
     return migrateBackgrounds(parseConfig(raw));
   } catch (error) {
@@ -44,7 +44,7 @@ export function parseLocalDraft(raw: unknown): QuestConfig {
       const target = owner(copy);
       const original = owner(raw)[field];
       // Only bundle rows may be blank. Do not repair arbitrary invalid resource IDs.
-      if (field === "itemId" && (path.at(-3) !== "items" || original !== "")) throw error;
+      if (field === "itemId" && (!allowLegacyBlankItems || path.at(-3) !== "items" || original !== "")) throw error;
       target[field] = field === "command" ? "draft" : "minecraft:stone";
       return (parsed: QuestConfig) => { owner(parsed)[field] = original; };
     });

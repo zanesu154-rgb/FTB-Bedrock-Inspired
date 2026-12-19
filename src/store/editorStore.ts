@@ -29,7 +29,7 @@ import { newPageTitleKey, projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
-import { readHistory } from "./repairProject";
+import { canRecord, readHistory } from "./repairProject";
 import { legacyLayers, loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
@@ -296,6 +296,7 @@ export const useEditor = create<EditorState>((set, get) => {
   const changePackCatalog = (after: PackCatalog) => {
     const state = get();
     if (after === state.packCatalog) return;
+    if (!canRecord(state.config)) return;
     const entry = { config: state.config, lang: state.lang };
     packChanges.set(entry, { before: state.packCatalog, after });
     const history = [...state.history.slice(0, state.historyIndex + 1), entry].slice(-50);
@@ -306,6 +307,7 @@ export const useEditor = create<EditorState>((set, get) => {
   };
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
+    if (!canRecord(config)) return;
     const history = replaceLast
       ? { history: [...previous.history.slice(0, previous.historyIndex), { config, lang }], historyIndex: previous.historyIndex }
       : pushHistory(previous.history, previous.historyIndex, config, lang, rename, transfer);
@@ -642,17 +644,32 @@ export const useEditor = create<EditorState>((set, get) => {
       const legacyNames = await readStoredItemNames((await db.blobs.get(`${id}:${ITEM_CATALOG}`))?.blob);
       const itemNames = { ...Object.fromEntries(Object.entries(legacyNames).filter(([key]) => !packCatalog.removedIds.includes(key))), ...importedNames(importedResources) };
       const blobCount = Object.keys(iconUrls).length;
-      let history = session?.history;
+      let restored;
       try {
-        history = readHistory(session, row.editorSchemaVersion);
+        restored = readHistory(session, row.editorSchemaVersion);
       } catch (error) {
         set({ soundFiles: {}, corrupt: JSON.stringify({ project: row, session }), corruptReason: String(error), projectId: id, name: row.name });
         return;
       }
       if (row.editorSchemaVersion < EDITOR_SCHEMA_VERSION) pendingMigration.add(id);
       else pendingMigration.delete(id);
-      const config = history?.[session?.historyIndex ?? 0]?.config ?? loaded.project.config;
-      const lang = history?.[session?.historyIndex ?? 0]?.lang ?? loaded.project.lang;
+      const { history, missingCurrent } = restored;
+      let { historyIndex } = restored;
+      if (missingCurrent) {
+        // Never silently roll back to a neighbour when the current entry was lost.
+        const { config, lang } = loaded.project;
+        const matches = (entry?: HistoryEntry) => entry && snapshot(entry.config, entry.lang) === snapshot(config, lang);
+        if (matches(history[historyIndex - 1])) historyIndex--;
+        else if (!matches(history[historyIndex])) {
+          if (canRecord(config)) history.splice(historyIndex, 0, { config, lang });
+          else {
+            // Legacy blank selectors may be opened for editing, never replayed.
+            history.length = 0;
+            historyIndex = 0;
+          }
+        }
+      }
+      const { config, lang } = history[historyIndex] ?? loaded.project;
       const loc = firstLocation(config);
       set({
         corrupt: null, corruptReason: undefined,
@@ -685,8 +702,7 @@ export const useEditor = create<EditorState>((set, get) => {
         display: session?.display ?? "graph",
         locale: session?.locale ?? get().locale,
         selection: typeof session?.selection === "string" ? { kind: "quest", id: session.selection } : session?.selection ?? null,
-        history: history?.length ? history : [{ config, lang }],
-        historyIndex: session?.history?.length ? session.historyIndex : 0,
+        history, historyIndex,
         blobCount,
         iconUrls: replaceIconUrls(get().iconUrls, iconUrls),
         ...replaceBackgrounds(get().backgroundUrls, backgrounds),
@@ -1179,6 +1195,7 @@ export const useEditor = create<EditorState>((set, get) => {
       };
       check();
       if (!id) return;
+      if (!canRecord(state.config)) return;
       const history = pushHistory(state.history, state.historyIndex, state.config, lang);
       if (history.history === state.history) return;
       const next = { ...state, lang, ...history };
@@ -1881,7 +1898,7 @@ async function writeSession(state: EditorState) {
   await db.sessions.put({
     ...viewFrom(state),
     projectId: state.projectId,
-    history: history.length ? history : [{ config: state.config, lang: state.lang }],
+    history,
     historyIndex,
   });
 }

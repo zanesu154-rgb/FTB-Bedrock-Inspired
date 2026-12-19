@@ -107,7 +107,8 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || event.key !== "Enter" || !needle) return;
           event.preventDefault();
-          const id = isItemIdentifier(query.trim()) ? query.trim() : searchable.length === 1 ? searchable[0].id : undefined;
+          const vanilla = kind === "item" && searchable.find(entry => entry.id === "minecraft:" + needle);
+          const id = isItemIdentifier(query.trim()) ? query.trim() : vanilla ? vanilla.id : searchable.length === 1 ? searchable[0].id : undefined;
           if (id && valid(id)) {
             if (selection.multiple) selection.pick(id);
             else submit(id);
@@ -155,6 +156,24 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
   </Modal>;
 }
 
+function ItemIdField({ id, field, label, onCommit }: {
+  id: string; field: string; label: string; onCommit: (id: string) => void;
+}) {
+  const [draft, setDraft] = useState(id);
+  return <Field field={field} label={label} value={draft} resetOnCommit
+    draftError={draft !== id && !isItemIdentifier(draft) ? uiText("ui.enterAValidResourceIdentifier") : undefined}
+    onCommit={value => {
+    const raw = value.trim();
+    const next = raw.includes(":") ? raw : "minecraft:" + raw;
+    if (!isItemIdentifier(next)) {
+      setDraft(value);
+      return;
+    }
+    setDraft(next);
+    if (next !== id) onCommit(next);
+  }} />;
+}
+
 export function ResourceField({ target, field, advanced, onCommit }: Omit<PickerProps, "onClose"> & { field: string; advanced: boolean }) {
   const [open, setOpen] = useState(false);
   const release = useReleaseArt();
@@ -168,7 +187,9 @@ export function ResourceField({ target, field, advanced, onCommit }: Omit<Picker
     <button type="button" data-tour="entry-resource" className="resource-trigger" {...(!advanced ? attributes : {})} onClick={() => setOpen(true)}>
       <ResourceArt icon={entry.icon} entityId={entry.id} label={name} /><MiddleText>{label + " · " + (name || uiText("ui.choose"))}</MiddleText>
     </button>
-    {advanced ? <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} /> : feedback}
+    {!advanced ? feedback : target.kind === "item"
+      ? <ItemIdField key={target.id} id={target.id} field={field} label={label + " ID"} onCommit={onCommit} />
+      : <Field field={field} label={label + " ID"} value={target.id} onCommit={onCommit} />}
     {(target.kind === "dimension" || target.kind === "biome") && !field.startsWith("when.") && <Caption text="ui.world.limits" />}
     {open && <ResourcePicker target={target} onClose={() => setOpen(false)} onCommit={onCommit} />}
   </div>;

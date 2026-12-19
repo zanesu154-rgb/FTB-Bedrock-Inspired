@@ -42,7 +42,7 @@ import { QuestSearch } from "./editor/QuestSearch";
 import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
-import { Appearance, IconGrid, IconUpload, shapeLabels, singleIconError } from "./editor/forms/Appearance";
+import { Appearance, IconGrid, IconUpload, missingIconWarning, shapeLabels, singleIconError } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { BookItemPanel } from "./editor/BookItemPanel";
@@ -1392,6 +1392,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
     <ChapterPackHint campaignId={campaign.id} chapterId={chapter.id} />
     <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
     <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={`chapter-icon-${campaign.id}-${chapter.id}`}
+      liveWarning={text => missingIconWarning(text, skinView(state.skinId, Object.keys(state.iconUrls)).icons, chapter.id, true)}
       validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
       hint={uiText("ui.shownInTheInGameChapterList")} />
     <label className="field">{uiText("ui.group")}
@@ -2189,7 +2190,7 @@ function useIssues(): Issue[] {
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
-  return useMemo(() => validate(config, { siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+  return useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
     [config, siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
 }
 

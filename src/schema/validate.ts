@@ -55,6 +55,8 @@ export type SkinView = {
 };
 
 export type ValidateContext = {
+  // Missing artwork can be replaced after restore. Pack export stays strict.
+  missingIconSeverity?: "warning" | "error";
   siteLocale?: SiteLocale;
   lang: LangPack;
   itemNames?: ItemNames;
@@ -323,7 +325,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       if (!chapter.titleKey.startsWith(`tzgq.campaign.${campaign.id}.`)) {
         push({ severity: "error", code: "id.syntax", message: message(site, "validation.theChapterTitleKeyMustStartWithThe"), loc: { ...loc, chapterId: chapter.id } });
       }
-      considerIcon(site, chapter.icon, ctx.skin, { ...loc, chapterId: chapter.id }, push);
+      considerIcon(site, chapter.icon, ctx, { ...loc, chapterId: chapter.id }, push);
     }
 
     for (const quest of campaign.quests) {
@@ -586,7 +588,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           } else {
             bundleNames.set(leaf.textKey, atLeaf("textKey"));
           }
-          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx.skin, atLeaf("icon"), push);
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx, atLeaf("icon"), push);
           if (!Array.isArray(leaf.items) || leaf.items.length < 2 || leaf.items.length > 8) {
             push({ severity: "error", code: "reward.bundle.size", message: message(site, "validation.bundle.size"), loc: atLeaf("items") });
           } else {
@@ -612,13 +614,13 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (typeof leaf.textKey !== "string" || !isLangKey(leaf.textKey)) {
             push({ severity: "error", code: "id.syntax", message: message(site, "validation.aCommandRewardRequiresAValidDisplayText"), loc: atLeaf("textKey") });
           }
-          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx.skin, atLeaf("icon"), push);
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx, atLeaf("icon"), push);
           push({ severity: "warning", code: "reward.command", message: message(site, "validation.questP0RunsARewardCommandAsThe", { p0: quest.id }), loc: atLeaf("command") });
         } else if (type === "loot_table") {
           if (typeof leaf.table !== "string" || !isLootTablePath(leaf.table)) {
             push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidLootTablePathP0", { p0: String(leaf.table ?? "") }), loc: atLeaf("table") });
           }
-          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx.skin, atLeaf("icon"), push);
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx, atLeaf("icon"), push);
         } else {
           push({ severity: "error", code: "type.unknown", message: message(site, "validation.unsupportedNestedRewardTypeP0", { p0: String(type) }), loc: { ...qloc, field: baseField } });
         }
@@ -645,7 +647,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               validateLeafReward(entry.reward as unknown as Record<string, unknown>, `${base}.pool.${j}.reward`, `${reward.id}[${j}]`);
             });
           }
-          if (reward.icon) considerIcon(site, reward.icon, ctx.skin, at("icon"), push);
+          if (reward.icon) considerIcon(site, reward.icon, ctx, at("icon"), push);
         } else if (reward.type === "choice") {
           if (!Array.isArray(reward.options) || reward.options.length < 2 || reward.options.length > 4) {
             push({ severity: "error", code: "reward.choice", message: message(site, "validation.choiceRewardsMustContain24Options"), loc: at("options") });
@@ -662,7 +664,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               }
             });
           }
-          if (reward.icon) considerIcon(site, reward.icon, ctx.skin, at("icon"), push);
+          if (reward.icon) considerIcon(site, reward.icon, ctx, at("icon"), push);
         } else if (reward.type === "item" || reward.type === "xp" || reward.type === "command" || reward.type === "loot_table") {
           validateLeafReward(reward as unknown as Record<string, unknown>, base, reward.id);
         } else {
@@ -677,8 +679,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: message(site, "validation.theCurrentSkinHasNoFrameForShape", { p0: questShape(quest) }), loc: qloc });
       }
-      considerIcon(site, quest.icon, ctx.skin, { ...qloc, field: "icon" }, push);
-      for (const icon of quest.iconIds ?? []) considerIcon(site, icon, ctx.skin, { ...qloc, field: "icon" }, push);
+      considerIcon(site, quest.icon, ctx, { ...qloc, field: "icon" }, push);
+      for (const icon of quest.iconIds ?? []) considerIcon(site, icon, ctx, { ...qloc, field: "icon" }, push);
       for (const key of [quest.titleKey, quest.descriptionKey]) {
         if (!bountyDetails && !key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: message(site, "validation.textKeyP0MustStartWithTheCampaign", { p0: key }), loc: qloc });
@@ -891,7 +893,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     if (board.reputation?.unlocks.length && !entries.some(entry => entry.reputation > 0)) {
       warn("reputation", message(site, "validation.reputationUnlocksAreConfiguredButNoBountyGrants"));
     }
-    considerIcon(site, board.icon, ctx.skin, { field: "bounty.icon" }, push);
+    considerIcon(site, board.icon, ctx, { field: "bounty.icon" }, push);
     // Validate shared condition, reward, language and icon rules with the normal quest path.
     const questIssues = validateProject({
       schemaVersion: 2, campaigns: [{
@@ -922,7 +924,7 @@ function knownCondition(type: string): boolean {
 function considerIcon(
   site: SiteLocale,
   icon: string,
-  skin: SkinView,
+  { skin, missingIconSeverity }: ValidateContext,
   loc: Issue["loc"],
   push: (issue: Issue) => void,
 ) {
@@ -933,7 +935,7 @@ function considerIcon(
     return;
   }
   if (!skin.icons.has(icon)) {
-    push({ severity: "error", code: "texture.unknown", message: message(site, loc?.questId ? "validation.questIcon" : "validation.chapterIcon", { id: loc?.questId || loc?.chapterId, icon }), loc });
+    push({ severity: missingIconSeverity ?? "error", code: "texture.unknown", message: message(site, loc?.questId ? "validation.questIcon" : "validation.chapterIcon", { id: loc?.questId || loc?.chapterId, icon }), loc });
   }
 }
 

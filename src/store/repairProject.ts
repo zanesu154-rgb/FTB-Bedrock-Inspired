@@ -5,11 +5,35 @@ import { db, type SessionRow } from "./db";
 
 export type NumberChange = { path: string; before: string; after: number };
 
+// A legacy project can still open with empty bundle selectors, but they
+// must never become undo targets. Incomplete commands remain valid drafts.
+export function canRecord(config: unknown) {
+  try {
+    parseLocalDraft(config, false);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function readHistory(session: SessionRow | undefined, version: number) {
   if (session?.locale !== undefined) projectLanguage.parse(session.locale);
-  return session?.history.map(entry => ({
-    ...entry, config: parseLocalDraft(entry.config), lang: migrateLang(entry.lang, version),
-  }));
+  const history: SessionRow["history"] = [];
+  const entries = Array.isArray(session?.history) ? session.history : [];
+  if (session && !Array.isArray(session.history)) console.warn("Discarded invalid undo history");
+  const cursor = session?.historyIndex ?? 0;
+  let historyIndex = 0;
+  let missingCurrent = true;
+  entries.forEach((entry, index) => {
+    try {
+      history.push({ ...entry, config: parseLocalDraft(entry.config, false), lang: migrateLang(entry.lang, version) });
+      if (index < cursor) historyIndex++;
+      if (index === cursor) missingCurrent = false;
+    } catch {
+      console.warn("Discarded invalid undo snapshot at index", index);
+    }
+  });
+  return { history, historyIndex, missingCurrent, dropped: !!session && (!Array.isArray(session.history) || history.length !== entries.length) };
 }
 
 type Row = Record<string, unknown>;
@@ -57,16 +81,34 @@ function repairConfig(config: unknown, prefix: string, changes: NumberChange[]) 
 // Dexie returns detached copies. On confirmation read again in a single write
 // transaction and require exactly the changes that the user saw.
 export function repairProject(id: string, confirmed?: NumberChange[]) {
-  return db.transaction(confirmed ? "rw" : "r", db.projects, db.sessions, async () => {
+  return db.transaction("rw", db.projects, db.sessions, async () => {
     const row = await db.projects.get(id);
     if (!row) throw Error(id);
     const session = await db.sessions.get(id);
     const changes: NumberChange[] = [];
     repairConfig(row.config, "", changes);
-    session?.history.forEach((entry, index) => repairConfig(entry.config, `history.${index}.config.`, changes));
+    if (changes.length && Array.isArray(session?.history)) {
+      session.history.forEach((entry, index) => {
+        const fixes: NumberChange[] = [];
+        try {
+          repairConfig(entry.config, `history.${index}.config.`, fixes);
+          changes.push(...fixes);
+        } catch {
+          // readHistory discards entries that cannot be repaired numerically.
+        }
+      });
+    }
     const loaded = loadOrKeep(row, null);
     if (!loaded.project) throw Error(loaded.error);
-    readHistory(session, row.editorSchemaVersion);
+    const { dropped } = readHistory(session, row.editorSchemaVersion);
+    if (session && dropped) {
+      session.history = [];
+      session.historyIndex = 0;
+      if (!changes.length) {
+        await db.sessions.put(session);
+        return { changes, saved: true };
+      }
+    }
     if (confirmed && changes.length && JSON.stringify(confirmed) === JSON.stringify(changes)) {
       await db.projects.put({ ...row, updatedAt: Date.now() });
       if (session) await db.sessions.put(session);
