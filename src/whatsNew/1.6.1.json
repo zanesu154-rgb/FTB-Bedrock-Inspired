@@ -1,0 +1,38 @@
+{
+  "version": "1.6.1",
+  "date": "2026-12-19",
+  "items": {
+    "zh_CN": [
+      "修复撤销历史中的无效记录导致项目打不开的问题；物品组未填完不再提交，缺图标的备份也能恢复。",
+      "修复 Ctrl 拖动画布时背景闪动；音效导入按钮更显眼。"
+    ],
+    "en_US": [
+      "Fixed projects failing to open because of an invalid undo step; unfinished bundle items are no longer saved, and backups with missing icons can be restored.",
+      "Fixed the background flickering while Ctrl-dragging the canvas; sound import buttons are easier to spot."
+    ],
+    "ja_JP": [
+      "無効な元に戻す履歴のせいでプロジェクトが開けない問題を修正しました。入力途中のアイテムセットは保存されず、アイコンが欠けたバックアップも復元できます。",
+      "Ctrl でキャンバスをドラッグすると背景がちらつく問題を修正し、効果音の読み込みボタンを見つけやすくしました。"
+    ],
+    "ko_KR": [
+      "잘못된 실행 취소 기록 때문에 프로젝트가 열리지 않던 문제를 고쳤습니다. 덜 채운 아이템 묶음은 저장되지 않고, 아이콘이 빠진 백업도 복원됩니다.",
+      "Ctrl로 캔버스를 끌 때 배경이 깜빡이던 문제를 고치고, 효과음 가져오기 버튼을 더 잘 보이게 했습니다."
+    ],
+    "vi_VN": [
+      "Sửa lỗi dự án không mở được vì một bước hoàn tác không hợp lệ; vật phẩm nhóm chưa điền xong không còn được lưu, bản sao lưu thiếu biểu tượng vẫn khôi phục được.",
+      "Sửa lỗi nền nhấp nháy khi giữ Ctrl kéo khung vẽ; nút nhập âm thanh dễ thấy hơn."
+    ],
+    "ru_RU": [
+      "Исправлено: проект не открывался из-за неверного шага отмены. Незаполненные предметы набора больше не сохраняются, а резервные копии без иконок восстанавливаются.",
+      "Исправлено мерцание фона при перетаскивании холста с Ctrl; кнопки импорта звуков стали заметнее."
+    ],
+    "fr_FR": [
+      "Correction des projets qui ne s'ouvraient plus à cause d'une étape d'annulation invalide ; les objets de lot incomplets ne sont plus enregistrés et les sauvegardes avec icônes manquantes se restaurent.",
+      "Correction du scintillement du fond en glissant le canevas avec Ctrl ; les boutons d'import de sons sont plus visibles."
+    ],
+    "pt_BR": [
+      "Corrigidos projetos que não abriam por causa de uma etapa de desfazer inválida; itens de pacote incompletos não são mais salvos e backups com ícones ausentes podem ser restaurados.",
+      "Corrigido o fundo piscando ao arrastar a tela com Ctrl; os botões de importar sons ficaram mais visíveis."
+    ]
+  }
+}

@@ -7,9 +7,20 @@
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
+- **v1.6.2**　驯服动物条件（[规范](docs/spec/tame-condition.md)）、新版本提示条（[规范](docs/spec/update-banner.md)）。
 - **以后**　社区账号（DC 登录，管理投稿、评分、收藏）；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.6.1] - 2026-12-19
+
+### 修复
+
+- 撤销历史中残留的无效中间状态（如编辑物品组时的空物品格子）会让内容完好的项目打不开（#270）。现在逐条读取撤销历史，无效记录直接丢弃，项目照常打开；损坏页的「尝试修复」遇到仅历史异常时直接清空历史；无效状态不再写入撤销历史。
+- 物品组里未填完的物品不再提交；手填不带命名空间的原版 ID（如 `diamond`）自动补成 `minecraft:diamond`。
+- 恢复备份时，缺少素材的任务或章节图标不再阻止导入，改为在校验列表中警告；输入图标时即时提示。
+- 电脑上按住 Ctrl 拖动画布时，固定背景会闪动、出现虚影（#269）。
+- 音效的导入按钮改为带图标的描边按钮，不再像普通文字。
 
 ## [1.6.0] - 2026-12-19
 
@@ -285,7 +296,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.4.1...v1.5.0
