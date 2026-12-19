@@ -2799,3 +2799,16 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
   .switch-row input[role=switch] { transition: background-color 150ms ease-out; }
   .switch-row input[role=switch]::before { transition: transform 150ms ease-out; }
 }
+
+.update-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.update-banner button { min-height: 44px; min-width: 44px; color: var(--accent); }
+body:has(.tour-dialog) .update-banner { display: none; }

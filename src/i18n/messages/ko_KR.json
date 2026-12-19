@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "재료를 하나 이상 선택하세요.",
   "ui.bookItem.emptyUnlock": "제작법 잠금 해제에 필요한 아이템을 하나 이상 선택하세요.",
   "ui.bookItem.packRequired": "팩 아이콘을 업로드하세요.",
-  "ui.bookItem.invalidName": "이름은 최대 48자이며 제어 문자는 사용할 수 없습니다."
+  "ui.bookItem.invalidName": "이름은 최대 48자이며 제어 문자는 사용할 수 없습니다.",
+  "ui.update.available": "새 버전 v{version}이 있습니다. 여기를 눌러 새로고침하세요.",
+  "ui.update.busy": "저장, 업로드 또는 내보내기 중입니다. 나중에 새로고침하세요."
 }

@@ -1,3 +1,4 @@
+import { transfer } from "../../whatsNew/transfers";
 import { parseQuestIcons } from "../iconInput";
 import { skinView } from "../../skin/vanilla-icons";
 import { uiText as translate } from "../../i18n/messages";
@@ -170,7 +171,7 @@ export function IconUpload({ onSelect, standalone = false }: { onSelect: (id: st
         setBusy(true);
         setError("");
         try {
-          await importBlobs([{ logicalId: iconId, blob: file }]);
+          await transfer(importBlobs([{ logicalId: iconId, blob: file }]));
           onSelect(iconId);
           setFile(null);
         } catch (error) {

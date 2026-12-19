@@ -1,3 +1,5 @@
+import { UpdateBanner } from "./whatsNew/UpdateBanner";
+import { transfer } from "./whatsNew/transfers";
 import { revealIds, separateReveal } from "./schema/reveal";
 import { MiddleSelect } from "./ui/MiddleSelect";
 import { Switch } from "./ui/Switch";
@@ -336,6 +338,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
           list?.querySelector<HTMLButtonElement>(".issues-list button")?.focus({ preventScroll: true });
         });
       }} />
+      {!demoFrame && <UpdateBanner />}
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText("ui.projectChapters")}</MiddleText></button>
@@ -1758,10 +1761,10 @@ function SkinPanel() {
         <p>{uiText("ui.iconAssetsHint")}</p>
         <div className="flex flex-wrap gap-2">
           <label className="ghost">{uiText("ui.importZIP")}
-            <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void importZip(event.target.files?.[0], importBlobs)} />
+            <input className="hidden" type="file" accept=".zip,.mcaddon,.mcpack" onChange={(event) => void transfer(importZip(event.target.files?.[0], importBlobs))} />
           </label>
           <label className="ghost">{uiText("ui.importFolder")}
-            <input className="hidden" type="file" multiple onChange={(event) => void importDirectory(event.target.files, importBlobs)} {...{ webkitdirectory: "", directory: "" }} />
+            <input className="hidden" type="file" multiple onChange={(event) => void transfer(importDirectory(event.target.files, importBlobs))} {...{ webkitdirectory: "", directory: "" }} />
           </label>
         </div>
         <IconUpload standalone onSelect={icon => {
@@ -1861,7 +1864,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const warnings = issues.filter((issue) => issue.severity === "warning" && issue.code !== "when.art.download");
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
-      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setNotice, setBusy, copyImportedTextures, bothTargets, replaceDownloads); }}
+      onSubmit={() => { if (!demoFrame && gate.ok && (!warnings.length || confirmOver)) void transfer(runExport(name, version, confirmOver, grantStarterBook, animateIconSequences, toastStyle, toastMaxVisible, release, setNotice, setBusy, copyImportedTextures, bothTargets, replaceDownloads)); }}
       footer={<button className="modal-action" disabled={demoFrame || !gate.ok || busy || (warnings.length > 0 && !confirmOver)}>{busy ? uiText("ui.building") : uiText("ui.download")}</button>}
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
@@ -2045,7 +2048,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     setBusy(true);
     setStatus({ key: append ? "ui.readingAddOns" : "ui.readingMainPack" });
     try {
-      const imported = await importMainPack(files, append);
+      const imported = await transfer(importMainPack(files, append));
       if (!append) setExpanded(false);
       setStatus({ key: resourceCountKey(), args: { n: imported } });
     } catch (error) {
@@ -2138,7 +2141,7 @@ function Backup({ epoch }: { epoch?: number }) {
           setBusy(true);
           setMessage("");
           try {
-            await restoreProject(await file.text());
+            await transfer(file.text().then(text => restoreProject(text)));
             setImporting(false);
           } catch (error) {
             setMessage(uiText("ui.importFailedTheOriginalBackupWasPreserved") + " · " + errorMessage(error));
@@ -2160,7 +2163,7 @@ function Backup({ epoch }: { epoch?: number }) {
 }
 
 async function exportBackup() {
-  const json = await useEditor.getState().backupProject();
+  const json = await transfer(useEditor.getState().backupProject());
   downloadFile(new Blob([json], { type: "application/json" }), "tzgq-project.json");
 }
 

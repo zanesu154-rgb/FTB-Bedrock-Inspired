@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "材料を 1 つ以上選んでください。",
   "ui.bookItem.emptyUnlock": "レシピの解放に必要なアイテムを 1 つ以上選んでください。",
   "ui.bookItem.packRequired": "パックのアイコンをアップロードしてください。",
-  "ui.bookItem.invalidName": "名前は 48 文字以内で入力してください。制御文字は使用できません。"
+  "ui.bookItem.invalidName": "名前は 48 文字以内で入力してください。制御文字は使用できません。",
+  "ui.update.available": "新しいバージョン v{version} があります。ここを押して再読み込み",
+  "ui.update.busy": "保存、アップロード、またはエクスポート中です。後で再読み込みしてください。"
 }

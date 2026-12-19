@@ -1,3 +1,4 @@
+import { transfer } from "../whatsNew/transfers";
 import { useTransientError } from "../ui/useSiteNotice";
 import { useEffect, useRef, useState } from "react";
 import challengeUrl from "../assets/challenge.ogg?url";
@@ -143,7 +144,7 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
     setBusy(true);
     setError("");
     try {
-      choose("imported", await useEditor.getState().importSound(file));
+      choose("imported", await transfer(useEditor.getState().importSound(file)));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {

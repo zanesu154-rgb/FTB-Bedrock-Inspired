@@ -1,3 +1,4 @@
+import { transfer } from "../../whatsNew/transfers";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useTransientError } from "../../ui/useSiteNotice";
 import { useRef } from "react";
@@ -157,7 +158,7 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
     if (!owner) return;
     owner.backgroundLayers = next;
     delete owner.background;
-    const result = await state.saveBackground(assetId, bytes, prospective);
+    const result = await transfer(state.saveBackground(assetId, bytes, prospective));
     if (result) return setError(fileName + " · " + result);
     const now = useEditor.getState();
     if (now.config !== state.config || now.pageId !== state.pageId || now.chapterId !== state.chapterId || now.campaignId !== state.campaignId) return;

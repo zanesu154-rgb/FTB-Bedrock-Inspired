@@ -2027,5 +2027,7 @@
   "ui.bookItem.empty": "Escolha pelo menos um ingrediente.",
   "ui.bookItem.emptyUnlock": "Escolha pelo menos um item para desbloquear a receita.",
   "ui.bookItem.packRequired": "Envie um ícone para o pacote.",
-  "ui.bookItem.invalidName": "O nome pode ter até 48 caracteres. Não são permitidos caracteres de controle."
+  "ui.bookItem.invalidName": "O nome pode ter até 48 caracteres. Não são permitidos caracteres de controle.",
+  "ui.update.available": "Nova versão v{version} disponível. Clique aqui para atualizar.",
+  "ui.update.busy": "Salvando, enviando ou exportando. Atualize a página mais tarde."
 }
