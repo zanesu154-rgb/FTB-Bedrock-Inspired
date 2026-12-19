@@ -1,3 +1,4 @@
+import { revealIds, separateReveal } from "./reveal";
 import { bookItemSchema, bookMaterials, knownBookItem } from "./bookItem";
 import { isAnyOf } from "./anyOf";
 import { MAX_POOL_WEIGHT } from "./numeric";
@@ -341,6 +342,22 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           message: message(site, "validation.theCampaignAndQuestIDsTotalP0Characters", { p0: idLength, p1: idBudget }),
           loc: { ...qloc, field: "id" },
         });
+      }
+      const revealLoc = { ...qloc, field: "deps" };
+      if ((quest.reveal || quest.revealEmpty) && !separateReveal(quest)) {
+        push({ severity: "info", code: "reveal.ignored", message: message(site, "ui.reveal.ignored"), loc: revealLoc });
+      }
+      if (quest.visibility === "hidden" && !revealIds(quest).length) {
+        push({ severity: "warning", code: "reveal.empty", message: message(site, "ui.reveal.empty"), loc: revealLoc });
+      }
+      for (const id of new Set(quest.reveal?.quests)) {
+        if (!questById.has(id)) {
+          push({ severity: "error", code: "reveal.missing", message: message(site, "ui.reveal.missing", { id }), loc: revealLoc });
+        } else if (separateReveal(quest) && !quest.deps.includes(id) && deadlockPath({
+          ...campaign, quests: campaign.quests.map(q => q === quest ? { ...q, deps: [id], depMode: "all" } : q),
+        }, quest.id)) {
+          push({ severity: "warning", code: "reveal.cycle", message: message(site, "ui.reveal.cycle", { id }), loc: revealLoc });
+        }
       }
       for (const dep of quest.deps) {
         if (dep === quest.id) push({ severity: "error", code: "dep.self", message: message(site, "validation.questP0DependsOnItself", { p0: quest.id }), loc: { ...qloc, field: "deps" } });

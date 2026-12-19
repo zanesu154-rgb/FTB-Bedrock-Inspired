@@ -1,3 +1,4 @@
+import { REVEAL_LIMIT } from "./reveal";
 import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
 import { z } from "zod";
@@ -387,6 +388,9 @@ const questV2 = quest.extend({
   depMode: z.enum(["all", "any", "count"]).optional(),
   depCount: positiveInt.optional(),
   optional: z.boolean().optional(),
+  reveal: z.object({ quests: z.array(configId).min(1).max(REVEAL_LIMIT) }).strict().optional(),
+  // Editor-only, omitted from runtime configuration (see reveal.ts).
+  revealEmpty: z.literal(true).optional(),
   visibility: z.enum(["visible", "secret", "hidden"]).optional(),
   repeatable: z.object({ cooldownSec: z.number().int().min(1).max(MAX_COOLDOWN_SEC) }).strict().optional(),
   autoClaim: z.boolean().optional(),

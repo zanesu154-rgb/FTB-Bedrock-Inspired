@@ -64,3 +64,38 @@ it("allows a cycle that has an outside any-mode prerequisite, and blocks actual 
   addDep("wastes", "hunter");
   expect(deps("hunter")).toEqual(["ready"]);
 });
+
+it("updates both prerequisite groups atomically and only draws unlock edges", async () => {
+  const {current, setDepRow, addDep, edges, updateQuest} = setup(true);
+  const target = () => current().campaigns[0].quests.find(q => q.id === "supplies")!;
+  await updateQuest("supplies", {visibility:"hidden"});
+  addDep("hunter", "supplies");
+  expect(target().reveal).toBeUndefined();
+  setDepRow("hunter", "supplies", true, false);
+  setDepRow("ready", "supplies", false, true);
+  expect(target().deps).toEqual(["hunter"]);
+  expect(target().reveal?.quests).toEqual(["ready"]);
+  expect(edges()!.filter(edge => edge.to === "supplies")).toEqual([{from:"hunter",to:"supplies"}]);
+  await updateQuest("supplies", {visibility:"visible"});
+  expect(target().reveal?.quests).toEqual(["ready"]);
+  expect(validate(current(), context()).some(i => i.code === "reveal.ignored")).toBe(true);
+  await updateQuest("supplies", {visibility:"secret"});
+  setDepRow("ready", "supplies", false, false);
+  expect(target().revealEmpty).toBe(true);
+  setDepRow("hunter", "supplies", true, true);
+  expect(target()).not.toHaveProperty("reveal");
+  expect(target()).not.toHaveProperty("revealEmpty");
+  setDepRow("hunter", "supplies", false, false);
+  expect(target().deps).toEqual([]);
+});
+
+it("reports missing reveal targets, circular reveal-only references and empty hidden groups", () => {
+  const {current} = setup(true);
+  const [a,b] = current().campaigns[0].quests;
+  a.visibility = "hidden";
+  const issues = () => validate(current(), context()).filter(i => i.code.startsWith("reveal.")).map(i => [i.code,i.severity]);
+  expect(issues()).toContainEqual(["reveal.empty","warning"]);
+  a.reveal = {quests:[b.id,"missing"]};
+  expect(issues()).toContainEqual(["reveal.missing","error"]);
+  expect(issues()).toContainEqual(["reveal.cycle","warning"]);
+});
