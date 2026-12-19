@@ -1,3 +1,4 @@
+import { REVEAL_LIMIT, revealIds, separateReveal } from "../../schema/reveal";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { jumpToQuest } from "../questSearch";
 import { deadlockPath } from "../../schema/dependencies";
@@ -28,7 +29,7 @@ export function PrerequisiteOptions({ quests, title, icon, location, onSelect }:
 }
 
 export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
-  const { config, campaignId, iconUrls, uploadedIconIds, locale, lang, addDep, removeDep } = useEditor();
+  const { config, campaignId, iconUrls, uploadedIconIds, locale, lang, addDep, removeDep, setDepRow } = useEditor();
   const release = useReleaseArt();
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   const all = campaign?.quests ?? [];
@@ -44,24 +45,51 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
     ...campaign, quests: all.map(value => value.id === quest.id ? { ...value, deps: [...value.deps, entry.id] } : value),
   }, quest.id))).map(entry => entry.id)), [all, campaign, quest.id]);
   const countField = useFieldIssues("depCount");
-  const candidates = all.filter(entry => !blocked.has(entry.id) && !quest.deps.includes(entry.id) &&
+  const split = separateReveal(quest);
+  const display = revealIds(quest);
+  const rows = split ? [...new Set([...quest.deps, ...display])] : quest.deps;
+  const full = !!quest.reveal && display.length >= REVEAL_LIMIT;
+  const candidates = all.filter(entry => !blocked.has(entry.id) && !rows.includes(entry.id) &&
     (entry.id.toLowerCase().includes(needle) || title(entry).toLowerCase().includes(needle)));
-  const add = (id: string) => { addDep(id, quest.id); setQuery(""); };
+  const add = (id: string) => { if (full) return; addDep(id, quest.id); setQuery(""); };
   return <div className="dependency-picker" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setShow(false);
   }}>
-    <div className="dependency-tags">{quest.deps.map(id => {
+    <label className="field">{uiText("ui.dependencyMode")}
+      <MiddleSelect aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
+        const depMode = event.target.value as Quest["depMode"];
+        onChange({ depMode, depCount: depMode === "count" ? quest.depCount ?? 1 : undefined });
+      }}>
+        <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option><option value="count">{uiText("ui.completeNPrerequisites")}</option>
+      </MiddleSelect>
+    </label>
+    {quest.depMode === "count" && <label className="field">{uiText("ui.requiredPrerequisiteCount")}
+      <input {...countField.attributes} type="number" min={1} value={quest.depCount ?? 1}
+        onChange={event => onChange({ depCount: Math.max(1, Math.floor(Number(event.target.value) || 1)) })} />
+      {countField.feedback}
+    </label>}
+    <div className="dependency-tags" data-split={split || undefined}>{rows.map(id => {
       const entry = all.find(entry => entry.id === id);
       const source = entry && icon(entry);
       const local = entry?.chapterId === quest.chapterId && entry.pageId === quest.pageId;
       const label = entry ? title(entry) : id;
-      return <span className="dependency-tag" key={id} onMouseEnter={() => { if (local) highlight(id); }}
+      return <span className="dependency-tag" key={id} data-id={id} onMouseEnter={() => { if (local) highlight(id); }}
         onMouseLeave={() => highlight(null)} onFocus={() => { if (local) highlight(id); }} onBlur={() => highlight(null)}>
         {source && <img className="editor-icon" src={source} alt="" />}
         <span>{label}</span>
         {entry && !local && <button type="button" className="dependency-location"
           title={`${localized(lang, locale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}
           onClick={() => jumpToQuest(campaignId, entry)}>{uiText(entry.chapterId === quest.chapterId ? "ui.otherPage" : "ui.otherChapter")}</button>}
+        {split && <span className="dependency-checks">
+          <label><input type="checkbox" checked={quest.deps.includes(id)}
+            disabled={!quest.deps.includes(id) && blocked.has(id)}
+            onChange={e => setDepRow(id, quest.id, e.target.checked, display.includes(id))} />
+            {uiText("ui.reveal.unlock")}</label>
+          <label><input type="checkbox" checked={display.includes(id)}
+            disabled={full && !display.includes(id)}
+            onChange={e => setDepRow(id, quest.id, quest.deps.includes(id), e.target.checked)} />
+            {uiText("ui.reveal.display")}</label>
+        </span>}
         <button type="button" aria-label={uiText("ui.removePrerequisiteName").replace("{name}", () => label)} onClick={() => {
           highlight(null);
           removeDep(id, quest.id);
@@ -77,21 +105,9 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
           }} />
         {feedback}
       </label>
-      <label className="field">{uiText("ui.dependencyMode")}
-        <MiddleSelect aria-label={uiText("ui.dependencyMode")} value={questDepMode(quest)} onChange={event => {
-          const depMode = event.target.value as Quest["depMode"];
-          onChange({ depMode, depCount: depMode === "count" ? quest.depCount ?? 1 : undefined });
-        }}>
-          <option value="all">{uiText("ui.all")}</option><option value="any">{uiText("ui.any")}</option><option value="count">{uiText("ui.completeNPrerequisites")}</option>
-        </MiddleSelect>
-      </label>
     </div>
-    {quest.depMode === "count" && <label className="field">{uiText("ui.requiredPrerequisiteCount")}
-      <input {...countField.attributes} type="number" min={1} value={quest.depCount ?? 1}
-        onChange={event => onChange({ depCount: Math.max(1, Math.floor(Number(event.target.value) || 1)) })} />
-      {countField.feedback}
-    </label>}
-    {show && <PrerequisiteOptions quests={candidates} title={title} icon={icon} onSelect={add} location={entry => {
+    {full && <small>{uiText("ui.reveal.limit")}</small>}
+    {show && !full && <PrerequisiteOptions quests={candidates} title={title} icon={icon} onSelect={add} location={entry => {
       const otherChapter = entry.chapterId !== quest.chapterId;
       const chapter = campaign?.chapters.find(value => value.id === entry.chapterId);
       return (otherChapter || entry.pageId !== quest.pageId) && <small className="dependency-location">

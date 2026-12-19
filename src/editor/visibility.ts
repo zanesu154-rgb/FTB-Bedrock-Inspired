@@ -1,8 +1,12 @@
+import { thresholdMet } from "../schema/dependencies";
 import type { PageVisibilityMode, QuestVisibility } from "../schema/quest";
 
 export type VisibilityQuest = {
   id: string;
   deps: readonly string[];
+  reveal?: { quests: readonly string[] };
+  depMode?: "all" | "any" | "count";
+  depCount?: number;
   visibility?: QuestVisibility;
 };
 
@@ -11,6 +15,12 @@ export type VisibilitySnapshot = {
   unlocked: (id: string) => boolean;
   questsById: ReadonlyMap<string, VisibilityQuest>;
 };
+
+function revealed(node: VisibilityQuest, snapshot: VisibilitySnapshot) {
+  const ids = node.reveal?.quests;
+  if (!ids?.length || !node.visibility || node.visibility === "visible") return false;
+  return thresholdMet(ids, node.depMode ?? "all", Math.min(node.depCount ?? 1, new Set(ids).size), snapshot.complete);
+}
 
 /** Mirrors public/template/Quests_BP/scripts/progress/store.js questVisibility. */
 export function questVisibility(
@@ -22,6 +32,7 @@ export function questVisibility(
   if (snapshot.complete(quest.id)) return "visible";
   const own: QuestVisibility = quest.visibility ?? "visible";
   const open = snapshot.unlocked(quest.id);
+  if (own !== "visible" && quest.reveal && (open || revealed(quest, snapshot))) return "visible";
   const mode: PageVisibilityMode = page?.visibilityMode ?? "all";
   if (mode !== "lookahead") {
     return own === "visible" || open ? "visible" : own;
@@ -29,7 +40,7 @@ export function questVisibility(
   if (own === "hidden" && !open) return "hidden";
   if (!quest.deps.length) return own === "secret" && !open ? "secret" : "visible";
   const blocked = (node: VisibilityQuest) =>
-    (node.visibility ?? "visible") === "hidden" && !snapshot.complete(node.id) && !snapshot.unlocked(node.id);
+    (node.visibility ?? "visible") === "hidden" && !snapshot.complete(node.id) && !snapshot.unlocked(node.id) && !revealed(node, snapshot);
   let reached = false;
   for (const parentId of quest.deps) {
     if (snapshot.complete(parentId)) { reached = true; break; }

@@ -103,7 +103,7 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
     from.quests = from.quests.filter(q => !moved.has(q.id));
     for (const campaign of [from, to]) {
       const ids = new Set(campaign.quests.map(q => q.id));
-      if (campaign.quests.some(q => q.deps.some(id => !ids.has(id))) ||
+      if (campaign.quests.some(q => q.deps.some(id => !ids.has(id)) || q.reveal?.quests.some(id => !ids.has(id))) ||
           campaign.chapters.some(c => c.requires && "quests" in c.requires && c.requires.quests.some(id => !ids.has(id)))) return;
     }
   }

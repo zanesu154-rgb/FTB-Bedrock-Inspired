@@ -1,3 +1,4 @@
+import { remapGroups, revealIds, REVEAL_LIMIT, withGroups } from "../schema/reveal";
 import Dexie from "dexie";
 import { removePack } from "../editor/packReferences";
 import { inspectSound } from "../audio/vorbis";
@@ -166,6 +167,7 @@ type EditorState = {
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
   clearWaypoints: (index: number) => void;
   deleteTreeEntry: (kind: "chapter" | "page") => void;
+  setDepRow: (fromId: string, toId: string, unlock: boolean, display: boolean) => void;
   addDep: (fromId: string, toId: string) => void;
   removeDep: (fromId: string, toId: string) => void;
   toggleEdge: (index: number, flag: "hidden" | "decorative") => void;
@@ -497,9 +499,8 @@ export const useEditor = create<EditorState>((set, get) => {
         const copyReward = <T extends { textKey?: string }>(entry: T, suffix: string) =>
           entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, suffix) } : entry;
         return {
-          ...node, id, chapterId: state.chapterId, pageId: state.pageId,
+          ...remapGroups(node, dep => withDependencies ? ids.get(dep) : undefined), id, chapterId: state.chapterId, pageId: state.pageId,
           titleKey: copyKey(node.titleKey, ""), descriptionKey: copyKey(node.descriptionKey, "_desc"),
-          deps: withDependencies ? node.deps.flatMap(dep => ids.has(dep) ? [ids.get(dep)!] : []) : [],
           conditions: node.conditions.map((entry, index) => {
             if (!entry.textKey) return entry;
             if (!isConditionTextKey(entry.textKey)) return { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) };
@@ -910,6 +911,11 @@ export const useEditor = create<EditorState>((set, get) => {
         questNaming: { ...state.questNaming, [`${state.campaignId}/${id}`]: {} } });
       return id;
     },
+    setDepRow(fromId, toId, unlock, display) {
+      const state = get();
+      const next = updateDependency(state, fromId, toId, unlock, display);
+      if (next !== state.config) commit(next, state.lang);
+    },
     addDep(fromId, toId) {
       const state = get();
       const next = updateDependency(state, fromId, toId, true);
@@ -943,7 +949,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const nextChapter = chapters.find(entry => entry.id === chapterId) ?? chapters[0];
       const config = mapCampaign(state.config, campaignId, entry => ({
         ...entry, chapters, quests: entry.quests.filter(quest => !removed.has(quest.id))
-          .map(quest => ({ ...quest, deps: quest.deps.filter(dep => !removed.has(dep)) })),
+          .map(quest => remapGroups(quest, dep => removed.has(dep) ? undefined : dep)),
       }));
       const lang = removeUnusedText(state, config);
       commit(config, lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
@@ -1121,7 +1127,7 @@ export const useEditor = create<EditorState>((set, get) => {
         ...campaign,
         quests: campaign.quests
           .filter((quest) => !ids.includes(quest.id))
-          .map((quest) => ({ ...quest, deps: quest.deps.filter((dep) => !ids.includes(dep)) })),
+          .map((quest) => remapGroups(quest, dep => ids.includes(dep) ? undefined : dep)),
         chapters: campaign.chapters.map((chapter) => ({
           ...chapter,
           pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.filter((edge) => !ids.includes(edge.from) && !ids.includes(edge.to)) } : page),
@@ -2011,21 +2017,23 @@ function rekeyCondition(entry: Quest["conditions"][number], campaign: string, fr
   return { ...entry, textKey };
 }
 
-function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fromId: string, toId: string, add: boolean) {
+function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fromId: string, toId: string, add: boolean, display = add) {
   const { config, campaignId } = state;
   const quests = currentQuests(config, campaignId);
   const from = quests.find(quest => quest.id === fromId);
   const to = quests.find(quest => quest.id === toId);
   if (!to || (add && (!from || fromId === toId))) return config;
 
-  const next = to.deps.includes(fromId) === add ? config : mapQuests(config, campaignId, quest => {
-    if (quest.id !== toId) return quest;
-    const deps = add ? [...quest.deps, fromId] : quest.deps.filter(id => id !== fromId);
-    if (quest.depMode === "count" && quest.depCount && quest.depCount > deps.length) {
-      return { ...quest, deps, depMode: undefined, depCount: undefined };
-    }
-    return { ...quest, deps };
-  });
+  const change = (ids: string[], checked: boolean) => ids.includes(fromId) === checked ? ids :
+    checked ? [...ids, fromId] : ids.filter(id => id !== fromId);
+  const deps = change(to.deps, add);
+  const previous = revealIds(to);
+  const shown = change(previous, display);
+  const updated = withGroups(to, deps, shown);
+  if ((updated.reveal?.quests.length ?? 0) > REVEAL_LIMIT) return config;
+  const next = deps === to.deps && shown === previous ? config :
+    mapQuests(config, campaignId, quest => quest.id === toId ? updated : quest);
+  if (deps === to.deps && display !== add) return next;
   if (add && next !== config) {
     const campaign = next.campaigns.find(entry => entry.id === campaignId)!;
     if (deadlockPath(campaign, toId)) return config;
@@ -2102,10 +2110,9 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
   const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
     ...campaign,
     quests: campaign.quests.map((quest) => ({
-      ...quest,
+      ...remapGroups(quest, dep => dep === id ? next : dep),
       ...(quest.id === id ? { id: next, titleKey, descriptionKey, conditions: quest.conditions.map(entry =>
         rekeyCondition(entry, state.campaignId, id, next, entry.id, lang)) } : {}),
-      deps: quest.deps.map((dep) => dep === id ? next : dep),
     })),
     chapters: campaign.chapters.map((chapter) => ({
       ...chapter,
