@@ -34,7 +34,8 @@ try {
     const player = page.getByRole("button", { name: "玩家视角", exact: true });
     await player.click();
 
-    const shell = page.locator(".package-shell");
+    // The last frame remains visible but inert while a new page is generated.
+    const shell = page.locator(".package-viewport:not([inert]) .package-shell");
     const control = name => shell.locator(`[data-ui-control="${name}"]`);
     const toggle = control("btb_drawer_toggle");
     const drawer = control("btb_drawer");
@@ -89,6 +90,7 @@ try {
     await control("title").getByText("穿过传送门", { exact: true }).waitFor();
     assert.equal(await handle.getAttribute("aria-expanded"), "true");
     await drawer.getByRole("button", { name: "主世界的准备", exact: true }).click();
+    await graph.locator('[data-preview-quest="ready"]').waitFor();
     await footer.getByRole("button", { name: "使用列表" }).click();
     const modal = control("modal_body");
     await modal.getByRole("button", { name: "返回", exact: true }).click();
@@ -99,7 +101,9 @@ try {
     await detail.getByRole("button", { name: "返回", exact: true }).click();
     assert.equal(await handle.getAttribute("aria-expanded"), "true");
     await footer.getByRole("button", { name: "下一页", exact: true }).click();
+    await footer.getByRole("button", { name: "上一页", exact: true }).waitFor();
     await footer.getByRole("button", { name: "上一页", exact: true }).click();
+    await graph.locator('[data-preview-quest="ready"]').waitFor();
     assert.equal(await handle.getAttribute("aria-expanded"), "true");
 
     const title = control("title");
@@ -129,6 +133,7 @@ try {
       return book.width <= screen.width && book.height <= screen.height;
     }));
     await footer.getByRole("button", { name: "下一页", exact: true }).click();
+    await footer.getByRole("button", { name: "上一页", exact: true }).waitFor();
     const port = control("graph_port");
     await port.locator("[data-preview-quest]").first().waitFor({ state: "attached" });
     assert.ok(await port.evaluate(element => {
@@ -158,6 +163,11 @@ try {
     await detail.getByRole("button", { name: "返回", exact: true }).click();
     await page.setViewportSize({ width: 760, height: 900 });
     await assertClosedHandle();
+  } catch (error) {
+    if (process.env.GITHUB_ACTIONS) {
+      console.error("::error file=tests/browser/btb-skin.mjs::" + String(error.stack).slice(0, 900).replaceAll("\n", "%0A"));
+    }
+    throw error;
   } finally {
     await browser.close();
   }
