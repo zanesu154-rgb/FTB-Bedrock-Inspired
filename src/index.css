@@ -2724,3 +2724,11 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .desktop-proof-host, .desktop-proof-host .proof-tools { display: contents; }
 .desktop-proof-host summary { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .shell:not([data-phone]) .canvas-zoom { order: 2; width: 6rem; }
+
+.shell[data-phone] .canvas-actionbar { overflow-x: auto; scrollbar-width: none; }
+.shell[data-phone] .canvas-actionbar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  flex: 1 0 auto; white-space: nowrap; padding-inline: 5px;
+}
+.shell[data-phone] .canvas-actionbar button.danger { color: var(--danger); }
+.context-shield { position: fixed; inset: 0; z-index: 99; touch-action: none; }

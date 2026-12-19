@@ -78,7 +78,7 @@ import { dependencyWarning, exportGate, validate, type Issue } from "./schema/va
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
 import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
-import { useEditor } from "./store/editorStore";
+import { selectedIds, useEditor } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
 import { StartupNotes, WhatsNew } from "./whatsNew/WhatsNew";
 import { Tour, TourEntry } from "./editor/tour/Tour";
@@ -892,7 +892,8 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
       <div className="canvas-tail">
         <div ref={setProofPanel} className="proof-panel" />
         {!bountyOpen && state.display === "graph" && <div ref={setActionBar} className="canvas-actionbar quest-actions">
-          <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />
+          {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
+            <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
       </div>
     </main>
@@ -1609,6 +1610,25 @@ function SectionSummary({ label, value }: { label: string; value: string }) {
   return <summary><span className="section-summary">
     <span>{uiText(label)}</span><span className="section-summary-value" title={value}><MiddleText>{value}</MiddleText></span>
   </span></summary>;
+}
+
+function PhoneNodeActions({ ids }: { ids: string[] }) {
+  const single = ids.length === 1;
+  return <>
+    {ids.length > 1 ? <button className="ghost" onClick={useEditor.getState().copyNodes}>{uiText("ui.copy")}</button> : <>
+      <button className="ghost" disabled={!single} onClick={() => window.dispatchEvent(new Event("tzgq:connect-node"))}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />
+        </svg>{uiText("ui.connection")}
+      </button>
+      <QuestChainButtons id={ids[0]} />
+    </>}
+    <button className="ghost danger" disabled={!ids.length} onClick={useEditor.getState().deleteSelection}>
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M3 5h14M7 5V2h6v3M5 5l1 13h8l1-13M8 8v7m4-7v7"/>
+      </svg>{uiText("ui.delete")}
+    </button>
+  </>;
 }
 
 function QuestChainButtons({ id }: { id?: string }) {

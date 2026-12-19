@@ -22,6 +22,20 @@ try {
     const canvas = page.locator(".graph-embedded");
     const node = id => canvas.locator(`[data-quest="${id}"] svg`);
     const menu = page.getByRole("menu", { name: "编辑菜单" });
+    for (const dismiss of [
+      () => page.mouse.click(12, 120),
+      () => page.keyboard.press("Escape"),
+      () => page.goBack(),
+      () => page.mouse.wheel(0, 20),
+      () => page.setViewportSize({width:1440,height:949}),
+    ]) {
+      await node("ready").click({button:"right"});
+      await menu.waitFor();
+      await page.mouse.move(12,120);
+      await dismiss();
+      await menu.waitFor({state:"hidden"});
+      await page.waitForFunction(() => !history.state?.btbMenu);
+    }
     await node("ready").click({ button: "right" });
     await menu.getByRole("menuitem", { name: "复制 ID" }).waitFor();
     await page.screenshot({ path: join(output, "context-menu.png"), animations: "disabled" });

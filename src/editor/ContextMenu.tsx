@@ -46,11 +46,12 @@ export function ContextMenu() {
   const menu = useMenu(state => state.menu);
   const [child, setChild] = useState<MenuItem>();
   const list = useRef<HTMLDivElement>(null);
+  const pressedOutside = useRef(false);
   const close = (restore = true) => {
     closeContextMenu();
     if (restore) menu?.previous?.focus({ preventScroll: true });
   };
-  useLayoutEffect(() => { setChild(undefined); }, [menu]);
+  useLayoutEffect(() => { pressedOutside.current = false; setChild(undefined); }, [menu]);
   useLayoutEffect(() => {
     if (!menu || !list.current) return;
     const element = list.current;
@@ -61,7 +62,7 @@ export function ContextMenu() {
   useEffect(() => {
     if (!menu) return;
     const outside = (event: Event) => {
-      if (event.target instanceof Node && !list.current?.contains(event.target)) close(false);
+      if (!(event.target instanceof Node && list.current?.contains(event.target))) close(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -70,17 +71,33 @@ export function ContextMenu() {
       close();
     };
     document.addEventListener("keydown", escape, true);
-    document.addEventListener("pointerdown", outside);
+    // Keep the tour iframe out of the parent page's navigation history.
+    const ownHistory = window === window.top;
+    if (ownHistory) history.pushState({ ...history.state, btbMenu: true }, "");
+    window.addEventListener("popstate", outside);
+    window.addEventListener("scroll", outside, true);
+    window.addEventListener("wheel", outside, true);
     window.addEventListener("resize", outside);
+    window.visualViewport?.addEventListener("resize", outside);
     return () => {
       document.removeEventListener("keydown", escape, true);
-      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("popstate", outside);
+      window.removeEventListener("scroll", outside, true);
+      window.removeEventListener("wheel", outside, true);
       window.removeEventListener("resize", outside);
+      window.visualViewport?.removeEventListener("resize", outside);
+      if (ownHistory && history.state?.btbMenu) history.back();
     };
   }, [menu]);
   if (!menu) return null;
   const items = child ? [{ label: uiText("ui.back"), run: () => setChild(undefined) }, ...child.children!] : menu.items;
-  return createPortal(<div className="editor-context-menu" ref={list} role="menu" aria-label={uiText("ui.editMenu")}
+  return createPortal(<>
+    <div className="context-shield" aria-hidden="true"
+      onPointerDown={event => { pressedOutside.current = true; event.stopPropagation(); }}
+      onClick={event => { event.stopPropagation(); if (pressedOutside.current) close(false); }}
+      onContextMenu={event => { event.preventDefault(); close(false); }}
+      onTouchMove={() => close(false)} />
+    <div className="editor-context-menu" ref={list} role="menu" aria-label={uiText("ui.editMenu")}
     onContextMenu={event => event.preventDefault()} onKeyDown={event => {
       event.stopPropagation();
       const buttons = Array.from(list.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
@@ -100,5 +117,5 @@ export function ContextMenu() {
         if (item.children) setChild(item);
         else { if (!child || item !== items[0]) close(); item.run?.(); }
       }}><span className="context-menu-label">{item.icon}{item.label}</span>{item.children && <span aria-hidden="true">›</span>}</button>)}
-  </div>, [...document.querySelectorAll("dialog.modal-root[open]")].at(-1) ?? document.body);
+  </div></>, [...document.querySelectorAll("dialog.modal-root[open]")].at(-1) ?? document.body);
 }
