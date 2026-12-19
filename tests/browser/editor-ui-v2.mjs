@@ -124,20 +124,19 @@ try {
   assert.equal(await status.locator("span").count(), 4);
   await phone.locator(".phone-tabs button:first-child").tap();
   const name = phone.locator('[data-tour="project-name"]');
-  const text = name.locator(".middle-text");
-  for (const title of ["远征准备任务指南与补给清单", "Stronghold Explorer & End Portal", "冒険の準備と出発の手引き", "Путешествие в крепость"]) {
+  const text = name.locator("span");
+  for (const title of ["远征准备任务指南与补给清单".repeat(5), "StrongholdExplorerEndPortal".repeat(5), "冒険の準備と出発の手引き", "Путешествие в крепость"]) {
     await name.dblclick();
     const input = phone.locator('[data-tour="name-input"]');
     await input.fill(title);
     await input.press("Enter");
-    await text.evaluate(el => el.style.width = "90px");
-    await phone.waitForFunction(() => document.querySelector('[data-tour="project-name"] span')?.textContent.includes("…"));
-    const short = await text.textContent();
-    assert.ok(short.startsWith(title[0]) && short.endsWith(title.at(-1)), short);
-    assert.equal(await text.getAttribute("aria-label"), title);
-    assert.equal(await text.getAttribute("title"), title);
-    await text.evaluate(el => el.style.width = "300px");
-    await phone.waitForFunction(expected => document.querySelector('[data-tour="project-name"] span')?.textContent === expected, title);
+    assert.equal(await name.getAttribute("title"), title);
+    assert.equal(await text.textContent(), title);
+    assert.ok(await name.evaluate(el => {
+      const rect = el.getBoundingClientRect(), card = el.parentElement.getBoundingClientRect();
+      return rect.right <= card.right && rect.height <= parseFloat(getComputedStyle(el).lineHeight)*2+1 &&
+        el.scrollWidth <= el.clientWidth && getComputedStyle(el).webkitLineClamp === "2";
+    }));
   }
   const rect = await text.boundingBox();
   const session = await phone.context().newCDPSession(phone);

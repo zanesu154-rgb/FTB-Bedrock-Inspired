@@ -1,3 +1,4 @@
+import { checkIconCells } from "./helpers/icon-cell.mjs";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
@@ -35,11 +36,13 @@ try {
     const dialog = page.getByRole("dialog", { name: /选择资源/ });
     await dialog.locator('[data-tour="resource-search"]').fill(id);
     await dialog.locator(`[data-tour="pick-${id}"]`).click();
+    if (!index) await checkIconCells(page, dialog.locator(".resource-options .resource-art, .resource-selected .resource-art"));
     await dialog.locator('[data-tour="amount"]').fill(count);
     await dialog.locator('[data-tour="resource-confirm"]').click();
     await dialog.waitFor({ state: "hidden" });
   }
   await add("自选奖励");
+  await checkIconCells(page, bundle.locator(".resource-trigger .resource-art"));
   const name = bundle.getByRole("textbox", { name: "名称", exact: true });
   await name.fill("战士礼包");
   await name.press("Enter");
@@ -53,6 +56,7 @@ try {
   assert.equal(await icon.inputValue(), "minecraft:apple");
   assert.equal(await rows.nth(1).getByLabel("数量", { exact: true }).inputValue(), "2-5");
   await bundle.locator('[data-tour="icon-picker"]').click();
+  await checkIconCells(page, page.locator(".icon-grid img"));
   await page.getByRole("dialog").locator('button[title="minecraft:diamond"]').click();
   assert.equal(await icon.inputValue(), "minecraft:diamond");
   await bundle.getByRole("button", { name: "使用第一项物品" }).click();

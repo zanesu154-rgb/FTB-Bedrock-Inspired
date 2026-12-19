@@ -407,7 +407,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
   useEffect(() => {
     const element = viewport.current!;
     const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+      // Proof controls borrow the top margin without changing fit scale.
+      const width = entry.contentRect.width;
+      const height = entry.borderBoxSize[0].blockSize;
       // Keep the last scene mounted while the keyboard temporarily hides the canvas.
       if (width && height) setSpace({ width, height });
     });
@@ -1025,7 +1027,9 @@ export function PackagePreview({ liveOnly, proofOpen, setProofOpen, comparison, 
             {editor}
           </div>
         </div>;
-      } else if (displayScale > 0) content = <div className="package-scaled" key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
+      } else if (displayScale > 0) content = <div className="package-scaled"
+        data-fit-width={zoom === "fit" && !crop ? surface.width * Math.min(space.height / surface.height, 1) : undefined}
+        key={`${state.display}/${campaign.id}/${chapter.id}/${state.pageId}`} style={{
         width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
         height: (crop ? crop.height * gui.scale : surface.height) * displayScale,
       }}>

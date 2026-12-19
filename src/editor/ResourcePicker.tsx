@@ -23,7 +23,7 @@ const sourceLabel = {
 export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?: string | null; label: string; source?: ArtSource; entityId?: string; fallback?: ReactNode }) {
   const frame = useAnimatedEntityIcon(icon, entityId);
   const [failed, setFailed] = useState<string>();
-  return <span className="resource-art" aria-hidden="true">{frame && frame !== failed
+  return <span className="resource-art editor-icon" aria-hidden="true">{frame && frame !== failed
     ? <img src={frame} alt="" loading="lazy" onError={() => setFailed(frame)} />
     : fallback ?? (label.split(":").at(-1) || "?").slice(0, 1).toUpperCase()}
     {source && source !== "release" && frame !== failed && <small className="art-source-marker" title={uiText(sourceLabel[source])}>·</small>}

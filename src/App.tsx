@@ -1,6 +1,7 @@
 import { MiddleSelect } from "./ui/MiddleSelect";
 import { Switch } from "./ui/Switch";
-import { MiddleText } from "./ui/MiddleText";
+import { useCanvasLayout } from "./editor/useCanvasLayout";
+import { MiddleText, useTextHint } from "./ui/MiddleText";
 import "./community/community.css";
 import { c as communityText } from "./community/labels";
 import { Catalog } from "./community/Catalog";
@@ -706,9 +707,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   );
   return (
     <header data-tour="topbar" ref={header} className="topbar">
-      <strong className="wordmark"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor">
-        <rect width="8" height="8" rx="2"/><rect x="10" width="8" height="8" rx="2"/><rect y="10" width="8" height="8" rx="2"/><rect x="10" y="10" width="8" height="8" rx="2"/>
-      </svg>{uiText("ui.btbQuestEditor")}</strong>
+      <strong className="wordmark"><img src={publicUrl("favicon.svg")} width="22" height="22" alt="" />{uiText("ui.btbQuestEditor")}</strong>
       <details className="file-menu project-picker">
         <summary data-tour="file-toggle">{uiText("ui.file")}</summary>
         {fileItems}
@@ -773,20 +772,8 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   const [reference, setReference] = useState<string | null>(null);
   useEffect(() => () => { if (reference) URL.revokeObjectURL(reference); }, [reference]);
   const [bookFit, setBookFit] = useState(() => localStorage.getItem("tzgq.touchFit") === "book");
+  const column = useCanvasLayout(!!phone);
   const [proofPanel, setProofPanel] = useState<HTMLDivElement | null>(null);
-  const [actionBar, setActionBar] = useState<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (!actionBar) return;
-    const tail = actionBar.parentElement!;
-    const measure = () => tail.style.setProperty("--action-height", actionBar.offsetHeight + "px");
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(actionBar);
-    return () => {
-      observer.disconnect();
-      tail.style.removeProperty("--action-height");
-    };
-  }, [actionBar]);
   const [proofHost, setProofHost] = useState<HTMLDivElement | null>(null);
   const chapter = state.config.campaigns.find(c => c.id === state.campaignId)?.chapters.find(c => c.id === state.chapterId);
   const page = chapter?.pages.find(p => p.id === state.pageId);
@@ -865,13 +852,14 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         <div className={phone ? "phone-proof-host" : "desktop-proof-host"} ref={setProofHost} />
       </div>;
   return (
-    <main className="canvas-col" style={{ "--phone-canvas-height": phoneHeight } as React.CSSProperties} onContextMenu={event => {
+    <main ref={column} className="canvas-col" style={{ "--phone-canvas-height": phoneHeight } as React.CSSProperties} onContextMenu={event => {
       if (input.touch && !(event.target as Element).closest("input, textarea, [contenteditable], .detail-inline")) {
         event.preventDefault();
       }
     }}>
       {phone === "landscape" && host ? createPortal(tools, host) : tools}
       {!phone && simulationMenu}
+      {!phone && <div ref={setProofPanel} className="proof-panel" />}
       {phone === "portrait" && fallbackLabels}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
       <div className="canvas-content" style={phoneHeight ? { height: phoneHeight, flex: "none" } : undefined}>
@@ -890,8 +878,8 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
           </>} /></TouchGraph.Provider>}
       </div>
       <div className="canvas-tail">
-        <div ref={setProofPanel} className="proof-panel" />
-        {!bountyOpen && state.display === "graph" && <div ref={setActionBar} className="canvas-actionbar quest-actions">
+        {phone && <div ref={setProofPanel} className="proof-panel" />}
+        {!bountyOpen && state.display === "graph" && <div className="canvas-actionbar quest-actions">
           {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
             <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
@@ -1002,18 +990,24 @@ function currentPackName(state: ReturnType<typeof useEditor.getState>) {
   return resolveProjectText(state.lang, state.locale, "pack.name").value.trim() || state.identity?.name.trim() || state.name.trim() || "BTB Quests";
 }
 
+function ProjectTitle({ title }: { title: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const hint = useTextHint(ref);
+  return <span ref={ref} title={title}>{title}{hint}</span>;
+}
+
 function PackTitle() {
   const state = useEditor();
   const title = currentPackName(state);
   const [draft, setDraft] = useState<string | null>(null);
-  if (draft === null) return <strong data-tour="project-name" tabIndex={0} role="button" title={uiText("ui.doubleClickToEditThePackName")}
+  if (draft === null) return <strong data-tour="project-name" tabIndex={0} role="button" title={title} aria-description={uiText("ui.doubleClickToEditThePackName")}
     onDoubleClick={() => setDraft(title)}
     onKeyDown={event => {
       if (event.key === "Enter" || event.key === "F2" || event.key === " ") {
         event.preventDefault();
         setDraft(title);
       }
-    }}><MiddleText>{title}</MiddleText></strong>;
+    }}><ProjectTitle title={title} /></strong>;
   return <input data-tour="name-input" autoFocus className="tree-rename" aria-label={uiText("ui.packName")} value={draft}
     onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)}
     onKeyDown={event => {
@@ -1135,7 +1129,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       onPointerDown={event => press.begin(event, context)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}
       onClick={(event) => { if (!press.suppressClick()) { activate(); if (event.detail <= 1) onNavigate(true); } }}
       onDoubleClick={() => { setName(caption); setRenaming(key); }}
-    >{icon && <img draggable={false} className="tree-icon" src={icon} alt="" />}<MiddleText>{caption}</MiddleText>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
+    >{icon && <img draggable={false} className="tree-icon editor-icon" src={icon} alt="" />}<MiddleText>{caption}</MiddleText>{count !== undefined && <small title={uiText("ui.questCount")}>{count}</small>}<IssueBadge issues={problems} count /></button>;
   };
   const newGroup = (chapterId?: string) => {
     const title = defaultText("group", state.locale);
@@ -1293,10 +1287,14 @@ function Aside({ bountyOpen, tab, setTab, advanced, issues, onIssue }: { bountyO
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}
-        <p className="next-version">{uiText("ui.nextExportVersion")} {uiText("ui.versionDecidedAtExport")}</p>
+        {(tab !== "quest" || bountyOpen || !selectedQuest) && <NextVersion />}
       </div>
     </aside>
   );
+}
+
+function NextVersion() {
+  return <p className="next-version">{uiText("ui.nextExportVersion")} {uiText("ui.versionDecidedAtExport")}</p>;
 }
 
 function useChapterRequirements() {
@@ -1330,10 +1328,13 @@ function Inspector({ advanced, issues }: { advanced: boolean; issues: Issue[] })
   const selection = state.selection;
   const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
-    <div className="inspector-heading">
-      <img width="44" height="44" alt="" src={editorArtwork(quest.icon, state.iconUrls, release, state.uploadedIconIds) ?? undefined} />
-      <div><strong className="quest-title"><MiddleText>{text(quest.titleKey) || quest.id}</MiddleText></strong>
-        <small><MiddleText>{quest.id + " · " + quest.pageId}</MiddleText></small></div>
+    <div className="quest-overview">
+      <div className="inspector-heading">
+        <img className="editor-icon" width="44" height="44" alt="" src={editorArtwork(quest.icon, state.iconUrls, release, state.uploadedIconIds) ?? undefined} />
+        <div><strong className="quest-title"><MiddleText>{text(quest.titleKey) || quest.id}</MiddleText></strong>
+          <small><MiddleText>{quest.id + " · " + quest.pageId}</MiddleText></small></div>
+      </div>
+      <EntryToolbar key={quest.id} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />
     </div>
     <QuestForm key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
@@ -1488,8 +1489,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
     ? uiText("ui.countMode").replace("{count}", String(quest.deps.length)).replace("{mode}", () => mode)
     : uiText("ui.none");
   return (
-    <div className="space-y-2">
-      <EntryToolbar quest={quest} onChange={onChange} />
+    <div className="quest-sections space-y-2">
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
@@ -1549,6 +1549,7 @@ function QuestForm({ quest, campaignId, advanced, onChange }: { quest: Quest; ca
         }}>{uiText("ui.copy")}</button>
         <button className="danger" title="Delete" onClick={() => useEditor.getState().deleteSelection()}>{uiText("ui.delete")}</button>
       </div>
+      <NextVersion />
     </div>
   );
 }

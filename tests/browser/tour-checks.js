@@ -174,7 +174,7 @@ export async function watchTransitions(page) {
           stats.errors.push("bubble overlaps " + label);
         if (!label.startsWith("result ") && (Math.abs(b.height - r.height) > 2 || Math.abs(b.width - r.width) > 2))
           stats.errors.push("clipped " + label);
-        const scroll = target.parentElement?.closest(".prop,.modal-body,.resource-options");
+        const scroll = target.parentElement?.closest(".quest-sections,.prop,.modal-body,.resource-options");
         if (scroll && scroll.clientHeight >= r.height + 96) {
           const sr = scroll.getBoundingClientRect();
           const gap = Math.min(r.top - sr.top, sr.bottom - r.bottom);

@@ -195,7 +195,7 @@ function BookDialog({ close }: { close: () => void }) {
         <section className="book-item-preview">
           <div className="book-sample">
             <div className="book-item-cover" data-glint={glint} style={{ "--book-mask": `url("${artwork}")` } as React.CSSProperties}>
-              {artwork && <img src={artwork} alt="" />}
+              {artwork && <img className="editor-icon" src={artwork} alt="" />}
             </div>
             <strong>{names[previewLocale]?.trim() || message(previewLocale, "tzgq.ui.book")}</strong>
           </div>

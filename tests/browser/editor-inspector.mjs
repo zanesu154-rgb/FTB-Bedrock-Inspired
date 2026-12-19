@@ -1,3 +1,4 @@
+import { checkIconCells } from "./helpers/icon-cell.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -74,7 +75,10 @@ async function check(width) {
   for (const kind of ["entry", "menu"]) {
     await press(detail.locator(kind === "entry" ? "[data-detail-entry]" : ".detail-edit-menu").first());
     await dialog.waitFor();
-    if (kind === "entry") await dialog.locator(".entry-card").first().waitFor();
+    if (kind === "entry") {
+      await dialog.locator(".entry-card").first().waitFor();
+      if (!phone || width === 390) await checkIconCells(page, dialog.locator(".entry-card .resource-art"));
+    }
     else {
       assert.equal(await dialog.getByRole("switch").count(), 4);
       const icons = root => root.locator(".switch-row img").evaluateAll(images => images.map(img => img.src));

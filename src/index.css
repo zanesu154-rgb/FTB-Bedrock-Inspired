@@ -1115,7 +1115,7 @@ dialog.modal-root[open] {
   margin-bottom: 12px;
 }
 .inspector-heading img {
-  background: var(--subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   image-rendering: pixelated;
   object-fit: contain;
@@ -1575,10 +1575,14 @@ dialog.modal-root[open] {
 .proof-tools > summary, .view-menu > summary, .file-menu summary {
   cursor: pointer;
 }
-/* The canvas keeps its allocation. The proof panel extends the scrollable
-   column below it, pushing the action row down along with its contents. */
-.canvas-tail { flex: 0 0 var(--action-height, 0px); min-height: 0; }
-.canvas-col:has(.simulation-controls) { overflow-y: auto; scrollbar-width: none; }
+.canvas-tail { flex: none; }
+.shell:not([data-phone]) .canvas-tail {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.shell:not([data-phone]) .canvas-col { overflow-y: auto; }
 .simulation-controls { background: var(--surface); border-top: 1px solid var(--border); }
 .simulation-controls > label { max-width: 100%; flex-wrap: wrap; white-space: normal; }
 .simulation-controls select { min-width: 0; max-width: 100%; }
@@ -1683,7 +1687,7 @@ dialog.modal-root[open] {
   border-radius: .45rem;
   background: var(--accent-2);
 }
-.project-card > strong { cursor: text; overflow-wrap: anywhere; user-select: none; }
+.project-card > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; line-height: 1.4; cursor: text; overflow-wrap: anywhere; user-select: none; }
 .project-card::after {
   position: absolute;
   right: .35rem;
@@ -1869,7 +1873,9 @@ dialog.modal-root[open] {
 .resource-selected { display: flex; gap: 10px; align-items: center; margin-block: 10px; padding: 8px; background: var(--panel-2); border-radius: 6px; }
 .resource-selected small, .resource-biome small { display: block; color: var(--muted); }
 .resource-selected > .field { margin-left: auto; width: 85px; }
-.resource-art { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; background: var(--panel-2); border-radius: 3px; }
+/* The surrounding cell owns its fill, including selection and hover. */
+.editor-icon, .editor-icon img { background: transparent; object-fit: contain; image-rendering: pixelated; }
+.resource-art { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; }
 .any-of-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .any-of-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 3px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; }
 .any-of-chip .resource-art { width: 20px; height: 20px; }
@@ -1904,7 +1910,9 @@ dialog.modal-root[open] {
 .entry-toolbar-icons { display: flex; flex-wrap: wrap; gap: 5px; }
 .entry-toolbar-icons button { position: relative; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
 .entry-toolbar-icons button:is(:hover, :focus-visible) { border-color: var(--accent); }
-.entry-toolbar-icons small { position: absolute; inset: auto 1px 1px auto; color: var(--surface); background: var(--text); padding: 2px 3px; border-radius: 3px; line-height: 1; }
+.entry-toolbar-icons small { position: absolute; inset: auto 2px 2px auto; color: white; font: 14px/1 var(--game-font); text-shadow: 1px 1px 0 #222; pointer-events: none; }
+
+.entry-toolbar-add img { image-rendering: pixelated; }
 .entry-toolbar-icons .entry-toolbar-add { border: 1px dashed var(--faint); font-size: 18px; }
 .bundle-fields [data-bundle-row] { margin: 8px 0; padding-top: 6px; border-top: 1px solid var(--border); }
 .bundle-fields [data-drag-over] { outline: 2px solid var(--accent); }
@@ -2652,7 +2660,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
   letter-spacing: 0;
   white-space: nowrap;
 }
-.wordmark svg { color: var(--accent); }
+.wordmark img { image-rendering: pixelated; }
 .topbar-spacer { flex: 1; }
 .topbar .topbar-actions { margin-inline-start: 0; }
 .topbar:not(.topbar-compact) { flex-wrap: nowrap; gap: 6px; }
@@ -2732,3 +2740,25 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 .shell[data-phone] .canvas-actionbar button.danger { color: var(--danger); }
 .context-shield { position: fixed; inset: 0; z-index: 99; touch-action: none; }
+
+.shell[data-layout="wide"]:not([data-phone]) .workspace[data-properties="docked"]:not([data-tree="drawer"]) {
+  grid-template-columns: var(--tree-width, 268px) minmax(0, 1fr) var(--inspector-width, 360px);
+}
+.canvas-col > .proof-panel { flex: none; height: 0; position: relative; z-index: 2; }
+.canvas-col > .proof-panel .simulation-controls { max-height: 30dvh; overflow: auto; }
+.shell:not([data-phone]) .canvas-col:has(.simulation-controls) .package-viewport {
+  padding-top: var(--proof-height, 0px);
+  padding-bottom: 8px;
+  scroll-padding-block: var(--proof-height, 0px) 8px;
+}
+.shell:not([data-phone]) .canvas-col:has(.simulation-controls) .package-scaled {
+  margin-top: max(0px, var(--canvas-gap, 0px) - var(--proof-height, 0px));
+}
+.prop:has(> .inspector-quest) { overflow: hidden; padding-block: 0; }
+.inspector-quest { display: flex; flex-direction: column; height: 100%; min-height: 0; margin-bottom: 0; }
+.quest-overview { flex: none; padding-top: 12px; max-height: 60%; overflow: auto; }
+.quest-sections { flex: 1; min-height: 0; overflow: auto; padding: 2px 3px 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .switch-row input[role=switch] { transition: background-color 150ms ease-out; }
+  .switch-row input[role=switch]::before { transition: transform 150ms ease-out; }
+}

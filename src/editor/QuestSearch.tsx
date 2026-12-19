@@ -32,7 +32,7 @@ export function QuestSearch({ close }: { close: () => void }) {
       const chapter = campaign?.chapters.find(entry => entry.id === quest.chapterId);
       const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
       return <button key={quest.id} type="button" id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
-        {icon && <img src={icon} alt="" />}
+        {icon && <img className="editor-icon" src={icon} alt="" />}
         <span><strong>{localized(lang, locale, quest.titleKey) || quest.id}</strong>
           <small>{chapter ? localized(lang, locale, chapter.titleKey) : quest.chapterId} / {quest.pageId}</small>
         </span><code>{quest.id}</code>

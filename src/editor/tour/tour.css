@@ -216,7 +216,7 @@
 
 /* Only the disposable editor needs space at scroll boundaries. Dialog
    portals live under body, outside the demo wrapper. */
-[data-demo-step] :is(.prop, .editor-tree),
+[data-demo-step] :is(.prop, .quest-sections, .editor-tree),
 body:has([data-demo-step]) :is(.modal-body, .resource-options) {
   padding-block: 50px;
   overflow-anchor: none;

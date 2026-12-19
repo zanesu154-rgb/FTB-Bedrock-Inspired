@@ -41,7 +41,7 @@ export function entryTypeIconUrl(source: EntryTypeIconSource, art?: ReleaseArt) 
 export function EntryTypeIcon({ source }: { source: EntryTypeIconSource }) {
   const icon = entryTypeIconUrl(source, useReleaseArt());
   const [failed, setFailed] = useState<string>();
-  return <span className="resource-art entry-type-icon" aria-hidden="true">
+  return <span className="resource-art entry-type-icon editor-icon" aria-hidden="true">
     {icon && icon !== failed ? <img src={icon} alt="" onError={() => setFailed(icon)} /> : fallbackSymbols[source]}
   </span>;
 }
