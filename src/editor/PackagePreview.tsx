@@ -1205,6 +1205,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (!player || error) previous.current = null;
     else if (measured) previous.current = { project: projectId, content };
   });
+  // Edge jumps borrow space only for the current page and zoom.
+  useLayoutEffect(() => {
+    viewport.current?.querySelector<HTMLElement>(".package-scaled")?.style.removeProperty("margin");
+  }, [projectId, state.campaignId, state.chapterId, state.pageId, zoom, editing]);
   useLayoutEffect(() => {
     if (!pending && !widthFit) viewport.current?.scrollTo(0, 0);
   }, [state.campaignId, state.chapterId, state.pageId, pending]);
