@@ -284,10 +284,11 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
   }
   for (const [name, modal] of controls) {
-    if (!name.startsWith("tzgq_modal_")) continue;
+    const pins = name.startsWith("tzgq_pins_");
+    if (!pins && !name.startsWith("tzgq_modal_")) continue;
     const start = detailStart + DETAIL_SLOTS;
     if (start + MODAL_SLOTS > CONTAINER_SLOTS || modal.collection_index !== 0 ||
-        !markers.some(marker => marker.name === name && marker.text.startsWith("|modal:"))) {
+        (!pins && !markers.some(marker => marker.name === name && marker.text.startsWith("|modal:")))) {
       fail(uiText("error.checkChestUi.48", { p0: name }));
     }
     const buttons = new Set<number>();

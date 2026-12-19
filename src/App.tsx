@@ -23,7 +23,7 @@ import { defaultText, message } from "./i18n/messages";
 import { ProjectTranslations } from "./editor/ProjectTranslations";
 import { downloadFile } from "./ui/download";
 import { formatLanguageCaption, languageCaption } from "./editor/languageCaption";
-import { projectKeys, resolveProjectText } from "./schema/projectText";
+import { newPageTitleKey, pageName, projectKeys, resolveProjectText } from "./schema/projectText";
 import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages, type SiteLocale } from "./i18n/registry";
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
@@ -826,7 +826,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         {!phone && !bountyOpen && chapter && <label className="page-choice">{uiText("ui.page")}
           <MiddleSelect aria-label={uiText("ui.page")} value={state.pageId}
             onChange={event => state.openPage(state.campaignId, chapter.id, event.target.value)}>
-            {chapter.pages.filter(p => state.display === "graph" || !skippedPages.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.id}</option>)}
+            {chapter.pages.filter(p => state.display === "graph" || !skippedPages.includes(p.id)).map(p => <option key={p.id} value={p.id}>{pageName(state.lang, state.locale, p)}</option>)}
           </MiddleSelect>
         </label>}
         {(!bountyOpen || state.config.bounty) && <MiddleSelect className="canvas-zoom" aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
@@ -978,7 +978,7 @@ function ListPreview() {
           <h3 className="mb-2 text-[var(--text)]">{localized(lang, locale, chapter.titleKey)}</h3>
           {chapter.pages.map((page) => (
             <div key={page.id} className="mb-2 rounded border border-stone-700">
-              <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>{uiText("ui.pages")} {page.id}</button>
+              <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>{uiText("ui.pages")} <MiddleText>{pageName(lang, locale, page)}</MiddleText></button>
               {campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id).map((quest) => (
                 <button key={quest.id} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-[var(--panel-2)]" onClick={() => { openPage(campaign.id, chapter.id, page.id); select({ kind: "quest", id: quest.id }); }}>
                   <span className="w-12 text-xs text-[var(--muted)]">{nodeVisual(preview, quest.deps)}</span>
@@ -1218,8 +1218,8 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
               state.campaignId === campaign.id && state.chapterId === chapter.id && state.selection?.kind === "chapter",
               editorArtwork(chapter.icon, state.iconUrls, release, state.uploadedIconIds), campaign.quests.filter(q => q.chapterId === chapter.id).length, issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id))}
             <div className="tree-children">{chapter.pages.map((page) => <div key={page.id}>
-              {entry("page", `${campaign.id}/${chapter.id}`, page.id, page.id,
-                () => go(campaign.id, chapter.id, page.id, "page"), (id) => state.rename("page", page.id, id),
+              {entry("page", `${campaign.id}/${chapter.id}`, page.id, pageName(state.lang, state.locale, page),
+                () => go(campaign.id, chapter.id, page.id, "page"), title => state.setPageTitle(campaign.id, chapter.id, page.id, title),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
                 undefined,
                 campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
@@ -1435,6 +1435,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
     <Field hint={uiText("ui.shownAsAHeadingInTheChapterList")} label={uiText("ui.title")} {...projectField(state.lang, state.locale, campaign.titleKey)} onCommit={(value) => state.setLang(state.locale, campaign.titleKey, value)} />
     <LockedProgressField level="campaign" value={campaign.lockedProgress} campaign={campaign} />
     <LockedProgressHint campaign={campaign} />
+    <Switch checked={state.config.pinActionBar !== false} onChange={state.setPinActionBar}>{uiText("ui.pinActionBar")}</Switch>
     <label className="field">{uiText("ui.addons.policy")}
       <MiddleSelect aria-label={uiText("ui.addons.policy")} value={state.config.missingChapterPolicy ?? "satisfied"}
         onChange={event => state.setMissingChapterPolicy(event.target.value === "blocked" ? "blocked" : "satisfied")}>
@@ -1456,6 +1457,8 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
   </>;
   return <>
     <p className="pack-label">{uiText("ui.page")}</p>
+    <Field label={uiText("ui.pageName")} {...projectField(state.lang, state.locale, page.titleKey, page.id)}
+      onCommit={value => state.setPageTitle(campaign.id, chapter.id, page.id, value)} />
     <PageBackgroundCard />
     <label className="field">{uiText("ui.pageVisibility")}
       <MiddleSelect aria-label={uiText("ui.pageVisibility")} value={page.visibilityMode ?? "all"} onChange={event => {
@@ -1687,17 +1690,21 @@ function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) 
 }
 
 function LangEditor() {
-  const { config, lang, locale, setLang } = useEditor();
-  const keys = projectKeys(config, lang);
+  const { config, lang, locale, setLang, setPageTitle } = useEditor();
+  // Existing projects acquire the optional key only when a title is first edited.
+  const pages = new Map(config.campaigns.flatMap(c => c.chapters.flatMap(ch => ch.pages.map(p =>
+    [p.titleKey ?? newPageTitleKey(config, c.id, ch.id, p.id), [c.id, ch.id, p.id]] as const))));
+  const keys = [...new Set([...projectKeys(config, lang), ...pages.keys()])].sort();
   const copyKey = (key: string) => void navigator.clipboard?.writeText(key);
   return <div className="space-y-2">
     <ProjectTranslations />
     <p className="field-hint">{uiText("ui.previewLanguage")} · {projectLabels[locale]}</p>
     {keys.map(key => {
-      const parts = languageCaption(config, lang, locale, key);
+      const page = pages.get(key);
+      const parts = languageCaption(config, lang, locale, key) ?? (page && { type: "ui.page", name: page[2], field: "ui.title" } as const);
       const caption = parts ? formatLanguageCaption(parts, uiText) : key;
       return <div key={`${locale}-${key}`} data-lang-key={key}>
-        <Field label={caption} title={key} {...projectField(lang, locale, key)} onCommit={value => setLang(locale, key, value)}
+        <Field label={caption} title={key} {...projectField(lang, locale, key)} onCommit={value => page ? setPageTitle(...page, value) : setLang(locale, key, value)}
           labelExtra={<button type="button" className="ghost" data-copy-lang-key="" aria-label={uiText("ui.copyKey")} title={key}
             onMouseDown={event => event.preventDefault()} onClick={() => copyKey(key)}>{uiText("ui.copy")}</button>} />
       </div>;

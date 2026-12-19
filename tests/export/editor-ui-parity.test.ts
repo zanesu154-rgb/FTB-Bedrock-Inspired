@@ -83,7 +83,11 @@ it("matches the current quest book export byte for byte", async () => {
   // Claim controls in both fixtures: chest.js, chestDetail.js, chestSlots.js, the shared detail
   // and disabled footer controls in chest_screen.json, and two UI keys in each exported locale.
   // Default quests_config.js and slot layout are unchanged.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"64b6632884a334589135a143affd18ef3d5afde62a323bbcc25498cb2005250e"`);
+  // Compared both ZIPs against 6cbd909. Personal pins add ui/pins.js, main.js wiring,
+  // chest.js and chestDetail.js controls, five keys per locale and chest_screen.json
+  // list headers/compact lists. The extra detail slot shifts generated/layout.js modalStart by one.
+  // Neither fixture has page names, so their config and existing language entries stay identical.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"d1993acb10975aca9d1bb9310b445cb6e94e1e619ed107c9a2013057e4f572df"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -111,7 +115,11 @@ it("matches the export with Release art and packs only referenced icons", async 
   // fixture adds no further entries.
   // Compared all 237 ZIP entries: only chest_screen.json changed. All 211 hover normalizations
   // now strip §f, §o and §r left to right. This fixture has no optional chapter or bounty HUD.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"8fc3488336a0b421a1be6f83877ebd705b7a0486c1872b2099a6ad1119559708"`);
+  // Compared both ZIPs against 6cbd909. Personal pins add ui/pins.js, main.js wiring,
+  // chest.js and chestDetail.js controls, five keys per locale and chest_screen.json
+  // list headers/compact lists. The extra detail slot shifts generated/layout.js modalStart by one.
+  // Neither fixture has page names, so their config and existing language entries stay identical.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"f10fcbb35d2f906566c87917154c46cbf67e3da518cdb2438bdea0a0987626f8"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

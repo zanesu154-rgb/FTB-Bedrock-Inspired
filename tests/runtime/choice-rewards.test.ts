@@ -268,8 +268,8 @@ describe("choice rewards schema, validation & export", () => {
     expect(exportedJs).toContain('"table": "chests/simple_dungeon"');
   });
 
-  it("generates choice_dialog only for quests with choice rewards, reuses d+23..26 & d+30, keeps DETAIL_SLOTS=38, and has no ' or '", async () => {
-    expect(DETAIL_SLOTS).toBe(38);
+  it("generates choice_dialog only for quests with choice rewards, reuses d+23..26 & d+30, keeps DETAIL_SLOTS=39, and has no ' or '", async () => {
+    expect(DETAIL_SLOTS).toBe(39);
     const config = makeBaseConfig([{
       id: "r_choice",
       type: "choice",

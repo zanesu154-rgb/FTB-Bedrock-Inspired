@@ -1,3 +1,4 @@
+import { pinStatus, pinnedQuests, togglePin } from "./pins.js";
 import { ItemStack, system, world } from "@minecraft/server";
 import { bountyDefinition, campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
@@ -227,9 +228,10 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
 // @skipPages-begin
   const actions = layouts[campaign.id][chapter.id][page.id].actions;
   actions?.forEach(({ kind }, index) => {
-    if ((kind === "prev" || kind === "next") && !turnPage(view, kind, snapshot)) {
-      slots[index + 1] = { text: "|batch_disabled|" };
-    }
+    if (kind !== "prev" && kind !== "next") return;
+    const target = turnPage(view, kind, snapshot);
+    if (!target) slots[index + 1] = { text: "|batch_disabled|" };
+    else if (target.titleKey) slots[index + 1].text = `|page:${chapter.pages.indexOf(target)}|`;
   });
 // @skipPages-end
   // Slot 0 is managed separately because quest details can replace its marker.
@@ -301,9 +303,23 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
     entry.text = !campaign || !scopeFor(view.player, campaign) ? "|unavailable|" :
       !view.bounty && campaign.id === view.campaign?.id ? "|selected|" : undefined;
   }
-  view.modal = { tag, underlay, entries, returnTo, returnQuest };
+  // Keep the logical list tag for pagination and returning from details.
+  let marker = tag;
+  if (tag.startsWith("|modal:list:")) {
+    const pins = pinnedQuests(view, snapshot ?? snapshotFor(view));
+    if (pins.length) {
+      marker = tag.replace("|modal:list:", "|modal:pinlist:") + `|pinned:${view.campaign.id}|`;
+      for (let i = 0; i < 3; i++) {
+        const pin = pins[i];
+        const offset = MODAL_ROWS + 3 + i;
+        entries.push(pin ? { offset, text: `|pin:${pin.quest.id}|${pin.progress}`, action: { kind: "modal_pin", id: pin.quest.id } }
+          : { offset, disabled: true, text: "|hidden|" });
+      }
+    }
+  }
+  view.modal = { tag, marker, underlay, entries, returnTo, returnQuest };
   for (const entry of entries) syncSlot(view.container, modalStart + entry.offset, entry.disabled ? { text: entry.text } : entry);
-  syncSlot(view.container, 0, { text: underlay + tag + "|overlay|" });
+  syncSlot(view.container, 0, { text: underlay + marker + "|overlay|" });
 }
 
 function closeModal(view) {
@@ -329,7 +345,7 @@ function pollModal(view) {
     syncSlot(container, modalStart + clicked.offset, clicked);
     activateModal(view, clicked.action);
   }
-  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.tag + "|overlay|" });
+  if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.marker + "|overlay|" });
 }
 
 function activateModal(view, action) {
@@ -356,6 +372,16 @@ function activateModal(view, action) {
     const returnQuest = view.modal?.returnQuest;
     const snapshot = action.id.startsWith("|modal:list:") || isNavModal(action.id) ? snapshotFor(view) : undefined;
     if (!snapshot || checkEligibility(view, snapshot)) openModal(view, action.id, undefined, snapshot, returnQuest);
+  }
+  if (action.kind === "modal_pin") {
+    const snapshot = snapshotFor(view);
+    if (!checkEligibility(view, snapshot)) return;
+    const origin = view.modal.tag;
+    closeModal(view);
+    if (view.campaign.questsById.get(action.id)?.chapterId === view.chapter.id) {
+      showQuest(view, action.id, origin, snapshot);
+    } else navigateToQuest(view, action.id, snapshot);
+    return;
   }
   if (action.kind === "modal_quest") {
     const snapshot = snapshotFor(view);
@@ -466,7 +492,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.slots = detailSlots(
     detail.quest, record, state, detail.pending,
     (id, entry) => entry ? collectCount(counts, entry) : counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
-    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery,
+    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery, undefined, pinStatus(view, detail.quest, snapshot),
   );
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
@@ -574,6 +600,11 @@ function pollDetail(view) {
     detail.choice = undefined;
   } else if (clicked >= 0) {
     const action = detail.slots[clicked].action;
+    if (["pin", "unpin", "pin_limit"].includes(action.kind)) {
+      togglePin(view, detail.quest, snapshot);
+      updateDetail(view, snapshot);
+      return;
+    }
     if (action.kind === "back") {
       const origin = detail.returnModal;
       resetDetail(view, populate);

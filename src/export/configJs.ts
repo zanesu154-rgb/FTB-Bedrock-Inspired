@@ -1,19 +1,22 @@
+import { namedPageKey } from "./pageTitles";
+import type { LangPack } from "../schema/lang";
 import type { ChapterRequirements } from "./chapterRequirements";
 import { conditionItemTag, conditionTargets, isAnyOf } from "../schema/anyOf";
 import { exportedEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
 import { whenIsActive } from "./whenText";
 
-export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string]): string {
-  const source = JSON.stringify({ ...canonicalize(config, requirements), structures, bountyRequirements }, null, 2);
+export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string], lang?: LangPack): string {
+  const source = JSON.stringify({ ...canonicalize(config, requirements, lang), structures, bountyRequirements }, null, 2);
   return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
     `export default ${source};\n`;
 }
 
-export function canonicalize(config: QuestConfig, requirements?: ChapterRequirements) {
+export function canonicalize(config: QuestConfig, requirements?: ChapterRequirements, lang?: LangPack) {
   return {
     schemaVersion: 2,
     ...(requirements && Object.keys(requirements).length ? { missingChapterPolicy: config.missingChapterPolicy ?? "satisfied" } : {}),
+    ...(config.pinActionBar === false ? { pinActionBar: false } : {}),
     ...(config.sounds ? { sounds: config.sounds } : {}),
     campaigns: config.campaigns.map((campaign) => ({
       id: campaign.id,
@@ -36,6 +39,7 @@ export function canonicalize(config: QuestConfig, requirements?: ChapterRequirem
           ...(chapter.completionToast ? { completionToast: chapter.completionToast } : {}),
           pages: chapter.pages.map((page) => ({
             id: page.id,
+            ...(namedPageKey(page, lang) ? { titleKey: page.titleKey } : {}),
             width: page.width,
             height: page.height,
             ...(page.skipWhenEmpty ? { skipWhenEmpty: true } : {}),

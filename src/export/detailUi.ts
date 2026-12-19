@@ -28,7 +28,8 @@ import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import type { Bounty } from "../schema/quest";
 
-export const DETAIL_SLOTS = 38;
+export const DETAIL_PIN_SLOT = 38;
+export const DETAIL_SLOTS = DETAIL_PIN_SLOT + 1;
 export const DETAIL_PREV_SLOT = 3;
 export const DETAIL_NEXT_SLOT = 37;
 export const DETAIL_PROGRESS_START = 31;
@@ -684,6 +685,9 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       ...navArrows("right", d + DETAIL_NEXT_SLOT, d + 4, 326, 43, viewport),
       { inspect: button("inspect", d + 1, 16, DETAIL_FOOTER_Y, 80, "|inspect|") },
       { claim_all_quest: button("claim_all_quest", d + 1, 16, DETAIL_FOOTER_Y, 80, "|claim_all_quest|") },
+      { pin: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin|") },
+      { unpin: button("unpin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|unpin|") },
+      { pin_limit: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin_limit|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
       { confirmation: gate("|confirm|", d + 4, {
         type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
@@ -902,6 +906,7 @@ export function bountyDetailUi(bounty: Bounty, d: number, language: LangPack | u
   const dialog = confirmation.controls!.find(group => group.dialog)!.dialog;
   dialog.controls!.push({ abandon: gate("|abandon|", d + 4, label("tzgq.ui.bounty_abandon_prompt", 12, 35, 186)) });
   body.controls = groups.filter(group => !("inspect" in group) && !("claim_all_quest" in group) &&
+    !("pin" in group || "unpin" in group || "pin_limit" in group) &&
     !Object.keys(group).some(key => key.startsWith("nav_") || key.startsWith("state_")));
   const heading = body.controls.find(group => group.heading)!.heading;
   heading.size = [238, 14];

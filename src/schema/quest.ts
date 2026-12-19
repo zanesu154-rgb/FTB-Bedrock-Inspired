@@ -348,6 +348,7 @@ export type BackgroundLayer = z.infer<typeof backgroundLayer>;
 const backgroundLayers = z.array(backgroundLayer).refine(list => new Set(list.map(layer => layer.id)).size === list.length).optional();
 
 const pageV2 = page.extend({
+  titleKey: langKey.optional(),
   backgroundLayers,
   skipWhenEmpty: z.boolean().optional(),
   visibilityMode: z.enum(["all", "lookahead"]).optional(),
@@ -454,6 +455,7 @@ export const questConfigSchema = questConfigV1Schema.extend({
   addonDependencyMode: z.enum(["required", "optional"]).optional(),
   missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
   bookItem: bookItemSchema.optional(),
+  pinActionBar: z.boolean().optional(),
   sounds: projectSounds.optional(),
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),

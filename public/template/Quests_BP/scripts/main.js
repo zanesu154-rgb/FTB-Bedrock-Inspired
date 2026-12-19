@@ -1,3 +1,4 @@
+import { trackPins } from "./ui/pins.js";
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, ItemStack, system, world } from "@minecraft/server";
 import { buildId } from "./generated/build.js";
 import { grantStarterBook } from "./generated/settings.js";
@@ -303,3 +304,4 @@ system.run?.(() => {
 });
 if (typeof startPolling === "function") startPolling();
 trackQuestBooks();
+if (typeof trackPins === "function") trackPins(campaigns);

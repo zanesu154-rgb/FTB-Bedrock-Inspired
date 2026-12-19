@@ -17,6 +17,7 @@ import { isConditionTextKey } from "./conditionText";
 import type { ImportedResources, ItemNames, PackReference } from "../editor/mainPack";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
+import { namedPageKey } from "../export/pageTitles";
 import { sidebarLabel } from "../export/sidebarText";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
@@ -713,6 +714,16 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
+        const title = namedPageKey(page, ctx.lang);
+        if (title) for (const locale of Object.keys(ctx.lang)) {
+          const chapterName = resolveProjectText(ctx.lang, locale, chapter.titleKey).value.trim();
+          const pageName = resolveProjectText(ctx.lang, locale, title).value.trim();
+          if (`${chapterName} · ${pageName}`.length > 255) {
+            push({ severity: "warning", code: "page.title.too_long", message: message(site, "validation.pageTitleTooLong", { locale }),
+              loc: { ...ploc, field: "titleKey" } });
+            break;
+          }
+        }
         if (page.skipWhenEmpty && page.visibilityMode !== "lookahead" && !onPage.some(q => q.visibility === "hidden")) {
           push({ severity: "info", code: "page.skipUnused", message: message(site, "ui.page.skipUnused"),
             loc: { ...ploc, field: "skipWhenEmpty" } });
@@ -807,7 +818,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     }
   }
 
-  const keys = referencedKeys(config);
+  const keys = referencedKeys(config, ctx.lang);
   if (!bountyDetails && Object.values(ctx.lang).some(strings => strings["pack.name"]?.trim())) keys.push("pack.name");
   const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
@@ -926,11 +937,17 @@ function considerIcon(
   }
 }
 
-function referencedKeys(config: QuestConfig): string[] {
+function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
   const keys: string[] = [];
   for (const campaign of config.campaigns) {
     keys.push(campaign.titleKey);
-    for (const chapter of campaign.chapters) keys.push(chapter.titleKey);
+    for (const chapter of campaign.chapters) {
+      keys.push(chapter.titleKey);
+      for (const page of chapter.pages) {
+        const key = namedPageKey(page, lang);
+        if (key) keys.push(key);
+      }
+    }
     for (const group of campaign.chapterGroups ?? []) keys.push(group.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);

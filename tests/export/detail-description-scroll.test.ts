@@ -21,7 +21,7 @@ function findControl(root: UiControl, name: string): UiControl | undefined {
 
 describe("ui-batch2 §1 detail description vertical scroll", () => {
   it("exports a single shared detail_desc_content template, scrolling_panel, scroll thumb for both skins, and safe layer ordering", async () => {
-    expect(DETAIL_SLOTS).toBe(38);
+    expect(DETAIL_SLOTS).toBe(39);
 
     for (const skinId of ["prototype", "btb"] as const) {
       const config = loadSampleConfig();

@@ -38,6 +38,7 @@ import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./icon
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
+import { addPageLanguage, namedPageKey } from "./pageTitles";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
 import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
@@ -266,7 +267,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
-  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements));
+  putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements, input.lang));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
@@ -276,8 +277,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   // Resolve sparse author text before building any derived label. Never materialize
   // fallbacks in the editable project or mix generated English text into other locales.
   const keys = projectKeys(input.config, input.lang);
+  const blankPageKeys = input.config.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter =>
+    chapter.pages.flatMap(page => page.titleKey && !namedPageKey(page, input.lang) ? [page.titleKey] : [])));
   const authored = (locale: string) => {
     const table = { ...input.lang[locale] };
+    for (const key of blankPageKeys) delete table[key];
     for (const key of keys) {
       const resolved = resolveProjectText(input.lang, locale, key);
       if (resolved.source) table[key] = resolved.value;
@@ -291,6 +295,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (checkChapters) for (const locale of ["en_US", "zh_CN"] as const) {
     detailLang[locale]["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
   }
+  addPageLanguage(detailLang, built.pages, book.width);
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config);
   for (const page of built.pages) {
@@ -476,6 +481,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const names = translatedNames(locale, itemNames);
     const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
     if (checkChapters) translated.en_US["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
+    addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config);
     if (bounty) addBountyLanguage(bounty, translated, names);

@@ -3,7 +3,7 @@ import { resolveProjectText } from "../schema/projectText";
 import type { QuestConfig, Reward } from "../schema/quest";
 
 export type CaptionParts = {
-  type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.quest" | "ui.bounty";
+  type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty";
   name: string;
   field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards";
 };
@@ -28,6 +28,8 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
       if (group.titleKey === key) return { type: "ui.group", name: titled(lang, locale, group.titleKey, group.id), field: "ui.title" };
     }
     for (const chapter of campaign.chapters) {
+      const page = chapter.pages.find(p => p.titleKey === key);
+      if (page) return { type: "ui.page", name: titled(lang, locale, key, page.id), field: "ui.title" };
       if (chapter.titleKey === key) return { type: "ui.chapter", name: titled(lang, locale, chapter.titleKey, chapter.id), field: "ui.title" };
     }
     for (const quest of campaign.quests) {

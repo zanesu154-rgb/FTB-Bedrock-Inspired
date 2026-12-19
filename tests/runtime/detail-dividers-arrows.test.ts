@@ -9,9 +9,9 @@ import { skinView } from "../../src/skin/vanilla-icons";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
-describe("detail dividers, centered text & 38-slot nav arrows export", () => {
-  it("renders 4 dividers below icons/buttons/modals, centers title and description, and uses 38 detail slots", async () => {
-    expect(DETAIL_SLOTS).toBe(38);
+describe("detail dividers, centered text & 39-slot nav arrows export", () => {
+  it("renders 4 dividers below icons/buttons/modals, centers title and description, and uses 39 detail slots", async () => {
+    expect(DETAIL_SLOTS).toBe(39);
     expect(DETAIL_PREV_SLOT).toBe(3);
     expect(DETAIL_NEXT_SLOT).toBe(37);
 
@@ -30,6 +30,17 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
     const protoUi = questDetailUi(quest, "d1", 40, context().lang, undefined, "prototype");
     const btbBody = Object.assign({}, ...btbUi.controls![1].body.controls!);
     const protoBody = Object.assign({}, ...protoUi.controls![1].body.controls!);
+
+    for (const body of [btbBody, protoBody]) {
+      for (const kind of ["pin", "unpin", "pin_limit"]) {
+        const button = body[kind];
+        expect(button.collection_index).toBe(78);
+        expect(JSON.stringify(button.bindings)).toContain(`|${kind}|`);
+        const { caption, press } = Object.assign({}, ...button.controls);
+        expect(caption.text).toBe(kind === "unpin" ? "tzgq.ui.unpin" : "tzgq.ui.pin");
+        expect(press.collection_index).toBe(78);
+      }
+    }
 
     // 4 dividers present, skin-specific textures, layer strictly below icons & modals.
     for (const name of ["divider_top", "divider_mid_v", "divider_mid_h", "divider_bottom"]) {
@@ -77,7 +88,7 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
     }
     expect(JSON.stringify(btbUi)).not.toContain(" or ");
 
-    // Full export passes checkChestUi with DETAIL_SLOTS=38 and packs arrow & divider textures.
+    // Full export passes checkChestUi with DETAIL_SLOTS=39 and packs arrow & divider textures.
     const { files, built } = await buildPackFiles({
       config: sample,
       lang: context().lang,
@@ -86,7 +97,7 @@ describe("detail dividers, centered text & 38-slot nav arrows export", () => {
       loadFrame: loadPublicFrame,
       template: loadTemplate(),
     });
-    expect(built.modalStart).toBe(built.pages[0].detailStart! + 38);
+    expect(built.modalStart).toBe(built.pages[0].detailStart! + 39);
     expect(files.has("Quests_RP/textures/tzgq/detail_divider.png")).toBe(true);
     expect(files.has("Quests_RP/textures/tzgq/detail_arrow_left.png")).toBe(true);
     expect(files.has("Quests_RP/textures/tzgq/detail_arrow_right.png")).toBe(true);

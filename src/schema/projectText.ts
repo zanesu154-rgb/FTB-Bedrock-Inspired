@@ -38,8 +38,28 @@ export function multilineKeys(config: QuestConfig) {
 }
 
 const reserved = /^(?:tzgq\.(?:ui|nav|toast|hover|detail|sidebar)|ba|item|tile|entity|minecraft)\./;
+// A page keeps its original key when moved or renamed. Reusing the old ID must
+// not make two pages edit the same translation.
+export function newPageTitleKey(config: QuestConfig, campaignId: string, chapterId: string, pageId: string) {
+  const base = `tzgq.campaign.${campaignId}.page.${chapterId}.${pageId}.title`;
+  const used = new Set(config.campaigns.flatMap(c => c.chapters.flatMap(ch => ch.pages.map(p => p.titleKey))));
+  let key = base;
+  for (let n = 2; used.has(key); n++) key = `${base}_${n}`;
+  return key;
+}
+
+export function pageName(lang: LangPack, locale: string, page: { id: string; titleKey?: string }) {
+  return (page.titleKey && resolveProjectText(lang, locale, page.titleKey).value) || page.id;
+}
+
 export function projectKeys(config: QuestConfig, lang: LangPack) {
   const { single, descriptions } = references(config);
+  // Blank optional titles stay editable but do not count as missing translations.
+  for (const campaign of config.campaigns ?? []) for (const chapter of campaign.chapters ?? []) {
+    for (const { titleKey } of chapter.pages ?? []) {
+      if (titleKey && !Object.values(lang).some(table => table[titleKey]?.trim())) single.delete(titleKey);
+    }
+  }
   if (Object.values(lang).some(table => Object.hasOwn(table, "pack.name"))) single.add("pack.name");
   return [...new Set([...single, ...descriptions])].filter(key =>
     isLangKey(key) && !reserved.test(key) &&

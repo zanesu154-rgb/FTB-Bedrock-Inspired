@@ -1,12 +1,27 @@
 import { expect, it, vi } from "vitest";
 import { ItemStack, mockContainer, loadRuntime } from "./chest-harness";
-import { DETAIL_SLOTS } from "../../src/export/detailUi";
+import { DETAIL_PIN_SLOT, DETAIL_SLOTS } from "../../src/export/detailUi";
 
 const { detailSlots, detailAction, detailPageTag } = loadRuntime<{ detailSlots: any; detailAction: any; detailPageTag: any }>(
   "ui/chestDetail.js", ["detailSlots", "detailAction", "detailPageTag"], {});
 const quest = { id: "shop", chapterId: "start", conditions: [], excludeFromClaimAll: true,
   rewards: [{ id: "a", type: "xp" }, { id: "b", type: "random", animation: true }, { id: "c", type: "choice" }] };
 const record = () => ({ complete: true, revision: 1, rewards: {} as Record<string, unknown> });
+
+it("reserves the last detail slot for the pin action only in an eligible, idle quest detail", () => {
+  const slot = (pin: string, state = "active", pending?: object, bounty?: object) =>
+    detailSlots(quest, { ...record(), complete: state !== "active" }, state, pending, undefined, 0,
+      undefined, undefined, undefined, undefined, bounty, pin)[DETAIL_PIN_SLOT];
+  expect(DETAIL_PIN_SLOT).toBe(DETAIL_SLOTS - 1);
+  for (const kind of ["pin", "unpin", "pin_limit"]) {
+    expect(slot(kind)).toEqual({ text: `|${kind}|`, action: { kind } });
+  }
+  expect(slot("unpin", "claimable").action.kind).toBe("unpin");
+  expect(slot("pin", "locked")).toBeUndefined();
+  expect(slot("pin", "complete")).toBeUndefined();
+  expect(slot("pin", "active", { kind: "consume" })).toBeUndefined();
+  expect(slot("pin", "active", undefined, { state: "active" })).toBeUndefined();
+});
 
 it("switches the inspect slot only for two outstanding direct rewards, never for bounties", () => {
   const rec = record();
@@ -78,4 +93,29 @@ it("disables only the chapter batch action when all claimable quests are exclude
     undefined, undefined, undefined, undefined, undefined, { current: "start" })[1];
   expect(batch(true)).toEqual({ text: "|batch_disabled|" });
   expect(batch(false).action.kind).toBe("claim_all");
+});
+
+it("dispatches a pin click to the current player and redraws the same detail as unpin", () => {
+  let pinned = false;
+  const togglePin = vi.fn(() => { pinned = !pinned; });
+  const scope = { id: "solo", revision: 0 };
+  const rec = record();
+  const { updateDetail, pollDetail } = loadRuntime<{
+    updateDetail(view: unknown): void;
+    pollDetail(view: unknown): void;
+  }>("ui/chest.js", ["updateDetail", "pollDetail"], {
+    key: () => "", scopeFor: () => scope, recordFor: () => rec, ItemStack, detailSlots, detailAction,
+    detailPageTag, stateFor: () => "claimable", pinStatus: () => pinned ? "unpin" : "pin", togglePin,
+  });
+  const container = mockContainer(60);
+  const campaign = { id: "test", quests: [quest], questsById: new Map([[quest.id, quest]]) };
+  const view = { scope, player: { getComponent: () => undefined }, campaign, chapter: { id: "start" },
+    container, slots: [{ text: "page:sample" }], detail: { id: "shop", start: 10, quest } };
+  const index = view.detail.start + DETAIL_PIN_SLOT;
+  updateDetail(view);
+  expect(container.getItem(index)?.nameTag).toBe("|pin|");
+  container.setItem(index);
+  pollDetail(view);
+  expect(togglePin).toHaveBeenCalledExactlyOnceWith(view, quest, expect.any(Object));
+  expect(container.getItem(index)?.nameTag).toBe("|unpin|");
 });
