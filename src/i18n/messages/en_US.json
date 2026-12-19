@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "Tame animals",
+  "ui.tame.help": "Each animal counts only once.",
+  "ui.tame.any": "any animal",
+  "ui.tame.summary": "Tame {name} {count} times",
+  "ui.tame.warning": "No taming component was found on the imported entity. It may not count.",
   "ui.resetSimulation": "Reset simulation",
   "ui.simulateClaim": "Claim rewards",
   "ui.sameItem.label": "Require a single item type",

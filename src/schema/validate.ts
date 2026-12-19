@@ -414,10 +414,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         if ("count" in condition && !isPositiveInt(condition.count)) {
           push({ severity: "error", code: "count.invalid", message: message(site, "validation.enterAPositiveIntegerForTheCountOf", { p0: condition.id }), loc: at("count") });
         }
-        if (condition.type === "kill") {
+        if (condition.type === "kill" || condition.type === "tame") {
           const hasEntity = condition.entityId !== undefined;
           const hasFamily = condition.family !== undefined;
-          if (hasEntity === hasFamily) {
+          if (hasEntity === hasFamily && (condition.type === "kill" || hasFamily || condition.entityIds?.length)) {
             push({
               severity: "error",
               code: "kill.target",
@@ -434,7 +434,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         }
         const conditionId = condition.id;
         if ("when" in condition && condition.when) {
-          const allowed = condition.type === "kill" || condition.type === "break_block" || condition.type === "place_block"
+          const allowed = (condition.type === "kill" || condition.type === "tame") || condition.type === "break_block" || condition.type === "place_block"
             || condition.type === "use_item" || condition.type === "interact_entity";
           if (!allowed) {
             push({ severity: "error", code: "when.unsupported", message: message(site, "validation.conditionP0DoesNotSupportAdditionalRequirements", { p0: conditionId }), loc: at("when") });
@@ -563,7 +563,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         if ("group" in condition && condition.group !== undefined && !itemFamily(condition.group)) {
           push({ severity: "warning", code: "anyof.group", message: message(site, "validation.conditionP0ReferencesAnUnknownItemFamilyP1", { p0: condition.id, p1: condition.group }), loc: at("group") });
         }
-        if (condition.type === "kill" && condition.family !== undefined && condition.entityIds?.length) {
+        if ((condition.type === "kill" || condition.type === "tame") && condition.family !== undefined && condition.entityIds?.length) {
           push({ severity: "error", code: "kill.target", message: message(site, "validation.killConditionsUsingAFamilyCannotIncludeAlternative"), loc: at("entityIds") });
         }
         if (condition.textKey && (!isLangKey(condition.textKey) ||
@@ -916,7 +916,7 @@ function isPositiveInt(value: unknown): boolean {
 
 function knownCondition(type: string): boolean {
   return [
-    "collect", "kill", "break_block", "place_block", "interact_entity", "use_item",
+    "collect", "kill", "tame", "break_block", "place_block", "interact_entity", "use_item",
     "reach_dimension", "reach_biome", "nearby_block", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }

@@ -25,6 +25,12 @@ export function indexCampaignEvents(quests, campaign) {
     for (const condition of quest.conditions) {
       const entry = { quest, condition, mode };
       const ids = Array.isArray(condition.ids) && condition.ids.length ? condition.ids : undefined;
+// @tame-begin
+      if (condition.type === "tame") {
+        for (const id of ids ?? [condition.entityId ?? "*"]) add(`tame:${id}`, entry);
+        continue;
+      }
+// @tame-end
       if (condition.type === "kill") {
         if (condition.entityId) {
           for (const entityId of ids ?? [condition.entityId]) {

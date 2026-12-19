@@ -30,6 +30,9 @@ export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?
   </span>;
 }
 
+// Vanilla BP entities with tameable or tamemount. Trust and pre-tamed spawns do not count.
+const tameable = new Set(["wolf", "cat", "parrot", "horse", "donkey", "mule", "llama"].map(id => "minecraft:" + id));
+
 type PickerProps = { onClear?: () => void; target: ResourceTarget; onClose: () => void; onCommit: (id: string, count?: number | string, alternatives?: string[]) => void };
 
 export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerProps) {
@@ -49,6 +52,7 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
   const visibilityId = visibilityKey(kind, value);
   const [count, setCount] = useState(target.count === undefined ? undefined : String(target.count));
   const [limit, setLimit] = useState(72);
+  const [allEntities, setAllEntities] = useState(false);
   const [technicalItems, setTechnicalItems] = useState(false);
   const [technicalEntitiesOpen, setTechnicalEntitiesOpen] = useState(false);
   const options = useMemo(() => {
@@ -58,7 +62,7 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
       .map(id => describeResource(kind, id, context, iconUrls, release, uploadedIconIds));
   }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, restriction, importedResources]);
   const needle = query.trim().toLowerCase();
-  const matches = options.filter(entry => [entry.id, entry.en_US, entry.zh_CN, display(entry)].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
+  const matches = options.filter(entry => (!target.tame || allEntities || tameable.has(entry.id)) && [entry.id, entry.en_US, entry.zh_CN, display(entry)].some(text => text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " "))));
   const isTechnical = (id: string) => technicalResource(kind, id, importedResources, entityVisibility, release);
   function groupEntries(entries: typeof matches) {
     const groups = new Map<string, typeof matches>();
@@ -125,6 +129,8 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
       </label>}
     </div>
     {(kind === "item" || target.alternatives) && <div className="picker-switches">
+      {target.tame && <label className="modal-check"><input type="checkbox" checked={allEntities}
+        onChange={event => setAllEntities(event.target.checked)} />{uiText("ui.showAll")}</label>}
       {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}
         onChange={event => setTechnicalItems(event.target.checked)} />{uiText("ui.showTechnicalResources")}</label>}
       {target.alternatives && <label className="modal-check"><input type="checkbox" checked={selection.multiple}

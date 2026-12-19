@@ -7,6 +7,7 @@ import { releaseIcon, useReleaseArt, type ReleaseArt } from "../releaseArt";
 const fallbackSymbols = {
   "minecraft:oak_planks": "▣",
   "minecraft:iron_sword": "⚔",
+  "minecraft:bone": "🦴",
   "minecraft:coal": "⛏",
   "minecraft:emerald": "♦",
   "minecraft:ender_pearl": "◉",

@@ -91,7 +91,7 @@ function canonCondition(condition: Condition): unknown {
     base.count = condition.count;
     if (condition.sameItem && isAnyOf(condition)) base.sameItem = true;
     if (condition.consume) base.consume = true;
-  } else if (condition.type === "kill") {
+  } else if (condition.type === "kill" || condition.type === "tame") {
     if (condition.entityId) base.entityId = condition.entityId;
     if (condition.family) base.family = condition.family;
     base.count = condition.count;

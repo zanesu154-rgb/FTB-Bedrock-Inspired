@@ -20,7 +20,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
   }
   if (["ui/chest.js", "main.js", "conditions/pollCore.js"].includes(path)) {
     // Pure any-of helpers from the conditions module; tests can still override them.
-    const anyOf = loadRuntime<Record<string, unknown>>("conditions/index.js", ["collectCount", "itemEventKeys"], {});
+    const anyOf = loadRuntime<Record<string, unknown>>("conditions/index.js", ["collectCount", "itemEventKeys", "eventPlace"], {});
     dependencies = { ...anyOf, ...dependencies };
   }
   const source = readFileSync(new URL(`../../public/template/Quests_BP/scripts/${path}`, import.meta.url), "utf8")

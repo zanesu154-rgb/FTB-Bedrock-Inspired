@@ -43,7 +43,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
       for (const condition of quest.conditions) {
         if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
         if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block") add(condition.blockId);
-        if ((condition.type === "kill" || condition.type === "interact_entity") && condition.entityId && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {
+        if (((condition.type === "kill" || condition.type === "tame") || condition.type === "interact_entity") && condition.entityId && /^minecraft:[a-z0-9_]+$/.test(condition.entityId)) {
           ids.add(entityReleaseKey(condition.entityId));
           add(condition.entityId + "_spawn_egg");
         }

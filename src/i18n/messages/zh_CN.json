@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "驯服动物",
+  "ui.tame.help": "按实体计数，同一只动物只计一次。",
+  "ui.tame.any": "任意动物",
+  "ui.tame.summary": "驯服 {name} {count} 次",
+  "ui.tame.warning": "导入的实体未检测到驯服组件，可能无法计数。",
   "ui.resetSimulation": "重置模拟",
   "ui.simulateClaim": "领取奖励",
   "ui.sameItem.label": "只能用同一种物品凑齐",

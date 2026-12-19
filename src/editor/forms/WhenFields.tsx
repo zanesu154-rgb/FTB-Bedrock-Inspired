@@ -8,7 +8,7 @@ import { uiText } from "../../ui/siteLanguage";
 import { Field, IntegerField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 
-const EVENT_TYPES = new Set(["kill", "break_block", "place_block", "use_item", "interact_entity"]);
+const EVENT_TYPES = new Set(["kill", "tame", "break_block", "place_block", "use_item", "interact_entity"]);
 
 export function supportsWhen(type: string) {
   return EVENT_TYPES.has(type);
@@ -50,7 +50,7 @@ export function WhenFields({ type, when, field, onChange }: { type: string; when
     withWhen("", environment, locale, (id, kind) => name(id, kind === "dimension" ? "reach_dimension" : "reach_biome"))
       .replace(/^ · /, ""),
   ].filter(Boolean).join(" · ");
-  return <details className="when-fields" key={type} open={type === "break_block" || type === "kill"}>
+  return <details className="when-fields" key={type} open={type === "break_block" || (type === "kill" || type === "tame")}>
     <summary>{uiText("ui.whereAndWhen")}{summary && <small className="muted"> · {summary}</small>}</summary>
     {(blocks || supportsHeld(type)) && <fieldset>
       <legend>{uiText(blocks ? "ui.tool.on" : "ui.tool.held")}</legend>
