@@ -61,8 +61,13 @@ async function check(phone) {
   await panel.waitFor();
   const area = await panel.boundingBox(), moved = await below.boundingBox();
   assert.deepEqual(await canvas.boundingBox(), before);
-  assert.ok(Math.abs(area.y - before.y - before.height) < 1);
-  assert.ok(moved.y >= area.y + area.height - 1 && moved.y > rest.y);
+  if (phone) {
+    assert.ok(Math.abs(area.y - before.y - before.height) < 1);
+    assert.ok(moved.y >= area.y + area.height - 1 && moved.y > rest.y);
+  } else {
+    assert.ok(Math.abs(area.y - before.y) < 1);
+    assert.deepEqual(moved, rest);
+  }
   if (phone) assert.ok((await page.locator(".prop").boundingBox()).y >= moved.y + moved.height - 1);
   await shots("proof");
   await press(toggle);

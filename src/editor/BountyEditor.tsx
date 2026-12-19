@@ -69,7 +69,7 @@ function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
   return <span className="bounty-sign" aria-hidden="true">
     {hanging && <img alt="" className="bounty-backing" src={asset(`hanging_sign_${bountyWood(offer)}_backing`)} />}
     <img alt="" className="bounty-wood" src={asset(`hanging_sign_${bountyWood(offer)}_no_chains`)} />
-    {icon && <img alt="" className="bounty-icon" src={icon} />}
+    {icon && <img alt="" className="bounty-icon editor-icon" src={icon} />}
     {urgency !== "none" && <img alt="" className="bounty-urgency" src={asset(`icon_exclamation_point_${urgency}`)} />}
   </span>;
 }

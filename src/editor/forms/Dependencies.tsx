@@ -19,7 +19,7 @@ export function PrerequisiteOptions({ quests, title, icon, location, onSelect }:
     {quests.map(quest => {
       const source = icon?.(quest);
       return <button key={quest.id} type="button" onClick={() => onSelect(quest.id)}>
-        {source && <img src={source} alt="" />}
+        {source && <img className="editor-icon" src={source} alt="" />}
         <span><strong>{title(quest)}</strong><small>{quest.id}</small>{location?.(quest)}</span>
       </button>;
     })}
@@ -57,7 +57,7 @@ export function Dependencies({ quest, onChange }: { quest: Quest; onChange: (pat
       const label = entry ? title(entry) : id;
       return <span className="dependency-tag" key={id} onMouseEnter={() => { if (local) highlight(id); }}
         onMouseLeave={() => highlight(null)} onFocus={() => { if (local) highlight(id); }} onBlur={() => highlight(null)}>
-        {source && <img src={source} alt="" />}
+        {source && <img className="editor-icon" src={source} alt="" />}
         <span>{label}</span>
         {entry && !local && <button type="button" className="dependency-location"
           title={`${localized(lang, locale, campaign?.chapters.find(chapter => chapter.id === entry.chapterId)?.titleKey ?? entry.chapterId)} / ${entry.pageId}`}

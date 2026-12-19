@@ -1,3 +1,4 @@
+import { publicUrl } from "../publicUrl";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { initialSiteLocale, siteLanguages } from "../i18n/registry";
@@ -60,12 +61,7 @@ function App() {
       <header>
         <div className="wrap top">
           <a href={back} className="brand">
-            <span aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
+            <img src={publicUrl("favicon.svg")} width="22" height="22" alt="" />
             {c("brand")}
           </a>
           <nav data-open={open} onClick={() => show(false)}>

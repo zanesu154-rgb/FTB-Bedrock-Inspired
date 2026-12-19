@@ -157,24 +157,7 @@ header {
   gap: 10px;
   font-weight: 600;
 }
-.brand span {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  width: 22px;
-  height: 22px;
-}
-.brand i {
-  background: var(--text);
-  border-radius: 2px;
-}
-.brand i:first-child,
-.brand i:last-child {
-  background: var(--node);
-}
-.brand i:last-child {
-  opacity: 0.45;
-}
+.brand img { image-rendering: pixelated; }
 .top nav {
   display: contents;
 }
@@ -616,8 +599,7 @@ footer a {
     font-size: 19px;
   }
   .language span,
-  .top nav,
-  .brand span {
+  .top nav {
     display: none;
   }
   .menu {

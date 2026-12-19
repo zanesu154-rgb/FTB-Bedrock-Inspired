@@ -1,3 +1,4 @@
+import { publicUrl } from "../../publicUrl";
 import { catalogLocale } from "../../i18n/registry";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
@@ -61,7 +62,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         actions.openAddMenu(group, rect.left, rect.bottom + 2);
-      }}>+</button></div>
+      }}><img alt="" width="16" height="16" draggable={false} src={publicUrl("skin/ui/detail_plus.png")} /></button></div>
   </div>;
   return <div className="entry-toolbar">
     {row("conditions", "ui.conditions")}{row("rewards", "ui.rewards")}
