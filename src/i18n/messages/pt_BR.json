@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "Domar animais",
+  "ui.tame.help": "Cada animal conta apenas uma vez.",
+  "ui.tame.any": "qualquer animal",
+  "ui.tame.summary": "Domar {name} {count} vezes",
+  "ui.tame.warning": "Nenhum componente de domesticação encontrado na entidade importada. Ela pode não contar.",
   "ui.resetSimulation": "Redefinir simulação",
   "ui.simulateClaim": "Resgatar recompensas",
   "ui.sameItem.label": "Exigir um único tipo de item",

@@ -109,6 +109,7 @@ const conditionV2 = z.discriminatedUnion("type", [
   }).strict(),
   z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, ...itemAlts, sameItem: z.literal(true).optional(), count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), entityIds: altIds, family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
+  z.object({ id: configId, type: z.literal("tame"), entityId: resourceId.optional(), entityIds: z.array(resourceId).min(1).max(7).optional(), family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("break_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("place_block"), blockId: resourceId, ...blockAlts, count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("interact_entity"), entityId: resourceId, entityIds: altIds, count: positiveInt, ...withWhen }).strict(),
@@ -123,10 +124,10 @@ const conditionV2 = z.discriminatedUnion("type", [
   z.object({ id: configId, type: z.literal("script_event"), eventId: resourceId, textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("checkmark"), textKey: langKey.optional() }).strict(),
 ]).superRefine((value, ctx) => {
-  if (value.type === "kill") {
+  if (value.type === "kill" || value.type === "tame") {
     const hasEntity = value.entityId !== undefined;
     const hasFamily = value.family !== undefined;
-    if (hasEntity === hasFamily) {
+    if (hasEntity === hasFamily && (value.type === "kill" || hasFamily || value.entityIds?.length)) {
       ctx.addIssue({
         code: "custom",
         path: [hasEntity ? "family" : "entityId"],
@@ -159,7 +160,7 @@ const conditionV2 = z.discriminatedUnion("type", [
 });
 
 export function supportsHeld(type: string) {
-  return type === "kill" || type === "break_block" || type === "interact_entity";
+  return (type === "kill" || type === "tame") || type === "break_block" || type === "interact_entity";
 }
 
 function refineWhen(when: z.infer<typeof eventWhen>, ctx: z.RefinementCtx) {

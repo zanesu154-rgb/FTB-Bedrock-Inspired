@@ -21,6 +21,7 @@ export type ResourceTarget = {
   allowCountRange?: boolean;
   alternatives?: string[];
   selectionLimit?: number;
+  tame?: boolean;
   restriction?: "nearby_block" | "place_block" | "interact_entity";
 };
 export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
@@ -33,6 +34,7 @@ const builtIn: Record<"dimension" | "biome", string[]> = {
 const official: OfficialCatalog = catalog;
 
 export function targetRestriction(type: Condition["type"]) {
+  if (type === "tame") return { tame: true, selectionLimit: 8 };
   return type === "nearby_block" || type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
 }
 

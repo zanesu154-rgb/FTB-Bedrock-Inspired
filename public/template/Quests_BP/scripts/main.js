@@ -147,6 +147,44 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
   });
 });
 
+// @tame-begin
+function subscribeTaming(events, clock, credit) {
+  const player = entity => entity?.typeId === "minecraft:player" ? entity : undefined;
+  if (events.afterEvents.entityTamed?.subscribe) {
+    events.afterEvents.entityTamed.subscribe(({ tamingEntity, entity, tamedEntity }) => {
+      if (player(tamingEntity)) credit(tamingEntity, tamedEntity ?? entity);
+    });
+    return;
+  }
+  const interactions = new Map();
+  let tick;
+  events.beforeEvents?.playerInteractWithEntity?.subscribe(({ player, target }) => {
+    if (tick !== clock.currentTick) {
+      tick = clock.currentTick;
+      interactions.clear();
+      const now = tick;
+      clock.run(() => { if (now === tick) interactions.clear(); });
+    }
+    interactions.set(target.id, player);
+  });
+  events.afterEvents.dataDrivenEntityTrigger?.subscribe(({ eventId, entity }) => {
+    if (eventId !== "minecraft:on_tame") return;
+    // Wild component groups can already have been removed by on_tame.
+    const read = get => { try { return get(); } catch { return undefined; } };
+    const owner = read(() => player(entity.getComponent("minecraft:tamemount")?.tamedToPlayer))
+      ?? read(() => entity.getComponent("minecraft:rideable")?.getRiders().find(player))
+      ?? read(() => player(entity.getComponent("minecraft:is_tamed")?.tamedToPlayer))
+      ?? (tick === clock.currentTick ? interactions.get(entity.id) : undefined);
+    if (owner) credit(owner, entity);
+  });
+}
+
+subscribeTaming(world, system, (player, entity) => {
+  if (!entity?.id) return;
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "tame", entity,
+    undefined, () => eventPlace(player.dimension, player.location)));
+});
+// @tame-end
 world.afterEvents.entityDie.subscribe(({ deadEntity, damageSource }) => {
   try { if (typeof bountyDeath === "function") bountyDeath(deadEntity); }
   catch (error) { report(error); }

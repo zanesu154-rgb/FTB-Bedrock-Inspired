@@ -138,6 +138,7 @@ describe("event conditions schema & validation", () => {
 });
 
 function createRuntimeHarness(campaignSpec: {
+  modern?: boolean;
   id?: string;
   progressMode?: "solo" | "team";
   quests: Array<{
@@ -265,7 +266,9 @@ function createRuntimeHarness(campaignSpec: {
     ui: (k: string) => k,
     system,
     world: {
+      beforeEvents: { playerInteractWithEntity: signal("beforeInteract") },
       afterEvents: Object.fromEntries([
+        ...(campaignSpec.modern ? ["entityTamed"] : []), "dataDrivenEntityTrigger",
         "playerSpawn", "playerLeave", "entityDie", "playerDimensionChange",
         "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity", "playerInteractWithBlock",
         "itemStartUse", "itemUse", "itemCompleteUse", "itemStopUse", "itemReleaseUse",
@@ -659,3 +662,62 @@ it.runIf(process.env.UTILITYCRAFT_ADDON)("credits each UtilityCraft hammer on bo
     }
   }
 }, 30000);
+
+describe("tame", () => {
+  const condition = { id: "c", type: "tame", count: 300 };
+  const animal = { id: "wolf", typeId: "minecraft:wolf" };
+  it("allows any, family or up to eight targets with held items", () => {
+    const ids = Array.from({ length: 8 }, (_, i) => "test:a" + i);
+    const accepts = (fields: object) => configSchema.safeParse(makeConfig([{ ...condition, ...fields }])).success;
+    expect(accepts({})).toBe(true);
+    expect(accepts({ family: "wolf", when: { held: { itemIds: ["minecraft:bone"] } } })).toBe(true);
+    expect(accepts({ entityId: animal.typeId, entityIds: ids.slice(1) })).toBe(true);
+    expect(accepts({ entityId: animal.typeId, entityIds: ids })).toBe(false);
+    expect(accepts({ family: "wolf", entityId: animal.typeId })).toBe(false);
+  });
+  it("uses only entityTamed on modern clients, filters targets and held items and retains 256 IDs", () => {
+    const h = createRuntimeHarness({ modern: true, quests: [{ id: "q", conditions: [
+      condition, { ...condition, id: "alt", entityId: "minecraft:cat", ids: ["minecraft:cat", animal.typeId] },
+      { ...condition, id: "family", family: "wolf" }, { ...condition, id: "skip", family: "cat" },
+      { ...condition, id: "held", when: { held: { itemIds: ["minecraft:bone"] } } },
+    ] }] });
+    expect(h.listeners.dataDrivenEntityTrigger).toBeUndefined();
+    expect(h.listeners.beforeInteract).toBeUndefined();
+    const entity = { ...animal, getComponent: () => ({ hasTypeFamily: (f: string) => f === "wolf" }) };
+    h.listeners.entityTamed({ entity, tamingEntity: entity });
+    expect(h.record("q").conditions.c).toBeUndefined();
+    const fire = (id: string) => h.listeners.entityTamed({ entity: { ...entity, id }, tamingEntity: h.player });
+    fire("1");
+    Object.assign(h.player, { getComponent: () => ({ getEquipment: () => ({ typeId: "minecraft:bone" }) }) });
+    fire("1");
+    fire("2");
+    expect(h.record("q").conditions).toMatchObject({ c: { count: 2 }, alt: { count: 2 }, family: { count: 2 }, held: { count: 2 } });
+    expect(h.record("q").conditions.skip).toBeUndefined();
+    for (let i = 3; i <= 257; i++) fire(String(i));
+    expect(h.record("q").conditions.c).toMatchObject({ count: 257, tamed: Array.from({length: 256}, (_, i) => String(i+2)) });
+  });
+  it("uses mount, rider, is_tamed then same-tick before interaction, never spawn or ownerless events", () => {
+    const h = createRuntimeHarness({ quests: [{ id: "q", conditions: [condition] }] });
+    const other = { ...h.player, getDynamicProperty: () => undefined, setDynamicProperty: vi.fn() };
+    const trigger = (id: string, parts: Record<string, unknown> = {}, eventId = "minecraft:on_tame") =>
+      h.listeners.dataDrivenEntityTrigger({ eventId, entity: { ...animal, id, getComponent: (k: string) => parts[k] } });
+    const interact = (id: string, player: unknown = h.player) => h.listeners.beforeInteract({ player, target: { id } });
+    trigger("trader");
+    interact("stale");
+    h.flushTick();
+    trigger("stale");
+    interact("feed");
+    trigger("feed", {}, "minecraft:spawn_tame_adult");
+    expect(h.record("q").conditions.c).toBeUndefined();
+    trigger("feed");
+    trigger("feed");
+    const mount = (p: unknown) => ({ tamedToPlayer: p });
+    const riders = (p: unknown) => ({ getRiders: () => [animal, p] });
+    trigger("a", { "minecraft:tamemount": mount(h.player), "minecraft:rideable": riders(other) });
+    trigger("b", { "minecraft:rideable": riders(h.player), "minecraft:is_tamed": mount(other) });
+    interact("c", other);
+    trigger("c", { "minecraft:is_tamed": mount(h.player) });
+    expect(h.record("q").conditions.c).toMatchObject({ count: 4, tamed: ["feed","a","b","c"] });
+    expect(other.setDynamicProperty).not.toHaveBeenCalled();
+  });
+});

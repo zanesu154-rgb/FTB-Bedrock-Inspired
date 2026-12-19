@@ -24,6 +24,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";
   const primary = primaryOf(entry);
+  const max = entry.type === "tame" ? 7 : MAX_ALTERNATIVES;
   const alternatives = conditionTargets(entry).slice(1);
   const group = "group" in entry ? itemFamily(entry.group) : undefined;
   const families = kind === "entity" ? [] : targetFamilies(entry.type, familiesFor(kind), importedResources, release);
@@ -55,12 +56,12 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
             onClick={() => onChange(withTargets(entry, primary, alternatives.filter(other => other !== id)))}>×</button>
         </span>;
       })}
-      {alternatives.length < MAX_ALTERNATIVES &&
+      {alternatives.length < max &&
         <button type="button" className="ghost" onClick={() => setAdding(true)}>+ {uiText("ui.addAlternative")}</button>}
     </div>
     {group?.tag && kind === "item" && <small className="hint">{uiText("ui.inGameItemsWithThisTagAlsoCount")}{group.tag}</small>}
     {feedback}
-    {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary, alternatives: [], selectionLimit: MAX_ALTERNATIVES - alternatives.length }}
+    {adding && <ResourcePicker target={{ ...targetRestriction(entry.type), kind: pickerKind, id: primary, alternatives: [], selectionLimit: max - alternatives.length }}
       onClose={() => setAdding(false)} onCommit={(id, _count, selected = []) => {
         const added = [id, ...selected].filter(other => other !== primary && !alternatives.includes(other));
         if (added.length) onChange(withTargets(entry, primary, [...alternatives, ...added]));

@@ -21,7 +21,7 @@ export type PackReference = PackTitle & { uuid?: string; addon?: PackTitle };
 export type ImportedResource = {
   id: string; kind: "item" | "block" | "entity" | "biome" | "dimension" | "structure"; placement?: Placement; names: ItemNames[string];
   packs: PackReference[]; placeable?: boolean; spawnEgg?: boolean; technical?: boolean; textures?: string[];
-  placesBlock?: string; hasUseComponent?: boolean;
+  placesBlock?: string; hasUseComponent?: boolean; tameable?: boolean;
   lootTables?: string[];
   icon?: { url: string; path?: string };
 };
@@ -341,7 +341,9 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const resource: ImportedResource = {
         id, kind, names, packs: [...refs.values()],
         ...(kind === "item" ? { hasUseComponent: hasUseComponent(components) } : {}),
-        ...(kind === "entity" ? { textures, spawnEgg, technical: isTechnicalEntity(entityComponents) } :
+        ...(kind === "entity" ? { textures, spawnEgg,
+          tameable: entityComponents.some(group => "minecraft:tameable" in group || "minecraft:tamemount" in group),
+          technical: isTechnicalEntity(entityComponents) } :
           { technical: technicalDescription(description) }),
         ...(kind === "item" && typeof placesBlock === "string" && isItemIdentifier(placesBlock) ? { placesBlock } : {}),
         ...(png ? { icon: { path: sourcePath, url: pngDataUrl(png) } } : {}),

@@ -456,7 +456,7 @@ function matchesTool(player, type, when, interaction) {
   if (!held) return true;
   try {
     let stack = interaction?.hand;
-    if (type === "kill" || type === "kill_family") {
+    if (type === "kill" || type === "kill_family"/*@tame*/ || type === "tame"/*@end*/) {
       const equipment = player.getComponent("minecraft:equippable");
       if (!equipment) return false;
       stack = equipment.getEquipment("Mainhand");
@@ -469,11 +469,22 @@ function matchesTool(player, type, when, interaction) {
 }
 // @tools-end
 export function creditEvent(player, campaign, scope, type, target, snapshot, place/*@tools*/, interaction/*@end*/) {
+// @tame-begin
+  const animal = type === "tame" ? target : undefined;
+  if (animal) target = [animal.typeId, "*"];
+// @tame-end
   const candidates = eventCandidates(campaign, type, target)/*@tools*/?.filter(({ condition }) => matchesTool(player, type, condition.when, interaction))/*@end*/;
   if (!candidates?.length) return 0;
   snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
   const eligible = candidates.filter(({ quest, condition, mode }) => {
+// @tame-begin
+    if (animal && condition.family) {
+      try {
+        if (!animal.getComponent("minecraft:type_family")?.hasTypeFamily(condition.family)) return false;
+      } catch { return false; }
+    }
+// @tame-end
     const record = snapshot.record(quest.id);
     return !record.complete && !conditionState(record, condition.id).done && progressGate(scope, campaign, quest, snapshot, mode) !== "skip";
   });
@@ -500,7 +511,13 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
         const current = conditionState(record, condition.id);
         const gate = progressGate(scope, campaign, quest, snapshot, mode);
         if (record.complete || current.done || gate === "skip") return false;
+// @tame-begin
+        if (animal && current.tamed?.includes(animal.id)) return false;
+// @tame-end
         applyProgress(record, quest, condition, current.count + 1, gate);
+// @tame-begin
+        if (animal) record.conditions[condition.id].tamed = [...(current.tamed ?? []), animal.id].slice(-256);
+// @tame-end
         credited++;
         save();
         return gate === "finish" && record.complete;

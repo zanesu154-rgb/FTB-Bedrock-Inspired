@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "動物を手なずける",
+  "ui.tame.help": "同じ動物は一度だけカウントされます。",
+  "ui.tame.any": "任意の動物",
+  "ui.tame.summary": "{name}を{count}回手なずける",
+  "ui.tame.warning": "インポートしたエンティティに手なずけ用のコンポーネントが見つかりません。カウントされない可能性があります。",
   "ui.resetSimulation": "シミュレーションをリセット",
   "ui.simulateClaim": "報酬を受け取る",
   "ui.sameItem.label": "同じ種類のアイテムだけで揃える",

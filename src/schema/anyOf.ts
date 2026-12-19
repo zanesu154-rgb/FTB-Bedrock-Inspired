@@ -4,13 +4,13 @@ import { releaseIdFor } from "../skin/vanilla-icons";
 
 export type AnyOfKind = "item" | "block" | "entity";
 
-export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "nearby_block" | "kill" | "interact_entity" }>;
+export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "break_block" | "place_block" | "nearby_block" | "kill" | "tame" | "interact_entity" }>;
 
 export const MAX_ALTERNATIVES = 32;
 
 /** Rewrites the primary id and the alternatives; clears group / tag unless given. */
 export function withTargets(entry: AnyOfCondition, primary: string, alternatives: string[], group?: { id: string; tag?: string }): AnyOfCondition {
-  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, MAX_ALTERNATIVES);
+  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, entry.type === "tame" ? 7 : MAX_ALTERNATIVES);
   const list = alts.length ? alts : undefined;
   if (entry.type === "collect" || entry.type === "use_item") {
     const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
@@ -26,18 +26,18 @@ export function withTargets(entry: AnyOfCondition, primary: string, alternatives
 }
 
 export function supportsAnyOf(entry: Condition | Reward | LeafReward): entry is AnyOfCondition {
-  if (entry.type === "kill") return entry.family === undefined;
+  if (entry.type === "kill" || entry.type === "tame") return entry.family === undefined && !!entry.entityId;
   return anyOfKind(entry) !== undefined;
 }
 
 function isTargeted(condition: Condition): condition is AnyOfCondition {
-  return ["collect", "use_item", "break_block", "place_block", "nearby_block", "kill", "interact_entity"].includes(condition.type);
+  return ["collect", "use_item", "break_block", "place_block", "nearby_block", "kill", "tame", "interact_entity"].includes(condition.type);
 }
 
 export function anyOfKind(condition: Condition | Reward | LeafReward): AnyOfKind | undefined {
   if (condition.type === "collect" || condition.type === "use_item") return "item";
   if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block") return "block";
-  if (condition.type === "kill" || condition.type === "interact_entity") return "entity";
+  if ((condition.type === "kill" || condition.type === "tame") || condition.type === "interact_entity") return "entity";
   return undefined;
 }
 
@@ -61,7 +61,7 @@ export function isAnyOf(condition: Condition): boolean {
 
 /** Ids whose art makes up the carousel in the detail target slot (empty when there is nothing to rotate). */
 export function carouselMembers(condition: Condition): { kind: AnyOfKind; ids: string[] } | undefined {
-  if (condition.type === "kill" && condition.family) {
+  if ((condition.type === "kill" || condition.type === "tame") && condition.family) {
     const members = ENTITY_FAMILY_ART[condition.family]?.members ?? [];
     return members.length >= 2 ? { kind: "entity", ids: [...members] } : undefined;
   }
@@ -72,7 +72,7 @@ export function carouselMembers(condition: Condition): { kind: AnyOfKind; ids: s
 
 /** Display name of a built-in group or entity family, if the condition uses one. */
 export function groupName(condition: Condition): { en_US: string; zh_CN: string } | undefined {
-  if (condition.type === "kill" && condition.family) return ENTITY_FAMILY_ART[condition.family]?.name;
+  if ((condition.type === "kill" || condition.type === "tame") && condition.family) return ENTITY_FAMILY_ART[condition.family]?.name;
   if ("group" in condition) return itemFamily(condition.group)?.name;
   return undefined;
 }

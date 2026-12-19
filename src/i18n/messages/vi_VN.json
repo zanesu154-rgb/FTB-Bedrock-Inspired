@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "Thuần hóa động vật",
+  "ui.tame.help": "Mỗi con vật chỉ được tính một lần.",
+  "ui.tame.any": "động vật bất kỳ",
+  "ui.tame.summary": "Thuần hóa {name} {count} lần",
+  "ui.tame.warning": "Không tìm thấy thành phần thuần hóa ở thực thể đã nhập. Thực thể này có thể không được tính.",
   "ui.resetSimulation": "Đặt lại mô phỏng",
   "ui.simulateClaim": "Nhận thưởng",
   "ui.sameItem.label": "Chỉ dùng một loại vật phẩm",

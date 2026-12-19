@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "동물 길들이기",
+  "ui.tame.help": "같은 동물은 한 번만 집계됩니다.",
+  "ui.tame.any": "아무 동물",
+  "ui.tame.summary": "{name} 길들이기 {count}회",
+  "ui.tame.warning": "가져온 엔티티에서 길들이기 구성 요소를 찾지 못했습니다. 집계되지 않을 수 있습니다.",
   "ui.resetSimulation": "시뮬레이션 초기화",
   "ui.simulateClaim": "보상 받기",
   "ui.sameItem.label": "한 종류의 아이템만 모으기",

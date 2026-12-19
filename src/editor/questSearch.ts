@@ -10,7 +10,7 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
   return campaign.quests.filter(quest => {
     const terms = [quest.id, ...locales.map(locale => context.lang?.[locale]?.[quest.titleKey] ?? "")];
     for (const condition of quest.conditions) {
-      if (condition.type === "kill" && condition.family) {
+      if ((condition.type === "kill" || condition.type === "tame") && condition.family) {
         terms.push(condition.family);
         continue;
       }

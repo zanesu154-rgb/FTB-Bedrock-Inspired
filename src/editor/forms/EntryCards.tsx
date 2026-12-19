@@ -19,7 +19,7 @@ import { toolWarnings } from "../../schema/useOnBlock";
 import { supportsWhen, WhenFields } from "./WhenFields";
 import { BundleFields, ItemRewardFields } from "./BundleFields";
 import { AnyOfFields } from "./AnyOfFields";
-import { isAnyOf, supportsAnyOf } from "../../schema/anyOf";
+import { conditionTargets, isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { whenIsActive } from "../../export/whenText";
@@ -32,6 +32,7 @@ import { LOOT_TABLE_GROUPS, OFFICIAL_LOOT_TABLES, lootTableGroup, lootTableName 
 export const conditionChoices = {
   collect: ["minecraft:oak_planks", "ui.collect", "ui.checksForTheSpecifiedItemsInThePlayer"],
   kill: ["minecraft:iron_sword", "ui.defeat", "ui.countDefeatingASpecificEntityOrEntityFamily"],
+  tame: ["minecraft:bone", "ui.tame.label", "ui.tame.help"],
   break_block: ["minecraft:coal", "ui.breakBlock", "ui.countBreakingASpecificBlock"],
   place_block: ["minecraft:grass_block", "ui.placeBlock", "ui.countPlacingASpecificBlock"],
   interact_entity: ["minecraft:emerald", "ui.interactWithEntity", "ui.countInteractingWithASpecificEntity"],
@@ -162,7 +163,7 @@ function useContextForSummary() {
 }
 
 function conditionTargetKey(entry: Condition): string {
-  if (entry.type === "kill") return entry.family !== undefined ? `kill:family:${entry.family}` : `kill:entity:${entry.entityId ?? ""}`;
+  if (entry.type === "kill" || entry.type === "tame") return entry.family !== undefined ? `${entry.type}:family:${entry.family}` : `${entry.type}:entity:${entry.entityId ?? ""}`;
   if ("itemId" in entry) return `${entry.type}:${entry.itemId}`;
   if ("blockId" in entry) return `${entry.type}:${entry.blockId}`;
   if ("entityId" in entry) return `${entry.type}:${entry.entityId}`;
@@ -229,10 +230,10 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       const replace = (value: Condition) => change(changeAt(entries, index, value));
       const summary = conditionSummary(entry, context);
       const placeholder = conditionPlaceholder(entry, { ...context, locale: context.projectLocale });
-      const entityId = entry.type === "kill" ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
+      const entityId = (entry.type === "kill" || entry.type === "tame") ? entry.entityId : entry.type === "interact_entity" ? entry.entityId : undefined;
       const entity = entityId ? describeResource("entity", entityId, context, icons, release, uploadedIconIds) : undefined;
       const target = entryTarget(entry);
-      const isKillFamily = entry.type === "kill" && entry.family !== undefined;
+      const isKillFamily = (entry.type === "kill" || entry.type === "tame") && entry.family !== undefined;
       return <EntryCard art={entity && <ResourceArt icon={entity.icon} entityId={entity.id} label={entity[catalogLocale(context.locale)]} />}
         key={entry.id} entryKey={`conditions/${entry.id}`} index={index} count={entries.length} kind={entry.type} options={conditionChoices}
         summary={<>
@@ -240,17 +241,20 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           {"when" in entry && entry.when?.time ? <img alt="" width={16} height={16} data-time-icon={entry.when.time} src={timeArt(release, entry.when.time)} /> : null}
         </>} onType={kind => replace({ ...blankCondition(entry.id, kind), ...(entry.textKey ? { textKey: entry.textKey } : {}) })}
         onMove={next => change(move(entries, index, next))} onRemove={() => change(entries.filter((_, i) => i !== index))}>
-        {entry.type === "kill" && <label className="field">{uiText("ui.matchBy")}
-          <MiddleSelect value={isKillFamily ? "family" : "entityId"} onChange={event => {
-            const base = { id: entry.id, type: "kill" as const, count: entry.count, when: entry.when, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
-            replace(event.target.value === "family"
-              ? { ...base, family: "monster" }
-              : { ...base, entityId: "minecraft:zombie" });
+        {(entry.type === "kill" || entry.type === "tame") && <label className="field">{uiText("ui.matchBy")}
+          <MiddleSelect value={isKillFamily ? "family" : entry.entityId ? "entityId" : "any"} onChange={event => {
+            const base = { id: entry.id, type: entry.type, count: entry.count, when: entry.when, ...(entry.textKey ? { textKey: entry.textKey } : {}) };
+            replace(event.target.value === "any" ? { ...base, type: "tame" } : event.target.value === "family"
+              ? { ...base, family: entry.type === "tame" ? "wolf" : "monster" }
+              : { ...base, entityId: entry.type === "tame" ? "minecraft:wolf" : "minecraft:zombie" });
           }}>
+            {entry.type === "tame" && <option value="any">{uiText("ui.tame.any")}</option>}
             <option value="entityId">{uiText("ui.entityID")}</option>
             <option value="family">{uiText("ui.entityFamily")}</option>
           </MiddleSelect>
         </label>}
+        {entry.type === "tame" && conditionTargets(entry).some(id => resources["entity:" + id]?.tameable === false) &&
+          <Caption text="ui.tame.warning" />}
         {isKillFamily && <>
           <FamilyPicker value={entry.family ?? ""} onChange={family => replace({ ...entry, family })} />
           <Field field={`conditions.${index}.family`} label={uiText("ui.familyID")} value={entry.family ?? ""}
@@ -534,6 +538,7 @@ function RewardUnit({ field, value, onChange }: { field: string; value: "points"
 
 export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
+  if (type === "tame") return { id, type, entityId: "minecraft:wolf", count: 1 };
   if (type === "kill") return { id, type, entityId: "minecraft:zombie", count: 1 };
   if (type === "break_block") return { id, type, blockId: "minecraft:oak_log", count: 1 };
   if (type === "place_block") return { id, type, blockId: "minecraft:stone", count: 1 };

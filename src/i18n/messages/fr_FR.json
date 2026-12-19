@@ -1,4 +1,9 @@
 {
+  "ui.tame.label": "Apprivoiser des animaux",
+  "ui.tame.help": "Chaque animal ne compte qu’une fois.",
+  "ui.tame.any": "n’importe quel animal",
+  "ui.tame.summary": "Apprivoiser {name} {count} fois",
+  "ui.tame.warning": "Aucun composant d’apprivoisement détecté sur l’entité importée. Elle risque de ne pas compter.",
   "ui.resetSimulation": "Réinitialiser la simulation",
   "ui.simulateClaim": "Récupérer les récompenses",
   "ui.sameItem.label": "Exiger un seul type d’objet",
