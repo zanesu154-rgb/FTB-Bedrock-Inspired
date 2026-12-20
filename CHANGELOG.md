@@ -7,10 +7,24 @@
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
-- **v1.7.0**　「日志」版式：仿原版书本的任务日志（列表 + 详情、流程图、长描述翻页、置顶 HUD），美术素材制作中；描述中的链接（[规范](docs/spec/description-links.md)）。
+- **v1.7.0**　「日志」版式：仿原版书本的任务日志（列表 + 详情、流程图、长描述翻页、置顶 HUD），素材已完成，第一期开发中（[规范](docs/spec/journal-layout.md)）；描述中的链接（[规范](docs/spec/description-links.md)）。
 - **以后**　社区账号（DC 登录，管理投稿、评分、收藏）；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.6.3] - 2026-12-20
+
+规范见[繁殖动物条件](docs/spec/breed-condition.md)。
+
+### 新增
+
+- 繁殖动物条件（#281）：喂食两只成年动物生出幼崽时计数，海龟、青蛙在交配怀孕时计数。两只父母分别由不同玩家喂食时两人各计一次；刷怪蛋、`/summon`、海龟蛋孵化与村民自然繁殖不计。选择器默认列出可繁殖实体。
+
+### 修复
+
+- 详情悬浮框中英文被过早折行，「Choose 1 of 3 rewards」「Reward 6 × Bread」被拆成两行（#282）。字宽估算按基岩版字体修正，宽度上限放宽，数量与物品名不再拆开；英文奖励文案精简为「Choose 1 of 3」「6 × Bread」。
+- 通过依赖跨章节跳转后，中间画布偏移、被截断（#279）。
+- 在项目「⋯」菜单外点击时，文件菜单被一起收起（#279）。
 
 ## [1.6.2] - 2026-12-20
 
@@ -311,7 +325,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.2...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.5.1...v1.6.0

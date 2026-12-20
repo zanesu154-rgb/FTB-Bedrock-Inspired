@@ -1,0 +1,38 @@
+{
+  "version": "1.6.3",
+  "date": "2026-12-20",
+  "items": {
+    "zh_CN": [
+      "新增「繁殖动物」任务条件：喂食繁殖出幼崽时计数，双人各喂一只时两人都算。",
+      "修复英文悬浮框过早折行，以及跨章节跳转后画布偏移。"
+    ],
+    "en_US": [
+      "New \"Breed animals\" condition: counts when a fed pair has a baby, and both players count if each fed one parent.",
+      "Fixed English tooltips wrapping too early and the canvas shifting after jumping to another chapter."
+    ],
+    "ja_JP": [
+      "「動物を繁殖させる」条件を追加。エサを与えて子どもが生まれると数え、2 人で 1 匹ずつ与えた場合は両方に数えます。",
+      "英語のツールチップが早く折り返される問題と、別の章へジャンプした後にキャンバスがずれる問題を修正しました。"
+    ],
+    "ko_KR": [
+      "\"동물 번식\" 조건을 추가했습니다. 먹이를 주어 새끼가 태어나면 세며, 두 사람이 한 마리씩 먹이를 주면 둘 다 셉니다.",
+      "영어 툴팁이 너무 일찍 줄바꿈되던 문제와 다른 챕터로 이동한 뒤 캔버스가 어긋나던 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Thêm điều kiện \"Nhân giống động vật\": tính khi cho ăn sinh ra con non, nếu mỗi người cho ăn một con thì cả hai đều được tính.",
+      "Sửa lỗi chú thích tiếng Anh xuống dòng quá sớm và khung vẽ bị lệch sau khi nhảy sang chương khác."
+    ],
+    "ru_RU": [
+      "Новое условие «Разведение животных»: засчитывается, когда накормленная пара даёт потомство; если каждый игрок покормил одного родителя, засчитывается обоим.",
+      "Исправлен слишком ранний перенос строк в английских подсказках и смещение холста после перехода в другую главу."
+    ],
+    "fr_FR": [
+      "Nouvelle condition « Faire se reproduire des animaux » : compte quand un couple nourri a un petit ; si deux joueurs nourrissent chacun un parent, les deux comptent.",
+      "Correction des info-bulles anglaises coupées trop tôt et du canevas décalé après un saut vers un autre chapitre."
+    ],
+    "pt_BR": [
+      "Nova condição \"Reproduzir animais\": conta quando um casal alimentado tem um filhote; se cada jogador alimentar um dos pais, ambos contam.",
+      "Corrigidas as dicas em inglês quebrando linha cedo demais e o deslocamento da tela após pular para outro capítulo."
+    ]
+  }
+}
