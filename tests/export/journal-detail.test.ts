@@ -1,0 +1,57 @@
+import { expect, it } from "vitest";
+import { DETAIL_PIN_SLOT, DETAIL_PROGRESS_START, hasTag } from "../../src/export/detailUi";
+import { journalDetails } from "../../src/export/journalDetailUi";
+import type { UiControl } from "../../src/export/jsonUi";
+import { buildLayouts } from "../../src/export/layout";
+import { minimal } from "../helpers";
+
+function child(control: UiControl, name: string) {
+  const found = control.controls?.find(group => group[name])?.[name];
+  if (!found) throw Error("Missing control " + name);
+  return found;
+}
+
+it("keeps all journal conditions and rewards in the scrollable body and the pin and claim actions outside it", async () => {
+  const config = minimal();
+  const quest = config.campaigns[0].quests[0];
+  quest.conditions = Array.from({ length: 6 }, (_, i) => ({ id: "goal" + i, type: "checkmark" }));
+  const leaf = { type: "item", itemId: "minecraft:apple", count: 1 } as const;
+  quest.rewards = [
+    { id: "choose", type: "choice", options: [leaf, { ...leaf, itemId: "minecraft:carrot" }] },
+    { id: "roll", type: "random", pool: [{ reward: leaf, weight: 1 }] },
+  ];
+  const { pages } = await buildLayouts(config, undefined, true);
+  const d = pages[0].detailStart!;
+  const { controls, definitions } = journalDetails(pages, undefined, new Map());
+  const root = { controls };
+  const detail = child(root, "tzgq_detail_" + pages[0].details![0].id);
+  const scroll = child(child(detail, "body"), "body_scroll@common.scrolling_panel");
+  const body = definitions[String(scroll.$scrolling_content).slice("chest.".length)];
+  expect(child(body, "description").text).toBe(quest.descriptionKey);
+  for (let i = 0; i < 6; i++) {
+    const row = child(body, "condition_" + i);
+    expect(child(row, "count").collection_index).toBe(d + DETAIL_PROGRESS_START + i);
+    expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
+    expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 13] });
+    expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
+    expect(child(row, "empty").size).toEqual([60, 3]);
+    for (const width of [2, 30, 60]) {
+      expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
+        collection_index: d + 5 + i, size: [width, 3],
+      });
+    }
+  }
+  expect(child(detail, "choice_dialog_0").collection_index).toBe(d + 4);
+  expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
+  const shared = child(root, "journal_shared");
+  expect(child(shared, "confirmation").collection_index).toBe(d + 4);
+  const footer = child(shared, "footer");
+  for (const tag of ["pin", "unpin", "pin_limit", "claim", "claim_all_quest", "inspect"]) {
+    const button = child(footer, tag);
+    const hit = child(button, "press");
+    const pin = tag.includes("pin");
+    expect(hit.collection_index).toBe(d + (pin ? DETAIL_PIN_SLOT : 1));
+    // Pin state slots carry the action name alone, without the generic enabled marker.
+    expect(hit.bindings?.some(b => b.source_property_name === hasTag(pin ? "|" + tag + "|" : "|enabled|"))).toBe(true);
+  }
+});

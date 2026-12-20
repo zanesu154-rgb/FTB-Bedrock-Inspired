@@ -17,6 +17,9 @@ import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { addSelectedSeriesLanguage } from "./bookModals";
+import { journalAssets } from "../skin/journalAssets";
+import { colorDescriptions } from "./journalLinks";
+import { journalLang } from "../skin/journalLang";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -204,6 +207,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const breed = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "breed")));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
+  const journal = input.skin.id === "journal";
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
@@ -217,6 +221,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
         let output = addonScript(script, checkAddons);
+        if (output.includes("@journal")) {
+          output = output.replace(/^\/\/ @journal-begin\n([\s\S]*?)^\/\/ @journal-end\n/gm, journal ? "$1" : "")
+            .replace(/\/\*@journal\*\/(.*?)\/\*@end\*\//g, journal ? "$1" : "");
+        }
         if (path === "Quests_BP/scripts/progress/store.js") {
           output = output.replace(/^\/\/ @reveal-begin\n([\s\S]*?)^\/\/ @reveal-end\n/gm, reveal ? "$1" : "")
             .replace(/\/\*@reveal\*\/(.*?)\/\*@end\*\//g, reveal ? "$1" : "");
@@ -255,7 +263,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     await writeSounds(files, input.config, input.soundFiles);
   }
   if (pollers.source) putText(files, "Quests_BP/scripts/generated/pollers.js", pollers.source);
-  const built = await buildLayouts(input.config, input.lang);
+  const built = await buildLayouts(input.config, input.lang, journal);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);
   const required: string[] = [];
@@ -263,6 +271,15 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     files.set(path, bytes);
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
+  if (journal) {
+    for (const path of journalAssets) {
+      const bytes = input.template.get(path);
+      if (!bytes?.length || (path.endsWith(".png") && !isPng(bytes))) {
+        throw Error(uiText("validation.journalMissing", { files: path }));
+      }
+      put(path, bytes);
+    }
+  }
   const toastEnabled = input.completionToastEnabled !== false;
   const chapterToastOn = input.config.campaigns.some(campaign => campaign.chapters.some(chapter => chapter.completionToast === "on"));
   const exportToastUi = toastEnabled || chapterToastOn || Boolean(bounty);
@@ -302,6 +319,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config);
   for (const page of built.pages) {
+    if (journal) continue;
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = exportedEdges(input.config, page.campaignId, page.chapterId, page.pageId);
@@ -414,7 +432,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     page.placed.filter(action => questButtonOutsideCanvas(action, page, canvas)).map(action => ({
       campaignId: page.campaignId, chapterId: page.chapterId, pageId: page.pageId, questId: action.id!,
     })));
-  const scrollThumb = built.pages.some(page => page.height > canvas.height);
+  const scrollThumb = !journal && built.pages.some(page => page.height > canvas.height);
   for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
     const path = `Quests_RP/${btbTexture(part)}`;
     const png = await input.loadFrame?.(`${btbFile(part)}.png`);
@@ -429,6 +447,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const digests = new Map<string, string>();
   const backgroundBytes = input.backgrounds ?? new Map<string, Uint8Array>();
   for (const page of built.pages) {
+    if (journal) continue;
     const campaign = input.config.campaigns.find(entry => entry.id === page.campaignId);
     const chapter = campaign?.chapters.find(entry => entry.id === page.chapterId);
     const authored = chapter?.pages.find(entry => entry.id === page.pageId);
@@ -488,8 +507,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config);
     if (bounty) addBountyLanguage(bounty, translated, names);
+    if (journal) {
+      Object.assign(translated.en_US, journalLang(locale));
+      colorDescriptions(input.config, translated.en_US);
+    }
     return translated.en_US;
   };
+  if (journal) for (const locale of ["en_US", "zh_CN"] as const) {
+    Object.assign(detailLang[locale], journalLang(locale));
+    colorDescriptions(input.config, detailLang[locale]);
+  }
   // Include authored locales in tooltip sizing and wrapping. Languages with no
   // project bucket are generated after layout as in pre-migration exports.
   for (const locale of gameLocales) {
@@ -497,6 +524,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       detailLang[locale] = derive(locale, { ...languageTemplate(input.template, locale, detailLang), ...authored(locale) });
     }
   }
+
   const timeReady = {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
@@ -586,7 +614,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const campaign of artConfig.campaigns) {
     for (const chapter of campaign.chapters) if (!chapter.icon.includes(":")) icons.add(chapter.icon);
     for (const quest of campaign.quests) {
-      shapes.add(questShape(quest));
+      if (!journal) shapes.add(questShape(quest));
       if (!quest.icon.includes(":")) icons.add(quest.icon);
     }
   }
@@ -630,7 +658,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
-  if (input.config.campaigns.some(campaign => campaign.quests.length)) {
+  if (!journal && input.config.campaigns.some(campaign => campaign.quests.length)) {
     for (const [code, source] of Object.entries(STATUS_BADGE_SOURCES)) {
       put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);
     }
@@ -830,13 +858,13 @@ export function countControls(value: unknown): number {
 // Preflight counts definitions without loading textures or rasterizing edges.
 // Each edge contributes one control regardless of its bounding rectangle.
 async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinView["id"], target?: BookTarget) {
-  const built = await buildLayouts(config);
+  const built = await buildLayouts(config, undefined, skin === "journal");
   const book = projectBook(config.campaigns, target, skin);
   let images = 0;
   for (const page of built.pages) {
     for (const edge of page.edges) edge.rect = { x: 0, y: 0, width: 1, height: 1 };
     const chapter = config.campaigns.find(c => c.id === page.campaignId)!.chapters.find(c => c.id === page.chapterId)!;
-    images += effectiveLayers(config, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
+    if (skin !== "journal") images += effectiveLayers(config, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
   }
   return images + countControls(buildChestUi(built.pages, new Set(), lang, book, built.modals, built.modalStart,
     undefined, undefined, skin, undefined, true, config.bounty));

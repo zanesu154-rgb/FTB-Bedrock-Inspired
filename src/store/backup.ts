@@ -1,3 +1,4 @@
+import { skinIds } from "../skin/frames";
 import { validateBookPng } from "../export/bookArt";
 import { MAIN_PACK_CATALOG, importedNames, readStoredCatalog } from "../editor/mainPack";
 import { currentSound, validateSoundFiles } from "./soundFiles";
@@ -64,7 +65,7 @@ const current = legacy.extend({
     z.object({ kind: z.literal("custom"), width: z.number().int().min(80).max(1024), height: z.number().int().min(80).max(1024) })]).optional(),
   edgeWidth: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
   entityVisibility: z.record(z.boolean()).optional(),
-  skinId: z.enum(["prototype", "adrift", "btb"]),
+  skinId: z.enum(skinIds),
   skinOverrides: z.record(z.string().min(1)).refine((entries) => Object.keys(entries).every(isUploadIconId), () => ({ message: uiText("error.backup.118") })),
   view,
   blobs: z.array(z.object({
@@ -128,7 +129,7 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
   const blobIds = new Set(blobs.map(({ logicalId }) => logicalId));
   if (blobIds.size !== blobs.length) throw new Error(uiText("error.backup.119", {}, siteLocale));
   await validateSoundFiles(document.config, blobs, siteLocale);
-  const skinId: ProjectRow["skinId"] = full?.skinId === "btb" ? "btb" : "adrift";
+  const skinId: ProjectRow["skinId"] = !full || full.skinId === "prototype" ? "adrift" : full.skinId;
   const skinOverrides = full?.skinOverrides ?? {};
   const icons = await resolveIconBlobs(blobs, skinOverrides);
   const book = document.config.bookItem;

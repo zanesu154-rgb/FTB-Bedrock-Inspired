@@ -19,6 +19,7 @@ import { resolveForeground } from "../skin/vanilla-icons";
 import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
+import { JournalPreview } from "./JournalPreview";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveLayers, toPageBackground } from "../export/background";
@@ -261,7 +262,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
 }) {
-  const state = useEditor();
+  const current = useEditor();
+  // Journal exports do not contain graph controls. Keep the editable graph and
+  // its detail tools on the regular layout without changing the stored skin.
+  const state = current.skinId === "journal" && (current.display === "graph" || bountyOpen)
+    ? { ...current, skinId: "prototype" as const } : current;
   const release = useReleaseArt();
   const viewport = useRef<HTMLDivElement>(null);
   const tools = useContext(TouchGraph);
@@ -538,7 +543,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       liveTextures.set(bg.texture, { url, pixels });
       return [{ ...bg, id: layer.id, aboveGraph: layer.aboveGraph }];
     });
-    const control = liveShell ? {
+    const journal = skinId === "journal";
+    const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
@@ -695,6 +701,17 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const visual = status(quest);
       return visual === ACTIVE || visual === CLAIMABLE;
     });
+    const togglePin = (quest: Quest) => {
+      const ids = pinned.map(q => q.id);
+      const remove = ids.includes(quest.id);
+      if (!remove && ids.length >= 3) { setPinLimit(true); return; }
+      setPins(current => new Map(current).set(campaign.id, remove ? ids.filter(id => id !== quest.id) : [...ids, quest.id]));
+    };
+    const checkOrClaim = (quest: Quest) => {
+      const visual = status(quest);
+      if (visual === ACTIVE) simulate([quest], quest.autoClaim ? COMPLETE : CLAIMABLE);
+      if (visual === CLAIMABLE) simulate([quest], COMPLETE);
+    };
     const showPins = !editing && activeModal && activeModal.tag.startsWith("|modal:list:") && pinned.length > 0;
     const modalMarker = showPins
       ? activeModal.tag.replace("|modal:list:", "|modal:pinlist:") + `|pinned:${campaign.id}|`
@@ -997,17 +1014,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           return;
         }
         if (!editing && !bountyDetail && offset === DETAIL_PIN_SLOT) {
-          if (slot.data === "|pin_limit|") setPinLimit(true);
-          else {
-            const ids = pinned.map(q => q.id);
-            const next = slot.data === "|unpin|" ? ids.filter(id => id !== quest.id) : [...ids, quest.id];
-            setPins(current => new Map(current).set(campaign.id, next));
-          }
+          togglePin(quest);
         } else if (!editing && offset === 1 && slot.data?.includes("|claim_all_quest|")) {
           setConfirmBatch(true);
         } else if (!editing && !bountyDetail && offset === 1) {
-          if (visual === ACTIVE) simulate([quest], quest.autoClaim ? COMPLETE : CLAIMABLE);
-          if (visual === CLAIMABLE) simulate([quest], COMPLETE);
+          checkOrClaim(quest);
         } else if (editing && offset === 1) {
           window.dispatchEvent(new Event("tzgq:inspect-quest"));
         } else if (offset === 0) {
@@ -1072,12 +1083,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       else if (action.kind === "back") setModal(modalTag("campaign"));
       else if (action.kind === "list") setModal(modalTag(listName(campaign.id, chapter.id)));
     };
+    if (journal) detailToggle = null;
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
-      const fitFrame = skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
+      const fitFrame = journal ? { width: 336, height: 224 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
-      const surface = tools.frame && !tools.taskFit ? {
+      const surface = journal && phone ? proofOpen ? screen : { width: PHONE_GUI.width * gui.scale, height: PHONE_GUI.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
       const fitScale = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
@@ -1169,7 +1181,15 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
+            {journal ? artifact
+              ? <JournalPreview key={campaign.id} campaign={campaign} text={text} textures={artifact.textures}
+                  related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
+                  details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
+                  icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
+                  unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
+                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => setClosed(true)} />
+              : content
+            : drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
                 condition: editorRowShift(detailEntry.quest.conditions.length),

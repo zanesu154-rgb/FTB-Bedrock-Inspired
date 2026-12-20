@@ -25,12 +25,12 @@ export function addSelectedSeriesLanguage(lang: LangPack, config: QuestConfig) {
   }
 }
 
-export function createBookModals(config?: QuestConfig): BookModal[] {
+export function createBookModals(config?: QuestConfig, journal = false): BookModal[] {
   const modals: BookModal[] = [{ tag: NO_TEAM_MODAL, title: "tzgq.ui.book", body: "tzgq.ui.no_team", rows: [], footer: [backButton] }];
   modals.push({ tag: modalTag("no_chapter"), title: "tzgq.ui.book", body: "tzgq.ui.no_chapter", rows: [], footer: [
     { label: "tzgq.ui.switch_campaign", action: { kind: "modal_page", id: modalTag("campaign") } }, backButton,
   ] });
-  modals.push({
+  if (!journal) modals.push({
     tag: modalTag("claim_all"), title: "tzgq.ui.claim_all", body: "tzgq.ui.batch_prompt", rows: [],
     footer: [{ label: "tzgq.ui.confirm", action: { kind: "modal_claim_all" } }, backButton],
   });
@@ -42,6 +42,8 @@ export function createBookModals(config?: QuestConfig): BookModal[] {
     action: { kind: "modal_campaign", id: campaign.id },
   })) ?? [];
   if (config?.bounty) campaigns.push({ label: config.bounty.titleKey, icon: config.bounty.icon, action: { kind: "modal_bounty", id: "bounty" } });
+  // In the journal the left page replaces graph list and navigation dialogs.
+  if (journal) return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns)];
   const lists = config?.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter => {
     const rows = chapter.pages.flatMap(page => campaign.quests
       .filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)

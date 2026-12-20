@@ -362,6 +362,7 @@ export type BackgroundScroll = (typeof backgroundScrolls)[number];
 export type BackgroundConfig = z.infer<typeof backgroundConfig>;
 
 const chapterV2 = chapter.extend({
+  color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
   completionSound: soundRef.optional(),
   pages: z.array(pageV2).min(1),
   requires: chapterRequirement.optional(),

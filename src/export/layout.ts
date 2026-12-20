@@ -1,3 +1,5 @@
+import { journalRelated } from "./journalLinks";
+import { JOURNAL_FIRST_ROW } from "./journal";
 import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
@@ -44,12 +46,14 @@ export type PlacedAction = Action & {
 };
 
 export type BuiltPage = {
+  related?: Record<string, string[]>;
   detailStart?: number;
   details?: { id: string; quest: Quest }[];
   campaignId: string;
   campaignTitleKey: string;
   chapterId: string;
   chapterTitleKey: string;
+  chapterColor?: string;
   chapterTitles: Record<string, string>;
   groupTitles?: Record<string, string>;
   pageId: string;
@@ -74,21 +78,23 @@ export function containerSlots(actionsAndEdges: number, bounty: boolean) {
     + (bounty ? BOUNTY_METADATA_SLOTS : 0);
 }
 
-export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
+export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal = false): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
+    const related = journal ? journalRelated(campaign, lang) : {};
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
     for (const chapter of chapters) {
       for (const [index, page] of chapter.pages.entries()) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
-        const edges = exportedEdges(config, campaign.id, chapter.id, page.id);
+        const edges = journal ? [] : exportedEdges(config, campaign.id, chapter.id, page.id);
         drafts.push({
           page: {
             campaignId: campaign.id,
             campaignTitleKey: campaign.titleKey,
             chapterId: chapter.id,
             chapterTitleKey: chapter.titleKey,
+            ...(journal && chapter.color ? { chapterColor: chapter.color } : {}),
             chapterTitles: Object.fromEntries(chapters.map((entry) => [entry.id, entry.titleKey])),
             groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map((group) => [group.id, group.titleKey])),
             pageId: page.id,
@@ -98,6 +104,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promis
             visibilityMode: page.visibilityMode,
             width: page.width,
             height: page.height,
+            ...(journal ? { related: Object.fromEntries(onPage.filter(q => related[q.id]).map(q => [q.id, related[q.id]])) } : {}),
             actions,
             edges,
             placed,
@@ -137,15 +144,24 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promis
     }));
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
-  const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, ...pages.map(page => 1 + page.actions.length + page.edges.length));
+  // Journal rows are shared across the campaign. Reserve a pinned header + three
+  // pins, and use the journal's paging buttons for books larger than one container.
+  const rowCapacity = CONTAINER_SLOTS - DETAIL_SLOTS - MODAL_SLOTS - (config.bounty ? BOUNTY_METADATA_SLOTS : 0);
+  const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
+    ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.length + 4)))
+    : Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length)));
   const modalStart = detailStart + DETAIL_SLOTS;
-  const modals = createBookModals(config);
+  const modals = createBookModals(config, journal);
   if (containerSlots(detailStart - 1, !!config.bounty) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;
     page.details = page.actions.flatMap((action, index) => action.kind === "quest" ?
       [{ id: `${page.layoutId}-${index}`, quest: quests.find(quest => quest.id === action.id)! }] : []);
+    if (journal) {
+      page.actions = [];
+      page.placed = [];
+    }
   }
   const tree: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const page of pages) {
@@ -153,6 +169,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack): Promis
     tree[page.campaignId][page.chapterId] ??= {};
     tree[page.campaignId][page.chapterId][page.pageId] = {
       token: page.token,
+      ...(journal ? { journal: true } : {}),
+      ...(page.related && Object.keys(page.related).length ? { related: page.related } : {}),
       detailStart,
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map(({ kind, id, group, collapsed }) => ({ kind, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(collapsed ? { collapsed } : {}) })),

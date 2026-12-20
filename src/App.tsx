@@ -1,3 +1,5 @@
+import { useMissingJournalAssets } from "./editor/useJournalAssets";
+import { journalColor } from "./export/journal";
 import { UpdateBanner } from "./whatsNew/UpdateBanner";
 import { transfer } from "./whatsNew/transfers";
 import { revealIds, separateReveal } from "./schema/reveal";
@@ -1457,6 +1459,13 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
     <p className="pack-label">{uiText("ui.chapter")}</p>
     <ChapterPackHint campaignId={campaign.id} chapterId={chapter.id} />
     <Field label={uiText("ui.chapterName")} {...projectField(state.lang, state.locale, chapter.titleKey)} onCommit={(value) => state.setLang(state.locale, chapter.titleKey, value)} />
+    {state.skinId === "journal" && <div className="flex items-center gap-2">
+      <label>{uiText("ui.journal.ribbonColor")}
+        <input type="color" value={journalColor([...campaign.chapters].sort((a, b) => a.order - b.order).indexOf(chapter), chapter.color)}
+          onChange={event => state.updateChapter(chapter.id, { color: event.target.value })} />
+      </label>
+      <button disabled={!chapter.color} onClick={() => state.updateChapter(chapter.id, { color: undefined })}>{uiText("ui.reset")}</button>
+    </div>}
     <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={`chapter-icon-${campaign.id}-${chapter.id}`}
       liveWarning={text => missingIconWarning(text, skinView(state.skinId, Object.keys(state.iconUrls)).icons, chapter.id, true)}
       validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
@@ -1824,6 +1833,7 @@ function SkinPanel() {
         <MiddleSelect data-tour="skin" aria-label={uiText("ui.skin")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
+          <option value="journal">{uiText("ui.journal.title")}</option>
         </MiddleSelect>
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
@@ -1916,7 +1926,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     const target = state.bookTarget.kind;
     const identity = { ...(state.identity ?? newIdentity(name)), name, rpTarget: state.identity?.rpTarget ?? target };
     return createExportJob(identity, target, async () => {
-      const [template, uploads, assets] = await Promise.all([loadTemplate(), state.readUploads(),
+      const [template, uploads, assets] = await Promise.all([loadTemplate(undefined, state.skinId === "journal"), state.readUploads(),
         release.catch(() => loadPackReleaseIcons(state.config, state.uploadedIconIds))]);
       return {
         siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
@@ -1977,6 +1987,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <MiddleSelect aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
+          <option value="journal">{uiText("ui.journal.title")}</option>
         </MiddleSelect>
       </label>
       <label className="mb-2 block">{uiText("ui.completionToastStyle")}
@@ -2295,8 +2306,9 @@ function useIssues(): Issue[] {
   const soundFiles = useEditor(state => state.soundFiles);
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
-  return useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
-    [config, siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed]);
+  const missingJournalAssets = useMissingJournalAssets(skinId);
+  return useMemo(() => validate(config, { missingJournalAssets, missingIconSeverity: "warning", siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [config, siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed, missingJournalAssets]);
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {
