@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type ExportPreviewOptions = {
   skin: string;
@@ -12,31 +12,6 @@ export type ExportPreviewOptions = {
 
 export function exportPreviewKey(options: ExportPreviewOptions) {
   return JSON.stringify(options);
-}
-
-/** Collapse repeated requests for the same export options into one build after the delay. */
-export function createExportPreviewQueue(build: (key: string) => void, delay = 300) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let pending = "";
-  let built = "";
-  return {
-    request(key: string) {
-      if (key === built || key === pending) return;
-      pending = key;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        pending = "";
-        built = key;
-        build(key);
-      }, delay);
-    },
-    cancel() {
-      clearTimeout(timer);
-      timer = undefined;
-      pending = "";
-    },
-  };
 }
 
 export function revokeDownloadUrls(urls: readonly string[]) {
@@ -63,29 +38,25 @@ export function useDownloadLinks() {
   return [downloads, replaceDownloads] as const;
 }
 
-/** Schedule one preview build, 300ms after the dialog opens or the export options change. */
-export function useDebouncedPreview(key: string, ready: boolean, build: () => void | Promise<void>) {
-  const [calculating, setCalculating] = useState(false);
+/** A changed key is pending immediately, including during the debounce and asset loading. */
+export function useDebouncedPreview<T>(key: unknown, ready: boolean, build: () => Promise<T> | T) {
+  const [settled, setSettled] = useState<{ key: unknown; value?: T }>();
   const buildRef = useRef(build);
-  const ticket = useRef(0);
   buildRef.current = build;
-  const queue = useMemo(() => createExportPreviewQueue(() => {
-    const current = ++ticket.current;
-    setCalculating(true);
-    const finish = () => { if (current === ticket.current) setCalculating(false); };
-    try {
-      const result = buildRef.current();
-      if (result && typeof (result as Promise<void>).then === "function") {
-        void (result as Promise<void>).then(finish, finish);
-      } else finish();
-    } catch {
-      finish();
-    }
-  }), []);
-  useEffect(() => () => queue.cancel(), [queue]);
   useEffect(() => {
-    if (!ready || !key) return;
-    queue.request(key);
-  }, [ready, key, queue]);
-  return calculating;
+    if (!ready) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const value = await buildRef.current();
+        if (active) setSettled({ key, value });
+      } catch {
+        // A manual download can retry a failed preview.
+        if (active) setSettled({ key });
+      }
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [key, ready]);
+  const calculating = !ready || settled?.key !== key;
+  return { calculating, value: calculating ? undefined : settled?.value };
 }
