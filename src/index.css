@@ -1581,6 +1581,7 @@ dialog.modal-root[open] {
   cursor: pointer;
 }
 .canvas-tail { flex: none; }
+.canvas-tail[aria-hidden="true"] { visibility: hidden; }
 .shell:not([data-phone]) .canvas-tail {
   position: sticky;
   bottom: 0;
@@ -2746,6 +2747,13 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
   gap: 8px;
   border-bottom: 1px solid var(--border);
 }
+.shell:not([data-phone]) .canvas-secondary {
+  flex: none;
+  flex-wrap: nowrap;
+  padding: 0;
+  gap: 6px;
+}
+.shell:not([data-phone]) .canvas-secondary label,
 .page-choice, .desktop-proof-host, .shell:not([data-phone]) .preview-locale {
   display: flex;
   align-items: center;
@@ -2756,7 +2764,8 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .page-choice select { width: 7rem; }
 .desktop-proof-host, .desktop-proof-host .proof-tools { display: contents; }
 .desktop-proof-host summary { margin-left: auto; font-size: 12px; white-space: nowrap; }
-.shell:not([data-phone]) .canvas-zoom { order: 2; width: 6rem; }
+.shell:not([data-phone]) .canvas-zoom { order: 2; width: 5rem; min-width: 5rem; }
+.shell:not([data-phone]) .preview-locale select { width: 5.5rem; }
 
 .shell[data-phone] .canvas-actionbar { overflow-x: auto; scrollbar-width: none; }
 .shell[data-phone] .canvas-actionbar button {
