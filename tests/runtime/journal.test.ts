@@ -91,7 +91,7 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {
   const { rows, click, start, index, container, claim, submit } = await journal();
-  expect(container.getItem(start)?.nameTag).toBe("0/1");
+  expect(container.getItem(start + 37)?.nameTag).toBe("0/1");
   expect(container.getItem(start + 31)?.nameTag).toBe("0/1");
   expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0||show_bar||show_count||show_qty||show_action|");
   click(start + 17);

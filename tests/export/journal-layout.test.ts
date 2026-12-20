@@ -75,6 +75,7 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes('"size":[35,3]')).toBe(true);
   expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");
+  expect(read(files, "Quests_BP/scripts/generated/settings.js")).toContain("JOURNAL_SLOT_DEBUG = false");
   for (const [path, bytes] of files) {
     if (path.startsWith("Quests_RP/texts/") && path.endsWith(".lang")) {
       expect(new TextDecoder().decode(bytes)).toMatch(/^tzgq\.ui\.journal_all_quests=.+/m);

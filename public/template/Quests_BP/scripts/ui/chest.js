@@ -13,6 +13,9 @@ import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
+// @journal-begin
+import { JOURNAL_SLOT_DEBUG } from "../generated/settings.js";
+// @journal-end
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyRerollStatus, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 
 const BOOK = "tzgq:quest_book";
@@ -655,14 +658,21 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   );
 // @journal-begin
   if (view.journal) {
-    // The list replaces both graph navigation arrows. Reuse one of their slots.
-    detail.slots[37] = undefined;
     detail.slots[3] = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && relatedQuests(view, snapshot)
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
 // @journal-end
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
+// @journal-begin
+  if (view.journal && JOURNAL_SLOT_DEBUG) {
+    const tags = detail.quest.conditions.flatMap((_, i) => [
+      `${5 + i}=${container.getItem(detail.start + 5 + i)?.nameTag ?? ""}`,
+      `${31 + i}=${container.getItem(detail.start + 31 + i)?.nameTag ?? ""}`,
+    ]);
+    console.warn("[TZGQ journal] " + detail.quest.id + " " + tags.join(" "));
+  }
+// @journal-end
 }
 
 // Lottery panel for random rewards (docs/spec/lottery.md). The reward is claimed when the spin starts;

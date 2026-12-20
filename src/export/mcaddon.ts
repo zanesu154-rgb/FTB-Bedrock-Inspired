@@ -94,6 +94,8 @@ export type PackInput = {
   completionToastEnabled?: boolean;
   toastStyle?: ToastStyle;
   toastMaxVisible?: number;
+  /** Test packs print journal condition slot nameTags. Formal exports leave this off. */
+  journalSlotDebug?: boolean;
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
@@ -285,7 +287,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const exportToastUi = toastEnabled || chapterToastOn || Boolean(bounty);
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
-  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n` +
+    (journal ? `export const JOURNAL_SLOT_DEBUG = ${input.journalSlotDebug === true};\n` : ""));
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements, input.lang));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);

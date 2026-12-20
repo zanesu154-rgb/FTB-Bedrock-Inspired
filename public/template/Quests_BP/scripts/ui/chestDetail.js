@@ -150,7 +150,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
   if (journal) {
     const done = quest.conditions.filter(entry => record.conditions[entry.id]?.done).length;
-    data(0, `${done}/${quest.conditions.length}`);
+    // Slot 0 is the back button. Slot 37 is the unused graph next-arrow slot in journal mode.
+    data(37, `${done}/${quest.conditions.length}`);
     // The footer delegates to the same reward action (including choices and
     // lotteries), preserving the original revision checks and confirmations.
     if (state === "claimable" && slots[1]?.action?.kind === "inspect") {

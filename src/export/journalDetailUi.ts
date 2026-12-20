@@ -9,8 +9,6 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
-import { NORMALIZED_HOVER } from "./statusBadge";
-
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -29,16 +27,25 @@ const label = (text: string, position: UiControl, scale = 1): UiControl => ({
   shadow: false, text_alignment: "left", allow_clipping: true,
 });
 
-// Remove the item name colour/style codes so the numbers use dark ink on paper.
-function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
+// Same control type, collection index and bindings as the BTB condition count.
+// Only the box, font size and ink change for the paper page.
+function slotCountLabel(slot: number, position: UiControl, scale: number, align: "left" | "right" = "left"): UiControl {
   return {
-    ...label("#text", position, scale), localize: false, collection_index: slot, color: faded,
-    bindings: [
-      { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" },
-      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
-      { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
-    ],
+    ...panel, ...position, layer: 5,
+    controls: [{ text: {
+      ...box(0, 0, full, full), type: "label", text: "#hover_text", localize: false,
+      color: faded, shadow: true, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
+      collection_index: slot,
+      bindings: [{
+        binding_name: "#hover_text", binding_type: "collection",
+        binding_collection_name: collection, binding_condition: "always",
+      }],
+    } }],
   };
+}
+
+function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
+  return slotCountLabel(slot, position, scale);
 }
 
 function action(slot: number, caption: string, position: UiControl, icon?: string, marker = "|enabled|"): UiControl {
@@ -138,7 +145,7 @@ function heading(section: string, amount: UiControl): UiControl {
         { dots: { ...image("dots"), size: ["fill", 1] as [string, number], anchor_from: "left_middle", anchor_to: "left_middle", tiled: true } },
         { gap_right: { type: "panel", size: [3, 1] as [number, number] } },
         { amount: { ...amount, size: [24, 14] as [number, number], offset: [0, 0],
-          anchor_from: "right_middle", anchor_to: "right_middle", text_alignment: "right" } },
+          anchor_from: "right_middle", anchor_to: "right_middle" } },
       ],
     } }],
   };
@@ -204,17 +211,13 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", progress(d, amount)) },
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right")) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
           const counted = "count" in entry || entry.type === "scoreboard";
           const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
-          const countLabel = (control: UiControl, width: number): UiControl => ({
-            ...control, size: [width, 10] as [number, number],
-            anchor_from: "left_middle", anchor_to: "left_middle", offset: [0, 0],
-          });
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
             controls: [
@@ -225,22 +228,17 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              { progress_line: { ...panel, ...box(22, 12, "100% - 64px", 10), controls: [
-                { count: gate("|show_count|", status, {
-                  ...panel, ...box(0, 0, 22, 10), anchor_from: "left_middle", anchor_to: "left_middle",
-                  controls: [{ value: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65), 22) }],
-                }) },
-                { completed: gate("|show_done|", status, { ...countLabel({
-                  ...label("tzgq.ui.journal_done", {}, 0.75),
-                  color: [91 / 255, 140 / 255, 58 / 255],
-                }, 40), offset: [25, 0] }) },
-                // Same reference and 60×3 size as the first journal pack. The fill gates live on the shared definition.
-                counted ? { bar: gate("|show_bar|", status, {
-                  ...panel, ...box(25, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle",
-                  controls: [{ ["fill@chest." + bar]: box(0, 0, full, full) }],
-                }) } : { empty: gate("|show_bar|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
-                  anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0] }) },
-              ] } },
+              ...(counted ? [{ count: gate("|show_count|", status, slotCountLabel(
+                d + DETAIL_PROGRESS_START + i, {
+                  offset: [22, 12], size: [22, 10], anchor_from: "left_middle", anchor_to: "left_middle",
+                }, 0.65)) }] : []),
+              { completed: gate("|show_done|", status, {
+                ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 0.75),
+                color: [91 / 255, 140 / 255, 58 / 255],
+              }) },
+              // First journal pack referenced the shared bar directly at 60×3.
+              counted ? { ["bar@chest." + bar]: gate("|show_bar|", status, box(47, 15, 60, 3)) }
+                : { empty: gate("|show_bar|", status, { ...image("bar_bg"), ...box(22, 15, 60, 3) }) },
               { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
                 ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
               })) },

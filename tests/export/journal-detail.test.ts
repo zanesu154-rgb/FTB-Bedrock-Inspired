@@ -31,26 +31,19 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(child(body, "description").text).toBe(quest.descriptionKey);
   for (let i = 0; i < 6; i++) {
     const row = child(body, "condition_" + i);
-    const line = child(row, "progress_line");
-    expect(line.type).toBe("collection_panel");
-    expect(line.controls?.some(group => group.line)).toBe(false);
-    expect(child(line, "count")).toMatchObject({
-      collection_index: d + 5 + i, anchor_from: "left_middle", size: [22, 10],
+    expect(row.controls?.some(group => group.progress_line)).toBe(false);
+    expect(child(row, "name").offset).toEqual([22, 0]);
+    expect(row.controls?.some(group => group.count)).toBe(false);
+    expect(child(row, "completed")).toMatchObject({
+      collection_index: d + 5 + i, offset: [22, 12], anchor_from: "top_left",
     });
-    expect(child(line, "count").bindings?.some(binding => binding.source_property_name === hasTag("|show_count|"))).toBe(true);
-    const countValue = child(child(line, "count"), "value");
-    expect(countValue).toMatchObject({ collection_index: d + DETAIL_PROGRESS_START + i, anchor_from: "left_middle", size: [22, 10] });
-    expect(countValue.bindings?.some(binding => binding.binding_type === "collection_details" &&
-      binding.binding_condition === "once")).toBe(true);
-    expect(line.controls?.some(group => group.bar)).toBe(false);
-    expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [25, 0], size: [40, 10] });
-    expect(child(line, "completed").bindings?.some(binding => binding.source_property_name === hasTag("|show_done|"))).toBe(true);
+    expect(child(row, "completed").bindings?.some(binding => binding.source_property_name === hasTag("|show_done|"))).toBe(true);
     expect(child(row, "action").collection_index).toBe(d + 5 + i);
     expect(child(row, "action").bindings?.some(binding => binding.source_property_name === hasTag("|show_action|"))).toBe(true);
     expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
-    expect(child(line, "completed").text).toBe("tzgq.ui.journal_done");
-    expect(child(line, "empty")).toMatchObject({ size: [60, 3], anchor_from: "left_middle", offset: [25, 0] });
+    expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
+    expect(child(row, "empty")).toMatchObject({ size: [60, 3], offset: [22, 15] });
     expect(child(row, "action").controls?.find(group => group.caption)?.caption.layer).toBe(8);
     expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({
       text: "tzgq.ui.journal_verify", anchor_from: "center", size: ["default", "default"],
@@ -64,7 +57,11 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   }
   expect(child(child(body, "tasks"), "line").controls?.some(group => group.amount)).toBe(true);
   const tasksAmount = child(child(child(body, "tasks"), "line"), "amount");
-  expect(tasksAmount).toMatchObject({ collection_index: d, size: [24, 14], anchor_from: "right_middle" });
+  expect(tasksAmount).toMatchObject({ type: "collection_panel", size: [24, 14], anchor_from: "right_middle" });
+  expect(child(tasksAmount, "text")).toMatchObject({
+    text: "#hover_text", collection_index: d + 37,
+    bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" }],
+  });
   const items = child(body, "items");
   expect(child(items, "reward_claimable_2")).toMatchObject({
     collection_index: d + 13, texture: "textures/tzgq/journal/journal_badge_claimable", size: [7, 7],
@@ -104,9 +101,17 @@ it("references the shared progress bar at the first-pack size without a visibili
   const detail = child({ controls }, "tzgq_detail_" + pages[0].details![0].id);
   const scroll = child(child(detail, "body"), "body_scroll@common.scrolling_panel");
   const body = definitions[String(scroll.$scrolling_content).slice("chest.".length)];
-  const bar = child(child(child(body, "condition_0"), "progress_line"), "bar");
-  expect(bar).toMatchObject({ size: [60, 3], offset: [25, 0], anchor_from: "left_middle", collection_index: pages[0].detailStart! + 5 });
+  const row = child(body, "condition_0");
+  expect(child(row, "name").offset).toEqual([22, 0]);
+  const count = child(row, "count");
+  expect(count).toMatchObject({ offset: [22, 12], size: [22, 10], anchor_from: "left_middle", collection_index: pages[0].detailStart! + 5 });
+  expect(child(count, "text")).toMatchObject({
+    text: "#hover_text", collection_index: pages[0].detailStart! + DETAIL_PROGRESS_START,
+    bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" }],
+  });
+  const bar = child(row, "bar@chest.journal_progress_0");
+  expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15], collection_index: pages[0].detailStart! + 5 });
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
-  expect(child(bar, "fill@chest.journal_progress_0")).toMatchObject({ size: ["100%", "100%"] });
+  expect(child(row, "completed").offset).toEqual([22, 12]);
   expect(child(definitions.journal_progress_0, "fill_30")).toMatchObject({ size: [30, 3] });
 });
