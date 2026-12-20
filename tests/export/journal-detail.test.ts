@@ -30,11 +30,13 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(child(body, "description").text).toBe(quest.descriptionKey);
   for (let i = 0; i < 6; i++) {
     const row = child(body, "condition_" + i);
-    expect(child(row, "count").collection_index).toBe(d + DETAIL_PROGRESS_START + i);
+    const line = child(child(row, "progress_line"), "line");
+    expect(child(line, "count").collection_index).toBe(d + DETAIL_PROGRESS_START + i);
     expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
-    expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 13] });
-    expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
-    expect(child(row, "empty").size).toEqual([60, 3]);
+    expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
+    expect(child(line, "completed").text).toBe("tzgq.ui.journal_done");
+    expect(child(line, "empty").size).toEqual([60, 3]);
+    expect(child(row, "action")).toMatchObject({ anchor_from: "right_middle", size: [38, 14] });
     for (const width of [2, 30, 60]) {
       expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
         collection_index: d + 5 + i, size: [width, 3],

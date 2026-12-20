@@ -6,7 +6,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { journalScroll, slotCount, stampColors } from "./journal";
+import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
@@ -54,10 +54,22 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
         })),
         controls: [{ highlight: image("button_hover") }, { pressed: image("button_pressed") }],
       }) },
-      ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), layer: 3 } }] : []),
       { caption: {
-        ...label("tzgq.ui." + caption, box(icon ? 13 : 1, 0, icon ? "100% - 15px" : "100% - 2px", full), 0.75),
-        text_alignment: "center",
+        type: "panel", anchor_from: "center", anchor_to: "center", size: ["100%", "100%"],
+        controls: [{ line: {
+          type: "stack_panel", orientation: "horizontal", anchor_from: "center", anchor_to: "center",
+          size: ["100%c", "100%"],
+          controls: [
+            ...(icon ? [
+              { icon: { ...image("icon_" + icon), size: [8, 8] as [number, number], anchor_from: "left_middle", anchor_to: "left_middle", layer: 3 } },
+              { gap: { type: "panel", size: [3, 1] as [number, number] } },
+            ] : []),
+            { text: {
+              ...label("tzgq.ui." + caption, {}, 0.75), size: ["default", "default"] as [string, string],
+              anchor_from: "left_middle", anchor_to: "left_middle", text_alignment: "center",
+            } },
+          ],
+        } }],
       } },
     ],
   };
@@ -67,8 +79,8 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
 // dialogs over the whole book, with the same input shield as graph details.
 function modal(control: UiControl): UiControl {
   return {
-    ...control, layer: 120, anchor_from: "right_middle", anchor_to: "right_middle",
-    size: ["166.667% + 33px", "100% + 26px"], offset: [12, -1],
+    ...control, layer: 120, anchor_from: "top_left", anchor_to: "top_left",
+    size: [...JOURNAL_BOOK], offset: [-JOURNAL_RIGHT_CONTENT.x, -JOURNAL_RIGHT_CONTENT.y],
   };
 }
 
@@ -122,11 +134,18 @@ function quantity(x: number, y: number, text: string): UiControl {
 
 function heading(section: string, amount: UiControl): UiControl {
   return {
-    ...panel, ...box(0, 0, full, 14), controls: [
-      { caption: label("tzgq.ui.journal_" + section, box(0, 0, "35%", full), 0.85) },
-      { dots: { ...image("dots", box("35%", 8, "65% - 26px", 1)), tiled: true } },
-      { amount: { ...amount, text_alignment: "right" } },
-    ],
+    ...panel, ...box(0, 0, full, 14), controls: [{ line: {
+      type: "stack_panel", orientation: "horizontal", size: [full, full],
+      controls: [
+        { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85), size: ["default", "default"] as [string, string],
+          anchor_from: "left_middle", anchor_to: "left_middle" } },
+        { gap_left: { type: "panel", size: [3, 1] as [number, number] } },
+        { dots: { ...image("dots"), size: ["fill", 1] as [string, number], anchor_from: "left_middle", anchor_to: "left_middle", tiled: true } },
+        { gap_right: { type: "panel", size: [3, 1] as [number, number] } },
+        { amount: { ...amount, size: ["default", "default"] as [string, string], anchor_from: "right_middle", anchor_to: "right_middle",
+          text_alignment: "right" } },
+      ],
+    } }],
   };
 }
 
@@ -192,26 +211,38 @@ export function journalDetails(
           definitions[bar] ??= progressBar(status);
           const counted = "count" in entry || entry.type === "scoreboard";
           const total = compactCount("count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1);
-          const pos = box(21, 11, 33, 9);
-          const track = box(55, 14, 60, 3);
           const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+          const countLabel = (control: UiControl): UiControl => ({
+            ...control, size: ["default", "default"] as [string, string], anchor_from: "left_middle", anchor_to: "left_middle",
+          });
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
             controls: [
-              { slot: image("slot", box(0, 1, 18, 18)) },
-              { done: gate("|done|", status, { ...image("slot_done", box(0, 1, 18, 18)), layer: 1 }) },
-              ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 1, String(entry.count)) }] : []),
-              { target: icon(conditionArt(entry, textures), box(2, 3, 14, 14)) },
-              { name: label(prefix + ".condition." + i, box(21, 0, "100% - 62px", 11), 0.8) },
-              { badge: gate("|done|", status, { ...image("badge_done", box(12, 13, 7, 7)), layer: 12 }) },
-              { count: progress(d + DETAIL_PROGRESS_START + i, pos, 0.65) },
-              { completed: gate("|done|", status, {
-                ...(counted ? label(total + "/" + total, pos, 0.65) : label("tzgq.ui.journal_done", box(21, 11, "100% - 62px", 9), 0.75)),
-                localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
+              { slot: image("slot", box(0, 2, 18, 18)) },
+              { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
+              ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 2, String(entry.count)) }] : []),
+              { target: icon(conditionArt(entry, textures), box(2, 4, 14, 14)) },
+              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
+                anchor_from: "top_left", anchor_to: "top_left" } },
+              { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
+              { progress_line: { ...panel, ...box(22, 12, "100% - 64px", 10), controls: [{ line: {
+                type: "stack_panel", orientation: "horizontal", size: [full, full],
+                controls: [
+                  { count: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65)) },
+                  { completed: gate("|done|", status, countLabel({
+                    ...(counted ? label(total + "/" + total, {}, 0.65) : label("tzgq.ui.journal_done", {}, 0.75)),
+                    localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
+                  })) },
+                  ...(counted ? [
+                    { gap: { type: "panel", size: [4, 1] as [number, number] } },
+                    { ["bar@chest." + bar]: { ...box(0, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle" } },
+                  ] : [{ empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
+                    anchor_from: "left_middle", anchor_to: "left_middle" }) }]),
+                ],
+              } }] } },
+              { action: action(d + 17 + i, "journal_" + caption, {
+                ...box("100% - 39px", 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
               }) },
-              counted ? { ["bar@chest." + bar]: track }
-                : { empty: gate("|bar:0|", status, image("bar_bg", track)) },
-              { action: action(d + 17 + i, "journal_" + caption, box("100% - 39px", 3, 38, 14)) },
             ],
           } };
         }),

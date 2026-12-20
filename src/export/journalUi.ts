@@ -2,7 +2,7 @@ import { registered } from "../i18n/registry";
 import { journalLang } from "../skin/journalLang";
 import { textWidth } from "./tooltipText";
 import { hasTag } from "./detailUi";
-import { journalLine, journalColor, JOURNAL_FIRST_ROW, JOURNAL_RIBBONS, journalScroll } from "./journal";
+import { journalLine, journalColor, JOURNAL_BOOK, JOURNAL_CLIP, JOURNAL_CORNER, JOURNAL_FIRST_ROW, JOURNAL_LEFT_CONTENT, JOURNAL_RIBBON, JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT, JOURNAL_RIGHT_PAGE, journalScroll } from "./journal";
 import type { UiBinding, UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { NORMALIZED_HOVER } from "./statusBadge";
@@ -72,6 +72,7 @@ function journalRow(slot: number): UiControl {
       { twig: when("|leaf|", journalLine(4, 6, 3, 1)) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 3], [7, 7])) },
+      { stem: when("|open|", journalLine(3, 8, 1, 4)) },
       { collapsed: when("|closed|", art("fold_closed", [0, 3], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
@@ -95,15 +96,16 @@ function bookmarks(pages: BuiltPage[]): Children {
   }
   return Array.from(campaigns, ([campaign, chapters]) => ({
     ["ribbons_" + campaign]: visible(0, hasTag("|journal:" + campaign + "|"),
-      panel([0, 24], [22, "100% - 24px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
+      panel([0, JOURNAL_RIBBON.top], [JOURNAL_RIBBON.selected + 6, "100% - " + JOURNAL_RIBBON.top + "px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
         const slot = 4 + index;
         const hex = journalColor(index, custom);
         const value = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
         const color: [number, number, number] = [value(1), value(3), value(5)];
         const ribbon = (selected: boolean) => {
           const width = selected ? 22 : 14;
+          const shown = selected ? JOURNAL_RIBBON.selected : JOURNAL_RIBBON.collapsed;
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
-            panel([selected ? -16 : -10, 16 * index], [width, 16], [
+            panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
               { press: press(slot) },
             ]));
@@ -114,7 +116,8 @@ function bookmarks(pages: BuiltPage[]): Children {
 }
 
 function list(): UiControl {
-  return panel([12, 12], ["40% - 16px", "100% - 24px"], [
+  const page = JOURNAL_LEFT_CONTENT;
+  return panel([page.x, page.y], [page.width, page.height], [
     { scope: { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
       bindings: [hover, bind(NORMALIZED_HOVER, "#text")] } },
     { campaign: press(12, [0, 0], ["100% - 20px", 12]) },
@@ -160,24 +163,17 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       ];
     }).flat(),
   };
-  const rightPaper = placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13);
+  const clipTop = JOURNAL_RIGHT_PAGE.y + JOURNAL_CLIP.bite - JOURNAL_CLIP.height;
   const book = visible(0, hasTag("|journal:"), {
-    ...panel([0, 0], [320, 208], [
-      { frame: { ...placement([0, 0], full, 11), type: "image", texture: "textures/ui/book_frame" } },
-      { spine: { ...art("ribbon_selected", ["40% - 4px", 0], [8, "100%"], 12),
-        uv: [1, 1], uv_size: [1, 1], color: [91 / 255, 53 / 255, 25 / 255] } },
-      // Leave tiled unset. Vanilla page edges have no horizontal center to repeat.
-      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", texture: "textures/ui/book_pageedge_left" } },
-      { paper_right: { ...rightPaper, type: "image", texture: "textures/ui/book_pageedge_right" } },
+    ...panel([0, 0], [...JOURNAL_BOOK], [
+      { frame: { ...placement([0, 0], [...JOURNAL_BOOK], 12), type: "image", texture: "textures/tzgq/journal/journal_book" } },
       ...bookmarks(pages),
-      { clip_anchor: { ...rightPaper, layer: 16, type: "panel", controls: [
-        { clip: { ...art("clip", [0, -19], [58, 21]), anchor_from: "top_middle", anchor_to: "top_middle" } },
-      ] } },
+      { clip: { ...art("clip", [JOURNAL_CLIP.centerX - JOURNAL_CLIP.width / 2, clipTop], [JOURNAL_CLIP.width, JOURNAL_CLIP.height]), layer: 16 } },
       { list: { ...list(), layer: 14 } },
-      { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
+      { right: panel([JOURNAL_RIGHT_CONTENT.x, JOURNAL_RIGHT_CONTENT.y], [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], details, 14) },
       { close: {
-        ...barePress(13, [1, 1], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
-        default_control: "default", hover_control: "hover", pressed_control: "pressed",
+        ...barePress(13, [JOURNAL_BOOK[0] - JOURNAL_CORNER.width, JOURNAL_BOOK[1] - JOURNAL_CORNER.height], [JOURNAL_CORNER.width, JOURNAL_CORNER.height]),
+        layer: 30, default_control: "default", hover_control: "hover", pressed_control: "pressed",
         controls: ["default", "hover", "pressed"].map(state => ({ [state]: art("corner_back_" + state) })),
       } },
     ]), max_size: ["100% - 16px", "100% - 16px"], anchor_from: "center", anchor_to: "center",

@@ -6,6 +6,15 @@ export function slotCount(value?: string | number) {
   return value == null || String(value) === "1" ? undefined : String(value);
 }
 export const JOURNAL_FIRST_ROW = 17;
+// Book coordinates use the book image's top-left as the origin. UI units.
+export const JOURNAL_BOOK = [320, 208] as const;
+export const JOURNAL_LEFT_PAGE = { x: 10, y: 9, right: 120, bottom: 198 };
+export const JOURNAL_RIGHT_PAGE = { x: 131, y: 8, right: 305, bottom: 199 };
+export const JOURNAL_LEFT_CONTENT = { x: 14, y: 13, width: 102, height: 181 };
+export const JOURNAL_RIGHT_CONTENT = { x: 135, y: 12, width: 162, height: 183 };
+export const JOURNAL_CLIP = { width: 58, height: 21, centerX: 218, bite: 2 };
+export const JOURNAL_CORNER = { width: 28, height: 28 };
+export const JOURNAL_RIBBON = { collapsed: 10, selected: 16, pitch: 16, top: 24 };
 const palette = ["#C43E30", "#EDC31B", "#82C85D", "#48CDB4", "#599BD9", "#9D77D3", "#DE799C", "#BD814F"];
 
 export function journalColor(index: number, color?: string): string {

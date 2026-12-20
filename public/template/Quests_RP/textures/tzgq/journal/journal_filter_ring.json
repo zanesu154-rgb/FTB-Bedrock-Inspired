@@ -1,12 +1,4 @@
 {
-  "nineslice_size": [
-    10,
-    4,
-    10,
-    4
-  ],
-  "base_size": [
-    32,
-    14
-  ]
+  "nineslice_size": [8, 4, 8, 4],
+  "base_size": [32, 14]
 }

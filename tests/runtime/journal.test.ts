@@ -66,6 +66,7 @@ async function journal(description = "") {
 it("lists visible chapters, masks secrets, skips hidden pages and respects early reveal and folding", async () => {
   const { rows, click, view, index, container } = await journal();
   const firstTitle = view.chapter.titleKey;
+  expect(container.getItem(16)?.nameTag).toBe("tzgq.ui.journal_all_quests");
   expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("done").titleKey,
     node("claimable").titleKey, "???", node("revealed").titleKey, "extra.title", node("another").titleKey]);
   expect(container.getItem(17 + rows().indexOf("???"))?.amount).toBe(1);
@@ -73,6 +74,8 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
   expect(view.slots[index("ready")].text).toContain("|selected|");
   click(17);
   expect(rows()).toEqual([firstTitle, "extra.title", node("another").titleKey]);
+  expect(view.slots[17].text).toContain("|closed|");
+  expect(view.slots.slice(17).some(slot => slot.text.includes("|leaf|") && slot.text.includes(node("ready").titleKey))).toBe(false);
   click(17);
   click(5);
   expect(rows()).toEqual(["extra.title", node("another").titleKey]);
