@@ -148,4 +148,5 @@ it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 2], [1, 8, 8]])(
     const record = { conditions: { goal: { count, done: count === target } }, rewards: {} };
     const slots = detailSlots(quest, record, "active", false, ...Array(8), true);
     expect(slots[5].text).toContain("|bar:" + width + "|");
+    expect(slots[5].text.includes("|done|")).toBe(count === target);
   });

@@ -1,4 +1,7 @@
 {
-  "nineslice_size": [6, 4, 6, 4],
-  "base_size": [16, 12]
+  "nineslice_size": 4,
+  "base_size": [
+    16,
+    12
+  ]
 }

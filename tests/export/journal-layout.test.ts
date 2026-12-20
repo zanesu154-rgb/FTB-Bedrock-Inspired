@@ -8,7 +8,8 @@ import { checkChestUi } from "../../src/export/checkChestUi";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { journalRelated, colorDescriptions } from "../../src/export/journalLinks";
-import { JOURNAL_RIBBONS } from "../../src/export/journal";
+import { JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { journalAssets, journalRoot } from "../../src/skin/journalAssets";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
@@ -33,7 +34,7 @@ it("includes only phase-one journal sprites, with alpha, original nine-slices an
     const view = new DataView(image.buffer, image.byteOffset);
     expect(JSON.parse(read(template, path))).toEqual({
       base_size: [view.getUint32(16), view.getUint32(20)],
-      nineslice_size: path.includes("bar_") ? [1, 1, 1, 1] : path.includes("filter_ring") ? [8, 4, 8, 4] : path.includes("stamp") ? [6, 4, 6, 4] : path.includes("sheet") ? 8 : 4,
+      nineslice_size: path.includes("bar_") ? [1, 1, 1, 1] : path.includes("filter_ring") ? [10, 4, 10, 4] : path.includes("sheet") ? 8 : 4,
     });
   }
   expect(JOURNAL_RIBBONS).toBe(8);
@@ -156,4 +157,56 @@ it("uses the journal book image and rejects tiled empty centers or a mismatched 
   expect(errors[0]).toContain("custom/flat");
   files.set(journalRoot + "journal_stamp.json", encode({ base_size: [15, 12], nineslice_size: [6, 4, 6, 4] }));
   expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("journal_stamp.json"))).toBe(true);
+});
+
+it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {
+  const { files } = await buildPackFiles(input());
+  const doc = expandChestTemplates(JSON.parse(read(files, "Quests_RP/ui/chest_screen.json")));
+  const length = (value: number | string | undefined, parent: number) => {
+    if (typeof value === "number") return value;
+    if (value === undefined || value === "default" || value === "fill") return 0;
+    const match = /^(-?\d+(?:\.\d+)?)%$/.exec(value) ?? /^(-?\d+(?:\.\d+)?)% ([+-]) (\d+(?:\.\d+)?)px$/.exec(value);
+    if (!match) return parent;
+    const base = parent * Number(match[1]) / 100;
+    return match[2] ? base + (match[2] === "+" ? 1 : -1) * Number(match[3]) : base;
+  };
+  const actions: { name: string; left: number; right: number }[] = [];
+  const walk = (name: string, control: UiControl, parent: { x: number; y: number; w: number; h: number }) => {
+    const anchor = control.anchor_from ?? "center";
+    const offset = Array.isArray(control.offset) ? control.offset : [0, 0];
+    if (anchor.includes("right") && typeof offset[0] === "string" && offset[0].includes("%") && !offset[0].trim().startsWith("-")) {
+      throw Error(name + " right anchor uses a positive percentage offset " + offset[0]);
+    }
+    const w = length(control.size?.[0], parent.w);
+    const h = length(control.size?.[1], parent.h);
+    const ox = length(offset[0], parent.w);
+    const oy = length(offset[1], parent.h);
+    const x = anchor.includes("right") ? parent.x + parent.w - w + ox
+      : anchor.includes("left") ? parent.x + ox
+      : parent.x + (parent.w - w) / 2 + ox;
+    const y = anchor.includes("bottom") ? parent.y + parent.h - h + oy
+      : anchor.includes("top") ? parent.y + oy
+      : parent.y + (parent.h - h) / 2 + oy;
+    if (name.endsWith("/action") || /\/footer\/(pin|unpin|pin_limit|claim|claim_all_quest|inspect)$/.test(name)) {
+      actions.push({ name, left: x, right: x + w });
+    }
+    const next = { x, y, w: w || parent.w, h: h || parent.h };
+    for (const group of control.controls ?? []) {
+      for (const [key, child] of Object.entries(group)) walk(name + "/" + key, child, next);
+    }
+  };
+  const journal = doc.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group.tzgq_journal).tzgq_journal;
+  const right = journal.controls.find((group: Record<string, UiControl>) => group.right).right;
+  const page = { x: JOURNAL_RIGHT_CONTENT.x, y: JOURNAL_RIGHT_CONTENT.y, w: JOURNAL_RIGHT_CONTENT.width, h: JOURNAL_RIGHT_CONTENT.height };
+  for (const group of right.controls ?? []) for (const [key, child] of Object.entries(group)) walk("right/" + key, child as UiControl, page);
+  for (const [key, control] of Object.entries(doc)) {
+    if (key.startsWith("journal_body_")) walk(key, control as UiControl, {
+      x: JOURNAL_RIGHT_CONTENT.x, y: JOURNAL_RIGHT_CONTENT.y, w: JOURNAL_RIGHT_CONTENT.width, h: JOURNAL_RIGHT_CONTENT.height,
+    });
+  }
+  expect(actions.length).toBeGreaterThan(0);
+  for (const action of actions) {
+    expect(action.left, action.name).toBeGreaterThanOrEqual(JOURNAL_RIGHT_CONTENT.x);
+    expect(action.right, action.name).toBeLessThanOrEqual(JOURNAL_RIGHT_CONTENT.x + JOURNAL_RIGHT_CONTENT.width);
+  }
 });

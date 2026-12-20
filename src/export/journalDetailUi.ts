@@ -142,8 +142,8 @@ function heading(section: string, amount: UiControl): UiControl {
         { gap_left: { type: "panel", size: [3, 1] as [number, number] } },
         { dots: { ...image("dots"), size: ["fill", 1] as [string, number], anchor_from: "left_middle", anchor_to: "left_middle", tiled: true } },
         { gap_right: { type: "panel", size: [3, 1] as [number, number] } },
-        { amount: { ...amount, size: ["default", "default"] as [string, string], anchor_from: "right_middle", anchor_to: "right_middle",
-          text_alignment: "right" } },
+        { amount: { ...amount, size: ["default", "default"] as [string, string], offset: [0, 0],
+          anchor_from: "right_middle", anchor_to: "right_middle", text_alignment: "right" } },
       ],
     } }],
   };
@@ -213,7 +213,8 @@ export function journalDetails(
           const total = compactCount("count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1);
           const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           const countLabel = (control: UiControl): UiControl => ({
-            ...control, size: ["default", "default"] as [string, string], anchor_from: "left_middle", anchor_to: "left_middle",
+            ...control, size: ["default", "default"] as [string, string],
+            anchor_from: "left_middle", anchor_to: "left_middle", offset: [0, 0],
           });
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
@@ -225,23 +226,19 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              { progress_line: { ...panel, ...box(22, 12, "100% - 64px", 10), controls: [{ line: {
-                type: "stack_panel", orientation: "horizontal", size: [full, full],
-                controls: [
-                  { count: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65)) },
-                  { completed: gate("|done|", status, countLabel({
-                    ...(counted ? label(total + "/" + total, {}, 0.65) : label("tzgq.ui.journal_done", {}, 0.75)),
-                    localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
-                  })) },
-                  ...(counted ? [
-                    { gap: { type: "panel", size: [4, 1] as [number, number] } },
-                    { ["bar@chest." + bar]: { ...box(0, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle" } },
-                  ] : [{ empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
-                    anchor_from: "left_middle", anchor_to: "left_middle" }) }]),
-                ],
-              } }] } },
+              { progress_line: { ...panel, ...box(22, 12, "100% - 64px", 10), controls: [
+                { count: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65)) },
+                { completed: gate("|done|", status, { ...countLabel({
+                  ...(counted ? label(total + "/" + total, {}, 0.65) : label("tzgq.ui.journal_done", {}, 0.75)),
+                  localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
+                }), offset: [28, 0] }) },
+                counted ? { ["bar@chest." + bar]: {
+                  anchor_from: "right_middle", anchor_to: "right_middle", offset: [0, 0], size: [60, 3],
+                } } : { empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
+                  anchor_from: "right_middle", anchor_to: "right_middle", offset: [0, 0] }) },
+              ] } },
               { action: action(d + 17 + i, "journal_" + caption, {
-                ...box("100% - 39px", 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
+                ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
               }) },
             ],
           } };
