@@ -82,6 +82,11 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
       const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
       slots[5 + i].text += `|bar:${level}|`;
+      if (saved.done) slots[5 + i].text += "|show_done|";
+      else {
+        slots[5 + i].text += "|show_bar||show_count||show_qty|";
+        if (!pending && !inChoice && !inLottery && ready) slots[5 + i].text += "|show_action|";
+      }
     }
 // @journal-end
     if (!pending && !inChoice && !inLottery && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
@@ -90,6 +95,9 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
     const status = rewardStatus(record, state, entry);
     data(11 + i, `|${status}|`);
+// @journal-begin
+    if (journal) slots[11 + i].text += status === "available" ? "|show_claimable|" : status === "claimed" ? "|show_claimed|" : "|show_qty|";
+// @journal-end
     if (pending || inChoice || inLottery) return;
     // The lottery panel opens in any state; only an available reward can be spun.
     if (entry.type === "random" && entry.animation !== false) button(23 + i, "lottery_open", entry, { rewardIndex: i });
@@ -155,6 +163,10 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       // Finished quests have nothing left to inspect. Claim replaces this slot while rewards remain.
       slots[1] = undefined;
     }
+    quest.rewards.forEach((_, i) => {
+      const slot = slots[23 + i];
+      if (!slot?.text?.includes("|enabled|")) slots[23 + i] = { ...slot, text: `${slot?.text ?? ""}|show_hint|` };
+    });
   }
 // @journal-end
   return slots;

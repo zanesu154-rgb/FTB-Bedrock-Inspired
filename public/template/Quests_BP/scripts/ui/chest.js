@@ -210,7 +210,8 @@ function visibilityFor(view, quest, snapshot) {
 // Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
 // one row control can localize any title without knowing every quest ID.
 const JOURNAL_FIRST_ROW = 17;
-const journalLabel = (flags, key) => flags.padEnd(36, "_") + key;
+const JOURNAL_FLAG_WIDTH = 48;
+const journalLabel = (flags, key) => flags.padEnd(JOURNAL_FLAG_WIDTH, "_") + key;
 
 function relatedQuests(view, snapshot) {
   const { campaign, detail } = view;
@@ -237,7 +238,7 @@ function journalRows(view, snapshot) {
     const closed = locked || journal.folded.has(id);
     const claimable = view.campaign.quests.some(quest => quest.chapterId === id && requiredQuest(quest) &&
       visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, view.campaign, quest, undefined, snapshot) === "claimable");
-    rows.push({ text: journalLabel((locked ? "|group||closed||disabled|" : closed ? "|group||closed|" : "|group||open|") +
+    rows.push({ text: journalLabel((locked ? "|group||closed||disabled|" : (closed ? "|group||closed|" : "|group||open|") + "|press|") +
       (claimable ? "|chapter_claimable|" : ""), title),
       action: locked ? undefined : { kind: "fold", id } });
     if (!closed) entries.forEach((entry, index) => rows.push({ ...entry, last: index === entries.length - 1 }));
@@ -304,7 +305,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     const { quest, state, secret, last } = row;
     if (!quest) slots.push(row);
     else {
-      const flags = `|leaf||${state}|${secret ? "|disabled|" : selected === quest ? "|selected|" : ""}${last ? "|last|" : ""}`;
+      const flags = `|leaf||${state}|${secret ? "|disabled|" : "|press|"}${!secret && selected === quest ? "|selected|" : ""}${last ? "|last|" : "|cont|"}`;
       slots.push({ text: journalLabel(flags, secret ? "???" : quest.titleKey),
         action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
     }

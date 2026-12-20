@@ -55,9 +55,9 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
   };
 }
 
-// Each row in the scrolling collection has a 36-character status field followed
+// Each row in the scrolling collection has a 48-character status field followed
 // by a localization key (or ???). See journal slots in the behavior pack.
-const rowText = subtractAll(NORMALIZED_HOVER, "('%.36s' * " + NORMALIZED_HOVER + ")");
+const rowText = subtractAll(NORMALIZED_HOVER, "('%.48s' * " + NORMALIZED_HOVER + ")");
 function journalRow(slot: number): UiControl {
   const caption = (group: boolean): UiControl => ({
     ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
@@ -71,8 +71,7 @@ function journalRow(slot: number): UiControl {
   return panel([4, 0], ["100% - 4px", "100%c"], [{
     line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
       { trunk: when("|leaf|", journalLine(3, 0, 1, 7)) },
-      { continuation: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
-        journalLine(3, 7, 1, 5)) },
+      { continuation: when("|cont|", journalLine(3, 7, 1, 5)) },
       { twig: when("|leaf|", journalLine(4, 6, 3, 1)) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 3], [7, 7])) },
@@ -90,7 +89,7 @@ function journalRow(slot: number): UiControl {
         { name: caption(false) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", 12])) },
       ])) },
-      { press: visible(slot, "(not " + hasTag("|disabled|") + ")", press(slot)) },
+      { press: when("|press|", press(slot)) },
     ])),
   }]);
 }

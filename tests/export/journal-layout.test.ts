@@ -183,6 +183,15 @@ it("references every journal texture or lists it as phase-two art", async () => 
   }
   expect(ui.includes("textures/tzgq/journal/journal_badge_claimable")).toBe(true);
   expect(ui.includes('"text":"!"')).toBe(false);
+  // Gate uses one inclusion check. Journal controls must not add any other "(not " expression.
+  const doc = JSON.parse(ui) as { tzgq_quest_book: { controls: { tzgq_data: { controls: Record<string, unknown>[] } }[] } } & Record<string, unknown>;
+  const data = doc.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const journalUi = JSON.stringify({
+    journal: data.find(group => group.tzgq_journal),
+    rows: doc.journal_rows,
+    bodies: Object.fromEntries(Object.entries(doc).filter(([key]) => key.startsWith("journal_"))),
+  }).replaceAll(/\(not \(\(#hover_text - '[^']+'\) = #hover_text\)\)/g, "");
+  expect(journalUi.includes("(not ")).toBe(false);
 });
 
 it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {

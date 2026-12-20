@@ -24,19 +24,6 @@ const box = (x: Length, y: Length, width: Length, height: Length): UiControl => 
 const image = (name: string, position = box(0, 0, full, full)): UiControl => ({
   ...position, type: "image", texture: "textures/tzgq/journal/journal_" + name, keep_ratio: false,
 });
-const details = { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" };
-const hover = { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" };
-function shownUnless(slot: number, tags: string[], control: UiControl): UiControl {
-  // Bedrock evaluates a chained subtraction more reliably than "(not A) and (not B)".
-  const stripped = tags.reduce((text, tag) => "(" + text + " - '" + tag + "')", "#hover_text");
-  return {
-    ...control, collection_index: slot, bindings: [details, hover, {
-      binding_type: "view", target_property_name: "#visible",
-      source_property_name: "(" + stripped + " = #hover_text)",
-    }],
-  };
-}
-
 const label = (text: string, position: UiControl, scale = 1): UiControl => ({
   ...position, type: "label", text, localize: true, layer: 3, color: ink, font_scale_factor: scale,
   shadow: false, text_alignment: "left", allow_clipping: true,
@@ -195,17 +182,17 @@ export function journalDetails(
       rewards.push(
         { ["reward_slot_" + i]: image("slot", box(x, 0, 18, 18)) },
         { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 14, 14)) },
-        { ["reward_claimable_" + i]: gate("|available|", d + 11 + i, {
+        { ["reward_claimable_" + i]: gate("|show_claimable|", d + 11 + i, {
           ...image("badge_claimable", box(x + 12, 12, 7, 7)), layer: 12,
         }) },
-        { ["reward_done_" + i]: gate("|claimed|", d + 11 + i, {
+        { ["reward_done_" + i]: gate("|show_claimed|", d + 11 + i, {
           ...image("badge_done", box(x + 12, 12, 7, 7)), layer: 12,
         }) },
         { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
-          language, undefined, viewport, rewardTooltipExtra(reward, key)) },
+          language, undefined, viewport, rewardTooltipExtra(reward, key), "|show_hint|") },
       );
       // Claimable and claimed slots use a status badge; the count stays in the hover text.
-      if (count !== undefined) rewards.push({ ["reward_count_" + i]: shownUnless(d + 11 + i, ["|available|", "|claimed|"], quantity(x, 0, count)) });
+      if (count !== undefined) rewards.push({ ["reward_count_" + i]: gate("|show_qty|", d + 11 + i, quantity(x, 0, count)) });
     });
 
     // Auto-height text plus fixed-size entry rows scroll together. The title
@@ -233,26 +220,30 @@ export function journalDetails(
             controls: [
               { slot: image("slot", box(0, 2, 18, 18)) },
               { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
-              ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 2, String(entry.count)) }] : []),
+              ...("count" in entry && slotCount(entry.count) ? [{ quantity: gate("|show_qty|", status, quantity(0, 2, String(entry.count))) }] : []),
               { target: icon(conditionArt(entry, textures), box(2, 4, 14, 14)) },
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
               { progress_line: { ...panel, ...box(22, 12, "100% - 64px", 10), controls: [
-                { count: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65), 22) },
-                { completed: gate("|done|", status, { ...countLabel({
+                { count: gate("|show_count|", status, {
+                  ...panel, ...box(0, 0, 22, 10), anchor_from: "left_middle", anchor_to: "left_middle",
+                  controls: [{ value: countLabel(progress(d + DETAIL_PROGRESS_START + i, {}, 0.65), 22) }],
+                }) },
+                { completed: gate("|show_done|", status, { ...countLabel({
                   ...label("tzgq.ui.journal_done", {}, 0.75),
                   color: [91 / 255, 140 / 255, 58 / 255],
                 }, 40), offset: [25, 0] }) },
                 // Same reference and 60×3 size as the first journal pack. The fill gates live on the shared definition.
-                counted ? { ["bar@chest." + bar]: {
-                  ...box(25, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle",
-                } } : { empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
+                counted ? { bar: gate("|show_bar|", status, {
+                  ...panel, ...box(25, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle",
+                  controls: [{ ["fill@chest." + bar]: box(0, 0, full, full) }],
+                }) } : { empty: gate("|show_bar|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
                   anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0] }) },
               ] } },
-              { action: action(d + 17 + i, "journal_" + caption, {
+              { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
                 ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
-              }) },
+              })) },
             ],
           } };
         }),
