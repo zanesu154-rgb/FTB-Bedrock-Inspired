@@ -34,8 +34,11 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     const line = child(row, "progress_line");
     expect(line.type).toBe("collection_panel");
     expect(line.controls?.some(group => group.line)).toBe(false);
-    expect(child(line, "count")).toMatchObject({ collection_index: d + DETAIL_PROGRESS_START + i, anchor_from: "left_middle" });
-    expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [25, 0] });
+    expect(child(line, "count")).toMatchObject({
+      collection_index: d + DETAIL_PROGRESS_START + i, anchor_from: "left_middle", size: [22, 10],
+    });
+    expect(child(line, "count").bindings?.some(binding => binding.source_property_name?.includes("|done|"))).toBe(false);
+    expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [25, 0], size: [40, 10] });
     expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
     expect(child(line, "completed").text).toBe("tzgq.ui.journal_done");
@@ -48,7 +51,17 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       });
     }
   }
-  const badge = child(child(body, "items"), "reward_count_2");
+  expect(child(child(body, "tasks"), "line").controls?.some(group => group.amount)).toBe(true);
+  const tasksAmount = child(child(child(body, "tasks"), "line"), "amount");
+  expect(tasksAmount).toMatchObject({ collection_index: d, size: [24, 14], anchor_from: "right_middle" });
+  const items = child(body, "items");
+  expect(child(items, "reward_claimable_2")).toMatchObject({
+    collection_index: d + 13, texture: "textures/tzgq/journal/journal_badge_claimable", size: [7, 7],
+  });
+  expect(child(items, "reward_done_2").texture).toBe("textures/tzgq/journal/journal_badge_done");
+  const badge = child(items, "reward_count_2");
+  expect(badge.bindings?.some(binding => binding.source_property_name?.includes("|available|") &&
+    binding.source_property_name.includes("|claimed|"))).toBe(true);
   const mark = child(badge, "quantity");
   expect(badge.size).toEqual([18, 18]);
   expect(mark.size).toEqual([16, 7]);
@@ -65,6 +78,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     const hit = child(button, "press");
     const pin = tag.includes("pin");
     expect(hit.collection_index).toBe(d + (pin ? DETAIL_PIN_SLOT : 1));
+    expect(child(footer, "inspect").collection_index).toBe(d + 1);
     // Pin state slots carry the action name alone, without the generic enabled marker.
     expect(hit.bindings?.some(b => b.source_property_name === hasTag(pin ? "|" + tag + "|" : "|enabled|"))).toBe(true);
   }

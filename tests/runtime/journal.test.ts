@@ -150,4 +150,25 @@ it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 2], [1, 8, 8]])(
     const slots = detailSlots(quest, record, "active", false, ...Array(8), true);
     expect(slots[5].text).toContain("|bar:" + width + "|");
     expect(slots[5].text.includes("|done|")).toBe(count === target);
+    expect(slots[31].text).toMatch(/^\S+\/\S+$/);
   });
+
+it("keeps journal inspect on the detail action slot and hides it after the quest is finished", async () => {
+  const { detailSlots } = loadRuntime<{ detailSlots: (...args: unknown[]) => Slot[] }>(
+    "ui/chestDetail.js", ["detailSlots"], {});
+  const quest = {
+    conditions: [{ type: "checkmark", id: "goal" }],
+    rewards: [{ type: "item", id: "gift", itemId: "minecraft:apple", count: 1 }],
+  };
+  const active = detailSlots(quest, { conditions: {}, rewards: {} }, "active", false, ...Array(8), true);
+  expect(active[1]).toMatchObject({ text: "|enabled|inspect|", action: { kind: "inspect" } });
+  expect(active[17]).toMatchObject({ action: { kind: "checkmark" } });
+  const claimable = detailSlots(quest, { complete: true, conditions: { goal: { count: 1, done: true } }, rewards: {} },
+    "claimable", false, ...Array(8), true);
+  expect(claimable[1]).toMatchObject({ text: "|enabled|claim|", action: { kind: "claim" } });
+  expect(claimable[31].text).toBe("1/1");
+  const claimed = detailSlots(quest, {
+    complete: true, conditions: { goal: { count: 1, done: true } }, rewards: { gift: { state: "claimed" } },
+  }, "complete", false, ...Array(8), true);
+  expect(claimed[1]).toBeUndefined();
+});

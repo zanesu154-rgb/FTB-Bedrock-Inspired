@@ -79,7 +79,8 @@ function journalRow(slot: number): UiControl {
       })),
       { heading: caption(true) },
       { claimable: when("|chapter_claimable|", {
-        ...text("!", ["100% - 10px", 1], [8, 10], true), color: [0.7, 0.16, 0.12], localize: false,
+        ...art("badge_claimable", [0, 0], [7, 7], 4),
+        anchor_from: "right_middle", anchor_to: "right_middle", offset: [-1, 0],
       }) },
       { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", 12], [
         { name: caption(false) },
@@ -111,7 +112,7 @@ function bookmarks(pages: BuiltPage[]): Children {
             panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
               { claimable: visible(slot, hasTag("|chapter_claimable|"), {
-                ...text("!", [1, 2], [8, 10], true), color: [0.7, 0.16, 0.12], localize: false,
+                ...art("badge_claimable", [1, 4], [7, 7], 4),
               }) },
               { press: press(slot) },
             ]));

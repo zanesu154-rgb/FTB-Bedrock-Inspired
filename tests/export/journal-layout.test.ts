@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { registered } from "../../src/i18n/registry";
 import { journalLang } from "../../src/skin/journalLang";
 import { textWidth } from "../../src/export/tooltipText";
@@ -158,6 +159,30 @@ it("uses the journal book image and rejects tiled empty centers or a mismatched 
   expect(errors[0]).toContain("custom/flat");
   files.set(journalRoot + "journal_stamp.json", encode({ base_size: [15, 12], nineslice_size: [6, 4, 6, 4] }));
   expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("journal_stamp.json"))).toBe(true);
+});
+
+it("references every journal texture or lists it as phase-two art", async () => {
+  const { files } = await buildPackFiles(input());
+  const ui = read(files, "Quests_RP/ui/chest_screen.json");
+  const phaseTwo = new Set([
+    "journal_arrow_d.png", "journal_arrow_u.png", "journal_badge_locked.png",
+    "journal_close_default.png", "journal_close_hover.png", "journal_close_pressed.png",
+    "journal_divider_gem.png", "journal_hud_pin.png", "journal_icon_graph.png",
+    "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
+    "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
+    "journal_node.png", "journal_node_selected.png",
+    "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
+    "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
+    "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
+  ]);
+  const folder = "public/template/" + journalRoot;
+  for (const name of readdirSync(folder)) {
+    const texture = name.replace(/\.json$/, ".png");
+    if (phaseTwo.has(texture)) continue;
+    expect(ui.includes("textures/tzgq/journal/" + texture.replace(/\.png$/, "")), name).toBe(true);
+  }
+  expect(ui.includes("textures/tzgq/journal/journal_badge_claimable")).toBe(true);
+  expect(ui.includes('"text":"!"')).toBe(false);
 });
 
 it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {

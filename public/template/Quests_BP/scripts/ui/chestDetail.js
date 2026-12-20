@@ -80,8 +80,6 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
     if (journal) {
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
-      // Completed rows use a green localized label or a fixed total/total.
-      if (saved.done) data(31 + i, " ");
       const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
       slots[5 + i].text += `|bar:${level}|`;
     }
@@ -151,6 +149,11 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       const index = quest.rewards.findIndex(entry => !Object.hasOwn(record.rewards, entry.id));
       const action = index >= 0 && slots[23 + index]?.action;
       if (action) slots[1] = { text: "|enabled|claim|", action };
+      else slots[1] = undefined;
+    } else if (slots[1]?.action?.kind === "inspect" &&
+      (state !== "active" || quest.conditions.every(entry => record.conditions[entry.id]?.done))) {
+      // Finished quests have nothing left to inspect. Claim replaces this slot while rewards remain.
+      slots[1] = undefined;
     }
   }
 // @journal-end
