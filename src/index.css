@@ -1513,8 +1513,7 @@ dialog.modal-root[open] {
   position: absolute;
   width: max-content;
   min-width: 16px;
-  max-width: 173px;
-  padding: 1px 3px;
+  padding: 1px 0;
   border: 4px solid transparent;
   border-image-slice: 4 fill;
   box-sizing: border-box;

@@ -107,10 +107,10 @@ describe("UI polish batch 1 & 2", () => {
     expect(optHighlight.offset).toEqual([22, -8]);
     expect(optBg.anchor_to).toBe("top_left");
 
-    // Header tag & nav arrows follow the same rule
+    // The wider repeat cooldown label must now open left at the viewport edge.
     const repeatHighlight = findControl(findControl(ui, "tag_repeatable_tip")!, "highlight")!;
-    expect(findControl(repeatHighlight, "background")!.anchor_to).toBe("top_left");
-    expect(repeatHighlight.offset).toEqual([14, -8]);
+    expect(findControl(repeatHighlight, "background")!.anchor_to).toBe("top_right");
+    expect(repeatHighlight.offset).toEqual([-2, -8]);
 
     const navPrevBg = findControl(findControl(ui, "nav_prev")!, "background")!;
     const navNextBg = findControl(findControl(ui, "nav_next")!, "background")!;

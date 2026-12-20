@@ -1,14 +1,17 @@
-// Conservative GUI widths for the bitmap font, including space for the italic slant.
+export const TOOLTIP_MAX_WIDTH = 220;
+
+// Bedrock bitmap font advances in GUI units, including inter-glyph spacing.
 function glyphWidth(char: string) {
   if (char === " " || char === "\t") return 4;
-  if (/[^\u0000-\u00ff]/u.test(char)) return 9;
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60]/u.test(char)) return 9;
   return /[iIl.,'!|:;]/.test(char) ? 3 : 6;
 }
 
-const parts = /§.|[［（(「『【〈《“‘]*(?:\d+(?:[.,]\d+)*(?:[ \t]*(?:声望|经验|分钟|小时|秒|级|点|[%％]|[个块只件组枚][\p{Script=Han}]{0,2}))?|[A-Za-z]+(?:['’-][A-Za-z]+)*|[^\s§])(?:[，。！？、；：）》」』】〉〕］）”’.,!?;:%）]*)|[ \t]+|./gu;
+// Keep the quantity and first item word together, including any Bedrock color codes.
+const parts = /\d+[ \t]+×[ \t]+(?:§.)*[^\s§]+(?:§.)*|§.|[［（(「『【〈《“‘]*(?:\d+(?:[.,]\d+)*(?:[ \t]*(?:声望|经验|分钟|小时|秒|级|点|[%％]|[个块只件组枚][\p{Script=Han}]{0,2}))?|[A-Za-z]+(?:['’-][A-Za-z]+)*|[^\s§])(?:[，。！？、；：）》」』】〉〕］）”’.,!?;:%）]*)|[ \t]+|./gu;
 const styleCodes = /§./g;
 
-function visibleWidth(text: string) {
+export function textWidth(text: string) {
   return [...text.replace(styleCodes, "")].reduce((width, char) => width + glyphWidth(char), 0);
 }
 
@@ -20,15 +23,16 @@ function wrapParagraph(text: string, limit: number) {
       gap += part;
       continue;
     }
-    const advance = visibleWidth(part);
-    if (width && advance && width + visibleWidth(gap) + advance > limit) {
+    const advance = textWidth(part);
+    const space = textWidth(gap);
+    if (width && advance && width + space + advance > limit) {
       lines.push(line);
       line = style;
       width = 0;
       gap = "";
     }
     line += gap + part;
-    width += visibleWidth(gap) + advance;
+    width += (gap ? space : 0) + advance;
     gap = "";
     for (const code of part.match(styleCodes) ?? []) {
       style = /^§r$/i.test(code) ? "" : style.replace(code, "") + code;

@@ -1,3 +1,4 @@
+import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import { BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardSlots, bountyDetailId, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
@@ -157,7 +158,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
               const x = index % columns * stepX + (stepX - size) / 2;
               const y = Math.floor(index / columns) * stepY + (stepY - size - 12) / 2;
               const metadata = metadataStart + index;
-              const tooltipWidth = Math.min(165, Math.floor(innerWidth / 2 - 16));
+              const tooltipWidth = Math.min(TOOLTIP_MAX_WIDTH, Math.floor(innerWidth / 2 - 16));
               const tooltipSide = index % columns < columns / 2 ? 14 * scale + 5 : -5;
               const opensUp = index >= columns;
               const signSlot = 20 + slot;
