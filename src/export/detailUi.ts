@@ -342,7 +342,7 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
   const members = carouselMembers(condition);
   const carousel = members ? release?.get(carouselKey(members.kind, members.ids)) : undefined;
   if (carousel) return carousel;
-  if (((condition.type === "kill" || condition.type === "tame") && condition.entityId) || condition.type === "interact_entity") {
+  if (((condition.type === "kill" || condition.type === "tame" || condition.type === "breed") && condition.entityId) || condition.type === "interact_entity") {
     const id = condition.entityId!;
     const egg = id + "_spawn_egg";
     const originalEgg = VANILLA_ICONS[egg] ?? spawnEggTextures[egg];
@@ -354,7 +354,7 @@ function conditionArt(condition: Condition, release?: ReadonlyMap<string, string
 }
 
 const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
-  "collect", "kill", "tame", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "scoreboard",
+  "collect", "kill", "tame", "breed", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "scoreboard",
 ]);
 
 export function rewardCountText(reward: { type: string; count?: number | string; amount?: number; unit?: "points" | "levels" }): string | undefined {
@@ -946,7 +946,7 @@ export const vanillaItemNameIds = [...new Set([
   ...Object.keys(GENERATED_VANILLA_NAMES).filter(key => key.startsWith("item/")).map(key => key.slice(5)),
 ])];
 
-const isEntityType = (type: string) => (type === "kill" || type === "tame") || type === "interact_entity";
+const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
 const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
@@ -1019,11 +1019,11 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
     return nearbyText(entry, targetLocale ?? locale, anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
   }
-  if (entry.type === "tame") {
+  if (entry.type === "tame" || entry.type === "breed") {
     const language = targetLocale ?? locale;
     const name = entry.family ? localizedGroup ?? entry.family : entry.entityId
       ? anyOfName(entry, language, itemNames) : message(language, "ui.tame.any");
-    return message(language, "ui.tame.summary", { name, count });
+    return message(language, entry.type === "breed" ? "ui.breed.summary" : "ui.tame.summary", { name, count });
   }
   if (entry.type === "kill" && entry.family) {
     return format("tzgq.ui.kill_family", [localizedGroup ?? group?.en_US ?? entry.family, count]);

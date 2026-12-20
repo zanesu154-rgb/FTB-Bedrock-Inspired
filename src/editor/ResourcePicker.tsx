@@ -30,6 +30,11 @@ export function ResourceArt({ icon, label, source, entityId, fallback }: { icon?
   </span>;
 }
 
+const breedable = new Set([
+  "armadillo", "axolotl", "bee", "camel", "cat", "chicken", "cow", "donkey", "fox", "frog",
+  "goat", "hoglin", "horse", "llama", "mooshroom", "ocelot", "panda", "pig", "rabbit",
+  "sheep", "sniffer", "strider", "turtle", "wolf",
+].map(id => "minecraft:" + id));
 // Vanilla BP entities with tameable or tamemount. Trust and pre-tamed spawns do not count.
 const tameable = new Set(["wolf", "cat", "parrot", "horse", "donkey", "mule", "llama"].map(id => "minecraft:" + id));
 
@@ -63,14 +68,17 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
   }, [kind, lang, itemNames, iconUrls, uploadedIconIds, locale, release, restriction, importedResources]);
   const needle = query.trim().toLowerCase();
   const canTame = (id: string) => tameable.has(id) || importedResources[catalogKeyFor("entity", id)]?.tameable === true;
+  const canBreed = (id: string) => id !== "minecraft:villager_v2" && id !== "minecraft:villager"
+    && (importedResources[catalogKeyFor("entity", id)]?.breedable ?? breedable.has(id));
   const matches = options.filter(entry => {
+    if (target.breed && !allEntities && !canBreed(entry.id)) return false;
     if (target.tame && !allEntities && !canTame(entry.id)) return false;
     return [entry.id, entry.en_US, entry.zh_CN, display(entry)].some(text =>
       text.toLowerCase().replaceAll("_", " ").includes(needle.replaceAll("_", " ")));
   });
   const isTechnical = (id: string) => {
     // A tameable component is stronger evidence than the missing-health heuristic.
-    if (target.tame && canTame(id) && entityVisibility[id] === undefined) return false;
+    if (((target.tame && canTame(id)) || (target.breed && canBreed(id))) && entityVisibility[id] === undefined) return false;
     return technicalResource(kind, id, importedResources, entityVisibility, release);
   };
   function groupEntries(entries: typeof matches) {
@@ -138,7 +146,7 @@ export function ResourcePicker({ target, onClose, onCommit, onClear }: PickerPro
       </label>}
     </div>
     {(kind === "item" || target.alternatives) && <div className="picker-switches">
-      {target.tame && <label className="modal-check"><input type="checkbox" checked={allEntities}
+      {(target.tame || target.breed) && <label className="modal-check"><input type="checkbox" checked={allEntities}
         onChange={event => setAllEntities(event.target.checked)} />{uiText("ui.showAll")}</label>}
       {kind === "item" && <label className="modal-check"><input type="checkbox" checked={technicalItems}
         onChange={event => setTechnicalItems(event.target.checked)} />{uiText("ui.showTechnicalResources")}</label>}

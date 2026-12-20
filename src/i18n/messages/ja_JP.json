@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "動物を繁殖させる",
+  "ui.breed.help": "誕生または妊娠を数えます。手持ちアイテムは餌を与えた時点で判定します。",
+  "ui.breed.summary": "{name} を {count} 回繁殖させる",
+  "ui.breed.villager": "村人は自発的に繁殖するため、プレイヤーの実績にカウントされません。",
   "ui.tame.label": "動物を手なずける",
   "ui.tame.help": "同じ動物は一度だけカウントされます。",
   "ui.tame.any": "任意の動物",

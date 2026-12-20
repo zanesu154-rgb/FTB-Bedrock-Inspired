@@ -201,6 +201,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
+  const breed = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "breed")));
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
@@ -230,7 +231,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
           output = output.replace(/^\/\/ @bundle-begin\n([\s\S]*?)^\/\/ @bundle-end\n/gm, bundles ? "$1" : "")
             .replace(/\/\*@bundle\*\/(.*?)\/\*@end\*\//g, bundles ? "$1" : "");
         }
-        if (output.includes("@tame")) output = tameScript(output, tame);
+        if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
         if (path === "Quests_BP/scripts/ui/chestSlots.js") {
@@ -832,8 +833,9 @@ export function estimateBookControls(config: QuestConfig, lang: LangPack, skin: 
   return count;
 }
 
-export function tameScript(source: string, tame: boolean) {
-  return source.replace(/^\/\/ @tame-begin\n([\s\S]*?)^\/\/ @tame-end\n/gm, tame ? "$1" : "")
+export function tameScript(source: string, tame: boolean, breed = false) {
+  return source.replace(/^\/\/ @breed-begin\n([\s\S]*?)^\/\/ @breed-end\n/gm, breed ? "$1" : "")
+    .replace(/^\/\/ @tame-begin\n([\s\S]*?)^\/\/ @tame-end\n/gm, tame ? "$1" : "")
     .replace(/\/\*@tame\*\/(.*?)\/\*@end\*\//g, tame ? "$1" : "");
 }
 

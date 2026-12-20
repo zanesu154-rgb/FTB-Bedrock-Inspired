@@ -469,6 +469,10 @@ function matchesTool(player, type, when, interaction) {
 }
 // @tools-end
 export function creditEvent(player, campaign, scope, type, target, snapshot, place/*@tools*/, interaction/*@end*/) {
+// @breed-begin
+  const offspring = type === "breed" ? target : undefined;
+  if (offspring) target = [offspring.typeId, "*"];
+// @breed-end
 // @tame-begin
   const animal = type === "tame" ? target : undefined;
   if (animal) target = [animal.typeId, "*"];
@@ -478,6 +482,13 @@ export function creditEvent(player, campaign, scope, type, target, snapshot, pla
   snapshot ??= createProgressSnapshot(scope, campaign);
   for (const { quest } of candidates) rollRepeatable(scope, campaign, quest, snapshot);
   const eligible = candidates.filter(({ quest, condition, mode }) => {
+// @breed-begin
+    if (offspring && condition.family) {
+      try {
+        if (!offspring.getComponent("minecraft:type_family")?.hasTypeFamily(condition.family)) return false;
+      } catch { return false; }
+    }
+// @breed-end
 // @tame-begin
     if (animal && condition.family) {
       try {

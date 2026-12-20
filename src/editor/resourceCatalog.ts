@@ -22,6 +22,7 @@ export type ResourceTarget = {
   alternatives?: string[];
   selectionLimit?: number;
   tame?: boolean;
+  breed?: boolean;
   restriction?: "nearby_block" | "place_block" | "interact_entity";
 };
 export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
@@ -35,6 +36,7 @@ const official: OfficialCatalog = catalog;
 
 export function targetRestriction(type: Condition["type"]) {
   if (type === "tame") return { tame: true, selectionLimit: 8 };
+  if (type === "breed") return { breed: true, selectionLimit: 8 };
   return type === "nearby_block" || type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
 }
 

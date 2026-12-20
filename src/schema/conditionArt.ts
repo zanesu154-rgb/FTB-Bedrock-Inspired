@@ -32,7 +32,8 @@ export const spawnEggTextures = Object.fromEntries(
 );
 
 export function conditionIconItem(condition: Condition): string | undefined {
-  return condition.type === "tame" ? "minecraft:bone"
+  return condition.type === "breed" ? "minecraft:wheat"
+    : condition.type === "tame" ? "minecraft:bone"
     : condition.type === "kill" ? "minecraft:iron_sword"
     : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
     : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" ? condition.blockId

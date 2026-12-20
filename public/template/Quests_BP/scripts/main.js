@@ -147,6 +147,63 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
   });
 });
 
+// @breed-begin
+function subscribeBreeding(events, clock, credit) {
+  const feeds = new Map();
+  const laysEggs = id => id === "minecraft:turtle" || id === "minecraft:frog";
+  function prune() {
+    for (const [id, feed] of feeds) {
+      if (clock.currentTick - feed.tick > 300) feeds.delete(id);
+    }
+  }
+  clock.runInterval?.(prune, 20);
+  events.beforeEvents?.playerInteractWithEntity?.subscribe(({ player, target, itemStack }) => {
+    if (!itemStack?.typeId || itemStack.typeId.endsWith("_spawn_egg") || target.hasComponent("minecraft:is_baby")) return;
+    if (target.typeId === "minecraft:villager_v2" || target.typeId === "minecraft:villager") return;
+    feeds.set(target.id, {
+      tick: clock.currentTick, playerId: player.id, targetId: target.id, typeId: target.typeId,
+      dimension: target.dimension.id, location: target.location, item: itemStack,
+    });
+  });
+
+  function match(entity) {
+    if (!feeds.size) return;
+    const { typeId, dimension, location } = entity;
+    const parents = [];
+    for (const feed of feeds.values()) {
+      const age = clock.currentTick - feed.tick;
+      if (age < 10 || age > 300 || feed.dimension !== dimension.id) continue;
+      if (typeId === "minecraft:mule"
+        ? feed.typeId !== "minecraft:horse" && feed.typeId !== "minecraft:donkey"
+        : feed.typeId !== typeId) continue;
+      const { x, y, z } = feed.location;
+      if (Math.hypot(x - location.x, y - location.y, z - location.z) <= 16) parents.push(feed);
+    }
+    // Prefer the known pregnant parent, then the most recent distinct animals.
+    parents.sort((a, b) => Number(b.targetId === entity.id) - Number(a.targetId === entity.id) || b.tick - a.tick);
+    const credited = new Map();
+    for (const feed of parents.slice(0, 2)) {
+      feeds.delete(feed.targetId);
+      if (!credited.has(feed.playerId)) credited.set(feed.playerId, feed.item);
+    }
+    if (!credited.size) return;
+    for (const player of events.getAllPlayers()) {
+      if (credited.has(player.id)) credit(player, entity, credited.get(player.id));
+    }
+  }
+  events.afterEvents.entitySpawn?.subscribe(({ cause, entity }) => {
+    if (cause === "Born" && !laysEggs(entity.typeId)) match(entity);
+  });
+  events.afterEvents.dataDrivenEntityTrigger?.subscribe(({ eventId, entity }) => {
+    if (eventId === "minecraft:become_pregnant" && laysEggs(entity.typeId)) match(entity);
+  });
+}
+
+subscribeBreeding(world, system, (player, entity, item) => {
+  forPlayer(player, (campaign, scope) => creditEvent(player, campaign, scope, "breed", entity,
+    undefined, () => eventPlace(entity.dimension, entity.location)/*@tools*/, { hand: item }/*@end*/));
+});
+// @breed-end
 // @tame-begin
 function subscribeTaming(events, clock, credit) {
   const player = entity => entity?.typeId === "minecraft:player" ? entity : undefined;

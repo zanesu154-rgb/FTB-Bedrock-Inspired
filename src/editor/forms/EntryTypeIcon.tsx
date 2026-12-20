@@ -8,6 +8,7 @@ const fallbackSymbols = {
   "minecraft:oak_planks": "▣",
   "minecraft:iron_sword": "⚔",
   "minecraft:bone": "🦴",
+  "minecraft:wheat": "🌾",
   "minecraft:coal": "⛏",
   "minecraft:emerald": "♦",
   "minecraft:ender_pearl": "◉",
