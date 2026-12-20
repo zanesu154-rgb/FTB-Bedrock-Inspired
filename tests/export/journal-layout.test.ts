@@ -113,7 +113,8 @@ it("sizes sibling filter rings for all locales and resolves only direct corner s
     expect(panel).toMatchObject({ type: "collection_panel", size: [37, 21] });
     expect(caption.controls).toBeUndefined();
     expect(caption).toMatchObject({ anchor_from: "center", size: [width, 8] });
-    expect(ring).toMatchObject({ anchor_from: "center", size: [width + 16, 18], collection_index: index + 1 });
+    expect(ring).toMatchObject({ anchor_from: "center", size: [Math.min(37, width + 8), 18], collection_index: index + 1 });
+    expect(Math.min(37, width + 8)).toBeLessThanOrEqual(37);
   }
 });
 

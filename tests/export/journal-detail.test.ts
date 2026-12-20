@@ -19,6 +19,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   quest.rewards = [
     { id: "choose", type: "choice", options: [leaf, { ...leaf, itemId: "minecraft:carrot" }] },
     { id: "roll", type: "random", pool: [{ reward: leaf, weight: 1 }] },
+    { id: "stack", type: "item", itemId: "minecraft:torch", count: 12 },
   ];
   const { pages } = await buildLayouts(config, undefined, true);
   const d = pages[0].detailStart!;
@@ -34,11 +35,12 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(line.type).toBe("collection_panel");
     expect(line.controls?.some(group => group.line)).toBe(false);
     expect(child(line, "count")).toMatchObject({ collection_index: d + DETAIL_PROGRESS_START + i, anchor_from: "left_middle" });
-    expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [28, 0] });
+    expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [25, 0] });
     expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
     expect(child(line, "completed").text).toBe("tzgq.ui.journal_done");
-    expect(child(line, "empty")).toMatchObject({ size: [60, 3], anchor_from: "right_middle", offset: [0, 0] });
+    expect(child(line, "empty")).toMatchObject({ size: [60, 3], anchor_from: "left_middle", offset: [25, 0] });
+    expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({ anchor_from: "center", size: ["default", "default"] });
     expect(child(row, "action")).toMatchObject({ anchor_from: "right_middle", offset: [-1, 0], size: [38, 14] });
     for (const width of [2, 30, 60]) {
       expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
@@ -46,6 +48,13 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       });
     }
   }
+  const badge = child(child(body, "items"), "reward_count_2");
+  const mark = child(badge, "quantity");
+  expect(badge.size).toEqual([18, 18]);
+  expect(mark.size).toEqual([16, 7]);
+  expect(mark.offset).toEqual([-1, -1]);
+  expect(Number(badge.size![0]) + Number(mark.offset![0]) - Number(mark.size![0])).toBeGreaterThanOrEqual(0);
+  expect(Number(badge.size![1]) + Number(mark.offset![1]) - Number(mark.size![1])).toBeGreaterThanOrEqual(0);
   expect(child(detail, "choice_dialog_0").collection_index).toBe(d + 4);
   expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
   const shared = child(root, "journal_shared");

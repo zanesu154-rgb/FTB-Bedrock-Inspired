@@ -78,6 +78,9 @@ function journalRow(slot: number): UiControl {
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
       { heading: caption(true) },
+      { claimable: when("|chapter_claimable|", {
+        ...text("!", ["100% - 10px", 1], [8, 10], true), color: [0.7, 0.16, 0.12], localize: false,
+      }) },
       { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", 12], [
         { name: caption(false) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", 12])) },
@@ -107,6 +110,9 @@ function bookmarks(pages: BuiltPage[]): Children {
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
             panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
+              { claimable: visible(slot, hasTag("|chapter_claimable|"), {
+                ...text("!", [1, 2], [8, 10], true), color: [0.7, 0.16, 0.12], localize: false,
+              }) },
               { press: press(slot) },
             ]));
         };
@@ -139,7 +145,7 @@ function list(): UiControl {
       const slot = 1 + index;
       return { ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 17px"], [37, 21], [
         { ring: visible(slot, hasTag("|selected|"), {
-          ...art("filter_ring", [0, 0], [width + 16, 18]), ...center,
+          ...art("filter_ring", [0, 0], [Math.min(37, width + 8), 18]), ...center,
         }) },
         { caption: { ...text(id, [0, 0], [width, 8], true), ...center } },
         { press: barePress(slot, [0, 0], [37, 21]) },

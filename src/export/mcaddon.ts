@@ -510,12 +510,18 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
       colorDescriptions(input.config, translated.en_US);
+      for (const [key, value] of Object.entries(translated.en_US)) {
+        if (key.includes(".condition.")) translated.en_US[key] = value.replace(/§./g, "");
+      }
     }
     return translated.en_US;
   };
   if (journal) for (const locale of ["en_US", "zh_CN"] as const) {
     Object.assign(detailLang[locale], journalLang(locale));
     colorDescriptions(input.config, detailLang[locale]);
+    for (const [key, value] of Object.entries(detailLang[locale])) {
+      if (key.includes(".condition.")) detailLang[locale][key] = value.replace(/§./g, "");
+    }
   }
   // Include authored locales in tooltip sizing and wrapping. Languages with no
   // project bucket are generated after layout as in pre-migration exports.

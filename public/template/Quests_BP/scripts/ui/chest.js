@@ -235,7 +235,10 @@ function journalRows(view, snapshot) {
   function group(id, title, entries, locked = false) {
     if (!entries.length && !locked) return;
     const closed = locked || journal.folded.has(id);
-    rows.push({ text: journalLabel(locked ? "|group||closed||disabled|" : closed ? "|group||closed|" : "|group||open|", title),
+    const claimable = view.campaign.quests.some(quest => quest.chapterId === id && requiredQuest(quest) &&
+      visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, view.campaign, quest, undefined, snapshot) === "claimable");
+    rows.push({ text: journalLabel((locked ? "|group||closed||disabled|" : closed ? "|group||closed|" : "|group||open|") +
+      (claimable ? "|chapter_claimable|" : ""), title),
       action: locked ? undefined : { kind: "fold", id } });
     if (!closed) entries.forEach((entry, index) => rows.push({ ...entry, last: index === entries.length - 1 }));
   }
@@ -276,7 +279,10 @@ function refreshJournal(view, snapshot, selectFirst = false) {
   for (let i = 0; i < 8; i++) {
     const chapter = campaign.chapters[i];
     const hidden = !chapter || (chapter.hiddenUntilUnlocked && !canUseChapter(view, chapter, snapshot));
-    slots.push(hidden ? { text: "|hidden|" } : { text: chapter.id === journal.scope ? "|selected|" : "|ribbon|",
+    const claimable = chapter && campaign.quests.some(quest => quest.chapterId === chapter.id && requiredQuest(quest) &&
+      visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, campaign, quest, undefined, snapshot) === "claimable");
+    slots.push(hidden ? { text: "|hidden|" } : { text: (chapter.id === journal.scope ? "|selected|" : "|ribbon|") +
+      (claimable ? "|chapter_claimable|" : ""),
       action: { kind: "ribbon", id: chapter.id } });
   }
   slots.push({ text: "|enabled|", action: { kind: "back" } }, { text: "|enabled|", action: { kind: "close" } });

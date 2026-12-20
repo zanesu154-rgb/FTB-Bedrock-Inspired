@@ -1,7 +1,7 @@
 import { compactCount } from "./compactCount";
 import type { LangPack } from "../schema/lang";
 import {
-  conditionArt, countBadgeBase, detailConfirmation, detailMarker, detailRewardDialogs,
+  conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
   DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
@@ -56,20 +56,13 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
       }) },
       { caption: {
         type: "panel", anchor_from: "center", anchor_to: "center", size: ["100%", "100%"],
-        controls: [{ line: {
-          type: "stack_panel", orientation: "horizontal", anchor_from: "center", anchor_to: "center",
-          size: ["100%c", "100%"],
-          controls: [
-            ...(icon ? [
-              { icon: { ...image("icon_" + icon), size: [8, 8] as [number, number], anchor_from: "left_middle", anchor_to: "left_middle", layer: 3 } },
-              { gap: { type: "panel", size: [3, 1] as [number, number] } },
-            ] : []),
-            { text: {
-              ...label("tzgq.ui." + caption, {}, 0.75), size: ["default", "default"] as [string, string],
-              anchor_from: "left_middle", anchor_to: "left_middle", text_alignment: "center",
-            } },
-          ],
-        } }],
+        controls: [
+          ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), anchor_from: "left_middle", anchor_to: "left_middle", offset: [4, 0] as [number, number], layer: 3 } }] : []),
+          { text: {
+            ...label("tzgq.ui." + caption, {}, 0.75), size: ["default", "default"] as [string, string],
+            anchor_from: "center", anchor_to: "center", offset: (icon ? [5, 0] : [0, 0]) as [number, number], text_alignment: "center",
+          } },
+        ],
       } },
     ],
   };
@@ -127,8 +120,10 @@ function sharedControls(d: number): UiControl {
 }
 
 function quantity(x: number, y: number, text: string): UiControl {
-  return { ...box(x, y, 18, 18), type: "panel", layer: 5, controls: [{ quantity: {
-    ...countBadgeBase(0, 0), text, anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
+  return { ...box(x, y, 18, 18), type: "panel", layer: 8, controls: [{ quantity: {
+    type: "label", text, localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right",
+    font_scale_factor: 0.5, layer: 9, size: [16, 7],
+    anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
   } }] };
 }
 
@@ -204,6 +199,7 @@ export function journalDetails(
         { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 0.9), color: faded } },
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
+        { tasks_gap: { type: "panel", size: ["100%", 4] } },
         { tasks: heading("tasks", progress(d, amount)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
@@ -231,11 +227,11 @@ export function journalDetails(
                 { completed: gate("|done|", status, { ...countLabel({
                   ...(counted ? label(total + "/" + total, {}, 0.65) : label("tzgq.ui.journal_done", {}, 0.75)),
                   localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
-                }), offset: [28, 0] }) },
+                }), offset: [25, 0] }) },
                 counted ? { ["bar@chest." + bar]: {
-                  anchor_from: "right_middle", anchor_to: "right_middle", offset: [0, 0], size: [60, 3],
+                  anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0], size: [60, 3],
                 } } : { empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
-                  anchor_from: "right_middle", anchor_to: "right_middle", offset: [0, 0] }) },
+                  anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0] }) },
               ] } },
               { action: action(d + 17 + i, "journal_" + caption, {
                 ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
