@@ -86,9 +86,13 @@ function sharedControls(d: number): UiControl {
     ...panel, size: [full, full], layer: 3,
     controls: [
       ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
-        ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
-        anchor_from: "top_right", anchor_to: "right_middle", offset: [-5, 6],
-        controls: [{ border: { ...image("stamp", box(-5, -4, "100% + 8px", "100% + 6px")), layer: -1, color } }],
+        ...panel, ...box("100% - 55px", 0, 50, 12),
+        controls: [
+          { caption: { ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
+            anchor_from: "right_middle", anchor_to: "right_middle" } },
+          { border: { ...image("stamp"), anchor_from: "right_middle", anchor_to: "right_middle",
+            offset: [3, -1], size: ["100%sm + 8px", "100%sm + 6px"], layer: 1, color } },
+        ],
       }) })),
       { cooldown: gate("|cooldown|", d + 4, {
         ...panel, ...stampPosition, controls: [{ time: progress(d + 2, box(0, 0, full, full)) }],

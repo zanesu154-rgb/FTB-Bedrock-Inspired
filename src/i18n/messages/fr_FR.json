@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "Ancrage JSON UI non pris en charge",
   "error.useComparison.11": "Impossible de lire les paramètres de superposition.",
   "error.useComparison.12": "Impossible d’enregistrer les paramètres de superposition.",
+  "error.checkChestUi.buttonChild": "{p0} : {p1} doit désigner un enfant direct. {p2} introuvable",
+  "error.checkChestUi.circularSize": "{p0} : dépendance circulaire de taille entre le parent {p1} et l’enfant {p2}",
   "error.checkChestUi.subtraction": "Dans une liaison, mettez chaque soustraction successive entre parenthèses : {p0}",
   "error.checkChestUi.13": "{p0} : interface de conteneur non générée",
   "error.checkChestUi.14": "Enregistrez {chestFile} une seule fois dans {defsFile}",

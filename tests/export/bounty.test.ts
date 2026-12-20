@@ -50,6 +50,7 @@ it.each([
 ])("reserves room for the English refresh label without overlapping the header at width $width", metrics => {
   const { board } = fixture();
   const controls = Object.assign({}, ...bountyBoardUi(board, "btb", 80, metrics).controls!);
+  expect(controls.close.hover_control).toBeUndefined();
   const occupied = ["reputation", "heading", "refresh_label", "refresh_time", "close"].map(key => {
     const control = controls[key];
     return { left: Number(control.offset[0]), width: Number(control.size[0]) };

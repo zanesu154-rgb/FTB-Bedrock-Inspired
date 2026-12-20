@@ -10,14 +10,21 @@ import { expandChestTemplates } from "./chestTemplates";
 import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
 import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
-import { normalizeNineSlice, pngSize } from "../editor/nineSlice";
+import { normalizeNineSlice, pngSize, type TextureMetadata } from "../editor/nineSlice";
 import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
 import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS, BOUNTY_PAGE } from "../schema/bounty";
 
 const path = "Quests_RP/ui/chest_screen.json";
+// Mojang/bedrock-samples resource_pack/textures/ui/*.json. These are safe
+// stretched, but tiling a zero-sized center hangs the Bedrock renderer.
+const vanillaSlices = new Map<string, TextureMetadata & { base_size: [number, number] }>([
+  ["textures/ui/book_pageedge_left", { base_size: [40, 120], nineslice_size: [40, 40, 0, 40] }],
+  ["textures/ui/book_pageedge_right", { base_size: [40, 120], nineslice_size: [0, 40, 40, 40] }],
+  ["textures/ui/book_frame", { base_size: [42, 42], nineslice_size: 21 }],
+]);
 const vanilla = new Set([
-  "textures/ui/book_frame", "textures/ui/book_pageedge_left", "textures/ui/book_pageedge_right",
+  ...vanillaSlices.keys(),
   OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, BOUNTY_FAILED_TEXTURE,
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
@@ -25,6 +32,35 @@ const vanilla = new Set([
 ]);
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
+
+// Only compare the same axis: a vertical stack may safely fill its parent's width.
+// %c and %sm measure children or siblings, not the parent.
+export function checkControlTree(name: string, parent: UiControl, fail: (reason: string) => void, visit?: (control: UiControl) => void) {
+  visit?.(parent);
+  const entries = children(parent);
+  if (parent.type === "button") {
+    for (const field of ["hover_control", "pressed_control", "default_control"]) {
+      const ref = parent[field];
+      if (ref !== undefined && !entries.some(([key]) => key.split("@")[0] === ref)) {
+        fail(uiText("error.checkChestUi.buttonChild", { p0: name, p1: field, p2: String(ref) }));
+      }
+    }
+  }
+  for (const [key, child] of entries) {
+    const childName = name + "/" + key;
+    for (const axis of [0, 1]) {
+      const size = parent.size?.[axis] ?? (parent.type === "label" ? "default" : undefined);
+      if (typeof size !== "string" || !/(?:%(?:c|sm)\b|default)/.test(size)) continue;
+      for (const pair of [child.size, child.offset]) {
+        const value = Array.isArray(pair) ? pair[axis] : undefined;
+        if (typeof value === "string" && /%(?![a-z])/i.test(value)) {
+          fail(uiText("error.checkChestUi.circularSize", { p0: childName, p1: size, p2: value }));
+        }
+      }
+    }
+    checkControlTree(childName, child, fail, visit);
+  }
+}
 
 export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutIndex, externalTextures: ReadonlySet<string> = new Set()): string[] {
   const errors: string[] = [];
@@ -37,8 +73,29 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       fail(uiText("error.checkChestUi.14"));
     }
   } catch { fail(uiText("error.checkChestUi.15")); }
+  const checkedTiles = new Set<string>();
+  function checkTile(control: UiControl, file: string) {
+    if (control.type !== "image" || control.tiled !== true || typeof control.texture !== "string") return;
+    const texture = control.texture.replace(/\.png$/i, "");
+    if (checkedTiles.has(texture)) return;
+    checkedTiles.add(texture);
+    const asset = "Quests_RP/" + texture;
+    const bytes = files.get(asset + ".json");
+    const known = vanillaSlices.get(texture);
+    try {
+      const meta = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : known;
+      if (meta?.nineslice_size == null) return;
+      const png = files.get(asset + ".png");
+      const pixels = png ? pngSize(png) : meta.base_size;
+      if (!pixels) throw Error(uiText("error.checkChestUi.51"));
+      normalizeNineSlice(meta, pixels);
+    } catch (error) {
+      errors.push(file + " / " + texture + " (tiled): " + String(error));
+    }
+  }
   function parseUi(bytes: Uint8Array, file: string) {
     return JSON.parse(new TextDecoder().decode(bytes), (key, value) => {
+      if (value?.type === "image") checkTile(value, file);
       if (key === "source_property_name" && typeof value === "string" && hasChainedSubtraction(value)) {
         errors.push(file + "： " + uiText("error.checkChestUi.subtraction", { p0: value }));
       }
@@ -50,6 +107,9 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   let doc;
   try { doc = expandChestTemplates(parseUi(raw, path)); }
   catch (error) { return [uiText("error.checkChestUi.16", { p0: path, p1: error instanceof Error ? error.message : error })]; }
+  for (const [key, control] of Object.entries(doc)) {
+    if (control && typeof control === "object") checkControlTree(key, control as UiControl, fail, control => checkTile(control, path));
+  }
   if (hud) {
     try { parseUi(hud, hudPath); }
     catch (error) { errors.push(uiText("error.checkChestUi.16", { p0: hudPath, p1: String(error) })); }

@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "Unsupported JSON UI anchor",
   "error.useComparison.11": "Failed to read overlay settings.",
   "error.useComparison.12": "Failed to save overlay settings.",
+  "error.checkChestUi.buttonChild": "{p0}: {p1} must reference a direct child. Cannot find {p2}",
+  "error.checkChestUi.circularSize": "{p0}: Circular sizing between parent {p1} and child {p2}",
   "error.checkChestUi.subtraction": "Parenthesize each subtraction in a binding chain: {p0}",
   "error.checkChestUi.13": "{p0}: Container UI was not generated",
   "error.checkChestUi.14": "Register {chestFile} exactly once in {defsFile}",

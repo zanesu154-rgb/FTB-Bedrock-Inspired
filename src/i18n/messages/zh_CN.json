@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "不支持的 JSON UI 锚点",
   "error.useComparison.11": "读取叠图设置失败。",
   "error.useComparison.12": "保存叠图设置失败。",
+  "error.checkChestUi.buttonChild": "{p0} 的 {p1} 必须指向直接子控件，未找到 {p2}",
+  "error.checkChestUi.circularSize": "{p0} 存在尺寸循环，父级 {p1} 与子级 {p2} 相互依赖",
   "error.checkChestUi.subtraction": "绑定表达式中连续减法必须逐次加括号：{p0}",
   "error.checkChestUi.13": "{p0}：未生成容器界面",
   "error.checkChestUi.14": "{chestFile} 必须在 {defsFile} 登记一次",
