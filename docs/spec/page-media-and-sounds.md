@@ -107,6 +107,15 @@
    | beacon.activate | block |
 
    原版直接传事件名，不复制音频，不重复登记。网页没有可合法使用的对应音源时禁用试听并标注“仅游戏内可试听”，不拿其他声音替代。
+
+   **2026-12-20 修订：原版音效网页试听。** 依据反重力 2026-12-20 调研：`bedrock-samples@8f675ac` 的 `resource_pack/sounds` 中 99.94% 为 `.fsb`，抽样 26 个文件全部是 FSB5 + FADPCM（单子音）；jsDelivr 与 GitHub Raw 的锁定提交 URL 均返回 `Access-Control-Allow-Origin: *`。据此：
+   - 编辑器不复制、不打包、不托管任何原版音频。用户点「试听」时，浏览器按锁定提交直接请求 Mojang 官方仓库：`cdn.jsdelivr.net/gh/Mojang/bedrock-samples@<SHA>/resource_pack/<path>.fsb`（超时 4 秒）→ 失败改 `raw.githubusercontent.com/Mojang/bedrock-samples/<SHA>/resource_pack/<path>.fsb` → 仍失败提示「无法连接官方音频源，不影响游戏内播放」。锁定提交与 `scripts/name-shards.ts` 的原版资源版本一致，升级时一并更新并重新验证。
+   - 构建期由 `sound_definitions.json` 为选择器收录的原版事件生成索引：事件名 → 第一个音频的相对路径与扩展名（`.fsb` / `.ogg`），以及定义里的默认音量、音调。只存字符串，不含音频。
+   - 浏览器内自研 FSB5 解析与 FADPCM / PCM8 / PCM16 / PCM32 解码，输出 WAV 交给 `AudioContext.decodeAudioData()`；`.ogg` 直接解码。参考公开的格式说明与 MIT 许可的开源实现（Fmod5Sharp 等）的算法，不复制其代码；遇到不支持的编码（如 Vorbis）时该项显示「仅游戏内可试听」。
+   - 试听使用当前设置的音量（增益）与音调（playbackRate），一次只播放一个；解码结果按事件缓存在内存中，不写入 IndexedDB。
+   - `bedrock-samples` 未收录的事件（音乐 `music.*` 与部分 `ambient.*`）保持「官方样本库未收录，仅游戏内可试听」。
+   - 选择器底部注明「原版音频由浏览器从 Mojang 官方 bedrock-samples 仓库读取，本站不存储」。
+   - 每个原版事件另提供「复制试听命令」（`/playsound <事件> @s ~ ~ ~ <音量> <音调>`），网页无法试听时也可在游戏里试听。
 2. **内置**。作者提供的 WUPO `sounds.zip` 中 `sounds/challenge.ogg` 为 Ogg Vorbis、44.1 kHz、双声道、114,842 字节、约 6.809 秒，SHA-256 为 `f07e5adb108072ac589d864048d76a74bb8c4938e5d48d4b28a4a5d017978ffc`。PR B 使用原文件，在 NOTICE 记录来源为项目作者本人制作的武破包（WUPO）、文件路径和用途。附件定义使用 ms.challenge、music 和流式播放，仅作来源记录，不能原样复制覆盖项目定义。challenge.ogg 推荐用于章节完成或困难挑战任务，保留原文件，超出建议时长只提醒、不截断。规范 PR 不引入二进制。
 3. **导入**。仅接受扩展名为 .ogg 且可解码的 Ogg Vorbis。核验容器、编码、文件完整性与有效时长，拒绝伪装格式、损坏和空文件。单文件上限 500 × 1024 字节，整包音频上限 5 × 1024² 字节，内置与导入使用相同规则。按文件内容去重后累计，不含原版。建议 1–3 秒，超过 3 秒提示实际时长并允许继续。导入与导出复检，超限阻止并指出文件、引用任务及超额值。
 4. 文件按项目隔离，沿用 Blob 和备份机制，逻辑 ID 使用 `sound:<id>`。同名不同内容不得覆盖，替换、删除前显示引用，不能留下悬空引用。撤销、重做、复制项目、还原完整备份都要能找到原音频，不进入全局资源库。未使用文件可随项目备份保存，不增加游戏包大小。
