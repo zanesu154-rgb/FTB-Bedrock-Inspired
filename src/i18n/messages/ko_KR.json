@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "지원하지 않는 JSON UI 앵커",
   "error.useComparison.11": "겹쳐 보기 설정을 읽지 못했습니다.",
   "error.useComparison.12": "겹쳐 보기 설정을 저장하지 못했습니다.",
+  "error.checkChestUi.buttonChild": "{p0}의 {p1}은 바로 아래의 자식 요소를 참조해야 합니다. {p2}을(를) 찾을 수 없습니다",
+  "error.checkChestUi.circularSize": "{p0}: 부모 {p1}과 자식 {p2}의 크기가 서로 의존합니다",
   "error.checkChestUi.subtraction": "바인딩 식에서 연속된 뺄셈은 각각 괄호로 묶으세요: {p0}",
   "error.checkChestUi.13": "{p0}: 컨테이너 UI가 생성되지 않았습니다",
   "error.checkChestUi.14": "{defsFile}에 {chestFile}을(를) 정확히 한 번 등록하세요",

@@ -1,3 +1,10 @@
+import { registered } from "../../src/i18n/registry";
+import { journalLang } from "../../src/skin/journalLang";
+import { textWidth } from "../../src/export/tooltipText";
+import { journalUi } from "../../src/export/journalUi";
+import type { UiControl } from "../../src/export/jsonUi";
+import type { LayoutIndex } from "../../src/export/checkJsonUi";
+import { checkChestUi } from "../../src/export/checkChestUi";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { journalRelated, colorDescriptions } from "../../src/export/journalLinks";
@@ -89,4 +96,39 @@ it("colors links in the generated language and scopes related targets to the cam
   expect(built.pages[0].related?.[from.id]).toEqual(refs[from.id]);
   expect(read(files, "Quests_RP/texts/en_US.lang")).toContain("§9Follow§r");
   expect(data.lang.en_US[from.descriptionKey]).toBe(source);
+});
+
+it("sizes sibling filter rings for all locales and resolves only direct corner states", () => {
+  const { book } = journalUi([], 17, []);
+  const named = (parent: UiControl) => Object.assign({}, ...parent.controls!) as Record<string, UiControl>;
+  const { list, close } = named(book);
+  expect(close).toMatchObject({ default_control: "default", hover_control: "hover", pressed_control: "pressed" });
+  expect(Object.keys(named(close))).toEqual(["default", "hover", "pressed"]);
+  for (const [index, key] of ["all", "done", "active"].entries()) {
+    const panel = named(list)["filter_" + key];
+    const { ring, caption } = named(panel);
+    const width = Math.max(...registered.map(({ id }) => textWidth(journalLang(id)["tzgq.ui.journal_" + key])));
+    expect(panel).toMatchObject({ type: "collection_panel", size: [37, 21] });
+    expect(caption.controls).toBeUndefined();
+    expect(caption).toMatchObject({ anchor_from: "center", size: [width, 8] });
+    expect(ring).toMatchObject({ anchor_from: "center", size: [width + 16, 18], collection_index: index + 1 });
+  }
+});
+
+it("rejects circular dimensions and indirect state references in the exported chest tree", async () => {
+  const { files, built } = await buildPackFiles(input());
+  const path = "Quests_RP/ui/chest_screen.json";
+  const doc = JSON.parse(read(files, path));
+  const journal = doc.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, unknown>) => group.tzgq_journal).tzgq_journal;
+  for (const [i, size] of ["100%c", "100%sm + 4px", "default"].entries()) {
+    journal.controls.push({ ["cycle" + i]: { type: "panel", size: [32, size],
+      controls: [{ child: { type: "image", size: [12, "100% + 1px"] } }] } });
+  }
+  const close = journal.controls.find((group: Record<string, unknown>) => group.close).close;
+  close.controls.push({ nested: { type: "panel", controls: [{ highlight: { type: "panel" } }] } });
+  const fields = ["hover_control", "default_control", "pressed_control"];
+  for (const field of fields) close[field] = "highlight";
+  files.set(path, new TextEncoder().encode(JSON.stringify(doc)));
+  const errors = checkChestUi(files, built.tree as LayoutIndex).join("\n");
+  for (const token of ["cycle0/child", "cycle1/child", "cycle2/child", ...fields]) expect(errors).toContain(token);
 });

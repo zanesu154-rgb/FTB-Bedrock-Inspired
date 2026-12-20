@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "Âncora não compatível com JSON UI",
   "error.useComparison.11": "Falha ao ler as configurações de sobreposição.",
   "error.useComparison.12": "Falha ao salvar as configurações de sobreposição.",
+  "error.checkChestUi.buttonChild": "{p0}: {p1} deve indicar um filho direto. Não foi possível encontrar {p2}",
+  "error.checkChestUi.circularSize": "{p0}: dependência circular de tamanho entre o pai {p1} e o filho {p2}",
   "error.checkChestUi.subtraction": "Coloque cada subtração consecutiva entre parênteses na expressão de vinculação: {p0}",
   "error.checkChestUi.13": "{p0}: a interface do contêiner não foi gerada",
   "error.checkChestUi.14": "Registre {chestFile} exatamente uma vez em {defsFile}",

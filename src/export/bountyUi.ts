@@ -42,7 +42,7 @@ const texture = (slot: number, control: UiControl, expression = NORMALIZED_HOVER
 function button(slot: number, x: number, y: number, w: number, h: number, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
   return keyed(slot, {
     ...box(x, y, w, h), type: "button", layer: 6, consume_hover_events: true,
-    hover_control: "highlight", sound_name: "random.click",
+    ...(controls.some(child => child.highlight) ? { hover_control: "highlight" } : {}), sound_name: "random.click",
     button_mappings: pressMappings, controls,
   }, marker);
 }

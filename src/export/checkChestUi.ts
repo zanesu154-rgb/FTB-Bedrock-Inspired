@@ -26,6 +26,34 @@ const vanilla = new Set([
 const children = (control?: UiControl): [string, UiControl][] =>
   (control?.controls ?? []).flatMap(group => Object.entries(group));
 
+// Only compare the same axis: a vertical stack may safely fill its parent's width.
+// %c and %sm measure children or siblings, not the parent.
+export function checkControlTree(name: string, parent: UiControl, fail: (reason: string) => void) {
+  const entries = children(parent);
+  if (parent.type === "button") {
+    for (const field of ["hover_control", "pressed_control", "default_control"]) {
+      const ref = parent[field];
+      if (ref !== undefined && !entries.some(([key]) => key.split("@")[0] === ref)) {
+        fail(uiText("error.checkChestUi.buttonChild", { p0: name, p1: field, p2: String(ref) }));
+      }
+    }
+  }
+  for (const [key, child] of entries) {
+    const childName = name + "/" + key;
+    for (const axis of [0, 1]) {
+      const size = parent.size?.[axis] ?? (parent.type === "label" ? "default" : undefined);
+      if (typeof size !== "string" || !/(?:%(?:c|sm)\b|default)/.test(size)) continue;
+      for (const pair of [child.size, child.offset]) {
+        const value = Array.isArray(pair) ? pair[axis] : undefined;
+        if (typeof value === "string" && /%(?![a-z])/i.test(value)) {
+          fail(uiText("error.checkChestUi.circularSize", { p0: childName, p1: size, p2: value }));
+        }
+      }
+    }
+    checkControlTree(childName, child, fail);
+  }
+}
+
 export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutIndex, externalTextures: ReadonlySet<string> = new Set()): string[] {
   const errors: string[] = [];
   const fail = (message: string) => errors.push(`${path}：${message}`);
@@ -50,6 +78,9 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   let doc;
   try { doc = expandChestTemplates(parseUi(raw, path)); }
   catch (error) { return [uiText("error.checkChestUi.16", { p0: path, p1: error instanceof Error ? error.message : error })]; }
+  for (const [key, control] of Object.entries(doc)) {
+    if (control && typeof control === "object") checkControlTree(key, control as UiControl, fail);
+  }
   if (hud) {
     try { parseUi(hud, hudPath); }
     catch (error) { errors.push(uiText("error.checkChestUi.16", { p0: hudPath, p1: String(error) })); }

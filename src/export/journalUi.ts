@@ -1,3 +1,6 @@
+import { registered } from "../i18n/registry";
+import { journalLang } from "../skin/journalLang";
+import { textWidth } from "./tooltipText";
 import { hasTag } from "./detailUi";
 import { journalLine, journalColor, JOURNAL_FIRST_ROW, JOURNAL_RIBBONS, journalScroll } from "./journal";
 import type { UiBinding, UiControl } from "./jsonUi";
@@ -31,17 +34,20 @@ const text = (key: string, offset: Pair, size: Pair, center = false): UiControl 
   color: [0.2, 0.15, 0.11], shadow: false, text_alignment: center ? "center" : "left",
   font_scale_factor: 0.8, allow_clipping: true,
 });
-function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiControl {
+function barePress(slot: number, offset: Pair = [0, 0], size: Pair = full): UiControl {
   return {
     ...placement(offset, size, 6), type: "button", collection_index: slot, bindings: [details],
     consume_hover_events: true, sound_name: "random.click",
     button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
       from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
     })),
-    ...(slot >= 1 && slot <= 3 ? {} : {
-      hover_control: "highlight",
-      controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
-    }),
+  };
+}
+function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiControl {
+  return {
+    ...barePress(slot, offset, size),
+    hover_control: "highlight",
+    controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
   };
 }
 
@@ -51,11 +57,7 @@ const rowText = subtractAll(NORMALIZED_HOVER, "('%.36s' * " + NORMALIZED_HOVER +
 function journalRow(slot: number): UiControl {
   const caption = (group: boolean): UiControl => ({
     ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
-    ...(!group && {
-      size: undefined, max_size: ["100% - 26px", 10],
-      anchor_from: "left_middle", anchor_to: "left_middle", offset: [19, 0],
-      controls: [{ selected: when("|selected|", art("highlight", [-2, -1], ["100% + 4px", "100% + 2px"], -1)) }],
-    }),
+    ...(!group && { size: ["default", 10], max_size: ["100%", 10], offset: [0, 1] }),
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
@@ -74,7 +76,11 @@ function journalRow(slot: number): UiControl {
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
-      { heading: caption(true) }, { name: caption(false) },
+      { heading: caption(true) },
+      { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", 12], [
+        { name: caption(false) },
+        { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", 12])) },
+      ])) },
       { press: visible(slot, "(not " + hasTag("|disabled|") + ")", press(slot)) },
     ])),
   }]);
@@ -123,18 +129,19 @@ function list(): UiControl {
       controls: [{ "scroll@common.scrolling_panel": journalScroll("journal_rows") }] } },
     { bottom_dots: { ...art("dots", [0, "100% - 18px"], ["100%", 1]), tiled: true } },
     // From the bottom of the dotted rule to the paper edge (4 below the list).
-    ...["all", "done", "active"].map((key, index) => ({
-      ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 17px"], ["33.3333%", 21], [
-        { caption: {
-          type: "label", text: "tzgq.ui.journal_" + key, localize: true, text_alignment: "center",
-          anchor_from: "center", anchor_to: "center", font_scale_factor: 0.8, shadow: false,
-          color: [0.2, 0.15, 0.11], layer: 4,
-          controls: [{ ring: visible(1 + index, hasTag("|selected|"),
-            art("filter_ring", [-8, -5], ["100% + 16px", "100% + 10px"], -1)) }],
-        } },
-        { press: press(1 + index) },
-      ]),
-    })),
+    ...["all", "done", "active"].map((key, index) => {
+      const id = "tzgq.ui.journal_" + key;
+      const width = Math.max(...registered.map(({ id: locale }) => textWidth(journalLang(locale)[id])));
+      const center = { anchor_from: "center", anchor_to: "center" };
+      const slot = 1 + index;
+      return { ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 17px"], [37, 21], [
+        { ring: visible(slot, hasTag("|selected|"), {
+          ...art("filter_ring", [0, 0], [width + 16, 18]), ...center,
+        }) },
+        { caption: { ...text(id, [0, 0], [width, 8], true), ...center } },
+        { press: barePress(slot, [0, 0], [37, 21]) },
+      ]) };
+    }),
   ], 4);
 }
 
@@ -166,7 +173,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       { list: { ...list(), layer: 14 } },
       { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
       { close: {
-        ...press(13, [1, 1], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
+        ...barePress(13, [1, 1], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
         default_control: "default", hover_control: "hover", pressed_control: "pressed",
         controls: ["default", "hover", "pressed"].map(state => ({ [state]: art("corner_back_" + state) })),
       } },

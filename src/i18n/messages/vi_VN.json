@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "Điểm neo JSON UI không được hỗ trợ",
   "error.useComparison.11": "Không đọc được cài đặt lớp phủ.",
   "error.useComparison.12": "Không lưu được cài đặt lớp phủ.",
+  "error.checkChestUi.buttonChild": "{p0}: {p1} phải trỏ đến phần tử con trực tiếp. Không tìm thấy {p2}",
+  "error.checkChestUi.circularSize": "{p0}: Kích thước phần tử cha {p1} và phần tử con {p2} phụ thuộc lẫn nhau",
   "error.checkChestUi.subtraction": "Đặt từng phép trừ liên tiếp trong biểu thức liên kết vào dấu ngoặc đơn: {p0}",
   "error.checkChestUi.13": "{p0}: Chưa tạo giao diện vùng chứa",
   "error.checkChestUi.14": "Đăng ký {chestFile} đúng một lần trong {defsFile}",

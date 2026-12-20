@@ -1316,6 +1316,8 @@
   "error.uiLayout.10": "未対応のJSON UIアンカーです",
   "error.useComparison.11": "オーバーレイ設定を読み込めませんでした。",
   "error.useComparison.12": "オーバーレイ設定を保存できませんでした。",
+  "error.checkChestUi.buttonChild": "{p0} の {p1} は直下の子要素を参照する必要があります。{p2} が見つかりません",
+  "error.checkChestUi.circularSize": "{p0} のサイズが循環参照しています。親 {p1} と子 {p2} を確認してください",
   "error.checkChestUi.subtraction": "バインド式で連続する減算は一つずつ括弧で囲んでください：{p0}",
   "error.checkChestUi.13": "{p0}：コンテナUIが生成されていません",
   "error.checkChestUi.14": "{defsFile} に {chestFile} を1回だけ登録してください",
