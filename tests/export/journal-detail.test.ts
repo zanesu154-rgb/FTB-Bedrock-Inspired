@@ -37,13 +37,19 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(line, "count")).toMatchObject({
       collection_index: d + DETAIL_PROGRESS_START + i, anchor_from: "left_middle", size: [22, 10],
     });
+    expect(child(line, "count").bindings?.some(binding => binding.binding_type === "collection_details" &&
+      binding.binding_condition === "once")).toBe(true);
     expect(child(line, "count").bindings?.some(binding => binding.source_property_name?.includes("|done|"))).toBe(false);
+    expect(line.controls?.some(group => group["bar@chest.journal_progress_" + i])).toBe(false);
     expect(child(line, "completed")).toMatchObject({ collection_index: d + 5 + i, offset: [25, 0], size: [40, 10] });
     expect(child(child(row, "action"), "press").collection_index).toBe(d + 17 + i);
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
     expect(child(line, "completed").text).toBe("tzgq.ui.journal_done");
     expect(child(line, "empty")).toMatchObject({ size: [60, 3], anchor_from: "left_middle", offset: [25, 0] });
-    expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({ anchor_from: "center", size: ["default", "default"] });
+    expect(child(row, "action").controls?.find(group => group.caption)?.caption.layer).toBe(8);
+    expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({
+      text: "tzgq.ui.journal_verify", anchor_from: "center", size: ["default", "default"],
+    });
     expect(child(row, "action")).toMatchObject({ anchor_from: "right_middle", offset: [-1, 0], size: [38, 14] });
     for (const width of [2, 30, 60]) {
       expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
@@ -60,8 +66,8 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   });
   expect(child(items, "reward_done_2").texture).toBe("textures/tzgq/journal/journal_badge_done");
   const badge = child(items, "reward_count_2");
-  expect(badge.bindings?.some(binding => binding.source_property_name?.includes("|available|") &&
-    binding.source_property_name.includes("|claimed|"))).toBe(true);
+  expect(badge.bindings?.some(binding => binding.source_property_name ===
+    "(((#hover_text - '|available|') - '|claimed|') = #hover_text)")).toBe(true);
   const mark = child(badge, "quantity");
   expect(badge.size).toEqual([18, 18]);
   expect(mark.size).toEqual([16, 7]);
@@ -82,4 +88,18 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     // Pin state slots carry the action name alone, without the generic enabled marker.
     expect(hit.bindings?.some(b => b.source_property_name === hasTag(pin ? "|" + tag + "|" : "|enabled|"))).toBe(true);
   }
+});
+
+it("references the shared progress bar at the first-pack size without a visibility gate", async () => {
+  const config = minimal();
+  config.campaigns[0].quests[0].conditions = [{ id: "kills", type: "kill", entityId: "minecraft:zombie", count: 2 }];
+  const { pages } = await buildLayouts(config, undefined, true);
+  const { controls, definitions } = journalDetails(pages, undefined, new Map());
+  const detail = child({ controls }, "tzgq_detail_" + pages[0].details![0].id);
+  const scroll = child(child(detail, "body"), "body_scroll@common.scrolling_panel");
+  const body = definitions[String(scroll.$scrolling_content).slice("chest.".length)];
+  const bar = child(child(child(body, "condition_0"), "progress_line"), "bar@chest.journal_progress_0");
+  expect(bar).toMatchObject({ size: [60, 3], offset: [25, 0], anchor_from: "left_middle" });
+  expect(bar.bindings).toBeUndefined();
+  expect(child(definitions.journal_progress_0, "fill_30")).toMatchObject({ size: [30, 3] });
 });

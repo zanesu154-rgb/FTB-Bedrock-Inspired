@@ -151,7 +151,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       {quest.conditions.map((entry, index) => {
         const item = conditionIconItem(entry);
         const src = (item && icon(item)) || image(conditionArt(entry));
-        const action = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+        const action = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         return <div key={index} className="journal-condition">
           <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{"count" in entry && <span>{slotCount(entry.count)}</span>}</div>
           <div>{entryName("condition." + index)}

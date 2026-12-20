@@ -314,6 +314,7 @@
   "ui.journal.rewards": "Награды",
   "ui.journal.auto": "Авто",
   "ui.journal.read": "Читать",
+  "ui.journal.verify": "Проверить",
   "ui.journal.submit": "Сдать",
   "ui.journal.related": "Связанные",
   "validation.journalMissing": "Не хватает ресурсов журнала: {files}",

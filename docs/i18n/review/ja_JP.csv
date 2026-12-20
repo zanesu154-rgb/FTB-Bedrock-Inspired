@@ -314,6 +314,7 @@
 "ui.journal.rewards","ui","Rewards","報酬","pending","","","","","奖励","sha256:522cc669b7e2a365e8c0960b458f9bf2e869e231751b2f09c309e5d2b05d80e3"
 "ui.journal.auto","ui","Auto","自動","pending","","","","","自动","sha256:b04907de971726a77b736a574f56e1a1819c3403abe62f0a05b609d5174b3a81"
 "ui.journal.read","ui","Read","読む","pending","","","","","阅读","sha256:977fb1d72fc38e029bb6d432a0d3af8a940641f9e569139f5c7c6ed8420b4346"
+"ui.journal.verify","ui","Verify","確認","pending","","","","","校验","sha256:792911e35cab427654e7cd3132d9f7cc659fefc669f51bc2dd924b4972d99860"
 "ui.journal.submit","ui","Submit","提出","pending","","","","","提交","sha256:8512b4ec3eb36d00718e8982e1e02efacdace50342aae99a41bf876a3917ab32"
 "ui.journal.related","ui","Related","関連","pending","","","","","相关","sha256:e9be791d7af0f828d131864965272f63efee99d90800f58c850ba25293919c21"
 "validation.journalMissing","validation","Missing journal assets: {files}","日誌に必要な素材がありません：{files}","pending","","","","","日志版式缺少素材：{files}","sha256:d08f77560cb3b64301d45386377bb3605e523b6a69241edae3d2327a871679b8"

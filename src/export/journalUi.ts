@@ -47,7 +47,11 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
   return {
     ...barePress(slot, offset, size),
     hover_control: "highlight",
-    controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
+    controls: [{ highlight: slot >= JOURNAL_FIRST_ROW
+      ? { type: "panel", size: ["100%", "100%"], controls: [{
+        arrow: visible(slot, hasTag("|leaf|"), { ...art("arrow_r", ["100% - 6px", 3], [5, 6]), alpha: 0.3 }),
+      }] }
+      : { ...art("highlight"), alpha: 0.3 } }],
   };
 }
 
@@ -111,9 +115,6 @@ function bookmarks(pages: BuiltPage[]): Children {
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
             panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
-              { claimable: visible(slot, hasTag("|chapter_claimable|"), {
-                ...art("badge_claimable", [1, 4], [7, 7], 4),
-              }) },
               { press: press(slot) },
             ]));
         };

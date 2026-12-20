@@ -2,7 +2,7 @@ import type { LangPack } from "../schema/lang";
 import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
   DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
-  gate, hasTag, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
+  gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
@@ -27,10 +27,12 @@ const image = (name: string, position = box(0, 0, full, full)): UiControl => ({
 const details = { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" };
 const hover = { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" };
 function shownUnless(slot: number, tags: string[], control: UiControl): UiControl {
+  // Bedrock evaluates a chained subtraction more reliably than "(not A) and (not B)".
+  const stripped = tags.reduce((text, tag) => "(" + text + " - '" + tag + "')", "#hover_text");
   return {
     ...control, collection_index: slot, bindings: [details, hover, {
       binding_type: "view", target_property_name: "#visible",
-      source_property_name: tags.map(tag => "(not " + hasTag(tag) + ")").join(" and "),
+      source_property_name: "(" + stripped + " = #hover_text)",
     }],
   };
 }
@@ -45,6 +47,7 @@ function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
   return {
     ...label("#text", position, scale), localize: false, collection_index: slot, color: faded,
     bindings: [
+      { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" },
       { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
       { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
     ],
@@ -57,7 +60,7 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
     controls: [
       { background: image("button_default") },
       { caption: {
-        type: "panel", layer: 2, anchor_from: "center", anchor_to: "center", size: ["100%", "100%"],
+        type: "panel", layer: 8, anchor_from: "center", anchor_to: "center", size: ["100%", "100%"],
         controls: [
           ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), anchor_from: "left_middle", anchor_to: "left_middle", offset: [4, 0] as [number, number], layer: 3 } }] : []),
           { text: {
@@ -66,7 +69,6 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
           } },
         ],
       } },
-      // Keep the hit target above the caption panel so inspect and row actions still receive the click.
       { press: gate(marker, slot, {
         ...box(0, 0, full, full), type: "button", layer: 6,
         consume_hover_events: true, sound_name: "random.click", hover_control: "highlight", pressed_control: "pressed",
@@ -221,7 +223,7 @@ export function journalDetails(
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
           const counted = "count" in entry || entry.type === "scoreboard";
-          const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+          const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           const countLabel = (control: UiControl, width: number): UiControl => ({
             ...control, size: [width, 10] as [number, number],
             anchor_from: "left_middle", anchor_to: "left_middle", offset: [0, 0],
@@ -242,9 +244,10 @@ export function journalDetails(
                   ...label("tzgq.ui.journal_done", {}, 0.75),
                   color: [91 / 255, 140 / 255, 58 / 255],
                 }, 40), offset: [25, 0] }) },
-                counted ? { ["bar@chest." + bar]: shownUnless(status, ["|done|"], {
-                  anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0], size: [60, 3],
-                }) } : { empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
+                // Same reference and 60×3 size as the first journal pack. The fill gates live on the shared definition.
+                counted ? { ["bar@chest." + bar]: {
+                  ...box(25, 0, 60, 3), anchor_from: "left_middle", anchor_to: "left_middle",
+                } } : { empty: gate("|bar:0|", status, { ...image("bar_bg"), size: [60, 3] as [number, number],
                   anchor_from: "left_middle", anchor_to: "left_middle", offset: [25, 0] }) },
               ] } },
               { action: action(d + 17 + i, "journal_" + caption, {

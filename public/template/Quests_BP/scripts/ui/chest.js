@@ -279,10 +279,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
   for (let i = 0; i < 8; i++) {
     const chapter = campaign.chapters[i];
     const hidden = !chapter || (chapter.hiddenUntilUnlocked && !canUseChapter(view, chapter, snapshot));
-    const claimable = chapter && campaign.quests.some(quest => quest.chapterId === chapter.id && requiredQuest(quest) &&
-      visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, campaign, quest, undefined, snapshot) === "claimable");
-    slots.push(hidden ? { text: "|hidden|" } : { text: (chapter.id === journal.scope ? "|selected|" : "|ribbon|") +
-      (claimable ? "|chapter_claimable|" : ""),
+    slots.push(hidden ? { text: "|hidden|" } : { text: chapter.id === journal.scope ? "|selected|" : "|ribbon|",
       action: { kind: "ribbon", id: chapter.id } });
   }
   slots.push({ text: "|enabled|", action: { kind: "back" } }, { text: "|enabled|", action: { kind: "close" } });

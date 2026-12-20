@@ -314,6 +314,7 @@
   "ui.journal.rewards": "奖励",
   "ui.journal.auto": "自动",
   "ui.journal.read": "阅读",
+  "ui.journal.verify": "校验",
   "ui.journal.submit": "提交",
   "ui.journal.related": "相关",
   "validation.journalMissing": "日志版式缺少素材：{files}",

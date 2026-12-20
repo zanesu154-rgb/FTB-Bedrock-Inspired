@@ -314,6 +314,7 @@
   "ui.journal.rewards": "Rewards",
   "ui.journal.auto": "Auto",
   "ui.journal.read": "Read",
+  "ui.journal.verify": "Verify",
   "ui.journal.submit": "Submit",
   "ui.journal.related": "Related",
   "validation.journalMissing": "Missing journal assets: {files}",
