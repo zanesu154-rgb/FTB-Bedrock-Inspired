@@ -60,7 +60,10 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes("journal_divider_gem")).toBe(false);
   expect(ui.includes('"size":[58,21]')).toBe(true);
   expect(ui.includes('"size":[28,28]')).toBe(true);
-  expect(ui.includes("journal_line_cross")).toBe(true);
+  expect(ui.includes("journal_line_")).toBe(false);
+  expect(ui.includes('"offset":["76% - 32px",-11]')).toBe(true);
+  expect(ui.includes('"size":[16.5,1]')).toBe(true);
+  expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");
   for (const [path, bytes] of files) {
     if (path.startsWith("Quests_RP/texts/") && path.endsWith(".lang")) {

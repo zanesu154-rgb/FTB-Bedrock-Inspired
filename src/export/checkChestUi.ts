@@ -90,7 +90,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
   const journal = controls.get("tzgq_journal");
   const journalDetails = new Map(children(new Map(children(journal)).get("right")));
-  const detailStart = journal ? JOURNAL_FIRST_ROW + children(doc.journal_rows).length :
+  const detailStart = journal ? JOURNAL_FIRST_ROW + children(doc.journal_rows).filter(([key]) => key.startsWith("journal_row_")).length :
     Math.max(controls.has("tzgq_bounty_board") ? BOUNTY_ACTION_SLOTS + 1 : 1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
   function visitDetail(name: string, parent: UiControl) {

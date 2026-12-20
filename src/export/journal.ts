@@ -12,6 +12,16 @@ export function journalColor(index: number, color?: string): string {
   return color ?? palette[index % palette.length];
 }
 
+// Use the selected ribbon’s opaque white highlight pixel for the exact
+// paper ruling color (#C9B48A) instead of darkening the brown sprites.
+export function journalLine(x: number, y: number, width: number, height: number): UiControl {
+  return {
+    type: "image", texture: "textures/tzgq/journal/journal_ribbon_selected",
+    uv: [1, 1], uv_size: [1, 1], color: [201 / 255, 180 / 255, 138 / 255],
+    keep_ratio: false, anchor_from: "top_left", anchor_to: "top_left", offset: [x, y], size: [width, height],
+  };
+}
+
 export function journalScroll(contentName: string): UiControl {
   return {
     anchor_from: "top_left", anchor_to: "top_left", size: ["100%", "100%"], offset: [0, 0],

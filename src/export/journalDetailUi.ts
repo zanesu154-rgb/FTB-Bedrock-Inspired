@@ -5,7 +5,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { journalScroll, slotCount, stampColors } from "./journal";
+import { journalLine, journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
@@ -213,11 +213,13 @@ export function journalDetails(
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
-        { rule: { ...image("line_cross", box(28, 13, "100% - 30px", 1)), uv: [2, 2], uv_size: [1, 1] } },
-        { cross: image("line_cross", box("50% + 11px", 11, 5, 5)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 0.8), color: faded } },
+        { rule_left: journalLine(28, 16, 16.5, 1) },
+        { cross_horizontal: journalLine(45.5, 16, 5, 1) },
+        { cross_vertical: journalLine(47.5, 14, 1, 5) },
+        { rule_right: journalLine(51.5, 16, 16.5, 1) },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 21, "100% - 30px", 10), 0.8), color: faded } },
         { body: {
-          ...box(0, 29, full, "100% - 47px"), type: "panel", clips_children: true,
+          ...box(0, 34, full, "100% - 52px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
         } },
         ...dialogs,

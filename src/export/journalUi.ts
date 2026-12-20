@@ -1,5 +1,5 @@
 import { hasTag } from "./detailUi";
-import { journalColor, JOURNAL_FIRST_ROW, JOURNAL_RIBBONS, journalScroll } from "./journal";
+import { journalLine, journalColor, JOURNAL_FIRST_ROW, JOURNAL_RIBBONS, journalScroll } from "./journal";
 import type { UiBinding, UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { NORMALIZED_HOVER } from "./statusBadge";
@@ -62,16 +62,13 @@ function journalRow(slot: number): UiControl {
   // to the stack. The wrapper supplies the collection scope for the binding.
   return panel([0, 0], ["100%", "100%c"], [{
     line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
-      { trunk: when("|leaf|", { ...art("line_t_right", [3, 0], [1, 4]), uv: [2, 0], uv_size: [1, 1] }) },
+      { trunk: when("|leaf|", journalLine(3, 0, 1, 7)) },
       { continuation: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
-        { ...art("line_t_right", [3, 9], [1, 3]), uv: [2, 0], uv_size: [1, 1] }) },
-      { twig: when("|leaf|", { ...art("line_t_right", [6, 6], [2, 1]), uv: [2, 0], uv_size: [1, 1] }) },
+        journalLine(3, 7, 1, 5)) },
+      { twig: when("|leaf|", journalLine(4, 6, 3, 1)) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
-      { expanded: when("|open|", art("fold_open", [0, 3], [6, 6])) },
-      { collapsed: when("|closed|", art("fold_closed", [0, 3], [6, 6])) },
-      { branch: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
-        art("line_t_right", [1, 4], [5, 5])) },
-      { end: when("|last|", art("line_corner_bl", [1, 4], [5, 5])) },
+      { expanded: when("|open|", art("fold_open", [0, 3], [7, 7])) },
+      { collapsed: when("|closed|", art("fold_closed", [0, 3], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [8, 2], [8, 8], 3)),
       })),
@@ -136,9 +133,17 @@ function list(): UiControl {
 export function journalUi(pages: BuiltPage[], detailStart: number, details: Children) {
   const rows: UiControl = {
     type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
-    controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => ({
-      ["journal_row_" + i]: journalRow(JOURNAL_FIRST_ROW + i),
-    })),
+    controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => {
+      const slot = JOURNAL_FIRST_ROW + i;
+      const gap = (tag: string, height: number) => panel([0, 0], ["100%", "100%c"], [
+        { space: visible(slot, hasTag(tag), { type: "panel", size: ["100%", height] }) },
+      ]);
+      return [
+        ...(i ? [{ ["chapter_gap_" + i]: gap("|group|", 6) }] : []),
+        { ["journal_row_" + i]: journalRow(slot) },
+        { ["tree_gap_" + i]: gap("|open|", 1) },
+      ];
+    }).flat(),
   };
   const book = visible(0, hasTag("|journal:"), {
     ...panel([0, 0], [320, 208], [
@@ -146,11 +151,11 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
       { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
       ...bookmarks(pages),
-      { clip: art("clip", ["70% - 31px", -14], [58, 21], 16) },
+      { clip: art("clip", ["76% - 32px", -11], [58, 21], 16) },
       { list: { ...list(), layer: 14 } },
       { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
       { close: {
-        ...press(13, [0, 0], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
+        ...press(13, [1, 1], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
         default_control: "default", hover_control: "hover", pressed_control: "pressed",
         controls: ["default", "hover", "pressed"].map(state => ({ [state]: art("corner_back_" + state) })),
       } },

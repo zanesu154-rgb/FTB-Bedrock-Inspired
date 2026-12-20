@@ -1,6 +1,7 @@
 /* The parent is the logical GUI screen. Only the outer book has a fixed
    preferred size. Each leaf scrolls independently inside the reduced frame. */
 .journal-book {
+  --ruling: #c9b48a;
   --paper: #faf0d4;
   --muted-ink: #796b52;
   position: absolute;
@@ -77,11 +78,11 @@
   mask-image: var(--j-ribbon_selected);
   background-image: var(--j-ribbon_selected);
 }
-.journal-clip { position: absolute; top: -15px; left: calc(70% - 2px); z-index: 2; transform: translateX(-50%); width: 58px; height: 21px; object-fit: fill; }
+.journal-clip { position: absolute; top: -12px; left: calc(76% - 3px); z-index: 2; transform: translateX(-50%); width: 58px; height: 21px; object-fit: fill; }
 .journal-book .journal-close {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
+  right: -2px;
+  bottom: -2px;
   width: 28px;
   height: 28px;
   background: var(--j-corner_back_default) center/contain no-repeat;
@@ -106,31 +107,24 @@
 .journal-scroll::-webkit-scrollbar { display: block; width: 2px; }
 .journal-scroll::-webkit-scrollbar-track { background: #c9bc9955; }
 .journal-scroll::-webkit-scrollbar-thumb { background: var(--j-scroll) center/100% 100%; }
-.journal-group { margin-bottom: 5px; }
+.journal-group + .journal-group { margin-top: 6px; }
 .journal-group button { text-align: left; width: 100%; }
 .journal-group button[data-journal-quest] { justify-content: flex-start; position: relative; min-height: 12px; padding: 1px 0 1px 6px; }
 .journal-group button[data-journal-quest] > span { padding: 0 2px; }
 .journal-group button[data-journal-quest] > img:last-child { margin-left: auto; }
 .journal-group button[data-journal-fold] { justify-content: flex-start; padding: 1px 0 2px; }
-.journal-group [data-journal-quest]::before {
-  content: "";
-  position: absolute;
-  left: 1px;
-  inset-block: 0;
-  width: 5px;
-  background: var(--j-line_t_right) center / 5px 5px no-repeat;
-}
+.journal-group [data-journal-fold] img { width: 7px; height: 7px; flex: none; }
+.journal-group [data-journal-fold] + button { margin-top: 1px; }
+.journal-group [data-journal-quest] > img:first-child { width: 8px; height: 8px; flex: none; }
+.journal-group [data-journal-quest]::before,
 .journal-group [data-journal-quest]::after {
   content: "";
   position: absolute;
-  left: 3px;
-  top: 0;
-  width: 1px;
-  height: 100%;
-  background: var(--j-line_t_right) center / 5px 5px repeat-y;
+  background: var(--ruling);
 }
-.journal-group [data-journal-quest]:last-child::after { height: 50%; }
-.journal-group [data-journal-quest]:last-child::before { background-image: var(--j-line_corner_bl); }
+.journal-group [data-journal-quest]::before { left: 4px; top: 50%; width: 3px; height: 1px; }
+.journal-group [data-journal-quest]::after { left: 3px; top: 0; width: 1px; height: 100%; }
+.journal-group [data-journal-quest]:last-child::after { height: calc(50% + 1px); }
 .journal-group [aria-pressed=true] > span { border-image: var(--j-highlight) 4 fill / 4px; }
 .journal-filters {
   display: flex;
@@ -144,7 +138,7 @@
 .journal-heading {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
-  grid-template-rows: 12px 10px; row-gap: 4px;
+  grid-template-rows: 12px 10px; row-gap: 9px;
   column-gap: 4px;
   align-items: center;
 }
@@ -156,9 +150,13 @@
 .journal-heading::after {
   content: "";
   position: absolute;
-  inset: 11px 0 auto 28px;
+  inset: 14px auto auto 28px;
+  width: 40px;
   height: 5px;
-  background: var(--j-line_cross) center / 5px 5px no-repeat, linear-gradient(#6e523a,#6e523a) center / 100% 1px no-repeat;
+  --stroke: linear-gradient(var(--ruling), var(--ruling));
+  background: var(--stroke) left center / 16.5px 1px no-repeat,
+    var(--stroke) center / 5px 1px no-repeat, var(--stroke) center / 1px 5px no-repeat,
+    var(--stroke) right center / 16.5px 1px no-repeat;
 }
 .journal-subtitle { grid-column: 2 / -1; color: var(--muted-ink); }
 .journal-stamp { position: relative; padding: 2px 4px; white-space: nowrap; line-height: 8px; text-align: center; font-size: 7px; }
