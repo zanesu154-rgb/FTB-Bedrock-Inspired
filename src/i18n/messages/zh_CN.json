@@ -911,6 +911,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "章节和分组合计不能超过 99 个",
   "validation.unknownChapterGroupP0": "章节所属分组不存在：{p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "章节名在游戏侧栏里放不下，会显示为「{p0}」（{p1}）",
+  "validation.fontFallback": "此字符会让游戏内整段文字变细",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "上一章要求必须有明确的前一章，章节排序不能重复",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "章节前置任务不存在或位于本章：{p0}",
   "validation.selectAtLeastOnePrerequisiteQuest": "请选择至少一个章节前置任务",

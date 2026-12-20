@@ -911,6 +911,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "A campaign can have up to 99 chapters and groups combined.",
   "validation.unknownChapterGroupP0": "Unknown chapter group: {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "The chapter title will be shortened to “{p0}” in the game sidebar ({p1}).",
+  "validation.fontFallback": "This character makes the whole line use the thin Unicode font in game.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "A previous chapter is required. Make sure the chapter order is unique.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "Prerequisite quest {p0} is missing or belongs to this chapter.",
   "validation.selectAtLeastOnePrerequisiteQuest": "Select at least one prerequisite quest.",

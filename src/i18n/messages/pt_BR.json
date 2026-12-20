@@ -911,6 +911,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "Uma campanha pode ter até 99 capítulos e grupos no total.",
   "validation.unknownChapterGroupP0": "Grupo de capítulos desconhecido: {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "O título do capítulo será abreviado para “{p0}” na barra lateral do jogo ({p1}).",
+  "validation.fontFallback": "Este caractere faz a linha inteira usar a fonte Unicode fina no jogo.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "É necessário um capítulo anterior. Verifique se não há posições repetidas na ordem dos capítulos.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "A missão exigida {p0} não existe ou pertence a este capítulo.",
   "validation.selectAtLeastOnePrerequisiteQuest": "Selecione pelo menos uma missão como pré-requisito.",

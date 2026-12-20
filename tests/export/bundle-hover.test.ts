@@ -51,7 +51,7 @@ it("truncates whole rows and includes the suffix and rarity codes in the 255-cha
   const quest = book({ ...kit, items: Array(8).fill(kit.items[0]) });
   const key = choice + ".bundle";
   const strings = detailLanguage([{ id: "q", quest }], lang, { "demo:torch": { zh_CN: "火".repeat(50), en_US: "T".repeat(50) } });
-  for (const [locale, suffix] of [["zh_CN", "…另有 4 项"], ["en_US", "…and 4 more"]]) {
+  for (const [locale, suffix] of [["zh_CN", "...另有 4 项"], ["en_US", "...and 4 more"]]) {
     const text = strings[locale][key];
     expect(text.length).toBeLessThanOrEqual(255);
     expect(text.split("\n")).toHaveLength(6);

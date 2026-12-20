@@ -33,8 +33,8 @@ export function addPageLanguage(language: LangPack, pages: BuiltPage[], width: n
       const title = strings[page.pageTitleKey]?.trim();
       const chapter = strings[page.chapterTitleKey]?.trim() || page.chapterId;
       if (!title) continue;
-      strings[pageHeadingKey(page.layoutId)] = sidebarLine(`${chapter} · ${title}`, Math.floor((width - 14) * 0.8));
-      strings[pageHintKey(page.pageTitleKey)] = sidebarLine(title, 120);
+      strings[pageHeadingKey(page.layoutId)] = sidebarLine(`${chapter} · ${title}`, Math.floor((width - 14) * 0.8 * 9 / 8));
+      strings[pageHintKey(page.pageTitleKey)] = sidebarLine(title, 135);
     }
   }
 }

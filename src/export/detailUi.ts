@@ -980,7 +980,7 @@ export function anyOfName(condition: Condition, locale: SiteLocale, itemNames?: 
   const separator = locale === "zh_CN" ? "/" : " / ";
   if (names.length <= 3) return names.join(separator);
   if (locale !== "en_US" && locale !== "zh_CN") {
-    return `${names.slice(0, 2).join(separator)} … (${message(locale, "ui.nKinds", { n: names.length })})`;
+    return `${names.slice(0, 2).join(separator)} ... (${message(locale, "ui.nKinds", { n: names.length })})`;
   }
   return locale === "zh_CN"
     ? `${names.slice(0, 2).join(separator)}${baseline.more}${names.length}${baseline.kinds}`
@@ -1062,13 +1062,13 @@ function bundleTooltip(title: string, lines: string[], locale: SiteLocale): stri
   const limit = 255;
   for (let keep = lines.length; keep > 0; keep--) {
     const rows = [title, ...lines.slice(0, keep)];
-    if (keep < lines.length) rows.push(message(locale, "ui.bundle.more", { n: lines.length - keep }));
+    if (keep < lines.length) rows.push(message(locale, "ui.bundle.more", { n: lines.length - keep }).replaceAll("…", "..."));
     const text = rows.join("\n");
     if (text.length <= limit) return text;
   }
-  const suffix = "\n" + message(locale, "ui.bundle.more", { n: lines.length });
+  const suffix = "\n" + message(locale, "ui.bundle.more", { n: lines.length }).replaceAll("…", "...");
   if (title.length + suffix.length <= limit) return title + suffix;
-  return title.slice(0, limit - suffix.length - 3).replace(/[§\uD800-\uDBFF]$/, "") + "…§r" + suffix;
+  return title.slice(0, limit - suffix.length - 3).replace(/[§\uD800-\uDBFF]$/, "") + "...§r" + suffix;
 }
 
 export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {

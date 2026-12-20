@@ -1,8 +1,11 @@
 import type { LangPack } from "../schema/lang";
+import { textWidth } from "./tooltipText";
 
 // Bedrock can treat an empty translation as missing. NBSP keeps the row blank
 // while ensuring it resolves in the active locale.
 const EMPTY_SIDEBAR_LINE = "\u00a0";
+// U+2026 is missing from default8, and one such character switches the whole line to the thin font.
+const CUT = "...";
 
 const CJK = /[\u3400-\u9fff\uf900-\ufaff]/u;
 
@@ -16,18 +19,12 @@ function lastIndex(chars: readonly string[], match: (char: string) => boolean) {
 }
 
 export function sidebarLines(text: string, width: number): [string, string] {
-  const glyphWidth = (char: string) => /[^\x00-\x7f]/u.test(char) ? 8 : char === " " ? 3 : 5;
-  const widthOf = (chars: readonly string[]) => chars.reduce((sum, char) => sum + glyphWidth(char), 0);
+  const widthOf = (chars: readonly string[]) => textWidth(chars.join(""));
   const mixed = [...text].some(isCjk);
   const remaining = [...text];
   const fill = () => {
-    let used = 0;
     const line: string[] = [];
-    while (remaining.length && used + glyphWidth(remaining[0]) <= width) {
-      const char = remaining.shift()!;
-      line.push(char);
-      used += glyphWidth(char);
-    }
+    while (remaining.length && widthOf([...line, remaining[0]]) <= width) line.push(remaining.shift()!);
     return line;
   };
   const firstLine = fill();
@@ -51,12 +48,12 @@ export function sidebarLines(text: string, width: number): [string, string] {
     if (donor > 0 && firstLine.slice(0, donor).some(isCjk)) second.unshift(...firstLine.splice(donor));
   }
   if (remaining.length) {
-    while (second.length > 1 && widthOf(second) + glyphWidth("…") > width) {
+    while (second.length > 1 && textWidth(second.join("") + CUT) > width) {
       const last = second[second.length - 1];
       if (mixed && isCjk(last) && !second.slice(0, -1).some(isCjk)) break;
       second.pop();
     }
-    second.push("…");
+    second.push(CUT);
   }
   return [firstLine.join("").trimEnd() || first, second.join("").trimStart()];
 }
@@ -64,23 +61,21 @@ export function sidebarLines(text: string, width: number): [string, string] {
 /** Sidebar row geometry (GUI units). Chapter and group rows are one line tall. */
 export const SIDEBAR_ROW = 12;
 /**
- * Room for a name, in font units of `sidebarLines` (one unit is one GUI unit at scale 0.8; names use 0.75).
+ * Room for a name, in the GUI units of `textWidth`. Names are drawn at scale 0.75.
  * A row is the full 87 of the list: the icon takes 12 (17 inside a group) and the current-chapter marker 8.
  */
 export const SIDEBAR_NAME_SCALE = 0.75;
 export const SIDEBAR_MARKER_WIDTH = 8;
-export const SIDEBAR_NAME_WIDTH = { chapter: 71, member: 66, group: 82, campaign: 81 } as const;
+export const SIDEBAR_NAME_WIDTH = { chapter: 80, member: 75, group: 93, campaign: 92 } as const;
 
 export type SidebarKind = "chapter" | "member" | "group" | "campaign";
 
-/** One line that fits `width`, ending in “…” when the text is cut. */
+/** One line that fits `width`, ending in "..." when the text is cut. */
 export function sidebarLine(text: string, width: number): string {
-  const glyphWidth = (char: string) => /[^\x00-\x7f]/u.test(char) ? 8 : char === " " ? 3 : 5;
   const chars = [...text.trim()];
-  const widthOf = (list: readonly string[]) => list.reduce((sum, char) => sum + glyphWidth(char), 0);
-  if (widthOf(chars) <= width) return chars.join("");
-  while (chars.length > 1 && widthOf(chars) + glyphWidth("…") > width) chars.pop();
-  return chars.join("").trimEnd() + "…";
+  if (textWidth(chars.join("")) <= width) return chars.join("");
+  while (chars.length > 1 && textWidth(chars.join("") + CUT) > width) chars.pop();
+  return chars.join("").trimEnd() + CUT;
 }
 
 export function sidebarKey(key: string, kind: SidebarKind, line: number) {

@@ -911,6 +911,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "В кампании может быть не более 99 глав и групп в сумме.",
   "validation.unknownChapterGroupP0": "Неизвестная группа глав: {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "На боковой панели игры название главы будет сокращено до «{p0}» ({p1}).",
+  "validation.fontFallback": "Из-за этого символа вся строка в игре отображается тонким шрифтом Unicode.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "Нужна предыдущая глава. Убедитесь, что порядковые номера глав не повторяются.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "Предварительное задание {p0} отсутствует или принадлежит этой главе.",
   "validation.selectAtLeastOnePrerequisiteQuest": "Выберите хотя бы одно предварительное задание.",
