@@ -1,8 +1,10 @@
 import type { UiControl } from "./jsonUi";
 
-// 208 units high, with a 16-unit inset at both ends. Relative row heights
-// preserve the same bookmark count when max_size reduces the book height.
-export const JOURNAL_RIBBONS = Math.floor((208 - 2 * 16) / 22);
+export const JOURNAL_RIBBONS = Math.floor((208 - 24 + 6) / 22);
+export const stampColors = { active: "#B23A2E", claimable: "#D9772B", complete: "#5B8C3A", locked: "#8A8A8A" };
+export function slotCount(value?: string | number) {
+  return value == null || String(value) === "1" ? undefined : String(value);
+}
 export const JOURNAL_FIRST_ROW = 17;
 const palette = ["#C43E30", "#EDC31B", "#82C85D", "#48CDB4", "#599BD9", "#9D77D3", "#DE799C", "#BD814F"];
 

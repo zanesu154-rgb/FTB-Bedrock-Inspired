@@ -39,7 +39,7 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
       from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
     })),
     hover_control: "highlight",
-    controls: [{ highlight: { ...art("highlight"), alpha: 0.3 } }],
+    controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
   };
 }
 
@@ -49,6 +49,11 @@ const rowText = subtractAll(NORMALIZED_HOVER, "('%.36s' * " + NORMALIZED_HOVER +
 function journalRow(slot: number): UiControl {
   const caption = (group: boolean): UiControl => ({
     ...text("#text", [group ? 9 : 18, 1], [group ? "100% - 10px" : "100% - 25px", 10]),
+    ...(!group && {
+      size: undefined, max_size: ["100% - 25px", 10],
+      anchor_from: "left_middle", anchor_to: "left_middle", offset: [18, 0],
+      controls: [{ selected: when("|selected|", art("highlight", [-2, -1], ["100% + 4px", "100% + 2px"], -1)) }],
+    }),
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
@@ -57,13 +62,16 @@ function journalRow(slot: number): UiControl {
   // to the stack. The wrapper supplies the collection scope for the binding.
   return panel([0, 0], ["100%", "100%c"], [{
     line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
-      { selected: when("|selected|", art("highlight", [15, 0], ["100% - 21px", 12])) },
+      { trunk: when("|leaf|", { ...art("line_t_right", [3, 0], [1, 4]), uv: [2, 0], uv_size: [1, 1] }) },
+      { continuation: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
+        { ...art("line_t_right", [3, 9], [1, 3]), uv: [2, 0], uv_size: [1, 1] }) },
+      { twig: when("|leaf|", { ...art("line_t_right", [6, 6], [2, 1]), uv: [2, 0], uv_size: [1, 1] }) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 3], [6, 6])) },
       { collapsed: when("|closed|", art("fold_closed", [0, 3], [6, 6])) },
       { branch: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
-        art("line_t_right", [0, 0], [8, 12])) },
-      { end: when("|last|", art("line_corner_bl", [0, 0], [8, 12])) },
+        art("line_t_right", [1, 4], [5, 5])) },
+      { end: when("|last|", art("line_corner_bl", [1, 4], [5, 5])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [8, 2], [8, 8], 3)),
       })),
@@ -82,16 +90,15 @@ function bookmarks(pages: BuiltPage[]): Children {
   }
   return Array.from(campaigns, ([campaign, chapters]) => ({
     ["ribbons_" + campaign]: visible(0, hasTag("|journal:" + campaign + "|"),
-      panel([0, 16], [30, "100% - 32px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
+      panel([0, 24], [22, "100% - 24px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
         const slot = 4 + index;
         const hex = journalColor(index, custom);
         const value = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
         const color: [number, number, number] = [value(1), value(3), value(5)];
-        const step = 100 / JOURNAL_RIBBONS;
         const ribbon = (selected: boolean) => {
-          const width = selected ? 30 : 23;
+          const width = selected ? 22 : 14;
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
-            panel([8 - width, step * index + "%"], [width, step + "% - 1px"], [
+            panel([selected ? -16 : -10, 22 * index], [width, 16], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
               { press: press(slot) },
             ]));
@@ -135,15 +142,15 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
   };
   const book = visible(0, hasTag("|journal:"), {
     ...panel([0, 0], [320, 208], [
-      { frame: { ...placement([0, 0], full, 0), type: "image", texture: "textures/ui/book_frame" } },
-      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"]), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
-      { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"]), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
+      { frame: { ...placement([0, 0], full, 12), type: "image", texture: "textures/ui/book_frame" } },
+      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
+      { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
       ...bookmarks(pages),
-      { clip: art("clip", ["70% - 24px", -7], [48, 14], 3) },
-      { list: list() },
-      { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 4) },
+      { clip: art("clip", ["70% - 31px", -14], [58, 21], 16) },
+      { list: { ...list(), layer: 14 } },
+      { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
       { close: {
-        ...press(13, ["100% - 24px", "100% - 24px"], [24, 24]), layer: 15,
+        ...press(13, [0, 0], [28, 28]), anchor_from: "bottom_right", anchor_to: "bottom_right", layer: 30,
         default_control: "default", hover_control: "hover", pressed_control: "pressed",
         controls: ["default", "hover", "pressed"].map(state => ({ [state]: art("corner_back_" + state) })),
       } },

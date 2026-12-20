@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import type { QuestState } from "../export/contract";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
-import { journalColor, JOURNAL_RIBBONS } from "../export/journal";
+import { journalColor, JOURNAL_RIBBONS, stampColors, slotCount } from "../export/journal";
 import { conditionIconItem } from "../schema/conditionArt";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -28,7 +28,6 @@ type Props = {
 };
 
 const filters = ["all", "complete", "active"] as const;
-const stamps = { active: "#af352c", locked: "#7b7669", claimable: "#cf701e", complete: "#43863d" };
 const prefix = "textures/tzgq/journal/journal_";
 
 // The browser supplies the vanilla paper and binding in CSS. The hand-drawn
@@ -93,7 +92,7 @@ export function JournalPreview(props: Props) {
       const active = scoped === chapter;
       return <button key={chapter.id} className="journal-ribbon" data-journal-ribbon={chapter.id}
         aria-pressed={active} disabled={!enabled} title={text(chapter.titleKey)} aria-label={text(chapter.titleKey)}
-        style={{ top: (16 + 22 * i) / 208 * 100 + "%", backgroundColor: journalColor(i, chapter.color) }}
+        style={{ top: 23 + 22 * i, backgroundColor: journalColor(i, chapter.color) }}
         onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
     })}
     <div className="journal-list">
@@ -142,7 +141,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
     <div className="journal-heading">
       <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
       <div className="journal-heading-title"><McText text={text(quest.titleKey)} /></div>
-      <span className="journal-stamp" style={{ color: stamps[state] }}>{label(state)}</span>
+      <span className="journal-stamp" style={{ color: stampColors[state] }}>{label(state)}</span>
       <span className="journal-subtitle">{chapter && <McText text={text(chapter.titleKey)} />}</span>
     </div>
     <div className="journal-scroll">
@@ -154,7 +153,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         const src = (item && icon(item)) || image(conditionArt(entry));
         const action = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         return <div key={index} className="journal-condition">
-          <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}</div>
+          <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{"count" in entry && <span>{slotCount(entry.count)}</span>}</div>
           <div>{entryName("condition." + index)}
             <div className="journal-progress">{conditionProgressText(entry, done)}<i data-done={done} /></div>
           </div>
@@ -167,7 +166,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
           const src = (reward.type === "item" ? icon(reward.itemId) : "icon" in reward && reward.icon && icon(reward.icon)) || image(rewardArt(reward));
           return <button key={i} className="journal-slot" title={entryName("reward." + i)}
             disabled={state !== "claimable"} onClick={() => checkOrClaim(quest)}>
-            {src && <img src={src} alt="" />}<span>{rewardCountText(reward)}</span>
+            {src && <img src={src} alt="" />}<span>{slotCount(rewardCountText(reward))}</span>
           </button>;
         })}
       </div>

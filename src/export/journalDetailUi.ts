@@ -5,7 +5,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { journalScroll } from "./journal";
+import { journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
@@ -72,22 +72,22 @@ function modal(control: UiControl): UiControl {
 }
 
 function sharedControls(d: number): UiControl {
-  const stamps: [string, string, NonNullable<UiControl["color"]>][] = [
-    ["active", "active", [0.69, 0.21, 0.17]], ["claimable", "claimable", [0.81, 0.44, 0.12]],
-    ["complete", "done", [0.26, 0.53, 0.24]], ["locked", "locked", [0.48, 0.46, 0.41]],
-  ];
+  const stamps = (Object.keys(stampColors) as (keyof typeof stampColors)[]).map(state => {
+    const hex = stampColors[state];
+    const channel = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
+    const color: UiControl["color"] = [channel(1), channel(3), channel(5)];
+    return { state, color, key: state === "complete" ? "done" : state };
+  });
   const stampPosition = box("100% - 55px", 1, 54, 14);
   const pinPosition = box(0, 0, "50% - 2px", full);
   const claimPosition = box("50% + 2px", 0, "50% - 2px", full);
   return gate(DETAIL_PANEL_MARKER, 0, {
     ...panel, size: [full, full], layer: 3,
     controls: [
-      ...stamps.map(([state, key, color]) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
-        ...panel, ...stampPosition,
-        controls: [
-          { border: { ...image("stamp"), color } },
-          { state: { ...label("tzgq.ui.journal_" + key, box(2, 0, "100% - 4px", full), 0.7), color, text_alignment: "center" } },
-        ],
+      ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
+        ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
+        anchor_from: "top_right", anchor_to: "right_middle", offset: [-5, 6],
+        controls: [{ border: { ...image("stamp", box(-4, -2, "100% + 8px", "100% + 4px")), layer: -1, color } }],
       }) })),
       { cooldown: gate("|cooldown|", d + 4, {
         ...panel, ...stampPosition, controls: [{ time: progress(d + 2, box(0, 0, full, full)) }],
@@ -107,6 +107,12 @@ function sharedControls(d: number): UiControl {
       { confirmation: modal(detailConfirmation(d, "prototype")) },
     ],
   });
+}
+
+function quantity(x: number, y: number, text: string): UiControl {
+  return { ...box(x, y, 18, 18), type: "panel", layer: 5, controls: [{ quantity: {
+    ...countBadgeBase(0, 0), text, anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
+  } }] };
 }
 
 function heading(section: string, amount: UiControl): UiControl {
@@ -152,18 +158,18 @@ export function journalDetails(
     quest.rewards.slice(0, DETAIL_LIMIT).forEach((reward, i) => {
       const x = i * 22;
       const key = prefix + ".reward." + i;
-      const count = rewardCountText(reward);
+      const count = slotCount(rewardCountText(reward));
       const hint = reward.type === "choice" ? "choose" : lotteryAnimated(reward) ? "lottery" : "claim";
       rewards.push(
-        { ["reward_slot_" + i]: image("slot", box(x, 0, 20, 20)) },
-        { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 16, 16)) },
+        { ["reward_slot_" + i]: image("slot", box(x, 0, 18, 18)) },
+        { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 14, 14)) },
         { ["reward_done_" + i]: gate("|claimed|", d + 11 + i, {
           ...image("badge_done", box(x + 11, 0, 9, 9)), layer: 4,
         }) },
         { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
           language, undefined, viewport, rewardTooltipExtra(reward, key)) },
       );
-      if (count !== undefined) rewards.push({ ["reward_count_" + i]: { ...countBadgeBase(x, 0), text: count } });
+      if (count !== undefined) rewards.push({ ["reward_count_" + i]: quantity(x, 0, count) });
     });
 
     // Auto-height text plus fixed-size entry rows scroll together. The title
@@ -185,6 +191,7 @@ export function journalDetails(
             controls: [
               { slot: image("slot", box(0, 1, 18, 18)) },
               { done: gate("|done|", status, { ...image("slot_done", box(0, 1, 18, 18)), layer: 1 }) },
+              ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 1, String(entry.count)) }] : []),
               { target: icon(conditionArt(entry, textures), box(2, 3, 14, 14)) },
               { name: label(prefix + ".condition." + i, box(21, 0, "100% - 62px", 11), 0.8) },
               { count: progress(d + DETAIL_PROGRESS_START + i, box(21, 11, 42, 9), 0.65) },
@@ -206,7 +213,8 @@ export function journalDetails(
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
-        { gem: image("divider_gem", box(28, 12, 38, 3)) },
+        { rule: { ...image("line_cross", box(28, 13, "100% - 30px", 1)), uv: [2, 2], uv_size: [1, 1] } },
+        { cross: image("line_cross", box("50% + 11px", 11, 5, 5)) },
         { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 0.8), color: faded } },
         { body: {
           ...box(0, 29, full, "100% - 47px"), type: "panel", clips_children: true,
