@@ -220,6 +220,9 @@ type EditorState = {
 
 const packChanges = new WeakMap<HistoryEntry, { before: PackCatalog; after: PackCatalog }>();
 
+// A channel never receives its own messages. Notify other open export dialogs only after commit.
+export const projectUpdates = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+  ? new BroadcastChannel("btb.project.saved") : undefined;
 const projectRevisions = new Map<string, number>();
 // A legacy row stays untouched while browsing, changing locale or exporting
 // a backup. Its first content save upgrades both stores together.
@@ -1914,6 +1917,9 @@ async function persistProject(state: EditorState) {
     dismissedGuide: state.dismissedGuide,
     updatedAt: Date.now(),
   });
+  const notify = () => projectUpdates?.postMessage(state.projectId);
+  if (Dexie.currentTransaction) Dexie.currentTransaction.on("complete", notify);
+  else notify();
 }
 
 export function viewFrom(state: EditorState) {

@@ -95,3 +95,27 @@ it("revokes fallback download urls when the dialog closes", async () => {
     URL.revokeObjectURL = original;
   }
 });
+
+it("invalidates immediately on content or size changes and ignores obsolete asynchronous results", async () => {
+  vi.useFakeTimers();
+  const { root, el } = mount();
+  roots.push(root);
+  let finish!: (value: string) => void;
+  const first = new Promise<string>(resolve => { finish = resolve; });
+  function Content({ token }: { token: object }) {
+    const { calculating, value } = useDebouncedPreview(token, true, () => token === original ? first : Promise.resolve("fresh"));
+    return createElement("span", null, calculating ? "pending" : value);
+  }
+  const original = { content: 1, width: 512 };
+  const render = async (token: object) => {
+    await act(async () => { root.render(createElement(Content, { token })); });
+    expect(el.textContent).toBe("pending");
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  };
+  await render(original);
+  await render({ ...original, content: 2 });
+  await act(async () => { finish("stale"); });
+  expect(el.textContent).toBe("fresh");
+  await render({ content: 2, width: 360 });
+  expect(el.textContent).toBe("fresh");
+});

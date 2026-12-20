@@ -783,6 +783,26 @@ function itemTexture() {
   };
 }
 
+/** Reissue an already checked pack without touching artwork, scripts or external dependencies. */
+export async function withPackVersion(pack: PackResult, version: ExportIdentity["version"]): Promise<PackResult> {
+  const files = new Map(pack.files);
+  const bp = "Quests_BP/manifest.json";
+  const rp = "Quests_RP/manifest.json";
+  const resourceId = JSON.parse(decode(files.get(rp))).header.uuid;
+  for (const path of [bp, rp]) {
+    const manifest = JSON.parse(decode(files.get(path)));
+    manifest.header.version = version;
+    for (const module of manifest.modules) module.version = version;
+    if (path === bp) {
+      for (const dependency of manifest.dependencies) {
+        if (dependency.uuid === resourceId) dependency.version = version;
+      }
+    }
+    putText(files, path, JSON.stringify(manifest, null, 2) + "\n");
+  }
+  return { ...pack, files, bytes: await zipBytes(files) };
+}
+
 async function zipBytes(files: Map<string, Uint8Array>): Promise<Uint8Array> {
   const zip = new JSZip();
   for (const path of [...files.keys()].sort()) {

@@ -94,6 +94,8 @@ try {
     await openBookItem();
     assert.equal(await starterBook.isChecked(), false);
     await starterBook.check();
+    // Force the manual retry path so the busy-state assertions exercise an actual build.
+    await mobile.route("**/template/manifest.json", route => route.abort(), { times: 1 });
     await panel.locator(".modal-action").tap();
     await openExport();
     assert.equal(await dialog.getByLabel("开局赠送任务书").count(), 0);
