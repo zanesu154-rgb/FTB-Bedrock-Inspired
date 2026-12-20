@@ -19,6 +19,7 @@ import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi"
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { namedPageKey } from "../export/pageTitles";
 import { sidebarLabel } from "../export/sidebarText";
+import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
@@ -292,6 +293,11 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     for (const chapter of campaign.chapters) {
       if (chapter.group && !groupIds.has(chapter.group)) {
         push({ severity: "error", code: "chapter.group.unknown", message: message(site, "validation.unknownChapterGroupP0", { p0: chapter.group }), loc: { ...loc, chapterId: chapter.id, field: "group" } });
+      }
+      const englishChapter = ctx.lang.en_US?.[chapter.titleKey] ?? "";
+      if (FONT_FALLBACK_MARKS.test(englishChapter)) {
+        push({ severity: "warning", code: "font.fallback", message: message(site, "validation.fontFallback"),
+          loc: { ...loc, chapterId: chapter.id, field: "titleKey" } });
       }
       for (const [locale, strings] of Object.entries(ctx.lang ?? {})) {
         const name = strings[chapter.titleKey];
@@ -684,6 +690,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       considerIcon(site, quest.icon, ctx, { ...qloc, field: "icon" }, push);
       for (const icon of quest.iconIds ?? []) considerIcon(site, icon, ctx, { ...qloc, field: "icon" }, push);
+      if (FONT_FALLBACK_MARKS.test(ctx.lang.en_US?.[quest.titleKey] ?? "")) {
+        push({ severity: "warning", code: "font.fallback", message: message(site, "validation.fontFallback"),
+          loc: { ...qloc, field: "titleKey" } });
+      }
       for (const key of [quest.titleKey, quest.descriptionKey]) {
         if (!bountyDetails && !key.startsWith(`tzgq.campaign.${campaign.id}.`)) {
           push({ severity: "error", code: "id.syntax", message: message(site, "validation.textKeyP0MustStartWithTheCampaign", { p0: key }), loc: qloc });
@@ -720,6 +730,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
         const title = namedPageKey(page, ctx.lang);
+        if (title && FONT_FALLBACK_MARKS.test(ctx.lang.en_US?.[title] ?? "")) {
+          push({ severity: "warning", code: "font.fallback", message: message(site, "validation.fontFallback"),
+            loc: { ...ploc, field: "titleKey" } });
+        }
         if (title) for (const locale of Object.keys(ctx.lang)) {
           const chapterName = resolveProjectText(ctx.lang, locale, chapter.titleKey).value.trim();
           const pageName = resolveProjectText(ctx.lang, locale, title).value.trim();

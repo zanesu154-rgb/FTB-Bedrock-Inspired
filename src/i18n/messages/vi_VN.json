@@ -908,6 +908,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "Tổng số chương và nhóm trong một chiến dịch không được vượt quá 99.",
   "validation.unknownChapterGroupP0": "Không nhận diện được nhóm chương: {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "Tiêu đề chương sẽ được rút gọn thành “{p0}” trên thanh bên trong trò chơi ({p1}).",
+  "validation.fontFallback": "Ký tự này khiến cả dòng trong trò chơi chuyển sang phông Unicode mảnh.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "Cần có chương trước. Hãy đảm bảo các chương không trùng số thứ tự.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "Nhiệm vụ tiên quyết {p0} bị thiếu hoặc thuộc chính chương này.",
   "validation.selectAtLeastOnePrerequisiteQuest": "Chọn ít nhất một nhiệm vụ tiên quyết.",

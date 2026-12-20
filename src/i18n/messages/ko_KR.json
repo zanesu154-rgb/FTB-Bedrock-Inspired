@@ -908,6 +908,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "한 캠페인의 챕터와 그룹은 합계 99개까지 허용됩니다.",
   "validation.unknownChapterGroupP0": "알 수 없는 챕터 그룹: {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "게임 사이드바에서 챕터 제목이 ‘{p0}’(으)로 줄여서 표시됩니다({p1}).",
+  "validation.fontFallback": "이 문자가 있으면 게임에서 해당 줄 전체가 가는 유니코드 글꼴로 바뀝니다.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "이전 챕터가 필요합니다. 챕터 순서가 중복되지 않는지 확인하세요.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "선행 퀘스트 {p0}이(가) 없거나 이 챕터에 속해 있습니다.",
   "validation.selectAtLeastOnePrerequisiteQuest": "선행 퀘스트를 하나 이상 선택하세요.",

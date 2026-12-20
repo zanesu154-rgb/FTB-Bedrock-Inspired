@@ -908,6 +908,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "Une campagne peut contenir au maximum 99 chapitres et groupes au total.",
   "validation.unknownChapterGroupP0": "Groupe de chapitres inconnu : {p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "Le titre du chapitre sera abrégé en « {p0} » dans la barre latérale du jeu ({p1}).",
+  "validation.fontFallback": "Ce caractère fait passer toute la ligne à la police Unicode fine dans le jeu.",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "Un chapitre précédent est requis. Vérifiez que chaque chapitre occupe un rang distinct.",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "La quête prérequise {p0} est absente ou appartient à ce chapitre.",
   "validation.selectAtLeastOnePrerequisiteQuest": "Sélectionnez au moins une quête prérequise.",

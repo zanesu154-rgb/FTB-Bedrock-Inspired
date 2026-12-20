@@ -908,6 +908,7 @@
   "validation.aCampaignCanHaveUpTo99Chapters": "1キャンペーンに含められる章とグループは合計99件までです。",
   "validation.unknownChapterGroupP0": "不明な章グループ：{p0}",
   "validation.theChapterTitleWillBeShortenedToP0": "ゲーム内のサイドバーで章のタイトルは「{p0}」に短縮されます（{p1}）。",
+  "validation.fontFallback": "この文字があると、ゲーム内のその行全体が細いUnicodeフォントになります。",
   "validation.aPreviousChapterIsRequiredMakeSureThe": "前の章が必要です。章の順序に重複がないか確認してください。",
   "validation.prerequisiteQuestP0IsMissingOrBelongsTo": "前提クエスト{p0}が存在しないか、この章に属しています。",
   "validation.selectAtLeastOnePrerequisiteQuest": "前提クエストを1件以上選んでください。",
