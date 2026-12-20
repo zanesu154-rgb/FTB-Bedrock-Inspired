@@ -24,7 +24,7 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin/*@journal*/, journal = false/*@end*/) {
   const slots = Array.from({ length: 39 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
@@ -77,6 +77,13 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     } else {
       data(31 + i, `${compactCount(count)}/${compactCount(target)}`);
     }
+// @journal-begin
+    if (journal) {
+      const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
+      const level = saved.done ? 10 : Math.min(10, Math.max(0, Math.floor(10 * fraction) || 0));
+      slots[5 + i].text += `|bar:${level}|`;
+    }
+// @journal-end
     if (!pending && !inChoice && !inLottery && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
   quest.rewards.forEach((entry, i) => {
@@ -132,6 +139,19 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       if (status === "time") data(2, formatCooldown(bounty.remainingMs));
     }
   }
+// @journal-begin
+  if (journal) {
+    const done = quest.conditions.filter(entry => record.conditions[entry.id]?.done).length;
+    data(0, `${done}/${quest.conditions.length}`);
+    // The footer delegates to the same reward action (including choices and
+    // lotteries), preserving the original revision checks and confirmations.
+    if (state === "claimable" && slots[1]?.action?.kind === "inspect") {
+      const index = quest.rewards.findIndex(entry => !Object.hasOwn(record.rewards, entry.id));
+      const action = index >= 0 && slots[23 + index]?.action;
+      if (action) slots[1] = { text: "|enabled|claim|", action };
+    }
+  }
+// @journal-end
   return slots;
 }
 

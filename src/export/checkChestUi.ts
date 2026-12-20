@@ -1,3 +1,4 @@
+import { JOURNAL_FIRST_ROW } from "./journal";
 import { hasChainedSubtraction } from "./uiExpression";
 import { containerSlots } from "./layout";
 import { uiText } from "../i18n/messages";
@@ -16,6 +17,7 @@ import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS, BOUNTY_PAGE } from "../sche
 
 const path = "Quests_RP/ui/chest_screen.json";
 const vanilla = new Set([
+  "textures/ui/book_frame", "textures/ui/book_pageedge_left", "textures/ui/book_pageedge_right",
   OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, BOUNTY_FAILED_TEXTURE,
   "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
@@ -86,7 +88,10 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       shell?.collection_name !== "container_items") fail(uiText("error.checkChestUi.18"));
   const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
-  const detailStart = Math.max(controls.has("tzgq_bounty_board") ? BOUNTY_ACTION_SLOTS + 1 : 1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
+  const journal = controls.get("tzgq_journal");
+  const journalDetails = new Map(children(new Map(children(journal)).get("right")));
+  const detailStart = journal ? JOURNAL_FIRST_ROW + children(doc.journal_rows).length :
+    Math.max(controls.has("tzgq_bounty_board") ? BOUNTY_ACTION_SLOTS + 1 : 1, ...allPages.map(page => page.actions.length + page.edges.length + 1));
   const expectedDetails = new Set<string>();
   function visitDetail(name: string, parent: UiControl) {
     for (const [key, control] of children(parent)) {
@@ -101,7 +106,56 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       visitDetail(name, control);
     }
   }
+  if (journal) {
+    const name = "tzgq_journal";
+    if (journal.collection_index !== 0 || !journal.bindings?.some(b => b.source_property_name === hasTag("|journal:"))) {
+      fail(uiText("error.checkChestUi.21", { p0: name }));
+    }
+    if (containerSlots(detailStart - 1, controls.has("tzgq_bounty_board")) > CONTAINER_SLOTS) {
+      fail(uiText("error.checkChestUi.28", { p0: name }));
+    }
+    const buttons = new Set<number>();
+    function checkList(parent: UiControl) {
+      for (const [key, control] of children(parent)) {
+        if (key === "right") continue;
+        const slot = control.collection_index;
+        if (control.type === "button") {
+          if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 1 || slot >= detailStart ||
+              !Array.isArray(control.button_mappings) || !control.button_mappings.some(mapping => mapping.to_button_id === "button.container_auto_place")) {
+            fail(uiText("error.checkChestUi.24", { p0: name, p1: key, p2: slot }));
+          } else buttons.add(slot);
+        }
+        if (control.texture && !vanilla.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
+          fail(uiText("error.checkChestUi.20", { p0: name, p1: key, p2: control.texture }));
+        }
+        checkList(control);
+      }
+    }
+    checkList(journal);
+    for (let slot = 1; slot < detailStart; slot++) {
+      if (slot >= 4 && slot <= 11 || slot === 16) continue; // chapter-dependent bookmarks and scope label
+      if (!buttons.has(slot)) fail(uiText("error.checkChestUi.24", { p0: name, p1: "journal", p2: slot }));
+    }
+    for (const [key, control] of journalDetails) visitDetail(key, control);
+    for (const [key, control] of Object.entries(doc)) {
+      if (key.startsWith("journal_body_") || key.startsWith("journal_progress_")) visitDetail(key, control as UiControl);
+    }
+  }
   for (const page of allPages) {
+    if (journal) {
+      if (!("journal" in page && page.journal) || page.detailStart !== detailStart || page.actions.length || page.edges.length) {
+        fail(uiText("error.checkChestUi.27", { p0: page.token }));
+      }
+      for (const id of Object.values(page.details ?? {})) {
+        const name = "tzgq_detail_" + id;
+        if (expectedDetails.has(name) || !journalDetails.has(name) ||
+            !markers.some(marker => marker.name === "tzgq_journal/right/" + name && marker.text === detailMarker(id))) {
+          fail(uiText("error.checkChestUi.31", { p0: name }));
+        }
+        expectedDetails.add(name);
+      }
+      continue;
+    }
     const id = page.token.split("/").at(-1);
     const name = `tzgq_page_${id}`;
     const root = controls.get(name);

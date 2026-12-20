@@ -186,7 +186,7 @@ type EditorState = {
   setConditionText: (questId: string, conditionId: string, value: string) => void;
   setSkin: (skinId: SkinId) => void;
   setName: (name: string, id?: string) => Promise<void>;
-  updateChapter: (id: string, patch: Partial<Pick<Chapter, "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background" | "lockedProgress">>) => void;
+  updateChapter: (id: string, patch: Partial<Pick<Chapter, "color" | "requires" | "hiddenUntilUnlocked" | "completionToast" | "completionSound" | "background" | "lockedProgress">>) => void;
   setCampaignLockedProgress: (value: Chapter["lockedProgress"]) => void;
   setBookBackground: (background: QuestConfig["background"]) => void;
   activeLayer?: string;

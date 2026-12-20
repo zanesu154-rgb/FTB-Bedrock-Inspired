@@ -138,6 +138,14 @@ function populate(view, snapshot = snapshotFor(view)) {
   rollAllRepeatables(scope, campaign, campaign.quests, snapshot);
   inspect(player, campaign, scope, false, undefined, snapshot);
   markSeen(view, snapshot);
+// @journal-begin
+  const layout = layouts[campaign.id][chapter.id][page.id];
+  if (layout.journal) {
+    if (view.detail) resetDetail(view, () => {});
+    view.journal = { start: layout.detailStart, filter: "all", folded: new Set(), page: 0 };
+    return refreshJournal(view, snapshot, true);
+  }
+// @journal-end
   refreshGraph(view, snapshot);
   syncSlot(container, 0, view.slots[0]);
   const preference = campaignPreference(readPreference(player), campaign.id);
@@ -198,8 +206,155 @@ function visibilityFor(view, quest, snapshot) {
   return questVisibility(quest, snapshot, pageForQuest(view.campaign, quest));
 }
 
+// @journal-begin
+// Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
+// one row control can localize any title without knowing every quest ID.
+const JOURNAL_FIRST_ROW = 17;
+const journalLabel = (flags, key) => flags.padEnd(36, "_") + key;
+
+function relatedQuests(view, snapshot) {
+  const { campaign, detail } = view;
+  const from = detail.quest;
+  const links = layouts[campaign.id][from.chapterId][from.pageId].related?.[from.id];
+  if (!links?.length) return;
+  const ids = new Set();
+  for (const quest of campaign.quests) {
+    if (!links.includes("quest:" + quest.id) && !links.includes("chapter:" + quest.chapterId) &&
+        !links.includes("page:" + quest.pageId)) continue;
+    const chapter = campaign.chapters.find(ch => ch.id === quest.chapterId);
+    if (canUseChapter(view, chapter, snapshot) && visibilityFor(view, quest, snapshot) !== "hidden") ids.add(quest.id);
+  }
+  return ids.size ? ids : undefined;
+}
+
+function journalRows(view, snapshot) {
+  const { journal, campaign } = view;
+  const rows = [];
+  const accepts = state => journal.filter === "all" ||
+    (journal.filter === "active" ? state === "active" || state === "claimable" : state === "complete");
+  function group(id, title, entries, locked = false) {
+    if (!entries.length && !locked) return;
+    const closed = locked || journal.folded.has(id);
+    rows.push({ text: journalLabel(locked ? "|group||closed||disabled|" : closed ? "|group||closed|" : "|group||open|", title),
+      action: locked ? undefined : { kind: "fold", id } });
+    if (!closed) entries.forEach((entry, index) => rows.push({ ...entry, last: index === entries.length - 1 }));
+  }
+
+  const pins = pinnedQuests(view, snapshot).filter(({ quest, state }) =>
+    (!journal.related || journal.related.has(quest.id)) && (!journal.scope || journal.scope === quest.chapterId) && accepts(state));
+  const pinned = new Set(pins.map(({ quest }) => quest.id));
+  group("@pins", "tzgq.ui.pinned", pins.map(({ quest, state }) => ({ quest, state })));
+  for (const chapter of campaign.chapters) {
+    if (journal.scope && chapter.id !== journal.scope) continue;
+    const locked = !canUseChapter(view, chapter, snapshot);
+    if (locked && chapter.hiddenUntilUnlocked) continue;
+    const entries = [];
+    // Layout.details preserves page order. An all-hidden page contributes no
+    // rows, including when skipWhenEmpty is enabled.
+    if (!locked) for (const page of chapter.pages) {
+      const ids = Object.keys(layouts[campaign.id][chapter.id][page.id].details);
+      for (const id of ids) {
+        if (pinned.has(id) || journal.related && !journal.related.has(id)) continue;
+        const quest = campaign.questsById.get(id);
+        const visibility = questVisibility(quest, snapshot, page);
+        if (visibility === "hidden") continue;
+        const state = visibility === "secret" ? "locked" : stateFor(view.scope, campaign, quest, undefined, snapshot);
+        if (accepts(state)) entries.push({ quest, state, secret: visibility === "secret" });
+      }
+    }
+    if (!locked || !journal.related) group(chapter.id, chapter.titleKey, entries, locked);
+  }
+  return rows;
+}
+
+function refreshJournal(view, snapshot, selectFirst = false) {
+  const { campaign, journal, container } = view;
+  const slots = [{ text: `|journal:${campaign.id}|` }];
+  for (const id of ["all", "complete", "active"]) {
+    slots.push({ text: id === journal.filter ? "|selected|" : "|filter|", action: { kind: "filter", id } });
+  }
+  for (let i = 0; i < 8; i++) {
+    const chapter = campaign.chapters[i];
+    const hidden = !chapter || (chapter.hiddenUntilUnlocked && !canUseChapter(view, chapter, snapshot));
+    slots.push(hidden ? { text: "|hidden|" } : { text: chapter.id === journal.scope ? "|selected|" : "|ribbon|",
+      action: { kind: "ribbon", id: chapter.id } });
+  }
+  slots.push({ text: "|enabled|", action: { kind: "back" } }, { text: "|enabled|", action: { kind: "close" } });
+  const rows = journalRows(view, snapshot);
+  const capacity = journal.start - JOURNAL_FIRST_ROW;
+  const lastPage = Math.max(0, Math.ceil(rows.length / capacity) - 1);
+  journal.page = Math.min(lastPage, Math.max(0, journal.page));
+  for (const step of [-1, 1]) {
+    const target = journal.page + step;
+    slots.push(target >= 0 && target <= lastPage
+      ? { text: "|enabled|", action: { kind: "sheet", id: target } } : { text: "|disabled|" });
+  }
+  slots.push({ text: journal.related ? "tzgq.ui.journal_related" : campaign.chapters.find(chapter => chapter.id === journal.scope)?.titleKey ?? "tzgq.ui.journal_all_quests" });
+  const page = rows.slice(journal.page * capacity, (journal.page + 1) * capacity);
+  // Keep a selected row when narrowing the list, but never leave details
+  // behind after a filter, fold or bookmark removes it.
+  if (selectFirst && view.detail && !page.some(row => !row.secret && row.quest === view.detail.quest)) {
+    resetDetail(view, () => {});
+  }
+  const selected = view.detail?.quest ?? (selectFirst ? page.find(row => row.quest && !row.secret)?.quest : undefined);
+  for (const row of page) {
+    const { quest, state, secret, last } = row;
+    if (!quest) slots.push(row);
+    else {
+      const flags = `|leaf||${state}|${secret ? "|disabled|" : selected === quest ? "|selected|" : ""}${last ? "|last|" : ""}`;
+      slots.push({ text: journalLabel(flags, secret ? "???" : quest.titleKey),
+        action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
+    }
+  }
+  for (let i = 1; i < Math.max(slots.length, view.slots.length); i++) syncSlot(container, i, slots[i]);
+  view.slots = slots;
+  if (!view.detail) {
+    syncSlot(container, 0, slots[0]);
+    if (selected) selectJournalQuest(view, selected.id, snapshot);
+  }
+}
+
+function selectJournalQuest(view, id, snapshot) {
+  const quest = view.campaign.questsById.get(id);
+  const chapter = view.campaign.chapters.find(entry => entry.id === quest?.chapterId);
+  if (!chapter || !canUseChapter(view, chapter, snapshot) || visibilityFor(view, quest, snapshot) !== "visible") return;
+  view.chapter = chapter;
+  view.page = pageForQuest(view.campaign, quest);
+  showQuest(view, id, undefined, snapshot);
+}
+
+function journalAction(view, action, snapshot) {
+  const { journal, detail } = view;
+  if (action.kind === "close") return forget(view.player.id);
+  // A confirmation, picker or lottery owns input until dismissed.
+  if (detail && (detail.pending || detail.lottery || Number.isInteger(detail.choice))) return;
+  if (action.kind === "back") return openModal(view, "|modal:campaign|");
+  if (action.kind === "journalQuest") {
+    selectJournalQuest(view, action.id, snapshot);
+    refreshJournal(view, snapshot);
+    return;
+  }
+  if (action.kind === "fold") {
+    if (!journal.folded.delete(action.id)) journal.folded.add(action.id);
+    return refreshJournal(view, snapshot, true);
+  }
+  if (action.kind === "filter" || action.kind === "ribbon") journal.related = undefined;
+  if (action.kind === "filter") journal.filter = action.id;
+  if (action.kind === "ribbon") {
+    const chapter = view.campaign.chapters.find(entry => entry.id === action.id);
+    if (!chapter || !canUseChapter(view, chapter, snapshot)) return;
+    journal.scope = action.id === journal.scope ? undefined : action.id;
+    journal.folded.delete(action.id);
+  }
+  journal.page = action.kind === "sheet" ? action.id : 0;
+  refreshJournal(view, snapshot, true);
+}
+// @journal-end
 function refreshGraph(view, snapshot = snapshotFor(view)) {
   const { campaign, scope, chapter, page, container } = view;
+// @journal-begin
+  if (view.journal) return refreshJournal(view, snapshot);
+// @journal-end
   const slots = chestSlots(layouts[campaign.id][chapter.id][page.id], campaign.questsById,
     quest => stateFor(scope, campaign, quest, undefined, snapshot), dependencyState, id => {
       const chapter = campaign.chapters.find(entry => entry.id === id);
@@ -492,8 +647,16 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.slots = detailSlots(
     detail.quest, record, state, detail.pending,
     (id, entry) => entry ? collectCount(counts, entry) : counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
-    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery, undefined, pinStatus(view, detail.quest, snapshot),
+    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery, undefined, pinStatus(view, detail.quest, snapshot),/*@journal*/ Boolean(view.journal),/*@end*/
   );
+// @journal-begin
+  if (view.journal) {
+    // The list replaces both graph navigation arrows. Reuse one of their slots.
+    detail.slots[37] = undefined;
+    detail.slots[3] = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && relatedQuests(view, snapshot)
+      ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
+  }
+// @journal-end
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 }
@@ -590,9 +753,19 @@ function pollDetail(view) {
       const stack = container.getItem(detail.start + i);
       return entry ? stack?.typeId !== BUTTON || stack.amount !== (entry.action ? 2 : 1) || stack.nameTag !== entry.text : Boolean(stack);
     });
+// @journal-begin
+  if (view.journal && clicked < 0) {
+    const index = pressedSlot(container, view.slots, 0);
+    if (index >= 0) {
+      clearButtons(player);
+      syncSlot(container, index, view.slots[index]);
+      return activate(view, view.slots[index].action);
+    }
+  }
+// @journal-end
   let graphChanged = false;
   view.slots.forEach((entry, i) => {
-    if (entry.action && syncSlot(container, i, entry)) graphChanged = true;
+    if (/*@journal*/!view.journal && /*@end*/entry.action && syncSlot(container, i, entry)) graphChanged = true;
   });
   if (dirty || graphChanged) clearButtons(player);
   if (record.revision !== detail.revision || cycle !== (detail.cycle ?? 0) || state !== detail.state) {
@@ -602,6 +775,9 @@ function pollDetail(view) {
     const action = detail.slots[clicked].action;
     if (["pin", "unpin", "pin_limit"].includes(action.kind)) {
       togglePin(view, detail.quest, snapshot);
+// @journal-begin
+      if (view.journal) refreshJournal(view, snapshot);
+// @journal-end
       updateDetail(view, snapshot);
       return;
     }
@@ -611,6 +787,14 @@ function pollDetail(view) {
       if (origin) openModal(view, origin);
       return;
     }
+// @journal-begin
+    if (view.journal && action.kind === "related") {
+      Object.assign(view.journal, { related: relatedQuests(view, snapshot), filter: "all", page: 0, scope: undefined, folded: new Set() });
+      refreshJournal(view, snapshot, true);
+      if (view.detail === detail) updateDetail(view, snapshot);
+      return;
+    }
+// @journal-end
     if (action.kind === "nav_prev" || action.kind === "nav_next") {
       const nav = navTargets(view, detail.quest, snapshot);
       const targets = action.kind === "nav_prev" ? nav.prev.targets : nav.next.targets;
@@ -937,6 +1121,9 @@ function activate(view, action) {
   }
   const snapshot = snapshotFor(view);
   if (!canUseChapter(view, view.chapter, snapshot)) return;
+// @journal-begin
+  if (view.journal) return journalAction(view, action, snapshot);
+// @journal-end
   if (action.kind === "quest") return showQuest(view, action.id, undefined, snapshot);
   if (action.kind === "group") {
     const sidebar = sidebarState(view, snapshot);

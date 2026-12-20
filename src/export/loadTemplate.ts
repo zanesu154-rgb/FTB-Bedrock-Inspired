@@ -1,4 +1,5 @@
 import { uiText } from "../i18n/messages";
+import { journalRoot, journalAssets } from "../skin/journalAssets";
 import { publicUrl } from "../publicUrl";
 
 export const CLIENT_BUILD = typeof __BTB_BUILD__ === "string" ? __BTB_BUILD__ : "dev";
@@ -14,12 +15,13 @@ export async function verifyBuild(expected = CLIENT_BUILD): Promise<string> {
   return data.build;
 }
 
-export async function loadTemplate(expectedBuild = CLIENT_BUILD) {
+export async function loadTemplate(expectedBuild = CLIENT_BUILD, journal = true) {
   await verifyBuild(expectedBuild);
   const response = await fetch(publicUrl("template/manifest.json"), { cache: "no-cache" });
   if (!response.ok) throw new Error(uiText("error.loadTemplate.79"));
   const list = await response.json() as string[];
-  return new Map(await Promise.all(list.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
+  const assets = list.filter(file => !file.startsWith(journalRoot) || (journal && journalAssets.includes(file)));
+  return new Map(await Promise.all(assets.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
 }
 
 export async function fetchAsset(path: string): Promise<Uint8Array<ArrayBuffer>> {

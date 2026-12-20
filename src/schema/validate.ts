@@ -58,6 +58,7 @@ export type SkinView = {
 export type ValidateContext = {
   // Missing artwork can be replaced after restore. Pack export stays strict.
   missingIconSeverity?: "warning" | "error";
+  missingJournalAssets?: readonly string[];
   siteLocale?: SiteLocale;
   lang: LangPack;
   itemNames?: ItemNames;
@@ -100,6 +101,10 @@ export function dependencyWarning(packs: PackReference[], site: SiteLocale) {
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
+  if (ctx.skin.id === "journal" && ctx.missingJournalAssets?.length) {
+    issues.push({ severity: "warning", code: "journal.missing",
+      message: message(ctx.siteLocale, "validation.journalMissing", { files: ctx.missingJournalAssets.join(", ") }) });
+  }
   if (usesStructures(config)) issues.push({ code: "structure.engine", severity: "info",
     message: message(ctx.siteLocale ?? "zh_CN", "ui.structure.engine") });
   const removed = new Set(ctx.removedResourceIds);
@@ -239,7 +244,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const canvas = canvasViewport(book, ctx.skin.id);
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
-  if (overflows.length) push({ severity: "warning", code: "layout.canvasfit",
+  if (ctx.skin.id !== "journal" && overflows.length) push({ severity: "warning", code: "layout.canvasfit",
     message: (message(site, "validation.theQuestBookP0P1ExceedsTheAvailable", { p0: book.width, p1: book.height })) +
       overflows.map(({ width, height, scale, canvas }) =>
         `${width}×${height} / GUI ${scale}${message(site, "validation.openParenthesis")}${Math.floor(canvas.width)}×${Math.floor(canvas.height)}${message(site, "validation.closeParenthesis")}`).join(message(site, "validation.separator")),
@@ -682,7 +687,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       if (!Number.isInteger(quest.x) || !Number.isInteger(quest.y)) {
         push({ severity: "error", code: "layout.bounds", message: message(site, "validation.questP0MustUseIntegerCoordinates", { p0: quest.id }), loc: { ...qloc, field: Number.isInteger(quest.x) ? "y" : "x" } });
-      } else if (page && !inPageSafeArea(quest, page)) {
+      } else if (ctx.skin.id !== "journal" && page && !inPageSafeArea(quest, page)) {
         push({ severity: "error", code: "layout.margin", message: message(site, "validation.theFrameOfQuestP0ExtendsBeyondThe", { p0: quest.id, p1: page.width, p2: page.height }), loc: qloc });
       }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
@@ -755,7 +760,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               loc: { ...ploc, questId: quest.id, field: "deps" } });
           }
         }
-        {
+        // Journal slots are paged by campaign. Graph geometry and edge counts
+        // remain editable but are not used to draw this book.
+        if (ctx.skin.id !== "journal") {
           const bounds = pageContentBounds(onPage, drawn, ctx.edgeWidth ?? STROKE);
           const guide = visibleCanvasGuide(book.target, ctx.skin.id, page);
           if (bounds) {
@@ -782,28 +789,28 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               loc: ploc,
             });
           }
-        }
-        for (let i = 0; i < onPage.length; i++) {
-          for (let j = i + 1; j < onPage.length; j++) {
-            if (boxesOverlap(onPage[i], onPage[j])) {
-              push({ severity: "error", code: "layout.overlap", message: message(site, "validation.p0OverlapsP1", { p0: onPage[i].id, p1: onPage[j].id }), loc: { ...ploc, questId: onPage[i].id } });
+          for (let i = 0; i < onPage.length; i++) {
+            for (let j = i + 1; j < onPage.length; j++) {
+              if (boxesOverlap(onPage[i], onPage[j])) {
+                push({ severity: "error", code: "layout.overlap", message: message(site, "validation.p0OverlapsP1", { p0: onPage[i].id, p1: onPage[j].id }), loc: { ...ploc, questId: onPage[i].id } });
+              }
             }
           }
-        }
-        if (onPage.length > NODE_BUDGET) {
-          push({ severity: "warning", code: "budget.nodes", message: message(site, "validation.pageP0HasP1NodesExceedingTheLimit", { p0: page.id, p1: onPage.length, p2: NODE_BUDGET }), loc: ploc });
-        }
-        if (drawn.length > EDGE_BUDGET) {
-          push({ severity: "warning", code: "budget.edges", message: message(site, "validation.pageP0HasP1EdgesExceedingTheLimit", { p0: page.id, p1: drawn.length, p2: EDGE_BUDGET }), loc: ploc });
-        }
-        const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
-        const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
-        const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounty);
-        if (slotCount > CONTAINER_SLOTS) {
-          push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
-        }
-        if (actionSlots > BUTTON_WARN) {
-          push({ severity: "warning", code: "budget.buttons", message: message(site, "validation.pageP0HasManyButtonsCheckTheLimit", { p0: page.id }), loc: ploc });
+          if (onPage.length > NODE_BUDGET) {
+            push({ severity: "warning", code: "budget.nodes", message: message(site, "validation.pageP0HasP1NodesExceedingTheLimit", { p0: page.id, p1: onPage.length, p2: NODE_BUDGET }), loc: ploc });
+          }
+          if (drawn.length > EDGE_BUDGET) {
+            push({ severity: "warning", code: "budget.edges", message: message(site, "validation.pageP0HasP1EdgesExceedingTheLimit", { p0: page.id, p1: drawn.length, p2: EDGE_BUDGET }), loc: ploc });
+          }
+          const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
+          const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
+          const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounty);
+          if (slotCount > CONTAINER_SLOTS) {
+            push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
+          }
+          if (actionSlots > BUTTON_WARN) {
+            push({ severity: "warning", code: "budget.buttons", message: message(site, "validation.pageP0HasManyButtonsCheckTheLimit", { p0: page.id }), loc: ploc });
+          }
         }
         const seen = new Set<string>();
         edges.forEach((edge, index) => {

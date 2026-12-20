@@ -110,7 +110,7 @@ export function overlayShield(skin: SkinId): UiControl {
 const label = (text: string, x: number, y: number, w: number, h = 14): UiControl => ({
   ...box(x, y, w, h), type: "label", text, localize: true, layer: 3,
 });
-function gate(marker: string, slot: number, control: UiControl): UiControl {
+export function gate(marker: string, slot: number, control: UiControl): UiControl {
   return { ...control, collection_index: slot, bindings: [details, hover, view(hasTag(marker))] };
 }
 export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
@@ -188,7 +188,7 @@ function columnWidth(widths: number[], maxWidth: number) {
   return Math.min(maxWidth, TOOLTIP_MAX_WIDTH, Math.max(20, ...widths) + 4);
 }
 
-function tooltipButton(
+export function tooltipButton(
   actionSlot: number,
   x: number,
   y: number,
@@ -259,7 +259,7 @@ function tooltipButton(
 }
 
 /** A choice reward's tooltip lists one "- option" line per option (§5); rarity colours live in the text. */
-function rewardTooltipExtra(reward: Reward, key: string) {
+export function rewardTooltipExtra(reward: Reward, key: string) {
   if (reward.type === "choice") return { fitText: true,
     lines: reward.options.map((_, k) => ({ text: `${key}.option.${k}.line` })) };
   // A stationary target also lets players read the contents before the reel moves past.
@@ -342,7 +342,7 @@ const states = ["locked", "active", "claimable", "complete"];
 
 const defaultConditionArt = "textures/tzgq/detail_check_incomplete";
 
-function conditionArt(condition: Condition, release?: ReadonlyMap<string, string>) {
+export function conditionArt(condition: Condition, release?: ReadonlyMap<string, string>) {
   const members = carouselMembers(condition);
   const carousel = members ? release?.get(carouselKey(members.kind, members.ids)) : undefined;
   if (carousel) return carousel;
@@ -369,7 +369,7 @@ export function rewardCountText(reward: { type: string; count?: number | string;
   return undefined;
 }
 
-function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
+export function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
   if (reward.type === "bundle" && !reward.icon) {
     return rewardArt({ type: "item", ...reward.items[0] }, releaseTextures);
   }
@@ -392,7 +392,7 @@ function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<st
   return "textures/ui/random_dice";
 }
 
-function countBadgeBase(x: number, y: number): UiControl {
+export function countBadgeBase(x: number, y: number): UiControl {
   return {
     ...box(x - 6, y + 13, 26, 8),
     type: "label",
@@ -693,23 +693,69 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { unpin: button("unpin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|unpin|") },
       { pin_limit: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin_limit|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
-      { confirmation: gate("|confirm|", d + 4, {
+      { confirmation: detailConfirmation(d, skin) },
+    ],
+  };
+}
+
+export function detailConfirmation(d: number, skin: SkinId): UiControl {
+  return gate("|confirm|", d + 4, {
+    type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
+    controls: [
+      { confirmation_shield: overlayShield(skin) },
+      { dialog: {
+        type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
+        controls: [
+          { frame: image("start_canvas") },
+          ...["claim", "consume", "claim_all_quest"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
+          { accept: button("confirm", d + 29, 12, 61, 85) },
+          { cancel: button("back", d + 30, 110, 61, 85) },
+        ],
+      } },
+    ],
+  });
+}
+
+// Both layouts share the exact same choice/lottery buttons and slot contract.
+export function detailRewardDialogs(
+  quest: Quest, prefix: string, d: number, language: LangPack | undefined, releaseTextures: ReadonlyMap<string, string> | undefined,
+  skin: SkinId, viewport: TooltipViewport, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
+): Record<string, UiControl>[] {
+  return [
+    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
+      [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
         type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
         controls: [
-          { confirmation_shield: overlayShield(skin) },
+          { choice_shield: overlayShield(skin) },
           { dialog: {
-            type: "collection_panel", collection_name: collection, size: [210, 84], layer: 1,
+            type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
             controls: [
               { frame: image("start_canvas") },
-              ...["claim", "consume", "claim_all_quest"].map(kind => ({ [kind]: gate(`|${kind}|`, d + 4, label(`tzgq.ui.${kind}_prompt`, 12, 35, 186)) })),
-              { accept: button("confirm", d + 29, 12, 61, 85) },
-              { cancel: button("back", d + 30, 110, 61, 85) },
+              { prompt: { ...label("tzgq.ui.choice_prompt", 12, 12, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+              ...reward.options.flatMap((option, k) => {
+                const ox = iconX(105, k, reward.options.length);
+                const oy = 40;
+                const optCount = rewardCountText(option);
+                const choiceViewport: TooltipViewport = {
+                  minX: viewport.minX - 70, maxX: viewport.maxX - 70,
+                  minY: viewport.minY - 58, maxY: viewport.maxY - 58,
+                };
+                return [
+                  { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
+                  ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
+                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, leafTooltipKey(`${prefix}.reward.${r}.option.${k}`, option), "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
+                ];
+              }),
+              { cancel: button("back", d + 30, 62, 82, 86) },
             ],
           } },
         ],
-      }) },
-    ],
-  };
+      }),
+    }]),
+    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
+      [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, language, releaseTextures, iconStrips, usedAnims),
+    }]),
+  ];
 }
 
 export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport) {
@@ -863,39 +909,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },
       ];
     }),
-    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "choice" ? [] : [{
-      [`choice_dialog_${r}`]: gate(`|choice:${r}|`, d + 4, {
-        type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer: 80,
-        controls: [
-          { choice_shield: overlayShield(skin) },
-          { dialog: {
-            type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
-            controls: [
-              { frame: image("start_canvas") },
-              { prompt: { ...label("tzgq.ui.choice_prompt", 12, 12, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
-              ...reward.options.flatMap((option, k) => {
-                const ox = iconX(105, k, reward.options.length);
-                const oy = 40;
-                const optCount = rewardCountText(option);
-                const choiceViewport: TooltipViewport = {
-                  minX: viewport.minX - 70, maxX: viewport.maxX - 70,
-                  minY: viewport.minY - 58, maxY: viewport.maxY - 58,
-                };
-                return [
-                  { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
-                  ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, leafTooltipKey(`${prefix}.reward.${r}.option.${k}`, option), "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
-                ];
-              }),
-              { cancel: button("back", d + 30, 62, 82, 86) },
-            ],
-          } },
-        ],
-      }),
-    }]),
-    ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, r) => reward.type !== "random" || !lotteryAnimated(reward) ? [] : [{
-      [`lottery_dialog_${r}`]: lotteryDialog(reward, r, d, prefix, skin, language, releaseTextures, iconStrips, usedAnims),
-    }]),
+    ...detailRewardDialogs(quest, prefix, d, language, releaseTextures, skin, viewport, iconStrips, usedAnims),
     ...(shared?.overlay ?? []),
   ], shared?.shield);
 }

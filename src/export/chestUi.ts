@@ -1,3 +1,5 @@
+import { journalDetails } from "./journalDetailUi";
+import { journalUi } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
@@ -338,11 +340,14 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     minY: -(outerHeight - 224) / 2 + 4,
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
-  const details = pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
+  const journal = skin === "journal";
+  const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground) : undefined;
+  const layout = paper && journalUi(pages, modalStart - DETAIL_SLOTS, paper.controls);
+  const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
-  const sharedDetail = firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);
+  const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);
   const detailControls = sharedDetail ? [
     { [DETAIL_SHARED_UNDERLAY]: sharedDetail.underlay },
     ...details,
@@ -354,11 +359,13 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   }))) ?? [];
   if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
-  const templates = factor ? factorChestDetails([...details, ...bountyDetails]) : {};
+  const templates = factor ? factorChestDetails([...details, ...bountyDetails,
+    ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
+  ]) : {};
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
-  const pageControls = pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
+  const pageControls = layout ? [{ tzgq_journal: layout.book }] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
@@ -373,7 +380,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     const pinned = { ...modal, tag: modal.tag.replace("|modal:list:", "|modal:pinlist:") };
     modalControls.push({ [`tzgq_modal_pinned_${index}`]: modalUi(pinned, modalStart, foreground, skin, iconStrips, usedAnims) });
   }
-  for (const campaign of new Set(pages.map(page => page.campaignId))) {
+  if (!journal) for (const campaign of new Set(pages.map(page => page.campaignId))) {
     modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims) });
   }
   const scrollThumb: UiControl = skin === "btb"
@@ -385,7 +392,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
-    ...(details.length || bountyDetails.length ? lotterySlideAnimations() : {}),
+    ...(layout ? { journal_rows: layout.rows, journal_scroll_thumb: layout.thumb, ...paper!.definitions } : {}),
+    ...(details.length || bountyDetails.length || paper?.controls.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),
     ...(details.length || bountyDetails.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
     ...(Object.keys(scrollContents).length || details.length || bountyDetails.length ? { graph_scroll_thumb: scrollThumb } : {}),
@@ -401,13 +409,13 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     },
     tzgq_quest_book: {
       type: "screen", gamepad_cursor: true,
-      ...(skin === "btb" ? { size: FULL_SCREEN } : {}),
+      ...(skin === "btb" || journal ? { size: FULL_SCREEN } : {}),
       button_mappings: [
         { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
       controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE,
+        type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" || journal ? FULL_SCREEN : CHEST_ROOT_SIZE,
         controls: [
           ...drawerControl,
           ...pageControls,
@@ -915,5 +923,14 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
     ],
   };
   if (skin === "btb") btbChrome(control);
+  if (skin === "journal") {
+    control.size = FULL_SCREEN;
+    const paper = (item: UiControl) => {
+      if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
+      if (item.texture === "textures/tzgq/start_hover") item.texture = "textures/tzgq/journal/journal_highlight";
+      for (const group of item.controls ?? []) Object.values(group).forEach(paper);
+    };
+    paper(control);
+  }
   return control;
 }

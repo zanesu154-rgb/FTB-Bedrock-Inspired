@@ -1,0 +1,153 @@
+import { hasTag } from "./detailUi";
+import { journalColor, JOURNAL_FIRST_ROW, JOURNAL_RIBBONS, journalScroll } from "./journal";
+import type { UiBinding, UiControl } from "./jsonUi";
+import type { BuiltPage } from "./layout";
+import { NORMALIZED_HOVER } from "./statusBadge";
+import { subtractAll } from "./uiExpression";
+
+type Pair = NonNullable<UiControl["size"]>;
+type Children = NonNullable<UiControl["controls"]>;
+const full: Pair = ["100%", "100%"];
+const collection = "container_items";
+const details = { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" };
+const hover = { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" };
+const bind = (source_property_name: string, target_property_name = "#visible"): UiBinding => ({
+  binding_type: "view", source_property_name, target_property_name,
+});
+const placement = (offset: Pair, size: Pair, layer = 1): UiControl => ({
+  offset, size, layer, anchor_from: "top_left", anchor_to: "top_left",
+});
+const panel = (offset: Pair, size: Pair, controls: Children, layer = 1): UiControl => ({
+  ...placement(offset, size, layer), type: "collection_panel", collection_name: collection, controls,
+});
+const visible = (slot: number, condition: string, control: UiControl): UiControl => ({
+  ...control, collection_index: slot, bindings: [details, hover, bind(condition)],
+});
+const art = (name: string, offset: Pair = [0, 0], size: Pair = full, layer = 1): UiControl => ({
+  ...placement(offset, size, layer), type: "image", keep_ratio: false, texture: "textures/tzgq/journal/journal_" + name,
+});
+const text = (key: string, offset: Pair, size: Pair, center = false): UiControl => ({
+  ...placement(offset, size, 4), type: "label", text: key, localize: true,
+  color: [0.2, 0.15, 0.11], shadow: false, text_alignment: center ? "center" : "left",
+  font_scale_factor: 0.8, allow_clipping: true,
+});
+function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiControl {
+  return {
+    ...placement(offset, size, 6), type: "button", collection_index: slot, bindings: [details],
+    consume_hover_events: true, sound_name: "random.click",
+    button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+      from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
+    })),
+    hover_control: "highlight",
+    controls: [{ highlight: { ...art("highlight"), alpha: 0.3 } }],
+  };
+}
+
+// Each row in the scrolling collection has a 36-character status field followed
+// by a localization key (or ???). See journal slots in the behavior pack.
+const rowText = subtractAll(NORMALIZED_HOVER, "('%.36s' * " + NORMALIZED_HOVER + ")");
+function journalRow(slot: number): UiControl {
+  const caption = (group: boolean): UiControl => ({
+    ...text("#text", [group ? 9 : 18, 1], [group ? "100% - 10px" : "100% - 25px", 10]),
+    collection_index: slot,
+    bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
+  });
+  const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
+  // Collapsed/filtered slots have no visible child, and contribute zero height
+  // to the stack. The wrapper supplies the collection scope for the binding.
+  return panel([0, 0], ["100%", "100%c"], [{
+    line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
+      { selected: when("|selected|", art("highlight", [15, 0], ["100% - 21px", 12])) },
+      { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
+      { expanded: when("|open|", art("fold_open", [0, 3], [6, 6])) },
+      { collapsed: when("|closed|", art("fold_closed", [0, 3], [6, 6])) },
+      { branch: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
+        art("line_t_right", [0, 0], [8, 12])) },
+      { end: when("|last|", art("line_corner_bl", [0, 0], [8, 12])) },
+      ...["locked", "active", "claimable", "complete"].map(state => ({
+        ["state_" + state]: when("|" + state + "|", art("state_" + state, [8, 2], [8, 8], 3)),
+      })),
+      { heading: caption(true) }, { name: caption(false) },
+      { press: visible(slot, "(not " + hasTag("|disabled|") + ")", press(slot)) },
+    ])),
+  }]);
+}
+
+function bookmarks(pages: BuiltPage[]): Children {
+  const campaigns = new Map<string, Map<string, string | undefined>>();
+  for (const page of pages) {
+    const chapters = campaigns.get(page.campaignId) ?? new Map();
+    chapters.set(page.chapterId, page.chapterColor);
+    campaigns.set(page.campaignId, chapters);
+  }
+  return Array.from(campaigns, ([campaign, chapters]) => ({
+    ["ribbons_" + campaign]: visible(0, hasTag("|journal:" + campaign + "|"),
+      panel([0, 16], [30, "100% - 32px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
+        const slot = 4 + index;
+        const hex = journalColor(index, custom);
+        const value = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
+        const color: [number, number, number] = [value(1), value(3), value(5)];
+        const step = 100 / JOURNAL_RIBBONS;
+        const ribbon = (selected: boolean) => {
+          const width = selected ? 30 : 23;
+          return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
+            panel([8 - width, step * index + "%"], [width, step + "% - 1px"], [
+              { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
+              { press: press(slot) },
+            ]));
+        };
+        return { ["bookmark_" + index]: panel([0, 0], full, [{ normal: ribbon(false) }, { selected: ribbon(true) }]) };
+      }), 2)),
+  }));
+}
+
+function list(): UiControl {
+  return panel([12, 12], ["40% - 16px", "100% - 24px"], [
+    { scope: { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
+      bindings: [hover, bind(NORMALIZED_HOVER, "#text")] } },
+    { campaign: press(12, [0, 0], ["100% - 20px", 12]) },
+    ...["l", "r"].map((arrow, index) => ({
+      ["more_" + index]: visible(14 + index, hasTag("|enabled|"),
+        panel([index ? "100% - 10px" : "100% - 20px", 0], [10, 12], [
+          { arrow: art("arrow_" + arrow, [2, 3], [6, 6]) }, { press: press(14 + index) },
+        ])),
+    })),
+    { top_dots: { ...art("dots", [0, 12], ["100%", 1]), tiled: true } },
+    { body: { ...placement([0, 15], ["100%", "100% - 34px"]), type: "panel", clips_children: true,
+      controls: [{ "scroll@common.scrolling_panel": journalScroll("journal_rows") }] } },
+    { bottom_dots: { ...art("dots", [0, "100% - 18px"], ["100%", 1]), tiled: true } },
+    ...["all", "done", "active"].map((key, index) => ({
+      ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 16px"], ["33.3333%", 16], [
+        { ring: visible(1 + index, hasTag("|selected|"), art("filter_ring")) },
+        { caption: { ...text("tzgq.ui.journal_" + key, [0, 3], ["100%", 10], true), font_scale_factor: 0.7 } },
+        { press: press(1 + index) },
+      ]),
+    })),
+  ], 4);
+}
+
+export function journalUi(pages: BuiltPage[], detailStart: number, details: Children) {
+  const rows: UiControl = {
+    type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
+    controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => ({
+      ["journal_row_" + i]: journalRow(JOURNAL_FIRST_ROW + i),
+    })),
+  };
+  const book = visible(0, hasTag("|journal:"), {
+    ...panel([0, 0], [320, 208], [
+      { frame: { ...placement([0, 0], full, 0), type: "image", texture: "textures/ui/book_frame" } },
+      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"]), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
+      { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"]), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
+      ...bookmarks(pages),
+      { clip: art("clip", ["70% - 24px", -7], [48, 14], 3) },
+      { list: list() },
+      { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 4) },
+      { close: {
+        ...press(13, ["100% - 24px", "100% - 24px"], [24, 24]), layer: 15,
+        default_control: "default", hover_control: "hover", pressed_control: "pressed",
+        controls: ["default", "hover", "pressed"].map(state => ({ [state]: art("corner_back_" + state) })),
+      } },
+    ]), max_size: ["100% - 16px", "100% - 16px"], anchor_from: "center", anchor_to: "center",
+  });
+  return { book, rows, thumb: art("scroll", [0, 0], [2, "100%"]) };
+}

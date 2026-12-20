@@ -1,0 +1,138 @@
+import { expect, it, vi } from "vitest";
+import { buildLayouts } from "../../src/export/layout";
+import { minimal, node } from "../helpers";
+import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
+
+type Slot = { text: string; action?: { kind: string; id?: string } };
+type Handler = (...params: unknown[]) => void;
+
+async function journal(description = "") {
+  const config = minimal();
+  const book = config.campaigns[0];
+  const chapter = book.chapters[0];
+  const page = chapter.pages[0];
+  chapter.pages.push({ ...page, id: "empty", skipWhenEmpty: true });
+  book.chapters.push({ ...chapter, id: "extra", titleKey: "extra.title", order: 2, pages: [page] });
+  book.quests = [
+    node("ready"),
+    node("done"),
+    node("claimable", { rewards: [{ type: "xp", id: "reward", unit: "points", amount: 2 }] }),
+    node("secret", { visibility: "secret", deps: ["ready"] }),
+    node("hidden", { visibility: "hidden", deps: ["ready"], pageId: "empty" }),
+    node("revealed", { visibility: "hidden", deps: ["ready"], reveal: { quests: ["done"] } }),
+    node("another", { chapterId: "extra" }),
+  ];
+  const campaign = { ...book, questsById: new Map(book.quests.map(q => [q.id, q])) };
+  const other = { ...book, id: "other", quests: [node("elsewhere")] };
+  config.campaigns.push(other);
+  const campaigns = new Map([[book.id, campaign], [other.id, {
+    ...other, questsById: new Map(other.quests.map(q => [q.id, q])),
+  }]]);
+  const built = await buildLayouts(config, { en_US: { [book.quests[0].descriptionKey]: description }, zh_CN: {} }, true);
+  const container = mockContainer(500);
+  const scope = { id: "test", revision: 0 };
+  const player = { getComponent: () => undefined };
+  const view = { player, container, campaign, scope, chapter, page, slots: [] as Slot[] };
+  const detail = loadRuntime<Record<string, Handler>>("ui/chestDetail.js",
+    ["detailSlots", "detailPageTag", "resetDetail", "detailAction"], {});
+  const store = loadRuntime<Record<string, Handler>>("progress/store.js", ["stateFor"], {});
+  const submit = vi.fn(), claim = vi.fn();
+  let pinned = false;
+  const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["populate", "pollDetail", "pollModal"], {
+    ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
+    read: () => ({}), write: vi.fn(), inspect: vi.fn(), scopeFor: () => scope, submit, claim,
+    recordFor: (_: unknown, q: { id: string }) => ({
+      revision: 0, complete: ["done", "claimable"].includes(q.id), rewards: {}, conditions: {},
+    }),
+    pinStatus: () => pinned ? "unpin" : "pin",
+    pinnedQuests: () => pinned ? [{ quest: book.quests[0], state: "active" }] : [],
+    togglePin: () => { pinned = !pinned; },
+  });
+  chest.populate(view);
+  const click = (index: number) => {
+    expect(container.getItem(index)?.amount).toBe(2);
+    container.setItem(index);
+    chest.pollDetail(view);
+  };
+  const modalClick = (offset: number) => {
+    container.setItem(built.modalStart + offset);
+    chest.pollModal(view);
+  };
+  const rows = () => view.slots.slice(17).map(row => row.text.slice(36));
+  const index = (id: string) => view.slots.findIndex(slot => slot.action?.id === id);
+  return { view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
+}
+
+it("lists visible chapters, masks secrets, skips hidden pages and respects early reveal and folding", async () => {
+  const { rows, click, view, index, container } = await journal();
+  const firstTitle = view.chapter.titleKey;
+  expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("done").titleKey,
+    node("claimable").titleKey, "???", node("revealed").titleKey, "extra.title", node("another").titleKey]);
+  expect(container.getItem(17 + rows().indexOf("???"))?.amount).toBe(1);
+  expect(view.slots[index("revealed")].text).toContain("|locked|");
+  expect(view.slots[index("ready")].text).toContain("|selected|");
+  click(17);
+  expect(rows()).toEqual([firstTitle, "extra.title", node("another").titleKey]);
+  click(17);
+  click(5);
+  expect(rows()).toEqual(["extra.title", node("another").titleKey]);
+  expect(container.getItem(16)?.nameTag).toBe("extra.title");
+  expect(view.chapter.id).toBe("extra");
+  click(5);
+  click(2);
+  expect(rows()).toEqual([view.chapter.titleKey, node("done").titleKey]);
+  click(3);
+  expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("claimable").titleKey,
+    "extra.title", node("another").titleKey]);
+});
+
+it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {
+  const { rows, click, start, index, container, claim, submit } = await journal();
+  expect(container.getItem(start)?.nameTag).toBe("0/1");
+  expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0|");
+  click(start + 17);
+  expect(submit).toHaveBeenCalledOnce();
+  click(start + 38);
+  expect(rows().slice(0, 2)).toEqual(["tzgq.ui.pinned", node("ready").titleKey]);
+  expect(rows().filter(key => key === node("ready").titleKey)).toHaveLength(1);
+  click(start + 38);
+  expect(rows()).not.toContain("tzgq.ui.pinned");
+  click(index("claimable"));
+  expect(container.getItem(start + 1)?.nameTag).toBe("|enabled|claim|");
+  click(start + 1);
+  expect(claim).not.toHaveBeenCalled();
+  click(start + 29);
+  expect(claim).toHaveBeenCalledOnce();
+});
+
+it("restores journal details on modal dismissal, switches campaigns and blocks list input during confirmation", async () => {
+  const { click, modalClick, index, start, container, view } = await journal();
+  click(index("claimable"));
+  click(start + 1);
+  const confirmation = container.getItem(start + 4)?.nameTag;
+  expect(confirmation).toContain("|confirm|");
+  click(2);
+  expect(container.getItem(start + 4)?.nameTag).toBe(confirmation);
+  expect(container.getItem(1)?.nameTag).toBe("|selected|");
+  click(start + 30);
+  const selected = container.getItem(0)?.nameTag;
+  click(12);
+  expect(container.getItem(0)?.nameTag).toContain("|modal:campaign|");
+  modalClick(8);
+  expect(container.getItem(0)?.nameTag).toBe(selected);
+  click(12);
+  modalClick(1);
+  expect(view.campaign.id).toBe("other");
+  expect(container.getItem(0)?.nameTag).toContain("|journal:other||detail:");
+  expect(index("elsewhere")).toBeGreaterThan(0);
+  expect(index("claimable")).toBe(-1);
+});
+
+it("reuses a navigation slot for related journal entries and still excludes hidden tasks", async () => {
+  const { rows, click, start, container } = await journal("(quest:another) (quest:hidden)");
+  expect(container.getItem(start + 3)?.nameTag).toContain("|related|");
+  click(start + 3);
+  expect(rows()).toEqual(["extra.title", node("another").titleKey]);
+  click(1);
+  expect(rows()).toContain(node("ready").titleKey);
+});

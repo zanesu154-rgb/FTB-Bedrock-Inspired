@@ -41,7 +41,7 @@ export async function prepare(
   if (type === "work") {
     if (!pc && !mobile) throw Error("invalid");
     const [template, uploads, art] = await Promise.all([
-      loadTemplate(),
+      loadTemplate(undefined, s.skinId === "journal"),
       s.readUploads(),
       loadPackReleaseIcons(s.config, s.uploadedIconIds),
     ]);

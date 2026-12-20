@@ -1,7 +1,8 @@
 import { FRAME_PREFIX, type QuestState } from "../export/contract";
 import { normalizeShape } from "../schema/quest";
 
-export type SkinId = "prototype" | "adrift" | "btb";
+export const skinIds = ["prototype", "adrift", "btb", "journal"] as const;
+export type SkinId = typeof skinIds[number];
 
 export function visualFrameShape(_skin: SkinId, shape: string) {
   return normalizeShape(shape);

@@ -1,0 +1,221 @@
+import type { LangPack } from "../schema/lang";
+import {
+  conditionArt, countBadgeBase, detailConfirmation, detailMarker, detailRewardDialogs,
+  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
+  gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
+} from "./detailUi";
+import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
+import { journalScroll } from "./journal";
+import type { UiControl } from "./jsonUi";
+import type { BuiltPage } from "./layout";
+import { lotteryAnimated } from "./lottery";
+import { NORMALIZED_HOVER } from "./statusBadge";
+
+type Group = Record<string, UiControl>;
+type Length = number | string;
+const collection = "container_items";
+const panel = { type: "collection_panel", collection_name: collection };
+const ink: UiControl["color"] = [0.23, 0.17, 0.13];
+const faded: UiControl["color"] = [0.43, 0.37, 0.3];
+const full = "100%";
+const box = (x: Length, y: Length, width: Length, height: Length): UiControl => ({
+  anchor_from: "top_left", anchor_to: "top_left", offset: [x, y], size: [width, height],
+});
+const image = (name: string, position = box(0, 0, full, full)): UiControl => ({
+  ...position, type: "image", texture: "textures/tzgq/journal/journal_" + name, keep_ratio: false,
+});
+const label = (text: string, position: UiControl, scale = 1): UiControl => ({
+  ...position, type: "label", text, localize: true, layer: 3, color: ink, font_scale_factor: scale,
+  shadow: false, text_alignment: "left", allow_clipping: true,
+});
+
+// Remove the item name colour/style codes so the numbers use dark ink on paper.
+function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
+  return {
+    ...label("#text", position, scale), localize: false, collection_index: slot, color: faded,
+    bindings: [
+      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
+      { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
+    ],
+  };
+}
+
+function action(slot: number, caption: string, position: UiControl, icon?: string, marker = "|enabled|"): UiControl {
+  return {
+    ...panel, ...position, layer: 5,
+    controls: [
+      { background: image("button_default") },
+      { press: gate(marker, slot, {
+        ...box(0, 0, full, full), type: "button", layer: 1,
+        consume_hover_events: true, sound_name: "random.click", hover_control: "highlight", pressed_control: "pressed",
+        button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
+          from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
+        })),
+        controls: [{ highlight: image("button_hover") }, { pressed: image("button_pressed") }],
+      }) },
+      ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), layer: 3 } }] : []),
+      { caption: {
+        ...label("tzgq.ui." + caption, box(icon ? 13 : 1, 0, icon ? "100% - 15px" : "100% - 2px", full), 0.75),
+        text_alignment: "center",
+      } },
+    ],
+  };
+}
+
+// The right page is 60% - 20px of the book and inset by 12px. Center shared
+// dialogs over the whole book, with the same input shield as graph details.
+function modal(control: UiControl): UiControl {
+  return {
+    ...control, layer: 120, anchor_from: "right_middle", anchor_to: "right_middle",
+    size: ["166.667% + 33px", "100% + 26px"], offset: [12, -1],
+  };
+}
+
+function sharedControls(d: number): UiControl {
+  const stamps: [string, string, NonNullable<UiControl["color"]>][] = [
+    ["active", "active", [0.69, 0.21, 0.17]], ["claimable", "claimable", [0.81, 0.44, 0.12]],
+    ["complete", "done", [0.26, 0.53, 0.24]], ["locked", "locked", [0.48, 0.46, 0.41]],
+  ];
+  const stampPosition = box("100% - 55px", 1, 54, 14);
+  const pinPosition = box(0, 0, "50% - 2px", full);
+  const claimPosition = box("50% + 2px", 0, "50% - 2px", full);
+  return gate(DETAIL_PANEL_MARKER, 0, {
+    ...panel, size: [full, full], layer: 3,
+    controls: [
+      ...stamps.map(([state, key, color]) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
+        ...panel, ...stampPosition,
+        controls: [
+          { border: { ...image("stamp"), color } },
+          { state: { ...label("tzgq.ui.journal_" + key, box(2, 0, "100% - 4px", full), 0.7), color, text_alignment: "center" } },
+        ],
+      }) })),
+      { cooldown: gate("|cooldown|", d + 4, {
+        ...panel, ...stampPosition, controls: [{ time: progress(d + 2, box(0, 0, full, full)) }],
+      }) },
+      { footer: {
+        ...panel, ...box(0, "100% - 14px", "100% - 16px", 14),
+        controls: [
+          ...["pin", "unpin", "pin_limit"].map(tag => {
+            const key = tag === "unpin" ? "unpin" : "pin";
+            return { [tag]: gate("|" + tag + "|", d + DETAIL_PIN_SLOT, action(d + DETAIL_PIN_SLOT, key, pinPosition, key, "|" + tag + "|")) };
+          }),
+          ...["claim", "claim_all_quest", "inspect"].map(tag => ({
+            [tag]: gate("|" + tag + "|", d + 1, action(d + 1, tag, claimPosition)),
+          })),
+        ],
+      } },
+      { confirmation: modal(detailConfirmation(d, "prototype")) },
+    ],
+  });
+}
+
+function heading(section: string, amount: UiControl): UiControl {
+  return {
+    ...panel, ...box(0, 0, full, 14), controls: [
+      { caption: label("tzgq.ui.journal_" + section, box(0, 0, "35%", full), 0.85) },
+      { dots: { ...image("dots", box("35%", 8, "65% - 26px", 1)), tiled: true } },
+      { amount: { ...amount, text_alignment: "right" } },
+    ],
+  };
+}
+
+// The slot carries a decile alongside the ordinary condition-state tag. Each
+// condition index shares one definition across all quests in the book.
+function progressBar(slot: number): UiControl {
+  return {
+    ...panel, ...box(0, 0, full, full), controls: [
+      { track: image("bar_bg") },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ["fill_" + (i + 1)]: gate("|bar:" + (i + 1) + "|", slot,
+          { ...image("bar_fill", box(0, 0, (i + 1) * 10 + "%", full)), layer: 1 }),
+      })),
+    ],
+  };
+}
+
+export function journalDetails(
+  pages: BuiltPage[], language: LangPack | undefined, textures: ReadonlyMap<string, string>,
+  strips?: IconStripRegistry, animations?: UsedFlipAnimations, _timeIcons?: { day: boolean; night: boolean },
+  foreground?: (id: string, questKey?: string) => string,
+) {
+  const definitions: Group = {};
+  const controls: Group[] = [];
+  const d = pages.find(page => page.details?.length)?.detailStart;
+  if (d === undefined) return { controls, definitions };
+  const icon = (texture: string, position: UiControl) => resolveIconControl(texture, position, strips, animations, { layer: 2 });
+  const viewport = { minX: -120, maxX: 184, minY: -56, maxY: 40 };
+  for (const page of pages) for (const { quest, id } of page.details ?? []) {
+    const prefix = "tzgq.detail." + id;
+    const body = "journal_body_" + id.replaceAll("-", "_");
+    const amount = box("100% - 24px", 0, 24, full);
+    const rewards: Group[] = [];
+    quest.rewards.slice(0, DETAIL_LIMIT).forEach((reward, i) => {
+      const x = i * 22;
+      const key = prefix + ".reward." + i;
+      const count = rewardCountText(reward);
+      const hint = reward.type === "choice" ? "choose" : lotteryAnimated(reward) ? "lottery" : "claim";
+      rewards.push(
+        { ["reward_slot_" + i]: image("slot", box(x, 0, 20, 20)) },
+        { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 16, 16)) },
+        { ["reward_done_" + i]: gate("|claimed|", d + 11 + i, {
+          ...image("badge_done", box(x + 11, 0, 9, 9)), layer: 4,
+        }) },
+        { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
+          language, undefined, viewport, rewardTooltipExtra(reward, key)) },
+      );
+      if (count !== undefined) rewards.push({ ["reward_count_" + i]: { ...countBadgeBase(x, 0), text: count } });
+    });
+
+    // Auto-height text plus fixed-size entry rows scroll together. The title
+    // and the action strip stay accessible even on short screens.
+    definitions[body] = {
+      ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
+      controls: [
+        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 0.9), color: faded } },
+        ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
+          action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
+        { tasks: heading("tasks", progress(d, amount)) },
+        ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
+          const status = d + 5 + i;
+          const bar = "journal_progress_" + i;
+          definitions[bar] ??= progressBar(status);
+          const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+          return { ["condition_" + i]: {
+            ...panel, ...box(0, 0, full, 23),
+            controls: [
+              { slot: image("slot", box(0, 1, 18, 18)) },
+              { done: gate("|done|", status, { ...image("slot_done", box(0, 1, 18, 18)), layer: 1 }) },
+              { target: icon(conditionArt(entry, textures), box(2, 3, 14, 14)) },
+              { name: label(prefix + ".condition." + i, box(21, 0, "100% - 62px", 11), 0.8) },
+              { count: progress(d + DETAIL_PROGRESS_START + i, box(21, 11, 42, 9), 0.65) },
+              { ["bar@chest." + bar]: box(64, 14, "100% - 107px", 3) },
+              { action: action(d + 17 + i, "journal_" + caption, box("100% - 39px", 3, 38, 14)) },
+            ],
+          } };
+        }),
+        { rewards: heading("rewards", { ...label(String(quest.rewards.length), amount, 0.8), localize: false }) },
+        { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
+      ],
+    };
+
+    const dialogs = detailRewardDialogs(quest, prefix, d, language, textures, "prototype", viewport, strips, animations);
+    for (const group of dialogs) for (const key of Object.keys(group)) group[key] = modal(group[key]);
+    const texture = foreground?.(quest.icon, page.campaignId + "/" + quest.id) ?? quest.icon;
+    controls.push({ ["tzgq_detail_" + id]: gate(detailMarker(id), 0, {
+      ...panel, size: [full, full], controls: [
+        { frame: image("icon_frame", box(0, 0, 24, 24)) },
+        { icon: icon(texture, box(4, 4, 16, 16)) },
+        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
+        { gem: image("divider_gem", box(28, 12, 38, 3)) },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 0.8), color: faded } },
+        { body: {
+          ...box(0, 29, full, "100% - 47px"), type: "panel", clips_children: true,
+          controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
+        } },
+        ...dialogs,
+      ],
+    }) });
+  }
+  controls.push({ journal_shared: sharedControls(d) });
+  return { controls, definitions };
+}

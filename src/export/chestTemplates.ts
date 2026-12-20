@@ -11,6 +11,7 @@ const size = (value: unknown) => JSON.stringify(value).length;
 export function factorChestDetails(groups: Group[]): Group {
   const templates: Group = {};
   for (const [category, names] of [
+    ["journalRow", /^journal_row_\d+$/],
     ["tooltip", /^(?:highlight)$/],
     ["button", /^(?:press|hint_target)$/],
     ["condition", /^condition_target_\d+$/],
@@ -101,6 +102,11 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
     for (const [key, child] of Object.entries(value)) {
       if (key === "scroll@common.scrolling_panel") {
         const target = (child as UiControl).$scrolling_content;
+        if (target === "chest.journal_rows") {
+          if (!document.journal_rows) throw Error(uiText("error.chestTemplates.72", { p0: target }));
+          output.journal_rows = expand(document.journal_rows, variables, stack);
+          continue;
+        }
         if (target === "chest.detail_desc_content") {
           const content = document["detail_desc_content"] as UiControl | undefined;
           const desc = content?.controls?.find(group => group.description);
