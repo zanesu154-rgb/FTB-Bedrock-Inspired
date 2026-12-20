@@ -30,6 +30,8 @@ try {
   page.setDefaultTimeout(6000);
   const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
   backup.skinId = "btb";
+  // Leave room on the right so the cooldown tooltip overlaps the close icon instead of flipping left.
+  backup.bookTarget = { kind: "custom", width: 800, height: 280 };
   backup.config.schemaVersion = 2;
   backup.view.preview = "claimable";
   const campaign = backup.config.campaigns[0];
