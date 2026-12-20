@@ -66,7 +66,10 @@ try {
     await choice(key).waitFor();
   }
   await choice("note.pling").click();
+  assert.equal(await field("preview").isDisabled(), false);
+  await field("volume").fill("0");
   assert.ok(await field("preview").isDisabled());
+  await field("volume").fill("1");
   await capture("vanilla");
   await save();
 

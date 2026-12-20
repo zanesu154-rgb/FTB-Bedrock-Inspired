@@ -6,6 +6,7 @@ import { uiText as t } from "../i18n/messages";
 import { challengeId, challengeSize, soundReferences, vanillaSounds, type SoundRef } from "../schema/sounds";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
+import { loadVanillaSound, vanillaSoundEntry } from "./vanillaSound";
 
 const projectEvents = ["questComplete", "chapterComplete", "rewardClaimed"] as const;
 const tabs = ["vanilla", "builtin", "imported"] as const;
@@ -61,23 +62,32 @@ export function SoundPicker(props: Props) {
 // events from an old player cannot update a new preview or its error message.
 function usePreview() {
   const active = useRef<HTMLAudioElement | null>(null);
+  const voice = useRef<{ context: AudioContext; source: AudioBufferSourceNode } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState("");
   function release() {
     const audio = active.current;
-    if (!audio) return;
-    active.current = null;
-    audio.pause();
-    const url = audio.src;
-    audio.removeAttribute("src");
-    audio.load();
-    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    if (audio) {
+      active.current = null;
+      audio.pause();
+      const url = audio.src;
+      audio.removeAttribute("src");
+      audio.load();
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    }
+    const current = voice.current;
+    if (!current) return;
+    voice.current = null;
+    try { current.source.stop(); } catch { /* Already stopped. */ }
+    void current.context.close();
   }
   useEffect(() => release, []);
   function stop() {
     release();
     setPlaying(false);
     setFailed(false);
+    setNotice("");
   }
   function play(ref: SoundRef, bytes?: Uint8Array) {
     stop();
@@ -98,7 +108,31 @@ function usePreview() {
     setPlaying(true);
     void audio.play().catch(() => finish(true));
   }
-  return { playing, failed, play, stop };
+  async function playVanilla(ref: SoundRef) {
+    stop();
+    const context = new AudioContext();
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    voice.current = { context, source };
+    gain.gain.value = ref.volume ?? 1;
+    source.playbackRate.value = ref.pitch ?? 1;
+    source.connect(gain);
+    gain.connect(context.destination);
+    setPlaying(true);
+    try {
+      source.buffer = await loadVanillaSound(ref.id ?? "", context);
+      if (voice.current?.source !== source) return;
+      source.onended = () => { if (voice.current?.source === source) stop(); };
+      source.start();
+    } catch (cause) {
+      if (voice.current?.source !== source) return;
+      const message = (cause as Error).message;
+      stop();
+      if (message === "offline" || message === "game-only") setNotice(message);
+      else setFailed(true);
+    }
+  }
+  return { playing, failed, notice, play, playVanilla, stop };
 }
 
 function UploadIcon() {
@@ -127,7 +161,19 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
   const size = imported ? bytes?.length : draft?.source === "builtin" ? challengeSize : undefined;
   const used = soundReferences(config).filter(({ ref }) => ref.source === draft?.source && ref.id === id);
   const [supportsOgg] = useState(() => !!document.createElement("audio").canPlayType('audio/ogg; codecs="vorbis"'));
-  const playable = supportsOgg && (bytes || draft?.source === "builtin") && (draft?.volume ?? 1) > 0;
+  const vanillaEntry = draft?.source === "vanilla" && id ? vanillaSoundEntry(id) : undefined;
+  const vanillaReady = !!vanillaEntry && !("missing" in vanillaEntry);
+  const playable = (draft?.volume ?? 1) > 0 && (
+    draft?.source === "vanilla" ? vanillaReady : supportsOgg && (bytes || draft?.source === "builtin")
+  );
+  const [copied, setCopied] = useState("");
+  async function copyCommand(eventName: string) {
+    const volume = current === eventName ? draft?.volume ?? 1 : 1;
+    const pitch = current === eventName ? draft?.pitch ?? 1 : 1;
+    if (volume === 0) return;
+    await navigator.clipboard.writeText(`/playsound ${eventName} @s ~ ~ ~ ${volume} ${pitch}`);
+    setCopied(eventName);
+  }
   const choices = tab === "vanilla" ? vanillaSounds : tab === "builtin" ? [challengeId] : Object.keys(assets);
   const current = draft?.source === tab && id;
   const canSave = current || draft?.source === "silent" || (!draft && canInherit(event));
@@ -135,6 +181,7 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
   function choose(source?: SoundRef["source"], soundId?: string) {
     preview.stop();
     setError("");
+    setCopied("");
     if (!source || source === "silent") setDraft(source ? { source } : undefined);
     else setDraft({ source, id: soundId, volume: draft?.volume ?? 1, pitch: draft?.pitch ?? 1 });
   }
@@ -194,12 +241,17 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
         }} />
       </div>}
       <div className="grid gap-1 sm:grid-cols-2 max-h-[24vh] overflow-y-auto">
-        {choices.map(key => <button key={key} type="button" data-sound-id={key} aria-pressed={current === key}
-          className={(current === key ? "primary" : "secondary") + " text-left break-all"}
-          onClick={() => choose(tab, key)}>
-          {name({ source: tab, id: key })}
-          {tab === "imported" && <small className="ml-2">{key.slice(0, 8)}</small>}
-        </button>)}
+        {choices.map(key => <div key={key} className="flex gap-1">
+          <button type="button" data-sound-id={key} aria-pressed={current === key}
+            className={(current === key ? "primary" : "secondary") + " min-w-0 flex-1 text-left break-all"}
+            onClick={() => choose(tab, key)}>
+            {name({ source: tab, id: key })}
+            {tab === "imported" && <small className="ml-2">{key.slice(0, 8)}</small>}
+          </button>
+          {tab === "vanilla" && <button type="button" className="ghost" data-sound-copy={key}
+            disabled={current === key && (draft?.volume ?? 1) === 0}
+            onClick={() => void copyCommand(key)}>{t("sound.copyCommand")}</button>}
+        </div>)}
       </div>
       {current && draft && <>
         {duration !== undefined && <p>{size} B · {t("sound.duration")} {duration.toFixed(3)} {t("ui.sec")}</p>}
@@ -215,13 +267,17 @@ function SoundDialog({ title, event, value, close, onChange }: Props & { title: 
         </label>)}
         <div className="flex flex-wrap gap-2 items-center">
           <button type="button" className="secondary" disabled={!playable || preview.playing} data-sound="preview"
-            onClick={() => preview.play(draft, bytes)}>{t("sound.preview")}</button>
+            onClick={() => draft.source === "vanilla" ? void preview.playVanilla(draft) : preview.play(draft, bytes)}>{t("sound.preview")}</button>
           <button type="button" className="ghost" disabled={!preview.playing} data-sound="stop" onClick={preview.stop}>{t("sound.stop")}</button>
-          {draft.source === "vanilla" && <span className="field-hint">{t("sound.gameOnly")}</span>}
+          {draft.source === "vanilla" && !vanillaReady && <span className="field-hint">{t("sound.gameOnly")}</span>}
+          {draft.source === "vanilla" && preview.notice === "game-only" && <span className="field-hint">{t("sound.gameOnly")}</span>}
           {imported && <button type="button" data-sound="remove" disabled={used.length > 0}
             className="danger" onClick={() => remove(current)}>{t("ui.delete")}</button>}
         </div>
       </>}
+      {tab === "vanilla" && <p className="field-hint">{t("sound.vanillaSource")}</p>}
+      {copied && <p role="status">{t("sound.copied")}</p>}
+      {preview.notice === "offline" && <p role="alert">{t("sound.vanillaOffline")}</p>}
       {(preview.failed || (current && tab !== "vanilla" && !supportsOgg)) && <p role="alert">{t("sound.unsupported")}</p>}
       {error && <p role="alert">{error}</p>}
     </fieldset>

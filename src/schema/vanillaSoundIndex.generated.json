@@ -1,0 +1,41 @@
+{
+  "revision": "8f675ac1018d3c170a8cc1027421275c7867ad2b",
+  "events": {
+    "random.orb": {
+      "path": "sounds/random/orb",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    },
+    "random.levelup": {
+      "path": "sounds/random/levelup",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    },
+    "random.toast": {
+      "path": "sounds/random/toast",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    },
+    "note.pling": {
+      "path": "sounds/note/pling",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    },
+    "random.totem": {
+      "path": "sounds/random/use_totem",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    },
+    "beacon.activate": {
+      "path": "sounds/block/beacon/activate",
+      "ext": ".fsb",
+      "volume": 1,
+      "pitch": 1
+    }
+  }
+}
