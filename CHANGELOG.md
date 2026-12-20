@@ -12,6 +12,17 @@
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
+## [1.6.4] - 2026-12-20
+
+### 修复
+
+- 章节名加上页面名后，游戏内侧栏标题变成细字体（#286）。截断时补的「…」不在基岩版默认像素字体中，会让整段文字改用细的 Unicode 字体；现在改用「...」。英文标题或页面名中出现会导致同样问题的符号（• ・ ¦ ³ 和全角 ：／｜）时，编辑器给出警告。
+- 导出窗口：版本号在下载前即时校验，不合格时直接提示、不再先打完整个包；点下载时复用打开窗口时已算好的打包结果（#285）。
+- 「同时导出手机尺寸」说明两份包内容相同、只是画布窗口大小不同，并提示如何为手机单独排版；导出摘要列出每个文件对应的尺寸（#285）。
+- 切换到「玩家视角」时，模拟控件不再另起一行把画布往下挤（#284）。
+- 在删除、重命名确认框里点击时，文件菜单不再被一起收起（#284）。
+- 「未解锁时的进度」选「继承」时，提示写明实际来源（章节、系列或默认值），并可一键跳到系列设置修改（#287）。
+
 ## [1.6.3] - 2026-12-20
 
 规范见[繁殖动物条件](docs/spec/breed-condition.md)。
@@ -325,7 +336,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.3...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.4...HEAD
+[1.6.4]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.0...v1.6.1

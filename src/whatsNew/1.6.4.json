@@ -1,0 +1,38 @@
+{
+  "version": "1.6.4",
+  "date": "2026-12-20",
+  "items": {
+    "zh_CN": [
+      "修复章节名加页面名后游戏内侧栏变成细字体；编辑器会提示会导致字体变细的符号。",
+      "导出前即时校验版本号，不再白白打包；另有几处编辑器小修复。"
+    ],
+    "en_US": [
+      "Fixed sidebar chapter names turning into the thin font after adding a page name; the editor now warns about symbols that cause it.",
+      "The export window checks the version before building; plus a few small editor fixes."
+    ],
+    "ja_JP": [
+      "ページ名を付けるとサイドバーの章名が細いフォントになる問題を修正。細いフォントの原因になる記号はエディタで警告します。",
+      "書き出し前にバージョンをすぐ確認し、無駄なパッケージ作成をしなくなりました。ほか小さな修正。"
+    ],
+    "ko_KR": [
+      "페이지 이름을 추가하면 사이드바 챕터 이름이 얇은 글꼴로 바뀌던 문제를 고쳤습니다. 이를 일으키는 기호는 편집기에서 경고합니다.",
+      "내보내기 전에 버전을 바로 확인해 불필요한 패키지 생성을 하지 않습니다. 그 밖의 작은 수정."
+    ],
+    "vi_VN": [
+      "Sửa lỗi tên chương ở thanh bên đổi sang phông chữ mảnh sau khi thêm tên trang; trình chỉnh sửa cảnh báo các ký hiệu gây ra lỗi này.",
+      "Cửa sổ xuất kiểm tra phiên bản trước khi đóng gói; cùng vài sửa lỗi nhỏ khác."
+    ],
+    "ru_RU": [
+      "Исправлено: названия глав на боковой панели становились тонким шрифтом после добавления названия страницы; редактор предупреждает о символах, вызывающих это.",
+      "Окно экспорта проверяет версию до сборки; а также несколько мелких исправлений редактора."
+    ],
+    "fr_FR": [
+      "Correction des noms de chapitre de la barre latérale passant en police fine après l'ajout d'un nom de page ; l'éditeur signale les symboles en cause.",
+      "La fenêtre d'export vérifie la version avant la construction ; plus quelques petites corrections."
+    ],
+    "pt_BR": [
+      "Corrigido: nomes de capítulo na barra lateral ficavam com fonte fina após adicionar um nome de página; o editor avisa sobre os símbolos que causam isso.",
+      "A janela de exportação verifica a versão antes de gerar o pacote; além de pequenas correções no editor."
+    ]
+  }
+}
