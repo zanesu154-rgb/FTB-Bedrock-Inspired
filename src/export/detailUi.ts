@@ -20,7 +20,7 @@ import type { LangPack } from "../schema/lang";
 import { type SkinId } from "../skin/frames";
 import { BTB_TEXTURES } from "../skin/btb";
 import type { UiControl } from "./jsonUi";
-import { wrapTooltipText } from "./tooltipText";
+import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "./tooltipText";
 import { formatCooldown } from "../editor/preview";
 import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -128,9 +128,8 @@ export function tooltipBounds(
   _iconHeight = 20,
   extraLines = 0,
 ) {
-  const widths = text.map(line => [...line.replace(/§./g, "")].reduce((length, char) =>
-    length + (/[^\u0000-\u00ff]/u.test(char) ? 8 : char === " " ? 3 : 5), 0));
-  const contentWidth = Math.max(20, Math.min(165, Math.max(0, ...widths)));
+  const widths = text.flatMap(value => value.split(/\r\n?|\n/).map(textWidth));
+  const contentWidth = columnWidth(widths, TOOLTIP_MAX_WIDTH);
   const rows = Math.max(1, ...widths.map(width => Math.ceil(width / contentWidth))) + extraLines;
   const width = contentWidth + 10;
   const maxHeight = Math.max(20, viewport.maxY - viewport.minY);
@@ -179,9 +178,14 @@ export function tooltipContents(rows: Record<string, UiControl>[], anchor = "top
   ];
 }
 
-export function tooltipContentWidth(text: readonly string[], maxWidth = 165) {
+export function tooltipContentWidth(text: readonly string[], maxWidth = TOOLTIP_MAX_WIDTH) {
   if (!text.length) return maxWidth;
-  return Math.min(maxWidth, tooltipBounds(0, 0, text.flatMap(value => value.split(/\r?\n/))).width - 6);
+  const widths = text.flatMap(value => value.split(/\r\n?|\n/).map(textWidth));
+  return columnWidth(widths, maxWidth);
+}
+
+function columnWidth(widths: number[], maxWidth: number) {
+  return Math.min(maxWidth, TOOLTIP_MAX_WIDTH, Math.max(20, ...widths) + 4);
 }
 
 function tooltipButton(
@@ -212,7 +216,7 @@ function tooltipButton(
   active.size = [size, size];
   const line = (key: string): UiControl => ({
     type: "label", text: key, localize: true,
-    max_size: [165, 180],
+    max_size: [TOOLTIP_MAX_WIDTH, 180],
     allow_clipping: false,
   });
   const progress: UiControl | undefined = progressSlot === undefined ? undefined : {
@@ -284,7 +288,7 @@ function hoverTooltip(
   const { anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY } = tooltipBounds(
     x, y, text.length ? text : [title], viewport, width, height, rows,
   );
-  const line: UiControl = { type: "label", text: title, localize: true, max_size: [165, 180], allow_clipping: false };
+  const line: UiControl = { type: "label", text: title, localize: true, max_size: [TOOLTIP_MAX_WIDTH, 180], allow_clipping: false };
   const highlight: UiControl = {
     ...box(offsetX, offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
     controls: [

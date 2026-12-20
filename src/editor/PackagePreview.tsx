@@ -1,3 +1,4 @@
+import { TOOLTIP_MAX_WIDTH } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
 import { createPortal } from "react-dom";
@@ -1399,7 +1400,7 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
   return <div key={name} className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
     style={{
       left: Number(control.offset?.[0] ?? 22), top: Number(control.offset?.[1] ?? -8),
-      width: typeof width === "number" ? width : undefined, transform,
+      width: typeof width === "number" ? width : undefined, maxWidth: TOOLTIP_MAX_WIDTH + 8, transform,
       borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
     }}>
     {body.controls?.flatMap(group => Object.entries(group)).map(([key, row]) => {
