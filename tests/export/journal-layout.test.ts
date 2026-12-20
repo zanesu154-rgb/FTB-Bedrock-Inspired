@@ -26,7 +26,7 @@ it("includes only phase-one journal sprites, with alpha, original nine-slices an
     const view = new DataView(image.buffer, image.byteOffset);
     expect(JSON.parse(read(template, path))).toEqual({
       base_size: [view.getUint32(16), view.getUint32(20)],
-      nineslice_size: path.includes("bar_") ? [2, 1, 2, 1] : path.includes("filter_ring") ? [10, 4, 10, 4] : path.includes("sheet") ? 8 : 4,
+      nineslice_size: path.includes("bar_") ? [1, 1, 1, 1] : path.includes("filter_ring") ? [10, 4, 10, 4] : path.includes("sheet") ? 8 : 4,
     });
   }
   expect(JOURNAL_RIBBONS).toBe(8);
@@ -61,8 +61,8 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes('"size":[58,21]')).toBe(true);
   expect(ui.includes('"size":[28,28]')).toBe(true);
   expect(ui.includes("journal_line_")).toBe(false);
-  expect(ui.includes('"offset":["76% - 32px",-11]')).toBe(true);
-  expect(ui.includes('"size":[16.5,1]')).toBe(true);
+  expect(ui.includes('"offset":[51,-11]')).toBe(true);
+  expect(ui.includes('"size":[35,3]')).toBe(true);
   expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");
   for (const [path, bytes] of files) {

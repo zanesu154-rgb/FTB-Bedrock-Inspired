@@ -48,10 +48,10 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
 const rowText = subtractAll(NORMALIZED_HOVER, "('%.36s' * " + NORMALIZED_HOVER + ")");
 function journalRow(slot: number): UiControl {
   const caption = (group: boolean): UiControl => ({
-    ...text("#text", [group ? 9 : 18, 1], [group ? "100% - 10px" : "100% - 25px", 10]),
+    ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
     ...(!group && {
-      size: undefined, max_size: ["100% - 25px", 10],
-      anchor_from: "left_middle", anchor_to: "left_middle", offset: [18, 0],
+      size: undefined, max_size: ["100% - 26px", 10],
+      anchor_from: "left_middle", anchor_to: "left_middle", offset: [19, 0],
       controls: [{ selected: when("|selected|", art("highlight", [-2, -1], ["100% + 4px", "100% + 2px"], -1)) }],
     }),
     collection_index: slot,
@@ -60,7 +60,7 @@ function journalRow(slot: number): UiControl {
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
   // Collapsed/filtered slots have no visible child, and contribute zero height
   // to the stack. The wrapper supplies the collection scope for the binding.
-  return panel([0, 0], ["100%", "100%c"], [{
+  return panel([2, 0], ["100% - 2px", "100%c"], [{
     line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
       { trunk: when("|leaf|", journalLine(3, 0, 1, 7)) },
       { continuation: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
@@ -70,7 +70,7 @@ function journalRow(slot: number): UiControl {
       { expanded: when("|open|", art("fold_open", [0, 3], [7, 7])) },
       { collapsed: when("|closed|", art("fold_closed", [0, 3], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
-        ["state_" + state]: when("|" + state + "|", art("state_" + state, [8, 2], [8, 8], 3)),
+        ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
       { heading: caption(true) }, { name: caption(false) },
       { press: visible(slot, "(not " + hasTag("|disabled|") + ")", press(slot)) },
@@ -95,7 +95,7 @@ function bookmarks(pages: BuiltPage[]): Children {
         const ribbon = (selected: boolean) => {
           const width = selected ? 22 : 14;
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
-            panel([selected ? -16 : -10, 22 * index], [width, 16], [
+            panel([selected ? -16 : -10, 16 * index], [width, 16], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
               { press: press(slot) },
             ]));
@@ -151,7 +151,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
       { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
       ...bookmarks(pages),
-      { clip: art("clip", ["76% - 32px", -11], [58, 21], 16) },
+      { clip: { ...art("clip", [51, -11], [58, 21], 16), anchor_from: "top_middle", anchor_to: "top_middle" } },
       { list: { ...list(), layer: 14 } },
       { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
       { close: {

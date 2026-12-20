@@ -41,6 +41,29 @@ try {
   await capture("desktop");
   await entry("hunter").click();
   await detail("hunter").waitFor();
+  const track = book.locator(".journal-progress i").first();
+  assert.deepEqual(await track.evaluate(el => [el.offsetWidth, el.offsetHeight]), [60, 3]);
+  if (process.argv[2]) {
+    // Layout fixture using the real progress row and loaded journal textures.
+    await track.evaluate(el => {
+      const fixture = document.createElement("div");
+      fixture.id = "progress-comparison";
+      fixture.style.cssText = "position:absolute;left:50px;top:50px;background:var(--paper);padding:10px;box-shadow:0 0 0 3px var(--paper);z-index:50";
+      for (const n of [0, 4, 8]) {
+        const row = el.parentElement.cloneNode(true);
+        row.style.height = "14px";
+        row.dataset.done = String(n === 8);
+        const bar = row.querySelector("i");
+        bar.style.setProperty("--fill", 60 * n / 8 + "px");
+        row.replaceChildren(n + "/8", bar);
+        fixture.append(row);
+      }
+      el.closest(".journal-book").append(fixture);
+    });
+    const comparison = book.locator("#progress-comparison");
+    await comparison.screenshot({ path: process.argv[2] + "/progress.png" });
+    await comparison.evaluate(el => el.remove());
+  }
   const fold = book.locator('[data-journal-fold="start"]');
   await fold.click();
   assert.equal(await entry("hunter").count(), 0);
@@ -63,6 +86,9 @@ try {
   await book.locator(".journal-claim").click();
   await filter("complete").click();
   await entry("ready").waitFor();
+  await book.locator('.journal-rewards [data-done="true"]').first().waitFor();
+  assert.equal(await book.locator(".journal-progress").first().innerText(), "已完成");
+  await capture("completed");
   await book.locator(".journal-close").click();
   await book.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1600, height: 980 });

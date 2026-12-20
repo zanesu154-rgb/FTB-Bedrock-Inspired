@@ -1,6 +1,6 @@
 import type { UiControl } from "./jsonUi";
 
-export const JOURNAL_RIBBONS = Math.floor((208 - 24 + 6) / 22);
+export const JOURNAL_RIBBONS = 8; // Slots 4–11, followed by campaign navigation.
 export const stampColors = { active: "#B23A2E", claimable: "#D9772B", complete: "#5B8C3A", locked: "#8A8A8A" };
 export function slotCount(value?: string | number) {
   return value == null || String(value) === "1" ? undefined : String(value);

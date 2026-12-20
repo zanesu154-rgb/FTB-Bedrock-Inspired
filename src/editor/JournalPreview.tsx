@@ -92,7 +92,7 @@ export function JournalPreview(props: Props) {
       const active = scoped === chapter;
       return <button key={chapter.id} className="journal-ribbon" data-journal-ribbon={chapter.id}
         aria-pressed={active} disabled={!enabled} title={text(chapter.titleKey)} aria-label={text(chapter.titleKey)}
-        style={{ top: 23 + 22 * i, backgroundColor: journalColor(i, chapter.color) }}
+        style={{ top: 23 + 16 * i, backgroundColor: journalColor(i, chapter.color) }}
         onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
     })}
     <div className="journal-list">
@@ -155,7 +155,10 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         return <div key={index} className="journal-condition">
           <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{"count" in entry && <span>{slotCount(entry.count)}</span>}</div>
           <div>{entryName("condition." + index)}
-            <div className="journal-progress">{conditionProgressText(entry, done)}<i data-done={done} /></div>
+            <div className="journal-progress" data-done={done}>
+              {done && !("count" in entry) && entry.type !== "scoreboard" ? label("done") :
+                <>{conditionProgressText(entry, done)}<i style={{ "--fill": done ? "60px" : "0px" } as CSSProperties} /></>}
+            </div>
           </div>
           <button className="journal-action" disabled={state !== "active" || action === "auto"} onClick={() => checkOrClaim(quest)}>{label(action)}</button>
         </div>;
@@ -164,7 +167,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       <div className="journal-rewards">
         {quest.rewards.map((reward, i) => {
           const src = (reward.type === "item" ? icon(reward.itemId) : "icon" in reward && reward.icon && icon(reward.icon)) || image(rewardArt(reward));
-          return <button key={i} className="journal-slot" title={entryName("reward." + i)}
+          return <button key={i} className="journal-slot" data-done={state === "complete"} title={entryName("reward." + i)}
             disabled={state !== "claimable"} onClick={() => checkOrClaim(quest)}>
             {src && <img src={src} alt="" />}<span>{slotCount(rewardCountText(reward))}</span>
           </button>;

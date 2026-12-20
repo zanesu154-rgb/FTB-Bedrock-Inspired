@@ -1,3 +1,4 @@
+import { compactCount } from "./compactCount";
 import type { LangPack } from "../schema/lang";
 import {
   conditionArt, countBadgeBase, detailConfirmation, detailMarker, detailRewardDialogs,
@@ -5,7 +6,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { journalLine, journalScroll, slotCount, stampColors } from "./journal";
+import { journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
@@ -87,7 +88,7 @@ function sharedControls(d: number): UiControl {
       ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
         ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
         anchor_from: "top_right", anchor_to: "right_middle", offset: [-5, 6],
-        controls: [{ border: { ...image("stamp", box(-4, -2, "100% + 8px", "100% + 4px")), layer: -1, color } }],
+        controls: [{ border: { ...image("stamp", box(-4, -3, "100% + 8px", "100% + 6px")), layer: -1, color } }],
       }) })),
       { cooldown: gate("|cooldown|", d + 4, {
         ...panel, ...stampPosition, controls: [{ time: progress(d + 2, box(0, 0, full, full)) }],
@@ -125,15 +126,15 @@ function heading(section: string, amount: UiControl): UiControl {
   };
 }
 
-// The slot carries a decile alongside the ordinary condition-state tag. Each
+// The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
 // condition index shares one definition across all quests in the book.
 function progressBar(slot: number): UiControl {
   return {
     ...panel, ...box(0, 0, full, full), controls: [
       { track: image("bar_bg") },
-      ...Array.from({ length: 10 }, (_, i) => ({
-        ["fill_" + (i + 1)]: gate("|bar:" + (i + 1) + "|", slot,
-          { ...image("bar_fill", box(0, 0, (i + 1) * 10 + "%", full)), layer: 1 }),
+      ...Array.from({ length: 59 }, (_, i) => ({
+        ["fill_" + (i + 2)]: gate("|bar:" + (i + 2) + "|", slot,
+          { ...image("bar_fill", box(0, 0, i + 2, 3)), layer: 1 }),
       })),
     ],
   };
@@ -164,7 +165,7 @@ export function journalDetails(
         { ["reward_slot_" + i]: image("slot", box(x, 0, 18, 18)) },
         { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 14, 14)) },
         { ["reward_done_" + i]: gate("|claimed|", d + 11 + i, {
-          ...image("badge_done", box(x + 11, 0, 9, 9)), layer: 4,
+          ...image("badge_done", box(x + 12, 12, 7, 7)), layer: 12,
         }) },
         { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
           language, undefined, viewport, rewardTooltipExtra(reward, key)) },
@@ -185,6 +186,10 @@ export function journalDetails(
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
+          const counted = "count" in entry || entry.type === "scoreboard";
+          const total = compactCount("count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1);
+          const pos = box(21, 11, 33, 9);
+          const track = box(55, 14, 60, 3);
           const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
@@ -194,8 +199,14 @@ export function journalDetails(
               ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 1, String(entry.count)) }] : []),
               { target: icon(conditionArt(entry, textures), box(2, 3, 14, 14)) },
               { name: label(prefix + ".condition." + i, box(21, 0, "100% - 62px", 11), 0.8) },
-              { count: progress(d + DETAIL_PROGRESS_START + i, box(21, 11, 42, 9), 0.65) },
-              { ["bar@chest." + bar]: box(64, 14, "100% - 107px", 3) },
+              { badge: gate("|done|", status, { ...image("badge_done", box(12, 13, 7, 7)), layer: 12 }) },
+              { count: progress(d + DETAIL_PROGRESS_START + i, pos, 0.65) },
+              { completed: gate("|done|", status, {
+                ...(counted ? label(total + "/" + total, pos, 0.65) : label("tzgq.ui.journal_done", box(21, 11, "100% - 62px", 9), 0.75)),
+                localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
+              }) },
+              counted ? { ["bar@chest." + bar]: track }
+                : { empty: gate("|bar:0|", status, image("bar_bg", track)) },
               { action: action(d + 17 + i, "journal_" + caption, box("100% - 39px", 3, 38, 14)) },
             ],
           } };
@@ -213,13 +224,10 @@ export function journalDetails(
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
-        { rule_left: journalLine(28, 16, 16.5, 1) },
-        { cross_horizontal: journalLine(45.5, 16, 5, 1) },
-        { cross_vertical: journalLine(47.5, 14, 1, 5) },
-        { rule_right: journalLine(51.5, 16, 16.5, 1) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 21, "100% - 30px", 10), 0.8), color: faded } },
+        { divider: image("title_divider", box(28, 14, 35, 3)) },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 19, "100% - 30px", 10), 0.8), color: faded } },
         { body: {
-          ...box(0, 34, full, "100% - 52px"), type: "panel", clips_children: true,
+          ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
         } },
         ...dialogs,

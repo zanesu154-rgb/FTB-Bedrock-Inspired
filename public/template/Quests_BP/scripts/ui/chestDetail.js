@@ -80,7 +80,9 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
     if (journal) {
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
-      const level = saved.done ? 10 : Math.min(10, Math.max(0, Math.floor(10 * fraction) || 0));
+      // Completed rows use a green localized label or a fixed total/total.
+      if (saved.done) data(31 + i, " ");
+      const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
       slots[5 + i].text += `|bar:${level}|`;
     }
 // @journal-end
