@@ -64,12 +64,22 @@ try {
         const span = el.querySelector('[aria-pressed="true"] span');
         const style = getComputedStyle(span);
         const button = getComputedStyle(span.parentElement);
-        const unit = span.getBoundingClientRect().height / 14;
+        const ring = span.getBoundingClientRect();
+        const unit = ring.height / 18;
+        const clear = [...el.querySelectorAll("span")].every(other => {
+          if (other === span) return true;
+          const range = document.createRange();
+          range.selectNodeContents(other);
+          const text = range.getBoundingClientRect();
+          return getComputedStyle(other).borderImageSource === "none" &&
+            (text.right < ring.left || text.left > ring.right);
+        });
         const top = el.getBoundingClientRect().top + unit;
         const bottom = el.closest(".journal-list").getBoundingClientRect().bottom;
-        const center = span.getBoundingClientRect().top + unit * 7;
+        const center = ring.top + unit * 9;
         return Math.abs(center - (top + bottom) / 2) < unit * 0.05 &&
-          span.offsetHeight === 14 && style.padding === "3px 6px" &&
+          clear && ring.top > top && ring.bottom < bottom &&
+          span.offsetHeight === 18 && style.padding === "5px 8px" &&
           style.borderImageSource !== "none" && button.outlineStyle === "none" &&
           button.backgroundColor === "rgba(0, 0, 0, 0)";
       });

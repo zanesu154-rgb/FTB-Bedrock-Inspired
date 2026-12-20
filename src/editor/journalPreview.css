@@ -141,7 +141,7 @@
   flex: none;
   white-space: nowrap;
   line-height: 8px;
-  padding: 3px 6px;
+  padding: 5px 8px;
 }
 .journal-filters button[aria-pressed=true] > span {
   border-image: var(--j-filter_ring) 4 10 fill / 4px 10px;

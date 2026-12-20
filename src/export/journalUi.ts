@@ -130,7 +130,7 @@ function list(): UiControl {
           anchor_from: "center", anchor_to: "center", font_scale_factor: 0.8, shadow: false,
           color: [0.2, 0.15, 0.11], layer: 4,
           controls: [{ ring: visible(1 + index, hasTag("|selected|"),
-            art("filter_ring", [-6, -3], ["100% + 12px", "100% + 6px"], -1)) }],
+            art("filter_ring", [-8, -5], ["100% + 16px", "100% + 10px"], -1)) }],
         } },
         { press: press(1 + index) },
       ]),
