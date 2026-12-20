@@ -117,7 +117,7 @@ export function JournalPreview(props: Props) {
       </div>
       <div className="journal-filters">
         {filters.map(id => <button key={id} data-journal-filter={id} aria-pressed={filter === id}
-          onClick={() => { setLinked(undefined); setFilter(id); }}>{label(id)}</button>)}
+          onClick={() => { setLinked(undefined); setFilter(id); }}><span>{label(id)}</span></button>)}
       </div>
     </div>
     <div className="journal-paper">

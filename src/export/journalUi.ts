@@ -38,8 +38,10 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
     button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
       from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
     })),
-    hover_control: "highlight",
-    controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
+    ...(slot >= 1 && slot <= 3 ? {} : {
+      hover_control: "highlight",
+      controls: [{ highlight: { ...(slot >= JOURNAL_FIRST_ROW ? art("arrow_r", ["100% - 6px", 3], [5, 6]) : art("highlight")), alpha: 0.3 } }],
+    }),
   };
 }
 
@@ -120,10 +122,16 @@ function list(): UiControl {
     { body: { ...placement([0, 15], ["100%", "100% - 34px"]), type: "panel", clips_children: true,
       controls: [{ "scroll@common.scrolling_panel": journalScroll("journal_rows") }] } },
     { bottom_dots: { ...art("dots", [0, "100% - 18px"], ["100%", 1]), tiled: true } },
+    // From the bottom of the dotted rule to the paper edge (4 below the list).
     ...["all", "done", "active"].map((key, index) => ({
-      ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 16px"], ["33.3333%", 16], [
-        { ring: visible(1 + index, hasTag("|selected|"), art("filter_ring")) },
-        { caption: { ...text("tzgq.ui.journal_" + key, [0, 3], ["100%", 10], true), font_scale_factor: 0.7 } },
+      ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 17px"], ["33.3333%", 21], [
+        { caption: {
+          type: "label", text: "tzgq.ui.journal_" + key, localize: true, text_alignment: "center",
+          anchor_from: "center", anchor_to: "center", font_scale_factor: 0.8, shadow: false,
+          color: [0.2, 0.15, 0.11], layer: 4,
+          controls: [{ ring: visible(1 + index, hasTag("|selected|"),
+            art("filter_ring", [-6, -3], ["100% + 12px", "100% + 6px"], -1)) }],
+        } },
         { press: press(1 + index) },
       ]),
     })),

@@ -54,7 +54,36 @@ try {
       await page.locator(".package-viewport").screenshot({ path: process.argv[2] + "/" + name + ".png" });
     }
   };
+  const checkFilters = async (name, labels) => {
+    const strip = book.locator(".journal-filters");
+    assert.deepEqual(await strip.locator("span").allTextContents(), labels);
+    for (const id of ["complete", "active", "all"]) {
+      await filter(id).click();
+      await filter(id).hover();
+      const valid = await strip.evaluate(el => {
+        const span = el.querySelector('[aria-pressed="true"] span');
+        const style = getComputedStyle(span);
+        const button = getComputedStyle(span.parentElement);
+        const unit = span.getBoundingClientRect().height / 14;
+        const top = el.getBoundingClientRect().top + unit;
+        const bottom = el.closest(".journal-list").getBoundingClientRect().bottom;
+        const center = span.getBoundingClientRect().top + unit * 7;
+        return Math.abs(center - (top + bottom) / 2) < unit * 0.05 &&
+          span.offsetHeight === 14 && style.padding === "3px 6px" &&
+          style.borderImageSource !== "none" && button.outlineStyle === "none" &&
+          button.backgroundColor === "rgba(0, 0, 0, 0)";
+      });
+      assert.ok(valid, name + " " + id);
+    }
+  };
   await capture("desktop");
+  await checkFilters("zh", ["全部", "已完成", "进行中"]);
+  const language = page.getByRole("combobox", { name: "预览语言" });
+  await language.selectOption("en_US");
+  await filter("active").getByText("Active", { exact: true }).waitFor();
+  await checkFilters("en", ["All", "Done", "Active"]);
+  await language.selectOption("zh_CN");
+  await filter("active").getByText("进行中", { exact: true }).waitFor();
   await entry("hunter").click();
   await detail("hunter").waitFor();
   const track = book.locator(".journal-progress i").first();
@@ -95,6 +124,7 @@ try {
   await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture("phone");
+  await checkFilters("phone", ["全部", "已完成", "进行中"]);
   await book.locator(".journal-pin").click();
   await book.locator('[data-journal-fold="@pins"]').waitFor();
   await book.locator(".journal-pin").click();

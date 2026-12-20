@@ -46,7 +46,7 @@
   transition: none;
 }
 .journal-book button:disabled { cursor: default; opacity: 1; }
-.journal-book button:enabled:is(:hover,:focus-visible) { filter: brightness(.85); outline: 1px solid #a9875c; }
+.journal-book button:enabled:not([data-journal-filter]):is(:hover,:focus-visible) { filter: brightness(.85); outline: 1px solid #a9875c; }
 .journal-book .journal-list, .journal-book .journal-paper {
   min-width: 0;
   min-height: 0;
@@ -127,15 +127,26 @@
 .journal-group [data-journal-quest]::after { left: 3px; top: 0; width: 1px; height: 100%; }
 .journal-group [data-journal-quest]:last-child::after { height: calc(50% + 1px); }
 .journal-group [aria-pressed=true] > span { border-image: var(--j-highlight) 4 fill / 4px; }
+/* Continue through the list's 4-unit bottom padding to the paper edge. */
 .journal-filters {
   display: flex;
-  justify-content: space-between;
+  height: 22px;
+  margin-bottom: -4px;
+  padding-top: 1px;
   background: var(--j-dots) top left repeat-x;
-  padding-top: 2px;
   color: var(--muted-ink);
 }
-.journal-filters button[data-journal-filter] { min-height: 14px; flex: 1; padding: 1px 2px; }
-.journal-filters button[aria-pressed=true] { border-image: var(--j-filter_ring) 4 10 fill / 4px 10px; color: #413426; }
+.journal-filters button[data-journal-filter] { flex: 1; background: transparent; }
+.journal-filters button > span {
+  flex: none;
+  white-space: nowrap;
+  line-height: 8px;
+  padding: 3px 6px;
+}
+.journal-filters button[aria-pressed=true] > span {
+  border-image: var(--j-filter_ring) 4 10 fill / 4px 10px;
+  color: #413426;
+}
 .journal-heading {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
