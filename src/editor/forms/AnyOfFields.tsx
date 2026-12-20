@@ -24,7 +24,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";
   const primary = primaryOf(entry);
-  const max = entry.type === "tame" ? 7 : MAX_ALTERNATIVES;
+  const max = (entry.type === "tame" || entry.type === "breed") ? 7 : MAX_ALTERNATIVES;
   const alternatives = conditionTargets(entry).slice(1);
   const group = "group" in entry ? itemFamily(entry.group) : undefined;
   const families = kind === "entity" ? [] : targetFamilies(entry.type, familiesFor(kind), importedResources, release);

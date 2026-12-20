@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "동물 번식",
+  "ui.breed.help": "출생 또는 임신 횟수를 셉니다. 먹이를 줄 때 손에 든 아이템을 확인합니다.",
+  "ui.breed.summary": "{name} 번식 {count}회",
+  "ui.breed.villager": "주민은 스스로 번식하므로 플레이어에게 횟수가 기록되지 않습니다.",
   "ui.tame.label": "동물 길들이기",
   "ui.tame.help": "같은 동물은 한 번만 집계됩니다.",
   "ui.tame.any": "아무 동물",

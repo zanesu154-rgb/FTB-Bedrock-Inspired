@@ -13,7 +13,7 @@ import { pickerName } from "../resourceNames";
 import { resolveProjectText } from "../../schema/projectText";
 export type SummaryContext = { locale: Locale; projectLocale?: Locale; itemNames?: ItemNames; lang?: LangPack };
 
-const isEntityType = (type: string) => (type === "kill" || type === "tame") || type === "interact_entity";
+const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
 const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
 
 export function resourceName(id: string, type: string, { lang, locale, itemNames }: SummaryContext) {
@@ -61,7 +61,8 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       count = condition.count;
       break;
     case "tame":
-      label = "ui.tame.summary";
+    case "breed":
+      label = condition.type === "breed" ? "ui.breed.summary" : "ui.tame.summary";
       target = condition.family ? groupName(condition)?.[catalogLocale(context.locale)] ?? condition.family :
         condition.entityId ? name(condition.entityId) : uiText("ui.tame.any", context.locale);
       count = condition.count;

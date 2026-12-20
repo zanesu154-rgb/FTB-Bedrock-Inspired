@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "繁殖动物",
+  "ui.breed.help": "按出生或怀孕次数计数，手持物品以喂食时为准。",
+  "ui.breed.summary": "繁殖 {name} {count} 次",
+  "ui.breed.villager": "村民自发繁殖，无法归属玩家，不会计数。",
   "ui.tame.label": "驯服动物",
   "ui.tame.help": "按实体计数，同一只动物只计一次。",
   "ui.tame.any": "任意动物",

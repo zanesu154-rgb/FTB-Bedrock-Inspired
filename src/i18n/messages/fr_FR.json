@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "Reproduire des animaux",
+  "ui.breed.help": "Compte les naissances ou gestations. L’objet tenu est vérifié au moment du nourrissage.",
+  "ui.breed.summary": "Faire se reproduire {name} {count} fois",
+  "ui.breed.villager": "Les villageois se reproduisent seuls. Aucun joueur ne reçoit de crédit.",
   "ui.tame.label": "Apprivoiser des animaux",
   "ui.tame.help": "Chaque animal ne compte qu’une fois.",
   "ui.tame.any": "n’importe quel animal",

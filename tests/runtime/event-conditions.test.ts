@@ -1,3 +1,4 @@
+import { tameScript } from "../../src/export/mcaddon";
 import { describe, expect, it, vi } from "vitest";
 import { questConfigSchema as configSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
@@ -218,7 +219,12 @@ function createRuntimeHarness(campaignSpec: {
   });
 
   const listeners: Record<string, (...args: any[]) => void> = {};
-  const signal = (name: string) => ({ subscribe: (cb: (...args: any[]) => void) => { listeners[name] = cb; } });
+  const signal = (name: string) => ({
+    subscribe(cb: (...args: any[]) => void) {
+      const prev = listeners[name];
+      listeners[name] = prev ? (...args) => { prev(...args); cb(...args); } : cb;
+    },
+  });
   const pendingRuns: Array<() => void> = [];
   const system = {
     currentTick: 10,
@@ -230,18 +236,19 @@ function createRuntimeHarness(campaignSpec: {
     while (pendingRuns.length) pendingRuns.shift()!();
   };
 
-  const playerProps = new Map<string, string>();
-  const playerGetDynamicProperty = vi.fn((key: string) => playerProps.get(key));
-  const playerSetDynamicProperty = vi.fn((key: string, value?: string) => {
-    if (value === undefined) playerProps.delete(key);
-    else playerProps.set(key, value);
-  });
-  const player = {
-    id: "player-1", isValid: true, typeId: "minecraft:player",
-    getDynamicProperty: playerGetDynamicProperty,
-    setDynamicProperty: playerSetDynamicProperty,
-  };
-
+  function makePlayer(id: string) {
+    const props = new Map<string, string>();
+    return {
+      id, isValid: true, typeId: "minecraft:player",
+      getDynamicProperty: vi.fn((key: string) => props.get(key)),
+      setDynamicProperty: vi.fn((key: string, value?: string) => {
+        if (value === undefined) props.delete(key);
+        else props.set(key, value);
+      }),
+    };
+  }
+  const player = makePlayer("player-1");
+  const partner = makePlayer("partner");
   const teamMap = new Map<string, string>();
   const scopeFor = (p: typeof player, camp: typeof campaign) => {
     if (camp.progressMode === "team") {
@@ -266,24 +273,25 @@ function createRuntimeHarness(campaignSpec: {
     ui: (k: string) => k,
     system,
     world: {
+      getAllPlayers: () => [player, partner],
       beforeEvents: { playerInteractWithEntity: signal("beforeInteract") },
       afterEvents: Object.fromEntries([
         ...(campaignSpec.modern ? ["entityTamed"] : []), "dataDrivenEntityTrigger",
-        "playerSpawn", "playerLeave", "entityDie", "playerDimensionChange",
+        "entitySpawn", "playerSpawn", "playerLeave", "entityDie", "playerDimensionChange",
         "playerBreakBlock", "playerPlaceBlock", "playerInteractWithEntity", "playerInteractWithBlock",
         "itemStartUse", "itemUse", "itemCompleteUse", "itemStopUse", "itemReleaseUse",
       ].map(name => [name, signal(name)])),
     },
-  });
+  }, source => tameScript(source, true, quests.some(q => q.conditions.some(c => c.type === "breed"))));
 
   return {
-    campaign, player, listeners, system, flushTick, store, autoClaim,
-    getDynamicProperty: campaign.progressMode === "team" ? getDynamicProperty : playerGetDynamicProperty,
+    campaign, player, partner, listeners, system, flushTick, store, autoClaim,
+    getDynamicProperty: campaign.progressMode === "team" ? getDynamicProperty : player.getDynamicProperty,
     createProgressSnapshotSpy, teamMap,
-    record: (questId: string, teamId?: string) => {
+    record: (questId: string, teamId?: string, owner = player) => {
       const scope = teamId
         ? { owner: world, id: teamId, revision: 1, parts: ["team", campaign.id, teamId] }
-        : { owner: player, id: player.id, parts: ["solo", campaign.id] };
+        : { owner, id: owner.id, parts: ["solo", campaign.id] };
       return store.recordFor(scope, campaign.questsById.get(questId)!);
     },
   };
@@ -719,5 +727,89 @@ describe("tame", () => {
     trigger("c", { "minecraft:is_tamed": mount(h.player) });
     expect(h.record("q").conditions.c).toMatchObject({ count: 4, tamed: ["feed","a","b","c"] });
     expect(other.setDynamicProperty).not.toHaveBeenCalled();
+  });
+});
+
+describe("breed", () => {
+  const condition = { id: "c", type: "breed", count: 10 };
+  it("accepts any, family or eight distinct animals and warns about villagers", () => {
+    const ids = Array.from({ length: 8 }, (_, i) => "test:a" + i);
+    const accepts = (fields: object) => configSchema.safeParse(makeConfig([{ ...condition, ...fields }])).success;
+    expect(accepts({})).toBe(true);
+    expect(accepts({ family: "cow" })).toBe(true);
+    expect(accepts({ family: "cow", entityId: ids[0] })).toBe(false);
+    expect(accepts({ entityId: ids[0], entityIds: ids.slice(1) })).toBe(true);
+    expect(accepts({ entityId: "minecraft:cow", entityIds: ids })).toBe(false);
+    const config = configSchema.parse(makeConfig([{ ...condition, entityId: "minecraft:villager_v2" }]));
+    expect(validate(config, { lang: { en_US: {}, zh_CN: {} }, skin: prototypeSkin() }))
+      .toContainEqual(expect.objectContaining({ code: "breed.villager", severity: "warning" }));
+  });
+
+  function setup() {
+    const h = createRuntimeHarness({ quests: [{ id: "q", conditions: [
+      condition, { ...condition, id: "held", when: { held: { itemIds: ["minecraft:wheat"] } } },
+      { ...condition, id: "family", family: "cow" }, { ...condition, id: "other", family: "wolf" },
+    ] }] });
+    const animal = (species: string, id: string, x = 0) => ({
+      id, typeId: "minecraft:" + species, dimension: { id: "overworld" }, location: { x, y: 64, z: 0 },
+      hasComponent: () => id === "baby", getComponent: () => ({ hasTypeFamily: (family: string) => family === species }),
+    });
+    const feed = (species = "cow", id = "a", player = h.player, item = "wheat") =>
+      h.listeners.beforeInteract({ player, target: animal(species, id), itemStack: { typeId: "minecraft:" + item } });
+    const born = (species = "cow", age = 50, x = 0, cause = "Born") => {
+      h.system.currentTick += age;
+      h.listeners.entitySpawn({ cause, entity: animal(species, "child", x) });
+    };
+    return { ...h, feed, born, animal, count: () => h.record("q").conditions.c?.count ?? 0 };
+  }
+
+  it.each([[0,0,0],[9,0,0],[10,16,1],[300,0,1],[301,0,0],[50,16.1,0]])("age %i, distance %f", (ticks,x,expected) => {
+    const h = setup();
+    h.feed();
+    h.born("cow", ticks, x);
+    expect(h.count()).toBe(expected);
+  });
+  it("consumes distinct parents once and uses the feeding item", () => {
+    const h = setup();
+    h.feed();
+    h.feed();
+    h.feed("cow", "b");
+    h.born();
+    h.born();
+    expect(h.count()).toBe(1);
+    expect(h.record("q").conditions.held.count).toBe(1);
+    expect(h.record("q").conditions.family.count).toBe(1);
+    expect(h.record("q").conditions.other).toBeUndefined();
+  });
+  it("credits each player once for a mule and ignores unrelated births", () => {
+    const h = setup();
+    h.feed("horse");
+    h.feed("donkey", "b", h.partner);
+    h.born("sheep");
+    expect(h.count()).toBe(0);
+    h.born("mule");
+    expect(h.count()).toBe(1);
+    expect(h.record("q", undefined, h.partner).conditions.c.count).toBe(1);
+  });
+  it("ignores eggs, babies, villagers, missing records and Event", () => {
+    const h = setup();
+    h.born();
+    h.feed("cow", "a", h.player, "cow_spawn_egg");
+    h.feed("cow", "baby");
+    h.born("cow", 0);
+    h.born();
+    h.feed("villager_v2");
+    h.born("villager_v2");
+    h.feed();
+    h.born("cow", 50, 0, "Event");
+    expect(h.count()).toBe(0);
+  });
+  it.each(["turtle","frog"])("counts pregnancy for %s", species => {
+    const h = setup();
+    h.feed(species);
+    h.born(species);
+    expect(h.count()).toBe(0);
+    h.listeners.dataDrivenEntityTrigger({ entity: h.animal(species, "a"), eventId: "minecraft:become_pregnant" });
+    expect(h.count()).toBe(1);
   });
 });

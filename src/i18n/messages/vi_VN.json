@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "Nhân giống động vật",
+  "ui.breed.help": "Đếm lần sinh hoặc mang thai. Kiểm tra vật phẩm cầm tay lúc cho ăn.",
+  "ui.breed.summary": "Nhân giống {name} {count} lần",
+  "ui.breed.villager": "Dân làng tự sinh sản nên không tính cho người chơi.",
   "ui.tame.label": "Thuần hóa động vật",
   "ui.tame.help": "Mỗi con vật chỉ được tính một lần.",
   "ui.tame.any": "động vật bất kỳ",

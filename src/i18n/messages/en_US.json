@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "Breed animals",
+  "ui.breed.help": "Counts births or pregnancies. Held items are checked at feeding time.",
+  "ui.breed.summary": "Breed {name} {count} times",
+  "ui.breed.villager": "Villagers breed independently. No player receives credit.",
   "ui.tame.label": "Tame animals",
   "ui.tame.help": "Each animal counts only once.",
   "ui.tame.any": "any animal",

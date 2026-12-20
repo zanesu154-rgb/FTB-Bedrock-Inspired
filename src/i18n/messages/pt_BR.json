@@ -1,4 +1,8 @@
 {
+  "ui.breed.label": "Reproduzir animais",
+  "ui.breed.help": "Conta nascimentos ou gestações. O item na mão é verificado ao alimentar.",
+  "ui.breed.summary": "Reproduzir {name} {count} vezes",
+  "ui.breed.villager": "Aldeões se reproduzem sozinhos e não contam para nenhum jogador.",
   "ui.tame.label": "Domar animais",
   "ui.tame.help": "Cada animal conta apenas uma vez.",
   "ui.tame.any": "qualquer animal",

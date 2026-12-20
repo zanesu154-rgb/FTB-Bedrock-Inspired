@@ -5,7 +5,7 @@ import { entryTypeIconUrl } from "../../src/editor/forms/EntryTypeIcon";
 
 const choices = [...Object.entries(conditionChoices), ...Object.entries(rewardChoices)];
 
-const releaseOnlyTypes = new Set(["tame", "enter_structure", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "command", "loot_table"]);
+const releaseOnlyTypes = new Set(["breed", "tame", "enter_structure", "reach_height", "reach_area", "has_tag", "scoreboard", "script_event", "command", "loot_table"]);
 
 it.each(choices)("resolves an existing bundled image for %s", (type, [source]) => {
   const url = entryTypeIconUrl(source);
@@ -18,7 +18,7 @@ it.each(choices)("resolves an existing bundled image for %s", (type, [source]) =
 it("prefers Release block and item art and keeps the original Bedrock UI checkmark", () => {
   const art = {
     blocks: new Set(["oak_planks", "netherrack", "grass_block", "command_block", "chest"]),
-    items: new Set(["bone", "iron_sword", "coal", "emerald", "ender_pearl", "elytra", "compass", "name_tag", "oak_sign", "experience_bottle"]),
+    items: new Set(["wheat", "bone", "iron_sword", "coal", "emerald", "ender_pearl", "elytra", "compass", "name_tag", "oak_sign", "experience_bottle"]),
   };
   for (const [type, [source]] of choices) {
     const url = entryTypeIconUrl(source, art);

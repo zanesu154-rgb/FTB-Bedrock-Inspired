@@ -1,4 +1,8 @@
 ﻿"key","context","english","translation","status","reviewer","notes","max_width","term_refs","chinese","source_fingerprint"
+"ui.breed.label","ui","Breed animals","Разведение животных","pending","","","","","繁殖动物","sha256:f3c6a8936dcf19146adbf58f3f61952753078e12d5cff77492fedba9a8d3f255"
+"ui.breed.help","ui","Counts births or pregnancies. Held items are checked at feeding time.","Учитываются рождения и беременности. Предмет в руке проверяется при кормлении.","pending","","","","","按出生或怀孕次数计数，手持物品以喂食时为准。","sha256:2c9577d6c709634800567f4825fc8d3a9c3304b33613a0816d9dc0e09802120b"
+"ui.breed.summary","ui","Breed {name} {count} times","Развести {name} {count} раз","pending","","","","","繁殖 {name} {count} 次","sha256:83c91933dcbbad4a22ba14d62e4c5b88c048b752782f071a121cebb3584b7cf3"
+"ui.breed.villager","ui","Villagers breed independently. No player receives credit.","Жители размножаются сами. Игрокам это не засчитывается.","pending","","","","","村民自发繁殖，无法归属玩家，不会计数。","sha256:4a605a72ae0a8790264a0800467e13f7282e0715436e40a0066bdfecf15807d8"
 "ui.tame.label","ui","Tame animals","Приручение животных","pending","","","","","驯服动物","sha256:a2802ab931c0ad648543aeada755e815ada0dd0508b84807bfcff22373282afb"
 "ui.tame.help","ui","Each animal counts only once.","Каждое животное учитывается только один раз.","pending","","","","","按实体计数，同一只动物只计一次。","sha256:e408cf706612ca381b4ccbcff44be46519a5ac16c82c3014e4d3eff58e5a86ff"
 "ui.tame.any","ui","any animal","любое животное","pending","","","","","任意动物","sha256:61b518a13835c7527b3f7b5b6e5727d8b73cb41ddd55ada012b4e2be565c5f5f"
