@@ -290,11 +290,21 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   useEffect(() => {
     const inspect = () => { setTab("quest"); setPanel("details"); setDrawerOpen(true); };
     const showBookBackground = () => { setTab("skin"); setPanel("details"); };
+    const editLockedProgress = () => {
+      setTab("quest");
+      setPanel("details");
+      setDrawerOpen(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>("#details-panel [data-locked-progress]")?.scrollIntoView({ block: "nearest" });
+      }));
+    };
     window.addEventListener("tzgq:show-book-background", showBookBackground);
     window.addEventListener("tzgq:inspect-quest", inspect);
+    window.addEventListener("tzgq:edit-locked-progress", editLockedProgress);
     return () => {
       window.removeEventListener("tzgq:inspect-quest", inspect);
       window.removeEventListener("tzgq:show-book-background", showBookBackground);
+      window.removeEventListener("tzgq:edit-locked-progress", editLockedProgress);
     };
   }, [phone]);
   const jumpToIssue = (issue: Issue) => {
@@ -1658,17 +1668,26 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
     else if (quest) void editor.updateQuest(quest.id, { lockedProgress: stored });
   };
   const inherited = level !== "campaign" && !value;
-  const sourceText = inherited
-    ? message(siteLocale, source === "chapter" ? "ui.lockedProgressFromChapter" : "ui.lockedProgressFromProject", { value: uiText(lockedProgressLabels[effective], siteLocale) })
-    : "";
-  return <label className="field">{uiText("ui.lockedProgress")}
+  const valueText = uiText(lockedProgressLabels[effective], siteLocale);
+  const sourceText = !inherited ? ""
+    : source === "chapter" ? message(siteLocale, "ui.lockedProgressFromChapter", { value: valueText })
+    : campaign.lockedProgress ? message(siteLocale, "ui.lockedProgressFromCampaign", { value: valueText })
+    : message(siteLocale, "ui.lockedProgressDefault", { value: valueText });
+  const editCampaign = () => {
+    const editor = useEditor.getState();
+    const first = [...campaign.chapters].sort((a, b) => a.order - b.order)[0];
+    editor.openPage(campaign.id, first.id, first.pages[0].id);
+    editor.select({ kind: "campaign" });
+    window.dispatchEvent(new Event("tzgq:edit-locked-progress"));
+  };
+  return <label className="field" data-locked-progress={level === "campaign" ? "" : undefined}>{uiText("ui.lockedProgress")}
     <MiddleSelect aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
       {level !== "campaign" && <option value="">{uiText("ui.inheritSetting")}</option>}
       <option value="complete">{uiText("ui.lockedProgressComplete")}</option>
       <option value="remember">{uiText("ui.lockedProgressRemember")}</option>
       <option value="afterUnlock">{uiText("ui.lockedProgressAfterUnlock")}</option>
     </MiddleSelect>
-    {sourceText && <small className="field-hint">{sourceText}</small>}
+    {sourceText && <small className="field-hint">{sourceText} <button type="button" className="ghost" onClick={event => { event.preventDefault(); editCampaign(); }}>{uiText("ui.lockedProgressEditCampaign")}</button></small>}
     {warn && <small className="field-hint">{uiText("ui.lockedProgressPublished")}</small>}
   </label>;
 }

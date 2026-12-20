@@ -99,11 +99,11 @@ async function check(phone) {
       await supplies.click();
     }
     await preview.selectOption("en_US");
-    await page.getByText("当前为直接完成，来自"+(chapter?"章节":"项目"),{exact:true}).waitFor();
+    await page.getByText(chapter ? "当前为直接完成，来自章节" : "当前为直接完成（默认）").waitFor();
     assert.match(await toolbar.locator("button").first().getAttribute("aria-label"), /^提交/);
     await site("en-US");
     await preview.selectOption("zh_CN");
-    await page.getByText("Currently Complete immediately, from the "+(chapter?"chapter":"project"),{exact:true}).waitFor();
+    await page.getByText(chapter ? "Currently Complete immediately, from the chapter" : "Currently Complete immediately (default)").waitFor();
     assert.match(await toolbar.locator("button").first().getAttribute("aria-label"), /^Submit/);
     await site("zh-CN");
   }
