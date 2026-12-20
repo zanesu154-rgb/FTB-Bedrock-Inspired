@@ -33,6 +33,22 @@ try {
     const box = await book.boundingBox();
     const port = await page.locator(".package-viewport").boundingBox();
     assert.ok(box.width > 200 && box.height > 100 && box.y >= port.y - 1 && box.y + box.height <= port.y + port.height + 1);
+    const measurements = await book.evaluate(root => {
+      const rect = selector => root.querySelector(selector).getBoundingClientRect();
+      const paper = rect(".journal-paper");
+      const clip = rect(".journal-clip");
+      const unit = clip.width / 58;
+      const gaps = [...root.querySelectorAll("[data-journal-quest]")].map(row => {
+        const twig = getComputedStyle(row, "::before");
+        return (row.firstElementChild.getBoundingClientRect().left - row.getBoundingClientRect().left) / unit
+          - parseFloat(twig.left) - parseFloat(twig.width);
+      });
+      return { dx: (clip.left + clip.width / 2 - paper.left - paper.width / 2) / unit,
+        bite: (clip.bottom - paper.top) / unit, gaps };
+    });
+    assert.ok(Math.abs(measurements.dx) < 0.05, JSON.stringify(measurements));
+    assert.ok(Math.abs(measurements.bite - 2) < 0.05, JSON.stringify(measurements));
+    assert.ok(measurements.gaps.every(gap => Math.abs(gap - 2) < 0.05), JSON.stringify(measurements));
     if (process.argv[2]) {
       await mkdir(process.argv[2], { recursive: true });
       await page.locator(".package-viewport").screenshot({ path: process.argv[2] + "/" + name + ".png" });

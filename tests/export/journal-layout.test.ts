@@ -61,7 +61,7 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes('"size":[58,21]')).toBe(true);
   expect(ui.includes('"size":[28,28]')).toBe(true);
   expect(ui.includes("journal_line_")).toBe(false);
-  expect(ui.includes('"offset":[51,-11]')).toBe(true);
+  expect(ui.includes('"offset":[0,-19]')).toBe(true);
   expect(ui.includes('"size":[35,3]')).toBe(true);
   expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");

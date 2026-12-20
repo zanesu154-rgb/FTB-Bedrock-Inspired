@@ -60,7 +60,7 @@ function journalRow(slot: number): UiControl {
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
   // Collapsed/filtered slots have no visible child, and contribute zero height
   // to the stack. The wrapper supplies the collection scope for the binding.
-  return panel([2, 0], ["100% - 2px", "100%c"], [{
+  return panel([4, 0], ["100% - 4px", "100%c"], [{
     line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
       { trunk: when("|leaf|", journalLine(3, 0, 1, 7)) },
       { continuation: visible(slot, "(" + hasTag("|leaf|") + " and (not " + hasTag("|last|") + "))",
@@ -145,13 +145,16 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       ];
     }).flat(),
   };
+  const rightPaper = placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13);
   const book = visible(0, hasTag("|journal:"), {
     ...panel([0, 0], [320, 208], [
       { frame: { ...placement([0, 0], full, 12), type: "image", texture: "textures/ui/book_frame" } },
       { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
-      { paper_right: { ...placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
+      { paper_right: { ...rightPaper, type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
       ...bookmarks(pages),
-      { clip: { ...art("clip", [51, -11], [58, 21], 16), anchor_from: "top_middle", anchor_to: "top_middle" } },
+      { clip_anchor: { ...rightPaper, layer: 16, type: "panel", controls: [
+        { clip: { ...art("clip", [0, -19], [58, 21]), anchor_from: "top_middle", anchor_to: "top_middle" } },
+      ] } },
       { list: { ...list(), layer: 14 } },
       { right: panel(["40% + 8px", 14], ["60% - 20px", "100% - 26px"], details, 14) },
       { close: {
