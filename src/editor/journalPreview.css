@@ -24,6 +24,16 @@
   background: linear-gradient(to right,#723611 36%,#532512 38%,#733513 41%);
   box-shadow: inset 0 1px #af6130, inset 0 -2px #4a200e, 0 1px 1px #261306;
 }
+/* The 8-unit gutter immediately before the right page is the spine. */
+.journal-book::before {
+  content: "";
+  position: absolute;
+  grid-column: 2 / 3;
+  inset: 0 auto 0 -8px;
+  width: 8px;
+  background: #5b3519;
+  pointer-events: none;
+}
 .journal-book img { display: block; image-rendering: pixelated; object-fit: contain; }
 .journal-book button {
   appearance: none;
@@ -48,17 +58,18 @@
 .journal-book button:disabled { cursor: default; opacity: 1; }
 .journal-book button:enabled:not([data-journal-filter]):is(:hover,:focus-visible) { filter: brightness(.85); outline: 1px solid #a9875c; }
 .journal-book .journal-list, .journal-book .journal-paper {
+  z-index: 0;
   min-width: 0;
   min-height: 0;
   border-radius: 1px;
   padding: 4px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px #ddc9a0, 0 2px #927455, 0 3px #beab83, 0 4px #45200f;
+  box-shadow: inset 0 0 0 1px #ddc9a0, 0 2px #927455, 0 3px #beab83, 0 4px #45200f;
 }
 .journal-book .journal-paper {
   padding: 8px 6px 3px 7px;
-  box-shadow: 0 0 0 1px #ddc9a0, 0 2px #927455, 0 3px #beab83, 0 4px #45200f,
-    2px 0 #d5be96, 3px 0 #ad9774, 4px 0 #ebdfc8, -2px 0 #e2cfa5, -3px 0 #aa9469;
+  box-shadow: inset 0 0 0 1px #ddc9a0, 0 2px #927455, 0 3px #beab83, 0 4px #45200f,
+    2px 0 #d5be96, 3px 0 #ad9774, 4px 0 #ebdfc8;
 }
 .journal-book .journal-ribbon {
   position: absolute;

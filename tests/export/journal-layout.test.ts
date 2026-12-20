@@ -132,3 +132,34 @@ it("rejects circular dimensions and indirect state references in the exported ch
   const errors = checkChestUi(files, built.tree as LayoutIndex).join("\n");
   for (const token of ["cycle0/child", "cycle1/child", "cycle2/child", ...fields]) expect(errors).toContain(token);
 });
+
+it("stretches vanilla paper over the spine and rejects tiled empty centers", async () => {
+  const { files, built } = await buildPackFiles(input());
+  const path = "Quests_RP/ui/chest_screen.json";
+  const doc = JSON.parse(read(files, path));
+  const journal = doc.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, unknown>) => group.tzgq_journal).tzgq_journal;
+  const parts = Object.assign({}, ...journal.controls);
+  expect(parts.spine).toMatchObject({ size: [8, "100%"], offset: ["40% - 4px", 0], color: [91/255, 53/255, 25/255] });
+  expect(parts.frame.layer).toBeLessThan(parts.spine.layer);
+  for (const side of ["left", "right"]) {
+    const paper = parts["paper_" + side];
+    expect(paper.texture).toBe("textures/ui/book_pageedge_" + side);
+    expect(paper.tiled).toBeUndefined();
+    expect(paper.layer).toBeGreaterThan(parts.spine.layer);
+    paper.tiled = true;
+  }
+  parts.frame.tiled = true;
+  const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+  for (const [name, slice] of [["flat", [1, 1, 1, 2]], ["safe", 1]] as const) {
+    const texture = "textures/custom/" + name;
+    doc[name] = { type: "image", texture, tiled: true };
+    files.set("Quests_RP/" + texture + ".png", files.get(journalRoot + "journal_bar_bg.png")!);
+    files.set("Quests_RP/" + texture + ".json", encode({ base_size: [6, 3], nineslice_size: slice }));
+  }
+  files.set(path, encode(doc));
+  const errors = checkChestUi(files, built.tree as LayoutIndex).filter(e => e.includes("(tiled)"));
+  expect(errors).toHaveLength(4);
+  for (const texture of ["book_pageedge_left", "book_pageedge_right", "book_frame", "custom/flat"]) {
+    expect(errors.some(e => e.includes(texture))).toBe(true);
+  }
+});

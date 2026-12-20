@@ -163,9 +163,12 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
   const rightPaper = placement(["40% + 4px", 8], ["60% - 11px", "100% - 16px"], 13);
   const book = visible(0, hasTag("|journal:"), {
     ...panel([0, 0], [320, 208], [
-      { frame: { ...placement([0, 0], full, 12), type: "image", texture: "textures/ui/book_frame" } },
-      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", tiled: true, texture: "textures/ui/book_pageedge_left" } },
-      { paper_right: { ...rightPaper, type: "image", tiled: true, texture: "textures/ui/book_pageedge_right" } },
+      { frame: { ...placement([0, 0], full, 11), type: "image", texture: "textures/ui/book_frame" } },
+      { spine: { ...art("ribbon_selected", ["40% - 4px", 0], [8, "100%"], 12),
+        uv: [1, 1], uv_size: [1, 1], color: [91 / 255, 53 / 255, 25 / 255] } },
+      // Leave tiled unset. Vanilla page edges have no horizontal center to repeat.
+      { paper_left: { ...placement([7, 8], ["40% - 11px", "100% - 16px"], 13), type: "image", texture: "textures/ui/book_pageedge_left" } },
+      { paper_right: { ...rightPaper, type: "image", texture: "textures/ui/book_pageedge_right" } },
       ...bookmarks(pages),
       { clip_anchor: { ...rightPaper, layer: 16, type: "panel", controls: [
         { clip: { ...art("clip", [0, -19], [58, 21]), anchor_from: "top_middle", anchor_to: "top_middle" } },
