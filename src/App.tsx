@@ -471,7 +471,7 @@ function useTopbarMenus() {
       for (const menu of opened()) if (!menu.contains(target)) menu.open = false;
     };
     const pointer = (event: PointerEvent) => {
-      if (!document.querySelector(".editor-context-menu")) closeOutside(event.target as Node);
+      if (!document.querySelector("dialog[open], .editor-context-menu")) closeOutside(event.target as Node);
     };
     // Native summary activation also dispatches click for Enter and Space.
     // toggle is deferred, so a late open event must not close a newer menu.
@@ -910,7 +910,7 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
               projectLabels[row.id] + (row.notice ? " · " + uiText(row.notice) : "")}</option>)}
         </MiddleSelect></label>
         {phone !== "portrait" && fallbackLabels}
-        {phone && simulationMenu}
+        {simulationMenu}
         <div className={phone ? "phone-proof-host" : "desktop-proof-host"} ref={setProofHost} />
       </div>;
   return (
@@ -920,7 +920,6 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
       }
     }}>
       {phone === "landscape" && host ? createPortal(tools, host) : tools}
-      {!phone && simulationMenu}
       {!phone && <div ref={setProofPanel} className="proof-panel" />}
       {phone === "portrait" && fallbackLabels}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
@@ -939,9 +938,10 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
             {reference && <button onClick={() => setReference(null)}>{uiText("ui.clearReference")}</button>}
           </>} /></TouchGraph.Provider>}
       </div>
-      <div className="canvas-tail">
+      <div className="canvas-tail" aria-hidden={!phone && state.display === "package"}>
         {phone && <div ref={setProofPanel} className="proof-panel" />}
-        {!bountyOpen && state.display === "graph" && <div className="canvas-actionbar quest-actions">
+        {/* Keep the desktop viewport height stable when the edit actions disappear. */}
+        {!bountyOpen && (state.display === "graph" || (!phone && state.display === "package")) && <div className="canvas-actionbar quest-actions">
           {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
             <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
