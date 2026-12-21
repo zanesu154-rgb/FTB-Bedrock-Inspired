@@ -22,7 +22,12 @@ export function useNodeTextures(nodes: ReactNode) {
       const parts = ["frame", "icon"].map(part =>
         action.querySelectorAll<SVGImageElement | HTMLImageElement>(`:scope > [data-ui-control="${part}"] :is(image,img)`));
       if (parts.some(images => !images.length)) return;
-      await Promise.all(parts.flatMap(images => Array.from(images, image => image.decode())));
+      await Promise.all(parts.flatMap(images => Array.from(images, image => {
+        if ("decode" in image && typeof image.decode === "function") return image.decode();
+        const probe = new Image();
+        probe.src = image.getAttribute("href") ?? "";
+        return probe.decode();
+      })));
       ready.add(id);
     });
     // A broken texture only leaves that node on its native SVG fallback.
