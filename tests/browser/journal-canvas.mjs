@@ -32,7 +32,9 @@ try {
   });
   assert.deepEqual(pageBox.bg, pageBox.page);
   assert.equal(pageBox.stroke, "none");
-  assert.ok(await canvas.locator('[data-journal-node="slot"] .journal-node-frame').count() > 0);
+  assert.ok(await canvas.locator('[data-journal-node="button"] .journal-node-button').count() > 0);
+  assert.equal(await canvas.locator("[data-journal-header] .journal-canvas-title").innerText(), "流程图");
+  assert.equal(await canvas.locator(".journal-canvas-close").count(), 1);
   assert.equal(await canvas.locator("[data-journal-badge]").count(), 0);
   assert.equal(await canvas.locator('[data-journal-node="done"]').count(), 0);
   assert.ok(await canvas.locator('[data-journal-line="journal_line_px"]').count() > 0);
@@ -53,6 +55,9 @@ try {
   await button("编辑").click();
   await canvas.locator("[data-journal-node]").first().waitFor();
   await canvas.screenshot({ path: "/opt/cursor/artifacts/journal-canvas.png" });
+  await canvas.locator(".journal-canvas-close").click();
+  await canvas.locator(".node-artwork").first().waitFor();
+  assert.equal(await canvas.locator("[data-journal-node]").count(), 0);
 } finally {
   await browser.close();
   await server.close();

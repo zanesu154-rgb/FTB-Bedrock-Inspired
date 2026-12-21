@@ -110,6 +110,13 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         }),
         loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
       });
+      for (const quest of campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)) {
+        if (quest.y < 20) issues.push({
+          severity: "warning", code: "journal.header",
+          message: message(ctx.siteLocale ?? "zh_CN", "validation.journalNodeInHeader", { p0: quest.id }),
+          loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, questId: quest.id },
+        });
+      }
     }
   }
   if (ctx.skin.id === "journal" && ctx.missingJournalAssets?.length) {

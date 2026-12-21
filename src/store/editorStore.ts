@@ -451,13 +451,14 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(resizePageConfig(state, width, height, shift), state.lang);
     },
     generateChain(count, axis = "x", after, at, step = NODE_STEP) {
-      if (!Number.isInteger(step) || step < NODE_SIZE || step > MAX_ROW_STEP) return false;
+      if (!Number.isInteger(step) || step < (get().skinId === "journal" ? 16 : NODE_SIZE) || step > MAX_ROW_STEP) return false;
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       const occupied = pageQuests(state);
       const parent = occupied.find((quest) => quest.id === after);
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
-      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step);
+      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step)
+        .map(point => state.skinId === "journal" ? { ...point, y: Math.max(22, point.y) } : point);
       if (!canPlace(points, occupied, page)) return false;
       const used = reservedQuestIds(state);
       const lang = cloneLang(state.lang);

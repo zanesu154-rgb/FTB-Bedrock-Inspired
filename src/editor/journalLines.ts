@@ -1,9 +1,13 @@
 import type { Point } from "./geometry";
 
-export const JOURNAL_NODE_SIZE = 18;
-export const JOURNAL_HIT_SIZE = 24;
+export const JOURNAL_NODE_SIZE = 28;
+export const JOURNAL_HIT_SIZE = 32;
 export const JOURNAL_PAGE_MAX = { width: 320, height: 210 };
 export const JOURNAL_GRID = 6;
+export const JOURNAL_HEADER = 20;
+export const JOURNAL_NODE_MIN_Y = 22;
+export const JOURNAL_COLUMN_STEP = 48;
+export const JOURNAL_ROW_STEP = 32;
 
 export function journalPageOverflow(page: { width: number; height: number }) {
   return page.width > JOURNAL_PAGE_MAX.width || page.height > JOURNAL_PAGE_MAX.height;
@@ -68,7 +72,7 @@ function boundary(node: Point, toward: Point, half: number): Point {
   return { x: node.x, y: node.y + Math.sign(toward.y - node.y || 1) * half };
 }
 
-/** Keep the route bends, square the path off, and stop at the 26px node edge. */
+/** Keep the route bends, square the path off, and stop at the 28px node edge. */
 export function journalRoute(points: readonly Point[], from: Point, to: Point): Point[] {
   if (points.length < 2) return [];
   const path = orthogonalPath([{ x: from.x, y: from.y }, ...points.slice(1, -1), { x: to.x, y: to.y }]);
@@ -197,5 +201,6 @@ export function journalLinePieces(paths: readonly { points: readonly Point[]; ar
 export function journalBadge(state: string) {
   if (state === "complete") return "journal_badge_done";
   if (state === "claimable") return "journal_badge_claimable";
+  if (state === "locked") return "journal_badge_lock";
   return undefined;
 }

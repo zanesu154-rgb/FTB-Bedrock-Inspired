@@ -28,8 +28,8 @@ import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } f
 import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
-import { JournalCanvasBackground, JournalLines, JournalNodeArtwork } from "./JournalCanvas";
-import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX } from "./journalLines";
+import { JournalCanvasBackground, JournalCanvasHeader, JournalLines, JournalNodeArtwork } from "./JournalCanvas";
+import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, JOURNAL_HIT_SIZE, JOURNAL_NODE_MIN_Y, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -413,7 +413,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const origin = quests.find(quest => quest.id === current.id);
     if (!origin) return;
     const raw = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
-    const snapped = journal ? { x: snapJournalGrid(raw.x), y: snapJournalGrid(raw.y) } : raw;
+    const snapped = journal ? { x: snapJournalGrid(raw.x), y: Math.max(JOURNAL_NODE_MIN_Y, snapJournalGrid(raw.y)) } : raw;
     const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
     // The tour grid is 16 units. Snap near the illustrated destination.
     if (viewport.current?.closest('[data-demo-step="drag"]') && Math.abs(delta.x - 16) <= 6 && Math.abs(delta.y) <= 6) {
@@ -463,7 +463,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const id = target.closest("[data-quest]")?.getAttribute("data-quest");
     const edgeIndex = target.closest("[data-edge-index]")?.getAttribute("data-edge-index");
     const chain = (source: string, axis: "x" | "y") => {
-      if (!store.generateChain(1, axis, source)) store.notifyPlacement();
+      if (!store.generateChain(1, axis, source, undefined, journal ? (axis === "x" ? JOURNAL_COLUMN_STEP : JOURNAL_ROW_STEP) : undefined)) store.notifyPlacement();
     };
     if (id) {
       if (!selectedIds(store.selection).includes(id)) select({ kind: "quest", id });
@@ -477,8 +477,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               const parent = quest?.deps[0];
               const siblings = parent ? quests.filter(entry => entry.deps[0] === parent && entry.x === quest?.x) : [];
               if (siblings.length < 2) return;
-              select({ kind: "quests", ids: siblings.map(entry => entry.id) });
-              if (!useEditor.getState().arrangeNodes("y", true)) useEditor.getState().notifyPlacement();
+              const ordered = [...siblings].sort((a, b) => a.y - b.y);
+              const top = Math.max(JOURNAL_NODE_MIN_Y, ordered[0].y);
+              ordered.forEach((entry, index) => useEditor.getState().moveQuest(entry.id, entry.x, top + index * JOURNAL_ROW_STEP));
             } },
           ] : [],
           { label: uiText("ui.openDetails"), run: () => window.dispatchEvent(new Event("tzgq:edit-detail")) },
@@ -790,7 +791,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           return;
         }
         const point = pointOf(event);
-        addQuest(point.x, point.y);
+        addQuest(point.x, journal ? Math.max(JOURNAL_NODE_MIN_Y, point.y) : point.y);
       }}
     >
       {bookTarget.kind === "phone" && <div className="phone-width-sticky phone-width-viewport">
@@ -972,7 +973,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               >
                 {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 {journal
-                  ? <JournalNodeArtwork state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0} />
+                  ? <JournalNodeArtwork state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0}
+                    hover={hoveredQuest === quest.id} pressed={dragPreview?.kind === "nodes" && !!dragPreview.positions[quest.id]} />
                   : <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={artHalf} y={artSize + 9}>
@@ -982,7 +984,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                 {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
                 {selected && !touch && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
-                  if (!store.generateChain(1, "x", quest.id)) store.notifyPlacement();
+                  if (!store.generateChain(1, "x", quest.id, undefined, journal ? JOURNAL_COLUMN_STEP : undefined)) store.notifyPlacement();
                 }}>
                   <title>{uiText("ui.addSuccessorTab")}</title>
                   <circle cx={artSize + 2} cy={artHalf} r="5" fill="var(--game-info)" stroke="var(--game-text)" />
@@ -991,6 +993,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               </g>
             );
           })}
+          {journal && <JournalCanvasHeader x={draftPage.x} y={draftPage.y} width={draftPage.width}
+            onClose={() => { useEditor.getState().setSkin("adrift"); setDisplay("graph"); }} />}
           {dragPreview && <text className="drag-coordinates" x={dragPreview.pointer.x + 8} y={dragPreview.pointer.y - 8}>
             {dragPreview.kind === "waypoint" ? `x ${dragPreview.point.x}, y ${dragPreview.point.y}` :
               Object.keys(dragPreview.positions).length > 1 ? `Δx ${dragPreview.delta.x}, Δy ${dragPreview.delta.y}` :

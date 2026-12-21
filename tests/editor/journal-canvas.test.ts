@@ -13,14 +13,14 @@ import { NodeArtwork } from "../../src/editor/NodeArtwork";
 it("draws journal nodes and orthogonal line pieces from the journal sprites", () => {
   expect(orthogonalPath([{ x: 0, y: 0 }, { x: 10, y: 8 }])).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }]);
   expect(journalRoute([{ x: 13, y: 0 }, { x: 20, y: 0 }, { x: 27, y: 8 }], { x: 0, y: 0 }, { x: 40, y: 20 }))
-    .toEqual([{ x: 9, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 11 }]);
+    .toEqual([{ x: 14, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 6 }]);
   expect(journalBadge("complete")).toBe("journal_badge_done");
   expect(journalBadge("claimable")).toBe("journal_badge_claimable");
-  expect(journalBadge("locked")).toBeUndefined();
+  expect(journalBadge("locked")).toBe("journal_badge_lock");
   expect(journalBadge("active")).toBeUndefined();
-  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 60 }, [])).toEqual([{ x: 45, y: 60 }, { x: 103, y: 60 }]);
+  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 60 }, [])).toEqual([{ x: 50, y: 60 }, { x: 98, y: 60 }]);
   expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 40 }, [{ id: "b", x: 112, y: 40 }, { id: "c", x: 112, y: 91 }]))
-    .toEqual([{ x: 45, y: 60 }, { x: 74, y: 60 }, { x: 74, y: 40 }, { x: 103, y: 40 }]);
+    .toEqual([{ x: 50, y: 60 }, { x: 74, y: 60 }, { x: 74, y: 40 }, { x: 98, y: 40 }]);
   expect(journalAutoPath({ id: "a", x: 112, y: 40 }, { id: "b", x: 36, y: 60 }, [])).toBeUndefined();
   const sample = loadSampleConfig();
   const wide = sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
@@ -48,22 +48,29 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
     createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
   )));
   const html = host.innerHTML;
-  expect(html).toContain("journal_slot.png");
-  expect(html).toContain("icon_lock.png");
+  expect(html).toContain("journal_button_default.png");
+  expect(html).toContain("journal_badge_lock.png");
   expect(html).toContain("node-ring");
-  expect(html).not.toContain("journal_node");
+  expect(html).not.toContain("journal_slot.png");
+  expect(html).not.toContain("icon_lock.png");
   expect(html).toContain("journal_line_corner_tr.png");
   expect(html).toContain("journal_arrow_d.png");
   expect(html).toContain("journal_line_px.png");
   act(() => root.render(createElement("svg", null,
     createElement(JournalNodeArtwork, { state: "complete", selected: false, badges: true }),
   )));
-  expect(host.innerHTML).toContain("journal_slot_done.png");
   expect(host.innerHTML).toContain("journal_badge_done.png");
+  expect(host.innerHTML).not.toContain("journal_slot_done.png");
   act(() => root.render(createElement("svg", null,
-    createElement(JournalNodeArtwork, { state: "claimable", selected: false, badges: true }),
+    createElement(JournalNodeArtwork, { state: "claimable", selected: false, badges: true, hover: true }),
   )));
   expect(host.innerHTML).toContain("journal_badge_claimable.png");
+  expect(host.innerHTML).toContain("journal_button_hover.png");
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "active", selected: false, pressed: true }),
+  )));
+  expect(host.innerHTML).toContain("journal_button_pressed.png");
+  expect(host.innerHTML).not.toContain("journal_badge_lock.png");
   act(() => root.unmount());
 });
 
