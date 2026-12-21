@@ -174,7 +174,7 @@ it("references every journal texture or lists it as phase-two art", async () => 
     "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
     "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
     "journal_node.png", "journal_node_selected.png", "journal_canvas.png", "journal_divider_full.png",
-    "journal_line_px.png",
+    "journal_line_px.png", "journal_badge_lock.png",
     "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
     "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
     "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
