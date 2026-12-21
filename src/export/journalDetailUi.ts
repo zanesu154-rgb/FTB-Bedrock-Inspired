@@ -335,7 +335,7 @@ export function journalDetails(
       ],
     };
 
-    const dialogs = detailRewardDialogs(quest, prefix, d, language, textures, "prototype", viewport, strips, animations);
+    const dialogs = detailRewardDialogs(quest, prefix, d, language, textures, "journal", viewport, strips, animations);
     for (const group of dialogs) for (const key of Object.keys(group)) group[key] = modal(group[key]);
     const texture = foreground?.(quest.icon, page.campaignId + "/" + quest.id) ?? quest.icon;
     controls.push({ ["tzgq_detail_" + id]: gate(detailMarker(id), 0, {

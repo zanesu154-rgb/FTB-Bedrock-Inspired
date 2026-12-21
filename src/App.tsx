@@ -1548,6 +1548,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
     <Switch checked={!!page.skipWhenEmpty} onChange={state.setPageSkipWhenEmpty}>{uiText("ui.page.skip")}</Switch>
     <Caption text="ui.page.skipHelp" />
     {advanced && <details><SectionSummary label="ui.technical" value={`${page.id} · ${page.width}×${page.height}`} /><Field label={uiText("ui.pageID")} value={page.id} onCommit={(value) => state.rename("page", page.id, value)} />
+    {state.skinId !== "journal" && <>
     <Field hint={uiText("ui.horizontalSpaceAvailableForNodes")} label={uiText("ui.width")} value={String(page.width)} onCommit={(value) => state.resizePage(Number(value), page.height)} />
     <Field hint={uiText("ui.verticalSpaceAvailableForNodes")} label={uiText("ui.height")} value={String(page.height)} onCommit={(value) => state.resizePage(page.width, Number(value))} />
     <div className="multi-tools">
@@ -1555,6 +1556,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       <button className="ghost" onClick={() => state.resizePage(STARTER_PAGE.width, STARTER_PAGE.height)}>{uiText("ui.starterPage158120")}</button>
       <button className="ghost" onClick={() => state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height)}>{uiText("ui.widePage512200")}</button>
     </div>
+    </>}
     </details>}
     {state.clipboard && <button className="ghost" onClick={() => { if (!state.pasteNodes()) state.notifyPlacement(); }}>{uiText("ui.pasteNodes")}</button>}
   </>;

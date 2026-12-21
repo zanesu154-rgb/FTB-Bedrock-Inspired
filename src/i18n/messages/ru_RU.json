@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Идёт сохранение, загрузка или экспорт. Обновите страницу позже.",
   "ui.projects.actions": "Действия с проектом",
   "ui.projects.open": "Открыть",
-  "ui.projects.backup": "Экспортировать резервную копию"
+  "ui.projects.backup": "Экспортировать резервную копию",
+  "validation.journalNodeOutOfBounds": "Задание {p0} находится вне внутренней рамки схемы"
 }

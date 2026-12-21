@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Saving, uploading or exporting. Please refresh later.",
   "ui.projects.actions": "Project actions",
   "ui.projects.open": "Open",
-  "ui.projects.backup": "Export backup"
+  "ui.projects.backup": "Export backup",
+  "validation.journalNodeOutOfBounds": "Quest {p0} sits outside the flowchart inner frame"
 }

@@ -1,6 +1,7 @@
 import { publicUrl } from "../publicUrl";
 import type { QuestState } from "../export/contract";
 import { uiText } from "../ui/siteLanguage";
+import { JOURNAL_FLOW } from "../export/journal";
 import { journalBadge, journalLinePieces, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, type JournalLinePiece } from "./journalLines";
 import type { Point } from "./geometry";
 import "./journalCanvas.css";
@@ -12,10 +13,15 @@ export function journalArt(name: string) {
   return publicUrl(root + name + ".png");
 }
 
-export function JournalCanvasBackground({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+export function JournalCanvasBackground({ x, y }: { x: number; y: number }) {
   const href = journalArt("journal_canvas");
+  const { width, height, inner } = JOURNAL_FLOW;
   return <foreignObject className="journal-canvas-bg" x={x} y={y} width={width} height={height} pointerEvents="none" data-journal-canvas="">
-    <div className="journal-canvas-fill" style={{ width, height, borderImageSource: `url("${href}")` }} />
+    <div className="journal-canvas-fill" style={{ width, height, borderImageSource: `url("${href}")` }}>
+      <i className="journal-canvas-mask" data-journal-inner-mask="" style={{
+        clipPath: `polygon(evenodd, 0 0, ${width}px 0, ${width}px ${height}px, 0 ${height}px, 0 0, ${inner.x}px ${inner.y}px, ${inner.x}px ${inner.y + inner.height}px, ${inner.x + inner.width}px ${inner.y + inner.height}px, ${inner.x + inner.width}px ${inner.y}px, ${inner.x}px ${inner.y}px)`,
+      }} />
+    </div>
   </foreignObject>;
 }
 

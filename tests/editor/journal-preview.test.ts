@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { journalFilterRing, journalHighlightWidth, journalPreviewLines } from "../../src/editor/JournalPreview";
 import {
-  JOURNAL_BOOK, JOURNAL_LEFT_CONTENT, JOURNAL_RIGHT_CONTENT, JOURNAL_WRAP, journalLines,
+  JOURNAL_BOOK, JOURNAL_FLOW, JOURNAL_LEFT_CONTENT, JOURNAL_RIGHT_CONTENT, JOURNAL_WRAP, journalLines,
 } from "../../src/export/journal";
 
 const names = [
@@ -17,6 +17,7 @@ const names = [
 it("uses the export wrap widths and gives each name the same line count as journalLines", () => {
   expect(JOURNAL_WRAP).toEqual({ quest: 72, chapter: 80 });
   expect(JOURNAL_BOOK).toEqual([320, 208]);
+  expect(JOURNAL_FLOW).toEqual({ width: 320, height: 210, inner: { x: 4, y: 22, width: 312, height: 184 } });
   expect(JOURNAL_LEFT_CONTENT).toEqual({ x: 14, y: 13, width: 102, height: 181 });
   expect(JOURNAL_RIGHT_CONTENT).toEqual({ x: 135, y: 12, width: 162, height: 183 });
   for (const [name, width] of names) {

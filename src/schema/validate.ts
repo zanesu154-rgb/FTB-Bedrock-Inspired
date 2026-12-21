@@ -18,6 +18,7 @@ import type { ImportedResources, ItemNames, PackReference } from "../editor/main
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { namedPageKey } from "../export/pageTitles";
+import { JOURNAL_FLOW } from "../export/journal";
 import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
@@ -111,9 +112,13 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
         loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
       });
       for (const quest of campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)) {
-        if (quest.y < 20) issues.push({
-          severity: "warning", code: "journal.header",
-          message: message(ctx.siteLocale ?? "zh_CN", "validation.journalNodeInHeader", { p0: quest.id }),
+        const half = 14;
+        const { inner } = JOURNAL_FLOW;
+        const outside = quest.x - half < inner.x || quest.x + half > inner.x + inner.width
+          || quest.y - half < inner.y || quest.y + half > inner.y + inner.height;
+        if (outside) issues.push({
+          severity: "warning", code: quest.y < 20 ? "journal.header" : "journal.bounds",
+          message: message(ctx.siteLocale ?? "zh_CN", quest.y < 20 ? "validation.journalNodeInHeader" : "validation.journalNodeOutOfBounds", { p0: quest.id }),
           loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, questId: quest.id },
         });
       }

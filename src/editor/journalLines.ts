@@ -1,13 +1,24 @@
+import { JOURNAL_FLOW } from "../export/journal";
 import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 28;
 export const JOURNAL_HIT_SIZE = 32;
-export const JOURNAL_PAGE_MAX = { width: 320, height: 210 };
+export const JOURNAL_PAGE_MAX = { width: JOURNAL_FLOW.width, height: JOURNAL_FLOW.height };
 export const JOURNAL_GRID = 6;
 export const JOURNAL_HEADER = 20;
 export const JOURNAL_NODE_MIN_Y = 22;
 export const JOURNAL_COLUMN_STEP = 48;
 export const JOURNAL_ROW_STEP = 32;
+
+/** Keep a 28×28 node centre inside the flowchart inner box. */
+export function clampJournalNode(point: Point): Point {
+  const half = JOURNAL_NODE_SIZE / 2;
+  const { inner } = JOURNAL_FLOW;
+  return {
+    x: Math.min(inner.x + inner.width - half, Math.max(inner.x + half, point.x)),
+    y: Math.min(inner.y + inner.height - half, Math.max(inner.y + half, point.y)),
+  };
+}
 
 export function journalPageOverflow(page: { width: number; height: number }) {
   return page.width > JOURNAL_PAGE_MAX.width || page.height > JOURNAL_PAGE_MAX.height;

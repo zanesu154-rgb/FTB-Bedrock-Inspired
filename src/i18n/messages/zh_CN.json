@@ -2073,5 +2073,6 @@
   "ui.update.busy": "正在保存、上传或导出，请稍后再刷新。",
   "ui.projects.actions": "项目操作",
   "ui.projects.open": "打开",
-  "ui.projects.backup": "导出备份"
+  "ui.projects.backup": "导出备份",
+  "validation.journalNodeOutOfBounds": "任务 {p0} 落在流程图内框外"
 }

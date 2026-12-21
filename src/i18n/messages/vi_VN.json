@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Đang lưu, tải lên hoặc xuất. Vui lòng tải lại sau.",
   "ui.projects.actions": "Thao tác dự án",
   "ui.projects.open": "Mở",
-  "ui.projects.backup": "Xuất bản sao lưu"
+  "ui.projects.backup": "Xuất bản sao lưu",
+  "validation.journalNodeOutOfBounds": "Nhiệm vụ {p0} nằm ngoài khung trong của sơ đồ"
 }

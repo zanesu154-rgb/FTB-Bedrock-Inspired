@@ -77,24 +77,32 @@ try {
   await tip.screenshot({ path: "/opt/cursor/artifacts/journal-tooltip.png" });
 
   await book.locator(".journal-rewards .journal-slot").nth(2).click();
-  await book.locator("[data-journal-lottery]").waitFor();
-  await book.locator("[data-journal-lottery]").screenshot({ path: "/opt/cursor/artifacts/journal-lottery.png" });
-  await book.locator("[data-journal-lottery-spin]").click();
-  await book.locator("[data-journal-lottery-skip]").click();
-  await book.locator("[data-journal-lottery-ok]").click();
-  await book.locator("[data-journal-lottery]").waitFor({ state: "hidden" });
+  const lottery = page.locator(".journal-reward-dialog");
+  await lottery.waitFor();
+  await lottery.screenshot({ path: "/opt/cursor/artifacts/journal-lottery.png" });
+  await lottery.getByRole("button", { name: "抽奖", exact: true }).click();
+  await lottery.getByRole("button", { name: "点击跳过", exact: true }).click();
+  await lottery.getByRole("button", { name: "好的", exact: true }).click();
+  await lottery.waitFor({ state: "hidden" });
 
   await book.locator(".journal-rewards .journal-slot").nth(3).click();
-  await book.locator("[data-journal-choice]").waitFor();
-  await book.locator("[data-journal-choice] .journal-action").click();
+  const choice = page.locator(".journal-reward-dialog");
+  await choice.waitFor();
+  await choice.getByRole("button", { name: "返回", exact: true }).click();
+  await choice.waitFor({ state: "hidden" });
 
   await book.locator("[data-journal-series]").click();
   const series = book.locator("[data-journal-series-dialog]");
   await series.waitFor();
+  assert.match(await series.innerText(), /选择任务系列/);
   assert.equal(await series.locator(".journal-series-current").innerText(), "<");
   assert.equal(await series.locator(".journal-series-current").evaluate(el => getComputedStyle(el).color), "rgb(91, 140, 58)");
   await series.screenshot({ path: "/opt/cursor/artifacts/journal-series.png" });
-  await series.locator(`[data-journal-campaign="${otherCampaign}"]`).click();
+  const other = series.locator(`[data-journal-campaign="${otherCampaign}"]`);
+  if (await other.isDisabled()) {
+    assert.equal(await other.locator(".journal-series-faded").count(), 1);
+    await series.getByRole("button", { name: "返回", exact: true }).click();
+  } else await other.click();
   await book.locator("[data-journal-series-dialog]").waitFor({ state: "hidden" });
 } finally {
   await browser.close();

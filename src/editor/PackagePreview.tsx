@@ -20,6 +20,7 @@ import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useR
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { JournalPreview } from "./JournalPreview";
+import { JOURNAL_BOOK } from "../export/journal";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveLayers, toPageBackground } from "../export/background";
@@ -216,6 +217,16 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
       }
       return control;
     }
+    if (name === "tzgq_journal") {
+      const book = entries.find(group => group.tzgq_journal)?.tzgq_journal;
+      if (!book) return undefined;
+      let control = expanded.get(name);
+      if (!control) {
+        control = expandChestControl(chest, book);
+        expanded.set(name, control);
+      }
+      return control;
+    }
     const page = pages.get(name);
     if (!page) return undefined;
     let control = expanded.get(name);
@@ -376,7 +387,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const [lotteryPreview, setLotteryPreview] = useState<{
     reward: number; size: number; position: number; sub: number; phase: LotteryPhase; pick: number; started: number; claimed: boolean;
   } | null>(null);
-  useEffect(() => { setPinLimit(false); setConfirmBatch(false); setChoicePreview(null); setLotteryPreview(null); }, [detail]);
+  const keepReward = useRef(false);
+  useEffect(() => {
+    if (keepReward.current) { keepReward.current = false; return; }
+    setPinLimit(false); setConfirmBatch(false); setChoicePreview(null); setLotteryPreview(null);
+  }, [detail]);
   useEffect(() => {
     if (lotteryPreview?.phase !== "spin") return;
     // One game tick is 50 ms; the strip follows the same ease-out curve as the runtime.
@@ -510,7 +525,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     details: undefined, detailStart: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
-  const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && quest.chapterId === state.chapterId);
+  const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && (skinId === "journal" || quest.chapterId === state.chapterId));
   const remembered = useRef(new Map<string, string>());
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
@@ -1188,7 +1203,16 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
                   checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => setClosed(true)}
-                  lotteryArt={artifact.lotteryArt}
+                  openReward={(questId, index) => {
+                    const quest = campaign.quests.find(entry => entry.id === questId);
+                    const reward = quest?.rewards[index];
+                    keepReward.current = true;
+                    setDetail(questId);
+                    if (reward?.type === "choice") setChoicePreview(index);
+                    else if (reward?.type === "random" && lotteryAnimated(reward)) {
+                      setLotteryPreview({ reward: index, size: reward.pool.length, phase: "idle", position: 0, sub: 0, pick: 0, started: 0, claimed: false });
+                    }
+                  }}
                   openCampaign={id => {
                     const next = config.campaigns.find(entry => entry.id === id);
                     const chapter = next?.chapters.slice().sort((a, b) => a.order - b.order)[0];
@@ -1203,6 +1227,15 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               } : undefined,
               editor: editor || (liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined),
             })}
+            {journal && artifact && detailEntry && (lotteryPreview || choicePreview !== null) && (() => {
+              const pageUi = artifact.pageControl("tzgq_journal");
+              const name = lotteryPreview ? `lottery_dialog_${lotteryPreview.reward}` : `choice_dialog_${choicePreview}`;
+              const dialog = pageUi && findControl(pageUi, name);
+              // The exported dialog is offset from the right page back onto the book. Draw it on the book itself.
+              return dialog ? <div className="journal-reward-dialog" style={{ width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }}>
+                {drawChildren({ size: [...JOURNAL_BOOK], controls: [{ reward_dialog: { ...dialog, offset: [0, 0], anchor_from: "top_left", anchor_to: "top_left" } }] }, { x: 0, y: 0, width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }, sceneBase)}
+              </div> : null;
+            })()}
             </div>
           </div>
           {pinLimit && <div className="detail-preparing" role="status">{text("tzgq.ui.pin_limit")}</div>}

@@ -7,7 +7,7 @@ import {
   JOURNAL_RIGHT_PAGE, JOURNAL_WRAP, stampColors, slotCount,
 } from "../export/journal";
 import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "../export/tooltipText";
-import { lotteryAnimated, lotteryDistance, lotteryFrame, LOTTERY_SPIN_TICKS, type LotteryPhase } from "../export/lottery";
+import { lotteryAnimated } from "../export/lottery";
 import { rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
@@ -26,7 +26,7 @@ type Props = {
   campaign: Campaign;
   campaigns?: Campaign[];
   openCampaign?: (id: string) => void;
-  lotteryArt?: Record<string, string[]>;
+  openReward?: (questId: string, index: number) => void;
   related: Record<string, string[]>;
   details: { id: string; quest: Quest }[];
   textures: ReadonlyMap<string, Texture>;
@@ -275,7 +275,7 @@ export function JournalPreview(props: Props) {
     <img className="journal-clip" src={art("clip")} alt="" />
     <button className="journal-close" aria-label={text("tzgq.ui.close")} onClick={props.close} />
     {confirm && <div className="journal-dialog-shield" data-journal-dialog="">
-      <div className="journal-dialog">
+        <div className="journal-dialog journal-confirm" style={{ height: 16 + 8 + journalLines(text(confirm.prompt), 160).split("\n").length * 10 + 8 + 16 + 8 }}>
         <p>{text(confirm.prompt)}</p>
         <div className="journal-dialog-buttons">
           <button className="journal-action" onClick={() => setConfirm(undefined)}>{text("tzgq.ui.back")}</button>
@@ -284,14 +284,23 @@ export function JournalPreview(props: Props) {
       </div>
     </div>}
     {seriesOpen && <div className="journal-dialog-shield" data-journal-series-dialog="">
-      <div className="journal-dialog">
-        <p>{text("tzgq.ui.switch_campaign")}</p>
+      <div className="journal-dialog journal-series-dialog" style={{ height: 16 + 8 + 10 + 8 + campaigns.length * 18 + 8 + 16 + 8 }}>
+        <p>{text("tzgq.ui.choose_campaign")}</p>
         <div className="journal-series-list">
-          {campaigns.map(entry => <button key={entry.id} type="button" className="journal-series-option" data-journal-campaign={entry.id}
-            onClick={() => { props.openCampaign?.(entry.id); setSeriesOpen(false); }}>
-            <McText text={text(entry.titleKey)} />
-            {entry.id === campaign.id && <span className="journal-series-current">{"<"}</span>}
-          </button>)}
+          {campaigns.map(entry => {
+            const unavailable = entry.progressMode === "team";
+            const iconId = entry.progressMode === "team" ? undefined
+              : [...entry.chapters].sort((a, b) => a.order - b.order)[0]?.icon;
+            const src = iconId ? props.icon(iconId) : undefined;
+            return <button key={entry.id} type="button" className="journal-series-option journal-action" data-journal-campaign={entry.id}
+              disabled={unavailable} onClick={() => { if (unavailable) return; props.openCampaign?.(entry.id); setSeriesOpen(false); }}>
+              {src ? <img alt="" src={src} width={16} height={16} /> : <img alt="" src={publicUrl("skin/ui/creator_icon.png")} width={16} height={16} />}
+              <span className={unavailable ? "journal-series-faded" : undefined}>
+                <McText text={text(entry.titleKey)} />
+                {entry.id === campaign.id && <span className="journal-series-current">{"<"}</span>}
+              </span>
+            </button>;
+          })}
         </div>
         <div className="journal-dialog-buttons">
           <button className="journal-action" onClick={() => setSeriesOpen(false)}>{text("tzgq.ui.back")}</button>
@@ -309,19 +318,21 @@ function JournalStamp({ text, color }: { text: string; color: string }) {
   </span>;
 }
 
-function JournalTip({ lines, children }: { lines: string[]; children: ReactNode }) {
+function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const wrapped = lines.flatMap(line => wrapTooltipText(line, TOOLTIP_MAX_WIDTH).split("\n"));
+  const hintLines = hint ? wrapTooltipText(hint, TOOLTIP_MAX_WIDTH).split("\n") : [];
   return <span className="journal-tip-host" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
     {children}
-    {open && wrapped.length > 0 && <span className="preview-tooltip journal-tip" role="tooltip"
+    {open && (wrapped.length > 0 || hintLines.length > 0) && <span className="preview-tooltip journal-tip" role="tooltip"
       style={{ borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")` }}>
       {wrapped.map((line, index) => <span key={index}><McText text={line} /></span>)}
+      {hintLines.map((line, index) => <span key={"h" + index} className="journal-tip-hint"><McText text={line} /></span>)}
     </span>}
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask, lotteryArt }:
+function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask, openReward }:
   Props & { showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
@@ -331,21 +342,6 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
   const pin = activePin ? "unpin" : "pin";
   const chapter = campaign.chapters.find(c => c.id === quest.chapterId);
   const finished = quest.conditions.filter(() => done).length;
-  const [lottery, setLottery] = useState<{ reward: number; phase: LotteryPhase; position: number; sub: number; pick: number; started: number }>();
-  const [choice, setChoice] = useState<number>();
-  useEffect(() => {
-    if (lottery?.phase !== "spin") return;
-    const timer = window.setTimeout(() => setLottery(current => {
-      if (current?.phase !== "spin") return current;
-      const elapsed = Math.floor((performance.now() - current.started) / 50);
-      const reward = quest.rewards[current.reward];
-      const size = reward?.type === "random" ? reward.pool.length : 1;
-      if (elapsed >= LOTTERY_SPIN_TICKS) return { ...current, phase: "done", position: current.pick, sub: 0 };
-      const frame = lotteryFrame(elapsed, lotteryDistance(current.pick, size), size);
-      return { ...current, position: frame.position, sub: frame.sub };
-    }), 50);
-    return () => window.clearTimeout(timer);
-  }, [lottery, quest.rewards]);
   return <div className="journal-detail" data-journal-detail={quest.id}>
     <div className="journal-heading">
       <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
@@ -386,12 +382,11 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
           const claimable = state === "claimable";
           const hint = reward.type === "choice" ? "choose" : lotteryAnimated(reward) ? "lottery" : "claim";
           const extra = rewardTooltipExtra(reward, "tzgq.detail." + detailId + ".reward." + i);
-          const lines = [entryName("reward." + i), ...(extra?.lines ?? []).map(line => text(line.text)), ...(claimable ? [text("tzgq.ui.detail_click_" + hint)] : [])];
-          return <JournalTip key={i} lines={lines}>
+          const lines = [entryName("reward." + i), ...(extra?.lines ?? []).map(line => text(line.text))];
+          return <JournalTip key={i} lines={lines} hint={claimable ? text("tzgq.ui.detail_click_" + hint) : undefined}>
             <button className="journal-slot" data-done={claimed} data-claimable={claimable}
               onClick={() => {
-                if (reward.type === "choice") setChoice(i);
-                else if (reward.type === "random" && lotteryAnimated(reward)) setLottery({ reward: i, phase: "idle", position: 0, sub: 0, pick: 0, started: 0 });
+                if (reward.type === "choice" || (reward.type === "random" && lotteryAnimated(reward))) openReward?.(quest.id, i);
                 else if (claimable) ask(quest, "tzgq.ui.claim_prompt");
               }}>
               {src && <img src={src} alt="" />}
@@ -410,46 +405,5 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       {state === "claimable" && <button className="journal-claim journal-action" onClick={() => ask(quest, "tzgq.ui.claim_prompt")}>{text("tzgq.ui.claim")}</button>}
       {state === "claimable" && quest.rewards.length > 1 && <button className="journal-claim-all journal-action" onClick={() => ask(quest, "tzgq.ui.claim_all_quest_prompt")}>{text("tzgq.ui.claim_all_quest")}</button>}
     </div>
-    {lottery && quest.rewards[lottery.reward]?.type === "random" && <div className="journal-dialog-shield" data-journal-lottery="">
-      <div className="journal-dialog">
-        <p>{text("tzgq.ui.lottery_spin")}</p>
-        <div className="journal-lottery-reel">
-          {(() => {
-            const reward = quest.rewards[lottery.reward];
-            if (reward.type !== "random") return null;
-            const entry = reward.pool[lottery.position]?.reward;
-            const art = lotteryArt?.[`${campaign.id}/${quest.id}/${reward.id}`]?.[lottery.position];
-            const src = (art && /^(https?:|blob:|data:|\/)/.test(art) ? art : undefined)
-              || (entry && "itemId" in entry ? icon(entry.itemId) : undefined);
-            return src ? <img alt="" src={src} width={16} height={16} /> : <span>{entry?.type}</span>;
-          })()}
-        </div>
-        <div className="journal-dialog-buttons">
-          {lottery.phase === "idle" && <button className="journal-action" data-journal-lottery-spin="" onClick={() => setLottery(current => {
-              if (!current) return current;
-              const reward = quest.rewards[current.reward];
-              const size = reward?.type === "random" ? reward.pool.length : 1;
-              return { ...current, phase: "spin", pick: Math.floor(Math.random() * size), started: performance.now() };
-            })}>{text("tzgq.ui.lottery_spin")}</button>}
-          {lottery.phase === "spin" && <button className="journal-action" data-journal-lottery-skip="" onClick={() => setLottery(current => current && { ...current, phase: "done", position: current.pick, sub: 0 })}>{text("tzgq.ui.lottery_skip")}</button>}
-          {lottery.phase === "done" && <button className="journal-action" data-journal-lottery-ok="" onClick={() => setLottery(undefined)}>{text("tzgq.ui.lottery_ok")}</button>}
-          <button className="journal-action" onClick={() => setLottery(undefined)}>{text("tzgq.ui.back")}</button>
-        </div>
-      </div>
-    </div>}
-    {choice !== undefined && quest.rewards[choice]?.type === "choice" && <div className="journal-dialog-shield" data-journal-choice="">
-      <div className="journal-dialog">
-        <p>{text("tzgq.ui.detail_click_choose")}</p>
-        <div className="journal-series-list">
-          {quest.rewards[choice].options.map((option, index) => <button key={index} type="button" className="journal-series-option"
-            onClick={() => { if (state === "claimable") ask(quest, "tzgq.ui.claim_prompt"); setChoice(undefined); }}>
-            <McText text={option.textKey ? text(option.textKey) : text("tzgq.detail." + detailId + ".reward." + choice + ".option." + index)} />
-          </button>)}
-        </div>
-        <div className="journal-dialog-buttons">
-          <button className="journal-action" onClick={() => setChoice(undefined)}>{text("tzgq.ui.back")}</button>
-        </div>
-      </div>
-    </div>}
   </div>;
 }

@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Salvando, enviando ou exportando. Atualize a página mais tarde.",
   "ui.projects.actions": "Ações do projeto",
   "ui.projects.open": "Abrir",
-  "ui.projects.backup": "Exportar backup"
+  "ui.projects.backup": "Exportar backup",
+  "validation.journalNodeOutOfBounds": "A missão {p0} está fora da moldura interna do fluxograma"
 }

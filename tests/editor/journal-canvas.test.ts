@@ -3,12 +3,19 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { JournalLines, JournalNodeArtwork } from "../../src/editor/JournalCanvas";
-import { journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { clampJournalNode, journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { JOURNAL_FLOW } from "../../src/export/journal";
 import { fitJournalPages } from "../../src/export/layout";
 import { loadSampleConfig } from "../helpers";
 import { NodeArtwork } from "../../src/editor/NodeArtwork";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+it("keeps the flowchart frame fixed and clamps nodes into the inner box", () => {
+  expect(JOURNAL_FLOW).toEqual({ width: 320, height: 210, inner: { x: 4, y: 22, width: 312, height: 184 } });
+  expect(clampJournalNode({ x: 0, y: 0 })).toEqual({ x: 18, y: 36 });
+  expect(clampJournalNode({ x: 400, y: 300 })).toEqual({ x: 302, y: 192 });
+});
 
 it("draws journal nodes and orthogonal line pieces from the journal sprites", () => {
   expect(orthogonalPath([{ x: 0, y: 0 }, { x: 10, y: 8 }])).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }]);

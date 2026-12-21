@@ -30,8 +30,10 @@ try {
       stroke: getComputedStyle(page).stroke,
     };
   });
-  assert.deepEqual(pageBox.bg, pageBox.page);
+  assert.deepEqual(pageBox.bg.slice(2), ["320", "210"]);
   assert.equal(pageBox.stroke, "none");
+  assert.equal(await canvas.locator("[data-journal-inner-mask]").count(), 1);
+  assert.equal(await canvas.locator("[data-page-resize]").count(), 0);
   assert.ok(await canvas.locator('[data-journal-node="button"] .journal-node-button').count() > 0);
   assert.equal(await canvas.locator("[data-journal-header] .journal-canvas-title").innerText(), "流程图");
   assert.equal(await canvas.locator(".journal-canvas-close").count(), 1);

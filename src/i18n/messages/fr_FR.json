@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Enregistrement, envoi ou exportation en cours. Actualisez la page plus tard.",
   "ui.projects.actions": "Actions du projet",
   "ui.projects.open": "Ouvrir",
-  "ui.projects.backup": "Exporter la sauvegarde"
+  "ui.projects.backup": "Exporter la sauvegarde",
+  "validation.journalNodeOutOfBounds": "La quête {p0} est hors du cadre intérieur de l’organigramme"
 }

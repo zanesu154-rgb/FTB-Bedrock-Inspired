@@ -29,7 +29,8 @@ import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalCanvasBackground, JournalCanvasHeader, JournalLines, JournalNodeArtwork } from "./JournalCanvas";
-import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, JOURNAL_HIT_SIZE, JOURNAL_NODE_MIN_Y, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX, JOURNAL_ROW_STEP } from "./journalLines";
+import { JOURNAL_FLOW } from "../export/journal";
+import { clampJournalNode, journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, JOURNAL_HIT_SIZE, JOURNAL_NODE_MIN_Y, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -413,7 +414,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const origin = quests.find(quest => quest.id === current.id);
     if (!origin) return;
     const raw = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
-    const snapped = journal ? { x: snapJournalGrid(raw.x), y: Math.max(JOURNAL_NODE_MIN_Y, snapJournalGrid(raw.y)) } : raw;
+    const snapped = journal ? clampJournalNode({ x: snapJournalGrid(raw.x), y: snapJournalGrid(raw.y) }) : raw;
     const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
     // The tour grid is 16 units. Snap near the illustrated destination.
     if (viewport.current?.closest('[data-demo-step="drag"]') && Math.abs(delta.x - 16) <= 6 && Math.abs(delta.y) <= 6) {
@@ -791,7 +792,10 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           return;
         }
         const point = pointOf(event);
-        addQuest(point.x, journal ? Math.max(JOURNAL_NODE_MIN_Y, point.y) : point.y);
+        if (journal) {
+          const placed = clampJournalNode(point);
+          addQuest(placed.x, placed.y);
+        } else addQuest(point.x, point.y);
       }}
     >
       {bookTarget.kind === "phone" && <div className="phone-width-sticky phone-width-viewport">
@@ -799,7 +803,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       </div>}
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg" data-journal-canvas={journal || undefined}>
         <g>
-          {journal && <JournalCanvasBackground x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} />}
+          {journal && <JournalCanvasBackground x={draftPage.x} y={draftPage.y} />}
           <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
           <defs>{(["scroll", "fixed"] as const).map(mode => {
             const area = mode === "fixed" ? book : draftPage;
@@ -993,7 +997,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               </g>
             );
           })}
-          {journal && <JournalCanvasHeader x={draftPage.x} y={draftPage.y} width={draftPage.width}
+          {journal && <JournalCanvasHeader x={draftPage.x} y={draftPage.y} width={JOURNAL_FLOW.width}
             onClose={() => { useEditor.getState().setSkin("adrift"); setDisplay("graph"); }} />}
           {dragPreview && <text className="drag-coordinates" x={dragPreview.pointer.x + 8} y={dragPreview.pointer.y - 8}>
             {dragPreview.kind === "waypoint" ? `x ${dragPreview.point.x}, y ${dragPreview.point.y}` :
@@ -1021,7 +1025,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             <line data-canvas-y={guide.y} x1={left} x2={left + editingWidth} y1={guide.y} y2={guide.y} className="page-warning-line" />
           </g>
         </g>
-        {resizeHandles.map(({ edge, cursor }, index) => {
+        {!journal && resizeHandles.map(({ edge, cursor }, index) => {
           const x = draftPage.x + (edge.x + 1) * draftPage.width / 2;
           const y = draftPage.y + (edge.y + 1) * draftPage.height / 2;
           return <g key={index} transform={`translate(${x} ${y})`}>

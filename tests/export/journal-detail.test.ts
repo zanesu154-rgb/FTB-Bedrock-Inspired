@@ -117,6 +117,10 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(Number(badge.size![1]) + Number(mark.offset![1]) - Number(mark.size![1])).toBeGreaterThanOrEqual(0);
   expect(child(detail, "choice_dialog_0").collection_index).toBe(d + 4);
   expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
+  const fade = child(child(child(child(detail, "lottery_dialog_1"), "dialog"), "reel"), "fade_left");
+  expect(fade.color?.[0]).toBeCloseTo(236 / 255);
+  expect(fade.color?.[1]).toBeCloseTo(224 / 255);
+  expect(fade.color?.[2]).toBeCloseTo(194 / 255);
   const shared = child(root, "journal_shared");
   expect(child(shared, "confirmation").collection_index).toBe(d + 4);
   const confirmation = child(child(shared, "confirmation"), "dialog");

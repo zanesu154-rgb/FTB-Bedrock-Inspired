@@ -26,6 +26,7 @@ import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
+import { JOURNAL_PAPER } from "./journal";
 import type { Bounty } from "../schema/quest";
 
 export const DETAIL_PIN_SLOT = 38;
@@ -528,7 +529,7 @@ function lotteryDialog(
   const centerY = 48;
   const windowX = 105 - LOTTERY_WINDOW / 2;
   const middle = LOTTERY_WINDOW / 2;
-  const panelColor: [number, number, number] = skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
+  const panelColor: [number, number, number] = skin === "journal" ? [...JOURNAL_PAPER] : skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
   const tinted = (texture: string, alpha: number, color: [number, number, number]): UiControl => ({ ...image(texture, alpha), color });
   const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
