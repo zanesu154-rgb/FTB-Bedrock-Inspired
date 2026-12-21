@@ -213,8 +213,11 @@ function visibilityFor(view, quest, snapshot) {
 // Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
 // one row control can localize any title without knowing every quest ID.
 const JOURNAL_FIRST_ROW = 17;
-const JOURNAL_FLAG_WIDTH = 48;
+const JOURNAL_FLAG_WIDTH = 64;
 const journalLabel = (flags, key) => flags.padEnd(JOURNAL_FLAG_WIDTH, "_") + key;
+// Adds a flag to a labelled row without moving its key.
+const journalFlag = (text, tag) =>
+  (text.slice(0, JOURNAL_FLAG_WIDTH).replace(/_+$/, "") + tag).padEnd(JOURNAL_FLAG_WIDTH, "_") + text.slice(JOURNAL_FLAG_WIDTH);
 
 function relatedQuests(view, snapshot) {
   const { campaign, detail } = view;
@@ -313,6 +316,16 @@ function refreshJournal(view, snapshot, selectFirst = false) {
         action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
     }
   }
+  // Gaps are requested by both neighbours (|gn| before a chapter, |ao| after an
+  // open chapter) and unused rows hold |blank|, so the list keeps its shape while
+  // the game briefly takes a clicked row's item.
+  const first = JOURNAL_FIRST_ROW;
+  for (let i = first; i < slots.length; i++) {
+    const group = text => text.includes("|group|");
+    if (i + 1 < slots.length && group(slots[i + 1].text)) slots[i] = { ...slots[i], text: journalFlag(slots[i].text, "|gn|") };
+    if (i > first && slots[i - 1].text.includes("|open|")) slots[i] = { ...slots[i], text: journalFlag(slots[i].text, "|ao|") };
+  }
+  while (slots.length < journal.start) slots.push({ text: "|blank|" });
   for (let i = 1; i < Math.max(slots.length, view.slots.length); i++) syncSlot(container, i, slots[i]);
   view.slots = slots;
   if (!view.detail) {

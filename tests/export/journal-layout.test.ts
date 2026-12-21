@@ -73,7 +73,8 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes("journal_line_")).toBe(false);
   expect(ui.includes('"offset":[189,-11]')).toBe(true);
   expect(ui.includes('"size":[35,3]')).toBe(true);
-  expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
+  // List branches use the drawn tree art rather than tinted line strips.
+  expect(ui.includes("textures/tzgq/journal/journal_tree_t")).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");
   expect(read(files, "Quests_BP/scripts/generated/settings.js")).toContain("JOURNAL_SLOT_DEBUG = false");
   for (const [path, bytes] of files) {
@@ -289,4 +290,22 @@ it("keeps right-anchored offsets from pushing journal actions outside the right 
     expect(action.left, action.name).toBeGreaterThanOrEqual(JOURNAL_RIGHT_CONTENT.x);
     expect(action.right, action.name).toBeLessThanOrEqual(JOURNAL_RIGHT_CONTENT.x + JOURNAL_RIGHT_CONTENT.width);
   }
+});
+
+it("keeps list heights independent of a clicked row's own item", () => {
+  const { rows } = journalUi([], 20, []);
+  const named = (parent: UiControl) => Object.assign({}, ...parent.controls!) as Record<string, UiControl>;
+  const all = named(rows);
+  const line = named(all.journal_row_1).line;
+  expect(line.collection_index).toBe(18);
+  // Visible unless |blank|: an empty (just clicked) slot keeps its row.
+  expect(line.bindings!.at(-1)!.source_property_name).toBe("((#hover_text - '|blank|') = #hover_text)");
+  expect(line.size).toEqual(["100%", 11]);
+  const chapter = named(all.chapter_gap_1);
+  expect(chapter.space_0).toMatchObject({ collection_index: 17, size: ["100%", 6] });
+  expect(chapter.space_1).toMatchObject({ collection_index: 18, size: ["100%", 6] });
+  const tree = named(all.tree_gap_1);
+  expect(tree.space_0.collection_index).toBe(18);
+  expect(tree.space_1.collection_index).toBe(19);
+  expect(Object.keys(named(all.tree_gap_2))).toEqual(["space_0"]);
 });

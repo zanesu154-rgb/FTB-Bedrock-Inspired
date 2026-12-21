@@ -2,7 +2,7 @@ import { registered } from "../i18n/registry";
 import { journalLang } from "../skin/journalLang";
 import { textWidth } from "./tooltipText";
 import { hasTag } from "./detailUi";
-import { journalLine, journalColor, JOURNAL_BOOK, JOURNAL_CLIP, JOURNAL_CORNER, JOURNAL_FIRST_ROW, JOURNAL_LEFT_CONTENT, JOURNAL_RIBBON, JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT, JOURNAL_RIGHT_PAGE, journalScroll } from "./journal";
+import { journalColor, JOURNAL_BOOK, JOURNAL_CLIP, JOURNAL_CORNER, JOURNAL_FIRST_ROW, JOURNAL_LEFT_CONTENT, JOURNAL_RIBBON, JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT, JOURNAL_RIGHT_PAGE, journalScroll } from "./journal";
 import type { UiBinding, UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { NORMALIZED_HOVER } from "./statusBadge";
@@ -56,9 +56,16 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
   };
 }
 
-// Each row in the scrolling collection has a 48-character status field followed
+// Each row in the scrolling collection has a 64-character status field followed
 // by a localization key (or ???). See journal slots in the behavior pack.
-const rowText = subtractAll(NORMALIZED_HOVER, "('%.48s' * " + NORMALIZED_HOVER + ")");
+const rowText = subtractAll(NORMALIZED_HOVER, "('%.64s' * " + NORMALIZED_HOVER + ")");
+// Rows are 11 high to match the branch art (journal_tree_t is 3×11, twig on row 5).
+const ROW = 11;
+// Clicking a row takes its item for a moment, so nothing that sets a height may
+// depend on that row's item being present:
+// - a row stays visible unless its slot says |blank| (unused rows get a blank item);
+// - each gap is shown when either of the two rows beside it asks for it, so the
+//   gap survives a click on either one.
 function journalRow(slot: number): UiControl {
   const caption = (group: boolean): UiControl => ({
     ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
@@ -67,17 +74,14 @@ function journalRow(slot: number): UiControl {
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
-  // Collapsed/filtered slots have no visible child, and contribute zero height
-  // to the stack. The wrapper supplies the collection scope for the binding.
   return panel([4, 0], ["100% - 4px", "100%c"], [{
-    line: visible(slot, hasTag("|"), panel([0, 0], ["100%", 12], [
-      { trunk: when("|leaf|", journalLine(3, 0, 1, 7)) },
-      { continuation: when("|cont|", journalLine(3, 7, 1, 5)) },
-      { twig: when("|leaf|", journalLine(4, 6, 3, 1)) },
+    line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
+      { branch: when("|cont|", art("tree_t", [3, 0], [3, ROW])) },
+      { corner: when("|last|", art("tree_l", [3, 0], [3, 6])) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
-      { expanded: when("|open|", art("fold_open", [0, 3], [7, 7])) },
-      { stem: when("|open|", journalLine(3, 8, 1, 4)) },
-      { collapsed: when("|closed|", art("fold_closed", [0, 3], [7, 7])) },
+      { expanded: when("|open|", art("fold_open", [0, 2], [7, 7])) },
+      { stem: when("|open|", art("tree_v", [3, 9], [1, ROW - 9])) },
+      { collapsed: when("|closed|", art("fold_closed", [0, 2], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
@@ -86,9 +90,9 @@ function journalRow(slot: number): UiControl {
         ...art("badge_claimable", [0, 0], [7, 7], 4),
         anchor_from: "right_middle", anchor_to: "right_middle", offset: [-1, 0],
       }) },
-      { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", 12], [
+      { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", ROW], [
         { name: caption(false) },
-        { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", 12])) },
+        { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", ROW])) },
       ])) },
       { press: when("|press|", press(slot)) },
     ])),
@@ -161,13 +165,14 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
     type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
     controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => {
       const slot = JOURNAL_FIRST_ROW + i;
-      const gap = (tag: string, height: number) => panel([0, 0], ["100%", "100%c"], [
-        { space: visible(slot, hasTag(tag), { type: "panel", size: ["100%", height] }) },
-      ]);
+      const last = slot + 1 === detailStart;
+      // Children overlap at the top of a plain panel, so either request gives one gap.
+      const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%c"],
+        requests.map(([at, tag], k) => ({ ["space_" + k]: visible(at, hasTag(tag), { type: "panel", size: ["100%", height] }) })));
       return [
-        ...(i ? [{ ["chapter_gap_" + i]: gap("|group|", 6) }] : []),
+        ...(i ? [{ ["chapter_gap_" + i]: gap(6, [slot - 1, "|gn|"], [slot, "|group|"]) }] : []),
         { ["journal_row_" + i]: journalRow(slot) },
-        { ["tree_gap_" + i]: gap("|open|", 1) },
+        { ["tree_gap_" + i]: gap(1, [slot, "|open|"], ...(last ? [] : [[slot + 1, "|ao|"] as [number, string]])) },
       ];
     }).flat(),
   };
