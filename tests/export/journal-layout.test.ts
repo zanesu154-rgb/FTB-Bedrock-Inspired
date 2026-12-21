@@ -319,6 +319,9 @@ it("adds a second line for |l2| rows, also requested by the next row", () => {
   const named = (parent: UiControl) => Object.assign({}, ...parent.controls!) as Record<string, UiControl>;
   const all = named(rows);
   const row = named(all.journal_row_1);
+  // Overlapping height requests take the largest child, not the sum.
+  expect(all.journal_row_1.size).toEqual(["100% - 4px", "100%cm"]);
+  expect(all.chapter_gap_1.size).toEqual(["100%", "100%cm"]);
   expect(row.tall).toMatchObject({ collection_index: 18, size: ["100%", 21] });
   expect(row.tall_next).toMatchObject({ collection_index: 19, size: ["100%", 21] });
   expect(named(all.journal_row_2).tall_next).toBeUndefined();

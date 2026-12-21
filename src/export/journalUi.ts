@@ -80,7 +80,8 @@ function journalRow(slot: number, next?: number): UiControl {
   });
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
   const tall = { type: "panel", size: ["100%", ROW + LINE2] } as UiControl;
-  return panel([4, 0], ["100% - 4px", "100%c"], [
+  // "100%cm" (largest child), not "100%c" (sum): the height requests overlap.
+  return panel([4, 0], ["100% - 4px", "100%cm"], [
     { tall: when("|l2|", tall) },
     ...(next === undefined ? [] : [{ tall_next: visible(next, hasTag("|pl2|"), tall) }]),
     { line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
@@ -183,7 +184,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       const slot = JOURNAL_FIRST_ROW + i;
       const last = slot + 1 === detailStart;
       // Children overlap at the top of a plain panel, so either request gives one gap.
-      const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%c"],
+      const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%cm"],
         requests.map(([at, tag], k) => ({ ["space_" + k]: visible(at, hasTag(tag), {
           type: "panel", size: ["100%", height],
         }) })));

@@ -16,7 +16,7 @@ export const JOURNAL_RIGHT_CONTENT = { x: 135, y: 12, width: 162, height: 183 };
 export const JOURNAL_CLIP = { width: 58, height: 21, centerX: 218, bite: 2 };
 export const JOURNAL_CORNER = { width: 28, height: 28 };
 // List name widths in UI units (after the state icon, arrow and claim badge).
-export const JOURNAL_WRAP = { quest: 68, chapter: 76 } as const;
+export const JOURNAL_WRAP = { quest: 72, chapter: 80 } as const;
 export const JOURNAL_WRAP_KEY = "tzgq.jl.";
 
 /** Break a list name into at most two lines; the label clips anything past the second. */

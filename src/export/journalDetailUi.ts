@@ -340,7 +340,8 @@ export function journalDetails(
       ...panel, size: [full, full], controls: [
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
-        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 1) },
+        // One line high, so a long title ends in "..." instead of wrapping under the divider.
+        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1) },
         { divider: image("title_divider", box(28, 12, 35, 3)) },
         { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1), color: faded } },
         { body: {
