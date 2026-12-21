@@ -308,7 +308,7 @@ it("keeps list heights independent of a clicked row's own item", () => {
   expect(tree.space_0.collection_index).toBe(18);
   expect(tree.space_1.collection_index).toBe(19);
   expect(Object.keys(named(all.tree_gap_2))).toEqual(["space_0"]);
-  // The trunk continues through the gap under an open chapter, and the stem starts behind the fold icon.
-  expect(named(tree.space_0).trunk).toMatchObject({ offset: [7, 0], size: [1, 1], texture: "textures/tzgq/journal/journal_tree_v" });
-  expect(named(line).stem).toMatchObject({ offset: [3, 5], size: [1, 6], layer: 0 });
+  // No line joins a chapter to its first quest.
+  expect(tree.space_0.controls).toBeUndefined();
+  expect(named(line).stem).toBeUndefined();
 });

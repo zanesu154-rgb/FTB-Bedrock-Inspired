@@ -80,8 +80,6 @@ function journalRow(slot: number): UiControl {
       { corner: when("|last|", art("tree_l", [3, 0], [3, 6])) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 2], [7, 7])) },
-      // Starts behind the fold icon so the line meets it without a gap.
-      { stem: when("|open|", art("tree_v", [3, 5], [1, ROW - 5], 0)) },
       { collapsed: when("|closed|", art("fold_closed", [0, 2], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
@@ -114,14 +112,18 @@ function bookmarks(pages: BuiltPage[]): Children {
         const hex = journalColor(index, custom);
         const value = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
         const color: [number, number, number] = [value(1), value(3), value(5)];
+        // The selected ribbon reaches over the cover to the paper (left page x 10):
+        // the 22-wide art plus its last column stretched 4 more.
+        const tail = 4;
         const ribbon = (selected: boolean) => {
-          const width = selected ? 22 : 14;
+          const width = selected ? 22 + tail : 14;
           const shown = selected ? JOURNAL_RIBBON.selected : JOURNAL_RIBBON.collapsed;
           return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
             // The selected ribbon draws over the book image (layer 12), as if it
             // comes out from between the pages; collapsed ribbons stay behind it.
             panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
-              { face: { ...art(selected ? "ribbon_selected" : "ribbon"), color } },
+              { face: { ...art(selected ? "ribbon_selected" : "ribbon", [0, 0], selected ? [22, "100%"] : full), color } },
+              ...(selected ? [{ tail: { ...art("ribbon_selected", [22, 0], [tail, "100%"]), uv: [21, 0], uv_size: [1, 16], color } }] : []),
               { press: press(slot) },
             ], selected ? 10 : 1));
         };
@@ -173,12 +175,11 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%c"],
         requests.map(([at, tag], k) => ({ ["space_" + k]: visible(at, hasTag(tag), {
           type: "panel", size: ["100%", height],
-          ...(height === 1 && { controls: [{ trunk: art("tree_v", [7, 0], [1, 1]) }] }),
         }) })));
       return [
         ...(i ? [{ ["chapter_gap_" + i]: gap(6, [slot - 1, "|gn|"], [slot, "|group|"]) }] : []),
         { ["journal_row_" + i]: journalRow(slot) },
-        // The 1-unit gap under an open chapter carries the trunk across it.
+        // As in the reference book, no line joins a chapter to its first quest.
         { ["tree_gap_" + i]: gap(1, [slot, "|open|"], ...(last ? [] : [[slot + 1, "|ao|"] as [number, string]])) },
       ];
     }).flat(),
