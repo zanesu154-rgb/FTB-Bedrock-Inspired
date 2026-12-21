@@ -18,20 +18,21 @@ export function JournalCanvasBackground({ x, y, width, height }: { x: number; y:
   </foreignObject>;
 }
 
-export function JournalNodeArtwork({ state, icon, selected, overflow }: {
-  state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean;
+export function JournalNodeArtwork({ state, icon, selected, overflow, badges = false }: {
+  state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean; badges?: boolean;
 }) {
-  const badge = journalBadge(state);
+  const badge = badges ? journalBadge(state) : undefined;
+  const done = badges && state === "complete";
   return <svg className="journal-node-art" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE}
     viewBox={`0 0 ${JOURNAL_HIT_SIZE} ${JOURNAL_HIT_SIZE}`} aria-hidden="true" overflow="visible"
-    data-journal-node={state === "complete" ? "done" : "slot"}>
+    data-journal-node={done ? "done" : "slot"}>
     <rect className="journal-node-hit" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE} fill="transparent" />
     <g transform={`translate(${inset} ${inset})`}>
-      <image className="journal-node-frame" href={journalArt(state === "complete" ? "journal_slot_done" : "journal_slot")}
+      <image className="journal-node-frame" href={journalArt(done ? "journal_slot_done" : "journal_slot")}
         width={JOURNAL_NODE_SIZE} height={JOURNAL_NODE_SIZE} />
-      {icon && <image className="journal-node-icon" href={icon} x={1} y={1} width={16} height={16} />}
+      {icon && <image className="journal-node-icon" href={icon} x={2} y={2} width={14} height={14} />}
       {badge && <image className="journal-node-badge" data-journal-badge={state} href={journalArt(badge)} x={12} y={12} width={7} height={7} />}
-      {state === "locked" && <image className="journal-node-lock" data-journal-badge="locked"
+      {badges && state === "locked" && <image className="journal-node-lock" data-journal-badge="locked"
         href={publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png")}
         x={JOURNAL_NODE_SIZE - 9 + 2} y={-2} width={9} height={8} />}
       {(selected || overflow) && <rect className="node-ring" x={0.5} y={0.5} width={JOURNAL_NODE_SIZE - 1} height={JOURNAL_NODE_SIZE - 1}

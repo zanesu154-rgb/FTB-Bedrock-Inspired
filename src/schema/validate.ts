@@ -101,6 +101,17 @@ export function dependencyWarning(packs: PackReference[], site: SiteLocale) {
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
+  if (ctx.skin.id === "journal") {
+    for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
+      if (page.width > 320 || page.height > 210) issues.push({
+        severity: "warning", code: "journal.page",
+        message: message(ctx.siteLocale ?? "zh_CN", "validation.journalPageTooLarge", {
+          p0: page.id, p1: page.width, p2: page.height, p3: "320×210",
+        }),
+        loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
+      });
+    }
+  }
   if (ctx.skin.id === "journal" && ctx.missingJournalAssets?.length) {
     issues.push({ severity: "warning", code: "journal.missing",
       message: message(ctx.siteLocale, "validation.journalMissing", { files: ctx.missingJournalAssets.join(", ") }) });

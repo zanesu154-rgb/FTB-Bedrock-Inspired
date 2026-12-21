@@ -2,6 +2,39 @@ import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 18;
 export const JOURNAL_HIT_SIZE = 24;
+export const JOURNAL_PAGE_MAX = { width: 320, height: 210 };
+export const JOURNAL_GRID = 6;
+
+export function journalPageOverflow(page: { width: number; height: number }) {
+  return page.width > JOURNAL_PAGE_MAX.width || page.height > JOURNAL_PAGE_MAX.height;
+}
+
+export function clampJournalPage(width: number, height: number) {
+  return {
+    width: Math.min(JOURNAL_PAGE_MAX.width, Math.max(1, Math.round(width))),
+    height: Math.min(JOURNAL_PAGE_MAX.height, Math.max(1, Math.round(height))),
+  };
+}
+
+export function snapJournalGrid(value: number) {
+  return Math.round(value / JOURNAL_GRID) * JOURNAL_GRID;
+}
+
+type JournalNode = Point & { id: string };
+
+/** Auto journal edges the author has not given a route or waypoints. */
+export function journalAutoPath(from: JournalNode, to: JournalNode, siblings: readonly JournalNode[]): Point[] | undefined {
+  if (to.x <= from.x || to.x === from.x) return undefined;
+  const half = JOURNAL_NODE_SIZE / 2;
+  const start = { x: from.x + half, y: from.y };
+  const end = { x: to.x - half, y: to.y };
+  if (from.y === to.y) return [start, end];
+  const column = siblings.filter(node => node.x > from.x);
+  const left = Math.min(...(column.length ? column : [to]).map(node => node.x - half));
+  const mid = Math.round((start.x + left) / 2);
+  if (mid <= start.x || mid >= end.x) return undefined;
+  return [start, { x: mid, y: from.y }, { x: mid, y: to.y }, end];
+}
 export const JOURNAL_LINE_COLOR = "#6E523A";
 
 export type JournalDir = "l" | "r" | "u" | "d";

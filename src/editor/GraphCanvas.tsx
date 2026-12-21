@@ -29,7 +29,7 @@ import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalCanvasBackground, JournalLines, JournalNodeArtwork } from "./JournalCanvas";
-import { journalRoute, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE } from "./journalLines";
+import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -403,7 +403,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     if (current.kind === "resize-page" && current.edge && current.screenToPage) {
       const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(current.screenToPage);
       setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy },
-        pageContentBounds(quests), maxWidth));
+        pageContentBounds(quests),         journal ? Math.min(maxWidth ?? JOURNAL_PAGE_MAX.width, JOURNAL_PAGE_MAX.width) : maxWidth,
+        journal ? JOURNAL_PAGE_MAX.height : 4096));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -411,7 +412,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const ids = current.ids ?? [current.id];
     const origin = quests.find(quest => quest.id === current.id);
     if (!origin) return;
-    const snapped = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
+    const raw = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
+    const snapped = journal ? { x: snapJournalGrid(raw.x), y: snapJournalGrid(raw.y) } : raw;
     const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
     // The tour grid is 16 units. Snap near the illustrated destination.
     if (viewport.current?.closest('[data-demo-step="drag"]') && Math.abs(delta.x - 16) <= 6 && Math.abs(delta.y) <= 6) {
@@ -468,7 +470,17 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       const multi = selectedIds(useEditor.getState().selection).length > 1;
       openContextMenu(x, y, [
         ...multi ? [] : [
-          ...journal ? [{ label: uiText("ui.viewInBook"), run: () => { select({ kind: "quest", id }); setDisplay("package"); } }] : [],
+          ...journal ? [
+            { label: uiText("ui.viewInBook"), run: () => { select({ kind: "quest", id }); setDisplay("package"); } },
+            { label: uiText("ui.spaceSiblingsVertically"), run: () => {
+              const quest = quests.find(entry => entry.id === id);
+              const parent = quest?.deps[0];
+              const siblings = parent ? quests.filter(entry => entry.deps[0] === parent && entry.x === quest?.x) : [];
+              if (siblings.length < 2) return;
+              select({ kind: "quests", ids: siblings.map(entry => entry.id) });
+              if (!useEditor.getState().arrangeNodes("y", true)) useEditor.getState().notifyPlacement();
+            } },
+          ] : [],
           { label: uiText("ui.openDetails"), run: () => window.dispatchEvent(new Event("tzgq:edit-detail")) },
           { label: uiText("ui.edit"), run: () => window.dispatchEvent(new Event("tzgq:inspect-quest")) },
           { label: uiText("ui.copyID"), run: async () => {
@@ -881,13 +893,21 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const hidden = edgeHidden(edge, quests.find(q => q.id === edge.to));
             if (hidden) return [];
             const routed = dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests;
+            const from = routed.find(quest => quest.id === edge.from);
+            const to = routed.find(quest => quest.id === edge.to);
+            if (!from || !to) return [];
+            const manual = Boolean(edge.waypoints?.length) || Boolean(edge.route && edge.route !== "tree");
+            const siblings = drawn.filter(entry => entry.from === edge.from).flatMap(entry => {
+              const node = routed.find(quest => quest.id === entry.to);
+              return node ? [node] : [];
+            });
+            const auto = manual ? undefined : journalAutoPath(from, to, siblings);
+            if (auto) return [{ points: auto, arrow: !edge.decorative }];
             const points = edgePolyline(
               routed.map(quest => ({ ...quest, frameSize: JOURNAL_NODE_SIZE, shape: "square" })),
               { ...edge, waypoints }, skinId, drawn, undefined, 1,
             );
-            const from = routed.find(quest => quest.id === edge.from);
-            const to = routed.find(quest => quest.id === edge.to);
-            return points.length > 1 && from && to ? [{ points: journalRoute(points, from, to), arrow: !edge.decorative }] : [];
+            return points.length > 1 ? [{ points: journalRoute(points, from, to), arrow: !edge.decorative }] : [];
           })} />}
           {!journal && exported && <foreignObject className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">

@@ -33,7 +33,8 @@ try {
   assert.deepEqual(pageBox.bg, pageBox.page);
   assert.equal(pageBox.stroke, "none");
   assert.ok(await canvas.locator('[data-journal-node="slot"] .journal-node-frame').count() > 0);
-  assert.ok(await canvas.locator("[data-journal-badge='locked']").count() > 0);
+  assert.equal(await canvas.locator("[data-journal-badge]").count(), 0);
+  assert.equal(await canvas.locator('[data-journal-node="done"]').count(), 0);
   assert.ok(await canvas.locator('[data-journal-line="journal_line_px"]').count() > 0);
   assert.ok(await canvas.locator("[data-journal-line^='journal_arrow_']").count() > 0);
   const journalGeometry = await geometry();

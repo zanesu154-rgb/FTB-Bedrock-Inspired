@@ -3,7 +3,9 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { JournalLines, JournalNodeArtwork } from "../../src/editor/JournalCanvas";
-import { journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { fitJournalPages } from "../../src/export/layout";
+import { loadSampleConfig } from "../helpers";
 import { NodeArtwork } from "../../src/editor/NodeArtwork";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,6 +18,17 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
   expect(journalBadge("claimable")).toBe("journal_badge_claimable");
   expect(journalBadge("locked")).toBeUndefined();
   expect(journalBadge("active")).toBeUndefined();
+  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 60 }, [])).toEqual([{ x: 45, y: 60 }, { x: 103, y: 60 }]);
+  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 40 }, [{ id: "b", x: 112, y: 40 }, { id: "c", x: 112, y: 91 }]))
+    .toEqual([{ x: 45, y: 60 }, { x: 74, y: 60 }, { x: 74, y: 40 }, { x: 103, y: 40 }]);
+  expect(journalAutoPath({ id: "a", x: 112, y: 40 }, { id: "b", x: 36, y: 60 }, [])).toBeUndefined();
+  const sample = loadSampleConfig();
+  const wide = sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
+  expect(wide.width).toBeGreaterThan(320);
+  const fitted = fitJournalPages(sample).campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
+  expect(fitted.width).toBeLessThanOrEqual(320);
+  expect(fitted.height).toBeLessThanOrEqual(210);
+  expect(sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!.width).toBe(wide.width);
 
   const corner = journalLinePieces([{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }]);
   expect(corner.some(piece => piece.name === "journal_line_corner_tr")).toBe(true);
@@ -31,7 +44,7 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
   const host = document.createElement("div");
   const root = createRoot(host);
   act(() => root.render(createElement("svg", null,
-    createElement(JournalNodeArtwork, { state: "locked", icon: "icon.png", selected: true }),
+    createElement(JournalNodeArtwork, { state: "locked", icon: "icon.png", selected: true, badges: true }),
     createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
   )));
   const html = host.innerHTML;
@@ -43,12 +56,12 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
   expect(html).toContain("journal_arrow_d.png");
   expect(html).toContain("journal_line_px.png");
   act(() => root.render(createElement("svg", null,
-    createElement(JournalNodeArtwork, { state: "complete", selected: false }),
+    createElement(JournalNodeArtwork, { state: "complete", selected: false, badges: true }),
   )));
   expect(host.innerHTML).toContain("journal_slot_done.png");
   expect(host.innerHTML).toContain("journal_badge_done.png");
   act(() => root.render(createElement("svg", null,
-    createElement(JournalNodeArtwork, { state: "claimable", selected: false }),
+    createElement(JournalNodeArtwork, { state: "claimable", selected: false, badges: true }),
   )));
   expect(host.innerHTML).toContain("journal_badge_claimable.png");
   act(() => root.unmount());

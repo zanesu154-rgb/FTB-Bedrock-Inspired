@@ -78,7 +78,34 @@ export function containerSlots(actionsAndEdges: number, bounty: boolean) {
     + (bounty ? BOUNTY_METADATA_SLOTS : 0);
 }
 
+export function fitJournalPages(config: QuestConfig): QuestConfig {
+  return {
+    ...config,
+    campaigns: config.campaigns.map(campaign => ({
+      ...campaign,
+      chapters: campaign.chapters.map(chapter => ({
+        ...chapter,
+        pages: chapter.pages.map(page => {
+          const scale = Math.min(1, 320 / page.width, 210 / page.height);
+          if (scale === 1) return page;
+          return {
+            ...page, width: Math.round(page.width * scale), height: Math.round(page.height * scale),
+            ...(page.edges ? { edges: page.edges.map(edge => edge.waypoints ? { ...edge, waypoints: edge.waypoints.map(point => ({ x: Math.round(point.x * scale), y: Math.round(point.y * scale) })) } : edge) } : {}),
+          };
+        }),
+      })),
+      quests: campaign.quests.map(quest => {
+        const page = campaign.chapters.find(chapter => chapter.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
+        if (!page) return quest;
+        const scale = Math.min(1, 320 / page.width, 210 / page.height);
+        return scale === 1 ? quest : { ...quest, x: Math.round(quest.x * scale), y: Math.round(quest.y * scale) };
+      }),
+    })),
+  };
+}
+
 export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal = false): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
+  if (journal) config = fitJournalPages(config);
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const related = journal ? journalRelated(campaign, lang) : {};
