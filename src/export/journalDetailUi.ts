@@ -203,7 +203,9 @@ function quantity(x: number, y: number, text: string): UiControl {
 }
 
 // A bound label has no text when the layout is measured, so "default" width
-// collapses to 0. Callers with a slot-bound amount pass the widest text it can show.
+// collapses to 0. Callers with a slot-bound amount pass the widest text it can show,
+// and keep the collection_panel wrapper: a stack_panel between the label and its
+// collection breaks the slot binding in game.
 function heading(section: string, amount: UiControl, width: number | "default" = "default"): UiControl {
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
     type: "stack_panel", orientation: "horizontal", size: [full, 9],
@@ -281,7 +283,7 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right").controls![0].text,
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right"),
           Math.ceil(textWidth(`${quest.conditions.length}/${quest.conditions.length}`) * 0.8) + 1) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
