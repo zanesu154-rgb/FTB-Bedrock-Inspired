@@ -30,7 +30,7 @@
   color: var(--ink);
   font-family: "Journal Latin", "Journal CJK", var(--fallback-font);
   font-size: 8px;
-  line-height: 8px;
+  line-height: 10px;
   image-rendering: pixelated;
   background: var(--j-book) center / 100% 100% no-repeat;
   overflow: visible;
@@ -127,22 +127,41 @@
 }
 .journal-book .journal-close:hover { background-image: var(--j-corner_back_hover); }
 .journal-book .journal-close:active { background-image: var(--j-corner_back_pressed); }
-.journal-list, .journal-detail {
+.journal-detail {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
-.journal-list {
-  grid-template-rows: auto minmax(0, 1fr) 17px;
-  overflow: visible;
-}
+.journal-list { overflow: visible; }
 .journal-list > strong {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% - 20px);
   height: 11px;
-  line-height: 11px;
+  line-height: 10px;
+  font-weight: normal;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.journal-top-dots, .journal-bottom-dots {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--j-dots) left top repeat-x;
+  image-rendering: pixelated;
+}
+.journal-top-dots { top: 12px; }
+.journal-bottom-dots { top: calc(100% - 18px); }
+.journal-list > .journal-scroll {
+  position: absolute;
+  left: 0;
+  top: 15px;
+  width: 100%;
+  height: calc(100% - 34px);
 }
 .journal-scroll { overflow: hidden auto; overscroll-behavior: contain; padding-right: 2px; }
 .journal-scroll::-webkit-scrollbar { display: block; width: 2px; }
@@ -152,12 +171,26 @@
 .journal-group + .journal-group { margin-top: var(--journal-chapter-gap); }
 .journal-group button { text-align: left; width: 100%; }
 .journal-group button[data-journal-fold] {
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 2px 0 0;
+  position: relative;
+  display: block;
+  padding: 0;
 }
-.journal-group [data-journal-fold] img { width: 7px; height: 7px; flex: none; margin-top: 0; }
+.journal-group [data-journal-fold] img {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 7px;
+  height: 7px;
+}
+.journal-group [data-journal-fold] .journal-name {
+  position: absolute;
+  left: 9px;
+  top: 1px;
+  height: 10px;
+  line-height: 10px;
+}
+.journal-group [data-journal-fold][data-lines="2"] .journal-name { height: 20px; }
+.journal-group [data-journal-fold][data-lines="3"] .journal-name { height: 30px; }
 .journal-group [data-journal-fold][aria-expanded=true] { margin-bottom: var(--journal-open-gap); }
 .journal-group button[data-journal-quest] {
   justify-content: flex-start;
@@ -231,11 +264,12 @@
 .journal-group button[data-journal-quest]:hover .journal-arrow { opacity: 0.3; }
 .journal-group button[data-journal-quest][aria-pressed=true] .journal-arrow { opacity: 1; }
 .journal-filters {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: calc(100% - 17px);
   width: 100%;
-  height: 17px;
+  height: var(--journal-filter-h);
   overflow: visible;
-  background: var(--j-dots) top left repeat-x;
   color: var(--muted-ink);
 }
 .journal-filters button[data-journal-filter] {
@@ -313,7 +347,7 @@
   -webkit-mask-box-image: var(--j-stamp) 4 / 4px;
 }
 .journal-detail .journal-scroll { margin-top: 6px; }
-.journal-description { color: var(--muted-ink); white-space: pre-wrap; margin: 0 0 4px; }
+.journal-description { color: var(--muted-ink); white-space: pre-wrap; margin: 0 0 4px; line-height: 10px; }
 .journal-count {
   display: flex;
   align-items: flex-end;
@@ -327,9 +361,9 @@
   margin-bottom: 1px;
   background: var(--j-dots) repeat-x;
 }
-.journal-count b { font-weight: normal; line-height: 8px; transform: translateY(1px); }
+.journal-count b { font-weight: normal; line-height: 10px; }
 .journal-condition { position: relative; height: var(--journal-condition-h); }
-.journal-condition-name { position: absolute; left: 22px; top: 0; right: 2px; height: 11px; line-height: 11px; }
+.journal-condition-name { position: absolute; left: 22px; top: 0; right: 2px; height: 11px; line-height: 10px; }
 .journal-progress {
   position: absolute;
   left: 22px;
@@ -337,7 +371,8 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  height: 9px;
+  height: 10px;
+  line-height: 10px;
   color: var(--muted-ink);
   font-size: 8px;
 }
@@ -378,7 +413,7 @@
   right: 1px;
   text-align: right;
   font-size: 8px;
-  line-height: 8px;
+  line-height: 10px;
   color: white;
   white-space: nowrap;
   text-shadow: 1px 1px #27231e, 0 0 1px #27231e;

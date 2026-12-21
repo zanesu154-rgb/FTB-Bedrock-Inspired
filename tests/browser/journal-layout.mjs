@@ -134,6 +134,18 @@ try {
   assert.ok(near(nightWidth, 55), "Night Watch " + nightWidth);
   assert.ok(near(tasksWidth, 28), "Tasks " + tasksWidth);
   await checkFilters("en", ["All", "Done", "Active"]);
+  const clipped = await book.evaluate(root => [...root.querySelectorAll("*")].flatMap(el => {
+    const style = getComputedStyle(el);
+    if (style.overflowY === "auto" || style.overflowY === "scroll") return [];
+    const text = [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    if (!text || el.clientHeight === 0) return [];
+    const line = parseFloat(style.lineHeight) || 10;
+    if (style.webkitLineClamp && style.webkitLineClamp !== "none") {
+      return el.clientHeight + 0.5 < line ? [el.className + " short " + el.clientHeight] : [];
+    }
+    return el.scrollHeight > el.clientHeight ? [el.className + " " + el.textContent.trim() + " " + el.scrollHeight + ">" + el.clientHeight] : [];
+  }));
+  assert.deepEqual(clipped, []);
   await language.selectOption("zh_CN");
   await filter("active").getByText("进行中", { exact: true }).waitFor();
   await entry("hunter").click();

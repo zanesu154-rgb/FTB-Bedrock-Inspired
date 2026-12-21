@@ -195,6 +195,7 @@ export function JournalPreview(props: Props) {
     })}
     <div className="journal-list">
       <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>
+      <i className="journal-top-dots" />
       <div className="journal-scroll">
         {groups.filter(g => g.locked || g.rows.length).map(g => {
           const chapterLines = g.titleKey ? journalPreviewLines(primary(g.titleKey), JOURNAL_WRAP.chapter) : 1;
@@ -233,6 +234,7 @@ export function JournalPreview(props: Props) {
           </div>;
         })}
       </div>
+      <i className="journal-bottom-dots" />
       <div className="journal-filters">
         {filters.map((id, index) => {
           const key = id === "complete" ? "done" : id;
