@@ -32,7 +32,8 @@ const art = (name: string, offset: Pair = [0, 0], size: Pair = full, layer = 1):
 const text = (key: string, offset: Pair, size: Pair, center = false): UiControl => ({
   ...placement(offset, size, 4), type: "label", text: key, localize: true,
   color: [0.2, 0.15, 0.11], shadow: false, text_alignment: center ? "center" : "left",
-  font_scale_factor: 0.8, allow_clipping: true,
+  // Whole-number scale keeps the bitmap font's strokes even.
+  font_scale_factor: 1, allow_clipping: true,
 });
 function barePress(slot: number, offset: Pair = [0, 0], size: Pair = full): UiControl {
   return {
@@ -148,7 +149,7 @@ function list(): UiControl {
         { ring: visible(slot, hasTag("|selected|"), {
           ...art("filter_ring", [0, 0], [Math.min(37, width + 8), 18]), ...center,
         }) },
-        { caption: { ...text(id, [0, 0], [width, 8], true), ...center } },
+        { caption: { ...text(id, [0, 0], [width, 10], true), ...center } },
         { press: barePress(slot, [0, 0], [37, 21]) },
       ]) };
     }),

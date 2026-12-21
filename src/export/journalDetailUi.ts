@@ -61,7 +61,7 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
         controls: [
           ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), anchor_from: "left_middle", anchor_to: "left_middle", offset: [4, 0] as [number, number], layer: 3 } }] : []),
           { text: {
-            ...label("tzgq.ui." + caption, {}, 0.75), size: ["default", "default"] as [string, string],
+            ...label("tzgq.ui." + caption, {}, 1), size: ["default", "default"] as [string, string],
             anchor_from: "center", anchor_to: "center", offset: (icon ? [5, 0] : [0, 0]) as [number, number], text_alignment: "center",
           } },
         ],
@@ -168,7 +168,7 @@ function sharedControls(d: number): UiControl {
       ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
         ...panel, ...box("100% - 55px", 0, 50, 12),
         controls: [
-          { caption: { ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
+          { caption: { ...label("tzgq.ui.journal_" + key, {}, 1), color, text_alignment: "center",
             anchor_from: "right_middle", anchor_to: "right_middle" } },
           { border: { ...image("stamp"), anchor_from: "right_middle", anchor_to: "right_middle",
             offset: [3, -1], size: ["100%sm + 8px", "100%sm + 6px"], layer: 1, color } },
@@ -197,7 +197,7 @@ function sharedControls(d: number): UiControl {
 function quantity(x: number, y: number, text: string): UiControl {
   return { ...box(x, y, 18, 18), type: "panel", layer: 8, controls: [{ quantity: {
     type: "label", text, localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right",
-    font_scale_factor: 0.5, layer: 9, size: [16, 7],
+    font_scale_factor: 1, layer: 9, size: [17, 9],
     anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
   } }] };
 }
@@ -208,7 +208,7 @@ const HEADING_SCALE = 1;
 // A slot-bound label has no text when the layout is measured, so "default"
 // width collapses to 0; callers pass the widest text the amount can show. The
 // label keeps its own collection_panel: a stack_panel between a bound label and
-// its collection breaks the slot binding in game. The number sits 2 lower so its
+// its collection breaks the slot binding in game. The number sits 1 lower so its
 // baseline meets the leader dots.
 function heading(section: string, amount: UiControl, width: number): UiControl {
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
@@ -223,7 +223,7 @@ function heading(section: string, amount: UiControl, width: number): UiControl {
       } }] } },
       { gap_right: { type: "panel", size: [3, 10] } },
       { amount: { ...panel, size: [width, 10], controls: [{ text: {
-        ...amount, ...box(0, 2, full, 9), text_alignment: "right", font_scale_factor: HEADING_SCALE,
+        ...amount, ...box(0, 1, full, 9), text_alignment: "right", font_scale_factor: HEADING_SCALE,
       } }] } },
     ],
   } }] };
@@ -287,7 +287,7 @@ export function journalDetails(
     definitions[body] = {
       ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
       controls: [
-        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 0.9), color: faded } },
+        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 1), color: faded } },
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
@@ -307,12 +307,12 @@ export function journalDetails(
               { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
               ...("count" in entry && slotCount(entry.count) ? [{ quantity: gate("|show_qty|", status, quantity(0, 2, String(entry.count))) }] : []),
               { target: icon(conditionArt(entry, textures), box(2, 4, 14, 14)) },
-              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
+              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 1),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
               { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, countWidth, 9), HEADING_SCALE)) },
               { completed: gate("|show_done|", status, {
-                ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 0.75),
+                ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 1),
                 color: [91 / 255, 140 / 255, 58 / 255],
               }) },
               // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
@@ -336,9 +336,9 @@ export function journalDetails(
       ...panel, size: [full, full], controls: [
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
-        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
+        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 1) },
         { divider: image("title_divider", box(28, 14, 35, 3)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 19, "100% - 30px", 10), 0.8), color: faded } },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 19, "100% - 30px", 10), 1), color: faded } },
         { body: {
           ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],

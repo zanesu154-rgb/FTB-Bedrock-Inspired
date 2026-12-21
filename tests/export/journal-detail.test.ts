@@ -87,10 +87,10 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   const tasksAmount = child(tasksAmountPanel, "text");
   const rewardsAmount = child(child(rewardsLine, "amount"), "text");
   // Slot-bound text is empty at layout time, so the width is fixed to the widest "n/n".
-  // Numbers sit 2 lower so their baseline meets the dots.
-  expect(tasksAmount).toMatchObject({ type: "label", text_alignment: "right", text: "#hover_text", collection_index: d + 37, offset: [0, 2], font_scale_factor: 1 });
+  // Numbers sit 1 lower so their baseline meets the dots.
+  expect(tasksAmount).toMatchObject({ type: "label", text_alignment: "right", text: "#hover_text", collection_index: d + 37, offset: [0, 1], font_scale_factor: 1 });
   expect(tasksAmountPanel.size?.[0]).toBeGreaterThan(0);
-  expect(rewardsAmount).toMatchObject({ type: "label", offset: [0, 2], text_alignment: "right", font_scale_factor: 1 });
+  expect(rewardsAmount).toMatchObject({ type: "label", offset: [0, 1], text_alignment: "right", font_scale_factor: 1 });
   expect(child(tasksLine, "caption")).toMatchObject({ size: ["default", 10], font_scale_factor: 1 });
   expect(child(rewardsLine, "caption")).toMatchObject({ size: ["default", 10], font_scale_factor: 1 });
   expect(child(child(tasksLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
@@ -109,7 +109,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(badge.bindings?.some(binding => binding.source_property_name === hasTag("|show_qty|"))).toBe(true);
   const mark = child(badge, "quantity");
   expect(badge.size).toEqual([18, 18]);
-  expect(mark.size).toEqual([16, 7]);
+  expect(mark.size).toEqual([17, 9]);
   expect(mark.offset).toEqual([-1, -1]);
   expect(Number(badge.size![0]) + Number(mark.offset![0]) - Number(mark.size![0])).toBeGreaterThanOrEqual(0);
   expect(Number(badge.size![1]) + Number(mark.offset![1]) - Number(mark.size![1])).toBeGreaterThanOrEqual(0);
