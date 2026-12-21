@@ -35,11 +35,11 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(row, "name").offset).toEqual([22, 0]);
     const count = child(row, "count");
     expect(count).toMatchObject({
-      offset: [22, 11], size: [22, 10], anchor_from: "left_middle",
+      offset: [22, 12], size: [22, 9], anchor_from: "top_left", anchor_to: "top_left",
       collection_index: d + 5 + i,
     });
     expect(child(count, "text")).toMatchObject({
-      text: "#hover_text", collection_index: d + DETAIL_PROGRESS_START + i,
+      text: "#hover_text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false,
       bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" }],
     });
     expect(child(row, "completed")).toMatchObject({
@@ -54,9 +54,13 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(row.controls?.some(group => group.empty)).toBe(false);
     const bar = child(row, "bar@chest.journal_progress_" + i);
     expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15] });
-    for (const control of [count, bar, child(row, "completed")]) {
-      expect(Number(control.offset![1]) + Number(control.size![1])).toBeLessThanOrEqual(23);
-    }
+    const visit = (control: UiControl) => {
+      if (typeof control.offset?.[1] === "number" && typeof control.size?.[1] === "number") {
+        expect(control.offset[1] + control.size[1]).toBeLessThanOrEqual(23);
+      }
+      for (const group of control.controls ?? []) for (const nested of Object.values(group)) visit(nested);
+    };
+    visit(row);
     expect(child(row, "action").controls?.find(group => group.caption)?.caption.layer).toBe(8);
     expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({
       text: "tzgq.ui.journal_verify", anchor_from: "center", size: ["default", "default"],
@@ -68,21 +72,20 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       });
     }
   }
-  expect(child(child(body, "tasks"), "line").controls?.some(group => group.amount)).toBe(true);
   const tasksLine = child(child(body, "tasks"), "line");
   const rewardsLine = child(child(body, "rewards"), "line");
-  const tasksAmount = child(tasksLine, "amount");
-  const rewardsAmount = child(rewardsLine, "amount");
-  expect(tasksAmount).toMatchObject({ type: "collection_panel", size: [24, 14], anchor_from: "right_bottom", anchor_to: "right_bottom", offset: [0, 0] });
+  const tasksAmount = child(child(tasksLine, "amount_cell"), "amount");
+  const rewardsAmount = child(child(rewardsLine, "amount_cell"), "amount");
+  expect(tasksAmount).toMatchObject({ type: "collection_panel", size: [24, 9], anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, -1] });
   expect(rewardsAmount.anchor_from).toBe(tasksAmount.anchor_from);
   expect(rewardsAmount.anchor_to).toBe(tasksAmount.anchor_to);
   expect(rewardsAmount.offset).toEqual(tasksAmount.offset);
-  expect(child(tasksLine, "caption")).toMatchObject({ anchor_from: "left_bottom", anchor_to: "left_bottom" });
-  expect(child(rewardsLine, "caption")).toMatchObject({ anchor_from: "left_bottom", anchor_to: "left_bottom" });
-  expect(child(tasksLine, "dots")).toMatchObject({ anchor_from: "bottom_left", size: ["fill", 1] });
-  expect(child(rewardsLine, "dots")).toMatchObject({ anchor_from: "bottom_left", size: ["fill", 1] });
+  expect(child(child(tasksLine, "caption_cell"), "caption")).toMatchObject({ anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
+  expect(child(child(rewardsLine, "caption_cell"), "caption")).toMatchObject({ anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
+  expect(child(child(tasksLine, "dots_cell"), "dots")).toMatchObject({ anchor_from: "bottom_left", offset: [0, -2], size: ["100%", 1] });
+  expect(child(child(rewardsLine, "dots_cell"), "dots")).toMatchObject({ anchor_from: "bottom_left", offset: [0, -2], size: ["100%", 1] });
   expect(child(tasksAmount, "text")).toMatchObject({
-    text: "#hover_text", collection_index: d + 37,
+    text: "#hover_text", collection_index: d + 37, shadow: false,
     bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" }],
   });
   const items = child(body, "items");
@@ -127,7 +130,7 @@ it("references the shared progress bar at the first-pack size without a visibili
   const row = child(body, "condition_0");
   expect(child(row, "name").offset).toEqual([22, 0]);
   const count = child(row, "count");
-  expect(count).toMatchObject({ offset: [22, 11], size: [22, 10], anchor_from: "left_middle", collection_index: pages[0].detailStart! + 5 });
+  expect(count).toMatchObject({ offset: [22, 12], size: [22, 9], anchor_from: "top_left", anchor_to: "top_left", collection_index: pages[0].detailStart! + 5 });
   expect(child(count, "text")).toMatchObject({
     text: "#hover_text", collection_index: pages[0].detailStart! + DETAIL_PROGRESS_START,
     bindings: [{ binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" }],

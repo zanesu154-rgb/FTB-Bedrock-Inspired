@@ -34,7 +34,7 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
     ...panel, ...position, layer: 5,
     controls: [{ text: {
       ...box(0, 0, full, full), type: "label", text: "#hover_text", localize: false,
-      color: faded, shadow: true, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
+      color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
       collection_index: slot,
       bindings: [{
         binding_name: "#hover_text", binding_type: "collection",
@@ -135,22 +135,18 @@ function quantity(x: number, y: number, text: string): UiControl {
 }
 
 function heading(section: string, amount: UiControl): UiControl {
-  return {
-    ...panel, ...box(0, 0, full, 14), controls: [{ line: {
-      type: "stack_panel", orientation: "horizontal", size: [full, full],
-      controls: [
-        { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85), size: ["default", "default"] as [string, string],
-          anchor_from: "left_bottom", anchor_to: "left_bottom" } },
-        { gap_left: { type: "panel", size: [3, 1] as [number, number], anchor_from: "bottom_left", anchor_to: "bottom_left" } },
-        // Sit the leader on the text baseline, between the title and the count.
-        { dots: { ...image("dots"), size: ["fill", 1] as [string, number],
-          anchor_from: "bottom_left", anchor_to: "bottom_left", tiled: true } },
-        { gap_right: { type: "panel", size: [3, 1] as [number, number], anchor_from: "bottom_left", anchor_to: "bottom_left" } },
-        { amount: { ...amount, size: [24, 14] as [number, number], offset: [0, 0],
-          anchor_from: "right_bottom", anchor_to: "right_bottom" } },
-      ],
-    } }],
-  };
+  const cell = (size: [Length, Length], child: Group): UiControl => ({ type: "panel", size, controls: [child] });
+  return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
+    type: "stack_panel", orientation: "horizontal", size: [full, full], controls: [
+      { caption_cell: cell(["100%c", "100%"], { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85),
+        size: ["default", "default"], anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] } }) },
+      { gap_left: { type: "panel", size: [3, "100%"] } },
+      { dots_cell: cell(["fill", "100%"], { dots: { ...image("dots"), tiled: true, size: ["100%", 1],
+        anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -2] } }) },
+      { gap_right: { type: "panel", size: [3, "100%"] } },
+      { amount_cell: cell([24, "100%"], { amount: { ...amount, size: [24, 9],
+        anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, -1] } }) },
+    ] } }] };
 }
 
 // The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
@@ -229,10 +225,7 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              { count: gate("|show_count|", status, slotCountLabel(
-                d + DETAIL_PROGRESS_START + i, {
-                  offset: [22, 11], size: [22, 10], anchor_from: "left_middle", anchor_to: "left_middle",
-                }, 0.65)) },
+              { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, 22, 9), 0.65)) },
               { completed: gate("|show_done|", status, {
                 ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 0.75),
                 color: [91 / 255, 140 / 255, 58 / 255],

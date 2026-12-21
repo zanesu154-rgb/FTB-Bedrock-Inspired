@@ -193,6 +193,19 @@ it("references every journal texture or lists it as phase-two art", async () => 
     bodies: Object.fromEntries(Object.entries(doc).filter(([key]) => key.startsWith("journal_"))),
   }).replaceAll(/\(not \(\(#hover_text - '[^']+'\) = #hover_text\)\)/g, "");
   expect(journalUi.includes("(not ")).toBe(false);
+  const shadowed: string[] = [];
+  const walk = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => walk(entry, path + "[" + index + "]"));
+      return;
+    }
+    const control = node as { type?: string; collection_index?: number; shadow?: boolean };
+    if (control.type === "label" && control.collection_index !== undefined && control.shadow === true) shadowed.push(path);
+    for (const [key, value] of Object.entries(node)) walk(value, path + "/" + key);
+  };
+  walk(JSON.parse(journalUi), "journal");
+  expect(shadowed).toEqual([]);
 });
 
 it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {
