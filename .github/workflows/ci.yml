@@ -41,8 +41,6 @@ jobs:
           chrome-version: stable
       - run: npm ci
       - run: npm run build
-      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
-      - run: node tests/browser/webkit/node-icons.mjs
       - name: Run browser tests
         env:
           CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
@@ -74,3 +72,19 @@ jobs:
       - run: npm ci
       - run: npm ci && npm test
         working-directory: services/community
+
+  # Playwright WebKit has no build for the newest ubuntu-latest image yet; pin a
+  # supported release for the iPhone (WebKit) regression test.
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
+      - run: node tests/browser/webkit/node-icons.mjs
