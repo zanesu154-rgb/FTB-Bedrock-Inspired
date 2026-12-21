@@ -2,13 +2,12 @@ import { publicUrl } from "../publicUrl";
 import type { QuestState } from "../export/contract";
 import { uiText } from "../ui/siteLanguage";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalBadge, journalLinePieces, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, type JournalLinePiece } from "./journalLines";
+import { journalMetrics, journalBadge, journalLinePieces, JOURNAL_HIT_PADDING, type JournalLinePiece } from "./journalLines";
 import type { Point } from "./geometry";
 import type { ReactNode } from "react";
 import "./journalCanvas.css";
 
 const root = "template/Quests_RP/textures/tzgq/journal/";
-const inset = (JOURNAL_HIT_SIZE - JOURNAL_NODE_SIZE) / 2;
 
 export function journalArt(name: string) {
   return publicUrl(root + name + ".png");
@@ -37,24 +36,26 @@ export function JournalFlowShell({ children, onClose }: { children: ReactNode; o
   </div>;
 }
 
-export function JournalNodeArtwork({ state, icon, selected, overflow, badges = false, hover = false, pressed = false }: {
-  state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean; badges?: boolean; hover?: boolean; pressed?: boolean;
+export function JournalNodeArtwork({ frameSize, state, icon, selected, overflow, badges = false, hover = false, pressed = false }: {
+  frameSize?: number; state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean; badges?: boolean; hover?: boolean; pressed?: boolean;
 }) {
+  const { frame, hit, icon: pixels, inset: iconInset } = journalMetrics(frameSize);
+  pressed ||= selected;
   const badge = badges ? journalBadge(state) : undefined;
   const button = pressed ? "journal_node_pressed" : hover ? "journal_node_hover" : "journal_node_default";
-  return <svg className="journal-node-art" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE}
-    viewBox={`0 0 ${JOURNAL_HIT_SIZE} ${JOURNAL_HIT_SIZE}`} aria-hidden="true" overflow="visible"
+  return <svg className="journal-node-art" width={hit} height={hit}
+    viewBox={`0 0 ${hit} ${hit}`} aria-hidden="true" overflow="visible"
     data-journal-node="button" data-journal-button={pressed ? "pressed" : hover ? "hover" : "default"}>
-    <rect className="journal-node-hit" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE} fill="transparent" />
-    <g transform={`translate(${inset} ${inset})`}>
-      <foreignObject className="journal-node-frame" width={JOURNAL_NODE_SIZE} height={JOURNAL_NODE_SIZE} pointerEvents="none">
+    <rect className="journal-node-hit" width={hit} height={hit} fill="transparent" />
+    <g transform={`translate(${JOURNAL_HIT_PADDING} ${JOURNAL_HIT_PADDING})`}>
+      <foreignObject className="journal-node-frame" width={frame} height={frame} pointerEvents="none">
         <div className="journal-node-button" style={{ borderImageSource: `url("${journalArt(button)}")` }} />
       </foreignObject>
-      {icon && <image className="journal-node-icon" href={icon} x={6} y={6} width={16} height={16} />}
+      {icon && <image className="journal-node-icon" href={icon} x={iconInset} y={iconInset} width={pixels} height={pixels} />}
       {badge && <image className="journal-node-badge" data-journal-badge={state} href={journalArt(badge)}
-        x={21} y={-2} width={7} height={badge === "journal_badge_lock" ? 8 : 7} />}
-      {(selected || overflow) && <rect className="node-ring" x={0.5} y={0.5} width={JOURNAL_NODE_SIZE - 1} height={JOURNAL_NODE_SIZE - 1}
-        fill="none" stroke={overflow ? "var(--game-overflow)" : "var(--game-text)"} strokeWidth={overflow ? 2 : 1} />}
+        x={frame - 7} y={-2} width={7} height={badge === "journal_badge_lock" ? 8 : 7} />}
+      {overflow && <rect className="node-ring" x={0.5} y={0.5} width={frame - 1} height={frame - 1}
+        fill="none" stroke="var(--game-overflow)" strokeWidth={2} />}
     </g>
   </svg>;
 }

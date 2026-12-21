@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { journalFilterRing, journalHighlightWidth, journalPreviewLines } from "../../src/editor/JournalPreview";
+import { journalRewardLines, journalFilterRing, journalHighlightWidth, journalPreviewLines } from "../../src/editor/JournalPreview";
 import {
   JOURNAL_BOOK, JOURNAL_FLOW, JOURNAL_LEFT_CONTENT, JOURNAL_RIGHT_CONTENT, JOURNAL_WRAP, journalLines,
 } from "../../src/export/journal";
@@ -35,4 +35,15 @@ it("uses the export wrap widths and gives each name the same line count as journ
   expect(journalFilterRing("done")).toBe(37);
   expect(journalFilterRing("active")).toBe(37);
   expect(journalHighlightWidth(["准备出发"], JOURNAL_WRAP.quest)).toBeGreaterThan(4);
+});
+
+it("uses only the current choice options and keeps the localized quantity together", () => {
+  const rows: Record<string, string> = {
+    pick: "Choose", "pick.option.0": "2 × §eEnchanted Golden Apple§r",
+    "pick.option.1": "§eHorse Armor§r × 5", "pick.option.2": "Unused",
+  };
+  expect(journalRewardLines({ id: "pick", type: "choice", options: [
+    { type: "item", itemId: "minecraft:enchanted_golden_apple", count: 2 },
+    { type: "item", itemId: "minecraft:diamond_horse_armor", count: 5 },
+  ] }, "pick", key => rows[key])).toEqual(["Choose", "- 2 × §eEnchanted Golden Apple§r", "- 5 × §eHorse Armor§r"]);
 });

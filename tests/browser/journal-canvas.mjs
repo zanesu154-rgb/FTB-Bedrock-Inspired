@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
@@ -48,10 +47,24 @@ try {
   await book.waitFor();
   await book.locator('[data-journal-quest="supplies"][aria-pressed="true"]').waitFor();
   await book.locator('[data-journal-detail="supplies"]').waitFor();
-  await mkdir("/opt/cursor/artifacts", { recursive: true });
-  await button("编辑").click();
+  const fields = book.locator('[data-detail-editor="supplies"]');
+  await fields.waitFor();
+  await fields.locator(".journal-heading-title button").click();
+  await fields.locator("input.detail-inline").fill("Journal title");
+  await page.keyboard.press("Enter");
+  await fields.locator(".journal-heading-title").filter({ hasText: "Journal title" }).waitFor();
+  await fields.locator(".journal-description button").click();
+  await fields.locator("textarea").fill("Journal description");
+  await page.keyboard.press("Control+Enter");
+  await fields.locator(".journal-description").filter({ hasText: "Journal description" }).waitFor();
+  for (const group of ["conditions", "rewards"]) {
+    await fields.locator(`[data-detail-entry^="${group}/"]`).first().click();
+    await page.locator(".detail-popover").waitFor();
+    await page.keyboard.press("Escape");
+  }
+  await book.locator(".journal-close").click();
   await canvas.locator("[data-journal-node]").first().waitFor();
-  await canvas.screenshot({ path: "/opt/cursor/artifacts/journal-canvas.png" });
+
   await page.locator(".journal-canvas-close").click();
   await canvas.locator(".node-artwork").first().waitFor();
   assert.equal(await canvas.locator("[data-journal-node]").count(), 0);

@@ -2,7 +2,7 @@ import { JOURNAL_FLOW } from "../export/journal";
 import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 28;
-export const JOURNAL_HIT_SIZE = 32;
+export const JOURNAL_HIT_PADDING = 2;
 export const JOURNAL_PAGE_MAX = { width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height };
 export const JOURNAL_GRID = 6;
 export const JOURNAL_HEADER = 20;
@@ -35,17 +35,22 @@ export function snapJournalGrid(value: number) {
   return Math.round(value / JOURNAL_GRID) * JOURNAL_GRID;
 }
 
-type JournalNode = Point & { id: string };
+type SizedPoint = Point & { frameSize?: number };
+type JournalNode = SizedPoint & { id: string };
+
+export function journalMetrics(frame = JOURNAL_NODE_SIZE) {
+  const icon = Math.round(16 * Math.min(1, frame / 24));
+  return { frame, hit: frame + 2 * JOURNAL_HIT_PADDING, icon, inset: Math.round((frame - icon) / 2) };
+}
 
 /** Auto journal edges the author has not given a route or waypoints. */
 export function journalAutoPath(from: JournalNode, to: JournalNode, siblings: readonly JournalNode[]): Point[] | undefined {
-  if (to.x <= from.x || to.x === from.x) return undefined;
-  const half = JOURNAL_NODE_SIZE / 2;
-  const start = { x: from.x + half, y: from.y };
-  const end = { x: to.x - half, y: to.y };
-  if (from.y === to.y) return [start, end];
+  if (to.x <= from.x) return undefined;
+  const start = { x: Math.round(from.x + (from.frameSize ?? JOURNAL_NODE_SIZE) / 2), y: from.y };
+  const end = { x: Math.round(to.x - (to.frameSize ?? JOURNAL_NODE_SIZE) / 2), y: to.y };
+  if (from.y === to.y) return start.x < end.x ? [start, end] : [];
   const column = siblings.filter(node => node.x > from.x);
-  const left = Math.min(...(column.length ? column : [to]).map(node => node.x - half));
+  const left = Math.min(...(column.length ? column : [to]).map(node => node.x - (node.frameSize ?? JOURNAL_NODE_SIZE) / 2));
   const mid = Math.round((start.x + left) / 2);
   if (mid <= start.x || mid >= end.x) return undefined;
   return [start, { x: mid, y: from.y }, { x: mid, y: to.y }, end];
@@ -83,15 +88,14 @@ function boundary(node: Point, toward: Point, half: number): Point {
   return { x: node.x, y: node.y + Math.sign(toward.y - node.y || 1) * half };
 }
 
-/** Keep the route bends, square the path off, and stop at the 28px node edge. */
-export function journalRoute(points: readonly Point[], from: Point, to: Point): Point[] {
+/** Keep the route bends, square the path off, and stop at each node’s own frame. */
+export function journalRoute(points: readonly Point[], from: SizedPoint, to: SizedPoint): Point[] {
   if (points.length < 2) return [];
   const path = orthogonalPath([{ x: from.x, y: from.y }, ...points.slice(1, -1), { x: to.x, y: to.y }]);
   if (path.length < 2) return [];
-  const half = JOURNAL_NODE_SIZE / 2;
-  path[0] = boundary(from, path[1], half);
-  path[path.length - 1] = boundary(to, path[path.length - 2], half);
-  return path;
+  path[0] = boundary(from, path[1], (from.frameSize ?? JOURNAL_NODE_SIZE) / 2);
+  path[path.length - 1] = boundary(to, path[path.length - 2], (to.frameSize ?? JOURNAL_NODE_SIZE) / 2);
+  return orthogonalPath(path);
 }
 
 /** Keep the existing route, and insert one bend wherever a segment is diagonal. */

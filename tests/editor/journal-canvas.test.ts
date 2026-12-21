@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { JournalLines, JournalNodeArtwork } from "../../src/editor/JournalCanvas";
-import { journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { journalMetrics, journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
 import { JOURNAL_FLOW } from "../../src/export/journal";
 import { fitJournalPages } from "../../src/export/layout";
 import { loadSampleConfig } from "../helpers";
@@ -53,10 +53,10 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
     createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
   )));
   const html = host.innerHTML;
-  expect(html).toContain("journal_node_default.png");
+  expect(html).toContain("journal_node_pressed.png");
   expect(html).not.toContain("journal_button_default.png");
   expect(html).toContain("journal_badge_lock.png");
-  expect(html).toContain("node-ring");
+  expect(html).not.toContain("node-ring");
   expect(html).not.toContain("journal_slot.png");
   expect(html).not.toContain("icon_lock.png");
   expect(html).toContain("journal_line_corner_tr.png");
@@ -87,5 +87,38 @@ it("keeps the quest-graph node artwork unchanged", () => {
     skin: "adrift", shape: "circle", state: "active", icon: "icon.png", selected: false,
   })));
   expect(host.innerHTML).toMatchSnapshot();
+  act(() => root.unmount());
+});
+
+it("sizes journal hits, icons and both ends of an edge independently", () => {
+  expect(journalMetrics(16)).toEqual({ frame: 16, hit: 20, icon: 11, inset: 3 });
+  expect(journalMetrics(36)).toEqual({ frame: 36, hit: 40, icon: 16, inset: 10 });
+  const a = { id: "a", x: 20, y: 20, frameSize: 16 };
+  const b = { id: "b", x: 80, y: 20, frameSize: 36 };
+  const ends = [{ x: 28, y: 20 }, { x: 62, y: 20 }];
+  expect(journalAutoPath(a, b, [])).toEqual(ends);
+  expect(journalRoute([a, b], a, b)).toEqual(ends);
+});
+
+it.each([
+  [16, 11, 3],
+  [23, 15, 4],
+  [24, 16, 4],
+  [40, 16, 12],
+])("renders the actual %i-unit frame, hit area and integer-pixel icon", (frameSize, pixels, inset) => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() => root.render(createElement(JournalNodeArtwork, {
+    state: "active", selected: true, hover: true, icon: "icon.png", frameSize,
+  })));
+  const attr = (selector: string, name: string) => host.querySelector(selector)?.getAttribute(name);
+  for (const dimension of ["width", "height"]) {
+    expect(attr(".journal-node-hit", dimension)).toBe(String(frameSize + 4));
+    expect(attr(".journal-node-frame", dimension)).toBe(String(frameSize));
+    expect(attr(".journal-node-icon", dimension)).toBe(String(pixels));
+  }
+  for (const axis of ["x", "y"]) expect(attr(".journal-node-icon", axis)).toBe(String(inset));
+  expect(attr(".journal-node-art", "data-journal-button")).toBe("pressed");
+  expect(host.querySelector(".node-ring")).toBeNull();
   act(() => root.unmount());
 });

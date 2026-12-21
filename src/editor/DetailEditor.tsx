@@ -34,7 +34,14 @@ type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { 
  * menu for quest switches. Positioned over the detail body drawn by the preview, so the player
  * view and the edit view show the same detail.
  */
-export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
+export type JournalFields = {
+  title: ReactNode;
+  description: ReactNode;
+  entry: (group: Group, index: number) => ReactNode;
+  add: (group: Group) => ReactNode;
+};
+
+export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }: { journal?: (fields: JournalFields) => ReactNode; phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
   const state = useEditor();
   const { config, lang, itemNames, skinId, iconUrls, campaignId, locale } = state;
   const layer = useRef<HTMLDivElement>(null);
@@ -78,7 +85,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
 
   // Follow the detail body drawn by the preview (it moves with zoom, resize and page changes).
   useLayoutEffect(() => {
-    if (coveredByModal) return;
+    if (coveredByModal || journal) return;
     let frame = 0;
     const place = () => {
       const element = layer.current;
@@ -108,7 +115,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
     };
     place();
     return () => cancelAnimationFrame(frame);
-  }, [coveredByModal]);
+  }, [coveredByModal, journal]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -122,7 +129,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target || popoverRef.current?.contains(target)) return;
-      if (target.closest("dialog.modal-root, .editor-context-menu, .detail-editor")) {
+      if (target.closest("dialog.modal-root, .editor-context-menu, .detail-editor, .journal-fields")) {
         if (popover && !target.closest("[data-detail-entry], .detail-edit-menu, dialog.modal-root, .editor-context-menu")) setPopover(undefined);
         return;
       }
@@ -145,23 +152,24 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
   const { value: description, placeholder: descriptionHint, fallbackLabel: descriptionSource } = projectField(lang, locale, quest.descriptionKey);
   const { headingMargin, headingWidth } = detailHeading(quest);
   const at = (x: number, y: number, width: number, height: number) => ({ left: x, top: y, width, height });
-  const row = (group: Group, center: number) => {
+  const row = (group: Group, center: number, only?: number | "add") => {
     const list = quest[group];
     const shown = list.slice(0, DETAIL_LIMIT);
     return <>
       {shown.map((entry, i) => {
+        if (only !== undefined && only !== i) return null;
         const { summary, hasError, handlers } = actions.entry(group, i);
         return <button key={entry.id} type="button" className="detail-hotspot detail-entry" aria-label={summary}
           data-tour={!demoFrame ? undefined : group === "conditions" ? "detail-stone" : entry.type === "choice" ? "detail-options" : "detail-diamond"}
           data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
           aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
-          style={at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
+          style={journal ? undefined : at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
           {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}
         </button>;
       })}
-      {list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-tour={group === "conditions" ? "detail-add-condition" : "detail-add-reward"} data-detail-add={group}
+      {typeof only !== "number" && list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-tour={group === "conditions" ? "detail-add-condition" : "detail-add-reward"} data-detail-add={group}
         aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
-        style={at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
+        style={journal ? undefined : at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);
@@ -187,8 +195,45 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
   };
   const content = popoverBody();
 
+  const titleField = editing === "title"
+        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
+          style={journal ? undefined : at(headingMargin, 4, headingWidth, 13)}
+          onBlur={event => {
+            const value = event.currentTarget.value;
+            setEditing(undefined);
+            if (value !== title) void state.setQuestTitle(quest.id, locale, value);
+          }}
+          onKeyDown={event => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") { event.currentTarget.value = title; event.currentTarget.blur(); }
+          }} />
+        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editTitle")} title={uiText("ui.editTitle")}
+          style={journal ? undefined : at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />;
+  const descriptionField = editing === "description"
+        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} key={locale} defaultValue={description} placeholder={descriptionHint} title={descriptionSource}
+          style={journal ? undefined : at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
+          onBlur={event => {
+            const value = event.currentTarget.value;
+            setEditing(undefined);
+            if (value !== description) state.setLang(locale, quest.descriptionKey, value);
+          }}
+          onKeyDown={event => {
+            if (event.key === "Escape") { event.currentTarget.value = description; event.currentTarget.blur(); }
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
+          }} />
+        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editDescription")} title={uiText("ui.editDescription")}
+          style={journal ? undefined : at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
+          onClick={() => setEditing("description")}
+          onWheel={event => {
+            // Let the wheel still scroll the description underneath.
+            const scroller = [...document.querySelectorAll<HTMLElement>('.package-shell [data-ui-control="description_scroll"], .package-shell [data-ui-control="description_scroll"] *')]
+              .find(element => element.scrollHeight > element.clientHeight + 1);
+            scroller?.scrollBy({ top: event.deltaY });
+          }} />;
   return <FieldIssues.Provider value={issues}>
-    {createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
+    {journal ? <div ref={layer} className="journal-fields" data-detail-editor={quest.id}>
+      {journal({ title: titleField, description: descriptionField, entry: (group, i) => row(group, 0, i), add: group => row(group, 0, "add") })}
+    </div> : createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
       <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("ui.edit")} aria-haspopup="dialog"
         aria-expanded={popover?.kind === "props"} style={at(6, 4, 20, 14)}
@@ -200,41 +245,8 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone }: { phone:
           <path d="M0 6l4-4 1 1-4 4H0zM5 1l1-1 1 1-1 1z" fill="currentColor" /><path d="M7 5h3L8.5 7z" fill="currentColor" />
         </svg>
       </button>
-      {editing === "title"
-        ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
-          style={at(headingMargin, 4, headingWidth, 13)}
-          onBlur={event => {
-            const value = event.currentTarget.value;
-            setEditing(undefined);
-            if (value !== title) void state.setQuestTitle(quest.id, locale, value);
-          }}
-          onKeyDown={event => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") { event.currentTarget.value = title; event.currentTarget.blur(); }
-          }} />
-        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editTitle")} title={uiText("ui.editTitle")}
-          style={at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />}
-      {editing === "description"
-        ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} key={locale} defaultValue={description} placeholder={descriptionHint} title={descriptionSource}
-          style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
-          onBlur={event => {
-            const value = event.currentTarget.value;
-            setEditing(undefined);
-            if (value !== description) state.setLang(locale, quest.descriptionKey, value);
-          }}
-          onKeyDown={event => {
-            if (event.key === "Escape") { event.currentTarget.value = description; event.currentTarget.blur(); }
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur();
-          }} />
-        : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editDescription")} title={uiText("ui.editDescription")}
-          style={at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
-          onClick={() => setEditing("description")}
-          onWheel={event => {
-            // Let the wheel still scroll the description underneath.
-            const scroller = [...document.querySelectorAll<HTMLElement>('.package-shell [data-ui-control="description_scroll"], .package-shell [data-ui-control="description_scroll"] *')]
-              .find(element => element.scrollHeight > element.clientHeight + 1);
-            scroller?.scrollBy({ top: event.deltaY });
-          }} />}
+      {titleField}
+      {descriptionField}
       {row("conditions", 91)}
       {row("rewards", 259)}
     </div>, document.body)}
