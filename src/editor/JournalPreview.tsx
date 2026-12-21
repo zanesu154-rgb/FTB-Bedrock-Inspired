@@ -29,6 +29,7 @@ type Props = {
   claimed?: (quest: Quest, index: number) => boolean;
   campaign: Campaign;
   campaigns?: Campaign[];
+  hasBounty?: boolean;
   openSeries?: () => void;
   openCampaign?: (id: string) => void;
   openReward?: (questId: string, index: number) => void;
@@ -190,6 +191,7 @@ export function JournalPreview(props: Props) {
     setLinked(new Set(related?.map(q => q.id)));
   };
   const label = (id: string) => text("tzgq.ui.journal_" + (id === "complete" ? "done" : id));
+  const scopeTitle = linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests");
   const art = (id: string) => textures.get(prefix + id)?.url;
   const sprites: Record<string, string> = { ...(bookVars as Record<string, string>) };
   textures.forEach(({ url }, key) => {
@@ -214,11 +216,11 @@ export function JournalPreview(props: Props) {
         onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
     })}
     <div className="journal-list">
-      {campaigns.length > 1 && !linked && !scoped
+      {campaigns.length + (props.hasBounty ? 1 : 0) >= 2
         ? <button type="button" className="journal-series" data-journal-series="" disabled={!!props.edit} onClick={() => props.openSeries?.()}>
-          <McText text={label("all_quests")} />
+          <McText text={scopeTitle} />
         </button>
-        : <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>}
+        : <strong><McText text={scopeTitle} /></strong>}
       <i className="journal-top-dots" />
       <div className="journal-scroll">
         {groups.filter(g => g.locked || g.rows.length).map(g => {

@@ -260,10 +260,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   reference: string | null; referenceControls: ReactNode; simulation: Simulation;
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
 }) {
-  const current = useEditor();
-  // Journal exports do not contain graph controls. Bounty preview still uses the regular layout.
-  const state = current.skinId === "journal" && bountyOpen
-    ? { ...current, skinId: "prototype" as const } : current;
+  const state = useEditor();
+  const [journalVisit, setJournalVisit] = useState(0);
   const release = useReleaseArt();
   const viewport = useRef<HTMLDivElement>(null);
   const tools = useContext(TouchGraph);
@@ -546,7 +544,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       liveTextures.set(bg.texture, { url, pixels });
       return [{ ...bg, id: layer.id, aboveGraph: layer.aboveGraph }];
     });
-    const journal = skinId === "journal";
+    const journal = skinId === "journal" && !bountyOpen;
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
@@ -972,6 +970,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           } else if (target) {
             const first = [...target.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(target, entry));
             if (!first) { setModalReturn(activeModal.tag); setModal(modalTag("no_chapter")); return; }
+            if (journal) setJournalVisit(n => n + 1);
             state.openPage(target.id, first.id, first.pages[0].id);
             onBounty(false);
             setModal(null);
@@ -1063,7 +1062,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         const index = slot.index + 1;
         if (index === 19 && bounty.canRefresh) bounty.refresh();
         else if (index === 20) setModal(modalTag("campaign"));
-        else if (index === 29) setClosed(true);
+        else if (index === 29) {
+          if (skinId === "journal") onBounty(false);
+          else setClosed(true);
+        }
         else if (index >= 1 && index <= BOUNTY_SLOT_LIMIT) {
           const entry = bounty.slots[index - 1];
           if (entry && "offer" in entry) { setBountyAbandon(false); setDetail(String(entry.instance)); }
@@ -1202,7 +1204,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
             {journal && editing && !activeDetail ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
             : journal ? artifact
-              ? <JournalPreview key={campaign.id} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
+              ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}

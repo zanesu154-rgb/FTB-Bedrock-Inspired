@@ -297,7 +297,10 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     slots.push(hidden ? { text: "|hidden|" } : { text: chapter.id === journal.scope ? "|selected|" : "|ribbon|",
       action: { kind: "ribbon", id: chapter.id } });
   }
-  slots.push({ text: "|enabled|", action: { kind: "back" } }, { text: "|enabled|", action: { kind: "close" } });
+  // Unavailable series are still visible in the picker. Slot 12 gates the
+  // highlight separately so slot 16 remains a plain localizable title key.
+  const switchable = campaigns.size + (bountyDefinition ? 1 : 0) >= 2;
+  slots.push({ text: switchable ? "|enabled|" : "|disabled|" }, { text: "|enabled|", action: { kind: "close" } });
   const rows = journalRows(view, snapshot);
   const capacity = journal.start - JOURNAL_FIRST_ROW;
   const lastPage = Math.max(0, Math.ceil(rows.length / capacity) - 1);
@@ -307,7 +310,8 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     slots.push(target >= 0 && target <= lastPage
       ? { text: "|enabled|", action: { kind: "sheet", id: target } } : { text: "|disabled|" });
   }
-  slots.push({ text: journal.related ? "tzgq.ui.journal_related" : campaign.chapters.find(chapter => chapter.id === journal.scope)?.titleKey ?? "tzgq.ui.journal_all_quests" });
+  const title = journal.related ? "tzgq.ui.journal_related" : campaign.chapters.find(chapter => chapter.id === journal.scope)?.titleKey ?? "tzgq.ui.journal_all_quests";
+  slots.push(switchable ? { text: title, action: { kind: "modal_page", id: "|modal:campaign|" } } : { text: title });
   const page = rows.slice(journal.page * capacity, (journal.page + 1) * capacity);
   // Keep a selected row when narrowing the list, but never leave details
   // behind after a filter, fold or bookmark removes it.
@@ -365,7 +369,7 @@ function journalAction(view, action, snapshot) {
   if (action.kind === "close") return forget(view.player.id);
   // A confirmation, picker or lottery owns input until dismissed.
   if (detail && (detail.pending || detail.lottery || Number.isInteger(detail.choice))) return;
-  if (action.kind === "back") return openModal(view, "|modal:campaign|");
+  if (action.kind === "modal_page") return openModal(view, action.id);
   if (action.kind === "journalQuest") {
     selectJournalQuest(view, action.id, snapshot);
     refreshJournal(view, snapshot);
@@ -1109,6 +1113,13 @@ function pollBounty(view) {
     clearButtons(player);
     const action = bounty.slots[clicked].action;
     if (action.kind === "campaigns") return openModal(view, "|modal:campaign|");
+// @journal-begin
+    if (action.kind === "close" && view.journal) {
+      clearBountySlots(container);
+      view.bounty = undefined;
+      return populate(view);
+    }
+// @journal-end
     if (action.kind === "close") return forget(player.id);
     if (action.kind === "reroll") rerollBounties(player);
     if (action.kind === "detail") {

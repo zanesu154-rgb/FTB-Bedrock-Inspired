@@ -183,6 +183,13 @@
   display: block;
   padding: 0;
 }
+.journal-group button[data-journal-fold]:not(:disabled):is(:hover, :focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--j-highlight) center / 100% 100%;
+  opacity: 0.3;
+}
 .journal-group [data-journal-fold] img {
   position: absolute;
   left: 0;
