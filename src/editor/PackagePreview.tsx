@@ -343,7 +343,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const loadPack = !liveOnly || !editing;
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
-  const widthFit = editing && tools.touch && !!detail;
+  const widthFit = state.skinId !== "journal" && editing && tools.touch && !!detail;
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node) return;
@@ -1100,13 +1100,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (journal) detailToggle = null;
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
-      const fitFrame = journal && !editing ? { width: 336, height: 224 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
+      const journalBook = journal && (!editing || !!activeDetail);
+      const journalFrame = { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 };
+      const fitFrame = journalBook ? journalFrame : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
-      const surface = journal && editing ? screen : journal && phone ? proofOpen ? screen : { width: PHONE_GUI.width * gui.scale, height: PHONE_GUI.height * gui.scale } : tools.frame && !tools.taskFit ? {
+      const surface = journal && !journalBook ? screen : journal && phone ? proofOpen ? screen : { width: journalFrame.width * gui.scale, height: journalFrame.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
-      const fitScale = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
+      const fit = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
+      // Snap the combined GUI and viewport scale, unless even 1× cannot fit.
+      const fitScale = journalBook && !proofOpen && fit * gui.scale >= 1
+        ? Math.floor(fit * gui.scale) / gui.scale : fit;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       // Only the detail body should occupy the preview width, independent of book chrome.
       const layer = detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
@@ -1198,7 +1203,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             {journal && editing && !activeDetail ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
-                  edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone } : undefined} claimed={claimed}
+                  edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
@@ -1363,7 +1368,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         {error || uiText("ui.preparing") + "…"}
       </div>
     )}
-    {editing && state.skinId === "journal" && campaign && <label className="journal-chapter-switch">{uiText("ui.chapter")}
+    {editing && !activeDetail && state.skinId === "journal" && campaign && <label className="journal-chapter-switch">{uiText("ui.chapter")}
       <select aria-label={uiText("ui.chapter")} value={state.chapterId} onChange={event => {
         const next = campaign.chapters.find(chapter => chapter.id === event.target.value);
         if (next) useEditor.getState().openPage(campaign.id, next.id, next.pages[0].id);
