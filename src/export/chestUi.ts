@@ -971,9 +971,9 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       return Number(item.offset?.[1] ?? 0) >= 40;
     });
     const list = rows.filter(group => !footer.includes(group));
-    // Pickers (campaign, navigation lists) keep their own row layout; only
-    // plain confirmations are compacted.
-    if (list.length) return control;
+    // Only the two-button confirmation is compacted. Pickers (campaign,
+    // navigation lists) and single-button notices keep their own layout.
+    if (list.length || footer.length !== 2) return control;
     body.anchor_from = "center";
     body.anchor_to = "center";
     body.offset = [0, 0];

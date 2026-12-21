@@ -9,6 +9,7 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
+import { textWidth } from "./tooltipText";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -201,7 +202,9 @@ function quantity(x: number, y: number, text: string): UiControl {
   } }] };
 }
 
-function heading(section: string, amount: UiControl): UiControl {
+// A bound label has no text when the layout is measured, so "default" width
+// collapses to 0. Callers with a slot-bound amount pass the widest text it can show.
+function heading(section: string, amount: UiControl, width: number | "default" = "default"): UiControl {
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
     type: "stack_panel", orientation: "horizontal", size: [full, 9],
     anchor_from: "bottom_left", anchor_to: "bottom_left",
@@ -213,7 +216,7 @@ function heading(section: string, amount: UiControl): UiControl {
         anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1],
       } }] } },
       { gap_right: { type: "panel", size: [3, 9] } },
-      { amount: { ...amount, size: ["default", 9], text_alignment: "right" } },
+      { amount: { ...amount, size: [width, 9], text_alignment: "right" } },
     ],
   } }] };
 }
@@ -278,7 +281,8 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right").controls![0].text) },
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right").controls![0].text,
+          Math.ceil(textWidth(`${quest.conditions.length}/${quest.conditions.length}`) * 0.8) + 1) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
