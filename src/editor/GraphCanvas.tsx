@@ -30,7 +30,7 @@ import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/ra
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_PAGE_MAX, JOURNAL_ROW_STEP } from "./journalLines";
+import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -305,6 +305,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     bounds.right = Math.max(bounds.right, box.x + box.width);
     bounds.bottom = Math.max(bounds.bottom, box.y + box.height);
   }
+  if (journal && pageSize) bounds.bottom = Math.max(bounds.bottom, pageSize.height + 24);
   const startX = Math.min(bounds.left, -book.width / 2);
   const startY = Math.min(bounds.top, -book.height / 2);
   const left = startX - book.width / zoom;
@@ -316,7 +317,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const maxWidth = desktop || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
-  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
+  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + (journal ? 0 : book.height / zoom);
   const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
   const updatePhoneLabel = () => {
     const node = viewport.current;
@@ -345,7 +346,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const key = `${campaignId}/${chapterId}/${pageId}/${skinId}/${JSON.stringify(bookTarget)}`;
     const previous = viewportOrigin.current;
     const x = -inset.x - startX;
-    const y = -inset.y - startY;
+    const y = -Math.max(journal ? 6 : 0, inset.y) - startY;
     if (previous?.key === key) {
       node.scrollBy((-startX - previous.x) * node.clientWidth / book.width * zoom,
         (-startY - previous.y) * node.clientHeight / book.height * zoom);
@@ -404,10 +405,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const current = drag.current;
     if (!current) return;
     if (current.kind === "resize-page" && current.edge && current.screenToPage) {
-      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(current.screenToPage);
+      // The SVG moves under a captured pointer during edge scrolling.
+      const inverse = journal ? viewport.current?.querySelector<SVGSVGElement>("svg.quest-map-svg")?.getScreenCTM()?.inverse() : undefined;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse ?? current.screenToPage);
       setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy },
-        pageContentBounds(quests),         journal ? Math.min(maxWidth ?? JOURNAL_PAGE_MAX.width, JOURNAL_PAGE_MAX.width) : maxWidth,
-        journal ? JOURNAL_PAGE_MAX.height : 4096));
+        pageContentBounds(quests), journal ? guide.width : maxWidth, journal ? Infinity : undefined));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -436,7 +438,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const bounds = node.getBoundingClientRect();
     const speed = (position: number, start: number, end: number) =>
       Math.max(-16, Math.min(16, (Math.max(0, position - end + 20) - Math.max(0, start + 20 - position)) / 2));
-    const dx = speed(pointer.clientX, bounds.left, bounds.right);
+    const dx = drag.current.kind === "resize-page" ? 0 : speed(pointer.clientX, bounds.left, bounds.right);
     const dy = speed(pointer.clientY, bounds.top, bounds.bottom);
     if (dx || dy) {
       node.scrollBy(dx, dy);
@@ -703,7 +705,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         if (current.kind === "node" || current.kind === "resize-page") {
           dragPointer.current = { clientX: event.clientX, clientY: event.clientY };
           updatePageDrag(event);
-          if (current.kind === "node" && !autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
+          if ((current.kind === "node" || (journal && current.edge?.y === 1)) && !autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
         }
         if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
           setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });

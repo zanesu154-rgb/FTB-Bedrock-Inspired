@@ -502,6 +502,19 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(bounty, detailLang, itemNames);
   }
+  const paperText = (strings: Record<string, string>) => {
+    colorDescriptions(input.config, strings);
+    for (const [key, value] of Object.entries(strings)) {
+      if (key.includes(".condition.")) strings[key] = value.replace(/§./g, "");
+    }
+    for (const { id, quest } of details) quest.rewards.forEach((reward, index) => {
+      if (reward.type !== "random" || reward.animation === false) return;
+      const title = `tzgq.detail.${id}.reward.${index}`;
+      for (const key of [title, ...reward.pool.map((_, i) => title + ".pool." + i)]) {
+        strings[key + ".paper"] = strings[key].replace(/§[ef]/gi, "");
+      }
+    });
+  };
   // The generator uses the first slot for the target's names and grammar.
   const derive = (locale: typeof gameLocales[number], strings: Record<string, string>) => {
     const names = translatedNames(locale, itemNames);
@@ -513,19 +526,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (bounty) addBountyLanguage(bounty, translated, names);
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
-      colorDescriptions(input.config, translated.en_US);
-      for (const [key, value] of Object.entries(translated.en_US)) {
-        if (key.includes(".condition.")) translated.en_US[key] = value.replace(/§./g, "");
-      }
+      paperText(translated.en_US);
     }
     return translated.en_US;
   };
   if (journal) for (const locale of ["en_US", "zh_CN"] as const) {
     Object.assign(detailLang[locale], journalLang(locale));
-    colorDescriptions(input.config, detailLang[locale]);
-    for (const [key, value] of Object.entries(detailLang[locale])) {
-      if (key.includes(".condition.")) detailLang[locale][key] = value.replace(/§./g, "");
-    }
+    paperText(detailLang[locale]);
   }
   // Include authored locales in tooltip sizing and wrapping. Languages with no
   // project bucket are generated after layout as in pre-migration exports.

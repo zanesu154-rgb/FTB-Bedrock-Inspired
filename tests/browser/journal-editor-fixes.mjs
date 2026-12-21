@@ -107,6 +107,10 @@ try {
   await slots.nth(2).click();
   const lottery = page.locator(".journal-reward-dialog");
   await lottery.waitFor();
+  const title = lottery.locator('[data-ui-control="lottery_text_title"]');
+  assert.match(await title.innerText(), /2/);
+  assert.equal(await title.evaluate(el => getComputedStyle(el).color), "rgb(168, 106, 0)");
+  assert.equal(await title.locator("span").count(), 0);
   await lottery.getByRole("button", { name: "抽奖", exact: true }).click();
   await page.waitForTimeout(200);
   await lottery.screenshot({ path: "/tmp/journal-editor-artifacts/journal-lottery.png" });
@@ -143,15 +147,20 @@ try {
   await choice.waitFor({ state: "hidden" });
   assert.notEqual(await pick.getAttribute("data-done"), "true");
   await pick.click();
+  const dialogRect = await choice.locator('[data-ui-control="dialog"]').boundingBox();
+  const targets = choice.locator('[data-ui-control^="option_target_"]');
+  assert.equal(await targets.count(), 4);
+  const boxes = await Promise.all((await targets.all()).map(target => target.boundingBox()));
+  assert.ok(boxes.every((b, i) => i === 0 || b.x >= boxes[i-1].x + boxes[i-1].width));
+  assert.ok(Math.abs(boxes[0].x + boxes[3].x + boxes[3].width - 2 * dialogRect.x - dialogRect.width) < 1);
   for (const item of items) {
     const target = choice.getByRole("button", { name: new RegExp(item) });
     await target.hover();
     const icon = await target.boundingBox();
     const tooltip = await target.locator(".preview-tooltip").boundingBox();
     assert.equal(await target.locator(".preview-tooltip > div").first().evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
-    const gap = Math.max(tooltip.x - icon.x - icon.width, icon.x - tooltip.x - tooltip.width);
-    assert.ok(gap >= -1 && gap < icon.width / 2);
-    assert.ok(tooltip.y < icon.y + icon.height && tooltip.y + tooltip.height > icon.y);
+    assert.ok(tooltip.y >= icon.y + icon.height || tooltip.y + tooltip.height <= icon.y);
+    assert.ok(tooltip.x < icon.x + icon.width && tooltip.x + tooltip.width > icon.x);
   }
   await choice.getByRole("button", { name: /磨制黑石砖楼梯/ }).click();
   await choice.waitFor({ state: "hidden" });

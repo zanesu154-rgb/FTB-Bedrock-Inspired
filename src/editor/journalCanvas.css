@@ -119,3 +119,13 @@
   background-image: var(--journal-close-pressed);
 }
 
+
+.graph-embedded [data-journal-canvas] .quest-page-boundary {
+  fill: none;
+  stroke: #df781c;
+  stroke-dasharray: 4 3;
+}
+.graph-embedded [data-journal-canvas] .quest-page-boundary[data-resizing] {
+  stroke: var(--accent);
+  stroke-width: 2;
+}

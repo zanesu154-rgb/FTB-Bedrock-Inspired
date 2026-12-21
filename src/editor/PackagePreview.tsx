@@ -1511,12 +1511,14 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
   const target = scene.choiceTarget;
   const bounds = target && tooltipBounds(target.x, target.y, rows.map(row => row.value ?? ""),
     { minX: 0, minY: 0, maxX: JOURNAL_BOOK[0], maxY: JOURNAL_BOOK[1] }, target.width, target.height, rows.length - 1);
-  const anchor = bounds?.anchor ?? background.anchor_to ?? "top_left";
+  // Leave the full row of option icons exposed while reading any one option.
+  const anchor = target ? "top_left" : background.anchor_to ?? "top_left";
   const transform = `translate(${anchor.endsWith("right") ? "-100%" : anchor.endsWith("middle") ? "-50%" : "0"}, ${anchor.startsWith("bottom") ? "-100%" : "0"})`;
   const width = background.size?.[0];
   return <div key={name} className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
     style={{
-      left: bounds?.offsetX ?? Number(control.offset?.[0] ?? 22), top: bounds?.offsetY ?? Number(control.offset?.[1] ?? -8),
+      left: target && bounds ? Math.max(-target.x, Math.min((target.width - bounds.width) / 2, JOURNAL_BOOK[0] - target.x - bounds.width)) : Number(control.offset?.[0] ?? 22),
+      top: target && bounds ? (target.y + target.height + 2 + bounds.height <= JOURNAL_BOOK[1] ? target.height + 2 : -bounds.height - 2) : Number(control.offset?.[1] ?? -8),
       width: typeof width === "number" ? width : undefined, maxWidth: TOOLTIP_MAX_WIDTH + 8, transform,
       borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
     }}>

@@ -3,31 +3,21 @@ import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 28;
 export const JOURNAL_HIT_PADDING = 2;
-export const JOURNAL_PAGE_MAX = { width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height };
+export const JOURNAL_MAX_WIDTH = JOURNAL_FLOW.inner.width;
 export const JOURNAL_GRID = 6;
 export const JOURNAL_HEADER = 20;
 export const JOURNAL_NODE_MIN_Y = 22;
 export const JOURNAL_COLUMN_STEP = 48;
 export const JOURNAL_ROW_STEP = 32;
 
-/** Keep a 28×28 node centre inside the flowchart inner box. */
-export function clampJournalNode(point: Point): Point {
-  const half = JOURNAL_NODE_SIZE / 2;
-  const { inner } = JOURNAL_FLOW;
-  return {
-    x: Math.min(inner.x + inner.width - half, Math.max(inner.x + half, point.x)),
-    y: Math.min(inner.y + inner.height - half, Math.max(inner.y + half, point.y)),
-  };
-}
-
 export function journalPageOverflow(page: { width: number; height: number }) {
-  return page.width > JOURNAL_PAGE_MAX.width || page.height > JOURNAL_PAGE_MAX.height;
+  return page.width > JOURNAL_MAX_WIDTH;
 }
 
 export function clampJournalPage(width: number, height: number) {
   return {
-    width: Math.min(JOURNAL_PAGE_MAX.width, Math.max(1, Math.round(width))),
-    height: Math.min(JOURNAL_PAGE_MAX.height, Math.max(1, Math.round(height))),
+    width: Math.min(JOURNAL_MAX_WIDTH, Math.max(1, Math.round(width))),
+    height: Math.max(1, Math.round(height)),
   };
 }
 
