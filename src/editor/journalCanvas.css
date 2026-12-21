@@ -79,15 +79,15 @@
 .journal-canvas-close {
   pointer-events: auto;
   position: absolute;
-  top: 4px;
-  width: 11px;
-  height: 11px;
+  top: 3px;
+  width: 13px;
+  height: 13px;
   padding: 0;
   border: 0;
   background-color: transparent;
   background-image: var(--journal-close);
   background-repeat: no-repeat;
-  background-size: 11px 11px;
+  background-size: 13px 13px;
   cursor: pointer;
 }
 

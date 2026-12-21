@@ -20,14 +20,14 @@ export function JournalCanvasBackground({ x, y, width, height }: { x: number; y:
 }
 
 export function JournalCanvasHeader({ x, y, width, onClose }: { x: number; y: number; width: number; onClose: () => void }) {
-  const dotsWidth = Math.max(0, width - 4 - 11 - 7 - 11);
+  const dotsWidth = Math.max(0, width - 4 - 13 - 7 - 11);
   return <foreignObject className="journal-canvas-header" x={x} y={y} width={width} height={20} pointerEvents="none" data-journal-header="">
     <div className="journal-canvas-header-inner" style={{ width, height: 20 }}>
       <span className="journal-canvas-title">{uiText("ui.journal.flowchart")}</span>
       <span className="journal-canvas-dots" style={{ width: dotsWidth, backgroundImage: `url("${journalArt("journal_dots")}")` }} />
       <button type="button" className="journal-canvas-close" aria-label={uiText("ui.close")}
         style={{
-          left: width - 4 - 11,
+          left: width - 4 - 13,
           ["--journal-close" as string]: `url("${journalArt("journal_close_default")}")`,
           ["--journal-close-hover" as string]: `url("${journalArt("journal_close_hover")}")`,
           ["--journal-close-pressed" as string]: `url("${journalArt("journal_close_pressed")}")`,
