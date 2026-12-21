@@ -41,6 +41,8 @@ jobs:
           chrome-version: stable
       - run: npm ci
       - run: npm run build
+      - run: node node_modules/playwright-core/cli.js install --with-deps webkit
+      - run: node tests/browser/webkit/node-icons.mjs
       - name: Run browser tests
         env:
           CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}

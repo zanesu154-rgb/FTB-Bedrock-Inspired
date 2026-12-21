@@ -110,7 +110,6 @@ type PreviewEntry = {
   inputs: PreviewInputs;
   pending: Promise<void>;
   artifact?: Artifact;
-  urls: string[];
 };
 
 // Limit the cache to the last generated pack, including any generation still in flight.
@@ -125,70 +124,47 @@ function findPreview(inputs: PreviewInputs) {
       cached.campaignId === inputs.campaignId && cached.chapterId === inputs.chapterId && cached.pageId === inputs.pageId) return lastPreview;
 }
 
-// Object URLs for texture bytes, shared between consecutive previews: most bytes (cached edge
-// textures, release icons, strips) are the same buffers after an edit, so their URLs are reused.
-const textureUrls = new Map<Uint8Array, string>();
-
+// A completed build can precede the DOM commit by several frames. Keep URLs valid
+// for as long as any SVG/image needs them, including WebKit repaints after an edit.
+// Weak keys reuse the encoding of unchanged textures without retaining old previews.
+const textureUrls = new WeakMap<Uint8Array, string>();
 function textureUrl(bytes: Uint8Array) {
   let url = textureUrls.get(bytes);
   if (!url) {
-    url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 8192) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    }
+    url = "data:image/png;base64," + btoa(binary);
     textureUrls.set(bytes, url);
   }
   return url;
 }
 
-/** Revokes URLs that no live preview uses any more. */
-function releaseTextureUrls() {
-  const live = new Set<string>();
-  for (const entry of [lastPreview, ...settling]) for (const url of entry?.urls ?? []) live.add(url);
-  for (const [bytes, url] of textureUrls) {
-    if (live.has(url)) continue;
-    URL.revokeObjectURL(url);
-    textureUrls.delete(bytes);
-  }
-}
-
-const settling = new Set<PreviewEntry>();
-
-// A removed library must not retain its generated texture URLs in the preview cache.
 useEditor.subscribe((state, previous) => {
-  if (state.packCatalog === previous.packCatalog) return;
-  lastPreview = undefined;
-  settling.clear();
-  releaseTextureUrls();
+  if (state.packCatalog !== previous.packCatalog) lastPreview = undefined;
 });
-
 
 function cachedPreview(inputs: PreviewInputs): PreviewEntry {
   const match = findPreview(inputs);
   if (match) return match;
   const previous = lastPreview;
-  const urls: string[] = [];
   const entry: PreviewEntry = {
-    inputs, urls,
-    pending: generatePreview(inputs, urls).then(artifact => {
+    inputs,
+    pending: generatePreview(inputs).then(artifact => {
       entry.artifact = artifact;
-      if (lastPreview !== entry && !settling.has(entry)) releaseTextureUrls();
     }, error => {
-      urls.length = 0;
       // A failed refresh (a new site build deployed meanwhile, a missing asset) leaves the previous
       // preview on screen, so it stays the live one and keeps its texture URLs.
       if (lastPreview === entry) lastPreview = previous?.artifact ? previous : undefined;
       throw error;
     }),
   };
-  // Keep the previous preview's URLs until this one is ready (it is still on screen meanwhile).
-  if (previous) {
-    settling.add(previous);
-    const release = () => { settling.delete(previous); releaseTextureUrls(); };
-    void entry.pending.then(release, release);
-  }
   lastPreview = entry;
   return entry;
 }
 
-async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs, urls: string[]): Promise<Artifact> {
+async function generatePreview({ config, lang, itemNames, importedResources, skinId, edgeWidth, bookTarget, iconUrls, uploadedIconIds, readUploads, backgroundFiles, campaignId, chapterId, pageId }: PreviewInputs): Promise<Artifact> {
   if (demoFrame) document.body.dataset.generations = String(Number(document.body.dataset.generations ?? 0) + 1);
   if (demoFrame) await pageArt(JSON.stringify([campaignId, chapterId, pageId]) + ":details");
   previewTemplate ??= loadPreviewInputs().catch((error: unknown) => { previewTemplate = undefined; throw error; });
@@ -259,7 +235,6 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   for (const [path, bytes] of result.files) {
     if (!path.startsWith("Quests_RP/textures/") || !path.endsWith(".png")) continue;
     const url = textureUrl(bytes);
-    urls.push(url);
     textures.set(path.slice("Quests_RP/".length, -4), {
       url, pixels: pngSize(bytes), metadata: readJson<TextureMetadata>(result.files, path.replace(/\.png$/, ".json")),
     });
@@ -1380,7 +1355,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       {screenStatus}
       </div>, proofPanel)}
     </details>;
-  return <div className="package-preview" data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
+  return <div className="package-preview" data-preview-ready={!!fresh} data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
     {editing && activeDetail && !detailEditor && !fresh && (
