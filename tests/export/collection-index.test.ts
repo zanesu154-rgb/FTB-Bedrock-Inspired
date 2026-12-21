@@ -10,7 +10,7 @@ import { loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 
 // Bedrock logs "Unknown property [collection_index]" for a control whose parent is a
 // plain panel (content log, journal rows' hover arrow, 2026-12-22).
-it.each(["journal", "adrift", "btb"] as const)("puts collection_index only under collection panels (%s)", async skin => {
+it.each(["journal", "adrift", "btb"] as const)("writes valid control lists and collection indices (%s)", async skin => {
   const config = loadSampleConfig();
   const { titleKey, descriptionKey } = config.campaigns[0].quests[0];
   config.bounty = bountyBoardSchema.parse({ titleKey, slots: 1, icon: "book",
@@ -22,16 +22,22 @@ it.each(["journal", "adrift", "btb"] as const)("puts collection_index only under
   const name = Object.keys(zip.files).find(file => file.endsWith("ui/chest_screen.json"))!;
   const ui = expandChestTemplates(JSON.parse(await zip.file(name)!.async("string")));
   const found = new Set<string>();
+  const merged = new Set<string>();
   const walk = (node: unknown, path: string[], parent?: string) => {
     if (!node || typeof node !== "object") return;
     if (Array.isArray(node)) return node.forEach(child => walk(child, path, parent));
     const control = node as Record<string, unknown>;
     if (control.collection_index !== undefined && parent === "panel") found.add(path.slice(-4).join("/"));
     for (const [key, value] of Object.entries(control)) {
-      if (key === "controls") walk(value, path, control.type as string | undefined);
+      if (key === "controls") {
+        // Each entry of a controls array must name exactly one child.
+        for (const entry of value as Record<string, unknown>[]) if (Object.keys(entry).length !== 1) merged.add([...path, ...Object.keys(entry)].slice(-4).join("/"));
+        walk(value, path, control.type as string | undefined);
+      }
       else walk(value, [...path, key], parent);
     }
   };
   walk(ui, []);
   expect([...found]).toEqual([]);
+  expect([...merged]).toEqual([]);
 }, 120000);
