@@ -254,10 +254,16 @@ try {
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
     if (!(await heightField.isVisible())) await desktop.locator(".prop summary", { hasText: "技术" }).click();
+    const pageHeight = () => desktop.evaluate(() => document.querySelector(".package-shell [data-ui-control=page_layer]")?.offsetHeight);
+    const cachedHeight = await pageHeight();
     await heightField.fill("220");
     await heightField.blur();
     await desktop.getByRole("button", { name: "玩家视角" }).click();
-    assert.notEqual(await textureUrl(), cachedTexture);
+    // Texture URLs are content-addressed data URLs, so a resized page is detected by the rebuilt layout.
+    await desktop.waitForFunction((height) => {
+      const layer = document.querySelector(".package-shell [data-ui-control=page_layer]");
+      return layer && layer.offsetHeight !== height;
+    }, cachedHeight);
     await desktop.getByRole("button", { name: "编辑", exact: true }).click();
     await desktop.getByRole("button", { name: "layout_demo", exact: true }).click();
     if (!(await heightField.isVisible())) await desktop.locator(".prop summary", { hasText: "技术" }).click();

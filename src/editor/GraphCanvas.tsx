@@ -1,3 +1,4 @@
+import { nativeGraphArtwork, useNodeTextures } from "./useNodeTextures";
 import { pageArt } from "./tour/art";
 import { edgeHidden, visibleEdges } from "../schema/edges";
 import { TouchGraph, TouchActions, TouchFitHint } from "./TouchGraph";
@@ -64,7 +65,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const skinId = useEditor((state) => state.skinId);
   const journal = skinId === "journal";
   const setDisplay = useEditor(state => state.setDisplay);
-  const exported = useExportedLayer();
+  const layer = useExportedLayer();
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
   const iconUrls = useEditor((state) => state.iconUrls);
   const backgroundUrls = useEditor(state => state.backgroundUrls);
@@ -173,6 +174,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; screenToPage?: DOMMatrix; px: number; py: number; ox: number; oy: number } | null>(null);
   const [pageSize, setPageSize] = useState<ReturnType<typeof resizePageBounds> | null>(null);
   const [hoverHandle, setHoverHandle] = useState<number | null>(null);
+  const [oversized, setOversized] = useState(false);
   const [handleSize, setHandleSize] = useState({ x: 6, y: 6 });
   const dragPointer = useRef<{ clientX: number; clientY: number } | null>(null);
   const autoScrollFrame = useRef(0);
@@ -366,6 +368,10 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       updatePhoneLabel();
       const matrix = svg.getScreenCTM();
       if (!matrix || !matrix.a || !matrix.d) return;
+      // Avoid oversized foreignObject surfaces. Native SVG uses individual node
+      // images and cropped edge images instead of a page-sized compositing layer.
+      const pixels = Math.abs(matrix.a * matrix.d) * window.devicePixelRatio ** 2;
+      setOversized(!!layer && layer.width * layer.height * pixels > 4096 ** 2);
       const x = 6 / Math.abs(matrix.a), y = 6 / Math.abs(matrix.d);
       setHandleSize(old => Math.abs(old.x - x) < 0.001 && Math.abs(old.y - y) < 0.001 ? old : { x, y });
     };
@@ -374,8 +380,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     observer.observe(svg);
     const container = viewport.current?.closest(".package-scaled");
     if (container) observer.observe(container);
-    return () => observer.disconnect();
-  }, [page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, book.height, left, top, hasFixed, phoneLimit, phoneLabel]);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [layer?.width, layer?.height, page, zoom, editingWidth, editingHeight, bookTarget.kind, book.width, book.height, left, top, hasFixed, phoneLimit, phoneLabel]);
+
+  const exported = nativeGraphArtwork() || oversized ? undefined : layer;
+  const textures = useNodeTextures(journal ? undefined : exported?.nodes);
 
   if (!page) return <div className="grid h-full place-items-center text-[var(--muted)]">{uiText("ui.pageNotFound")}</div>;
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
@@ -906,7 +916,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             );
           })}
           {journal && <JournalLines paths={edgePaths.filter(path => !path.hidden)} />}
-          {!journal && exported && <foreignObject className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
+          {!journal && exported && <foreignObject ref={textures.ref} className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
           </foreignObject>}
@@ -972,7 +982,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                 {journal
                   ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0}
                     hover={hoveredQuest === quest.id} pressed={dragPreview?.kind === "nodes" && !!dragPreview.positions[quest.id]} />
-                  : <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
+                  : <NodeArtwork exported={Boolean(textures.ready?.has(quest.id) && exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={artHalf} y={artSize + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frame}×${frame}`}
