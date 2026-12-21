@@ -9,6 +9,7 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
+import { NORMALIZED_HOVER } from "./statusBadge";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -33,13 +34,14 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
   return {
     ...panel, ...position, layer: 5,
     controls: [{ text: {
-      ...box(0, 0, full, full), type: "label", text: "#hover_text", localize: false,
+      ...box(0, 0, full, full), type: "label", text: "#text", localize: false,
       color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
       collection_index: slot,
-      bindings: [{
-        binding_name: "#hover_text", binding_type: "collection",
-        binding_collection_name: collection, binding_condition: "always",
-      }],
+      bindings: [
+        { binding_name: "#hover_text", binding_type: "collection",
+          binding_collection_name: collection, binding_condition: "always" },
+        { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
+      ],
     } }],
   };
 }
@@ -77,9 +79,39 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
 
 // The right page is 60% - 20px of the book and inset by 12px. Center shared
 // dialogs over the whole book, with the same input shield as graph details.
+const nearWhite = (color: UiControl["color"]) => !color || color.every(channel => channel >= 0.9);
+
+// Graph dialogs use the vanilla canvas and white labels. Journal dialogs use the
+// paper sheet, journal buttons, and ink so the text stays readable.
+function paperDialog(control: UiControl): UiControl {
+  const walk = (item: UiControl) => {
+    if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
+    const face = item.controls?.find(group => group.face)?.face;
+    if (face?.texture === "textures/tzgq/start_hover") {
+      face.texture = "textures/tzgq/journal/journal_button_default";
+      const press = item.controls?.find(group => group.press)?.press;
+      const highlight = press?.controls?.find(group => group.highlight)?.highlight;
+      if (highlight) highlight.texture = "textures/tzgq/journal/journal_button_hover";
+      if (press && !press.controls?.some(group => group.pressed)) {
+        press.pressed_control = "pressed";
+        press.controls = [...(press.controls ?? []), { pressed: {
+          ...highlight, texture: "textures/tzgq/journal/journal_button_pressed",
+        } }];
+      }
+    }
+    if (item.type === "label" && nearWhite(item.color)) {
+      item.color = ink;
+      item.shadow = false;
+    }
+    for (const group of item.controls ?? []) Object.values(group).forEach(walk);
+  };
+  walk(control);
+  return control;
+}
+
 function modal(control: UiControl): UiControl {
   return {
-    ...control, layer: 120, anchor_from: "top_left", anchor_to: "top_left",
+    ...paperDialog(control), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
     size: [...JOURNAL_BOOK], offset: [-JOURNAL_RIGHT_CONTENT.x, -JOURNAL_RIGHT_CONTENT.y],
   };
 }
@@ -121,7 +153,7 @@ function sharedControls(d: number): UiControl {
           })),
         ],
       } },
-      { confirmation: modal(detailConfirmation(d, "prototype")) },
+      { confirmation: modal(detailConfirmation(d, "journal")) },
     ],
   });
 }
@@ -144,8 +176,8 @@ function heading(section: string, amount: UiControl): UiControl {
       { dots_cell: cell(["fill", "100%"], { dots: { ...image("dots"), tiled: true, size: ["100%", 1],
         anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -2] } }) },
       { gap_right: { type: "panel", size: [3, "100%"] } },
-      { amount_cell: cell([24, "100%"], { amount: { ...amount, size: [24, 9],
-        anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, -1] } }) },
+      { amount_cell: cell(["100%c", "100%"], { amount: { ...amount, size: ["default", 9],
+        anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, 0] } }) },
     ] } }] };
 }
 
@@ -209,7 +241,11 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right")) },
+        { tasks: heading("tasks", (() => {
+          const count = slotCountLabel(d + 37, {}, 0.8, "right");
+          count.controls![0].text.size = ["default", 9];
+          return count;
+        })()) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;

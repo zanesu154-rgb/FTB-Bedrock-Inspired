@@ -206,6 +206,37 @@ it("references every journal texture or lists it as phase-two art", async () => 
   };
   walk(JSON.parse(journalUi), "journal");
   expect(shadowed).toEqual([]);
+  const pale: string[] = [];
+  const modalWalk = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => modalWalk(entry, path + "[" + index + "]"));
+      return;
+    }
+    const control = node as { type?: string; color?: number[] };
+    if (control.type === "label" && (!control.color || control.color.every(channel => channel >= 0.9))) pale.push(path);
+    for (const [key, value] of Object.entries(node)) modalWalk(value, path + "/" + key);
+  };
+  for (const [name, value] of Object.entries(doc)) {
+    if (name.startsWith("tzgq_modal_")) modalWalk(value, name);
+  }
+  const shared = data.find(group => group.journal_shared)?.journal_shared as { controls?: Record<string, unknown>[] } | undefined;
+  modalWalk(shared?.controls?.find(group => group.confirmation)?.confirmation, "confirmation");
+  const dialogs = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => dialogs(entry, path + "[" + index + "]"));
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key.startsWith("choice_dialog_") || key.startsWith("lottery_dialog_")) modalWalk(value, path + "/" + key);
+      else dialogs(value, path + "/" + key);
+    }
+  };
+  for (const group of data) dialogs(group, "detail");
+  expect(pale).toEqual([]);
+  expect(read(files, "Quests_RP/ui/chest_screen.json")).toContain("journal_button_default");
+  expect(read(files, "Quests_RP/texts/zh_CN.lang")).not.toContain("§a <");
 });
 
 it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {

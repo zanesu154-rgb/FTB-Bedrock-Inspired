@@ -320,7 +320,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   addPageLanguage(detailLang, built.pages, book.width);
   addSidebarLanguage(detailLang, built.pages);
-  addSelectedSeriesLanguage(detailLang, input.config);
+  addSelectedSeriesLanguage(detailLang, input.config, journal);
   for (const page of built.pages) {
     if (journal) continue;
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
@@ -508,7 +508,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (checkChapters) translated.en_US["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
     addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
-    addSelectedSeriesLanguage(translated, input.config);
+    addSelectedSeriesLanguage(translated, input.config, journal);
     if (bounty) addBountyLanguage(bounty, translated, names);
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
