@@ -7,10 +7,23 @@
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
-- **v1.7.0**　「日志」版式：仿原版书本的任务日志（列表 + 详情、流程图、长描述翻页、置顶 HUD），素材已完成，第一期开发中（[规范](docs/spec/journal-layout.md)）；描述中的链接（[规范](docs/spec/description-links.md)）。
+- **v1.7.x**　「日志」版式第二期：编辑模式的流程图画布（按作者摆放的位置）、双击节点打开书本、游戏内流程图、长描述翻页、置顶 HUD；描述中的链接（[规范](docs/spec/description-links.md)）。
 - **以后**　社区账号（DC 登录，管理投稿、评分、收藏）；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.7.0] - 2026-12-21
+
+规范见[「日志」版式](docs/spec/journal-layout.md)、[页面多媒体与音效](docs/spec/page-media-and-sounds.md)。
+
+### 新增
+
+- 「日志」版式第一期（#290、#293、#294、#295、#296）：在「外观」中选择「日志」，游戏内任务书改为仿原版书本的任务日志。使用同一份任务数据，切回任务图版式时坐标与连线不变。
+  - 左页：按章节分组的任务列表，可折叠；底部筛选全部 / 已完成 / 进行中；置顶任务单独成组；长任务名按项目主语言最多换成三行。
+  - 右页：任务详情，条件进度与「提交 / 自动 / 校验」、奖励领取、置顶、立即检查、领取全部。
+  - 左侧章节书签（选中时从书页中伸出），右下卷角关闭，弹窗统一为纸张样式。
+  - 流程图、长描述翻页、置顶 HUD 在第二期。
+- 原版音效可以直接在编辑器里试听（#291）：音频从官方 bedrock-samples 仓库读取、在浏览器内解码，不打包也不保存。试听失败时才显示复制 `/playsound` 命令的按钮（#292）。
 
 ## [1.6.4] - 2026-12-20
 
@@ -336,7 +349,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.4...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.4...v1.7.0
 [1.6.4]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.6.1...v1.6.2

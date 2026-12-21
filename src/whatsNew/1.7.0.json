@@ -1,0 +1,38 @@
+{
+  "version": "1.7.0",
+  "date": "2026-12-21",
+  "items": {
+    "zh_CN": [
+      "新增「日志」版式：在「外观」中选择后，游戏内任务书变成仿原版书本的任务日志，左页是可折叠、可筛选的任务列表，右页是任务详情。",
+      "原版音效可以直接在编辑器里试听。"
+    ],
+    "en_US": [
+      "New \"Journal\" style: pick it in Appearance and the in-game quest book becomes a vanilla-style book, with a foldable, filterable quest list on the left and quest details on the right.",
+      "Vanilla sounds can now be previewed right in the editor."
+    ],
+    "ja_JP": [
+      "新しい「日誌」スタイル：外観で選ぶと、ゲーム内のクエストブックがバニラ風の本になります。左ページは折りたたみ・絞り込みできるクエスト一覧、右ページはクエストの詳細です。",
+      "バニラのサウンドをエディタで直接試聴できるようになりました。"
+    ],
+    "ko_KR": [
+      "새 「일지」 스타일: 외형에서 선택하면 게임 속 퀘스트 북이 바닐라 책 모양으로 바뀝니다. 왼쪽은 접고 필터링할 수 있는 퀘스트 목록, 오른쪽은 퀘스트 상세입니다.",
+      "바닐라 소리를 편집기에서 바로 미리 들을 수 있습니다."
+    ],
+    "vi_VN": [
+      "Kiểu \"Nhật ký\" mới: chọn trong Diện mạo, sách nhiệm vụ trong game sẽ thành cuốn sách kiểu gốc, trang trái là danh sách nhiệm vụ có thể thu gọn và lọc, trang phải là chi tiết nhiệm vụ.",
+      "Có thể nghe thử âm thanh gốc ngay trong trình chỉnh sửa."
+    ],
+    "ru_RU": [
+      "Новый стиль «Журнал»: выберите его во «Внешнем виде», и книга заданий в игре станет похожей на ванильную книгу — слева сворачиваемый список заданий с фильтрами, справа подробности задания.",
+      "Ванильные звуки теперь можно прослушать прямо в редакторе."
+    ],
+    "fr_FR": [
+      "Nouveau style « Journal » : choisissez-le dans Apparence et le livre de quêtes en jeu devient un livre façon vanilla, avec la liste des quêtes repliable et filtrable à gauche et le détail à droite.",
+      "Les sons vanilla peuvent désormais être écoutés directement dans l'éditeur."
+    ],
+    "pt_BR": [
+      "Novo estilo \"Diário\": escolha em Aparência e o livro de missões no jogo vira um livro no estilo vanilla, com a lista de missões recolhível e filtrável à esquerda e os detalhes à direita.",
+      "Os sons vanilla agora podem ser ouvidos direto no editor."
+    ]
+  }
+}
