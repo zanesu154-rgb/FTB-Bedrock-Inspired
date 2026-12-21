@@ -89,7 +89,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // Wider detail tooltips and concise reward labels change only chest_screen.json and en_US.lang in both packs.
   // Sidebar truncation now ends in ASCII "..." and uses textWidth, which moves the cut on two English chapter lines.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"e70b32a937da1d17357c981d61fccc6fc531f836d0635ed02625736f1ca82524"`);
+  // Pin rows are collection panels so their progress label may carry collection_index (content log); only chest_screen.json changes.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ec9045059bf387de8b6e8f4b986c99a175c13ce5567715588ec27c3f6c2249f9"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -122,7 +123,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // list headers/compact lists. The extra detail slot shifts generated/layout.js modalStart by one.
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // The same sidebar truncation change updates the English sidebar lines in this fixture too.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"bc287af14437fa4200e5aff18fb5517abaa4834e69b1ea18c2b9ca3d132785d9"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"cc066a5eb35bcb2435237b183ad9c9de0ed95e5988955b4e0ab1039bf94cbe0c"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

@@ -793,7 +793,7 @@ function pinHeader(campaign: string, pages: BuiltPage[], start: number, foregrou
             ...quests.map(({ quest }, index) => {
               const tag = `|pin:${quest.id}|`;
               const content: UiControl = {
-                ...box([0, 0], size, 1), type: "panel", collection_index: slot,
+                ...box([0, 0], size, 1), type: "collection_panel", collection_name: COLLECTION, collection_index: slot,
                 bindings: [hover, bind(hasTag(tag), "#visible")],
                 controls: [
                   { icon: resolveIconControl(foreground(quest.icon, campaign + "/" + quest.id), box([3, 1], [13, 13], 3), strips, animations) },
