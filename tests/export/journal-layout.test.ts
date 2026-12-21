@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { registered } from "../../src/i18n/registry";
 import { journalLang } from "../../src/skin/journalLang";
 import { textWidth } from "../../src/export/tooltipText";
@@ -174,16 +174,19 @@ it("references every journal texture or lists it as phase-two art", async () => 
     "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
     "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
     "journal_node.png", "journal_node_selected.png", "journal_canvas.png", "journal_divider_full.png",
-    "journal_line_px.png",
+    "journal_line_px.png", "journal_badge_lock.png",
     "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
     "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
     "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
   ]);
   const folder = "public/template/" + journalRoot;
+  const editor = ["JournalCanvas.tsx", "journalCanvas.css", "useJournalAssets.ts"]
+    .map(name => readFileSync("src/editor/" + name, "utf8")).join("\n");
   for (const name of readdirSync(folder)) {
     const texture = name.replace(/\.json$/, ".png");
     if (phaseTwo.has(texture)) continue;
-    expect(ui.includes("textures/tzgq/journal/" + texture.replace(/\.png$/, "")), name).toBe(true);
+    const id = texture.replace(/\.png$/, "");
+    expect(ui.includes("textures/tzgq/journal/" + id) || editor.includes(id), name).toBe(true);
   }
   expect(ui.includes("textures/tzgq/journal/journal_badge_claimable")).toBe(true);
   expect(ui.includes('"text":"!"')).toBe(false);

@@ -1,0 +1,105 @@
+.journal-canvas-bg,
+.journal-canvas-fill,
+.journal-node-art,
+.journal-node-art image,
+.journal-node-button,
+.journal-canvas-dots,
+.journal-canvas-close,
+.journal-lines image {
+  image-rendering: pixelated;
+}
+
+.journal-canvas-fill {
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-image-slice: 4 fill;
+  border-image-width: 4px;
+  border-image-repeat: repeat;
+}
+
+.journal-node-art {
+  overflow: visible;
+}
+
+.journal-node-button {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid transparent;
+  border-image-slice: 2 fill;
+  border-image-width: 2px;
+  border-image-repeat: stretch;
+}
+
+.journal-canvas-header {
+  overflow: visible;
+}
+
+@font-face {
+  font-family: "Journal Latin";
+  src: url("../fonts/macsMinecraft-Regular.woff2") format("woff2");
+  font-display: swap;
+  size-adjust: 100%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "Journal CJK";
+  src: url("../fonts/unifont-16.0.04.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  size-adjust: 112.5%;
+  unicode-range: U+2E80-9FFF, U+AC00-D7AF, U+F900-FAFF, U+FF00-FFEF, U+3000-303F;
+}
+
+.journal-canvas-header-inner {
+  position: relative;
+  font-family: "Journal Latin", "Journal CJK", sans-serif;
+  color: #3b2b21;
+}
+
+.journal-canvas-title {
+  position: absolute;
+  left: 11px;
+  top: 8px;
+  font-size: 8px;
+  line-height: 8px;
+  white-space: nowrap;
+}
+
+.journal-canvas-dots {
+  position: absolute;
+  left: 11px;
+  top: 17px;
+  height: 1px;
+  background-repeat: repeat-x;
+  background-size: 2px 1px;
+}
+
+.journal-canvas-close {
+  pointer-events: auto;
+  position: absolute;
+  top: 4px;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-image: var(--journal-close);
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+  cursor: pointer;
+}
+
+.journal-canvas-close:hover {
+  background-image: var(--journal-close-hover);
+}
+
+.journal-canvas-close:active {
+  background-image: var(--journal-close-pressed);
+}
+
+.quest-map-svg[data-journal-canvas] .quest-page-boundary {
+  fill: none;
+  stroke: none;
+}

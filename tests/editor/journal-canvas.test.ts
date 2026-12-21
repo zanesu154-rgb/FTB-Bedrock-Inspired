@@ -1,0 +1,86 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it } from "vitest";
+import { JournalLines, JournalNodeArtwork } from "../../src/editor/JournalCanvas";
+import { journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
+import { fitJournalPages } from "../../src/export/layout";
+import { loadSampleConfig } from "../helpers";
+import { NodeArtwork } from "../../src/editor/NodeArtwork";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+it("draws journal nodes and orthogonal line pieces from the journal sprites", () => {
+  expect(orthogonalPath([{ x: 0, y: 0 }, { x: 10, y: 8 }])).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }]);
+  expect(journalRoute([{ x: 13, y: 0 }, { x: 20, y: 0 }, { x: 27, y: 8 }], { x: 0, y: 0 }, { x: 40, y: 20 }))
+    .toEqual([{ x: 14, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 6 }]);
+  expect(journalBadge("complete")).toBe("journal_badge_done");
+  expect(journalBadge("claimable")).toBe("journal_badge_claimable");
+  expect(journalBadge("locked")).toBe("journal_badge_lock");
+  expect(journalBadge("active")).toBeUndefined();
+  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 60 }, [])).toEqual([{ x: 50, y: 60 }, { x: 98, y: 60 }]);
+  expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 40 }, [{ id: "b", x: 112, y: 40 }, { id: "c", x: 112, y: 91 }]))
+    .toEqual([{ x: 50, y: 60 }, { x: 74, y: 60 }, { x: 74, y: 40 }, { x: 98, y: 40 }]);
+  expect(journalAutoPath({ id: "a", x: 112, y: 40 }, { id: "b", x: 36, y: 60 }, [])).toBeUndefined();
+  const sample = loadSampleConfig();
+  const wide = sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
+  expect(wide.width).toBeGreaterThan(320);
+  const fitted = fitJournalPages(sample).campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
+  expect(fitted.width).toBeLessThanOrEqual(320);
+  expect(fitted.height).toBeLessThanOrEqual(210);
+  expect(sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!.width).toBe(wide.width);
+
+  const corner = journalLinePieces([{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }]);
+  expect(corner.some(piece => piece.name === "journal_line_corner_tr")).toBe(true);
+  expect(corner.some(piece => piece.name === "journal_line_px")).toBe(true);
+  expect(corner.some(piece => piece.name === "journal_arrow_d")).toBe(true);
+
+  const fork = journalLinePieces([
+    { points: [{ x: 0, y: 4 }, { x: 12, y: 4 }], arrow: true },
+    { points: [{ x: 6, y: 4 }, { x: 6, y: 12 }], arrow: true },
+  ]);
+  expect(fork.some(piece => piece.name === "journal_line_t_down")).toBe(true);
+
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "locked", icon: "icon.png", selected: true, badges: true }),
+    createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
+  )));
+  const html = host.innerHTML;
+  expect(html).toContain("journal_node_default.png");
+  expect(html).not.toContain("journal_button_default.png");
+  expect(html).toContain("journal_badge_lock.png");
+  expect(html).toContain("node-ring");
+  expect(html).not.toContain("journal_slot.png");
+  expect(html).not.toContain("icon_lock.png");
+  expect(html).toContain("journal_line_corner_tr.png");
+  expect(html).toContain("journal_arrow_d.png");
+  expect(html).toContain("journal_line_px.png");
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "complete", selected: false, badges: true }),
+  )));
+  expect(host.innerHTML).toContain("journal_badge_done.png");
+  expect(host.innerHTML).not.toContain("journal_slot_done.png");
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "claimable", selected: false, badges: true, hover: true }),
+  )));
+  expect(host.innerHTML).toContain("journal_badge_claimable.png");
+  expect(host.innerHTML).toContain("journal_node_hover.png");
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "active", selected: false, pressed: true }),
+  )));
+  expect(host.innerHTML).toContain("journal_node_pressed.png");
+  expect(host.innerHTML).not.toContain("journal_badge_lock.png");
+  act(() => root.unmount());
+});
+
+it("keeps the quest-graph node artwork unchanged", () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() => root.render(createElement(NodeArtwork, {
+    skin: "adrift", shape: "circle", state: "active", icon: "icon.png", selected: false,
+  })));
+  expect(host.innerHTML).toMatchSnapshot();
+  act(() => root.unmount());
+});

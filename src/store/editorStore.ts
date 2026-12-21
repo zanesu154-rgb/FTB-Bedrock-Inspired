@@ -24,6 +24,7 @@ import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
 import { NODE_SIZE, boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
 import { MAX_ROW_STEP, NODE_STEP, arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
+import { clampJournalPage } from "../editor/journalLines";
 import type { PreviewMode } from "../editor/preview";
 import { newPageTitleKey, projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
@@ -441,6 +442,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }), state.lang);
     },
     resizePage(width, height, shift = { x: 0, y: 0 }) {
+      if (get().skinId === "journal") ({ width, height } = clampJournalPage(width, height));
       if (![width, height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 4096) ||
           ![shift.x, shift.y].every(Number.isSafeInteger)) return;
       const state = get();
@@ -449,13 +451,14 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(resizePageConfig(state, width, height, shift), state.lang);
     },
     generateChain(count, axis = "x", after, at, step = NODE_STEP) {
-      if (!Number.isInteger(step) || step < NODE_SIZE || step > MAX_ROW_STEP) return false;
+      if (!Number.isInteger(step) || step < (get().skinId === "journal" ? 16 : NODE_SIZE) || step > MAX_ROW_STEP) return false;
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
       const occupied = pageQuests(state);
       const parent = occupied.find((quest) => quest.id === after);
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
-      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step);
+      const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step)
+        .map(point => state.skinId === "journal" ? { ...point, y: Math.max(22, point.y) } : point);
       if (!canPlace(points, occupied, page)) return false;
       const used = reservedQuestIds(state);
       const lang = cloneLang(state.lang);
@@ -1550,7 +1553,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const pageId = uniqueId("page", new Set(chapter.pages.map((page) => page.id)));
       const next = mapCampaign(state.config, state.campaignId, (campaign) => ({
         ...campaign,
-        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, titleKey: newPageTitleKey(state.config, state.campaignId, state.chapterId, pageId), ...defaultPageSize(state.bookTarget) }] } : entry),
+        chapters: campaign.chapters.map((entry) => entry.id === state.chapterId ? { ...entry, pages: [...entry.pages, { id: pageId, titleKey: newPageTitleKey(state.config, state.campaignId, state.chapterId, pageId), ...(state.skinId === "journal" ? clampJournalPage(defaultPageSize(state.bookTarget).width, defaultPageSize(state.bookTarget).height) : defaultPageSize(state.bookTarget)) }] } : entry),
       }));
       commit(next, state.lang, { pageId, ...resetCamera });
     },

@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`keeps the quest-graph node artwork unchanged 1`] = `"<svg class="node-artwork" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><image class="node-frame" href="/skin/quests/background_uncomplete_circle.png" width="34" height="34"></image><image class="node-hover" href="/template/Quests_RP/textures/tzgq/start_hover_circle.png" width="34" height="34" preserveAspectRatio="none"></image><image class="node-icon" href="icon.png" x="7" y="7" width="20" height="20"></image></svg>"`;
