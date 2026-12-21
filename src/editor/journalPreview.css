@@ -526,7 +526,7 @@
 .journal-reward-dialog .preview-lottery-reel > :is(.fade-left, .fade-right) { display: block; }
 .journal-chapter-switch { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 
-.journal-book[data-editing] :is(.journal-list, .journal-ribbon, .journal-condition .journal-action) { pointer-events: none; }
+.journal-book[data-editing] .journal-condition .journal-action { pointer-events: none; }
 .journal-fields { width: 100%; height: 100%; }
 .journal-fields .journal-description { position: relative; min-height: 12px; }
 .journal-fields .detail-hotspot, .journal-fields .detail-inline {
@@ -536,15 +536,31 @@
   height: 100%;
   z-index: 4;
 }
-.journal-fields .detail-inline {
+.journal-fields :is(.journal-heading-title, .journal-description):has(.detail-inline) > span { visibility: hidden; }
+.journal-book .journal-fields .detail-inline {
+  appearance: none;
+  box-sizing: border-box;
   min-height: 0;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   font: inherit;
-  border: none;
-  color: var(--ink);
-  background: var(--paper);
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  color: inherit;
+  background: #bd893830;
   resize: none;
+  scrollbar-width: none;
 }
-.journal-fields .journal-description:has(textarea) { min-height: 40px; }
-.journal-fields .journal-count .detail-add { width: 12px; height: 12px; }
+.journal-fields .detail-add { flex: none; width: 18px; height: 18px; }
+.journal-fields .journal-condition .detail-add { position: absolute; top: 2px; left: 0; }
 .journal-fields .detail-hotspot:is(:hover,:focus-visible) { background: #bd893830; }
+
+/* The open journal uses the same 336 × 224 frame in both views, independent of graph height. */
+.shell[data-phone="portrait"] .canvas-content:has(.journal-book) {
+  min-height: min(calc(100vw * 224 / 336), 55dvh);
+  max-height: min(calc(100vw * 224 / 336), 55dvh);
+}

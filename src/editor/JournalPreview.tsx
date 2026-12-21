@@ -25,7 +25,7 @@ import type { Texture } from "./UiTexture";
 import "./journalPreview.css";
 
 type Props = {
-  edit?: { quest: Quest; phone: boolean };
+  edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void };
   claimed?: (quest: Quest, index: number) => boolean;
   campaign: Campaign;
   campaigns?: Campaign[];
@@ -209,13 +209,13 @@ export function JournalPreview(props: Props) {
       if (!enabled && chapter.hiddenUntilUnlocked) return null;
       const active = scoped === chapter;
       return <button key={chapter.id} className="journal-ribbon" data-journal-ribbon={chapter.id}
-        aria-pressed={active} disabled={!enabled || !!props.edit} title={text(chapter.titleKey)} aria-label={text(chapter.titleKey)}
+        aria-pressed={active} disabled={!enabled} title={text(chapter.titleKey)} aria-label={text(chapter.titleKey)}
         style={{ top: `calc(var(--journal-ribbon-top) + ${i} * var(--journal-ribbon-pitch))`, backgroundColor: journalColor(i, chapter.color) }}
         onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
     })}
-    <div className="journal-list" inert={!!props.edit}>
+    <div className="journal-list">
       {campaigns.length > 1 && !linked && !scoped
-        ? <button type="button" className="journal-series" data-journal-series="" onClick={() => props.openSeries?.()}>
+        ? <button type="button" className="journal-series" data-journal-series="" disabled={!!props.edit} onClick={() => props.openSeries?.()}>
           <McText text={label("all_quests")} />
         </button>
         : <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>}
@@ -240,7 +240,12 @@ export function JournalPreview(props: Props) {
               const highlight = journalHighlightWidth(nameLines, JOURNAL_WRAP.quest);
               return <button key={q.id} data-journal-quest={q.id} data-lines={lines} aria-pressed={q === quest} disabled={secret}
                 style={{ height: ROW + (lines - 1) * EXTRA }}
-                onClick={() => setSelected(q.id)}
+                onClick={() => {
+                  if (props.edit) {
+                    book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
+                    props.edit.select(q);
+                  } else setSelected(q.id);
+                }}
                 onContextMenu={event => { event.preventDefault(); props.contextQuest?.(q.id, event.clientX, event.clientY); }}>
                 <img className="journal-tree" data-last={last || undefined} src={art(last ? "tree_l" : "tree_t")} alt="" />
                 {!last && lines > 1 && <i className="journal-tree-more" style={{ height: (lines - 1) * EXTRA, backgroundImage: art("tree_v") ? `url("${art("tree_v")}")` : undefined }} />}
@@ -264,7 +269,7 @@ export function JournalPreview(props: Props) {
         {filters.map((id, index) => {
           const key = id === "complete" ? "done" : id;
           const width = journalFilterWidth(key);
-          return <button key={id} data-journal-filter={id} aria-pressed={filter === id}
+          return <button key={id} data-journal-filter={id} disabled={!!props.edit} aria-pressed={filter === id}
             style={{ left: index * 100 / 3 + "%" }}
             onClick={() => { setLinked(undefined); setFilter(id); }}>
             <i className="journal-filter-ring" style={{ width: journalFilterRing(key) }} />
@@ -274,7 +279,7 @@ export function JournalPreview(props: Props) {
       </div>
     </div>
     <div className="journal-paper">
-      {props.edit ? <DetailEditor quest={props.edit.quest} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
+      {props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
@@ -359,18 +364,19 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
   const image = (path: string) => textures.get(path)?.url ?? vanillaTextureUrl(path);
   const pin = activePin ? "unpin" : "pin";
   const chapter = campaign.chapters.find(c => c.id === quest.chapterId);
+  const addCondition = fields?.add("conditions");
   const finished = quest.conditions.filter(() => done).length;
   return <div className="journal-detail" data-journal-detail={quest.id}>
     <div className="journal-heading">
       <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
-      <div className="journal-heading-title"><McText text={text(quest.titleKey)} />{fields?.title}</div>
+      <div className="journal-heading-title"><span><McText text={text(quest.titleKey)} /></span>{fields?.title}</div>
       <JournalStamp text={label(state)} color={stampColors[state]} />
       <span className="journal-subtitle">{chapter && <McText text={text(chapter.titleKey)} />}</span>
     </div>
     <div className="journal-scroll">
-      <div className="journal-description"><McText text={text(quest.descriptionKey)} />{fields?.description}</div>
+      <div className="journal-description"><span><McText text={text(quest.descriptionKey)} /></span>{fields?.description}</div>
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}
-      <div className="journal-count">{label("tasks")}<i />{fields?.add("conditions")}<b>{finished}/{quest.conditions.length}</b></div>
+      <div className="journal-count">{label("tasks")}<i /><b>{finished}/{quest.conditions.length}</b></div>
       {quest.conditions.map((entry, index) => {
         const item = conditionIconItem(entry);
         const src = (item && icon(item)) || image(conditionArt(entry));
@@ -392,7 +398,8 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
             onClick={() => action === "submit" ? ask(quest, "tzgq.ui.consume_prompt") : checkOrClaim(quest)}>{label(action)}</button>}
         </div>;
       })}
-      <div className="journal-count">{label("rewards")}<i />{fields?.add("rewards")}<b>{quest.rewards.length}</b></div>
+      {addCondition && <div className="journal-condition">{addCondition}</div>}
+      <div className="journal-count">{label("rewards")}<i /><b>{quest.rewards.length}</b></div>
       <div className="journal-rewards">
         {quest.rewards.map((reward, i) => {
           const src = (reward.type === "item" ? icon(reward.itemId) : "icon" in reward && reward.icon && icon(reward.icon)) || image(rewardArt(reward));
@@ -415,6 +422,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
             {fields?.entry("rewards", i)}
           </JournalTip>;
         })}
+        {fields?.add("rewards")}
       </div>
     </div>
     {!fields && <div className="journal-buttons">

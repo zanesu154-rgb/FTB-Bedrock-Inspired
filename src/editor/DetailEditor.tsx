@@ -232,7 +232,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }:
           }} />;
   return <FieldIssues.Provider value={issues}>
     {journal ? <div ref={layer} className="journal-fields" data-detail-editor={quest.id}>
-      {journal({ title: titleField, description: descriptionField, entry: (group, i) => row(group, 0, i), add: group => row(group, 0, "add") })}
+      {journal({ title: titleField, description: descriptionField, entry: (group, i) => row(group, 0, i), add: group => quest[group].length < DETAIL_LIMIT ? row(group, 0, "add") : null })}
     </div> : createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
       <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("ui.edit")} aria-haspopup="dialog"
