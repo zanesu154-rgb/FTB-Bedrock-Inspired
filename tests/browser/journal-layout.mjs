@@ -88,10 +88,51 @@ try {
     }
   };
   await capture("desktop");
+  await page.evaluate(() => document.fonts.ready);
+  const textWidth = async (selector, text) => {
+    const clip = await book.locator(selector).filter({ hasText: text }).first().evaluate((el, expected) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && !node.textContent.includes(expected)) node = walker.nextNode();
+      const range = document.createRange();
+      range.selectNodeContents(node ?? el);
+      const box = range.getBoundingClientRect();
+      const unit = el.closest(".journal-book").getBoundingClientRect().width / 320;
+      return { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4, unit };
+    }, text);
+    const image = await page.screenshot({ clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height } });
+    const span = await page.evaluate(async source => {
+      const picture = new Image();
+      picture.src = source;
+      await picture.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      const context = canvas.getContext("2d");
+      context.drawImage(picture, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let left = canvas.width, right = -1;
+      for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (pixels[i] < 150 && pixels[i + 1] < 130) { left = Math.min(left, x); right = Math.max(right, x); }
+      }
+      return right < left ? 0 : right - left + 1;
+    }, "data:image/png;base64," + image.toString("base64"));
+    const unit = (await book.boundingBox()).width / 320;
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    return span / ratio / unit;
+  };
+  const near = (actual, expected) => Math.abs(actual - expected) <= expected * 0.03;
+  const readyWidth = await textWidth('[data-journal-quest="ready"] .journal-name', "准备出发");
+  assert.ok(near(readyWidth, 36), "准备出发 " + readyWidth);
   await checkFilters("zh", ["全部", "已完成", "进行中"]);
   const language = page.getByRole("combobox", { name: "预览语言" });
   await language.selectOption("en_US");
   await filter("active").getByText("Active", { exact: true }).waitFor();
+  const nightWidth = await textWidth('[data-journal-quest="hunter"] .journal-name', "Night Watch");
+  const tasksWidth = await textWidth(".journal-count", "Tasks");
+  assert.ok(near(nightWidth, 55), "Night Watch " + nightWidth);
+  assert.ok(near(tasksWidth, 28), "Tasks " + tasksWidth);
   await checkFilters("en", ["All", "Done", "Active"]);
   await language.selectOption("zh_CN");
   await filter("active").getByText("进行中", { exact: true }).waitFor();

@@ -1,3 +1,21 @@
+/* Journal preview uses the game advances. The site faces stay at their own size-adjust. */
+@font-face {
+  font-family: "Journal Latin";
+  src: url("../fonts/macsMinecraft-Regular.woff2") format("woff2");
+  font-display: swap;
+  size-adjust: 100%;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2027;
+}
+@font-face {
+  font-family: "Journal CJK";
+  src: url("../fonts/unifont-16.0.04.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  size-adjust: 112.5%;
+  unicode-range: U+2E80-9FFF, U+AC00-D7AF, U+F900-FAFF, U+FF00-FFEF, U+3000-303F;
+}
+
 /* Drawn at 1 UI unit = 1 CSS px. The parent scene scales the book as a whole. */
 .journal-book {
   --ruling: #c9b48a;
@@ -10,6 +28,7 @@
   width: var(--journal-book-w);
   height: var(--journal-book-h);
   color: var(--ink);
+  font-family: "Journal Latin", "Journal CJK", var(--fallback-font);
   font-size: 8px;
   line-height: 8px;
   image-rendering: pixelated;
