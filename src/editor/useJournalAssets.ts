@@ -7,7 +7,7 @@ const canvasSprites = [
   "line_corner_bl", "line_corner_br", "line_corner_tl", "line_corner_tr",
   "line_t_up", "line_t_down", "line_t_left", "line_t_right", "line_cross",
   "arrow_d", "arrow_u", "badge_lock",
-  "button_default", "button_hover", "button_pressed",
+  "node_default", "node_hover", "node_pressed",
   "close_default", "close_hover", "close_pressed", "dots",
 ].map(name => journalRoot + "journal_" + name + ".png");
 import type { SkinId } from "../skin/frames";

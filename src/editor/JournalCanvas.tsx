@@ -42,7 +42,7 @@ export function JournalNodeArtwork({ state, icon, selected, overflow, badges = f
   state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean; badges?: boolean; hover?: boolean; pressed?: boolean;
 }) {
   const badge = badges ? journalBadge(state) : undefined;
-  const button = pressed ? "journal_button_pressed" : hover ? "journal_button_hover" : "journal_button_default";
+  const button = pressed ? "journal_node_pressed" : hover ? "journal_node_hover" : "journal_node_default";
   return <svg className="journal-node-art" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE}
     viewBox={`0 0 ${JOURNAL_HIT_SIZE} ${JOURNAL_HIT_SIZE}`} aria-hidden="true" overflow="visible"
     data-journal-node="button" data-journal-button={pressed ? "pressed" : hover ? "hover" : "default"}>

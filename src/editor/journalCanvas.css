@@ -25,9 +25,9 @@
   box-sizing: border-box;
   width: 28px;
   height: 28px;
-  border: 4px solid transparent;
-  border-image-slice: 4 fill;
-  border-image-width: 4px;
+  border: 2px solid transparent;
+  border-image-slice: 2 fill;
+  border-image-width: 2px;
   border-image-repeat: stretch;
 }
 
@@ -79,7 +79,7 @@
 .journal-canvas-close {
   pointer-events: auto;
   position: absolute;
-  top: 3px;
+  top: 4px;
   width: 13px;
   height: 13px;
   padding: 0;

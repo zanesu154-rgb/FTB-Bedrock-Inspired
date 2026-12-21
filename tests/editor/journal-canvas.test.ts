@@ -48,7 +48,8 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
     createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
   )));
   const html = host.innerHTML;
-  expect(html).toContain("journal_button_default.png");
+  expect(html).toContain("journal_node_default.png");
+  expect(html).not.toContain("journal_button_default.png");
   expect(html).toContain("journal_badge_lock.png");
   expect(html).toContain("node-ring");
   expect(html).not.toContain("journal_slot.png");
@@ -65,11 +66,11 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
     createElement(JournalNodeArtwork, { state: "claimable", selected: false, badges: true, hover: true }),
   )));
   expect(host.innerHTML).toContain("journal_badge_claimable.png");
-  expect(host.innerHTML).toContain("journal_button_hover.png");
+  expect(host.innerHTML).toContain("journal_node_hover.png");
   act(() => root.render(createElement("svg", null,
     createElement(JournalNodeArtwork, { state: "active", selected: false, pressed: true }),
   )));
-  expect(host.innerHTML).toContain("journal_button_pressed.png");
+  expect(host.innerHTML).toContain("journal_node_pressed.png");
   expect(host.innerHTML).not.toContain("journal_badge_lock.png");
   act(() => root.unmount());
 });
