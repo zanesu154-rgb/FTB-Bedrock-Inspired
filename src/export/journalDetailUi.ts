@@ -197,7 +197,9 @@ function sharedControls(d: number): UiControl {
 function quantity(x: number, y: number, text: string): UiControl {
   return { ...box(x, y, 18, 18), type: "panel", layer: 8, controls: [{ quantity: {
     type: "label", text, localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right",
-    font_scale_factor: 1, layer: 9, size: [17, 9],
+    // Width follows the text so labels such as "Lv.2" may run left past the slot
+    // instead of being clipped, as vanilla item counts do.
+    font_scale_factor: 1, layer: 9, size: [Math.max(17, textWidth(text) + 1), 9],
     anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
   } }] };
 }
@@ -325,6 +327,8 @@ export function journalDetails(
         }),
         { rewards: heading("rewards", { ...label(String(quest.rewards.length), {}, HEADING_SCALE), localize: false },
           numberWidth(String(quest.rewards.length))) },
+        // Same 2-unit gap below the heading as condition slots (which sit at y 2 in their row).
+        { items_gap: { type: "panel", size: ["100%", 2] } },
         { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
       ],
     };
@@ -337,8 +341,8 @@ export function journalDetails(
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 1) },
-        { divider: image("title_divider", box(28, 14, 35, 3)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 19, "100% - 30px", 10), 1), color: faded } },
+        { divider: image("title_divider", box(28, 12, 35, 3)) },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1), color: faded } },
         { body: {
           ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
