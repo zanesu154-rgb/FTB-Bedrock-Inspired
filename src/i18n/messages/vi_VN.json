@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "Phân bố đều theo chiều ngang",
   "ui.distributeVertically": "Phân bố đều theo chiều dọc",
   "ui.spaceSiblingsVertically": "Giãn đều theo chiều dọc",
-  "ui.journalPageLimit": "Trang vượt quá 320×210",
+  "ui.journalPageLimit": "Trang vượt quá 312×184",
   "ui.pageExceedsBudget": "Trang vượt giới hạn",
   "ui.generate": "Tạo",
   "ui.count": "Số lượng",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Đang lưu, tải lên hoặc xuất. Vui lòng tải lại sau.",
   "ui.projects.actions": "Thao tác dự án",
   "ui.projects.open": "Mở",
-  "ui.projects.backup": "Xuất bản sao lưu"
+  "ui.projects.backup": "Xuất bản sao lưu",
+  "validation.journalNodeOutOfBounds": "Nhiệm vụ {p0} nằm ngoài khung trong của sơ đồ"
 }

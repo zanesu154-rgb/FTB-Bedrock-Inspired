@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "横に等間隔で配置",
   "ui.distributeVertically": "縦に等間隔で配置",
   "ui.spaceSiblingsVertically": "上下に等間隔で配置",
-  "ui.journalPageLimit": "ページが 320×210 を超えています",
+  "ui.journalPageLimit": "ページが 312×184 を超えています",
   "ui.pageExceedsBudget": "ページが上限を超えています",
   "ui.generate": "生成",
   "ui.count": "数量",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "保存、アップロード、またはエクスポート中です。後で再読み込みしてください。",
   "ui.projects.actions": "プロジェクトの操作",
   "ui.projects.open": "開く",
-  "ui.projects.backup": "バックアップをエクスポート"
+  "ui.projects.backup": "バックアップをエクスポート",
+  "validation.journalNodeOutOfBounds": "クエスト {p0} がフローチャートの内側枠の外にあります"
 }

@@ -18,6 +18,7 @@ import type { ImportedResources, ItemNames, PackReference } from "../editor/main
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { namedPageKey } from "../export/pageTitles";
+import { JOURNAL_FLOW } from "../export/journal";
 import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
 import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
@@ -103,20 +104,13 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
   if (ctx.skin.id === "journal") {
     for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
-      if (page.width > 320 || page.height > 210) issues.push({
+      if (page.width > JOURNAL_FLOW.inner.width || page.height > JOURNAL_FLOW.inner.height) issues.push({
         severity: "warning", code: "journal.page",
         message: message(ctx.siteLocale ?? "zh_CN", "validation.journalPageTooLarge", {
-          p0: page.id, p1: page.width, p2: page.height, p3: "320×210",
+          p0: page.id, p1: page.width, p2: page.height, p3: "312×184",
         }),
         loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
       });
-      for (const quest of campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)) {
-        if (quest.y < 20) issues.push({
-          severity: "warning", code: "journal.header",
-          message: message(ctx.siteLocale ?? "zh_CN", "validation.journalNodeInHeader", { p0: quest.id }),
-          loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, questId: quest.id },
-        });
-      }
     }
   }
   if (ctx.skin.id === "journal" && ctx.missingJournalAssets?.length) {

@@ -165,7 +165,11 @@ it("uses the journal book image and rejects tiled empty centers or a mismatched 
 });
 
 it("references every journal texture or lists it as phase-two art", async () => {
-  const { files } = await buildPackFiles(input());
+  const pack = input();
+  pack.config.campaigns[0].quests[0].rewards.push({
+    id: "roll", type: "random", pool: [{ weight: 1, reward: { type: "item", itemId: "minecraft:apple", count: 1 } }],
+  });
+  const { files } = await buildPackFiles(pack);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
   const phaseTwo = new Set([
     "journal_arrow_d.png", "journal_arrow_u.png", "journal_badge_locked.png",

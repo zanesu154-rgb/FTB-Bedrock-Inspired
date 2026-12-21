@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "Распределить по горизонтали",
   "ui.distributeVertically": "Распределить по вертикали",
   "ui.spaceSiblingsVertically": "Расставить по вертикали",
-  "ui.journalPageLimit": "Страница больше 320×210",
+  "ui.journalPageLimit": "Страница больше 312×184",
   "ui.pageExceedsBudget": "Страница превышает лимит",
   "ui.generate": "Создать",
   "ui.count": "Количество",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Идёт сохранение, загрузка или экспорт. Обновите страницу позже.",
   "ui.projects.actions": "Действия с проектом",
   "ui.projects.open": "Открыть",
-  "ui.projects.backup": "Экспортировать резервную копию"
+  "ui.projects.backup": "Экспортировать резервную копию",
+  "validation.journalNodeOutOfBounds": "Задание {p0} находится вне внутренней рамки схемы"
 }

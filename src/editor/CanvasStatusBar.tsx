@@ -35,7 +35,7 @@ export function CanvasStatusBar({ cursor, page }: { cursor?: { x: number; y: num
     `${uiText("ui.cursor")} ${cursor ? `${Math.round(cursor.x)}, ${Math.round(cursor.y)}` : "—"}`,
     `${uiText("ui.selected")} ${selectedIds(selection).length}`,
     ...(page ? [`${uiText("ui.page")} ${page.width}×${page.height}`] : []),
-    ...(journal && page && (page.width > 320 || page.height > 210) ? [uiText("ui.journalPageLimit")] : []),
+    ...(journal && page && (page.width > 312 || page.height > 184) ? [uiText("ui.journalPageLimit")] : []),
     `${uiText("ui.previewLanguage")} ${projectLabels[locale]}`,
   ];
   return <div className="canvas-status-bar" data-status-bar>{parts.map(part => <span key={part}>{part}</span>)}</div>;

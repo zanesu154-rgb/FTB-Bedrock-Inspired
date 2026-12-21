@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "Distribute horizontally",
   "ui.distributeVertically": "Distribute vertically",
   "ui.spaceSiblingsVertically": "Space vertically",
-  "ui.journalPageLimit": "Page exceeds 320×210",
+  "ui.journalPageLimit": "Page exceeds 312×184",
   "ui.pageExceedsBudget": "Page exceeds budget",
   "ui.generate": "Generate",
   "ui.count": "Count",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Saving, uploading or exporting. Please refresh later.",
   "ui.projects.actions": "Project actions",
   "ui.projects.open": "Open",
-  "ui.projects.backup": "Export backup"
+  "ui.projects.backup": "Export backup",
+  "validation.journalNodeOutOfBounds": "Quest {p0} sits outside the flowchart inner frame"
 }

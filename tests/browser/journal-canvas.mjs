@@ -21,20 +21,17 @@ try {
   await button("外观").click();
   await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("journal");
   await canvas.locator("[data-journal-node]").first().waitFor();
-  assert.equal(await canvas.locator(".journal-canvas-bg").count(), 1);
-  const pageBox = await canvas.locator(".journal-canvas-bg").evaluate(bg => {
-    const page = bg.ownerSVGElement.querySelector(".quest-page-boundary");
-    return {
-      bg: [bg.getAttribute("x"), bg.getAttribute("y"), bg.getAttribute("width"), bg.getAttribute("height")],
-      page: [page.getAttribute("x"), page.getAttribute("y"), page.getAttribute("width"), page.getAttribute("height")],
-      stroke: getComputedStyle(page).stroke,
-    };
+  assert.equal(await page.locator("[data-journal-flow-shell]").count(), 1);
+  const shell = await page.locator("[data-journal-flow-shell]").evaluate(el => {
+    const view = el.querySelector("[data-journal-flow-viewport]");
+    return { shell: [el.style.width, el.style.height], view: [view.style.width, view.style.height] };
   });
-  assert.deepEqual(pageBox.bg, pageBox.page);
-  assert.equal(pageBox.stroke, "none");
+  assert.deepEqual(shell, { shell: ["320px", "210px"], view: ["312px", "184px"] });
+  assert.ok(await canvas.locator("[data-page-resize]").count() > 0);
+  assert.notEqual(await canvas.locator(".quest-page-boundary").evaluate(el => getComputedStyle(el).stroke), "none");
   assert.ok(await canvas.locator('[data-journal-node="button"] .journal-node-button').count() > 0);
-  assert.equal(await canvas.locator("[data-journal-header] .journal-canvas-title").innerText(), "流程图");
-  assert.equal(await canvas.locator(".journal-canvas-close").count(), 1);
+  assert.equal(await page.locator("[data-journal-header] .journal-canvas-title").innerText(), "流程图");
+  assert.equal(await page.locator(".journal-canvas-close").count(), 1);
   assert.equal(await canvas.locator("[data-journal-badge]").count(), 0);
   assert.equal(await canvas.locator('[data-journal-node="done"]').count(), 0);
   assert.ok(await canvas.locator('[data-journal-line="journal_line_px"]').count() > 0);
@@ -55,7 +52,7 @@ try {
   await button("编辑").click();
   await canvas.locator("[data-journal-node]").first().waitFor();
   await canvas.screenshot({ path: "/opt/cursor/artifacts/journal-canvas.png" });
-  await canvas.locator(".journal-canvas-close").click();
+  await page.locator(".journal-canvas-close").click();
   await canvas.locator(".node-artwork").first().waitFor();
   assert.equal(await canvas.locator("[data-journal-node]").count(), 0);
 } finally {

@@ -90,13 +90,17 @@ function paperDialog(control: UiControl): UiControl {
     const face = item.controls?.find(group => group.face)?.face;
     if (face?.texture === "textures/tzgq/start_hover") {
       face.texture = "textures/tzgq/journal/journal_button_default";
+      face.alpha = 1;
       const press = item.controls?.find(group => group.press)?.press;
       const highlight = press?.controls?.find(group => group.highlight)?.highlight;
-      if (highlight) highlight.texture = "textures/tzgq/journal/journal_button_hover";
+      if (highlight) {
+        highlight.texture = "textures/tzgq/journal/journal_button_hover";
+        highlight.alpha = 1;
+      }
       if (press && !press.controls?.some(group => group.pressed)) {
         press.pressed_control = "pressed";
         press.controls = [...(press.controls ?? []), { pressed: {
-          ...highlight, texture: "textures/tzgq/journal/journal_button_pressed",
+          ...highlight, texture: "textures/tzgq/journal/journal_button_pressed", alpha: 1,
         } }];
       }
     }
@@ -126,9 +130,9 @@ function fitDialog(control: UiControl): UiControl {
   dialog.offset = [0, 0];
   const buttons = (dialog.controls ?? []).flatMap(group => Object.values(group))
     .filter(item => item.controls?.some(child => child.press));
-  const buttonWidth = buttons.length > 1 ? Math.floor((inner - 6) / buttons.length) : inner;
+  const buttonWidth = buttons.length > 1 ? (width - 16 - 6) / 2 : 84;
   buttons.forEach((button, index) => {
-    const x = buttons.length === 1 ? 8 : 8 + index * (buttonWidth + 6);
+    const x = buttons.length === 1 ? (width - 84) / 2 : 8 + index * (buttonWidth + 6);
     button.offset = [x, height - 24];
     button.size = [buttonWidth, 16];
     const press = button.controls?.find(group => group.press)?.press;
@@ -335,7 +339,7 @@ export function journalDetails(
       ],
     };
 
-    const dialogs = detailRewardDialogs(quest, prefix, d, language, textures, "prototype", viewport, strips, animations);
+    const dialogs = detailRewardDialogs(quest, prefix, d, language, textures, "journal", viewport, strips, animations);
     for (const group of dialogs) for (const key of Object.keys(group)) group[key] = modal(group[key]);
     const texture = foreground?.(quest.icon, page.campaignId + "/" + quest.id) ?? quest.icon;
     controls.push({ ["tzgq_detail_" + id]: gate(detailMarker(id), 0, {

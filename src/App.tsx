@@ -1798,7 +1798,7 @@ function LangEditor() {
   </div>;
 }
 
-function SkinPanel() {
+export function SkinPanel() {
   const edgeWidth = useEditor(state => state.edgeWidth);
   const bookTarget = useEditor(state => state.bookTarget);
   const setBookTarget = useEditor(state => state.setBookTarget);
@@ -1808,6 +1808,7 @@ function SkinPanel() {
   const importBlobs = useEditor((state) => state.importBlobs);
   return (
     <div className="space-y-3">
+      {skinId !== "journal" && <>
       <label className="field">{uiText("ui.targetDevice")}
         <MiddleSelect value={bookTarget.kind} onChange={event => {
           const kind = event.target.value;
@@ -1824,11 +1825,12 @@ function SkinPanel() {
           const number = Number(value);
           if (Number.isFinite(number)) setBookTarget({ ...bookTarget, [axis]: Math.max(80, Math.min(1024, Math.round(number))) });
         }} />)}
-      <label className="field">{uiText("ui.connectionWidth")}
+      </>}
+      {skinId !== "journal" && <label className="field">{uiText("ui.connectionWidth")}
         <MiddleSelect value={edgeWidth} onChange={event => setEdgeWidth(Number(event.target.value) as typeof edgeWidth)}>
           <option value={4}>{uiText("ui.thin")}（4）</option><option value={6}>{uiText("ui.medium")}（6）</option><option value={8}>{uiText("ui.thick")}（8）</option>
         </MiddleSelect>
-      </label>
+      </label>}
       <label className="block">{uiText("ui.skin")}
         <MiddleSelect data-tour="skin" aria-label={uiText("ui.skin")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
@@ -1837,7 +1839,7 @@ function SkinPanel() {
         </MiddleSelect>
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
-      <BookBackgroundCard />
+      {skinId !== "journal" && <BookBackgroundCard />}
       <BookItemPanel />
       <section className="icon-assets">
         <h3>{uiText("ui.iconAssets")}</h3>

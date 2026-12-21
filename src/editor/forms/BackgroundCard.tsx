@@ -29,10 +29,14 @@ export function BookBackgroundCard() {
 }
 
 export function ChapterBackgroundCard({ chapterId }: { chapterId: string; value?: BackgroundConfig | null }) {
+  const journal = useEditor(state => state.skinId === "journal");
+  if (journal) return null;
   return <LayerEditor scope="chapter" chapterId={chapterId} />;
 }
 
 export function PageBackgroundCard() {
+  const journal = useEditor(state => state.skinId === "journal");
+  if (journal) return null;
   return <LayerEditor scope="page" />;
 }
 

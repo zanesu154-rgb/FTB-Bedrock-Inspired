@@ -9,6 +9,8 @@ export function slotCount(value?: string | number) {
 export const JOURNAL_FIRST_ROW = 17;
 // Book coordinates use the book image's top-left as the origin. UI units.
 export const JOURNAL_BOOK = [320, 208] as const;
+/** Fixed flowchart popup. The inner box is the editable area below the title bar. */
+export const JOURNAL_FLOW = { width: 320, height: 210, inner: { x: 4, y: 22, width: 312, height: 184 } } as const;
 export const JOURNAL_LEFT_PAGE = { x: 10, y: 9, right: 120, bottom: 198 };
 export const JOURNAL_RIGHT_PAGE = { x: 131, y: 8, right: 305, bottom: 199 };
 export const JOURNAL_LEFT_CONTENT = { x: 14, y: 13, width: 102, height: 181 };

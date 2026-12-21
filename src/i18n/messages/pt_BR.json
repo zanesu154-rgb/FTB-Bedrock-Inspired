@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "Distribuir horizontalmente",
   "ui.distributeVertically": "Distribuir verticalmente",
   "ui.spaceSiblingsVertically": "Espaçar verticalmente",
-  "ui.journalPageLimit": "A página passa de 320×210",
+  "ui.journalPageLimit": "A página passa de 312×184",
   "ui.pageExceedsBudget": "A página excede o limite",
   "ui.generate": "Gerar",
   "ui.count": "Quantidade",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "Salvando, enviando ou exportando. Atualize a página mais tarde.",
   "ui.projects.actions": "Ações do projeto",
   "ui.projects.open": "Abrir",
-  "ui.projects.backup": "Exportar backup"
+  "ui.projects.backup": "Exportar backup",
+  "validation.journalNodeOutOfBounds": "A missão {p0} está fora da moldura interna do fluxograma"
 }

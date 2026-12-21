@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "가로 간격 균등 배분",
   "ui.distributeVertically": "세로 간격 균등 배분",
   "ui.spaceSiblingsVertically": "위아래 간격 맞추기",
-  "ui.journalPageLimit": "페이지가 320×210을 초과합니다",
+  "ui.journalPageLimit": "페이지가 312×184을 초과합니다",
   "ui.pageExceedsBudget": "페이지 한도 초과",
   "ui.generate": "생성",
   "ui.count": "수량",
@@ -2073,5 +2073,6 @@
   "ui.update.busy": "저장, 업로드 또는 내보내기 중입니다. 나중에 새로고침하세요.",
   "ui.projects.actions": "프로젝트 작업",
   "ui.projects.open": "열기",
-  "ui.projects.backup": "백업 내보내기"
+  "ui.projects.backup": "백업 내보내기",
+  "validation.journalNodeOutOfBounds": "퀘스트 {p0}이(가) 순서도 안쪽 틀 밖에 있습니다"
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
@@ -6,7 +6,10 @@ import {
   JOURNAL_MAX_LINES, JOURNAL_RIBBON, JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT,
   JOURNAL_RIGHT_PAGE, JOURNAL_WRAP, stampColors, slotCount,
 } from "../export/journal";
-import { textWidth } from "../export/tooltipText";
+import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "../export/tooltipText";
+import { lotteryAnimated } from "../export/lottery";
+import { rewardTooltipExtra } from "../export/detailUi";
+import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
 import { conditionIconItem } from "../schema/conditionArt";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
@@ -21,6 +24,10 @@ import "./journalPreview.css";
 
 type Props = {
   campaign: Campaign;
+  campaigns?: Campaign[];
+  openSeries?: () => void;
+  openCampaign?: (id: string) => void;
+  openReward?: (questId: string, index: number) => void;
   related: Record<string, string[]>;
   details: { id: string; quest: Quest }[];
   textures: ReadonlyMap<string, Texture>;
@@ -40,7 +47,6 @@ const filters = ["all", "complete", "active"] as const;
 const prefix = "textures/tzgq/journal/journal_";
 const ROW = 11;
 const EXTRA = 10;
-const DIALOG_WIDTH = Math.round(JOURNAL_BOOK[0] * 0.6);
 const RIBBON_TAIL = 4;
 
 /** Line count follows the project's main language, using the same wrap as export. */
@@ -120,7 +126,7 @@ const bookVars = {
   "--journal-stamp-h": STAMP_PANEL.height + "px",
   "--journal-wrap-quest": JOURNAL_WRAP.quest + "px",
   "--journal-wrap-chapter": JOURNAL_WRAP.chapter + "px",
-  "--journal-dialog-w": DIALOG_WIDTH + "px",
+  "--journal-dialog-w": "192px",
   "--journal-row": ROW + "px",
   "--journal-extra": EXTRA + "px",
 } as CSSProperties;
@@ -136,6 +142,7 @@ export function JournalPreview(props: Props) {
   const selection = useEditor(state => state.selection);
   const [selected, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
+  const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const scoped = chapters.find(c => scope === c.id && unlocked(c));
@@ -203,7 +210,11 @@ export function JournalPreview(props: Props) {
         onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
     })}
     <div className="journal-list">
-      <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>
+      {campaigns.length > 1 && !linked && !scoped
+        ? <button type="button" className="journal-series" data-journal-series="" onClick={() => props.openSeries?.()}>
+          <McText text={label("all_quests")} />
+        </button>
+        : <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>}
       <i className="journal-top-dots" />
       <div className="journal-scroll">
         {groups.filter(g => g.locked || g.rows.length).map(g => {
@@ -264,7 +275,7 @@ export function JournalPreview(props: Props) {
     <img className="journal-clip" src={art("clip")} alt="" />
     <button className="journal-close" aria-label={text("tzgq.ui.close")} onClick={props.close} />
     {confirm && <div className="journal-dialog-shield" data-journal-dialog="">
-      <div className="journal-dialog">
+        <div className="journal-dialog journal-confirm" style={{ height: 16 + 8 + journalLines(text(confirm.prompt), 160).split("\n").length * 10 + 8 + 16 + 8 }}>
         <p>{text(confirm.prompt)}</p>
         <div className="journal-dialog-buttons">
           <button className="journal-action" onClick={() => setConfirm(undefined)}>{text("tzgq.ui.back")}</button>
@@ -283,7 +294,21 @@ function JournalStamp({ text, color }: { text: string; color: string }) {
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask }:
+function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const wrapped = lines.flatMap(line => wrapTooltipText(line, TOOLTIP_MAX_WIDTH).split("\n"));
+  const hintLines = hint ? wrapTooltipText(hint, TOOLTIP_MAX_WIDTH).split("\n") : [];
+  return <span className="journal-tip-host" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
+    {children}
+    {open && (wrapped.length > 0 || hintLines.length > 0) && <span className="preview-tooltip journal-tip" role="tooltip"
+      style={{ borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")` }}>
+      {wrapped.map((line, index) => <span key={index}><McText text={line} /></span>)}
+      {hintLines.map((line, index) => <span key={"h" + index} className="journal-tip-hint"><McText text={line} /></span>)}
+    </span>}
+  </span>;
+}
+
+function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask, openReward }:
   Props & { showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
@@ -310,7 +335,9 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         const action = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         const count = "count" in entry && slotCount(entry.count);
         return <div key={index} className="journal-condition">
-          <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{count && !done && <span>{count}</span>}</div>
+          <JournalTip lines={[entryName("condition." + index)]}>
+            <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{count && !done && <span>{count}</span>}</div>
+          </JournalTip>
           <div className="journal-condition-name">{entryName("condition." + index)}</div>
           <div className="journal-progress" data-done={done}>
             {done ? label("done") : <>
@@ -329,11 +356,19 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
           const count = slotCount(rewardCountText(reward));
           const claimed = state === "complete";
           const claimable = state === "claimable";
-          return <button key={i} className="journal-slot" data-done={claimed} data-claimable={claimable} title={entryName("reward." + i)}
-            disabled={!claimable} onClick={() => ask(quest, "tzgq.ui.claim_prompt")}>
-            {src && <img src={src} alt="" />}
-            {count && !claimable && !claimed && <span>{count}</span>}
-          </button>;
+          const hint = reward.type === "choice" ? "choose" : lotteryAnimated(reward) ? "lottery" : "claim";
+          const extra = rewardTooltipExtra(reward, "tzgq.detail." + detailId + ".reward." + i);
+          const lines = [entryName("reward." + i), ...(extra?.lines ?? []).map(line => text(line.text))];
+          return <JournalTip key={i} lines={lines} hint={claimable ? text("tzgq.ui.detail_click_" + hint) : undefined}>
+            <button className="journal-slot" data-done={claimed} data-claimable={claimable}
+              onClick={() => {
+                if (reward.type === "choice" || (reward.type === "random" && lotteryAnimated(reward))) openReward?.(quest.id, i);
+                else if (claimable) ask(quest, "tzgq.ui.claim_prompt");
+              }}>
+              {src && <img src={src} alt="" />}
+              {count && !claimable && !claimed && <span>{count}</span>}
+            </button>
+          </JournalTip>;
         })}
       </div>
     </div>
@@ -344,6 +379,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         </button>}
       {state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.inspect")}</button>}
       {state === "claimable" && <button className="journal-claim journal-action" onClick={() => ask(quest, "tzgq.ui.claim_prompt")}>{text("tzgq.ui.claim")}</button>}
+      {state === "claimable" && quest.rewards.length > 1 && <button className="journal-claim-all journal-action" onClick={() => ask(quest, "tzgq.ui.claim_all_quest_prompt")}>{text("tzgq.ui.claim_all_quest")}</button>}
     </div>
   </div>;
 }
