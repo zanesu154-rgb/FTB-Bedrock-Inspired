@@ -35,9 +35,12 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(row, "name").offset).toEqual([22, 0]);
     const count = child(row, "count");
     expect(count).toMatchObject({
-      offset: [22, 12], size: [22, 9], anchor_from: "top_left", anchor_to: "top_left",
+      offset: [22, 12], size: [expect.any(Number), 9], anchor_from: "top_left", anchor_to: "top_left",
       collection_index: d + 5 + i,
     });
+    // The bar starts 3 after the count, whose width fits the widest "n/n" at scale 1.
+    expect(child(row, "bar@chest.journal_progress_" + i).offset).toEqual([22 + Number(count.size?.[0]) + 3, 15]);
+    expect(child(count, "text").font_scale_factor).toBe(1);
     expect(child(count, "text")).toMatchObject({
       text: "#hover_text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false, color: [0.23, 0.17, 0.13],
     });
@@ -55,7 +58,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
     expect(row.controls?.some(group => group.empty)).toBe(false);
     const bar = child(row, "bar@chest.journal_progress_" + i);
-    expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15] });
+    expect(bar.size).toEqual([60, 3]);
     const visit = (control: UiControl) => {
       if (typeof control.offset?.[1] === "number" && typeof control.size?.[1] === "number") {
         expect(control.offset[1] + control.size[1]).toBeLessThanOrEqual(23);
@@ -76,19 +79,20 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   }
   const tasksLine = child(child(body, "tasks"), "line");
   const rewardsLine = child(child(body, "rewards"), "line");
-  expect(tasksLine).toMatchObject({ type: "stack_panel", size: ["100%", 9], anchor_from: "bottom_left", anchor_to: "bottom_left" });
-  expect(rewardsLine).toMatchObject({ type: "stack_panel", size: ["100%", 9], anchor_from: "bottom_left", anchor_to: "bottom_left" });
+  expect(tasksLine).toMatchObject({ type: "stack_panel", size: ["100%", 10], anchor_from: "bottom_left", anchor_to: "bottom_left" });
+  expect(rewardsLine).toMatchObject({ type: "stack_panel", size: ["100%", 10], anchor_from: "bottom_left", anchor_to: "bottom_left" });
   const tasksAmountPanel = child(tasksLine, "amount");
   // The bound label keeps its own collection_panel; directly under the stack it loses the slot binding.
-  expect(tasksAmountPanel).toMatchObject({ type: "collection_panel", collection_name: "container_items", size: [expect.any(Number), 9] });
+  expect(tasksAmountPanel).toMatchObject({ type: "collection_panel", collection_name: "container_items", size: [expect.any(Number), 10] });
   const tasksAmount = child(tasksAmountPanel, "text");
-  const rewardsAmount = child(rewardsLine, "amount");
+  const rewardsAmount = child(child(rewardsLine, "amount"), "text");
   // Slot-bound text is empty at layout time, so the width is fixed to the widest "n/n".
-  expect(tasksAmount).toMatchObject({ type: "label", text_alignment: "right", text: "#hover_text", collection_index: d + 37 });
+  // Numbers sit 2 lower so their baseline meets the dots.
+  expect(tasksAmount).toMatchObject({ type: "label", text_alignment: "right", text: "#hover_text", collection_index: d + 37, offset: [0, 2], font_scale_factor: 1 });
   expect(tasksAmountPanel.size?.[0]).toBeGreaterThan(0);
-  expect(rewardsAmount).toMatchObject({ type: "label", size: ["default", 9], text_alignment: "right" });
-  expect(child(tasksLine, "caption").size).toEqual(["default", 9]);
-  expect(child(rewardsLine, "caption").size).toEqual(["default", 9]);
+  expect(rewardsAmount).toMatchObject({ type: "label", offset: [0, 2], text_alignment: "right", font_scale_factor: 1 });
+  expect(child(tasksLine, "caption")).toMatchObject({ size: ["default", 10], font_scale_factor: 1 });
+  expect(child(rewardsLine, "caption")).toMatchObject({ size: ["default", 10], font_scale_factor: 1 });
   expect(child(child(tasksLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
   expect(child(child(rewardsLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
   expect(tasksAmount.bindings).toEqual([
@@ -144,7 +148,7 @@ it("references the shared progress bar at the first-pack size without a visibili
   const row = child(body, "condition_0");
   expect(child(row, "name").offset).toEqual([22, 0]);
   const count = child(row, "count");
-  expect(count).toMatchObject({ offset: [22, 12], size: [22, 9], anchor_from: "top_left", anchor_to: "top_left", collection_index: pages[0].detailStart! + 5 });
+  expect(count).toMatchObject({ offset: [22, 12], size: [expect.any(Number), 9], anchor_from: "top_left", anchor_to: "top_left", collection_index: pages[0].detailStart! + 5 });
   expect(child(count, "text")).toMatchObject({
     text: "#hover_text", collection_index: pages[0].detailStart! + DETAIL_PROGRESS_START, color: [0.23, 0.17, 0.13],
   });
@@ -152,7 +156,7 @@ it("references the shared progress bar at the first-pack size without a visibili
     { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" },
   ]);
   const bar = child(row, "bar@chest.journal_progress_0");
-  expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15], collection_index: pages[0].detailStart! + 5 });
+  expect(bar).toMatchObject({ size: [60, 3], offset: [22 + Number(count.size?.[0]) + 3, 15], collection_index: pages[0].detailStart! + 5 });
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
   expect(child(row, "completed").offset).toEqual([22, 12]);
   expect(child(definitions.journal_progress_0, "fill_30")).toMatchObject({ size: [30, 3] });

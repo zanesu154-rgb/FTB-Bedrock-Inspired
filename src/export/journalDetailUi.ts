@@ -202,26 +202,35 @@ function quantity(x: number, y: number, text: string): UiControl {
   } }] };
 }
 
-// A bound label has no text when the layout is measured, so "default" width
-// collapses to 0. Callers with a slot-bound amount pass the widest text it can show,
-// and keep the collection_panel wrapper: a stack_panel between the label and its
-// collection breaks the slot binding in game.
-function heading(section: string, amount: UiControl, width: number | "default" = "default"): UiControl {
+// Numbers and section titles use font scale 1: the bitmap font only keeps even
+// stroke widths at whole-number scales (0.8 drew "1/1" with uneven "1"s).
+const HEADING_SCALE = 1;
+// A slot-bound label has no text when the layout is measured, so "default"
+// width collapses to 0; callers pass the widest text the amount can show. The
+// label keeps its own collection_panel: a stack_panel between a bound label and
+// its collection breaks the slot binding in game. The number sits 2 lower so its
+// baseline meets the leader dots.
+function heading(section: string, amount: UiControl, width: number): UiControl {
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
-    type: "stack_panel", orientation: "horizontal", size: [full, 9],
+    type: "stack_panel", orientation: "horizontal", size: [full, 10],
     anchor_from: "bottom_left", anchor_to: "bottom_left",
     controls: [
-      { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85), size: ["default", 9] } },
-      { gap_left: { type: "panel", size: [3, 9] } },
-      { dots: { type: "panel", size: ["fill", 9], controls: [{ line: {
+      { caption: { ...label("tzgq.ui.journal_" + section, {}, HEADING_SCALE), size: ["default", 10] } },
+      { gap_left: { type: "panel", size: [3, 10] } },
+      { dots: { type: "panel", size: ["fill", 10], controls: [{ line: {
         ...image("dots"), tiled: true, size: ["100%", 1],
         anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1],
       } }] } },
-      { gap_right: { type: "panel", size: [3, 9] } },
-      { amount: { ...amount, size: [width, 9], text_alignment: "right" } },
+      { gap_right: { type: "panel", size: [3, 10] } },
+      { amount: { ...panel, size: [width, 10], controls: [{ text: {
+        ...amount, ...box(0, 2, full, 9), text_alignment: "right", font_scale_factor: HEADING_SCALE,
+      } }] } },
     ],
   } }] };
 }
+const numberWidth = (text: string) => textWidth(text) + 1;
+// Count text as compactCount writes it, so the slot never outgrows its box.
+const countText = (value: number) => value < 1000 ? String(value) : value < 1e6 ? "9.9k" : "9.9m";
 
 // The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
 // condition index shares one definition across all quests in the book.
@@ -251,7 +260,6 @@ export function journalDetails(
   for (const page of pages) for (const { quest, id } of page.details ?? []) {
     const prefix = "tzgq.detail." + id;
     const body = "journal_body_" + id.replaceAll("-", "_");
-    const amount = box("100% - 24px", 0, 24, full);
     const rewards: Group[] = [];
     quest.rewards.slice(0, DETAIL_LIMIT).forEach((reward, i) => {
       const x = i * 22;
@@ -283,12 +291,14 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right"),
-          Math.ceil(textWidth(`${quest.conditions.length}/${quest.conditions.length}`) * 0.8) + 1) },
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
+          numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
+          const total = countText(entry.type === "scoreboard" ? entry.min : "count" in entry && typeof entry.count === "number" ? entry.count : 1);
+          const countWidth = numberWidth(`${total}/${total}`);
           const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
@@ -300,20 +310,21 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, 22, 9), 0.65)) },
+              { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, countWidth, 9), HEADING_SCALE)) },
               { completed: gate("|show_done|", status, {
                 ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 0.75),
                 color: [91 / 255, 140 / 255, 58 / 255],
               }) },
               // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
-              { ["bar@chest." + bar]: gate("|show_bar|", status, box(47, 15, 60, 3)) },
+              { ["bar@chest." + bar]: gate("|show_bar|", status, box(22 + countWidth + 3, 15, 60, 3)) },
               { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
                 ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
               })) },
             ],
           } };
         }),
-        { rewards: heading("rewards", { ...label(String(quest.rewards.length), amount, 0.8), localize: false, text_alignment: "right" }) },
+        { rewards: heading("rewards", { ...label(String(quest.rewards.length), {}, HEADING_SCALE), localize: false },
+          numberWidth(String(quest.rewards.length))) },
         { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
       ],
     };
