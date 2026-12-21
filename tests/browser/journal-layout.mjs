@@ -38,17 +38,17 @@ try {
       const paper = rect(".journal-paper");
       const clip = rect(".journal-clip");
       const unit = clip.width / 58;
-      const gaps = [...root.querySelectorAll("[data-journal-quest]")].map(row => {
-        const twig = getComputedStyle(row, "::before");
-        return (row.firstElementChild.getBoundingClientRect().left - row.getBoundingClientRect().left) / unit
-          - parseFloat(twig.left) - parseFloat(twig.width);
-      });
+      const rows = [...root.querySelectorAll("[data-journal-quest]")].map(row => ({
+        height: row.getBoundingClientRect().height / unit,
+        lines: Number(row.dataset.lines),
+        tree: row.querySelector(".journal-tree")?.getAttribute("src") ?? "",
+      }));
       return { dx: (clip.left + clip.width / 2 - paper.left - paper.width / 2) / unit,
-        bite: (clip.bottom - paper.top) / unit, gaps };
+        bite: (clip.bottom - paper.top) / unit, rows };
     });
     assert.ok(Math.abs(measurements.dx) < 0.05, JSON.stringify(measurements));
     assert.ok(Math.abs(measurements.bite - 2) < 0.05, JSON.stringify(measurements));
-    assert.ok(measurements.gaps.every(gap => Math.abs(gap - 2) < 0.05), JSON.stringify(measurements));
+    assert.ok(measurements.rows.every(row => Math.abs(row.height - (11 + (row.lines - 1) * 10)) < 0.05 && row.tree), JSON.stringify(measurements));
     if (process.argv[2]) {
       await mkdir(process.argv[2], { recursive: true });
       await page.locator(".package-viewport").screenshot({ path: process.argv[2] + "/" + name + ".png" });
@@ -61,10 +61,12 @@ try {
       await filter(id).click();
       await filter(id).hover();
       const valid = await strip.evaluate(el => {
-        const span = el.querySelector('[aria-pressed="true"] span');
-        const style = getComputedStyle(span);
-        const button = getComputedStyle(span.parentElement);
-        const ring = span.getBoundingClientRect();
+        const selected = el.querySelector('[aria-pressed="true"]');
+        const span = selected.querySelector("span");
+        const ringEl = selected.querySelector(".journal-filter-ring");
+        const style = getComputedStyle(ringEl);
+        const button = getComputedStyle(selected);
+        const ring = ringEl.getBoundingClientRect();
         const unit = ring.height / 18;
         const clear = [...el.querySelectorAll("span")].every(other => {
           if (other === span) return true;
@@ -74,12 +76,11 @@ try {
           return getComputedStyle(other).borderImageSource === "none" &&
             (text.right < ring.left || text.left > ring.right);
         });
-        const top = el.getBoundingClientRect().top + unit;
-        const bottom = el.closest(".journal-list").getBoundingClientRect().bottom;
-        const center = ring.top + unit * 9;
-        return Math.abs(center - (top + bottom) / 2) < unit * 0.05 &&
-          clear && ring.top > top && ring.bottom < bottom &&
-          span.offsetHeight === 18 && style.padding === "5px 8px" &&
+        const cell = selected.getBoundingClientRect();
+        const center = ring.top + ring.height / 2;
+        return Math.abs(center - (cell.top + cell.height / 2)) < unit * 0.05 &&
+          clear && ring.height / unit > 17.5 && ring.height / unit < 18.5 &&
+          span.offsetHeight === 10 && Math.abs(ring.width / unit - 37) < 0.6 &&
           style.borderImageSource !== "none" && button.outlineStyle === "none" &&
           button.backgroundColor === "rgba(0, 0, 0, 0)";
       });
@@ -87,11 +88,64 @@ try {
     }
   };
   await capture("desktop");
+  await page.evaluate(() => document.fonts.ready);
+  const textWidth = async (selector, text) => {
+    const clip = await book.locator(selector).filter({ hasText: text }).first().evaluate((el, expected) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && !node.textContent.includes(expected)) node = walker.nextNode();
+      const range = document.createRange();
+      range.selectNodeContents(node ?? el);
+      const box = range.getBoundingClientRect();
+      const unit = el.closest(".journal-book").getBoundingClientRect().width / 320;
+      return { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4, unit };
+    }, text);
+    const image = await page.screenshot({ clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height } });
+    const span = await page.evaluate(async source => {
+      const picture = new Image();
+      picture.src = source;
+      await picture.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.width;
+      canvas.height = picture.height;
+      const context = canvas.getContext("2d");
+      context.drawImage(picture, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let left = canvas.width, right = -1;
+      for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (pixels[i] < 150 && pixels[i + 1] < 130) { left = Math.min(left, x); right = Math.max(right, x); }
+      }
+      return right < left ? 0 : right - left + 1;
+    }, "data:image/png;base64," + image.toString("base64"));
+    const unit = (await book.boundingBox()).width / 320;
+    const ratio = await page.evaluate(() => devicePixelRatio);
+    return span / ratio / unit;
+  };
+  const near = (actual, expected) => Math.abs(actual - expected) <= expected * 0.03;
+  const readyWidth = await textWidth('[data-journal-quest="ready"] .journal-name', "准备出发");
+  assert.ok(near(readyWidth, 36), "准备出发 " + readyWidth);
   await checkFilters("zh", ["全部", "已完成", "进行中"]);
   const language = page.getByRole("combobox", { name: "预览语言" });
   await language.selectOption("en_US");
   await filter("active").getByText("Active", { exact: true }).waitFor();
+  const nightWidth = await textWidth('[data-journal-quest="hunter"] .journal-name', "Night Watch");
+  const tasksWidth = await textWidth(".journal-count", "Tasks");
+  assert.ok(near(nightWidth, 55), "Night Watch " + nightWidth);
+  assert.ok(near(tasksWidth, 28), "Tasks " + tasksWidth);
   await checkFilters("en", ["All", "Done", "Active"]);
+  const clipped = await book.evaluate(root => [...root.querySelectorAll("*")].flatMap(el => {
+    const style = getComputedStyle(el);
+    if (style.overflowY === "auto" || style.overflowY === "scroll") return [];
+    const text = [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    if (!text || el.clientHeight === 0) return [];
+    const line = parseFloat(style.lineHeight) || 10;
+    if (style.webkitLineClamp && style.webkitLineClamp !== "none") {
+      return el.clientHeight + 0.5 < line ? [el.className + " short " + el.clientHeight] : [];
+    }
+    return el.scrollHeight > el.clientHeight ? [el.className + " " + el.textContent.trim() + " " + el.scrollHeight + ">" + el.clientHeight] : [];
+  }));
+  assert.deepEqual(clipped, []);
   await language.selectOption("zh_CN");
   await filter("active").getByText("进行中", { exact: true }).waitFor();
   await entry("hunter").click();
@@ -140,6 +194,7 @@ try {
   await book.locator(".journal-pin").click();
   await book.locator(".journal-inspect").click();
   await book.locator(".journal-claim").click();
+  await book.locator("[data-journal-confirm]").click();
   await filter("complete").click();
   await entry("ready").waitFor();
   await book.locator('.journal-rewards [data-done="true"]').first().waitFor();
