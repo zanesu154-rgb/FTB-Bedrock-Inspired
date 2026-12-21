@@ -962,7 +962,40 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       }
       for (const group of item.controls ?? []) Object.values(group).forEach(button);
     };
-    button(control.controls!.find(group => group.modal_body)!.modal_body);
+    const body = control.controls!.find(group => group.modal_body)!.modal_body;
+    button(body);
+    const width = 192;
+    const rows = (body.controls ?? []).filter(group => Object.keys(group)[0]?.startsWith("modal_button_"));
+    const footer = rows.filter(group => {
+      const item = Object.values(group)[0];
+      return Number(item.offset?.[1] ?? 0) >= 40;
+    });
+    const list = rows.filter(group => !footer.includes(group));
+    body.anchor_from = "center";
+    body.anchor_to = "center";
+    body.offset = [0, 0];
+    const title = body.controls?.find(group => group.modal_title)?.modal_title;
+    const message = body.controls?.find(group => group.modal_message)?.modal_message;
+    const text = message ?? title;
+    if (title && message) title.size = [0, 0];
+    if (text) {
+      text.offset = [8, 8];
+      text.size = [width - 16, "default"];
+    }
+    const listTop = 8 + 12 + 8;
+    list.forEach((group, index) => {
+      const item = Object.values(group)[0];
+      item.offset = [8, listTop + index * 18];
+      item.size = [width - 16, 16];
+    });
+    const height = listTop + list.length * 18 + 8 + 16 + 8;
+    body.size = [width, height];
+    const buttonWidth = Math.floor((width - 16 - 6 * Math.max(0, footer.length - 1)) / Math.max(1, footer.length));
+    footer.forEach((group, index) => {
+      const item = Object.values(group)[0];
+      item.offset = [8 + index * (buttonWidth + 6), height - 24];
+      item.size = [footer.length === 1 ? width - 16 : buttonWidth, 16];
+    });
   }
   return control;
 }

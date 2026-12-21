@@ -9,7 +9,6 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
-import { NORMALIZED_HOVER } from "./statusBadge";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -37,11 +36,12 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
       ...box(0, 0, full, full), type: "label", text: "#text", localize: false,
       color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
       collection_index: slot,
-      bindings: [
-        { binding_name: "#hover_text", binding_type: "collection",
-          binding_collection_name: collection, binding_condition: "always" },
-        { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
-      ],
+      bindings: [{
+        binding_name: "#hover_text", binding_type: "collection",
+        binding_collection_name: collection, binding_condition: "always",
+      }, {
+        binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text",
+      }],
     } }],
   };
 }
@@ -109,9 +109,80 @@ function paperDialog(control: UiControl): UiControl {
   return control;
 }
 
+const JOURNAL_DIALOG_WIDTH = Math.round(JOURNAL_BOOK[0] * 0.6);
+
+function placeButton(button: UiControl, x: number | string, y: number | string, width: number) {
+  button.offset = [x, y];
+  button.size = [width, 16];
+  button.anchor_from = "top_left";
+  button.anchor_to = "top_left";
+  const press = button.controls?.find(group => group.press)?.press;
+  if (press) press.size = [width, 16];
+  const caption = button.controls?.find(group => group.caption)?.caption;
+  if (caption) caption.size = [width - 2, 12];
+}
+
+// Width is 60% of the book. Height follows 8 + text + 8 + 16 + 8.
+function compactDialog(control: UiControl): UiControl {
+  const dialog = control.controls?.find(group => group.dialog)?.dialog;
+  if (!dialog) return control;
+  const width = JOURNAL_DIALOG_WIDTH;
+  const inner = width - 16;
+  const buttonWidth = Math.floor((inner - 6) / 2);
+  dialog.size = [width, "100%c"];
+  const frame = dialog.controls?.find(group => group.frame)?.frame;
+  if (frame) frame.size = [width, "100%c"];
+  dialog.anchor_from = "center";
+  dialog.anchor_to = "center";
+  dialog.offset = [0, 0];
+  const prompts = (dialog.controls ?? []).filter(group => {
+    const item = Object.values(group)[0];
+    return item?.type === "label";
+  });
+  for (const group of prompts) {
+    const item = Object.values(group)[0];
+    item.offset = [8, 8];
+    item.size = [inner, "default"];
+    item.anchor_from = "top_left";
+    item.anchor_to = "top_left";
+  }
+  const buttons = (dialog.controls ?? []).flatMap(group => Object.entries(group))
+    .filter(([, item]) => item.controls?.some(child => child.press));
+  buttons.forEach(([, item], index) => {
+    const x = buttons.length === 1 ? Math.round((width - buttonWidth) / 2) : 8 + index * (buttonWidth + 6);
+    placeButton(item, x, 0, buttons.length === 1 ? inner : buttonWidth);
+  });
+  const extras = (dialog.controls ?? []).filter(group => !group.frame && !prompts.includes(group)
+    && !buttons.some(([name]) => group[name]));
+  // Content height: top pad, prompt, gap, button, bottom pad. The prompt uses default height,
+  // so the dialog grows with the wrapped text instead of a fixed frame.
+  const bodyControls: Group[] = [
+    { pad_top: { type: "panel", size: [width, 8] } },
+    ...prompts.map(group => {
+      const [name, item] = Object.entries(group)[0];
+      return { [name]: { ...item, offset: [8, 0] as [number, number], size: [inner, "default"] as [number, string] } };
+    }),
+    ...extras,
+    { pad_mid: { type: "panel", size: [width, 8] } },
+    { journal_dialog_actions: {
+      type: "panel", size: [width, 16],
+      controls: buttons.map(([name, item]) => ({ [name]: item })),
+    } },
+    { pad_bottom: { type: "panel", size: [width, 8] } },
+  ];
+  dialog.controls = [
+    ...(dialog.controls ?? []).filter(group => group.frame),
+    { journal_dialog_body: {
+      type: "stack_panel", orientation: "vertical", size: [width, "100%c"],
+      controls: bodyControls,
+    } },
+  ];
+  return control;
+}
+
 function modal(control: UiControl): UiControl {
   return {
-    ...paperDialog(control), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
+    ...compactDialog(paperDialog(control)), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
     size: [...JOURNAL_BOOK], offset: [-JOURNAL_RIGHT_CONTENT.x, -JOURNAL_RIGHT_CONTENT.y],
   };
 }
@@ -167,18 +238,20 @@ function quantity(x: number, y: number, text: string): UiControl {
 }
 
 function heading(section: string, amount: UiControl): UiControl {
-  const cell = (size: [Length, Length], child: Group): UiControl => ({ type: "panel", size, controls: [child] });
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
-    type: "stack_panel", orientation: "horizontal", size: [full, full], controls: [
-      { caption_cell: cell(["100%c", "100%"], { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85),
-        size: ["default", "default"], anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] } }) },
-      { gap_left: { type: "panel", size: [3, "100%"] } },
-      { dots_cell: cell(["fill", "100%"], { dots: { ...image("dots"), tiled: true, size: ["100%", 1],
-        anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -2] } }) },
-      { gap_right: { type: "panel", size: [3, "100%"] } },
-      { amount_cell: cell(["100%c", "100%"], { amount: { ...amount, size: ["default", 9],
-        anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, 0] } }) },
-    ] } }] };
+    type: "stack_panel", orientation: "horizontal", size: [full, 9],
+    anchor_from: "bottom_left", anchor_to: "bottom_left",
+    controls: [
+      { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85), size: ["default", 9] } },
+      { gap_left: { type: "panel", size: [3, 9] } },
+      { dots: { type: "panel", size: ["fill", 9], controls: [{ line: {
+        ...image("dots"), tiled: true, size: ["100%", 1],
+        anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1],
+      } }] } },
+      { gap_right: { type: "panel", size: [3, 9] } },
+      { amount: { ...amount, size: ["default", 9], text_alignment: "right" } },
+    ],
+  } }] };
 }
 
 // The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
@@ -241,11 +314,7 @@ export function journalDetails(
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", (() => {
-          const count = slotCountLabel(d + 37, {}, 0.8, "right");
-          count.controls![0].text.size = ["default", 9];
-          return count;
-        })()) },
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, 0.8, "right").controls![0].text) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;

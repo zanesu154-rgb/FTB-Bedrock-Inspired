@@ -41,8 +41,10 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(count, "text")).toMatchObject({
       text: "#text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false, color: [0.23, 0.17, 0.13],
     });
-    expect(child(count, "text").bindings?.map(binding => binding.binding_type)).toEqual(["collection", "view"]);
-    expect(child(count, "text").bindings?.[1]).toMatchObject({ target_property_name: "#text" });
+    expect(child(count, "text").bindings).toEqual([
+      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" },
+      { binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text" },
+    ]);
     expect(child(row, "completed")).toMatchObject({
       collection_index: d + 5 + i, offset: [22, 12], anchor_from: "top_left",
     });
@@ -75,23 +77,20 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   }
   const tasksLine = child(child(body, "tasks"), "line");
   const rewardsLine = child(child(body, "rewards"), "line");
-  const tasksAmount = child(child(tasksLine, "amount_cell"), "amount");
-  const rewardsAmount = child(child(rewardsLine, "amount_cell"), "amount");
-  expect(child(tasksLine, "amount_cell").size).toEqual(["100%c", "100%"]);
-  expect(child(rewardsLine, "amount_cell").size).toEqual(["100%c", "100%"]);
-  expect(tasksAmount).toMatchObject({ type: "collection_panel", size: ["default", 9], anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [0, 0] });
-  expect(child(tasksAmount, "text").size).toEqual(["default", 9]);
-  expect(rewardsAmount.anchor_from).toBe(tasksAmount.anchor_from);
-  expect(rewardsAmount.anchor_to).toBe(tasksAmount.anchor_to);
-  expect(rewardsAmount.offset).toEqual(tasksAmount.offset);
-  expect(child(child(tasksLine, "caption_cell"), "caption")).toMatchObject({ anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
-  expect(child(child(rewardsLine, "caption_cell"), "caption")).toMatchObject({ anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
-  expect(child(child(tasksLine, "dots_cell"), "dots")).toMatchObject({ anchor_from: "bottom_left", offset: [0, -2], size: ["100%", 1] });
-  expect(child(child(rewardsLine, "dots_cell"), "dots")).toMatchObject({ anchor_from: "bottom_left", offset: [0, -2], size: ["100%", 1] });
-  expect(child(tasksAmount, "text")).toMatchObject({
-    text: "#text", collection_index: d + 37, shadow: false, color: [0.23, 0.17, 0.13],
-  });
-  expect(child(tasksAmount, "text").bindings?.[1]).toMatchObject({ binding_type: "view", target_property_name: "#text" });
+  expect(tasksLine).toMatchObject({ type: "stack_panel", size: ["100%", 9], anchor_from: "bottom_left", anchor_to: "bottom_left" });
+  expect(rewardsLine).toMatchObject({ type: "stack_panel", size: ["100%", 9], anchor_from: "bottom_left", anchor_to: "bottom_left" });
+  const tasksAmount = child(tasksLine, "amount");
+  const rewardsAmount = child(rewardsLine, "amount");
+  expect(tasksAmount).toMatchObject({ type: "label", size: ["default", 9], text_alignment: "right", text: "#text", collection_index: d + 37 });
+  expect(rewardsAmount).toMatchObject({ type: "label", size: ["default", 9], text_alignment: "right" });
+  expect(child(tasksLine, "caption").size).toEqual(["default", 9]);
+  expect(child(rewardsLine, "caption").size).toEqual(["default", 9]);
+  expect(child(child(tasksLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
+  expect(child(child(rewardsLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
+  expect(tasksAmount.bindings).toEqual([
+    { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" },
+    { binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text" },
+  ]);
   const items = child(body, "items");
   expect(child(items, "reward_claimable_2")).toMatchObject({
     collection_index: d + 13, texture: "textures/tzgq/journal/journal_badge_claimable", size: [7, 7],
@@ -138,7 +137,8 @@ it("references the shared progress bar at the first-pack size without a visibili
   expect(child(count, "text")).toMatchObject({
     text: "#text", collection_index: pages[0].detailStart! + DETAIL_PROGRESS_START, color: [0.23, 0.17, 0.13],
   });
-  expect(child(count, "text").bindings?.[1]?.target_property_name).toBe("#text");
+  expect(child(count, "text").bindings?.[0]).toMatchObject({ binding_condition: "always", binding_name: "#hover_text" });
+  expect(child(count, "text").bindings?.[1]?.source_property_name).toBe("(((#hover_text - '§f') - '§o') - '§r')");
   const bar = child(row, "bar@chest.journal_progress_0");
   expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15], collection_index: pages[0].detailStart! + 5 });
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
