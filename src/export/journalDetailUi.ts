@@ -9,7 +9,6 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
-import { NORMALIZED_HOVER } from "./statusBadge";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -34,14 +33,15 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
   return {
     ...panel, ...position, layer: 5,
     controls: [{ text: {
-      ...box(0, 0, full, full), type: "label", text: "#text", localize: false,
+      ...box(0, 0, full, full), type: "label", text: "#hover_text", localize: false,
       color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
       collection_index: slot,
-      bindings: [
-        { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" },
-        { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
-        { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
-      ],
+      // Same binding as the BTB count, which is verified in game. The script
+      // prefixes the text with §r so the item-name §f/§o codes reset to ink.
+      bindings: [{
+        binding_name: "#hover_text", binding_type: "collection",
+        binding_collection_name: collection, binding_condition: "always",
+      }],
     } }],
   };
 }

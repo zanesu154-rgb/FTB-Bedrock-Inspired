@@ -82,6 +82,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
       const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
       slots[5 + i].text += `|bar:${level}|`;
+      // Item names render as white italic (§f§o); §r resets the count to the label's ink.
+      slots[31 + i].text = "§r" + slots[31 + i].text;
       if (saved.done) slots[5 + i].text += "|show_done|";
       else {
         slots[5 + i].text += "|show_bar||show_count||show_qty|";
@@ -151,7 +153,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
   if (journal) {
     const done = quest.conditions.filter(entry => record.conditions[entry.id]?.done).length;
     // Slot 0 is the back button. Slot 37 is the unused graph next-arrow slot in journal mode.
-    data(37, `${done}/${quest.conditions.length}`);
+    data(37, `§r${done}/${quest.conditions.length}`);
     // The footer delegates to the same reward action (including choices and
     // lotteries), preserving the original revision checks and confirmations.
     if (state === "claimable" && slots[1]?.action?.kind === "inspect") {

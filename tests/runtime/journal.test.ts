@@ -91,8 +91,8 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {
   const { rows, click, start, index, container, claim, submit } = await journal();
-  expect(container.getItem(start + 37)?.nameTag).toBe("0/1");
-  expect(container.getItem(start + 31)?.nameTag).toBe("0/1");
+  expect(container.getItem(start + 37)?.nameTag).toBe("§r0/1");
+  expect(container.getItem(start + 31)?.nameTag).toBe("§r0/1");
   expect(container.getItem(start + 37)?.nameTag).not.toBe("");
   expect(container.getItem(start + 31)?.nameTag).not.toBe("");
   expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0||show_bar||show_count||show_qty||show_action|");
@@ -173,7 +173,7 @@ it("writes positive journal tags for unfinished, partial, done, claimable and cl
   expect(unfinished[11].text).toBe("|reward||show_qty|");
   const partial = slots({ conditions: { goal: { count: 1 } }, rewards: {} }, "active");
   expect(partial[5].text).toContain("|incomplete||bar:30||show_bar||show_count||show_qty|");
-  expect(partial[31].text).toBe("1/2");
+  expect(partial[31].text).toBe("§r1/2");
   const done = slots({ complete: true, conditions: { goal: { count: 2, done: true } }, rewards: {} }, "claimable");
   expect(done[5].text).toContain("|done|");
   expect(done[5].text).toContain("|show_done|");
@@ -188,7 +188,7 @@ it("writes positive journal tags for unfinished, partial, done, claimable and cl
   }, { conditions: {}, rewards: {} }, "active", false, ...Array(8), true);
   expect(check[5].text).toContain("|show_action|");
   expect(check[5].text).toContain("|show_count|");
-  expect(check[31].text).toBe("0/1");
+  expect(check[31].text).toBe("§r0/1");
 });
 
 it("keeps journal inspect on the detail action slot and hides it after the quest is finished", async () => {
@@ -204,7 +204,7 @@ it("keeps journal inspect on the detail action slot and hides it after the quest
   const claimable = detailSlots(quest, { complete: true, conditions: { goal: { count: 1, done: true } }, rewards: {} },
     "claimable", false, ...Array(8), true);
   expect(claimable[1]).toMatchObject({ text: "|enabled|claim|", action: { kind: "claim" } });
-  expect(claimable[31].text).toBe("1/1");
+  expect(claimable[31].text).toBe("§r1/1");
   const claimed = detailSlots(quest, {
     complete: true, conditions: { goal: { count: 1, done: true } }, rewards: { gift: { state: "claimed" } },
   }, "complete", false, ...Array(8), true);
