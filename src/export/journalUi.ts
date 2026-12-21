@@ -66,17 +66,26 @@ const ROW = 11;
 // - a row stays visible unless its slot says |blank| (unused rows get a blank item);
 // - each gap is shown when either of the two rows beside it asks for it, so the
 //   gap survives a click on either one.
-function journalRow(slot: number): UiControl {
+// A two-line name (|l2|) adds a 10-unit second line, requested by the row and by
+// the row after it (|pl2|) like the gaps. The branch continues on it for middle
+// quests (|l2c|), and the highlight covers it when selected (|l2s|).
+const LINE2 = 10;
+function journalRow(slot: number, next?: number): UiControl {
   const caption = (group: boolean): UiControl => ({
-    ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
-    ...(!group && { size: ["default", 10], max_size: ["100%", 10], offset: [0, 1] }),
+    ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", "default"]),
+    max_size: [group ? "100% - 10px" : "100%", ROW - 1 + LINE2],
+    ...(!group && { size: ["default", "default"], offset: [0, 1] }),
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
-  return panel([4, 0], ["100% - 4px", "100%c"], [{
-    line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
+  const tall = { type: "panel", size: ["100%", ROW + LINE2] } as UiControl;
+  return panel([4, 0], ["100% - 4px", "100%c"], [
+    { tall: when("|l2|", tall) },
+    ...(next === undefined ? [] : [{ tall_next: visible(next, hasTag("|pl2|"), tall) }]),
+    { line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
       { branch: when("|cont|", art("tree_t", [3, 0], [3, ROW])) },
+      { branch_2: when("|l2c|", art("tree_v", [3, ROW], [1, LINE2])) },
       { corner: when("|last|", art("tree_l", [3, 0], [3, 6])) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 2], [7, 7])) },
@@ -92,10 +101,12 @@ function journalRow(slot: number): UiControl {
       { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", ROW], [
         { name: caption(false) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", ROW])) },
+        { selected_2: when("|l2s|", art("highlight", [-2, ROW], ["100%sm + 4px", LINE2])) },
       ])) },
       { press: when("|press|", press(slot)) },
-    ])),
-  }]);
+      { press_2: when("|l2|", press(slot, [0, ROW], ["100%", LINE2])) },
+    ])) },
+  ]);
 }
 
 function bookmarks(pages: BuiltPage[]): Children {
@@ -178,7 +189,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
         }) })));
       return [
         ...(i ? [{ ["chapter_gap_" + i]: gap(6, [slot - 1, "|gn|"], [slot, "|group|"]) }] : []),
-        { ["journal_row_" + i]: journalRow(slot) },
+        { ["journal_row_" + i]: journalRow(slot, last ? undefined : slot + 1) },
         // As in the reference book, no line joins a chapter to its first quest.
         { ["tree_gap_" + i]: gap(1, [slot, "|open|"], ...(last ? [] : [[slot + 1, "|ao|"] as [number, string]])) },
       ];

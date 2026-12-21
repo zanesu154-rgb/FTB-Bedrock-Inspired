@@ -6,7 +6,7 @@ import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 type Slot = { text: string; action?: { kind: string; id?: string } };
 type Handler = (...params: unknown[]) => void;
 
-async function journal(description = "") {
+async function journal(description = "", wide: string[] = []) {
   const config = minimal();
   const book = config.campaigns[0];
   const chapter = book.chapters[0];
@@ -39,7 +39,7 @@ async function journal(description = "") {
   const submit = vi.fn(), claim = vi.fn();
   let pinned = false;
   const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["populate", "pollDetail", "pollModal"], {
-    ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
+    JOURNAL_WIDE: wide, ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
     read: () => ({}), write: vi.fn(), inspect: vi.fn(), scopeFor: () => scope, submit, claim,
     recordFor: (_: unknown, q: { id: string }) => ({
       revision: 0, complete: ["done", "claimable"].includes(q.id), rewards: {}, conditions: {},
@@ -103,6 +103,20 @@ it("marks gaps on both neighbouring rows and fills unused rows, so a clicked row
   expect(view.slots.length).toBe((view as unknown as { journal: { start: number } }).journal.start);
   // Flags never push the localization key out of place.
   for (const row of list.slice(0, used)) expect(row.text.slice(0, 64)).toMatch(/^\|.*_*$/);
+});
+
+it("gives wide names a pre-wrapped key and a second line requested by both neighbours", async () => {
+  const ready = node("ready").titleKey;
+  const { view } = await journal("", [ready]);
+  const list = view.slots.slice(17);
+  const at = list.findIndex(row => row.text.endsWith("tzgq.jl." + ready));
+  expect(at).toBeGreaterThan(0);
+  expect(list[at].text).toContain("|l2|");
+  expect(list[at].text).toContain("|l2c|");
+  expect(list[at].text).toContain("|l2s|");
+  expect(list[at].text.slice(64)).toBe("tzgq.jl." + ready);
+  expect(list[at + 1].text).toContain("|pl2|");
+  expect(list.filter(row => row.text.includes("|l2|"))).toHaveLength(1);
 });
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {

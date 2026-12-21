@@ -19,6 +19,7 @@ import { addSidebarLanguage } from "./sidebarText";
 import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
+import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalTwoLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
@@ -532,6 +533,29 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (!detailLang[locale] && input.lang[locale]) {
       detailLang[locale] = derive(locale, { ...languageTemplate(input.template, locale, detailLang), ...authored(locale) });
     }
+  }
+
+  // Long journal list names get a pre-wrapped key in every language; the script
+  // gives those rows a second line (docs/spec/journal-layout.md §3.2).
+  if (journal) {
+    const wide: string[] = [];
+    const names = input.config.campaigns.flatMap(campaign => [
+      ...campaign.chapters.map(chapter => [chapter.titleKey, JOURNAL_WRAP.chapter] as const),
+      ...campaign.quests.map(quest => [quest.titleKey, JOURNAL_WRAP.quest] as const),
+    ]);
+    // The project's main language (the editor language) decides which rows get two
+    // lines; other languages reuse that layout and clip when longer.
+    const main = [input.siteLocale, "zh_CN", "en_US"].find(locale => locale && detailLang[locale as keyof typeof detailLang]);
+    const mainTable = detailLang[main as keyof typeof detailLang] ?? {};
+    for (const [key, width] of names) {
+      if (wide.includes(key) || mainTable[key] === undefined || !journalTwoLines(mainTable[key], width).includes("\n")) continue;
+      wide.push(key);
+      for (const strings of Object.values(detailLang)) {
+        if (strings[key] !== undefined) strings[JOURNAL_WRAP_KEY + key] = journalTwoLines(strings[key], width);
+      }
+    }
+    const settings = new TextDecoder().decode(files.get(SETTINGS_SCRIPT));
+    putText(files, SETTINGS_SCRIPT, settings + `export const JOURNAL_WIDE = ${JSON.stringify(wide)};\n`);
   }
 
   const timeReady = {

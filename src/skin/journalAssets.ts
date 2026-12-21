@@ -5,7 +5,7 @@ const sprites = [
   ...sliced, "arrow_l", "badge_claimable", "badge_done", "arrow_r", "clip", "corner_back_default", "corner_back_hover",
   "corner_back_pressed", "dots", "fold_closed", "fold_open", "icon_frame", "icon_pin", "book",
   "icon_unpin", "ribbon", "ribbon_selected", "scroll", "slot",
-  "slot_done", "title_divider", "tree_t", "tree_l", "state_active", "state_claimable", "state_complete", "state_locked",
+  "slot_done", "title_divider", "tree_t", "tree_l", "tree_v", "state_active", "state_claimable", "state_complete", "state_locked",
 ];
 export const journalAssets = [
   ...sprites.map(name => journalRoot + "journal_" + name + ".png"),
