@@ -58,7 +58,7 @@ async function journal(description = "") {
     container.setItem(built.modalStart + offset);
     chest.pollModal(view);
   };
-  const rows = () => view.slots.slice(17).map(row => row.text.slice(48));
+  const rows = () => view.slots.slice(17).filter(row => row.text !== "|blank|").map(row => row.text.slice(64));
   const index = (id: string) => view.slots.findIndex(slot => slot.action?.id === id);
   return { view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
 }
@@ -87,6 +87,22 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
   click(3);
   expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("claimable").titleKey,
     "extra.title", node("another").titleKey]);
+});
+
+it("marks gaps on both neighbouring rows and fills unused rows, so a clicked row cannot reflow the list", async () => {
+  const { view, rows } = await journal();
+  const list = view.slots.slice(17);
+  const used = rows().length;
+  // Row 0 is the open first chapter; the row after it asks for the tree gap too.
+  expect(list[0].text).toContain("|open|");
+  expect(list[1].text).toContain("|ao|");
+  // The row before the second chapter asks for the chapter gap.
+  const second = list.findIndex((row, i) => i > 0 && row.text.includes("|group|"));
+  expect(list[second - 1].text).toContain("|gn|");
+  expect(list.slice(used).every(row => row.text === "|blank|")).toBe(true);
+  expect(view.slots.length).toBe((view as unknown as { journal: { start: number } }).journal.start);
+  // Flags never push the localization key out of place.
+  for (const row of list.slice(0, used)) expect(row.text.slice(0, 64)).toMatch(/^\|.*_*$/);
 });
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {
