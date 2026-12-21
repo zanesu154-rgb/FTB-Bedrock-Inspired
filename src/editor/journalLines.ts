@@ -1,6 +1,7 @@
 import type { Point } from "./geometry";
 
-export const JOURNAL_NODE_SIZE = 26;
+export const JOURNAL_NODE_SIZE = 18;
+export const JOURNAL_HIT_SIZE = 24;
 export const JOURNAL_LINE_COLOR = "#6E523A";
 
 export type JournalDir = "l" | "r" | "u" | "d";
@@ -163,6 +164,5 @@ export function journalLinePieces(paths: readonly { points: readonly Point[]; ar
 export function journalBadge(state: string) {
   if (state === "complete") return "journal_badge_done";
   if (state === "claimable") return "journal_badge_claimable";
-  if (state === "locked") return "journal_badge_locked";
   return undefined;
 }

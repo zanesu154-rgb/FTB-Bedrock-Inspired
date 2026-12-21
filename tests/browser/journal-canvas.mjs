@@ -22,6 +22,18 @@ try {
   await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("journal");
   await canvas.locator("[data-journal-node]").first().waitFor();
   assert.equal(await canvas.locator(".journal-canvas-bg").count(), 1);
+  const pageBox = await canvas.locator(".journal-canvas-bg").evaluate(bg => {
+    const page = bg.ownerSVGElement.querySelector(".quest-page-boundary");
+    return {
+      bg: [bg.getAttribute("x"), bg.getAttribute("y"), bg.getAttribute("width"), bg.getAttribute("height")],
+      page: [page.getAttribute("x"), page.getAttribute("y"), page.getAttribute("width"), page.getAttribute("height")],
+      stroke: getComputedStyle(page).stroke,
+    };
+  });
+  assert.deepEqual(pageBox.bg, pageBox.page);
+  assert.equal(pageBox.stroke, "none");
+  assert.ok(await canvas.locator('[data-journal-node="slot"] .journal-node-frame').count() > 0);
+  assert.ok(await canvas.locator("[data-journal-badge='locked']").count() > 0);
   assert.ok(await canvas.locator('[data-journal-line="journal_line_px"]').count() > 0);
   assert.ok(await canvas.locator("[data-journal-line^='journal_arrow_']").count() > 0);
   const journalGeometry = await geometry();

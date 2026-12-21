@@ -1,10 +1,11 @@
 import { publicUrl } from "../publicUrl";
 import type { QuestState } from "../export/contract";
-import { journalBadge, journalLinePieces, JOURNAL_NODE_SIZE, type JournalLinePiece } from "./journalLines";
+import { journalBadge, journalLinePieces, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, type JournalLinePiece } from "./journalLines";
 import type { Point } from "./geometry";
 import "./journalCanvas.css";
 
 const root = "template/Quests_RP/textures/tzgq/journal/";
+const inset = (JOURNAL_HIT_SIZE - JOURNAL_NODE_SIZE) / 2;
 
 export function journalArt(name: string) {
   return publicUrl(root + name + ".png");
@@ -17,14 +18,25 @@ export function JournalCanvasBackground({ x, y, width, height }: { x: number; y:
   </foreignObject>;
 }
 
-export function JournalNodeArtwork({ state, icon, selected }: { state: QuestState; icon?: string | null; selected: boolean }) {
+export function JournalNodeArtwork({ state, icon, selected, overflow }: {
+  state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean;
+}) {
   const badge = journalBadge(state);
-  return <svg className="journal-node-art" width={JOURNAL_NODE_SIZE} height={JOURNAL_NODE_SIZE}
-    viewBox={`0 0 ${JOURNAL_NODE_SIZE} ${JOURNAL_NODE_SIZE}`} aria-hidden="true" data-journal-node={selected ? "selected" : "node"}>
-    <image className="journal-node-frame" href={journalArt(selected ? "journal_node_selected" : "journal_node")}
-      width={JOURNAL_NODE_SIZE} height={JOURNAL_NODE_SIZE} />
-    {icon && <image className="journal-node-icon" href={icon} x={5} y={5} width={16} height={16} />}
-    {badge && <image className="journal-node-badge" data-journal-badge={state} href={journalArt(badge)} x={19} y={0} width={7} height={7} />}
+  return <svg className="journal-node-art" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE}
+    viewBox={`0 0 ${JOURNAL_HIT_SIZE} ${JOURNAL_HIT_SIZE}`} aria-hidden="true" overflow="visible"
+    data-journal-node={state === "complete" ? "done" : "slot"}>
+    <rect className="journal-node-hit" width={JOURNAL_HIT_SIZE} height={JOURNAL_HIT_SIZE} fill="transparent" />
+    <g transform={`translate(${inset} ${inset})`}>
+      <image className="journal-node-frame" href={journalArt(state === "complete" ? "journal_slot_done" : "journal_slot")}
+        width={JOURNAL_NODE_SIZE} height={JOURNAL_NODE_SIZE} />
+      {icon && <image className="journal-node-icon" href={icon} x={1} y={1} width={16} height={16} />}
+      {badge && <image className="journal-node-badge" data-journal-badge={state} href={journalArt(badge)} x={12} y={12} width={7} height={7} />}
+      {state === "locked" && <image className="journal-node-lock" data-journal-badge="locked"
+        href={publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png")}
+        x={JOURNAL_NODE_SIZE - 9 + 2} y={-2} width={9} height={8} />}
+      {(selected || overflow) && <rect className="node-ring" x={0.5} y={0.5} width={JOURNAL_NODE_SIZE - 1} height={JOURNAL_NODE_SIZE - 1}
+        fill="none" stroke={overflow ? "var(--game-overflow)" : "var(--game-text)"} strokeWidth={overflow ? 2 : 1} />}
+    </g>
   </svg>;
 }
 

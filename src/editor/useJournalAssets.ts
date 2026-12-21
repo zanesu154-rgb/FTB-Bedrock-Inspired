@@ -3,7 +3,7 @@ import { publicUrl } from "../publicUrl";
 import { journalAssets, journalRoot } from "../skin/journalAssets";
 
 const canvasSprites = [
-  "canvas", "node", "node_selected", "badge_locked", "line_px",
+  "canvas", "line_px",
   "line_corner_bl", "line_corner_br", "line_corner_tl", "line_corner_tr",
   "line_t_up", "line_t_down", "line_t_left", "line_t_right", "line_cross",
   "arrow_d", "arrow_u",

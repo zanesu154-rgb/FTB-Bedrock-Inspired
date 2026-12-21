@@ -29,7 +29,7 @@ import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalCanvasBackground, JournalLines, JournalNodeArtwork } from "./JournalCanvas";
-import { journalRoute, JOURNAL_NODE_SIZE } from "./journalLines";
+import { journalRoute, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -786,7 +786,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       </div>}
       <svg width={`${editingWidth / book.width * zoom * 100}%`} height={`${editingHeight / book.height * zoom * 100}%`} viewBox={`${left} ${top} ${editingWidth} ${editingHeight}`} preserveAspectRatio="none" className="quest-map-svg" data-journal-canvas={journal || undefined}>
         <g>
-          {journal && <JournalCanvasBackground x={left} y={top} width={editingWidth} height={editingHeight} />}
+          {journal && <JournalCanvasBackground x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} />}
           <rect className="quest-page-boundary" data-resizing={pageSize !== null || undefined} x={draftPage.x} y={draftPage.y} width={draftPage.width} height={draftPage.height} vectorEffect="non-scaling-stroke" />
           <defs>{(["scroll", "fixed"] as const).map(mode => {
             const area = mode === "fixed" ? book : draftPage;
@@ -900,9 +900,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const sequence = carouselFrames(quest, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             // Only width is limited: pages scroll vertically.
-            const nodeSize = journal ? JOURNAL_NODE_SIZE : frameSize(quest);
-            const overflow = Math.ceil(placed.x + nodeSize / 2 - (guide.x + guide.width));
-            const artSize = journal ? JOURNAL_NODE_SIZE : NODE_SIZE;
+            const nodeSize = journal ? JOURNAL_HIT_SIZE : frameSize(quest);
+            const overflow = Math.ceil(placed.x + (journal ? JOURNAL_NODE_SIZE : nodeSize) / 2 - (guide.x + guide.width));
+            const artSize = journal ? JOURNAL_HIT_SIZE : NODE_SIZE;
             const artHalf = artSize / 2;
             return (
               <g
@@ -952,7 +952,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               >
                 {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 {journal
-                  ? <JournalNodeArtwork state={state} icon={icon} selected={selected || highlighted === quest.id} />
+                  ? <JournalNodeArtwork state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0} />
                   : <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={artHalf} y={artSize + 9}>

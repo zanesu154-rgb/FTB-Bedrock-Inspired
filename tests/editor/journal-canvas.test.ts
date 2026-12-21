@@ -11,10 +11,10 @@ import { NodeArtwork } from "../../src/editor/NodeArtwork";
 it("draws journal nodes and orthogonal line pieces from the journal sprites", () => {
   expect(orthogonalPath([{ x: 0, y: 0 }, { x: 10, y: 8 }])).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }]);
   expect(journalRoute([{ x: 13, y: 0 }, { x: 20, y: 0 }, { x: 27, y: 8 }], { x: 0, y: 0 }, { x: 40, y: 20 }))
-    .toEqual([{ x: 13, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 7 }]);
+    .toEqual([{ x: 9, y: 0 }, { x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 11 }]);
   expect(journalBadge("complete")).toBe("journal_badge_done");
   expect(journalBadge("claimable")).toBe("journal_badge_claimable");
-  expect(journalBadge("locked")).toBe("journal_badge_locked");
+  expect(journalBadge("locked")).toBeUndefined();
   expect(journalBadge("active")).toBeUndefined();
 
   const corner = journalLinePieces([{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }]);
@@ -35,16 +35,22 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
     createElement(JournalLines, { paths: [{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }] }),
   )));
   const html = host.innerHTML;
-  expect(html).toContain("journal_node_selected.png");
-  expect(html).toContain("journal_badge_locked.png");
+  expect(html).toContain("journal_slot.png");
+  expect(html).toContain("icon_lock.png");
+  expect(html).toContain("node-ring");
+  expect(html).not.toContain("journal_node");
   expect(html).toContain("journal_line_corner_tr.png");
   expect(html).toContain("journal_arrow_d.png");
   expect(html).toContain("journal_line_px.png");
   act(() => root.render(createElement("svg", null,
     createElement(JournalNodeArtwork, { state: "complete", selected: false }),
   )));
-  expect(host.innerHTML).toContain("journal_node.png");
+  expect(host.innerHTML).toContain("journal_slot_done.png");
   expect(host.innerHTML).toContain("journal_badge_done.png");
+  act(() => root.render(createElement("svg", null,
+    createElement(JournalNodeArtwork, { state: "claimable", selected: false }),
+  )));
+  expect(host.innerHTML).toContain("journal_badge_claimable.png");
   act(() => root.unmount());
 });
 
