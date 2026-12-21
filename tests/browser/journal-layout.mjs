@@ -38,17 +38,17 @@ try {
       const paper = rect(".journal-paper");
       const clip = rect(".journal-clip");
       const unit = clip.width / 58;
-      const gaps = [...root.querySelectorAll("[data-journal-quest]")].map(row => {
-        const twig = getComputedStyle(row, "::before");
-        return (row.firstElementChild.getBoundingClientRect().left - row.getBoundingClientRect().left) / unit
-          - parseFloat(twig.left) - parseFloat(twig.width);
-      });
+      const rows = [...root.querySelectorAll("[data-journal-quest]")].map(row => ({
+        height: row.getBoundingClientRect().height / unit,
+        lines: Number(row.dataset.lines),
+        tree: row.querySelector(".journal-tree")?.getAttribute("src") ?? "",
+      }));
       return { dx: (clip.left + clip.width / 2 - paper.left - paper.width / 2) / unit,
-        bite: (clip.bottom - paper.top) / unit, gaps };
+        bite: (clip.bottom - paper.top) / unit, rows };
     });
     assert.ok(Math.abs(measurements.dx) < 0.05, JSON.stringify(measurements));
     assert.ok(Math.abs(measurements.bite - 2) < 0.05, JSON.stringify(measurements));
-    assert.ok(measurements.gaps.every(gap => Math.abs(gap - 2) < 0.05), JSON.stringify(measurements));
+    assert.ok(measurements.rows.every(row => Math.abs(row.height - (11 + (row.lines - 1) * 10)) < 0.05 && row.tree), JSON.stringify(measurements));
     if (process.argv[2]) {
       await mkdir(process.argv[2], { recursive: true });
       await page.locator(".package-viewport").screenshot({ path: process.argv[2] + "/" + name + ".png" });
@@ -79,7 +79,7 @@ try {
         const center = ring.top + unit * 9;
         return Math.abs(center - (top + bottom) / 2) < unit * 0.05 &&
           clear && ring.top > top && ring.bottom < bottom &&
-          span.offsetHeight === 18 && style.padding === "5px 8px" &&
+          span.offsetHeight === 18 && ring.width / unit <= 37.05 && ring.width / unit >= 8 &&
           style.borderImageSource !== "none" && button.outlineStyle === "none" &&
           button.backgroundColor === "rgba(0, 0, 0, 0)";
       });
@@ -140,6 +140,7 @@ try {
   await book.locator(".journal-pin").click();
   await book.locator(".journal-inspect").click();
   await book.locator(".journal-claim").click();
+  await book.locator("[data-journal-confirm]").click();
   await filter("complete").click();
   await entry("ready").waitFor();
   await book.locator('.journal-rewards [data-done="true"]').first().waitFor();

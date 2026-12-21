@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { journalPreviewLines } from "../../src/editor/JournalPreview";
+import {
+  JOURNAL_BOOK, JOURNAL_LEFT_CONTENT, JOURNAL_RIGHT_CONTENT, JOURNAL_WRAP, journalLines,
+} from "../../src/export/journal";
+
+const names = [
+  ["短名", JOURNAL_WRAP.quest],
+  ["把十二块橡木木板运回营地", JOURNAL_WRAP.quest],
+  ["一二三四五六七八一二三四五六七八一二三四五六七八一二三", JOURNAL_WRAP.quest],
+  ["Gather a dozen planks and carry them back to the camp before night falls", JOURNAL_WRAP.quest],
+  ["主世界的准备", JOURNAL_WRAP.chapter],
+  ["Overworld Preparations", JOURNAL_WRAP.chapter],
+] as const;
+
+it("uses the export wrap widths and gives each name the same line count as journalLines", () => {
+  expect(JOURNAL_WRAP).toEqual({ quest: 72, chapter: 80 });
+  expect(JOURNAL_BOOK).toEqual([320, 208]);
+  expect(JOURNAL_LEFT_CONTENT).toEqual({ x: 14, y: 13, width: 102, height: 181 });
+  expect(JOURNAL_RIGHT_CONTENT).toEqual({ x: 135, y: 12, width: 162, height: 183 });
+  for (const [name, width] of names) {
+    expect(journalPreviewLines(name, width)).toBe(journalLines(name, width).split("\n").length);
+  }
+  const source = readFileSync("src/editor/JournalPreview.tsx", "utf8");
+  expect(source).toContain("JOURNAL_WRAP.quest");
+  expect(source).toContain("JOURNAL_WRAP.chapter");
+  expect(source).toContain("journalPreviewLines(secret ? \"???\" : primary(q.titleKey), JOURNAL_WRAP.quest)");
+  const css = readFileSync("src/editor/journalPreview.css", "utf8");
+  expect(css).not.toMatch(/font-size:\s*(5|7)px/);
+  expect(css).toContain("image-rendering: pixelated");
+  expect(css).not.toContain("outline: 1px solid");
+});
