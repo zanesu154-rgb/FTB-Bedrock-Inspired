@@ -19,14 +19,16 @@ export const JOURNAL_CORNER = { width: 28, height: 28 };
 export const JOURNAL_WRAP = { quest: 72, chapter: 80 } as const;
 export const JOURNAL_WRAP_KEY = "tzgq.jl.";
 
-/** Break a list name into at most two lines; the label clips anything past the second. */
-export function journalTwoLines(text: string, width: number): string {
+export const JOURNAL_MAX_LINES = 3;
+
+/** Break a list name into at most three lines; the label clips anything past the last. */
+export function journalLines(text: string, width: number): string {
   const lines = wrapTooltipText(text, width + 4).split("\n");
-  if (lines.length <= 2) return lines.join("\n");
+  if (lines.length <= JOURNAL_MAX_LINES) return lines.join("\n");
   // Rejoin the overflow; only Latin words lost a space at the break.
-  const rest = lines.slice(1).reduce((joined, line) =>
+  const rest = lines.slice(JOURNAL_MAX_LINES - 1).reduce((joined, line) =>
     joined + (/[A-Za-z0-9]$/.test(joined) && /^[A-Za-z0-9]/.test(line) ? " " : "") + line);
-  return lines[0] + "\n" + rest;
+  return [...lines.slice(0, JOURNAL_MAX_LINES - 1), rest].join("\n");
 }
 
 export const JOURNAL_RIBBON = { collapsed: 10, selected: 16, pitch: 16, top: 24 };

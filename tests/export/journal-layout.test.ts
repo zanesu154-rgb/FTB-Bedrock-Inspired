@@ -3,7 +3,7 @@ import { registered } from "../../src/i18n/registry";
 import { journalLang } from "../../src/skin/journalLang";
 import { textWidth } from "../../src/export/tooltipText";
 import { journalUi } from "../../src/export/journalUi";
-import { JOURNAL_WRAP, journalTwoLines } from "../../src/export/journal";
+import { JOURNAL_WRAP, journalLines } from "../../src/export/journal";
 import type { UiControl } from "../../src/export/jsonUi";
 import type { LayoutIndex } from "../../src/export/checkJsonUi";
 import { checkChestUi } from "../../src/export/checkChestUi";
@@ -314,7 +314,7 @@ it("keeps list heights independent of a clicked row's own item", () => {
   expect(named(line).stem).toBeUndefined();
 });
 
-it("adds a second line for |l2| rows, also requested by the next row", () => {
+it("adds second and third lines for |l2| / |l3| rows, also requested by the next row", () => {
   const { rows } = journalUi([], 20, []);
   const named = (parent: UiControl) => Object.assign({}, ...parent.controls!) as Record<string, UiControl>;
   const all = named(rows);
@@ -322,35 +322,44 @@ it("adds a second line for |l2| rows, also requested by the next row", () => {
   // Overlapping height requests take the largest child, not the sum.
   expect(all.journal_row_1.size).toEqual(["100% - 4px", "100%cm"]);
   expect(all.chapter_gap_1.size).toEqual(["100%", "100%cm"]);
-  expect(row.tall).toMatchObject({ collection_index: 18, size: ["100%", 21] });
-  expect(row.tall_next).toMatchObject({ collection_index: 19, size: ["100%", 21] });
-  expect(named(all.journal_row_2).tall_next).toBeUndefined();
+  expect(row.tall_2).toMatchObject({ collection_index: 18, size: ["100%", 21] });
+  expect(row.tall_2_next).toMatchObject({ collection_index: 19, size: ["100%", 21] });
+  expect(row.tall_3).toMatchObject({ collection_index: 18, size: ["100%", 31] });
+  expect(row.tall_3_next).toMatchObject({ collection_index: 19, size: ["100%", 31] });
+  expect(named(all.journal_row_2).tall_2_next).toBeUndefined();
   const line = named(row.line);
   expect(line.branch_2).toMatchObject({ offset: [3, 11], size: [1, 10], texture: "textures/tzgq/journal/journal_tree_v" });
+  expect(line.branch_3).toMatchObject({ offset: [3, 21], size: [1, 10] });
   expect(line.press_2).toMatchObject({ offset: [0, 11], size: ["100%", 10], collection_index: 18 });
-  expect(named(line.leaf).name.max_size).toEqual(["100%", 20]);
+  expect(line.press_3).toMatchObject({ offset: [0, 21], size: ["100%", 10] });
+  expect(named(line.leaf).name.max_size).toEqual(["100%", 30]);
+  expect(named(line.leaf).selected_3).toMatchObject({ offset: [-2, 21] });
 });
 
-it("pre-wraps long list names into two lines without splitting quantities", () => {
-  expect(journalTwoLines("短名", JOURNAL_WRAP.quest)).toBe("短名");
-  const long = journalTwoLines("收集十二块橡木木板作为远征补给", JOURNAL_WRAP.quest);
-  expect(long.split("\n")).toHaveLength(2);
-  expect(journalTwoLines("Gather a dozen planks and carry them back to the camp before night", JOURNAL_WRAP.quest).split("\n")).toHaveLength(2);
+it("pre-wraps long list names into at most three lines without splitting words", () => {
+  expect(journalLines("短名", JOURNAL_WRAP.quest)).toBe("短名");
+  expect(journalLines("把十二块橡木木板运回营地", JOURNAL_WRAP.quest).split("\n")).toEqual(["把十二块橡木木板", "运回营地"]);
+  const long = journalLines("一二三四五六七八一二三四五六七八一二三四五六七八一二三", JOURNAL_WRAP.quest).split("\n");
+  expect(long).toHaveLength(3);
+  expect(long[2]).toBe("一二三四五六七八一二三");
+  const english = journalLines("Gather a dozen planks and carry them back to the camp before night falls", JOURNAL_WRAP.quest).split("\n");
+  expect(english).toHaveLength(3);
+  expect(english.join(" ").split(" ").every(word => /^[A-Za-z]+$/.test(word))).toBe(true);
 });
 
 it("exports pre-wrapped list keys and JOURNAL_WIDE only for long names", async () => {
   const data = { ...input(), siteLocale: "zh_CN" as const };
   const quest = data.config.campaigns[0].quests[0];
-  data.lang.zh_CN[quest.titleKey] = "把十二块橡木木板运回营地作为远征补给";
+  data.lang.zh_CN[quest.titleKey] = "把十二块橡木木板运回营地作为远征补给的第一批";
   const { files } = await buildPackFiles(data);
   const settings = read(files, "Quests_BP/scripts/generated/settings.js");
-  const wide = JSON.parse(/JOURNAL_WIDE = (\[.*\]);/.exec(settings)![1]) as string[];
-  expect(wide).toContain(quest.titleKey);
-  expect(wide).not.toContain(data.config.campaigns[0].quests[1].titleKey);
+  const wide = JSON.parse(/JOURNAL_WIDE = (\{.*\});/.exec(settings)![1]) as Record<string, number>;
+  expect(wide[quest.titleKey]).toBe(3);
+  expect(wide[data.config.campaigns[0].quests[1].titleKey]).toBeUndefined();
   // Only the main language decides; long English names alone do not add rows.
-  expect(wide).toHaveLength(1);
+  expect(Object.keys(wide)).toHaveLength(1);
   expect(read(files, "Quests_RP/texts/zh_CN.lang")).toContain("tzgq.jl." + quest.titleKey + "=");
   expect(read(files, "Quests_RP/texts/en_US.lang")).toContain("tzgq.jl." + quest.titleKey + "=");
   const graph = await buildPackFiles({ ...data, skin: skinView("prototype") });
-  expect(read(graph.files, "Quests_BP/scripts/generated/settings.js")).not.toContain("JOURNAL_WIDE = [\"");
+  expect(read(graph.files, "Quests_BP/scripts/generated/settings.js")).not.toContain("JOURNAL_WIDE = {\"");
 });
