@@ -941,6 +941,8 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
       if (item.texture === "textures/tzgq/start_hover") item.texture = "textures/tzgq/journal/journal_highlight";
       if (item.type === "label" && (!item.color || item.color.every(channel => channel >= 0.9))) item.color = ink;
+      // Journal hover art is opaque paper, so text must sit above the buttons (layer 5).
+      if (item.type === "label") item.layer = Math.max(item.layer ?? 0, 7);
       if (item.type === "label" && item.text === "#hover_text") {
         item.text = "#text";
         item.bindings = [...(item.bindings ?? []), bind(normalized, "#text")];

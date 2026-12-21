@@ -51,6 +51,8 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
     controls: [{ highlight: slot >= JOURNAL_FIRST_ROW
       ? { type: "panel", size: ["100%", "100%"], controls: [{
         arrow: visible(slot, hasTag("|leaf|"), { ...art("arrow_r", ["100% - 6px", 3], [5, 6]), alpha: 0.3 }),
+        // Chapter headings get the same hover tint as the scope title.
+        group: visible(slot, hasTag("|group|"), { ...art("highlight"), alpha: 0.3 }),
       }] }
       : { ...art("highlight"), alpha: 0.3 } }],
   };
