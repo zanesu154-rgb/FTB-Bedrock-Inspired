@@ -185,6 +185,8 @@ it("writes positive journal tags for unfinished, partial, done, claimable and cl
     conditions: [{ type: "checkmark", id: "goal" }], rewards: [],
   }, { conditions: {}, rewards: {} }, "active", false, ...Array(8), true);
   expect(check[5].text).toContain("|show_action|");
+  expect(check[5].text).toContain("|show_count|");
+  expect(check[31].text).toBe("0/1");
 });
 
 it("keeps journal inspect on the detail action slot and hides it after the quest is finished", async () => {

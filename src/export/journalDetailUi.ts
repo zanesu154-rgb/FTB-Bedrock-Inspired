@@ -140,12 +140,14 @@ function heading(section: string, amount: UiControl): UiControl {
       type: "stack_panel", orientation: "horizontal", size: [full, full],
       controls: [
         { caption: { ...label("tzgq.ui.journal_" + section, {}, 0.85), size: ["default", "default"] as [string, string],
-          anchor_from: "left_middle", anchor_to: "left_middle" } },
-        { gap_left: { type: "panel", size: [3, 1] as [number, number] } },
-        { dots: { ...image("dots"), size: ["fill", 1] as [string, number], anchor_from: "left_middle", anchor_to: "left_middle", tiled: true } },
-        { gap_right: { type: "panel", size: [3, 1] as [number, number] } },
+          anchor_from: "left_bottom", anchor_to: "left_bottom" } },
+        { gap_left: { type: "panel", size: [3, 1] as [number, number], anchor_from: "bottom_left", anchor_to: "bottom_left" } },
+        // Sit the leader on the text baseline, between the title and the count.
+        { dots: { ...image("dots"), size: ["fill", 1] as [string, number],
+          anchor_from: "bottom_left", anchor_to: "bottom_left", tiled: true } },
+        { gap_right: { type: "panel", size: [3, 1] as [number, number], anchor_from: "bottom_left", anchor_to: "bottom_left" } },
         { amount: { ...amount, size: [24, 14] as [number, number], offset: [0, 0],
-          anchor_from: "right_middle", anchor_to: "right_middle" } },
+          anchor_from: "right_bottom", anchor_to: "right_bottom" } },
       ],
     } }],
   };
@@ -216,7 +218,6 @@ export function journalDetails(
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
-          const counted = "count" in entry || entry.type === "scoreboard";
           const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
@@ -228,24 +229,23 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 0.8),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              ...(counted ? [{ count: gate("|show_count|", status, slotCountLabel(
+              { count: gate("|show_count|", status, slotCountLabel(
                 d + DETAIL_PROGRESS_START + i, {
-                  offset: [22, 12], size: [22, 10], anchor_from: "left_middle", anchor_to: "left_middle",
-                }, 0.65)) }] : []),
+                  offset: [22, 11], size: [22, 10], anchor_from: "left_middle", anchor_to: "left_middle",
+                }, 0.65)) },
               { completed: gate("|show_done|", status, {
                 ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 0.75),
                 color: [91 / 255, 140 / 255, 58 / 255],
               }) },
-              // First journal pack referenced the shared bar directly at 60×3.
-              counted ? { ["bar@chest." + bar]: gate("|show_bar|", status, box(47, 15, 60, 3)) }
-                : { empty: gate("|show_bar|", status, { ...image("bar_bg"), ...box(22, 15, 60, 3) }) },
+              // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
+              { ["bar@chest." + bar]: gate("|show_bar|", status, box(47, 15, 60, 3)) },
               { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
                 ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
               })) },
             ],
           } };
         }),
-        { rewards: heading("rewards", { ...label(String(quest.rewards.length), amount, 0.8), localize: false }) },
+        { rewards: heading("rewards", { ...label(String(quest.rewards.length), amount, 0.8), localize: false, text_alignment: "right" }) },
         { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
       ],
     };
