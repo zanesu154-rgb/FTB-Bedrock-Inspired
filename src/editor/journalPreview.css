@@ -309,7 +309,7 @@
   opacity: 0;
 }
 .journal-filters button[aria-pressed=true] .journal-filter-ring { opacity: 1; }
-.journal-filters button:is(:hover, :focus-visible):not([aria-pressed=true]) .journal-filter-ring { opacity: 0.3; }
+.journal-filters button:focus-visible:not([aria-pressed=true]) .journal-filter-ring { opacity: 0.3; }
 .journal-filters button[aria-pressed=true] > span { color: var(--ink); }
 .journal-heading { position: relative; height: 26px; }
 .journal-icon { position: absolute; left: 0; top: 0; width: 24px; height: 24px; padding: 3px; background: var(--j-icon_frame) center / contain; }
