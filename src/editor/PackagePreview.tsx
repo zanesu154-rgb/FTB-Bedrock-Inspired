@@ -1521,7 +1521,7 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
       borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
     }}>
     {rows.map(({ key, row, value }) => {
-      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
+      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: target && key === "name" ? "inherit" : row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
         <McText text={value} />
       </div> : null;
     })}

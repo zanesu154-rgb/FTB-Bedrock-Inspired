@@ -148,6 +148,7 @@ try {
     await target.hover();
     const icon = await target.boundingBox();
     const tooltip = await target.locator(".preview-tooltip").boundingBox();
+    assert.equal(await target.locator(".preview-tooltip > div").first().evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
     const gap = Math.max(tooltip.x - icon.x - icon.width, icon.x - tooltip.x - tooltip.width);
     assert.ok(gap >= -1 && gap < icon.width / 2);
     assert.ok(tooltip.y < icon.y + icon.height && tooltip.y + tooltip.height > icon.y);

@@ -8,3 +8,6 @@
 .journal-reward-dialog [data-ui-control^="option_target_"]:is(:hover, :focus-within) {
   z-index: 7 !important;
 }
+
+/* Tooltips float over dark game chrome, outside the ink-on-paper palette. */
+.journal-reward-dialog .preview-tooltip { color: white; }
