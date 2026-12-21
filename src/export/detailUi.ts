@@ -199,6 +199,8 @@ export function tooltipButton(
   viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT,
   /** Extra lines under the name, such as a choice reward's options. */
   extra: { lines?: { text: string }[]; fitText?: boolean } = {},
+  /** Journal tooltips show the passive hint from a positive tag instead of a negated enabled check. */
+  hintTag?: string,
 ): UiControl {
   const size = 20;
   const localized = (key: string) => Object.values(language ?? {}).map(strings => strings[key]).filter((value): value is string => value !== undefined);
@@ -247,7 +249,7 @@ export function tooltipButton(
     controls: [
       { hover_only: {
         ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
-        collection_index: actionSlot, bindings: [details, hover, view(`(not ${hasTag(enabled)})`)],
+        collection_index: actionSlot, bindings: [details, hover, view(hintTag ? hasTag(hintTag) : `(not ${hasTag(enabled)})`)],
         controls: [{ hint_target: passive }],
       } },
       { usable: gate(enabled, actionSlot, {

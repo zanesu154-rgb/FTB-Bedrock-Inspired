@@ -314,6 +314,7 @@
   "ui.journal.rewards": "報酬",
   "ui.journal.auto": "自動",
   "ui.journal.read": "読む",
+  "ui.journal.verify": "確認",
   "ui.journal.submit": "提出",
   "ui.journal.related": "関連",
   "validation.journalMissing": "日誌に必要な素材がありません：{files}",

@@ -314,6 +314,7 @@
   "ui.journal.rewards": "보상",
   "ui.journal.auto": "자동",
   "ui.journal.read": "읽기",
+  "ui.journal.verify": "확인",
   "ui.journal.submit": "제출",
   "ui.journal.related": "관련",
   "validation.journalMissing": "일지에 필요한 리소스가 없습니다: {files}",

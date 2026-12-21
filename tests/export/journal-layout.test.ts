@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { registered } from "../../src/i18n/registry";
 import { journalLang } from "../../src/skin/journalLang";
 import { textWidth } from "../../src/export/tooltipText";
@@ -8,7 +9,8 @@ import { checkChestUi } from "../../src/export/checkChestUi";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { journalRelated, colorDescriptions } from "../../src/export/journalLinks";
-import { JOURNAL_RIBBONS } from "../../src/export/journal";
+import { JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
+import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { journalAssets, journalRoot } from "../../src/skin/journalAssets";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
@@ -22,7 +24,7 @@ const read = (files: Map<string, Uint8Array>, path: string) => new TextDecoder()
 
 it("includes only phase-one journal sprites, with alpha, original nine-slices and vanilla references", () => {
   const template = loadTemplate();
-  expect([...template.keys()].some(key => key.endsWith("journal_book_bg.png"))).toBe(false);
+  expect(template.get(journalRoot + "journal_book.png")?.[25]).toBe(6);
   for (const path of journalAssets) {
     const bytes = template.get(path)!;
     if (path.endsWith(".png")) {
@@ -60,7 +62,8 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalAssets].sort());
   expect([...files.keys()].some(path => path.startsWith("Quests_RP/textures/ui/book_"))).toBe(false);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
-  for (const name of ["book_frame", "book_pageedge_left", "book_pageedge_right"]) expect(ui.includes("textures/ui/" + name)).toBe(true);
+  expect(ui.includes("textures/tzgq/journal/journal_book")).toBe(true);
+  for (const name of ["book_frame", "book_pageedge_left", "book_pageedge_right"]) expect(ui.includes("textures/ui/" + name)).toBe(false);
   expect(ui.includes('"size":[320,208]')).toBe(true);
   expect(ui.includes('"max_size":["100% - 16px","100% - 16px"]')).toBe(true);
   expect(ui.includes("tzgq_page_")).toBe(false);
@@ -68,10 +71,11 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(ui.includes('"size":[58,21]')).toBe(true);
   expect(ui.includes('"size":[28,28]')).toBe(true);
   expect(ui.includes("journal_line_")).toBe(false);
-  expect(ui.includes('"offset":[0,-19]')).toBe(true);
+  expect(ui.includes('"offset":[189,-11]')).toBe(true);
   expect(ui.includes('"size":[35,3]')).toBe(true);
   expect(ui.includes('"color":' + JSON.stringify([201 / 255, 180 / 255, 138 / 255]))).toBe(true);
   expect(read(files, "Quests_BP/scripts/ui/chest.js")).toContain("journalRows");
+  expect(read(files, "Quests_BP/scripts/generated/settings.js")).toContain("JOURNAL_SLOT_DEBUG = false");
   for (const [path, bytes] of files) {
     if (path.startsWith("Quests_RP/texts/") && path.endsWith(".lang")) {
       expect(new TextDecoder().decode(bytes)).toMatch(/^tzgq\.ui\.journal_all_quests=.+/m);
@@ -110,8 +114,9 @@ it("sizes sibling filter rings for all locales and resolves only direct corner s
     const width = Math.max(...registered.map(({ id }) => textWidth(journalLang(id)["tzgq.ui.journal_" + key])));
     expect(panel).toMatchObject({ type: "collection_panel", size: [37, 21] });
     expect(caption.controls).toBeUndefined();
-    expect(caption).toMatchObject({ anchor_from: "center", size: [width, 8] });
-    expect(ring).toMatchObject({ anchor_from: "center", size: [width + 16, 18], collection_index: index + 1 });
+    expect(caption).toMatchObject({ anchor_from: "center", size: [width, 10], font_scale_factor: 1 });
+    expect(ring).toMatchObject({ anchor_from: "center", size: [Math.min(37, width + 8), 18], collection_index: index + 1 });
+    expect(Math.min(37, width + 8)).toBeLessThanOrEqual(37);
   }
 });
 
@@ -133,22 +138,15 @@ it("rejects circular dimensions and indirect state references in the exported ch
   for (const token of ["cycle0/child", "cycle1/child", "cycle2/child", ...fields]) expect(errors).toContain(token);
 });
 
-it("stretches vanilla paper over the spine and rejects tiled empty centers", async () => {
+it("uses the journal book image and rejects tiled empty centers or a mismatched base size", async () => {
   const { files, built } = await buildPackFiles(input());
   const path = "Quests_RP/ui/chest_screen.json";
   const doc = JSON.parse(read(files, path));
   const journal = doc.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, unknown>) => group.tzgq_journal).tzgq_journal;
   const parts = Object.assign({}, ...journal.controls);
-  expect(parts.spine).toMatchObject({ size: [8, "100%"], offset: ["40% - 4px", 0], color: [91/255, 53/255, 25/255] });
-  expect(parts.frame.layer).toBeLessThan(parts.spine.layer);
-  for (const side of ["left", "right"]) {
-    const paper = parts["paper_" + side];
-    expect(paper.texture).toBe("textures/ui/book_pageedge_" + side);
-    expect(paper.tiled).toBeUndefined();
-    expect(paper.layer).toBeGreaterThan(parts.spine.layer);
-    paper.tiled = true;
-  }
-  parts.frame.tiled = true;
+  expect(parts.frame.texture).toBe("textures/tzgq/journal/journal_book");
+  expect(parts.paper_left).toBeUndefined();
+  expect(parts.spine).toBeUndefined();
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   for (const [name, slice] of [["flat", [1, 1, 1, 2]], ["safe", 1]] as const) {
     const texture = "textures/custom/" + name;
@@ -158,8 +156,137 @@ it("stretches vanilla paper over the spine and rejects tiled empty centers", asy
   }
   files.set(path, encode(doc));
   const errors = checkChestUi(files, built.tree as LayoutIndex).filter(e => e.includes("(tiled)"));
-  expect(errors).toHaveLength(4);
-  for (const texture of ["book_pageedge_left", "book_pageedge_right", "book_frame", "custom/flat"]) {
-    expect(errors.some(e => e.includes(texture))).toBe(true);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain("custom/flat");
+  files.set(journalRoot + "journal_stamp.json", encode({ base_size: [15, 12], nineslice_size: [6, 4, 6, 4] }));
+  expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("journal_stamp.json"))).toBe(true);
+});
+
+it("references every journal texture or lists it as phase-two art", async () => {
+  const { files } = await buildPackFiles(input());
+  const ui = read(files, "Quests_RP/ui/chest_screen.json");
+  const phaseTwo = new Set([
+    "journal_arrow_d.png", "journal_arrow_u.png", "journal_badge_locked.png",
+    "journal_close_default.png", "journal_close_hover.png", "journal_close_pressed.png",
+    "journal_divider_gem.png", "journal_hud_pin.png", "journal_icon_graph.png",
+    "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
+    "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
+    "journal_node.png", "journal_node_selected.png",
+    "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
+    "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
+    "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
+  ]);
+  const folder = "public/template/" + journalRoot;
+  for (const name of readdirSync(folder)) {
+    const texture = name.replace(/\.json$/, ".png");
+    if (phaseTwo.has(texture)) continue;
+    expect(ui.includes("textures/tzgq/journal/" + texture.replace(/\.png$/, "")), name).toBe(true);
+  }
+  expect(ui.includes("textures/tzgq/journal/journal_badge_claimable")).toBe(true);
+  expect(ui.includes('"text":"!"')).toBe(false);
+  // Gate uses one inclusion check. Journal controls must not add any other "(not " expression.
+  const doc = JSON.parse(ui) as { tzgq_quest_book: { controls: { tzgq_data: { controls: Record<string, unknown>[] } }[] } } & Record<string, unknown>;
+  const data = doc.tzgq_quest_book.controls[0].tzgq_data.controls;
+  const journalUi = JSON.stringify({
+    journal: data.find(group => group.tzgq_journal),
+    rows: doc.journal_rows,
+    bodies: Object.fromEntries(Object.entries(doc).filter(([key]) => key.startsWith("journal_"))),
+  }).replaceAll(/\(not \(\(#hover_text - '[^']+'\) = #hover_text\)\)/g, "");
+  expect(journalUi.includes("(not ")).toBe(false);
+  const shadowed: string[] = [];
+  const walk = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => walk(entry, path + "[" + index + "]"));
+      return;
+    }
+    const control = node as { type?: string; collection_index?: number; shadow?: boolean };
+    if (control.type === "label" && control.collection_index !== undefined && control.shadow === true) shadowed.push(path);
+    for (const [key, value] of Object.entries(node)) walk(value, path + "/" + key);
+  };
+  walk(JSON.parse(journalUi), "journal");
+  expect(shadowed).toEqual([]);
+  const pale: string[] = [];
+  const modalWalk = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => modalWalk(entry, path + "[" + index + "]"));
+      return;
+    }
+    const control = node as { type?: string; color?: number[] };
+    if (control.type === "label" && (!control.color || control.color.every(channel => channel >= 0.9))) pale.push(path);
+    for (const [key, value] of Object.entries(node)) modalWalk(value, path + "/" + key);
+  };
+  for (const [name, value] of Object.entries(doc)) {
+    if (name.startsWith("tzgq_modal_")) modalWalk(value, name);
+  }
+  const shared = data.find(group => group.journal_shared)?.journal_shared as { controls?: Record<string, unknown>[] } | undefined;
+  modalWalk(shared?.controls?.find(group => group.confirmation)?.confirmation, "confirmation");
+  const dialogs = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => dialogs(entry, path + "[" + index + "]"));
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key.startsWith("choice_dialog_") || key.startsWith("lottery_dialog_")) modalWalk(value, path + "/" + key);
+      else dialogs(value, path + "/" + key);
+    }
+  };
+  for (const group of data) dialogs(group, "detail");
+  expect(pale).toEqual([]);
+  expect(read(files, "Quests_RP/ui/chest_screen.json")).toContain("journal_button_default");
+  expect(read(files, "Quests_RP/texts/zh_CN.lang")).not.toContain("§a <");
+});
+
+it("keeps right-anchored offsets from pushing journal actions outside the right page", async () => {
+  const { files } = await buildPackFiles(input());
+  const doc = expandChestTemplates(JSON.parse(read(files, "Quests_RP/ui/chest_screen.json")));
+  const length = (value: number | string | undefined, parent: number) => {
+    if (typeof value === "number") return value;
+    if (value === undefined || value === "default" || value === "fill") return 0;
+    const match = /^(-?\d+(?:\.\d+)?)%$/.exec(value) ?? /^(-?\d+(?:\.\d+)?)% ([+-]) (\d+(?:\.\d+)?)px$/.exec(value);
+    if (!match) return parent;
+    const base = parent * Number(match[1]) / 100;
+    return match[2] ? base + (match[2] === "+" ? 1 : -1) * Number(match[3]) : base;
+  };
+  const actions: { name: string; left: number; right: number }[] = [];
+  const walk = (name: string, control: UiControl, parent: { x: number; y: number; w: number; h: number }) => {
+    const anchor = control.anchor_from ?? "center";
+    const offset = Array.isArray(control.offset) ? control.offset : [0, 0];
+    if (anchor.includes("right") && typeof offset[0] === "string" && offset[0].includes("%") && !offset[0].trim().startsWith("-")) {
+      throw Error(name + " right anchor uses a positive percentage offset " + offset[0]);
+    }
+    const w = length(control.size?.[0], parent.w);
+    const h = length(control.size?.[1], parent.h);
+    const ox = length(offset[0], parent.w);
+    const oy = length(offset[1], parent.h);
+    const x = anchor.includes("right") ? parent.x + parent.w - w + ox
+      : anchor.includes("left") ? parent.x + ox
+      : parent.x + (parent.w - w) / 2 + ox;
+    const y = anchor.includes("bottom") ? parent.y + parent.h - h + oy
+      : anchor.includes("top") ? parent.y + oy
+      : parent.y + (parent.h - h) / 2 + oy;
+    if (name.endsWith("/action") || /\/footer\/(pin|unpin|pin_limit|claim|claim_all_quest|inspect)$/.test(name)) {
+      actions.push({ name, left: x, right: x + w });
+    }
+    const next = { x, y, w: w || parent.w, h: h || parent.h };
+    for (const group of control.controls ?? []) {
+      for (const [key, child] of Object.entries(group)) walk(name + "/" + key, child, next);
+    }
+  };
+  const journal = doc.tzgq_quest_book.controls[0].tzgq_data.controls.find((group: Record<string, UiControl>) => group.tzgq_journal).tzgq_journal;
+  const right = journal.controls.find((group: Record<string, UiControl>) => group.right).right;
+  const page = { x: JOURNAL_RIGHT_CONTENT.x, y: JOURNAL_RIGHT_CONTENT.y, w: JOURNAL_RIGHT_CONTENT.width, h: JOURNAL_RIGHT_CONTENT.height };
+  for (const group of right.controls ?? []) for (const [key, child] of Object.entries(group)) walk("right/" + key, child as UiControl, page);
+  for (const [key, control] of Object.entries(doc)) {
+    if (key.startsWith("journal_body_")) walk(key, control as UiControl, {
+      x: JOURNAL_RIGHT_CONTENT.x, y: JOURNAL_RIGHT_CONTENT.y, w: JOURNAL_RIGHT_CONTENT.width, h: JOURNAL_RIGHT_CONTENT.height,
+    });
+  }
+  expect(actions.length).toBeGreaterThan(0);
+  for (const action of actions) {
+    expect(action.left, action.name).toBeGreaterThanOrEqual(JOURNAL_RIGHT_CONTENT.x);
+    expect(action.right, action.name).toBeLessThanOrEqual(JOURNAL_RIGHT_CONTENT.x + JOURNAL_RIGHT_CONTENT.width);
   }
 });

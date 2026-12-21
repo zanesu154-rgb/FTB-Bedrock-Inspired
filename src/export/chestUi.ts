@@ -865,7 +865,8 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
             const isSeriesRow = action.kind === "modal_campaign" || action.kind === "modal_bounty";
             const notSecret = [hover, bind(`(not ${hasTag("|secret|")})`, "#visible")];
             const selected = hasTag("|selected|");
-            const title = label(caption, [icon ? 21 : 2, pinned && row ? 2 : compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row);
+            const title = { ...label(caption, [icon ? 21 : 2, pinned && row ? 2 : compact ? 3 : 4], [size[0] - (isQuestRow ? 38 : icon ? 28 : 4), 13], !row),
+              ...(skin === "journal" ? { color: [0.23, 0.17, 0.13] as [number, number, number] } : {}) };
             const controls: Record<string, UiControl>[] = [
                 { background: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.25 } },
                 ...(icon ? [{ icon: {
@@ -875,10 +876,13 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 { caption: {
                   ...title,
                   ...(isQuestRow ? { collection_index: slot, bindings: notSecret } : isSeriesRow ?
-                    { collection_index: slot, bindings: [hover, bind(`(not ${selected})`, "#visible")] } : {}),
+                    { collection_index: slot, bindings: [hover, bind(skin === "journal"
+                      ? `(not ${selected}) * (not ${hasTag("|unavailable|")})`
+                      : `(not ${selected})`, "#visible")] } : {}),
                 } },
                 ...(isSeriesRow ? [{ selected_caption: {
                   ...title, text: selectedSeriesKey(caption),
+                  ...(skin === "journal" ? { color: [91 / 255, 140 / 255, 58 / 255] as [number, number, number] } : {}),
                   collection_index: slot, bindings: [hover, bind(selected, "#visible")],
                 } }] : []),
                 ...(isQuestRow ? [
@@ -899,8 +903,15 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 } },
             ];
             if (isSeriesRow) {
-              controls.push({ unavailable: {
+              controls.push({ unavailable: skin === "journal" ? {
+                ...image("textures/tzgq/journal/journal_sheet", [0, 0], size, 4), keep_ratio: false,
+                collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
+              } : {
                 ...image("textures/tzgq/chest_panel_shade", [0, 0], size, 4), alpha: 0.55, keep_ratio: false,
+                collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
+              } });
+              if (skin === "journal") controls.push({ unavailable_caption: {
+                ...title, color: [0.43, 0.37, 0.3],
                 collection_index: slot, bindings: [hover, bind(hasTag("|unavailable|"), "#visible")],
               } });
             }
@@ -925,12 +936,69 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
   if (skin === "btb") btbChrome(control);
   if (skin === "journal") {
     control.size = FULL_SCREEN;
+    const ink: [number, number, number] = [0.23, 0.17, 0.13];
     const paper = (item: UiControl) => {
       if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
       if (item.texture === "textures/tzgq/start_hover") item.texture = "textures/tzgq/journal/journal_highlight";
+      if (item.type === "label" && (!item.color || item.color.every(channel => channel >= 0.9))) item.color = ink;
+      if (item.type === "label" && item.text === "#hover_text") {
+        item.text = "#text";
+        item.bindings = [...(item.bindings ?? []), bind(normalized, "#text")];
+      }
       for (const group of item.controls ?? []) Object.values(group).forEach(paper);
     };
     paper(control);
+    const button = (item: UiControl) => {
+      const background = item.controls?.find(group => group.background)?.background;
+      if (background?.texture === "textures/tzgq/journal/journal_highlight" && item.controls?.some(group => group.press)) {
+        background.texture = "textures/tzgq/journal/journal_button_default";
+        background.alpha = 1;
+        const press = item.controls.find(group => group.press)!.press;
+        const highlight = press.controls?.find(group => group.highlight)?.highlight;
+        if (highlight) {
+          highlight.texture = "textures/tzgq/journal/journal_button_hover";
+          highlight.alpha = 1;
+        }
+      }
+      for (const group of item.controls ?? []) Object.values(group).forEach(button);
+    };
+    const body = control.controls!.find(group => group.modal_body)!.modal_body;
+    button(body);
+    const width = 192;
+    const rows = (body.controls ?? []).filter(group => Object.keys(group)[0]?.startsWith("modal_button_"));
+    const footer = rows.filter(group => {
+      const item = Object.values(group)[0];
+      return Number(item.offset?.[1] ?? 0) >= 40;
+    });
+    const list = rows.filter(group => !footer.includes(group));
+    // Only the two-button confirmation is compacted. Pickers (campaign,
+    // navigation lists) and single-button notices keep their own layout.
+    if (list.length || footer.length !== 2) return control;
+    body.anchor_from = "center";
+    body.anchor_to = "center";
+    body.offset = [0, 0];
+    const title = body.controls?.find(group => group.modal_title)?.modal_title;
+    const message = body.controls?.find(group => group.modal_message)?.modal_message;
+    const text = message ?? title;
+    if (title && message) title.size = [0, 0];
+    if (text) {
+      text.offset = [8, 8];
+      text.size = [width - 16, "default"];
+    }
+    const listTop = 8 + 12 + 8;
+    list.forEach((group, index) => {
+      const item = Object.values(group)[0];
+      item.offset = [8, listTop + index * 18];
+      item.size = [width - 16, 16];
+    });
+    const height = listTop + list.length * 18 + 8 + 16 + 8;
+    body.size = [width, height];
+    const buttonWidth = Math.floor((width - 16 - 6 * Math.max(0, footer.length - 1)) / Math.max(1, footer.length));
+    footer.forEach((group, index) => {
+      const item = Object.values(group)[0];
+      item.offset = [8 + index * (buttonWidth + 6), height - 24];
+      item.size = [footer.length === 1 ? width - 16 : buttonWidth, 16];
+    });
   }
   return control;
 }

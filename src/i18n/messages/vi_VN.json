@@ -314,6 +314,7 @@
   "ui.journal.rewards": "Phần thưởng",
   "ui.journal.auto": "Tự động",
   "ui.journal.read": "Đọc",
+  "ui.journal.verify": "Kiểm tra",
   "ui.journal.submit": "Nộp",
   "ui.journal.related": "Liên quan",
   "validation.journalMissing": "Thiếu tài nguyên nhật ký: {files}",

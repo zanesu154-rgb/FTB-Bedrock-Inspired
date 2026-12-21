@@ -58,7 +58,7 @@ async function journal(description = "") {
     container.setItem(built.modalStart + offset);
     chest.pollModal(view);
   };
-  const rows = () => view.slots.slice(17).map(row => row.text.slice(36));
+  const rows = () => view.slots.slice(17).map(row => row.text.slice(48));
   const index = (id: string) => view.slots.findIndex(slot => slot.action?.id === id);
   return { view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
 }
@@ -66,6 +66,7 @@ async function journal(description = "") {
 it("lists visible chapters, masks secrets, skips hidden pages and respects early reveal and folding", async () => {
   const { rows, click, view, index, container } = await journal();
   const firstTitle = view.chapter.titleKey;
+  expect(container.getItem(16)?.nameTag).toBe("tzgq.ui.journal_all_quests");
   expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("done").titleKey,
     node("claimable").titleKey, "???", node("revealed").titleKey, "extra.title", node("another").titleKey]);
   expect(container.getItem(17 + rows().indexOf("???"))?.amount).toBe(1);
@@ -73,6 +74,8 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
   expect(view.slots[index("ready")].text).toContain("|selected|");
   click(17);
   expect(rows()).toEqual([firstTitle, "extra.title", node("another").titleKey]);
+  expect(view.slots[17].text).toContain("|closed|");
+  expect(view.slots.slice(17).some(slot => slot.text.includes("|leaf|") && slot.text.includes(node("ready").titleKey))).toBe(false);
   click(17);
   click(5);
   expect(rows()).toEqual(["extra.title", node("another").titleKey]);
@@ -88,8 +91,11 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {
   const { rows, click, start, index, container, claim, submit } = await journal();
-  expect(container.getItem(start)?.nameTag).toBe("0/1");
-  expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0|");
+  expect(container.getItem(start + 37)?.nameTag).toBe("§r0/1");
+  expect(container.getItem(start + 31)?.nameTag).toBe("§r0/1");
+  expect(container.getItem(start + 37)?.nameTag).not.toBe("");
+  expect(container.getItem(start + 31)?.nameTag).not.toBe("");
+  expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0||show_bar||show_count||show_qty||show_action|");
   click(start + 17);
   expect(submit).toHaveBeenCalledOnce();
   click(start + 38);
@@ -145,4 +151,62 @@ it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 2], [1, 8, 8]])(
     const record = { conditions: { goal: { count, done: count === target } }, rewards: {} };
     const slots = detailSlots(quest, record, "active", false, ...Array(8), true);
     expect(slots[5].text).toContain("|bar:" + width + "|");
+    expect(slots[5].text.includes("|done|")).toBe(count === target);
+    expect(slots[5].text.includes("|show_done|")).toBe(count === target);
+    expect(slots[5].text.includes("|show_bar|")).toBe(count !== target);
+    expect(slots[5].text.includes("|show_count|")).toBe(count !== target);
+    expect(slots[31].text).toMatch(/^\S+\/\S+$/);
   });
+
+it("writes positive journal tags for unfinished, partial, done, claimable and claimed states", () => {
+  const { detailSlots } = loadRuntime<{ detailSlots: (...args: unknown[]) => Slot[] }>(
+    "ui/chestDetail.js", ["detailSlots"], {});
+  const quest = {
+    conditions: [{ type: "kill", id: "goal", count: 2 }],
+    rewards: [{ type: "item", id: "gift", itemId: "minecraft:torch", count: 12 }],
+  };
+  const slots = (record: object, state: string) => detailSlots(quest, record, state, false, ...Array(8), true);
+  const unfinished = slots({ conditions: {}, rewards: {} }, "active");
+  expect(unfinished[5].text).toContain("|show_bar||show_count||show_qty|");
+  expect(unfinished[5].text).not.toContain("|show_action|");
+  expect(unfinished[5].text).not.toContain("|show_done|");
+  expect(unfinished[11].text).toBe("|reward||show_qty|");
+  const partial = slots({ conditions: { goal: { count: 1 } }, rewards: {} }, "active");
+  expect(partial[5].text).toContain("|incomplete||bar:30||show_bar||show_count||show_qty|");
+  expect(partial[31].text).toBe("§r1/2");
+  const done = slots({ complete: true, conditions: { goal: { count: 2, done: true } }, rewards: {} }, "claimable");
+  expect(done[5].text).toContain("|done|");
+  expect(done[5].text).toContain("|show_done|");
+  expect(done[5].text).not.toMatch(/\|show_(bar|count|qty|action)\|/);
+  expect(done[11].text).toBe("|available||show_claimable|");
+  const claimed = slots({
+    complete: true, conditions: { goal: { count: 2, done: true } }, rewards: { gift: { state: "claimed" } },
+  }, "complete");
+  expect(claimed[11].text).toBe("|claimed||show_claimed|");
+  const check = detailSlots({
+    conditions: [{ type: "checkmark", id: "goal" }], rewards: [],
+  }, { conditions: {}, rewards: {} }, "active", false, ...Array(8), true);
+  expect(check[5].text).toContain("|show_action|");
+  expect(check[5].text).toContain("|show_count|");
+  expect(check[31].text).toBe("§r0/1");
+});
+
+it("keeps journal inspect on the detail action slot and hides it after the quest is finished", async () => {
+  const { detailSlots } = loadRuntime<{ detailSlots: (...args: unknown[]) => Slot[] }>(
+    "ui/chestDetail.js", ["detailSlots"], {});
+  const quest = {
+    conditions: [{ type: "checkmark", id: "goal" }],
+    rewards: [{ type: "item", id: "gift", itemId: "minecraft:apple", count: 1 }],
+  };
+  const active = detailSlots(quest, { conditions: {}, rewards: {} }, "active", false, ...Array(8), true);
+  expect(active[1]).toMatchObject({ text: "|enabled|inspect|", action: { kind: "inspect" } });
+  expect(active[17]).toMatchObject({ action: { kind: "checkmark" } });
+  const claimable = detailSlots(quest, { complete: true, conditions: { goal: { count: 1, done: true } }, rewards: {} },
+    "claimable", false, ...Array(8), true);
+  expect(claimable[1]).toMatchObject({ text: "|enabled|claim|", action: { kind: "claim" } });
+  expect(claimable[31].text).toBe("§r1/1");
+  const claimed = detailSlots(quest, {
+    complete: true, conditions: { goal: { count: 1, done: true } }, rewards: { gift: { state: "claimed" } },
+  }, "complete", false, ...Array(8), true);
+  expect(claimed[1]).toBeUndefined();
+});

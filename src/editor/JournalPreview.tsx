@@ -151,13 +151,13 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       {quest.conditions.map((entry, index) => {
         const item = conditionIconItem(entry);
         const src = (item && icon(item)) || image(conditionArt(entry));
-        const action = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+        const action = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         return <div key={index} className="journal-condition">
           <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{"count" in entry && <span>{slotCount(entry.count)}</span>}</div>
           <div>{entryName("condition." + index)}
             <div className="journal-progress" data-done={done}>
-              {done && !("count" in entry) && entry.type !== "scoreboard" ? label("done") :
-                <>{conditionProgressText(entry, done)}<i style={{ "--fill": done ? "60px" : "0px" } as CSSProperties} /></>}
+              {done ? label("done") :
+                <>{conditionProgressText(entry, done)}<i style={{ "--fill": "0px" } as CSSProperties} /></>}
             </div>
           </div>
           <button className="journal-action" disabled={state !== "active" || action === "auto"} onClick={() => checkOrClaim(quest)}>{label(action)}</button>

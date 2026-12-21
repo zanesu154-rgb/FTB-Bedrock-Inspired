@@ -428,7 +428,15 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     try {
       const png = files.get(file.replace(/\.json$/, ".png"));
       if (!png) throw Error(uiText("error.checkChestUi.51"));
-      normalizeNineSlice(JSON.parse(new TextDecoder().decode(bytes)), pngSize(png));
+      const pixels = pngSize(png);
+      const meta = JSON.parse(new TextDecoder().decode(bytes)) as { base_size?: [number, number] };
+      // Journal slices are authored against the PNG pixels. Other skins may
+      // declare a proportional base_size that is not the file's pixel size.
+      if (file.includes("/textures/tzgq/journal/") &&
+          (!meta.base_size || meta.base_size[0] !== pixels[0] || meta.base_size[1] !== pixels[1])) {
+        throw Error(uiText("error.nineSlice.7"));
+      }
+      normalizeNineSlice(meta, pixels);
     } catch (error) { errors.push(`${file}：${error instanceof Error ? error.message : error}`); }
   }
   return errors;

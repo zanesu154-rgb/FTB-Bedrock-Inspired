@@ -13,6 +13,9 @@ import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
+// @journal-begin
+import { JOURNAL_SLOT_DEBUG } from "../generated/settings.js";
+// @journal-end
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyRerollStatus, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 
 const BOOK = "tzgq:quest_book";
@@ -210,7 +213,8 @@ function visibilityFor(view, quest, snapshot) {
 // Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
 // one row control can localize any title without knowing every quest ID.
 const JOURNAL_FIRST_ROW = 17;
-const journalLabel = (flags, key) => flags.padEnd(36, "_") + key;
+const JOURNAL_FLAG_WIDTH = 48;
+const journalLabel = (flags, key) => flags.padEnd(JOURNAL_FLAG_WIDTH, "_") + key;
 
 function relatedQuests(view, snapshot) {
   const { campaign, detail } = view;
@@ -235,7 +239,10 @@ function journalRows(view, snapshot) {
   function group(id, title, entries, locked = false) {
     if (!entries.length && !locked) return;
     const closed = locked || journal.folded.has(id);
-    rows.push({ text: journalLabel(locked ? "|group||closed||disabled|" : closed ? "|group||closed|" : "|group||open|", title),
+    const claimable = view.campaign.quests.some(quest => quest.chapterId === id && requiredQuest(quest) &&
+      visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, view.campaign, quest, undefined, snapshot) === "claimable");
+    rows.push({ text: journalLabel((locked ? "|group||closed||disabled|" : (closed ? "|group||closed|" : "|group||open|") + "|press|") +
+      (claimable ? "|chapter_claimable|" : ""), title),
       action: locked ? undefined : { kind: "fold", id } });
     if (!closed) entries.forEach((entry, index) => rows.push({ ...entry, last: index === entries.length - 1 }));
   }
@@ -301,7 +308,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     const { quest, state, secret, last } = row;
     if (!quest) slots.push(row);
     else {
-      const flags = `|leaf||${state}|${secret ? "|disabled|" : selected === quest ? "|selected|" : ""}${last ? "|last|" : ""}`;
+      const flags = `|leaf||${state}|${secret ? "|disabled|" : "|press|"}${!secret && selected === quest ? "|selected|" : ""}${last ? "|last|" : "|cont|"}`;
       slots.push({ text: journalLabel(flags, secret ? "???" : quest.titleKey),
         action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
     }
@@ -651,14 +658,21 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   );
 // @journal-begin
   if (view.journal) {
-    // The list replaces both graph navigation arrows. Reuse one of their slots.
-    detail.slots[37] = undefined;
     detail.slots[3] = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && relatedQuests(view, snapshot)
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
 // @journal-end
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
+// @journal-begin
+  if (view.journal && JOURNAL_SLOT_DEBUG) {
+    const tags = detail.quest.conditions.flatMap((_, i) => [
+      `${5 + i}=${container.getItem(detail.start + 5 + i)?.nameTag ?? ""}`,
+      `${31 + i}=${container.getItem(detail.start + 31 + i)?.nameTag ?? ""}`,
+    ]);
+    console.warn("[TZGQ journal] " + detail.quest.id + " " + tags.join(" "));
+  }
+// @journal-end
 }
 
 // Lottery panel for random rewards (docs/spec/lottery.md). The reward is claimed when the spin starts;

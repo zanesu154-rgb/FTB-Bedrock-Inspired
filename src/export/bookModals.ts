@@ -15,12 +15,14 @@ export const backButton: ModalButton = { label: "tzgq.ui.back", action: { kind: 
 
 export const selectedSeriesKey = (titleKey: string) => `tzgq.series.selected.${titleKey}`;
 
-export function addSelectedSeriesLanguage(lang: LangPack, config: QuestConfig) {
+export function addSelectedSeriesLanguage(lang: LangPack, config: QuestConfig, journal = false) {
   const titles = config.campaigns.map(campaign => campaign.titleKey);
   if (config.bounty) titles.push(config.bounty.titleKey);
   for (const title of titles) {
     for (const locale of ["en_US", "zh_CN"] as const) {
-      lang[locale][selectedSeriesKey(title)] = `${lang[locale][title] ?? lang.en_US[title] ?? title}§a <§r`;
+      const name = lang[locale][title] ?? lang.en_US[title] ?? title;
+      // Journal paints the marker with the label colour, so the string stays free of §a.
+      lang[locale][selectedSeriesKey(title)] = journal ? `${name} <` : `${name}§a <§r`;
     }
   }
 }

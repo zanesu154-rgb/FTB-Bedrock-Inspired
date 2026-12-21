@@ -32,4 +32,7 @@ it("reports missing art only for journal and localizes the optional game labels"
   }
   expect(journalLang("en_US")["tzgq.ui.journal_done"]).toBe("Done");
   expect(journalLang("zh_CN")["tzgq.ui.journal_active"]).toBe("进行中");
+  expect(journalLang("en_US")["tzgq.ui.journal_verify"]).toBe("Verify");
+  expect(journalLang("zh_CN")["tzgq.ui.journal_verify"]).toBe("校验");
+  expect(journalLang("en_US")["tzgq.ui.journal_read"]).toBe("Read");
 });

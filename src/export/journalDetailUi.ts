@@ -1,17 +1,15 @@
-import { compactCount } from "./compactCount";
 import type { LangPack } from "../schema/lang";
 import {
-  conditionArt, countBadgeBase, detailConfirmation, detailMarker, detailRewardDialogs,
+  conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
   DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { journalScroll, slotCount, stampColors } from "./journal";
+import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
-import { NORMALIZED_HOVER } from "./statusBadge";
-
+import { textWidth } from "./tooltipText";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -30,15 +28,27 @@ const label = (text: string, position: UiControl, scale = 1): UiControl => ({
   shadow: false, text_alignment: "left", allow_clipping: true,
 });
 
-// Remove the item name colour/style codes so the numbers use dark ink on paper.
-function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
+// Same control type, collection index and bindings as the BTB condition count.
+// Only the box, font size and ink change for the paper page.
+function slotCountLabel(slot: number, position: UiControl, scale: number, align: "left" | "right" = "left"): UiControl {
   return {
-    ...label("#text", position, scale), localize: false, collection_index: slot, color: faded,
-    bindings: [
-      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
-      { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
-    ],
+    ...panel, ...position, layer: 5,
+    controls: [{ text: {
+      ...box(0, 0, full, full), type: "label", text: "#hover_text", localize: false,
+      color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
+      collection_index: slot,
+      // Same binding as the BTB count, which is verified in game. The script
+      // prefixes the text with §r so the item-name §f/§o codes reset to ink.
+      bindings: [{
+        binding_name: "#hover_text", binding_type: "collection",
+        binding_collection_name: collection, binding_condition: "always",
+      }],
+    } }],
   };
+}
+
+function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
+  return slotCountLabel(slot, position, scale);
 }
 
 function action(slot: number, caption: string, position: UiControl, icon?: string, marker = "|enabled|"): UiControl {
@@ -46,29 +56,99 @@ function action(slot: number, caption: string, position: UiControl, icon?: strin
     ...panel, ...position, layer: 5,
     controls: [
       { background: image("button_default") },
+      { caption: {
+        type: "panel", layer: 8, anchor_from: "center", anchor_to: "center", size: ["100%", "100%"],
+        controls: [
+          ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), anchor_from: "left_middle", anchor_to: "left_middle", offset: [4, 0] as [number, number], layer: 3 } }] : []),
+          { text: {
+            ...label("tzgq.ui." + caption, {}, 1), size: ["default", "default"] as [string, string],
+            anchor_from: "center", anchor_to: "center", offset: (icon ? [5, 0] : [0, 0]) as [number, number], text_alignment: "center",
+          } },
+        ],
+      } },
       { press: gate(marker, slot, {
-        ...box(0, 0, full, full), type: "button", layer: 1,
+        ...box(0, 0, full, full), type: "button", layer: 6,
         consume_hover_events: true, sound_name: "random.click", hover_control: "highlight", pressed_control: "pressed",
         button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
           from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
         })),
         controls: [{ highlight: image("button_hover") }, { pressed: image("button_pressed") }],
       }) },
-      ...(icon ? [{ icon: { ...image("icon_" + icon, box(4, 3, 8, 8)), layer: 3 } }] : []),
-      { caption: {
-        ...label("tzgq.ui." + caption, box(icon ? 13 : 1, 0, icon ? "100% - 15px" : "100% - 2px", full), 0.75),
-        text_alignment: "center",
-      } },
     ],
   };
 }
 
 // The right page is 60% - 20px of the book and inset by 12px. Center shared
 // dialogs over the whole book, with the same input shield as graph details.
+const nearWhite = (color: UiControl["color"]) => !color || color.every(channel => channel >= 0.9);
+
+// Graph dialogs use the vanilla canvas and white labels. Journal dialogs use the
+// paper sheet, journal buttons, and ink so the text stays readable.
+function paperDialog(control: UiControl): UiControl {
+  const walk = (item: UiControl) => {
+    if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
+    const face = item.controls?.find(group => group.face)?.face;
+    if (face?.texture === "textures/tzgq/start_hover") {
+      face.texture = "textures/tzgq/journal/journal_button_default";
+      const press = item.controls?.find(group => group.press)?.press;
+      const highlight = press?.controls?.find(group => group.highlight)?.highlight;
+      if (highlight) highlight.texture = "textures/tzgq/journal/journal_button_hover";
+      if (press && !press.controls?.some(group => group.pressed)) {
+        press.pressed_control = "pressed";
+        press.controls = [...(press.controls ?? []), { pressed: {
+          ...highlight, texture: "textures/tzgq/journal/journal_button_pressed",
+        } }];
+      }
+    }
+    if (item.type === "label" && nearWhite(item.color)) {
+      item.color = ink;
+      item.shadow = false;
+    }
+    for (const group of item.controls ?? []) Object.values(group).forEach(walk);
+  };
+  walk(control);
+  return control;
+}
+
+const JOURNAL_DIALOG_WIDTH = Math.round(JOURNAL_BOOK[0] * 0.6);
+
+// Keep the original dialog tree, including each prompt gate and the paper frame.
+// Only the outer size, offsets and padding change.
+function fitDialog(control: UiControl): UiControl {
+  const dialog = control.controls?.find(group => group.dialog)?.dialog;
+  if (!dialog || !Array.isArray(dialog.size)) return control;
+  const width = JOURNAL_DIALOG_WIDTH;
+  const height = Number(dialog.size[1]);
+  const inner = width - 16;
+  dialog.size = [width, height];
+  dialog.anchor_from = "center";
+  dialog.anchor_to = "center";
+  dialog.offset = [0, 0];
+  const buttons = (dialog.controls ?? []).flatMap(group => Object.values(group))
+    .filter(item => item.controls?.some(child => child.press));
+  const buttonWidth = buttons.length > 1 ? Math.floor((inner - 6) / buttons.length) : inner;
+  buttons.forEach((button, index) => {
+    const x = buttons.length === 1 ? 8 : 8 + index * (buttonWidth + 6);
+    button.offset = [x, height - 24];
+    button.size = [buttonWidth, 16];
+    const press = button.controls?.find(group => group.press)?.press;
+    if (press) press.size = [buttonWidth, 16];
+    const caption = button.controls?.find(group => group.caption)?.caption;
+    if (caption) caption.size = [buttonWidth - 2, 12];
+  });
+  for (const group of dialog.controls ?? []) {
+    const item = Object.values(group)[0];
+    if (item?.type !== "label" || item.font_scale_factor === 0.5) continue;
+    item.offset = [8, 8];
+    item.size = [inner, Array.isArray(item.size) ? item.size[1] : "default"];
+  }
+  return control;
+}
+
 function modal(control: UiControl): UiControl {
   return {
-    ...control, layer: 120, anchor_from: "right_middle", anchor_to: "right_middle",
-    size: ["166.667% + 33px", "100% + 26px"], offset: [12, -1],
+    ...fitDialog(paperDialog(control)), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
+    size: [...JOURNAL_BOOK], offset: [-JOURNAL_RIGHT_CONTENT.x, -JOURNAL_RIGHT_CONTENT.y],
   };
 }
 
@@ -88,7 +168,7 @@ function sharedControls(d: number): UiControl {
       ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
         ...panel, ...box("100% - 55px", 0, 50, 12),
         controls: [
-          { caption: { ...label("tzgq.ui.journal_" + key, {}, 0.8), color, text_alignment: "center",
+          { caption: { ...label("tzgq.ui.journal_" + key, {}, 1), color, text_alignment: "center",
             anchor_from: "right_middle", anchor_to: "right_middle" } },
           { border: { ...image("stamp"), anchor_from: "right_middle", anchor_to: "right_middle",
             offset: [3, -1], size: ["100%sm + 8px", "100%sm + 6px"], layer: 1, color } },
@@ -109,26 +189,50 @@ function sharedControls(d: number): UiControl {
           })),
         ],
       } },
-      { confirmation: modal(detailConfirmation(d, "prototype")) },
+      { confirmation: modal(detailConfirmation(d, "journal")) },
     ],
   });
 }
 
 function quantity(x: number, y: number, text: string): UiControl {
-  return { ...box(x, y, 18, 18), type: "panel", layer: 5, controls: [{ quantity: {
-    ...countBadgeBase(0, 0), text, anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
+  return { ...box(x, y, 18, 18), type: "panel", layer: 8, controls: [{ quantity: {
+    type: "label", text, localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right",
+    // Width follows the text so labels such as "Lv.2" may run left past the slot
+    // instead of being clipped, as vanilla item counts do.
+    font_scale_factor: 1, layer: 9, size: [Math.max(17, textWidth(text) + 1), 9],
+    anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1],
   } }] };
 }
 
-function heading(section: string, amount: UiControl): UiControl {
-  return {
-    ...panel, ...box(0, 0, full, 14), controls: [
-      { caption: label("tzgq.ui.journal_" + section, box(0, 0, "35%", full), 0.85) },
-      { dots: { ...image("dots", box("35%", 8, "65% - 26px", 1)), tiled: true } },
-      { amount: { ...amount, text_alignment: "right" } },
+// Numbers and section titles use font scale 1: the bitmap font only keeps even
+// stroke widths at whole-number scales (0.8 drew "1/1" with uneven "1"s).
+const HEADING_SCALE = 1;
+// A slot-bound label has no text when the layout is measured, so "default"
+// width collapses to 0; callers pass the widest text the amount can show. The
+// label keeps its own collection_panel: a stack_panel between a bound label and
+// its collection breaks the slot binding in game. The number sits 1 lower so its
+// baseline meets the leader dots.
+function heading(section: string, amount: UiControl, width: number): UiControl {
+  return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
+    type: "stack_panel", orientation: "horizontal", size: [full, 10],
+    anchor_from: "bottom_left", anchor_to: "bottom_left",
+    controls: [
+      { caption: { ...label("tzgq.ui.journal_" + section, {}, HEADING_SCALE), size: ["default", 10] } },
+      { gap_left: { type: "panel", size: [3, 10] } },
+      { dots: { type: "panel", size: ["fill", 10], controls: [{ line: {
+        ...image("dots"), tiled: true, size: ["100%", 1],
+        anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1],
+      } }] } },
+      { gap_right: { type: "panel", size: [3, 10] } },
+      { amount: { ...panel, size: [width, 10], controls: [{ text: {
+        ...amount, ...box(0, 1, full, 9), text_alignment: "right", font_scale_factor: HEADING_SCALE,
+      } }] } },
     ],
-  };
+  } }] };
 }
+const numberWidth = (text: string) => textWidth(text) + 1;
+// Count text as compactCount writes it, so the slot never outgrows its box.
+const countText = (value: number) => value < 1000 ? String(value) : value < 1e6 ? "9.9k" : "9.9m";
 
 // The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
 // condition index shares one definition across all quests in the book.
@@ -158,7 +262,6 @@ export function journalDetails(
   for (const page of pages) for (const { quest, id } of page.details ?? []) {
     const prefix = "tzgq.detail." + id;
     const body = "journal_body_" + id.replaceAll("-", "_");
-    const amount = box("100% - 24px", 0, 24, full);
     const rewards: Group[] = [];
     quest.rewards.slice(0, DETAIL_LIMIT).forEach((reward, i) => {
       const x = i * 22;
@@ -168,13 +271,17 @@ export function journalDetails(
       rewards.push(
         { ["reward_slot_" + i]: image("slot", box(x, 0, 18, 18)) },
         { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 14, 14)) },
-        { ["reward_done_" + i]: gate("|claimed|", d + 11 + i, {
+        { ["reward_claimable_" + i]: gate("|show_claimable|", d + 11 + i, {
+          ...image("badge_claimable", box(x + 12, 12, 7, 7)), layer: 12,
+        }) },
+        { ["reward_done_" + i]: gate("|show_claimed|", d + 11 + i, {
           ...image("badge_done", box(x + 12, 12, 7, 7)), layer: 12,
         }) },
         { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
-          language, undefined, viewport, rewardTooltipExtra(reward, key)) },
+          language, undefined, viewport, rewardTooltipExtra(reward, key), "|show_hint|") },
       );
-      if (count !== undefined) rewards.push({ ["reward_count_" + i]: quantity(x, 0, count) });
+      // Claimable and claimed slots use a status badge; the count stays in the hover text.
+      if (count !== undefined) rewards.push({ ["reward_count_" + i]: gate("|show_qty|", d + 11 + i, quantity(x, 0, count)) });
     });
 
     // Auto-height text plus fixed-size entry rows scroll together. The title
@@ -182,40 +289,46 @@ export function journalDetails(
     definitions[body] = {
       ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
       controls: [
-        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 0.9), color: faded } },
+        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 1), color: faded } },
         ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
           action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
-        { tasks: heading("tasks", progress(d, amount)) },
+        { tasks_gap: { type: "panel", size: ["100%", 4] } },
+        { tasks: heading("tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
+          numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
           const bar = "journal_progress_" + i;
           definitions[bar] ??= progressBar(status);
-          const counted = "count" in entry || entry.type === "scoreboard";
-          const total = compactCount("count" in entry ? entry.count : entry.type === "scoreboard" ? entry.min : 1);
-          const pos = box(21, 11, 33, 9);
-          const track = box(55, 14, 60, 3);
-          const caption = entry.type === "checkmark" ? "read" : entry.type === "collect" && entry.consume ? "submit" : "auto";
+          const total = countText(entry.type === "scoreboard" ? entry.min : "count" in entry && typeof entry.count === "number" ? entry.count : 1);
+          const countWidth = numberWidth(`${total}/${total}`);
+          const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
           return { ["condition_" + i]: {
             ...panel, ...box(0, 0, full, 23),
             controls: [
-              { slot: image("slot", box(0, 1, 18, 18)) },
-              { done: gate("|done|", status, { ...image("slot_done", box(0, 1, 18, 18)), layer: 1 }) },
-              ...("count" in entry && slotCount(entry.count) ? [{ quantity: quantity(0, 1, String(entry.count)) }] : []),
-              { target: icon(conditionArt(entry, textures), box(2, 3, 14, 14)) },
-              { name: label(prefix + ".condition." + i, box(21, 0, "100% - 62px", 11), 0.8) },
-              { badge: gate("|done|", status, { ...image("badge_done", box(12, 13, 7, 7)), layer: 12 }) },
-              { count: progress(d + DETAIL_PROGRESS_START + i, pos, 0.65) },
-              { completed: gate("|done|", status, {
-                ...(counted ? label(total + "/" + total, pos, 0.65) : label("tzgq.ui.journal_done", box(21, 11, "100% - 62px", 9), 0.75)),
-                localize: !counted, color: [91 / 255, 140 / 255, 58 / 255],
+              { slot: image("slot", box(0, 2, 18, 18)) },
+              { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
+              ...("count" in entry && slotCount(entry.count) ? [{ quantity: gate("|show_qty|", status, quantity(0, 2, String(entry.count))) }] : []),
+              { target: icon(conditionArt(entry, textures), box(2, 4, 14, 14)) },
+              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 1),
+                anchor_from: "top_left", anchor_to: "top_left" } },
+              { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
+              { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, countWidth, 9), HEADING_SCALE)) },
+              { completed: gate("|show_done|", status, {
+                ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 1),
+                color: [91 / 255, 140 / 255, 58 / 255],
               }) },
-              counted ? { ["bar@chest." + bar]: track }
-                : { empty: gate("|bar:0|", status, image("bar_bg", track)) },
-              { action: action(d + 17 + i, "journal_" + caption, box("100% - 39px", 3, 38, 14)) },
+              // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
+              { ["bar@chest." + bar]: gate("|show_bar|", status, box(22 + countWidth + 3, 15, 60, 3)) },
+              { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
+                ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
+              })) },
             ],
           } };
         }),
-        { rewards: heading("rewards", { ...label(String(quest.rewards.length), amount, 0.8), localize: false }) },
+        { rewards: heading("rewards", { ...label(String(quest.rewards.length), {}, HEADING_SCALE), localize: false },
+          numberWidth(String(quest.rewards.length))) },
+        // Same 2-unit gap below the heading as condition slots (which sit at y 2 in their row).
+        { items_gap: { type: "panel", size: ["100%", 2] } },
         { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
       ],
     };
@@ -227,9 +340,9 @@ export function journalDetails(
       ...panel, size: [full, full], controls: [
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
-        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 0.9) },
-        { divider: image("title_divider", box(28, 14, 35, 3)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 19, "100% - 30px", 10), 0.8), color: faded } },
+        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 1) },
+        { divider: image("title_divider", box(28, 12, 35, 3)) },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1), color: faded } },
         { body: {
           ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],

@@ -80,10 +80,15 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
     if (journal) {
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
-      // Completed rows use a green localized label or a fixed total/total.
-      if (saved.done) data(31 + i, " ");
       const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
       slots[5 + i].text += `|bar:${level}|`;
+      // Item names render as white italic (§f§o); §r resets the count to the label's ink.
+      slots[31 + i].text = "§r" + slots[31 + i].text;
+      if (saved.done) slots[5 + i].text += "|show_done|";
+      else {
+        slots[5 + i].text += "|show_bar||show_count||show_qty|";
+        if (!pending && !inChoice && !inLottery && ready) slots[5 + i].text += "|show_action|";
+      }
     }
 // @journal-end
     if (!pending && !inChoice && !inLottery && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
@@ -92,6 +97,9 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
     const status = rewardStatus(record, state, entry);
     data(11 + i, `|${status}|`);
+// @journal-begin
+    if (journal) slots[11 + i].text += status === "available" ? "|show_claimable|" : status === "claimed" ? "|show_claimed|" : "|show_qty|";
+// @journal-end
     if (pending || inChoice || inLottery) return;
     // The lottery panel opens in any state; only an available reward can be spun.
     if (entry.type === "random" && entry.animation !== false) button(23 + i, "lottery_open", entry, { rewardIndex: i });
@@ -144,14 +152,24 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
   if (journal) {
     const done = quest.conditions.filter(entry => record.conditions[entry.id]?.done).length;
-    data(0, `${done}/${quest.conditions.length}`);
+    // Slot 0 is the back button. Slot 37 is the unused graph next-arrow slot in journal mode.
+    data(37, `§r${done}/${quest.conditions.length}`);
     // The footer delegates to the same reward action (including choices and
     // lotteries), preserving the original revision checks and confirmations.
     if (state === "claimable" && slots[1]?.action?.kind === "inspect") {
       const index = quest.rewards.findIndex(entry => !Object.hasOwn(record.rewards, entry.id));
       const action = index >= 0 && slots[23 + index]?.action;
       if (action) slots[1] = { text: "|enabled|claim|", action };
+      else slots[1] = undefined;
+    } else if (slots[1]?.action?.kind === "inspect" &&
+      (state !== "active" || quest.conditions.every(entry => record.conditions[entry.id]?.done))) {
+      // Finished quests have nothing left to inspect. Claim replaces this slot while rewards remain.
+      slots[1] = undefined;
     }
+    quest.rewards.forEach((_, i) => {
+      const slot = slots[23 + i];
+      if (!slot?.text?.includes("|enabled|")) slots[23 + i] = { ...slot, text: `${slot?.text ?? ""}|show_hint|` };
+    });
   }
 // @journal-end
   return slots;

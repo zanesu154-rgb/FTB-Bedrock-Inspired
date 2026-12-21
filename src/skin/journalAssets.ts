@@ -2,8 +2,8 @@
 export const journalRoot = "Quests_RP/textures/tzgq/journal/";
 const sliced = ["bar_bg", "bar_fill", "highlight", "filter_ring", "stamp", "button_default", "button_hover", "button_pressed", "sheet"];
 const sprites = [
-  ...sliced, "arrow_l", "badge_done", "arrow_r", "clip", "corner_back_default", "corner_back_hover",
-  "corner_back_pressed", "dots", "fold_closed", "fold_open", "icon_frame", "icon_pin",
+  ...sliced, "arrow_l", "badge_claimable", "badge_done", "arrow_r", "clip", "corner_back_default", "corner_back_hover",
+  "corner_back_pressed", "dots", "fold_closed", "fold_open", "icon_frame", "icon_pin", "book",
   "icon_unpin", "ribbon", "ribbon_selected", "scroll", "slot",
   "slot_done", "title_divider", "state_active", "state_claimable", "state_complete", "state_locked",
 ];

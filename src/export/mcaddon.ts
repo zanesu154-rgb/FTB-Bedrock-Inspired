@@ -94,6 +94,8 @@ export type PackInput = {
   completionToastEnabled?: boolean;
   toastStyle?: ToastStyle;
   toastMaxVisible?: number;
+  /** Test packs print journal condition slot nameTags. Formal exports leave this off. */
+  journalSlotDebug?: boolean;
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
@@ -285,7 +287,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const exportToastUi = toastEnabled || chapterToastOn || Boolean(bounty);
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
-  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n`);
+  putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n` +
+    (journal ? `export const JOURNAL_SLOT_DEBUG = ${input.journalSlotDebug === true};\n` : ""));
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements, input.lang));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
@@ -317,7 +320,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   addPageLanguage(detailLang, built.pages, book.width);
   addSidebarLanguage(detailLang, built.pages);
-  addSelectedSeriesLanguage(detailLang, input.config);
+  addSelectedSeriesLanguage(detailLang, input.config, journal);
   for (const page of built.pages) {
     if (journal) continue;
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
@@ -505,17 +508,23 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (checkChapters) translated.en_US["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
     addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
-    addSelectedSeriesLanguage(translated, input.config);
+    addSelectedSeriesLanguage(translated, input.config, journal);
     if (bounty) addBountyLanguage(bounty, translated, names);
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
       colorDescriptions(input.config, translated.en_US);
+      for (const [key, value] of Object.entries(translated.en_US)) {
+        if (key.includes(".condition.")) translated.en_US[key] = value.replace(/§./g, "");
+      }
     }
     return translated.en_US;
   };
   if (journal) for (const locale of ["en_US", "zh_CN"] as const) {
     Object.assign(detailLang[locale], journalLang(locale));
     colorDescriptions(input.config, detailLang[locale]);
+    for (const [key, value] of Object.entries(detailLang[locale])) {
+      if (key.includes(".condition.")) detailLang[locale][key] = value.replace(/§./g, "");
+    }
   }
   // Include authored locales in tooltip sizing and wrapping. Languages with no
   // project bucket are generated after layout as in pre-migration exports.
