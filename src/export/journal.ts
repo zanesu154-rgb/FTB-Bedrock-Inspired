@@ -1,3 +1,4 @@
+import { wrapTooltipText } from "./tooltipText";
 import type { UiControl } from "./jsonUi";
 
 export const JOURNAL_RIBBONS = 8; // Slots 4–11, followed by campaign navigation.
@@ -14,6 +15,22 @@ export const JOURNAL_LEFT_CONTENT = { x: 14, y: 13, width: 102, height: 181 };
 export const JOURNAL_RIGHT_CONTENT = { x: 135, y: 12, width: 162, height: 183 };
 export const JOURNAL_CLIP = { width: 58, height: 21, centerX: 218, bite: 2 };
 export const JOURNAL_CORNER = { width: 28, height: 28 };
+// List name widths in UI units (after the state icon, arrow and claim badge).
+export const JOURNAL_WRAP = { quest: 72, chapter: 80 } as const;
+export const JOURNAL_WRAP_KEY = "tzgq.jl.";
+
+export const JOURNAL_MAX_LINES = 3;
+
+/** Break a list name into at most three lines; the label clips anything past the last. */
+export function journalLines(text: string, width: number): string {
+  const lines = wrapTooltipText(text, width + 4).split("\n");
+  if (lines.length <= JOURNAL_MAX_LINES) return lines.join("\n");
+  // Rejoin the overflow; only Latin words lost a space at the break.
+  const rest = lines.slice(JOURNAL_MAX_LINES - 1).reduce((joined, line) =>
+    joined + (/[A-Za-z0-9]$/.test(joined) && /^[A-Za-z0-9]/.test(line) ? " " : "") + line);
+  return [...lines.slice(0, JOURNAL_MAX_LINES - 1), rest].join("\n");
+}
+
 export const JOURNAL_RIBBON = { collapsed: 10, selected: 16, pitch: 16, top: 24 };
 const palette = ["#C43E30", "#EDC31B", "#82C85D", "#48CDB4", "#599BD9", "#9D77D3", "#DE799C", "#BD814F"];
 

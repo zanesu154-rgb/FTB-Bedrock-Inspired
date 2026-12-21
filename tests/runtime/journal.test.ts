@@ -6,7 +6,7 @@ import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 type Slot = { text: string; action?: { kind: string; id?: string } };
 type Handler = (...params: unknown[]) => void;
 
-async function journal(description = "") {
+async function journal(description = "", wide: Record<string, number> = {}) {
   const config = minimal();
   const book = config.campaigns[0];
   const chapter = book.chapters[0];
@@ -39,7 +39,7 @@ async function journal(description = "") {
   const submit = vi.fn(), claim = vi.fn();
   let pinned = false;
   const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["populate", "pollDetail", "pollModal"], {
-    ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
+    JOURNAL_WIDE: wide, ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
     read: () => ({}), write: vi.fn(), inspect: vi.fn(), scopeFor: () => scope, submit, claim,
     recordFor: (_: unknown, q: { id: string }) => ({
       revision: 0, complete: ["done", "claimable"].includes(q.id), rewards: {}, conditions: {},
@@ -58,7 +58,7 @@ async function journal(description = "") {
     container.setItem(built.modalStart + offset);
     chest.pollModal(view);
   };
-  const rows = () => view.slots.slice(17).filter(row => row.text !== "|blank|").map(row => row.text.slice(64));
+  const rows = () => view.slots.slice(17).filter(row => row.text !== "|blank|").map(row => row.text.slice(96));
   const index = (id: string) => view.slots.findIndex(slot => slot.action?.id === id);
   return { view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
 }
@@ -102,7 +102,31 @@ it("marks gaps on both neighbouring rows and fills unused rows, so a clicked row
   expect(list.slice(used).every(row => row.text === "|blank|")).toBe(true);
   expect(view.slots.length).toBe((view as unknown as { journal: { start: number } }).journal.start);
   // Flags never push the localization key out of place.
-  for (const row of list.slice(0, used)) expect(row.text.slice(0, 64)).toMatch(/^\|.*_*$/);
+  for (const row of list.slice(0, used)) expect(row.text.slice(0, 96)).toMatch(/^\|.*_*$/);
+});
+
+it("gives wide names a pre-wrapped key and extra lines requested by both neighbours", async () => {
+  const ready = node("ready").titleKey;
+  const done = node("done").titleKey;
+  const { view } = await journal("", { [ready]: 2, [done]: 3 });
+  const list = view.slots.slice(17);
+  const two = list.findIndex(row => row.text.endsWith("tzgq.jl." + ready));
+  expect(two).toBeGreaterThan(0);
+  for (const tag of ["|l2|", "|l2c|", "|l2s|"]) expect(list[two].text).toContain(tag);
+  expect(list[two].text).not.toContain("|l3|");
+  expect(list[two].text).toContain("|n2|");
+  expect(list[two - 1].text).toContain("|n1|");
+  expect(list[two].text.slice(96)).toBe("tzgq.jl." + ready);
+  const three = list.findIndex(row => row.text.endsWith("tzgq.jl." + done));
+  expect(three).toBe(two + 1);
+  // The row after a two-line name asks for line 2 only; after a three-line name, both.
+  expect(list[three].text).toContain("|pl2|");
+  expect(list[three].text).not.toContain("|pl3|");
+  for (const tag of ["|n3|", "|l2|", "|l3|", "|l2c|", "|l3c|"]) expect(list[three].text).toContain(tag);
+  for (const tag of ["|pl2|", "|pl3|"]) expect(list[three + 1].text).toContain(tag);
+  // Even the longest flag set (selected, three lines, both gaps) keeps the key in place.
+  const { view: selected } = await journal("", { [node("ready").titleKey]: 3 });
+  for (const row of selected.slots.slice(17)) expect(row.text === "|blank|" || /_$/.test(row.text.slice(0, 96)) || row.text.length <= 96).toBe(true);
 });
 
 it("uses graph detail submissions, pin toggles and confirmed claims from the journal", async () => {

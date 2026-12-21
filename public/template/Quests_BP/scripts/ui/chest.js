@@ -14,7 +14,7 @@ import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { ui } from "./session.js";
 // @journal-begin
-import { JOURNAL_SLOT_DEBUG } from "../generated/settings.js";
+import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 // @journal-end
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyRerollStatus, finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 
@@ -213,8 +213,16 @@ function visibilityFor(view, quest, snapshot) {
 // Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
 // one row control can localize any title without knowing every quest ID.
 const JOURNAL_FIRST_ROW = 17;
-const JOURNAL_FLAG_WIDTH = 64;
+const JOURNAL_FLAG_WIDTH = 96;
 const journalLabel = (flags, key) => flags.padEnd(JOURNAL_FLAG_WIDTH, "_") + key;
+// Names in JOURNAL_WIDE (key → 2 or 3 lines) use a pre-wrapped key; |l2| marks
+// a second line and |l3| a third. |n1| to |n3| give the line count, which caps
+// the caption so longer languages cannot spill onto the next row.
+const journalName = (flags, key) => {
+  const lines = Object.hasOwn(JOURNAL_WIDE, key) ? JOURNAL_WIDE[key] : 1;
+  return lines < 2 ? journalLabel(flags + "|n1|", key)
+    : journalLabel(flags + "|n" + lines + "||l2|" + (lines > 2 ? "|l3|" : ""), "tzgq.jl." + key);
+};
 // Adds a flag to a labelled row without moving its key.
 const journalFlag = (text, tag) =>
   (text.slice(0, JOURNAL_FLAG_WIDTH).replace(/_+$/, "") + tag).padEnd(JOURNAL_FLAG_WIDTH, "_") + text.slice(JOURNAL_FLAG_WIDTH);
@@ -244,7 +252,7 @@ function journalRows(view, snapshot) {
     const closed = locked || journal.folded.has(id);
     const claimable = view.campaign.quests.some(quest => quest.chapterId === id && requiredQuest(quest) &&
       visibilityFor(view, quest, snapshot) === "visible" && stateFor(view.scope, view.campaign, quest, undefined, snapshot) === "claimable");
-    rows.push({ text: journalLabel((locked ? "|group||closed||disabled|" : (closed ? "|group||closed|" : "|group||open|") + "|press|") +
+    rows.push({ text: journalName((locked ? "|group||closed||disabled|" : (closed ? "|group||closed|" : "|group||open|") + "|press|") +
       (claimable ? "|chapter_claimable|" : ""), title),
       action: locked ? undefined : { kind: "fold", id } });
     if (!closed) entries.forEach((entry, index) => rows.push({ ...entry, last: index === entries.length - 1 }));
@@ -312,20 +320,29 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     if (!quest) slots.push(row);
     else {
       const flags = `|leaf||${state}|${secret ? "|disabled|" : "|press|"}${!secret && selected === quest ? "|selected|" : ""}${last ? "|last|" : "|cont|"}`;
-      slots.push({ text: journalLabel(flags, secret ? "???" : quest.titleKey),
+      slots.push({ text: secret ? journalLabel(flags + "|n1|", "???") : journalName(flags, quest.titleKey),
         action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
     }
   }
-  // Gaps are requested by both neighbours (|gn| before a chapter, |ao| after an
-  // open chapter) and unused rows hold |blank|, so the list keeps its shape while
-  // the game briefly takes a clicked row's item.
-  const first = JOURNAL_FIRST_ROW;
-  for (let i = first; i < slots.length; i++) {
-    const group = text => text.includes("|group|");
-    if (i + 1 < slots.length && group(slots[i + 1].text)) slots[i] = { ...slots[i], text: journalFlag(slots[i].text, "|gn|") };
-    if (i > first && slots[i - 1].text.includes("|open|")) slots[i] = { ...slots[i], text: journalFlag(slots[i].text, "|ao|") };
-  }
+  // Gaps and extra lines are requested by both neighbours (|gn| before a
+  // chapter, |ao| after an open chapter, |pl2|/|pl3| after a long name) and unused
+  // rows hold |blank|, so the list keeps its shape while the game briefly takes
+  // a clicked row's item.
+  const used = slots.length;
   while (slots.length < journal.start) slots.push({ text: "|blank|" });
+  const first = JOURNAL_FIRST_ROW;
+  const has = (i, tag) => slots[i].text.includes(tag);
+  for (let i = first; i < slots.length; i++) {
+    const add = [];
+    if (i + 1 < used && has(i + 1, "|group|")) add.push("|gn|");
+    if (i > first && has(i - 1, "|open|")) add.push("|ao|");
+    for (const n of ["2", "3"]) {
+      if (i > first && has(i - 1, "|l" + n + "|")) add.push("|pl" + n + "|");
+      if (has(i, "|l" + n + "|") && has(i, "|cont|")) add.push("|l" + n + "c|");
+      if (has(i, "|l" + n + "|") && has(i, "|selected|")) add.push("|l" + n + "s|");
+    }
+    if (add.length) slots[i] = { ...slots[i], text: journalFlag(slots[i].text, add.join("")) };
+  }
   for (let i = 1; i < Math.max(slots.length, view.slots.length); i++) syncSlot(container, i, slots[i]);
   view.slots = slots;
   if (!view.detail) {

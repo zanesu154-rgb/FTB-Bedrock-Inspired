@@ -309,7 +309,8 @@ export function journalDetails(
               { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
               ...("count" in entry && slotCount(entry.count) ? [{ quantity: gate("|show_qty|", status, quantity(0, 2, String(entry.count))) }] : []),
               { target: icon(conditionArt(entry, textures), box(2, 4, 14, 14)) },
-              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 64px", 11), 1),
+              // The action sits on the second line, so the name can use the full width.
+              { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 24px", 11), 1),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
               { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, countWidth, 9), HEADING_SCALE)) },
@@ -319,8 +320,9 @@ export function journalDetails(
               }) },
               // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
               { ["bar@chest." + bar]: gate("|show_bar|", status, box(22 + countWidth + 3, 15, 60, 3)) },
+              // Second line, right of the count and bar (they end by x 113 for counts up to 64/64).
               { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
-                ...box(-1, 0, 38, 14), anchor_from: "right_middle", anchor_to: "right_middle",
+                ...box(-1, 0, 38, 11), anchor_from: "bottom_right", anchor_to: "bottom_right",
               })) },
             ],
           } };
@@ -340,7 +342,8 @@ export function journalDetails(
       ...panel, size: [full, full], controls: [
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
-        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 12), 1) },
+        // One line high, so a long title ends in "..." instead of wrapping under the divider.
+        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1) },
         { divider: image("title_divider", box(28, 12, 35, 3)) },
         { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1), color: faded } },
         { body: {

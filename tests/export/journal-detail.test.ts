@@ -70,7 +70,9 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({
       text: "tzgq.ui.journal_verify", anchor_from: "center", size: ["default", "default"],
     });
-    expect(child(row, "action")).toMatchObject({ anchor_from: "right_middle", offset: [-1, 0], size: [38, 14] });
+    // The action shares the second line with the count and bar; the name spans the row.
+    expect(child(row, "action")).toMatchObject({ anchor_from: "bottom_right", offset: [-1, 0], size: [38, 11] });
+    expect(child(row, "name").size).toEqual(["100% - 24px", 11]);
     for (const width of [2, 30, 60]) {
       expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
         collection_index: d + 5 + i, size: [width, 3],

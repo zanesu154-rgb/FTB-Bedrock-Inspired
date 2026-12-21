@@ -56,9 +56,9 @@ function press(slot: number, offset: Pair = [0, 0], size: Pair = full): UiContro
   };
 }
 
-// Each row in the scrolling collection has a 64-character status field followed
+// Each row in the scrolling collection has a 96-character status field followed
 // by a localization key (or ???). See journal slots in the behavior pack.
-const rowText = subtractAll(NORMALIZED_HOVER, "('%.64s' * " + NORMALIZED_HOVER + ")");
+const rowText = subtractAll(NORMALIZED_HOVER, "('%.96s' * " + NORMALIZED_HOVER + ")");
 // Rows are 11 high to match the branch art (journal_tree_t is 3×11, twig on row 5).
 const ROW = 11;
 // Clicking a row takes its item for a moment, so nothing that sets a height may
@@ -66,17 +66,37 @@ const ROW = 11;
 // - a row stays visible unless its slot says |blank| (unused rows get a blank item);
 // - each gap is shown when either of the two rows beside it asks for it, so the
 //   gap survives a click on either one.
-function journalRow(slot: number): UiControl {
-  const caption = (group: boolean): UiControl => ({
-    ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", 10]),
-    ...(!group && { size: ["default", 10], max_size: ["100%", 10], offset: [0, 1] }),
+// A long name adds a second (|l2|) and third (|l3|) line of 10 units, each
+// requested by the row and by the row after it (|pl2|, |pl3|) like the gaps. The
+// branch continues on them for middle quests (|l2c|, |l3c|), the highlight covers
+// them when selected (|l2s|, |l3s|), and they are clickable.
+const EXTRA = 10;
+function journalRow(slot: number, next?: number): UiControl {
+  // The script marks every row with its line count (|n1| to |n3|). Each count has
+  // its own caption whose height stops at that many lines, so a language that
+  // runs longer than the main one ends in "..." instead of spilling onto the
+  // next row.
+  const caption = (group: boolean, n: number): UiControl => ({
+    ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", "default"]),
+    max_size: [group ? "100% - 10px" : "100%", ROW - 1 + (n - 1) * EXTRA],
+    ...(!group && { size: ["default", "default"], offset: [0, 1] }),
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
+  const counts = [1, 2, 3] as const;
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
-  return panel([4, 0], ["100% - 4px", "100%c"], [{
-    line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
+  const lines = [2, 3] as const;
+  const top = (n: number) => ROW + (n - 2) * EXTRA;
+  const tall = (n: number) => ({ type: "panel", size: ["100%", top(n) + EXTRA] }) as UiControl;
+  // "100%cm" (largest child), not "100%c" (sum): the height requests overlap.
+  return panel([4, 0], ["100% - 4px", "100%cm"], [
+    ...lines.flatMap(n => [
+      { ["tall_" + n]: when("|l" + n + "|", tall(n)) },
+      ...(next === undefined ? [] : [{ ["tall_" + n + "_next"]: visible(next, hasTag("|pl" + n + "|"), tall(n)) }]),
+    ]),
+    { line: visible(slot, "((#hover_text - '|blank|') = #hover_text)", panel([0, 0], ["100%", ROW], [
       { branch: when("|cont|", art("tree_t", [3, 0], [3, ROW])) },
+      ...lines.map(n => ({ ["branch_" + n]: when("|l" + n + "c|", art("tree_v", [3, top(n)], [1, EXTRA])) })),
       { corner: when("|last|", art("tree_l", [3, 0], [3, 6])) },
       { arrow: when("|selected|", art("arrow_r", ["100% - 6px", 3], [5, 6])) },
       { expanded: when("|open|", art("fold_open", [0, 2], [7, 7])) },
@@ -84,18 +104,20 @@ function journalRow(slot: number): UiControl {
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
-      { heading: caption(true) },
+      ...counts.map(n => ({ ["heading_" + n]: when("|n" + n + "|", panel([0, 0], full, [{ caption: caption(true, n) }])) })),
       { claimable: when("|chapter_claimable|", {
         ...art("badge_claimable", [0, 0], [7, 7], 4),
         anchor_from: "right_middle", anchor_to: "right_middle", offset: [-1, 0],
       }) },
-      { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", ROW], [
-        { name: caption(false) },
+      ...counts.map(n => ({ ["leaf_" + n]: when("|n" + n + "|", panel([19, 0], ["100% - 26px", ROW], [
+        { name: caption(false, n) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", ROW])) },
-      ])) },
+        ...lines.filter(line => line <= n).map(line => ({ ["selected_" + line]: when("|l" + line + "s|", art("highlight", [-2, top(line)], ["100%sm + 4px", EXTRA])) })),
+      ])) })),
       { press: when("|press|", press(slot)) },
-    ])),
-  }]);
+      ...lines.map(n => ({ ["press_" + n]: when("|l" + n + "|", press(slot, [0, top(n)], ["100%", EXTRA])) })),
+    ])) },
+  ]);
 }
 
 function bookmarks(pages: BuiltPage[]): Children {
@@ -172,13 +194,13 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       const slot = JOURNAL_FIRST_ROW + i;
       const last = slot + 1 === detailStart;
       // Children overlap at the top of a plain panel, so either request gives one gap.
-      const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%c"],
+      const gap = (height: number, ...requests: [number, string][]) => panel([0, 0], ["100%", "100%cm"],
         requests.map(([at, tag], k) => ({ ["space_" + k]: visible(at, hasTag(tag), {
           type: "panel", size: ["100%", height],
         }) })));
       return [
         ...(i ? [{ ["chapter_gap_" + i]: gap(6, [slot - 1, "|gn|"], [slot, "|group|"]) }] : []),
-        { ["journal_row_" + i]: journalRow(slot) },
+        { ["journal_row_" + i]: journalRow(slot, last ? undefined : slot + 1) },
         // As in the reference book, no line joins a chapter to its first quest.
         { ["tree_gap_" + i]: gap(1, [slot, "|open|"], ...(last ? [] : [[slot + 1, "|ao|"] as [number, string]])) },
       ];
