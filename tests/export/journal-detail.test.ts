@@ -82,7 +82,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   const rewardsAmount = child(rewardsLine, "amount");
   // Slot-bound text is empty at layout time, so the width is fixed to the widest "n/n".
   expect(tasksAmount).toMatchObject({ type: "label", size: [expect.any(Number), 9], text_alignment: "right", text: "#hover_text", collection_index: d + 37 });
-  expect(tasksAmount.size[0]).toBeGreaterThan(0);
+  expect(tasksAmount.size?.[0]).toBeGreaterThan(0);
   expect(rewardsAmount).toMatchObject({ type: "label", size: ["default", 9], text_alignment: "right" });
   expect(child(tasksLine, "caption").size).toEqual(["default", 9]);
   expect(child(rewardsLine, "caption").size).toEqual(["default", 9]);
