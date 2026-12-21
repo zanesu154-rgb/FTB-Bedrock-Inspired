@@ -185,7 +185,13 @@ try {
   assert.equal(await ribbon.getAttribute("aria-pressed"), "true");
   await ribbon.click();
   await entry("ready").click();
+  await button("编辑").click();
+  await button("外观").click();
+  await skin.selectOption(original);
   await page.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("phone");
+  await skin.selectOption("journal");
+  await button("玩家视角").click();
+  await book.waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await capture("phone");
   await checkFilters("phone", ["全部", "已完成", "进行中"]);

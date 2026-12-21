@@ -263,9 +263,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   setSimulation: (value: Simulation) => void; bountyOpen: boolean; onBounty: (open: boolean) => void; zoom: "fit" | "100" | "200";
 }) {
   const current = useEditor();
-  // Journal exports do not contain graph controls. Keep the editable graph and
-  // its detail tools on the regular layout without changing the stored skin.
-  const state = current.skinId === "journal" && (current.display === "graph" || bountyOpen)
+  // Journal exports do not contain graph controls. Bounty preview still uses the regular layout.
+  const state = current.skinId === "journal" && bountyOpen
     ? { ...current, skinId: "prototype" as const } : current;
   const release = useReleaseArt();
   const viewport = useRef<HTMLDivElement>(null);
@@ -1086,10 +1085,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (journal) detailToggle = null;
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
-      const fitFrame = journal ? { width: 336, height: 224 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
+      const fitFrame = journal && !editing ? { width: 336, height: 224 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
-      const surface = journal && phone ? proofOpen ? screen : { width: PHONE_GUI.width * gui.scale, height: PHONE_GUI.height * gui.scale } : tools.frame && !tools.taskFit ? {
+      const surface = journal && editing ? screen : journal && phone ? proofOpen ? screen : { width: PHONE_GUI.width * gui.scale, height: PHONE_GUI.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
       const fitScale = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
@@ -1181,13 +1180,20 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {journal ? artifact
-              ? <JournalPreview key={campaign.id} campaign={campaign} text={text} textures={artifact.textures}
+            {journal && editing ? editor
+            : journal ? artifact
+              ? <JournalPreview key={campaign.id} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
-                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => setClosed(true)} />
+                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => setClosed(true)}
+                  lotteryArt={artifact.lotteryArt}
+                  openCampaign={id => {
+                    const next = config.campaigns.find(entry => entry.id === id);
+                    const chapter = next?.chapters.slice().sort((a, b) => a.order - b.order)[0];
+                    if (next && chapter) useEditor.getState().openPage(next.id, chapter.id, chapter.pages[0].id);
+                  }} />
               : content
             : drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
@@ -1313,6 +1319,15 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         {error || uiText("ui.preparing") + "…"}
       </div>
     )}
+    {editing && state.skinId === "journal" && campaign && <label className="journal-chapter-switch">{uiText("ui.chapter")}
+      <select aria-label={uiText("ui.chapter")} value={state.chapterId} onChange={event => {
+        const next = campaign.chapters.find(chapter => chapter.id === event.target.value);
+        if (next) useEditor.getState().openPage(campaign.id, next.id, next.pages[0].id);
+      }}>
+        {[...campaign.chapters].sort((a, b) => a.order - b.order).map(chapter =>
+          <option key={chapter.id} value={chapter.id}>{resolveProjectText(lang, state.locale, chapter.titleKey).value || chapter.titleKey}</option>)}
+      </select>
+    </label>}
     <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" inert={pending} hidden={inspect}>{closed && !editing ? <div className="preview-message">
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("ui.reopenQuestBook")}</button>
     </div> : pending ? previous.current?.content : content}</div>
