@@ -117,10 +117,14 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(Number(badge.size![1]) + Number(mark.offset![1]) - Number(mark.size![1])).toBeGreaterThanOrEqual(0);
   expect(child(detail, "choice_dialog_0").collection_index).toBe(d + 4);
   expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
-  const fade = child(child(child(child(detail, "lottery_dialog_1"), "dialog"), "reel"), "fade_left");
-  expect(fade.color?.[0]).toBeCloseTo(236 / 255);
-  expect(fade.color?.[1]).toBeCloseTo(224 / 255);
-  expect(fade.color?.[2]).toBeCloseTo(194 / 255);
+  const lottery = child(child(detail, "lottery_dialog_1"), "dialog");
+  expect(lottery.size?.[0]).toBe(192);
+  expect(child(lottery, "reel").offset?.[0]).toBe(11);
+  expect(child(child(lottery, "reel"), "fade_left").texture).toBe("textures/tzgq/journal/journal_lot_fade_left");
+  expect(child(child(lottery, "reel"), "fade_left").color).toBeUndefined();
+  expect(child(lottery, "frame_common").texture).toBe("textures/tzgq/journal/journal_lot_frame");
+  expect(child(lottery, "frame_common").offset?.[0]).toBe(80);
+  expect(lottery.controls?.some(group => group.reel_bg)).toBe(false);
   const shared = child(root, "journal_shared");
   expect(child(shared, "confirmation").collection_index).toBe(d + 4);
   const confirmation = child(child(shared, "confirmation"), "dialog");

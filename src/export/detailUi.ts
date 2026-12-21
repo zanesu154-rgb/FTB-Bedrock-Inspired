@@ -26,7 +26,7 @@ import { GENERATED_VANILLA_NAMES } from "../skin/vanilla-icons.generated";
 import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
-import { JOURNAL_PAPER } from "./journal";
+import { JOURNAL_BOOK } from "./journal";
 import type { Bounty } from "../schema/quest";
 
 export const DETAIL_PIN_SLOT = 38;
@@ -527,9 +527,14 @@ function lotteryDialog(
   const n = reward.pool.length;
   const pad = (value: number) => String(value).padStart(2, "0");
   const centerY = 48;
-  const windowX = 105 - LOTTERY_WINDOW / 2;
+  const dialogWidth = skin === "journal" ? Math.round(JOURNAL_BOOK[0] * 0.6) : 210;
+  const center = dialogWidth / 2;
+  const windowX = center - LOTTERY_WINDOW / 2;
   const middle = LOTTERY_WINDOW / 2;
-  const panelColor: [number, number, number] = skin === "journal" ? [...JOURNAL_PAPER] : skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
+  const panelColor: [number, number, number] = skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
+  const fade = (side: "left" | "right"): UiControl => skin === "journal"
+    ? { ...image(`journal/journal_lot_fade_${side}`), ...box(side === "left" ? 0 : LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false }
+    : { ...tinted(`lot_fade_${side}`, 1, panelColor), ...box(side === "left" ? 0 : LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false };
   const tinted = (texture: string, alpha: number, color: [number, number, number]): UiControl => ({ ...image(texture, alpha), color });
   const panel = (controls: Record<string, UiControl>[], layer = 1): UiControl => ({
     type: "collection_panel", collection_name: collection, size: ["100%", "100%"], layer, controls,
@@ -537,7 +542,7 @@ function lotteryDialog(
   const resultCounts = reward.pool.flatMap(({ reward: entry }, j) =>
     entry.type === "item" && typeof entry.count === "string" ? [{
       [`lottery_count_${j}`]: gate(`|lot:${pad(j)}|`, state, {
-        ...countBadgeBase(105 - 10, centerY - 10), text: entry.count,
+        ...countBadgeBase(center - 10, centerY - 10), text: entry.count,
       }),
     }] : []);
   // Cells carry icons only; the rarity frame sits fixed on the middle cell.
@@ -554,14 +559,15 @@ function lotteryDialog(
     controls: [
       { lottery_shield: overlayShield(skin) },
       { dialog: {
-        type: "collection_panel", collection_name: collection, size: [210, 108], layer: 1,
+        type: "collection_panel", collection_name: collection, size: [dialogWidth, 108], layer: 1,
         controls: [
           { frame: image("start_canvas") },
-          { lottery_text_title: { ...label(`${prefix}.reward.${r}`, 12, 8, 186), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+          { lottery_text_title: { ...label(`${prefix}.reward.${r}`, 12, 8, dialogWidth - 24), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
           // One solid colour behind the reel, matched by the fades, so their edges vanish into it.
           // (BTB's panel texture is slightly translucent, so there the whole inside of the dialog gets it.)
-          { reel_bg: { ...tinted("lot_solid", 1, panelColor),
-            ...(skin === "btb" ? box(3, 3, 204, 102) : box(windowX, centerY - 18, LOTTERY_WINDOW, 36)), layer: 1 } },
+          // Journal paper is the dialog itself, so the reel has no separate strip.
+          ...(skin === "journal" ? [] : [{ reel_bg: { ...tinted("lot_solid", 1, panelColor),
+            ...(skin === "btb" ? box(3, 3, 204, 102) : box(windowX, centerY - 18, LOTTERY_WINDOW, 36)), layer: 1 } }]),
           { reel: {
             type: "collection_panel", collection_name: collection, ...box(windowX, centerY - 17, LOTTERY_WINDOW, 34), clips_children: true, layer: 3,
             controls: [
@@ -587,28 +593,29 @@ function lotteryDialog(
                 }),
               })),
               // Both edges fade into the panel.
-              { fade_left: { ...tinted("lot_fade_left", 1, panelColor), ...box(0, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false } },
-              { fade_right: { ...tinted("lot_fade_right", 1, panelColor), ...box(LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false } },
+              { fade_left: fade("left") },
+              { fade_right: fade("right") },
             ],
           } },
           // Middle frame: common while scrolling, the win's rarity once stopped (drawn over common).
           { frame_common: {
-            ...box(105 - 16, centerY - 16, 32, 32), type: "image", texture: lotteryFrameTexture(0), layer: 9,
-            collection_index: state, bindings: [details, hover, view(`(not ${hasTag("|rar:")})`)],
+            ...box(center - 16, centerY - 16, 32, 32), type: "image", texture: skin === "journal" ? "textures/tzgq/journal/journal_lot_frame" : lotteryFrameTexture(0), layer: 9,
+            // Journal gates only test for a tag. The rarity frames draw over this one.
+            ...(skin === "journal" ? {} : { collection_index: state, bindings: [details, hover, view(`(not ${hasTag("|rar:")})`)] }),
           } },
           ...LOTTERY_RARITIES.slice(1).map((_, i) => ({
             [`frame_${LOTTERY_RARITIES[i + 1]}`]: gate(`|rar:${i + 1}|`, state, {
-              ...box(105 - 16, centerY - 16, 32, 32), type: "image", texture: lotteryFrameTexture(i + 1), layer: 10,
+              ...box(center - 16, centerY - 16, 32, 32), type: "image", texture: lotteryFrameTexture(i + 1), layer: 10,
             }),
           })),
           { names: gate("|lot_done|", state, panel(reward.pool.map((_, j) => ({
             [`lottery_text_${j}`]: gate(`|lot:${pad(j)}|`, state, {
-              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, 186, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
+              ...label(`${prefix}.reward.${r}.pool.${j}`, 12, 68, dialogWidth - 24, 12), text_alignment: "center", color: [0.16, 0.16, 0.16],
             }),
           })), 4)) },
           ...reward.pool.flatMap(({ reward: entry }, j) => entry.type === "bundle" ? [{
             [`won_bundle_${j}`]: gate("|lot_done|", state, panel([{
-              tip: gate(`|lot:${pad(j)}|`, state, bundleTip(j, 105, centerY)),
+              tip: gate(`|lot:${pad(j)}|`, state, bundleTip(j, center, centerY)),
             }], 12)),
           }] : []),
           ...(resultCounts.length > 0 ? [{ result_counts: gate("|lot_done|", state, panel(resultCounts, 11)) }] : []),
@@ -618,10 +625,10 @@ function lotteryDialog(
           ])) },
           { view_only: gate("|lot_view|", state, panel([{ back: button("back", d + 30, 62, 84, 86, enabled) }])) },
           { spinning: gate("|lot_spin|", state, panel([
-            { lottery_text_hint: { ...label("tzgq.ui.lottery_skip", 12, 86, 186, 12), text_alignment: "center", color: [0.35, 0.35, 0.35] } },
+            { lottery_text_hint: { ...label("tzgq.ui.lottery_skip", 12, 86, dialogWidth - 24, 12), text_alignment: "center", color: [0.35, 0.35, 0.35] } },
             // The whole panel skips while rolling.
             { skip: gate(enabled, d + 23, {
-              ...box(0, 0, 210, 108), type: "button", layer: 20,
+              ...box(0, 0, dialogWidth, 108), type: "button", layer: 20,
               consume_hover_events: true, sound_name: "random.click",
               button_mappings: ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
                 from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",

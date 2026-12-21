@@ -165,7 +165,11 @@ it("uses the journal book image and rejects tiled empty centers or a mismatched 
 });
 
 it("references every journal texture or lists it as phase-two art", async () => {
-  const { files } = await buildPackFiles(input());
+  const pack = input();
+  pack.config.campaigns[0].quests[0].rewards.push({
+    id: "roll", type: "random", pool: [{ weight: 1, reward: { type: "item", itemId: "minecraft:apple", count: 1 } }],
+  });
+  const { files } = await buildPackFiles(pack);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
   const phaseTwo = new Set([
     "journal_arrow_d.png", "journal_arrow_u.png", "journal_badge_locked.png",
@@ -174,7 +178,7 @@ it("references every journal texture or lists it as phase-two art", async () => 
     "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
     "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
     "journal_node.png", "journal_node_selected.png", "journal_canvas.png", "journal_divider_full.png",
-    "journal_line_px.png", "journal_lot_fade_left.png", "journal_lot_fade_right.png", "journal_lot_frame.png", "journal_badge_lock.png",
+    "journal_line_px.png", "journal_badge_lock.png",
     "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
     "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
     "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
