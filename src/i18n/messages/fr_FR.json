@@ -328,6 +328,7 @@
   "ui.thick": "Épaisse",
   "ui.editQuestDetails": "Modifier les détails de la quête",
   "ui.openDetails": "Ouvrir les détails",
+  "ui.viewInBook": "Voir dans le livre",
   "ui.editTitle": "Modifier le titre",
   "ui.openInProperties": "Ouvrir dans Propriétés",
   "ui.validationError": "Erreur de validation",

@@ -328,6 +328,7 @@
   "ui.thick": "두껍게",
   "ui.editQuestDetails": "퀘스트 상세 정보 편집",
   "ui.openDetails": "상세 정보 열기",
+  "ui.viewInBook": "책에서 보기",
   "ui.editTitle": "제목 편집",
   "ui.openInProperties": "속성에서 열기",
   "ui.validationError": "검증 오류",

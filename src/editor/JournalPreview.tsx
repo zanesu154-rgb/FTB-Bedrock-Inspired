@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { QuestState } from "../export/contract";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
@@ -133,8 +133,10 @@ export function JournalPreview(props: Props) {
   const [scope, setScope] = useState<string>();
   const [filter, setFilter] = useState<typeof filters[number]>("all");
   const [folded, setFolded] = useState<Set<string>>(new Set());
-  const [selected, setSelected] = useState<string>();
+  const selection = useEditor(state => state.selection);
+  const [selected, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
+  const book = useRef<HTMLDivElement>(null);
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const scoped = chapters.find(c => scope === c.id && unlocked(c));
   const matches = (quest: Quest) => {
@@ -159,6 +161,13 @@ export function JournalPreview(props: Props) {
   }
   const visible = groups.flatMap(g => folded.has(g.id) ? [] : g.rows).filter(q => visibility(q) === "visible");
   const quest = visible.find(q => q.id === selected) ?? visible[0];
+  useEffect(() => {
+    if (selection?.kind === "quest") setSelected(selection.id);
+  }, [selection]);
+  useEffect(() => {
+    if (!quest) return;
+    book.current?.querySelector(`[data-journal-quest="${CSS.escape(quest.id)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [quest?.id]);
   const links = quest && props.related[quest.id];
   const related = links && campaign.quests.filter(q =>
     (links.includes("quest:" + q.id) || links.includes("page:" + q.pageId) || links.includes("chapter:" + q.chapterId)) &&
@@ -183,7 +192,7 @@ export function JournalPreview(props: Props) {
     return next;
   });
   const ask = (target: Quest, prompt: string) => setConfirm({ quest: target, prompt });
-  return <div className="journal-book" style={sprites as CSSProperties}>
+  return <div className="journal-book" ref={book} style={sprites as CSSProperties}>
     {chapters.slice(0, JOURNAL_RIBBONS).map((chapter, i) => {
       const enabled = unlocked(chapter);
       if (!enabled && chapter.hiddenUntilUnlocked) return null;

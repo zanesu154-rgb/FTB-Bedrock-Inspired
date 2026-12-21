@@ -328,6 +328,7 @@
   "ui.thick": "Thick",
   "ui.editQuestDetails": "Edit quest details",
   "ui.openDetails": "Open details",
+  "ui.viewInBook": "View in book",
   "ui.editTitle": "Edit title",
   "ui.openInProperties": "Open in properties",
   "ui.validationError": "Validation error",

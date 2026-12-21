@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { publicUrl } from "../publicUrl";
 import { journalAssets, journalRoot } from "../skin/journalAssets";
+
+const canvasSprites = [
+  "canvas", "node", "node_selected", "badge_locked", "line_px",
+  "line_corner_bl", "line_corner_br", "line_corner_tl", "line_corner_tr",
+  "line_t_up", "line_t_down", "line_t_left", "line_t_right", "line_cross",
+  "arrow_d", "arrow_u",
+].map(name => journalRoot + "journal_" + name + ".png");
 import type { SkinId } from "../skin/frames";
 
 // Preview and editor can use different caches. Check individual sprites only
@@ -10,7 +17,7 @@ export function useMissingJournalAssets(skin: SkinId) {
   useEffect(() => {
     if (skin !== "journal") return;
     const controller = new AbortController();
-    void Promise.all(journalAssets.map(async file => {
+    void Promise.all([...journalAssets, ...canvasSprites].map(async file => {
       try {
         const response = await fetch(publicUrl("template/" + file), { signal: controller.signal, cache: "force-cache" });
         if (response.ok) {

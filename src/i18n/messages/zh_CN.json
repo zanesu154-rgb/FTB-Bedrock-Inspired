@@ -328,6 +328,7 @@
   "ui.thick": "粗",
   "ui.editQuestDetails": "编辑任务详情",
   "ui.openDetails": "打开详情",
+  "ui.viewInBook": "在书中查看",
   "ui.editTitle": "编辑标题",
   "ui.openInProperties": "在属性面板中打开",
   "ui.validationError": "校验错误",

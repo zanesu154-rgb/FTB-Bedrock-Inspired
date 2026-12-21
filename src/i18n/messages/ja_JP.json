@@ -328,6 +328,7 @@
   "ui.thick": "太",
   "ui.editQuestDetails": "クエストの詳細を編集",
   "ui.openDetails": "詳細を開く",
+  "ui.viewInBook": "本で見る",
   "ui.editTitle": "タイトルを編集",
   "ui.openInProperties": "プロパティで開く",
   "ui.validationError": "検証エラー",

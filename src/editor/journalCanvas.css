@@ -1,0 +1,19 @@
+.journal-canvas-bg,
+.journal-canvas-fill,
+.journal-node-art,
+.journal-node-art image,
+.journal-lines image {
+  image-rendering: pixelated;
+}
+
+.journal-canvas-fill {
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  border-image-slice: 4 fill;
+  border-image-width: 4px;
+  border-image-repeat: repeat;
+}
+
+.quest-map-svg[data-journal-canvas] .quest-page-boundary {
+  fill: none;
+}

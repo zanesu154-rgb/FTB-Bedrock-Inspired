@@ -328,6 +328,7 @@
   "ui.thick": "Толстые",
   "ui.editQuestDetails": "Изменить сведения о задании",
   "ui.openDetails": "Открыть сведения",
+  "ui.viewInBook": "Показать в книге",
   "ui.editTitle": "Изменить заголовок",
   "ui.openInProperties": "Открыть в свойствах",
   "ui.validationError": "Ошибка проверки",
