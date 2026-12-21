@@ -97,6 +97,14 @@
   background-size: 100% 100%;
   background-blend-mode: multiply;
 }
+.journal-book .journal-ribbon:is(:hover, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--j-highlight) center / 100% 100%;
+  opacity: 0.3;
+  pointer-events: none;
+}
 .journal-book .journal-ribbon[aria-pressed=true] {
   left: calc(-1 * var(--journal-ribbon-selected));
   z-index: 4;
@@ -125,7 +133,7 @@
   height: var(--journal-corner);
   background: var(--j-corner_back_default) center/contain no-repeat;
 }
-.journal-book .journal-close:hover { background-image: var(--j-corner_back_hover); }
+.journal-book .journal-close:is(:hover, :focus-visible) { background-image: var(--j-corner_back_hover); }
 .journal-book .journal-close:active { background-image: var(--j-corner_back_pressed); }
 .journal-detail {
   display: grid;
@@ -261,7 +269,7 @@
   height: 6px;
   opacity: 0;
 }
-.journal-group button[data-journal-quest]:hover .journal-arrow { opacity: 0.3; }
+.journal-group button[data-journal-quest]:is(:hover, :focus-visible) .journal-arrow { opacity: 0.3; }
 .journal-group button[data-journal-quest][aria-pressed=true] .journal-arrow { opacity: 1; }
 .journal-filters {
   position: absolute;
@@ -298,7 +306,10 @@
   height: 18px;
   transform: translate(-50%, -50%);
   border-image: var(--j-filter_ring) 4 10 fill / 4px 10px;
+  opacity: 0;
 }
+.journal-filters button[aria-pressed=true] .journal-filter-ring { opacity: 1; }
+.journal-filters button:is(:hover, :focus-visible):not([aria-pressed=true]) .journal-filter-ring { opacity: 0.3; }
 .journal-filters button[aria-pressed=true] > span { color: var(--ink); }
 .journal-heading { position: relative; height: 26px; }
 .journal-icon { position: absolute; left: 0; top: 0; width: 24px; height: 24px; padding: 3px; background: var(--j-icon_frame) center / contain; }
@@ -440,7 +451,7 @@
   border-image: var(--j-button_default) 4 fill / 4px;
 }
 .journal-buttons .journal-action { flex: 1; max-width: 50%; height: 14px; }
-.journal-action:enabled:hover { border-image-source: var(--j-button_hover); filter: none; }
+.journal-action:enabled:is(:hover, :focus-visible) { border-image-source: var(--j-button_hover); filter: none; }
 .journal-action:enabled:active { border-image-source: var(--j-button_pressed); }
 .journal-dialog-shield {
   position: absolute;

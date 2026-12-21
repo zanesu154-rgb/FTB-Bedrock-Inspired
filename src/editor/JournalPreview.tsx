@@ -242,7 +242,7 @@ export function JournalPreview(props: Props) {
           return <button key={id} data-journal-filter={id} aria-pressed={filter === id}
             style={{ left: index * 100 / 3 + "%" }}
             onClick={() => { setLinked(undefined); setFilter(id); }}>
-            {filter === id && <i className="journal-filter-ring" style={{ width: journalFilterRing(key) }} />}
+            <i className="journal-filter-ring" style={{ width: journalFilterRing(key) }} />
             <span style={{ width, height: 10 }}>{label(id)}</span>
           </button>;
         })}
