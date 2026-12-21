@@ -193,7 +193,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
     checkList(journal);
     for (let slot = 1; slot < detailStart; slot++) {
-      if (slot >= 4 && slot <= 11 || slot === 16) continue; // chapter-dependent bookmarks and scope label
+      if (slot >= 4 && slot <= 11 || slot === 12) continue; // chapter-dependent bookmarks and title gate
       if (!buttons.has(slot)) fail(uiText("error.checkChestUi.24", { p0: name, p1: "journal", p2: slot }));
     }
     for (const [key, control] of journalDetails) visitDetail(key, control);

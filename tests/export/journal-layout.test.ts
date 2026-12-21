@@ -108,6 +108,19 @@ it("sizes sibling filter rings for all locales and resolves only direct corner s
   const { book } = journalUi([], 17, []);
   const named = (parent: UiControl) => Object.assign({}, ...parent.controls!) as Record<string, UiControl>;
   const { list, close } = named(book);
+  const title = named(list).campaign;
+  expect(title).toMatchObject({ type: "panel", collection_index: 12 });
+  const gate = title.bindings!.at(-1)!.source_property_name!;
+  expect(gate).toContain("= '|enabled|'");
+  expect(gate).not.toContain("not ");
+  expect(named(list).scope.collection_index).toBe(16);
+  const parent = named(title).title_slot;
+  expect(parent.type).toBe("collection_panel");
+  expect(parent.collection_index).toBeUndefined();
+  const button = named(parent).press;
+  expect(button).toMatchObject({ collection_index: 16, hover_control: "hover", pressed_control: "pressed" });
+  expect(Object.keys(named(button))).toEqual(["hover", "pressed"]);
+  for (const state of Object.values(named(button))) expect(state.texture).toBe("textures/tzgq/journal/journal_highlight");
   expect(close).toMatchObject({ default_control: "default", hover_control: "hover", pressed_control: "pressed" });
   expect(Object.keys(named(close))).toEqual(["default", "hover", "pressed"]);
   for (const [index, key] of ["all", "done", "active"].entries()) {

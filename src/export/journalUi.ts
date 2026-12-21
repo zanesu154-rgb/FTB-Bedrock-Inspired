@@ -159,7 +159,15 @@ function list(): UiControl {
   return panel([page.x, page.y], [page.width, page.height], [
     { scope: { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
       bindings: [hover, bind(NORMALIZED_HOVER, "#text")] } },
-    { campaign: press(12, [0, 0], ["100% - 20px", 12]) },
+    // Keep the visibility slot off the button's immediate collection parent.
+    { campaign: visible(12, `(${NORMALIZED_HOVER} = '|enabled|')`, {
+      ...placement([0, 0], ["100% - 20px", 12]), type: "panel", controls: [
+        { title_slot: panel([0, 0], full, [
+          { press: { ...barePress(16), hover_control: "hover", pressed_control: "pressed",
+            controls: ["hover", "pressed"].map(state => ({ [state]: { ...art("highlight"), alpha: 0.3 } })) } },
+        ]) },
+      ],
+    }) },
     ...["l", "r"].map((arrow, index) => ({
       ["more_" + index]: visible(14 + index, hasTag("|enabled|"),
         panel([index ? "100% - 10px" : "100% - 20px", 0], [10, 12], [
