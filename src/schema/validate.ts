@@ -104,24 +104,13 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
   if (ctx.skin.id === "journal") {
     for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
-      if (page.width > 320 || page.height > 210) issues.push({
+      if (page.width > JOURNAL_FLOW.inner.width || page.height > JOURNAL_FLOW.inner.height) issues.push({
         severity: "warning", code: "journal.page",
         message: message(ctx.siteLocale ?? "zh_CN", "validation.journalPageTooLarge", {
-          p0: page.id, p1: page.width, p2: page.height, p3: "320×210",
+          p0: page.id, p1: page.width, p2: page.height, p3: "312×184",
         }),
         loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
       });
-      for (const quest of campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id)) {
-        const half = 14;
-        const { inner } = JOURNAL_FLOW;
-        const outside = quest.x - half < inner.x || quest.x + half > inner.x + inner.width
-          || quest.y - half < inner.y || quest.y + half > inner.y + inner.height;
-        if (outside) issues.push({
-          severity: "warning", code: quest.y < 20 ? "journal.header" : "journal.bounds",
-          message: message(ctx.siteLocale ?? "zh_CN", quest.y < 20 ? "validation.journalNodeInHeader" : "validation.journalNodeOutOfBounds", { p0: quest.id }),
-          loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id, questId: quest.id },
-        });
-      }
     }
   }
   if (ctx.skin.id === "journal" && ctx.missingJournalAssets?.length) {

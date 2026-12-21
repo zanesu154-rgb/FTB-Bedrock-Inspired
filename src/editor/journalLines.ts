@@ -3,7 +3,7 @@ import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 28;
 export const JOURNAL_HIT_SIZE = 32;
-export const JOURNAL_PAGE_MAX = { width: JOURNAL_FLOW.width, height: JOURNAL_FLOW.height };
+export const JOURNAL_PAGE_MAX = { width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height };
 export const JOURNAL_GRID = 6;
 export const JOURNAL_HEADER = 20;
 export const JOURNAL_NODE_MIN_Y = 22;

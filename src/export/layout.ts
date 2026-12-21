@@ -1,5 +1,5 @@
 import { journalRelated } from "./journalLinks";
-import { JOURNAL_FIRST_ROW } from "./journal";
+import { JOURNAL_FIRST_ROW, JOURNAL_FLOW } from "./journal";
 import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
@@ -86,7 +86,7 @@ export function fitJournalPages(config: QuestConfig): QuestConfig {
       chapters: campaign.chapters.map(chapter => ({
         ...chapter,
         pages: chapter.pages.map(page => {
-          const scale = Math.min(1, 320 / page.width, 210 / page.height);
+          const scale = Math.min(1, JOURNAL_FLOW.inner.width / page.width, JOURNAL_FLOW.inner.height / page.height);
           if (scale === 1) return page;
           return {
             ...page, width: Math.round(page.width * scale), height: Math.round(page.height * scale),
@@ -97,7 +97,7 @@ export function fitJournalPages(config: QuestConfig): QuestConfig {
       quests: campaign.quests.map(quest => {
         const page = campaign.chapters.find(chapter => chapter.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
         if (!page) return quest;
-        const scale = Math.min(1, 320 / page.width, 210 / page.height);
+        const scale = Math.min(1, JOURNAL_FLOW.inner.width / page.width, JOURNAL_FLOW.inner.height / page.height);
         return scale === 1 ? quest : { ...quest, x: Math.round(quest.x * scale), y: Math.round(quest.y * scale) };
       }),
     })),

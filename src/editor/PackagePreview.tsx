@@ -20,7 +20,8 @@ import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useR
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import { JournalPreview } from "./JournalPreview";
-import { JOURNAL_BOOK } from "../export/journal";
+import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT } from "../export/journal";
+import { JournalFlowShell } from "./JournalCanvas";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveLayers, toPageBackground } from "../export/background";
@@ -213,6 +214,16 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
       let control = expanded.get(name);
       if (!control) {
         control = expandChestControl(chest, { ...root, controls: [...shared, ...board] });
+        expanded.set(name, control);
+      }
+      return control;
+    }
+    if (name.startsWith("tzgq_modal_")) {
+      const modal = entries.find(group => group[name])?.[name];
+      if (!modal) return undefined;
+      let control = expanded.get(name);
+      if (!control) {
+        control = expandChestControl(chest, modal);
         expanded.set(name, control);
       }
       return control;
@@ -1195,7 +1206,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {journal && editing ? editor
+            {journal && editing ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
@@ -1213,6 +1224,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                       setLotteryPreview({ reward: index, size: reward.pool.length, phase: "idle", position: 0, sub: 0, pick: 0, started: 0, claimed: false });
                     }
                   }}
+                  openSeries={() => setModal(modalTag("campaign"))}
                   openCampaign={id => {
                     const next = config.campaigns.find(entry => entry.id === id);
                     const chapter = next?.chapters.slice().sort((a, b) => a.order - b.order)[0];
@@ -1227,13 +1239,21 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               } : undefined,
               editor: editor || (liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined),
             })}
+            {journal && artifact && activeModal && (() => {
+              const index = artifact.built.modals.findIndex(entry => entry.tag === activeModal.tag);
+              const modal = index >= 0 ? artifact.pageControl("tzgq_modal_" + index) : undefined;
+              return modal ? <div className="journal-export-overlay" data-journal-series-dialog="">
+                {drawChildren({ size: [...JOURNAL_BOOK], controls: [{ journal_modal: modal }] }, { x: 0, y: 0, width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }, sceneBase)}
+              </div> : null;
+            })()}
             {journal && artifact && detailEntry && (lotteryPreview || choicePreview !== null) && (() => {
               const pageUi = artifact.pageControl("tzgq_journal");
               const name = lotteryPreview ? `lottery_dialog_${lotteryPreview.reward}` : `choice_dialog_${choicePreview}`;
               const dialog = pageUi && findControl(pageUi, name);
-              // The exported dialog is offset from the right page back onto the book. Draw it on the book itself.
-              return dialog ? <div className="journal-reward-dialog" style={{ width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }}>
-                {drawChildren({ size: [...JOURNAL_BOOK], controls: [{ reward_dialog: { ...dialog, offset: [0, 0], anchor_from: "top_left", anchor_to: "top_left" } }] }, { x: 0, y: 0, width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }, sceneBase)}
+              return dialog ? <div className="journal-export-overlay journal-reward-dialog">
+                <div className="journal-export-page" style={{ left: JOURNAL_RIGHT_CONTENT.x, top: JOURNAL_RIGHT_CONTENT.y, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }}>
+                  {drawChildren({ size: [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], controls: [{ reward_dialog: dialog }] }, { x: 0, y: 0, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }, sceneBase)}
+                </div>
               </div> : null;
             })()}
             </div>

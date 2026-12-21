@@ -4,6 +4,7 @@ import { uiText } from "../ui/siteLanguage";
 import { JOURNAL_FLOW } from "../export/journal";
 import { journalBadge, journalLinePieces, JOURNAL_HIT_SIZE, JOURNAL_NODE_SIZE, type JournalLinePiece } from "./journalLines";
 import type { Point } from "./geometry";
+import type { ReactNode } from "react";
 import "./journalCanvas.css";
 
 const root = "template/Quests_RP/textures/tzgq/journal/";
@@ -13,22 +14,12 @@ export function journalArt(name: string) {
   return publicUrl(root + name + ".png");
 }
 
-export function JournalCanvasBackground({ x, y }: { x: number; y: number }) {
-  const href = journalArt("journal_canvas");
+export function JournalFlowShell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const { width, height, inner } = JOURNAL_FLOW;
-  return <foreignObject className="journal-canvas-bg" x={x} y={y} width={width} height={height} pointerEvents="none" data-journal-canvas="">
-    <div className="journal-canvas-fill" style={{ width, height, borderImageSource: `url("${href}")` }}>
-      <i className="journal-canvas-mask" data-journal-inner-mask="" style={{
-        clipPath: `polygon(evenodd, 0 0, ${width}px 0, ${width}px ${height}px, 0 ${height}px, 0 0, ${inner.x}px ${inner.y}px, ${inner.x}px ${inner.y + inner.height}px, ${inner.x + inner.width}px ${inner.y + inner.height}px, ${inner.x + inner.width}px ${inner.y}px, ${inner.x}px ${inner.y}px)`,
-      }} />
-    </div>
-  </foreignObject>;
-}
-
-export function JournalCanvasHeader({ x, y, width, onClose }: { x: number; y: number; width: number; onClose: () => void }) {
   const dotsWidth = Math.max(0, width - 4 - 13 - 7 - 11);
-  return <foreignObject className="journal-canvas-header" x={x} y={y} width={width} height={20} pointerEvents="none" data-journal-header="">
-    <div className="journal-canvas-header-inner" style={{ width, height: 20 }}>
+  return <div className="journal-flow-shell" data-journal-flow-shell="" style={{ width, height }}>
+    <div className="journal-canvas-fill" style={{ width, height, borderImageSource: `url("${journalArt("journal_sheet")}")` }} />
+    <div className="journal-canvas-header-inner" data-journal-header="" style={{ width, height: 20 }}>
       <span className="journal-canvas-title">{uiText("ui.journal.flowchart")}</span>
       <span className="journal-canvas-dots" style={{ width: dotsWidth, backgroundImage: `url("${journalArt("journal_dots")}")` }} />
       <button type="button" className="journal-canvas-close" aria-label={uiText("ui.close")}
@@ -38,10 +29,12 @@ export function JournalCanvasHeader({ x, y, width, onClose }: { x: number; y: nu
           ["--journal-close-hover" as string]: `url("${journalArt("journal_close_hover")}")`,
           ["--journal-close-pressed" as string]: `url("${journalArt("journal_close_pressed")}")`,
         }}
-        onPointerDown={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); onClose(); }} />
+        onClick={onClose} />
     </div>
-  </foreignObject>;
+    <div className="journal-flow-viewport" data-journal-flow-viewport="" style={{ left: inner.x, top: inner.y, width: inner.width, height: inner.height }}>
+      {children}
+    </div>
+  </div>;
 }
 
 export function JournalNodeArtwork({ state, icon, selected, overflow, badges = false, hover = false, pressed = false }: {

@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "Distribuir horizontalmente",
   "ui.distributeVertically": "Distribuir verticalmente",
   "ui.spaceSiblingsVertically": "Espaçar verticalmente",
-  "ui.journalPageLimit": "A página passa de 320×210",
+  "ui.journalPageLimit": "A página passa de 312×184",
   "ui.pageExceedsBudget": "A página excede o limite",
   "ui.generate": "Gerar",
   "ui.count": "Quantidade",

@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "横向等距",
   "ui.distributeVertically": "纵向等距",
   "ui.spaceSiblingsVertically": "上下等距排列",
-  "ui.journalPageLimit": "页面超过 320×210",
+  "ui.journalPageLimit": "页面超过 312×184",
   "ui.pageExceedsBudget": "本页超限",
   "ui.generate": "生成",
   "ui.count": "数量",

@@ -511,7 +511,15 @@
 .journal-tip { left: 18px; top: -4px; z-index: 6; pointer-events: none; color: #fff; }
 .journal-tip span { display: block; }
 .journal-tip-hint { color: #ffbf33; }
-.journal-reward-dialog { position: absolute; inset: 0; margin: auto; z-index: 9; }
+.journal-export-overlay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 320px;
+  height: 208px;
+  z-index: 9;
+}
+.journal-export-page { position: absolute; }
 .journal-reward-dialog .preview-lottery-reel { mask-image: none; }
 .journal-reward-dialog .preview-lottery-reel > :is(.fade-left, .fade-right) { display: block; }
 .journal-chapter-switch { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }

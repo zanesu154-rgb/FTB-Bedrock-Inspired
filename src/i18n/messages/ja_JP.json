@@ -615,7 +615,7 @@
   "ui.distributeHorizontally": "横に等間隔で配置",
   "ui.distributeVertically": "縦に等間隔で配置",
   "ui.spaceSiblingsVertically": "上下に等間隔で配置",
-  "ui.journalPageLimit": "ページが 320×210 を超えています",
+  "ui.journalPageLimit": "ページが 312×184 を超えています",
   "ui.pageExceedsBudget": "ページが上限を超えています",
   "ui.generate": "生成",
   "ui.count": "数量",

@@ -25,6 +25,7 @@ import "./journalPreview.css";
 type Props = {
   campaign: Campaign;
   campaigns?: Campaign[];
+  openSeries?: () => void;
   openCampaign?: (id: string) => void;
   openReward?: (questId: string, index: number) => void;
   related: Record<string, string[]>;
@@ -141,7 +142,6 @@ export function JournalPreview(props: Props) {
   const selection = useEditor(state => state.selection);
   const [selected, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
-  const [seriesOpen, setSeriesOpen] = useState(false);
   const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
@@ -211,7 +211,7 @@ export function JournalPreview(props: Props) {
     })}
     <div className="journal-list">
       {campaigns.length > 1 && !linked && !scoped
-        ? <button type="button" className="journal-series" data-journal-series="" onClick={() => setSeriesOpen(true)}>
+        ? <button type="button" className="journal-series" data-journal-series="" onClick={() => props.openSeries?.()}>
           <McText text={label("all_quests")} />
         </button>
         : <strong><McText text={linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests")} /></strong>}
@@ -280,30 +280,6 @@ export function JournalPreview(props: Props) {
         <div className="journal-dialog-buttons">
           <button className="journal-action" onClick={() => setConfirm(undefined)}>{text("tzgq.ui.back")}</button>
           <button className="journal-action" data-journal-confirm="" onClick={() => { props.checkOrClaim(confirm.quest); setConfirm(undefined); }}>{text("tzgq.ui.confirm")}</button>
-        </div>
-      </div>
-    </div>}
-    {seriesOpen && <div className="journal-dialog-shield" data-journal-series-dialog="">
-      <div className="journal-dialog journal-series-dialog" style={{ height: 16 + 8 + 10 + 8 + campaigns.length * 18 + 8 + 16 + 8 }}>
-        <p>{text("tzgq.ui.choose_campaign")}</p>
-        <div className="journal-series-list">
-          {campaigns.map(entry => {
-            const unavailable = entry.progressMode === "team";
-            const iconId = entry.progressMode === "team" ? undefined
-              : [...entry.chapters].sort((a, b) => a.order - b.order)[0]?.icon;
-            const src = iconId ? props.icon(iconId) : undefined;
-            return <button key={entry.id} type="button" className="journal-series-option journal-action" data-journal-campaign={entry.id}
-              disabled={unavailable} onClick={() => { if (unavailable) return; props.openCampaign?.(entry.id); setSeriesOpen(false); }}>
-              {src ? <img alt="" src={src} width={16} height={16} /> : <img alt="" src={publicUrl("skin/ui/creator_icon.png")} width={16} height={16} />}
-              <span className={unavailable ? "journal-series-faded" : undefined}>
-                <McText text={text(entry.titleKey)} />
-                {entry.id === campaign.id && <span className="journal-series-current">{"<"}</span>}
-              </span>
-            </button>;
-          })}
-        </div>
-        <div className="journal-dialog-buttons">
-          <button className="journal-action" onClick={() => setSeriesOpen(false)}>{text("tzgq.ui.back")}</button>
         </div>
       </div>
     </div>}
