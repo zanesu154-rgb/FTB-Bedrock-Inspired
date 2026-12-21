@@ -72,13 +72,18 @@ const ROW = 11;
 // them when selected (|l2s|, |l3s|), and they are clickable.
 const EXTRA = 10;
 function journalRow(slot: number, next?: number): UiControl {
-  const caption = (group: boolean): UiControl => ({
+  // The script marks every row with its line count (|n1| to |n3|). Each count has
+  // its own caption whose height stops at that many lines, so a language that
+  // runs longer than the main one ends in "..." instead of spilling onto the
+  // next row.
+  const caption = (group: boolean, n: number): UiControl => ({
     ...text("#text", [group ? 9 : 19, 1], [group ? "100% - 10px" : "100% - 26px", "default"]),
-    max_size: [group ? "100% - 10px" : "100%", ROW - 1 + 2 * EXTRA],
+    max_size: [group ? "100% - 10px" : "100%", ROW - 1 + (n - 1) * EXTRA],
     ...(!group && { size: ["default", "default"], offset: [0, 1] }),
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
+  const counts = [1, 2, 3] as const;
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
   const lines = [2, 3] as const;
   const top = (n: number) => ROW + (n - 2) * EXTRA;
@@ -99,16 +104,16 @@ function journalRow(slot: number, next?: number): UiControl {
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
-      { heading: caption(true) },
+      ...counts.map(n => ({ ["heading_" + n]: when("|n" + n + "|", panel([0, 0], full, [{ caption: caption(true, n) }])) })),
       { claimable: when("|chapter_claimable|", {
         ...art("badge_claimable", [0, 0], [7, 7], 4),
         anchor_from: "right_middle", anchor_to: "right_middle", offset: [-1, 0],
       }) },
-      { leaf: when("|leaf|", panel([19, 0], ["100% - 26px", ROW], [
-        { name: caption(false) },
+      ...counts.map(n => ({ ["leaf_" + n]: when("|n" + n + "|", panel([19, 0], ["100% - 26px", ROW], [
+        { name: caption(false, n) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", ROW])) },
-        ...lines.map(n => ({ ["selected_" + n]: when("|l" + n + "s|", art("highlight", [-2, top(n)], ["100%sm + 4px", EXTRA])) })),
-      ])) },
+        ...lines.filter(line => line <= n).map(line => ({ ["selected_" + line]: when("|l" + line + "s|", art("highlight", [-2, top(line)], ["100%sm + 4px", EXTRA])) })),
+      ])) })),
       { press: when("|press|", press(slot)) },
       ...lines.map(n => ({ ["press_" + n]: when("|l" + n + "|", press(slot, [0, top(n)], ["100%", EXTRA])) })),
     ])) },

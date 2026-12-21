@@ -332,8 +332,14 @@ it("adds second and third lines for |l2| / |l3| rows, also requested by the next
   expect(line.branch_3).toMatchObject({ offset: [3, 21], size: [1, 10] });
   expect(line.press_2).toMatchObject({ offset: [0, 11], size: ["100%", 10], collection_index: 18 });
   expect(line.press_3).toMatchObject({ offset: [0, 21], size: ["100%", 10] });
-  expect(named(line.leaf).name.max_size).toEqual(["100%", 30]);
-  expect(named(line.leaf).selected_3).toMatchObject({ offset: [-2, 21] });
+  // One caption per line count, each capped at that many lines.
+  expect(named(line.leaf_1).name.max_size).toEqual(["100%", 10]);
+  expect(named(line.leaf_2).name.max_size).toEqual(["100%", 20]);
+  expect(named(line.leaf_3).name.max_size).toEqual(["100%", 30]);
+  expect(named(line.leaf_3).selected_3).toMatchObject({ offset: [-2, 21] });
+  expect(named(line.leaf_2).selected_3).toBeUndefined();
+  expect(line.leaf_2.bindings!.at(-1)!.source_property_name).toContain("|n2|");
+  expect(named(line.heading_1).caption.max_size).toEqual(["100% - 10px", 10]);
 });
 
 it("pre-wraps long list names into at most three lines without splitting words", () => {

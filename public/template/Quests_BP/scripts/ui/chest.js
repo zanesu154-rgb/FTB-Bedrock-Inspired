@@ -216,11 +216,12 @@ const JOURNAL_FIRST_ROW = 17;
 const JOURNAL_FLAG_WIDTH = 96;
 const journalLabel = (flags, key) => flags.padEnd(JOURNAL_FLAG_WIDTH, "_") + key;
 // Names in JOURNAL_WIDE (key → 2 or 3 lines) use a pre-wrapped key; |l2| marks
-// a second line and |l3| a third.
+// a second line and |l3| a third. |n1| to |n3| give the line count, which caps
+// the caption so longer languages cannot spill onto the next row.
 const journalName = (flags, key) => {
   const lines = Object.hasOwn(JOURNAL_WIDE, key) ? JOURNAL_WIDE[key] : 1;
-  return lines < 2 ? journalLabel(flags, key)
-    : journalLabel(flags + "|l2|" + (lines > 2 ? "|l3|" : ""), "tzgq.jl." + key);
+  return lines < 2 ? journalLabel(flags + "|n1|", key)
+    : journalLabel(flags + "|n" + lines + "||l2|" + (lines > 2 ? "|l3|" : ""), "tzgq.jl." + key);
 };
 // Adds a flag to a labelled row without moving its key.
 const journalFlag = (text, tag) =>
@@ -319,7 +320,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     if (!quest) slots.push(row);
     else {
       const flags = `|leaf||${state}|${secret ? "|disabled|" : "|press|"}${!secret && selected === quest ? "|selected|" : ""}${last ? "|last|" : "|cont|"}`;
-      slots.push({ text: secret ? journalLabel(flags, "???") : journalName(flags, quest.titleKey),
+      slots.push({ text: secret ? journalLabel(flags + "|n1|", "???") : journalName(flags, quest.titleKey),
         action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
     }
   }

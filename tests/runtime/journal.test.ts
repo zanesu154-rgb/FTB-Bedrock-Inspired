@@ -114,13 +114,15 @@ it("gives wide names a pre-wrapped key and extra lines requested by both neighbo
   expect(two).toBeGreaterThan(0);
   for (const tag of ["|l2|", "|l2c|", "|l2s|"]) expect(list[two].text).toContain(tag);
   expect(list[two].text).not.toContain("|l3|");
+  expect(list[two].text).toContain("|n2|");
+  expect(list[two - 1].text).toContain("|n1|");
   expect(list[two].text.slice(96)).toBe("tzgq.jl." + ready);
   const three = list.findIndex(row => row.text.endsWith("tzgq.jl." + done));
   expect(three).toBe(two + 1);
   // The row after a two-line name asks for line 2 only; after a three-line name, both.
   expect(list[three].text).toContain("|pl2|");
   expect(list[three].text).not.toContain("|pl3|");
-  for (const tag of ["|l2|", "|l3|", "|l2c|", "|l3c|"]) expect(list[three].text).toContain(tag);
+  for (const tag of ["|n3|", "|l2|", "|l3|", "|l2c|", "|l3c|"]) expect(list[three].text).toContain(tag);
   for (const tag of ["|pl2|", "|pl3|"]) expect(list[three + 1].text).toContain(tag);
   // Even the longest flag set (selected, three lines, both gaps) keeps the key in place.
   const { view: selected } = await journal("", { [node("ready").titleKey]: 3 });
