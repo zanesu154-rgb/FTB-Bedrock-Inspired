@@ -85,7 +85,7 @@ const nearWhite = (color: UiControl["color"]) => !color || color.every(channel =
 // Graph dialogs use the vanilla canvas and white labels. Journal dialogs use the
 // paper sheet, journal buttons, and ink so the text stays readable.
 function paperDialog(control: UiControl): UiControl {
-  const walk = (item: UiControl) => {
+  const walk = (item: UiControl, name: string) => {
     if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
     const face = item.controls?.find(group => group.face)?.face;
     if (face?.texture === "textures/tzgq/start_hover") {
@@ -104,13 +104,19 @@ function paperDialog(control: UiControl): UiControl {
         } }];
       }
     }
-    if (item.type === "label" && nearWhite(item.color)) {
+    if (/^lottery_text_(title|[0-9]+)$/.test(name) && item.text) {
+      // Inline formatting overrides label.color. Keep a separate paper copy
+      // so dark tooltips still use the original formatted reward name.
+      item.text += ".paper";
+      item.color = name === "lottery_text_title" ? [168 / 255, 106 / 255, 0] : ink;
+      item.shadow = false;
+    } else if (item.type === "label" && nearWhite(item.color)) {
       item.color = ink;
       item.shadow = false;
     }
-    for (const group of item.controls ?? []) Object.values(group).forEach(walk);
+    for (const group of item.controls ?? []) for (const [key, child] of Object.entries(group)) walk(child, key);
   };
-  walk(control);
+  walk(control, "");
   return control;
 }
 

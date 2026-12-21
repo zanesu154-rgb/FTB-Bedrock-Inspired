@@ -15,7 +15,7 @@ import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { journalAssets, journalRoot } from "../../src/skin/journalAssets";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
-import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
+import { minimal, warningCodes, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
 
 const input = () => ({
   ...context(), config: loadSampleConfig(), template: loadTemplate(), skin: skinView("journal"),
@@ -376,4 +376,33 @@ it("exports pre-wrapped list keys and JOURNAL_WIDE only for long names", async (
   expect(read(files, "Quests_RP/texts/en_US.lang")).toContain("tzgq.jl." + quest.titleKey + "=");
   const graph = await buildPackFiles({ ...data, skin: skinView("prototype") });
   expect(read(graph.files, "Quests_BP/scripts/generated/settings.js")).not.toContain("JOURNAL_WIDE = {\"");
+});
+
+it("limits journal width without limiting scrollable page height", () => {
+  const config = minimal();
+  const page = config.campaigns[0].chapters[0].pages[0];
+  const warnings = () => warningCodes(config, { skin: skinView("journal") });
+  page.width = 312;
+  page.height = 5000;
+  expect(warnings()).not.toContain("journal.page");
+  page.width++;
+  expect(warnings()).toContain("journal.page");
+});
+
+it("exports legible paper titles and results without changing dark hover text", async () => {
+  const data = input();
+  const item = { type: "item", itemId: "minecraft:diamond", count: 2 } as const;
+  data.config.campaigns[0].quests[0].rewards = [{ id: "dice", type: "random", pool: [{ reward: item, weight: 1 }] }];
+  const { files, built } = await buildPackFiles(data);
+  const key = "tzgq.detail." + built.pages[0].details![0].id + ".reward.0";
+  for (const [path] of files) {
+    if (!path.startsWith("Quests_RP/texts/") || !path.endsWith(".lang")) continue;
+    const lines = read(files, path).split("\n");
+    for (const name of [key, key + ".pool.0"]) {
+      const paper = lines.find(line => line.startsWith(name + ".paper="));
+      expect(paper).toBeDefined();
+      expect(paper).not.toMatch(/§[ef]/i);
+    }
+    expect(lines.find(line => line.startsWith(key + "="))).toContain("§e");
+  }
 });

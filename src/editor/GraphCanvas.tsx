@@ -30,7 +30,7 @@ import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/ra
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, JOURNAL_HIT_SIZE, JOURNAL_NODE_MIN_Y, JOURNAL_NODE_SIZE, JOURNAL_PAGE_MAX, JOURNAL_ROW_STEP } from "./journalLines";
+import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -305,6 +305,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     bounds.right = Math.max(bounds.right, box.x + box.width);
     bounds.bottom = Math.max(bounds.bottom, box.y + box.height);
   }
+  if (journal && pageSize) bounds.bottom = Math.max(bounds.bottom, pageSize.height + 24);
   const startX = Math.min(bounds.left, -book.width / 2);
   const startY = Math.min(bounds.top, -book.height / 2);
   const left = startX - book.width / zoom;
@@ -316,7 +317,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const maxWidth = desktop || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
-  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + book.height / zoom;
+  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + (journal ? 0 : book.height / zoom);
   const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
   const updatePhoneLabel = () => {
     const node = viewport.current;
@@ -345,7 +346,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const key = `${campaignId}/${chapterId}/${pageId}/${skinId}/${JSON.stringify(bookTarget)}`;
     const previous = viewportOrigin.current;
     const x = -inset.x - startX;
-    const y = -inset.y - startY;
+    const y = -Math.max(journal ? 6 : 0, inset.y) - startY;
     if (previous?.key === key) {
       node.scrollBy((-startX - previous.x) * node.clientWidth / book.width * zoom,
         (-startY - previous.y) * node.clientHeight / book.height * zoom);
@@ -404,10 +405,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const current = drag.current;
     if (!current) return;
     if (current.kind === "resize-page" && current.edge && current.screenToPage) {
-      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(current.screenToPage);
+      // The SVG moves under a captured pointer during edge scrolling.
+      const inverse = journal ? viewport.current?.querySelector<SVGSVGElement>("svg.quest-map-svg")?.getScreenCTM()?.inverse() : undefined;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse ?? current.screenToPage);
       setPageSize(resizePageBounds(page, current.edge, { x: point.x - current.ox, y: point.y - current.oy },
-        pageContentBounds(quests),         journal ? Math.min(maxWidth ?? JOURNAL_PAGE_MAX.width, JOURNAL_PAGE_MAX.width) : maxWidth,
-        journal ? JOURNAL_PAGE_MAX.height : 4096));
+        pageContentBounds(quests), journal ? guide.width : maxWidth, journal ? Infinity : undefined));
     }
     if (current.kind !== "node" || !current.id) return;
     if (!useEditor.getState().dragPreview && Math.hypot(event.clientX - current.px, event.clientY - current.py) < 2) return;
@@ -436,7 +438,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const bounds = node.getBoundingClientRect();
     const speed = (position: number, start: number, end: number) =>
       Math.max(-16, Math.min(16, (Math.max(0, position - end + 20) - Math.max(0, start + 20 - position)) / 2));
-    const dx = speed(pointer.clientX, bounds.left, bounds.right);
+    const dx = drag.current.kind === "resize-page" ? 0 : speed(pointer.clientX, bounds.left, bounds.right);
     const dy = speed(pointer.clientY, bounds.top, bounds.bottom);
     if (dx || dy) {
       node.scrollBy(dx, dy);
@@ -533,6 +535,28 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       ] },
     ]);
   };
+
+  // The transparent polyline handles both pointer and touch input. Give it
+  // exactly the path painted by the journal sprites, including while dragging.
+  const routed = dragPreview?.kind === "nodes" ? quests.map(q => ({ ...q, ...dragPreview.positions[q.id] })) : quests;
+  const nodes = journal ? routed.map(q => ({ ...q, frameSize: frameSize(q), shape: "square" as const })) : routed;
+  const byId = new Map(nodes.map(q => [q.id, q]));
+  const edgePaths = edges.map((edge, index) => {
+    const waypoints = edge.waypoints?.map((point, pointIndex) =>
+      dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
+    const from = byId.get(edge.from);
+    const to = byId.get(edge.to);
+    const hidden = edgeHidden(edge, to);
+    const routes = hidden ? edges : drawn;
+    const path = () => edgePolyline(nodes, { ...edge, waypoints }, skinId, routes, undefined, journal ? 1 : edgeWidth);
+    const auto = journal && from && to && !waypoints?.length && (!edge.route || edge.route === "tree")
+      ? journalAutoPath(from, to, routes.flatMap(sibling => {
+        const node = sibling.from === edge.from && byId.get(sibling.to);
+        return node ? [node] : [];
+      })) : undefined;
+    const points = journal && from && to ? auto ?? journalRoute(path(), from, to) : path();
+    return { edge, hidden, points, waypoints, arrow: !edge.decorative };
+  });
 
   return (
     <>
@@ -681,7 +705,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         if (current.kind === "node" || current.kind === "resize-page") {
           dragPointer.current = { clientX: event.clientX, clientY: event.clientY };
           updatePageDrag(event);
-          if (current.kind === "node" && !autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
+          if ((current.kind === "node" || (journal && current.edge?.y === 1)) && !autoScrollFrame.current) autoScrollFrame.current = requestAnimationFrame(autoScrollDrag);
         }
         if (current.kind === "marquee" && Math.hypot(event.clientX - current.px, event.clientY - current.py) >= 4) {
           setMarquee({ start: { x: current.ox, y: current.oy }, end: pointOf(event) });
@@ -789,8 +813,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
         const id = (event.target as Element).closest("[data-quest]")?.getAttribute("data-quest");
         if (id) {
           select({ kind: "quest", id });
-          if (journal) setDisplay("package");
-          else window.dispatchEvent(new Event("tzgq:edit-detail"));
+          window.dispatchEvent(new Event("tzgq:edit-detail"));
           return;
         }
         const point = pointOf(event);
@@ -816,15 +839,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.edges}</div>
           </foreignObject>}
-          {edges.map((edge, index) => {
-            const waypoints = edge.waypoints?.map((point, pointIndex) =>
-              dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
-            const hidden = edgeHidden(edge, quests.find(q => q.id === edge.to));
-            const routed = dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests;
-            const points = edgePolyline(
-              journal ? routed.map(quest => ({ ...quest, frameSize: JOURNAL_NODE_SIZE, shape: "square" })) : routed,
-              { ...edge, waypoints }, skinId, hidden ? edges : drawn, undefined, journal ? 1 : edgeWidth,
-            );
+          {edgePaths.map(({ edge, waypoints, hidden, points }, index) => {
             const from = quests.find((quest) => quest.id === edge.from);
             const to = quests.find((quest) => quest.id === edge.to);
             if (!from || !to) return null;
@@ -890,28 +905,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               </g>
             );
           })}
-          {journal && <JournalLines paths={edges.flatMap((edge, index) => {
-            const waypoints = edge.waypoints?.map((point, pointIndex) =>
-              dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
-            const hidden = edgeHidden(edge, quests.find(q => q.id === edge.to));
-            if (hidden) return [];
-            const routed = dragPreview?.kind === "nodes" ? quests.map(quest => ({ ...quest, ...dragPreview.positions[quest.id] })) : quests;
-            const from = routed.find(quest => quest.id === edge.from);
-            const to = routed.find(quest => quest.id === edge.to);
-            if (!from || !to) return [];
-            const manual = Boolean(edge.waypoints?.length) || Boolean(edge.route && edge.route !== "tree");
-            const siblings = drawn.filter(entry => entry.from === edge.from).flatMap(entry => {
-              const node = routed.find(quest => quest.id === entry.to);
-              return node ? [node] : [];
-            });
-            const auto = manual ? undefined : journalAutoPath(from, to, siblings);
-            if (auto) return [{ points: auto, arrow: !edge.decorative }];
-            const points = edgePolyline(
-              routed.map(quest => ({ ...quest, frameSize: JOURNAL_NODE_SIZE, shape: "square" })),
-              { ...edge, waypoints }, skinId, drawn, undefined, 1,
-            );
-            return points.length > 1 ? [{ points: journalRoute(points, from, to), arrow: !edge.decorative }] : [];
-          })} />}
+          {journal && <JournalLines paths={edgePaths.filter(path => !path.hidden)} />}
           {!journal && exported && <foreignObject className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
@@ -923,16 +917,17 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const sequence = carouselFrames(quest, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             // Only width is limited: pages scroll vertically.
-            const nodeSize = journal ? JOURNAL_HIT_SIZE : frameSize(quest);
-            const overflow = Math.ceil(placed.x + (journal ? JOURNAL_NODE_SIZE : nodeSize) / 2 - (guide.x + guide.width));
-            const artSize = journal ? JOURNAL_HIT_SIZE : NODE_SIZE;
+            const frame = frameSize(quest);
+            const nodeSize = journal ? journalMetrics(frame).hit : frame;
+            const overflow = Math.ceil(placed.x + frame / 2 - (guide.x + guide.width));
+            const artSize = journal ? nodeSize : NODE_SIZE;
             const artHalf = artSize / 2;
             return (
               <g
                 key={quest.id}
                 data-tour={quest.id === campaign?.quests[0]?.id ? "link-source" : quest.id === campaign?.quests[1]?.id ? "link-target" : undefined} data-quest={quest.id}
                 data-dependency-highlight={highlighted === quest.id || undefined}
-                transform={`translate(${placed.x - nodeSize / 2} ${placed.y - nodeSize / 2}) scale(${journal ? 1 : frameSize(quest) / NODE_SIZE})`}
+                transform={`translate(${placed.x - nodeSize / 2} ${placed.y - nodeSize / 2}) scale(${journal ? 1 : frame / NODE_SIZE})`}
                 onPointerEnter={() => setHoveredQuest(quest.id)}
                 onPointerLeave={() => setHoveredQuest(current => current === quest.id ? null : current)}
                 onClick={event => {
@@ -975,12 +970,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               >
                 {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 {journal
-                  ? <JournalNodeArtwork state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0}
+                  ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0}
                     hover={hoveredQuest === quest.id} pressed={dragPreview?.kind === "nodes" && !!dragPreview.positions[quest.id]} />
                   : <NodeArtwork exported={Boolean(exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={artHalf} y={artSize + 9}>
-                    {placed.x}, {placed.y}{resizing && ` · ${frameSize(quest)}×${frameSize(quest)}`}
+                    {placed.x}, {placed.y}{resizing && ` · ${frame}×${frame}`}
                   </text>}
                 {showIds && <text className="canvas-id-label" x={artHalf} y={artSize + 9}>{quest.id}</text>}
                 {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}

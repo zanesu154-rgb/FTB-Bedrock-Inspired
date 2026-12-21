@@ -1,3 +1,4 @@
+import "./journalRewardDialog.css";
 import { TOOLTIP_MAX_WIDTH } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
@@ -48,7 +49,7 @@ import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
-import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, tooltipBounds, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
 import { effectiveLockedProgress } from "../schema/lockedProgress";
 import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
@@ -383,11 +384,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [confirmBatch, setConfirmBatch] = useState(false);
+  const [journalClaims, setJournalClaims] = useState(new Set<string>());
   const [choicePreview, setChoicePreview] = useState<number | null>(null);
   const [modal, setModal] = useState<string | null>(null);
   const [modalReturn, setModalReturn] = useState<string | null>(null);
   const [detailReturn, setDetailReturn] = useState<string | null>(null);
   useEffect(() => {
+    setJournalClaims(new Set());
     setOverrides({});
     setPins(new Map());
     setModal(null);
@@ -732,6 +735,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (!remove && ids.length >= 3) { setPinLimit(true); return; }
       setPins(current => new Map(current).set(campaign.id, remove ? ids.filter(id => id !== quest.id) : [...ids, quest.id]));
     };
+    const rewardKey = (q: Quest, index: number) => JSON.stringify([campaign.id, q.id, q.rewards[index].id]);
+    const claimed = (q: Quest, index: number) => journalClaims.has(rewardKey(q, index));
+    const claimSlot = (q: Quest, index: number) => {
+      if (status(q) !== CLAIMABLE || claimed(q, index)) return;
+      setJournalClaims(previous => new Set(previous).add(rewardKey(q, index)));
+      if (q.rewards.every((_, i) => i === index || claimed(q, i))) simulate([q], COMPLETE);
+    };
     const checkOrClaim = (quest: Quest) => {
       const visual = status(quest);
       if (visual === ACTIVE) simulate([quest], quest.autoClaim ? COMPLETE : CLAIMABLE);
@@ -815,7 +825,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         ? quest.rewards[choicePreview] : undefined;
       const activeLottery = lotteryPreview && quest.rewards[lotteryPreview.reward];
       if (lotteryPreview && activeLottery?.type === "random") {
-        const canSpin = visual === "claimable" && !lotteryPreview.claimed;
+        const canSpin = visual === "claimable" && !lotteryPreview.claimed && (!journal || !claimed(quest, lotteryPreview.reward));
         addData(d + 4, lotteryTag(lotteryPreview.reward, lotteryPreview.position, lotteryPreview.sub, lotteryPreview.phase,
           { canSpin, rarity: activeLottery.pool[lotteryPreview.position]?.reward.rarity }));
         const art = artifact?.lotteryArt[`${bountyDetail ? BOUNTY_CAMPAIGN : campaign.id}/${quest.id}/${activeLottery.id}`] ?? [];
@@ -897,7 +907,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         });
       }
     }
-    if (editing && detailEntry && activeDetail) {
+    if (!journal && editing && detailEntry && activeDetail) {
       detailEditor = <DetailEditor phone={!!phone} quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
         if (activeModal) {
           setModal(modalReturn);
@@ -1002,7 +1012,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           if (offset === 30 && lotteryPreview.phase === "idle" || offset === 24 && lotteryPreview.phase === "done") setLotteryPreview(null);
           else if (offset === 23 && lotteryPreview.phase === "spin") setLotteryPreview({ ...lotteryPreview, phase: "done", position: lotteryPreview.pick, sub: 0 });
           else if (offset === 29 && lotteryPreview.phase === "idle" && reward?.type === "random") {
-            // Weighted pick, as the game does; the preview does not record it as claimed.
+            if (journal) claimSlot(detailEntry.quest, lotteryPreview.reward);
+            // Keep the weighted result in the preview session only.
             const total = reward.pool.reduce((sum, entry) => sum + entry.weight, 0);
             let roll = Math.random() * total;
             const pick = Math.max(0, reward.pool.findIndex(entry => (roll -= entry.weight) < 0));
@@ -1011,7 +1022,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           return;
         }
         if (choicePreview !== null) {
-          if (offset === 30 || (offset >= 23 && offset < 27)) setChoicePreview(null);
+          const choice = detailEntry.quest.rewards[choicePreview];
+          const pick = choice?.type === "choice" && choice.options[offset - 23];
+          if (pick && journal) claimSlot(detailEntry.quest, choicePreview);
+          if (offset === 30 || pick) setChoicePreview(null);
           return;
         }
         if (bountyDetail) {
@@ -1206,18 +1220,19 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {journal && editing ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
+            {journal && editing && !activeDetail ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
+                  edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone } : undefined} claimed={claimed}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
-                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => setClosed(true)}
+                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {
                     const quest = campaign.quests.find(entry => entry.id === questId);
                     const reward = quest?.rewards[index];
-                    keepReward.current = true;
+                    keepReward.current = detail !== questId;
                     setDetail(questId);
                     if (reward?.type === "choice") setChoicePreview(index);
                     else if (reward?.type === "random" && lotteryAnimated(reward)) {
@@ -1249,10 +1264,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             {journal && artifact && detailEntry && (lotteryPreview || choicePreview !== null) && (() => {
               const pageUi = artifact.pageControl("tzgq_journal");
               const name = lotteryPreview ? `lottery_dialog_${lotteryPreview.reward}` : `choice_dialog_${choicePreview}`;
-              const dialog = pageUi && findControl(pageUi, name);
+              const owner = pageUi && findControl(pageUi, "tzgq_detail_" + detailEntry.id);
+              const dialog = owner && findControl(owner, name);
               return dialog ? <div className="journal-export-overlay journal-reward-dialog">
                 <div className="journal-export-page" style={{ left: JOURNAL_RIGHT_CONTENT.x, top: JOURNAL_RIGHT_CONTENT.y, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }}>
-                  {drawChildren({ size: [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], controls: [{ reward_dialog: dialog }] }, { x: 0, y: 0, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }, sceneBase)}
+                  {drawChildren({ size: [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], controls: [{ reward_dialog: dialog }] }, { x: 0, y: 0, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }, { ...sceneBase, journalChoice: choicePreview !== null })}
                 </div>
               </div> : null;
             })()}
@@ -1396,6 +1412,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
 }
 
 type Scene = {
+  journalChoice?: boolean;
+  choiceTarget?: Rect;
   pageSize: { width: number; height: number };
   scrollThumb?: UiControl;
   textures: Map<string, Texture>;
@@ -1482,20 +1500,30 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
   const body = control.controls?.find(group => group.body_text)?.body_text;
   const background = control.controls?.find(group => group.background)?.background;
   if (!body || background?.texture !== VANILLA_TOOLTIP) return undefined;
-  const anchor = background.anchor_to ?? "top_left";
+  const rows = body.controls?.flatMap(group => Object.entries(group)).map(([key, row]) => {
+    const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
+    const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
+      ? data : row.text ? scene.text(row.text) : undefined;
+    return { key, row, value };
+  }) ?? [];
+  // The journal modal is centered on the whole book. Its generated hover
+  // offsets were computed for the scrolling right page, not this overlay.
+  const target = scene.choiceTarget;
+  const bounds = target && tooltipBounds(target.x, target.y, rows.map(row => row.value ?? ""),
+    { minX: 0, minY: 0, maxX: JOURNAL_BOOK[0], maxY: JOURNAL_BOOK[1] }, target.width, target.height, rows.length - 1);
+  // Leave the full row of option icons exposed while reading any one option.
+  const anchor = target ? "top_left" : background.anchor_to ?? "top_left";
   const transform = `translate(${anchor.endsWith("right") ? "-100%" : anchor.endsWith("middle") ? "-50%" : "0"}, ${anchor.startsWith("bottom") ? "-100%" : "0"})`;
   const width = background.size?.[0];
   return <div key={name} className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
     style={{
-      left: Number(control.offset?.[0] ?? 22), top: Number(control.offset?.[1] ?? -8),
+      left: target && bounds ? Math.max(-target.x, Math.min((target.width - bounds.width) / 2, JOURNAL_BOOK[0] - target.x - bounds.width)) : Number(control.offset?.[0] ?? 22),
+      top: target && bounds ? (target.y + target.height + 2 + bounds.height <= JOURNAL_BOOK[1] ? target.height + 2 : -bounds.height - 2) : Number(control.offset?.[1] ?? -8),
       width: typeof width === "number" ? width : undefined, maxWidth: TOOLTIP_MAX_WIDTH + 8, transform,
       borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
     }}>
-    {body.controls?.flatMap(group => Object.entries(group)).map(([key, row]) => {
-      const data = typeof row.collection_index === "number" ? scene.slots[row.collection_index - 1]?.data : undefined;
-      const value = row.bindings?.some(binding => binding.binding_name_override === row.text)
-        ? data : row.text ? scene.text(row.text) : undefined;
-      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
+    {rows.map(({ key, row, value }) => {
+      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: target && key === "name" ? "inherit" : row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
         <McText text={value} />
       </div> : null;
     })}
@@ -1553,6 +1581,10 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     placed.width = scene.pageSize.width;
   }
   const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
+  if (scene.journalChoice && name.startsWith("option_target_")) {
+    // Each option is a direct child of the exported dialog.
+    scene = { ...scene, choiceTarget: { ...rect, x: parent.x + rect.x, y: parent.y + rect.y } };
+  }
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
@@ -48,10 +47,49 @@ try {
   await book.waitFor();
   await book.locator('[data-journal-quest="supplies"][aria-pressed="true"]').waitFor();
   await book.locator('[data-journal-detail="supplies"]').waitFor();
-  await mkdir("/opt/cursor/artifacts", { recursive: true });
-  await button("编辑").click();
+  const fields = book.locator('[data-detail-editor="supplies"]');
+  await fields.waitFor();
+  await fields.locator(".journal-heading-title button").click();
+  await fields.locator("input.detail-inline").fill("Journal title");
+  await page.keyboard.press("Enter");
+  await fields.locator(".journal-heading-title").filter({ hasText: "Journal title" }).waitFor();
+  await fields.locator(".journal-description button").click();
+  await fields.locator("textarea").fill("Journal description");
+  await page.keyboard.press("Control+Enter");
+  await fields.locator(".journal-description").filter({ hasText: "Journal description" }).waitFor();
+  for (const group of ["conditions", "rewards"]) {
+    await fields.locator(`[data-detail-entry^="${group}/"]`).first().click();
+    await page.locator(".detail-popover").waitFor();
+    await page.keyboard.press("Escape");
+  }
+  await book.locator(".journal-close").click();
   await canvas.locator("[data-journal-node]").first().waitFor();
-  await canvas.screenshot({ path: "/opt/cursor/artifacts/journal-canvas.png" });
+
+  const boundary = canvas.locator(".quest-page-boundary");
+  const outline = () => boundary.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.fill, style.stroke, style.strokeDasharray];
+  });
+  const initialOutline = await outline();
+  assert.deepEqual(initialOutline, ["none", "rgb(223, 120, 28)", "4px, 3px"]);
+  const handle = canvas.locator('[data-page-resize="6"]');
+  const start = await handle.boundingBox();
+  const port = await canvas.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, port.y + port.height - 3, { steps: 6 });
+  await page.waitForFunction(() => Number(document.querySelector(".quest-page-boundary")?.getAttribute("height")) >= 390);
+  await page.mouse.up();
+  assert.ok(Number(await boundary.getAttribute("height")) >= 390);
+  assert.deepEqual(await outline(), initialOutline);
+  await canvas.hover();
+  await page.mouse.wheel(0, 3000);
+  await page.waitForFunction(() => {
+    const stage = document.querySelector(".graph-embedded");
+    return stage.scrollHeight - stage.clientHeight - stage.scrollTop <= 1;
+  });
+  const bottom = await handle.boundingBox();
+  assert.ok(bottom.y > port.y && bottom.y + bottom.height < port.y + port.height);
   await page.locator(".journal-canvas-close").click();
   await canvas.locator(".node-artwork").first().waitFor();
   assert.equal(await canvas.locator("[data-journal-node]").count(), 0);

@@ -104,10 +104,10 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
   const issues = validateProject(config, ctx);
   if (ctx.skin.id === "journal") {
     for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
-      if (page.width > JOURNAL_FLOW.inner.width || page.height > JOURNAL_FLOW.inner.height) issues.push({
+      if (page.width > JOURNAL_FLOW.inner.width) issues.push({
         severity: "warning", code: "journal.page",
         message: message(ctx.siteLocale ?? "zh_CN", "validation.journalPageTooLarge", {
-          p0: page.id, p1: page.width, p2: page.height, p3: "312×184",
+          p0: page.id, p1: page.width, p2: page.height, p3: JOURNAL_FLOW.inner.width,
         }),
         loc: { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id },
       });

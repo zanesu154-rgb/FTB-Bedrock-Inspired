@@ -119,6 +119,9 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
   const lottery = child(child(detail, "lottery_dialog_1"), "dialog");
   expect(lottery.size?.[0]).toBe(192);
+  expect(child(lottery, "lottery_text_title")).toMatchObject({
+    color: [168 / 255, 106 / 255, 0], text: expect.stringMatching(/\.paper$/),
+  });
   expect(child(lottery, "reel").offset?.[0]).toBe(11);
   expect(child(child(lottery, "reel"), "fade_left").texture).toBe("textures/tzgq/journal/journal_lot_fade_left");
   expect(child(child(lottery, "reel"), "fade_left").color).toBeUndefined();

@@ -41,8 +41,8 @@
 
 .journal-node-button {
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
+  width: 100%;
+  height: 100%;
   border: 2px solid transparent;
   border-image-slice: 2 fill;
   border-image-width: 2px;
@@ -119,3 +119,13 @@
   background-image: var(--journal-close-pressed);
 }
 
+
+.graph-embedded [data-journal-canvas] .quest-page-boundary {
+  fill: none;
+  stroke: #df781c;
+  stroke-dasharray: 4 3;
+}
+.graph-embedded [data-journal-canvas] .quest-page-boundary[data-resizing] {
+  stroke: var(--accent);
+  stroke-width: 2;
+}

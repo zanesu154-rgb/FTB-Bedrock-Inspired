@@ -374,7 +374,7 @@
 }
 .journal-count b { font-weight: normal; line-height: 10px; }
 .journal-condition { position: relative; height: var(--journal-condition-h); }
-.journal-condition-name { position: absolute; left: 22px; top: 0; right: 2px; height: 11px; line-height: 10px; }
+.journal-condition-name { position: absolute; left: 22px; top: 0; right: 2px; height: 10px; line-height: 10px; }
 .journal-progress {
   position: absolute;
   left: 22px;
@@ -435,8 +435,8 @@
 .journal-slot[data-claimable=true]::after {
   content: "";
   position: absolute;
-  right: -1px;
-  bottom: -1px;
+  left: 12px;
+  top: 12px;
   width: 7px;
   height: 7px;
   background: var(--j-badge_done) center / 7px 7px no-repeat;
@@ -508,8 +508,10 @@
 .journal-series-faded { color: var(--muted-ink); }
 .journal-series-current { color: rgb(91, 140, 58); }
 .journal-tip-host { position: relative; display: inline-flex; }
-.journal-tip { left: 18px; top: -4px; z-index: 6; pointer-events: none; color: #fff; }
-.journal-tip span { display: block; }
+.journal-condition > .journal-tip-host { position: absolute; left: 0; top: 2px; width: 18px; height: 18px; }
+.journal-condition .journal-tip-host .journal-slot { top: 0; }
+.journal-tip { white-space: pre; z-index: 50; pointer-events: none; color: #fff; }
+.journal-tip > span { display: block; }
 .journal-tip-hint { color: #ffbf33; }
 .journal-export-overlay {
   position: absolute;
@@ -523,3 +525,26 @@
 .journal-reward-dialog .preview-lottery-reel { mask-image: none; }
 .journal-reward-dialog .preview-lottery-reel > :is(.fade-left, .fade-right) { display: block; }
 .journal-chapter-switch { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+
+.journal-book[data-editing] :is(.journal-list, .journal-ribbon, .journal-condition .journal-action) { pointer-events: none; }
+.journal-fields { width: 100%; height: 100%; }
+.journal-fields .journal-description { position: relative; min-height: 12px; }
+.journal-fields .detail-hotspot, .journal-fields .detail-inline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+.journal-fields .detail-inline {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  border: none;
+  color: var(--ink);
+  background: var(--paper);
+  resize: none;
+}
+.journal-fields .journal-description:has(textarea) { min-height: 40px; }
+.journal-fields .journal-count .detail-add { width: 12px; height: 12px; }
+.journal-fields .detail-hotspot:is(:hover,:focus-visible) { background: #bd893830; }

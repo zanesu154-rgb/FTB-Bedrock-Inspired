@@ -1,0 +1,13 @@
+/* Full-opacity journal button faces replace the translucent graph hover.
+   Keep the exported ink label above all three faces, including while pressed. */
+.journal-reward-dialog [data-texture$="/journal_button_default"] + [data-ui-control="caption"] {
+  z-index: 6 !important;
+  pointer-events: none;
+}
+
+.journal-reward-dialog [data-ui-control^="option_target_"]:is(:hover, :focus-within) {
+  z-index: 7 !important;
+}
+
+/* Tooltips float over dark game chrome, outside the ink-on-paper palette. */
+.journal-reward-dialog .preview-tooltip { color: white; }

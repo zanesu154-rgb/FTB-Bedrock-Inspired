@@ -443,7 +443,8 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     resizePage(width, height, shift = { x: 0, y: 0 }) {
       if (get().skinId === "journal") ({ width, height } = clampJournalPage(width, height));
-      if (![width, height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 4096) ||
+      if (![width, height].every(value => Number.isSafeInteger(value) && value > 0) ||
+          width > 4096 || (get().skinId !== "journal" && height > 4096) ||
           ![shift.x, shift.y].every(Number.isSafeInteger)) return;
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
