@@ -97,6 +97,11 @@ function paperDialog(control: UiControl): UiControl {
         highlight.texture = "textures/tzgq/journal/journal_button_hover";
         highlight.alpha = 1;
       }
+      // The journal hover art is opaque: keep captions and icons above the press layer.
+      const top = (press?.layer ?? 0) + 2;
+      for (const group of item.controls ?? []) for (const [key, child] of Object.entries(group)) {
+        if (key !== "face" && key !== "press") child.layer = Math.max(child.layer ?? 0, top);
+      }
       if (press && !press.controls?.some(group => group.pressed)) {
         press.pressed_control = "pressed";
         press.controls = [...(press.controls ?? []), { pressed: {

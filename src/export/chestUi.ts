@@ -950,6 +950,16 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       for (const group of item.controls ?? []) Object.values(group).forEach(paper);
     };
     paper(control);
+    // Journal hover art is opaque, so everything in a modal row except its
+    // background must sit above the press (layer 5); the locked sheet stays on top.
+    const raiseRows = (item: UiControl) => {
+      if (item.controls?.some(group => group.press)) for (const group of item.controls) for (const [key, child] of Object.entries(group)) {
+        if (key === "background" || key === "press") continue;
+        child.layer = key === "unavailable" ? 8 : key === "unavailable_caption" ? 9 : Math.max(child.layer ?? 0, 7);
+      }
+      for (const group of item.controls ?? []) Object.values(group).forEach(raiseRows);
+    };
+    raiseRows(control);
     const button = (item: UiControl) => {
       const background = item.controls?.find(group => group.background)?.background;
       if (background?.texture === "textures/tzgq/journal/journal_highlight" && item.controls?.some(group => group.press)) {
