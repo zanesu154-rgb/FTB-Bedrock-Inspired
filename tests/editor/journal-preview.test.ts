@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { journalPreviewLines } from "../../src/editor/JournalPreview";
+import { journalFilterRing, journalHighlightWidth, journalPreviewLines } from "../../src/editor/JournalPreview";
 import {
   JOURNAL_BOOK, JOURNAL_LEFT_CONTENT, JOURNAL_RIGHT_CONTENT, JOURNAL_WRAP, journalLines,
 } from "../../src/export/journal";
@@ -30,4 +30,8 @@ it("uses the export wrap widths and gives each name the same line count as journ
   expect(css).not.toMatch(/font-size:\s*(5|7)px/);
   expect(css).toContain("image-rendering: pixelated");
   expect(css).not.toContain("outline: 1px solid");
+  expect(journalFilterRing("all")).toBe(37);
+  expect(journalFilterRing("done")).toBe(37);
+  expect(journalFilterRing("active")).toBe(37);
+  expect(journalHighlightWidth(["准备出发"], JOURNAL_WRAP.quest)).toBeGreaterThan(4);
 });

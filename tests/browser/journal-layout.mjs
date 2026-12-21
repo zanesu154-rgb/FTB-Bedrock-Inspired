@@ -61,10 +61,12 @@ try {
       await filter(id).click();
       await filter(id).hover();
       const valid = await strip.evaluate(el => {
-        const span = el.querySelector('[aria-pressed="true"] span');
-        const style = getComputedStyle(span);
-        const button = getComputedStyle(span.parentElement);
-        const ring = span.getBoundingClientRect();
+        const selected = el.querySelector('[aria-pressed="true"]');
+        const span = selected.querySelector("span");
+        const ringEl = selected.querySelector(".journal-filter-ring");
+        const style = getComputedStyle(ringEl);
+        const button = getComputedStyle(selected);
+        const ring = ringEl.getBoundingClientRect();
         const unit = ring.height / 18;
         const clear = [...el.querySelectorAll("span")].every(other => {
           if (other === span) return true;
@@ -74,12 +76,11 @@ try {
           return getComputedStyle(other).borderImageSource === "none" &&
             (text.right < ring.left || text.left > ring.right);
         });
-        const top = el.getBoundingClientRect().top + unit;
-        const bottom = el.closest(".journal-list").getBoundingClientRect().bottom;
-        const center = ring.top + unit * 9;
-        return Math.abs(center - (top + bottom) / 2) < unit * 0.05 &&
-          clear && ring.top > top && ring.bottom < bottom &&
-          span.offsetHeight === 18 && ring.width / unit <= 37.05 && ring.width / unit >= 8 &&
+        const cell = selected.getBoundingClientRect();
+        const center = ring.top + ring.height / 2;
+        return Math.abs(center - (cell.top + cell.height / 2)) < unit * 0.05 &&
+          clear && ring.height / unit > 17.5 && ring.height / unit < 18.5 &&
+          span.offsetHeight === 10 && Math.abs(ring.width / unit - 37) < 0.6 &&
           style.borderImageSource !== "none" && button.outlineStyle === "none" &&
           button.backgroundColor === "rgba(0, 0, 0, 0)";
       });

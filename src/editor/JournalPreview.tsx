@@ -7,8 +7,10 @@ import {
   JOURNAL_RIGHT_PAGE, JOURNAL_WRAP, stampColors, slotCount,
 } from "../export/journal";
 import { textWidth } from "../export/tooltipText";
+import { registered } from "../i18n/registry";
 import { conditionIconItem } from "../schema/conditionArt";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
+import { journalLang } from "../skin/journalLang";
 import { vanillaTextureUrl } from "../skin/itemArt";
 import { useEditor } from "../store/editorStore";
 import { conditionProgressText } from "./EntryVisuals";
@@ -45,6 +47,31 @@ const RIBBON_TAIL = 4;
 export function journalPreviewLines(primary: string, width: number) {
   return journalLines(stripFormatting(primary), width).split("\n").length;
 }
+
+/** Same width journalUi uses: the widest registered translation, not the preview language. */
+export function journalFilterWidth(id: "all" | "done" | "active") {
+  const key = "tzgq.ui.journal_" + id;
+  return Math.max(...registered.map(({ id: locale }) => textWidth(journalLang(locale)[key] ?? "")));
+}
+
+export function journalFilterRing(id: "all" | "done" | "active") {
+  return Math.min(37, journalFilterWidth(id) + 8);
+}
+
+/** Visible list lines, clipped to the main-language line count. */
+export function journalPreviewNameLines(shown: string, width: number, maxLines: number) {
+  const wrapped = journalLines(stripFormatting(shown), width).split("\n");
+  if (wrapped.length <= maxLines) return wrapped;
+  return [...wrapped.slice(0, maxLines - 1), wrapped.slice(maxLines - 1).join(" ")];
+}
+
+export function journalHighlightWidth(lines: string[], width: number) {
+  return Math.min(width, Math.max(0, ...lines.map(line => textWidth(line)))) + 4;
+}
+
+const STAMP_PANEL = { x: JOURNAL_RIGHT_CONTENT.width - 55, y: 0, width: 50, height: 12 };
+const STAMP_TEXT_HEIGHT = 10;
+const FILTER_CELL = { width: 37, height: 21, bottom: 17 };
 
 const bookVars = {
   "--journal-book-w": JOURNAL_BOOK[0] + "px",
@@ -85,6 +112,12 @@ const bookVars = {
   "--journal-dialog-pad": "8px",
   "--journal-dialog-button": "16px",
   "--journal-filter-ring": "37px",
+  "--journal-filter-w": FILTER_CELL.width + "px",
+  "--journal-filter-h": FILTER_CELL.height + "px",
+  "--journal-filter-y": JOURNAL_LEFT_CONTENT.height - FILTER_CELL.bottom + "px",
+  "--journal-stamp-x": STAMP_PANEL.x + "px",
+  "--journal-stamp-w": STAMP_PANEL.width + "px",
+  "--journal-stamp-h": STAMP_PANEL.height + "px",
   "--journal-wrap-quest": JOURNAL_WRAP.quest + "px",
   "--journal-wrap-chapter": JOURNAL_WRAP.chapter + "px",
   "--journal-dialog-w": DIALOG_WIDTH + "px",
@@ -176,6 +209,9 @@ export function JournalPreview(props: Props) {
               const secret = visibility(q) === "secret";
               const lines = Math.min(JOURNAL_MAX_LINES, journalPreviewLines(secret ? "???" : primary(q.titleKey), JOURNAL_WRAP.quest));
               const last = index === g.rows.length - 1;
+              const shown = secret ? "???" : text(q.titleKey);
+              const nameLines = journalPreviewNameLines(shown, JOURNAL_WRAP.quest, lines);
+              const highlight = journalHighlightWidth(nameLines, JOURNAL_WRAP.quest);
               return <button key={q.id} data-journal-quest={q.id} data-lines={lines} aria-pressed={q === quest} disabled={secret}
                 style={{ height: ROW + (lines - 1) * EXTRA }}
                 onClick={() => setSelected(q.id)}
@@ -183,8 +219,13 @@ export function JournalPreview(props: Props) {
                 <img className="journal-tree" data-last={last || undefined} src={art(last ? "tree_l" : "tree_t")} alt="" />
                 {!last && lines > 1 && <i className="journal-tree-more" style={{ height: (lines - 1) * EXTRA, backgroundImage: art("tree_v") ? `url("${art("tree_v")}")` : undefined }} />}
                 <img className="journal-state" src={art("state_" + status(q))} alt="" />
+                {q === quest && nameLines.map((_, line) => <i key={line} className="journal-highlight" style={{
+                  top: line ? ROW + (line - 1) * EXTRA : 0,
+                  height: line ? EXTRA : ROW,
+                  width: highlight,
+                }} />)}
                 <span className="journal-name" style={{ WebkitLineClamp: lines } as CSSProperties}>
-                  <McText text={secret ? "???" : text(q.titleKey)} />
+                  {nameLines.map((line, index) => <span key={index}><McText text={line} /></span>)}
                 </span>
                 <img className="journal-arrow" src={art("arrow_r")} alt="" />
               </button>;
@@ -193,11 +234,14 @@ export function JournalPreview(props: Props) {
         })}
       </div>
       <div className="journal-filters">
-        {filters.map(id => {
-          const caption = label(id);
+        {filters.map((id, index) => {
+          const key = id === "complete" ? "done" : id;
+          const width = journalFilterWidth(key);
           return <button key={id} data-journal-filter={id} aria-pressed={filter === id}
+            style={{ left: index * 100 / 3 + "%" }}
             onClick={() => { setLinked(undefined); setFilter(id); }}>
-            <span style={filter === id ? { width: Math.min(37, textWidth(caption) + 8) } : undefined}>{caption}</span>
+            {filter === id && <i className="journal-filter-ring" style={{ width: journalFilterRing(key) }} />}
+            <span style={{ width, height: 10 }}>{label(id)}</span>
           </button>;
         })}
       </div>
@@ -220,6 +264,14 @@ export function JournalPreview(props: Props) {
   </div>;
 }
 
+function JournalStamp({ text, color }: { text: string; color: string }) {
+  const width = textWidth(stripFormatting(text));
+  return <span className="journal-stamp" style={{ color }}>
+    <i style={{ width: width + 8, height: STAMP_TEXT_HEIGHT + 6 }} />
+    <b style={{ width, height: STAMP_TEXT_HEIGHT }}>{text}</b>
+  </span>;
+}
+
 function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask }:
   Props & { showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
@@ -234,7 +286,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
     <div className="journal-heading">
       <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
       <div className="journal-heading-title"><McText text={text(quest.titleKey)} /></div>
-      <span className="journal-stamp" style={{ color: stampColors[state] }}>{label(state)}</span>
+      <JournalStamp text={label(state)} color={stampColors[state]} />
       <span className="journal-subtitle">{chapter && <McText text={text(chapter.titleKey)} />}</span>
     </div>
     <div className="journal-scroll">
