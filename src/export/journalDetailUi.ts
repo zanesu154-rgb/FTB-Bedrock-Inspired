@@ -9,6 +9,7 @@ import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampCol
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
+import { NORMALIZED_HOVER } from "./statusBadge";
 type Group = Record<string, UiControl>;
 type Length = number | string;
 const collection = "container_items";
@@ -36,12 +37,11 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
       ...box(0, 0, full, full), type: "label", text: "#text", localize: false,
       color: ink, shadow: false, text_alignment: align, font_scale_factor: scale, allow_clipping: false,
       collection_index: slot,
-      bindings: [{
-        binding_name: "#hover_text", binding_type: "collection",
-        binding_collection_name: collection, binding_condition: "always",
-      }, {
-        binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text",
-      }],
+      bindings: [
+        { binding_type: "collection_details", binding_collection_name: collection, binding_condition: "once" },
+        { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: collection },
+        { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
+      ],
     } }],
   };
 }
@@ -111,78 +111,42 @@ function paperDialog(control: UiControl): UiControl {
 
 const JOURNAL_DIALOG_WIDTH = Math.round(JOURNAL_BOOK[0] * 0.6);
 
-function placeButton(button: UiControl, x: number | string, y: number | string, width: number) {
-  button.offset = [x, y];
-  button.size = [width, 16];
-  button.anchor_from = "top_left";
-  button.anchor_to = "top_left";
-  const press = button.controls?.find(group => group.press)?.press;
-  if (press) press.size = [width, 16];
-  const caption = button.controls?.find(group => group.caption)?.caption;
-  if (caption) caption.size = [width - 2, 12];
-}
-
-// Width is 60% of the book. Height follows 8 + text + 8 + 16 + 8.
-function compactDialog(control: UiControl): UiControl {
+// Keep the original dialog tree, including each prompt gate and the paper frame.
+// Only the outer size, offsets and padding change.
+function fitDialog(control: UiControl): UiControl {
   const dialog = control.controls?.find(group => group.dialog)?.dialog;
-  if (!dialog) return control;
+  if (!dialog || !Array.isArray(dialog.size)) return control;
   const width = JOURNAL_DIALOG_WIDTH;
+  const height = Number(dialog.size[1]);
   const inner = width - 16;
-  const buttonWidth = Math.floor((inner - 6) / 2);
-  dialog.size = [width, "100%c"];
-  const frame = dialog.controls?.find(group => group.frame)?.frame;
-  if (frame) frame.size = [width, "100%c"];
+  dialog.size = [width, height];
   dialog.anchor_from = "center";
   dialog.anchor_to = "center";
   dialog.offset = [0, 0];
-  const prompts = (dialog.controls ?? []).filter(group => {
-    const item = Object.values(group)[0];
-    return item?.type === "label";
+  const buttons = (dialog.controls ?? []).flatMap(group => Object.values(group))
+    .filter(item => item.controls?.some(child => child.press));
+  const buttonWidth = buttons.length > 1 ? Math.floor((inner - 6) / buttons.length) : inner;
+  buttons.forEach((button, index) => {
+    const x = buttons.length === 1 ? 8 : 8 + index * (buttonWidth + 6);
+    button.offset = [x, height - 24];
+    button.size = [buttonWidth, 16];
+    const press = button.controls?.find(group => group.press)?.press;
+    if (press) press.size = [buttonWidth, 16];
+    const caption = button.controls?.find(group => group.caption)?.caption;
+    if (caption) caption.size = [buttonWidth - 2, 12];
   });
-  for (const group of prompts) {
+  for (const group of dialog.controls ?? []) {
     const item = Object.values(group)[0];
+    if (item?.type !== "label" || item.font_scale_factor === 0.5) continue;
     item.offset = [8, 8];
-    item.size = [inner, "default"];
-    item.anchor_from = "top_left";
-    item.anchor_to = "top_left";
+    item.size = [inner, Array.isArray(item.size) ? item.size[1] : "default"];
   }
-  const buttons = (dialog.controls ?? []).flatMap(group => Object.entries(group))
-    .filter(([, item]) => item.controls?.some(child => child.press));
-  buttons.forEach(([, item], index) => {
-    const x = buttons.length === 1 ? Math.round((width - buttonWidth) / 2) : 8 + index * (buttonWidth + 6);
-    placeButton(item, x, 0, buttons.length === 1 ? inner : buttonWidth);
-  });
-  const extras = (dialog.controls ?? []).filter(group => !group.frame && !prompts.includes(group)
-    && !buttons.some(([name]) => group[name]));
-  // Content height: top pad, prompt, gap, button, bottom pad. The prompt uses default height,
-  // so the dialog grows with the wrapped text instead of a fixed frame.
-  const bodyControls: Group[] = [
-    { pad_top: { type: "panel", size: [width, 8] } },
-    ...prompts.map(group => {
-      const [name, item] = Object.entries(group)[0];
-      return { [name]: { ...item, offset: [8, 0] as [number, number], size: [inner, "default"] as [number, string] } };
-    }),
-    ...extras,
-    { pad_mid: { type: "panel", size: [width, 8] } },
-    { journal_dialog_actions: {
-      type: "panel", size: [width, 16],
-      controls: buttons.map(([name, item]) => ({ [name]: item })),
-    } },
-    { pad_bottom: { type: "panel", size: [width, 8] } },
-  ];
-  dialog.controls = [
-    ...(dialog.controls ?? []).filter(group => group.frame),
-    { journal_dialog_body: {
-      type: "stack_panel", orientation: "vertical", size: [width, "100%c"],
-      controls: bodyControls,
-    } },
-  ];
   return control;
 }
 
 function modal(control: UiControl): UiControl {
   return {
-    ...compactDialog(paperDialog(control)), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
+    ...fitDialog(paperDialog(control)), layer: 120, anchor_from: "top_left", anchor_to: "top_left",
     size: [...JOURNAL_BOOK], offset: [-JOURNAL_RIGHT_CONTENT.x, -JOURNAL_RIGHT_CONTENT.y],
   };
 }

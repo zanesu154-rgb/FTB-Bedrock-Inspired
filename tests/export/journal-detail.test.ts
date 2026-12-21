@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { DETAIL_PIN_SLOT, DETAIL_PROGRESS_START, hasTag } from "../../src/export/detailUi";
+import { NORMALIZED_HOVER } from "../../src/export/statusBadge";
 import { journalDetails } from "../../src/export/journalDetailUi";
 import type { UiControl } from "../../src/export/jsonUi";
 import { buildLayouts } from "../../src/export/layout";
@@ -42,8 +43,9 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       text: "#text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false, color: [0.23, 0.17, 0.13],
     });
     expect(child(count, "text").bindings).toEqual([
-      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" },
-      { binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text" },
+      { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" },
+      { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items" },
+      { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
     ]);
     expect(child(row, "completed")).toMatchObject({
       collection_index: d + 5 + i, offset: [22, 12], anchor_from: "top_left",
@@ -88,8 +90,9 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(child(child(tasksLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
   expect(child(child(rewardsLine, "dots"), "line")).toMatchObject({ size: ["100%", 1], offset: [0, -1], anchor_from: "bottom_left" });
   expect(tasksAmount.bindings).toEqual([
-    { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items", binding_condition: "always" },
-    { binding_type: "view", source_property_name: "(((#hover_text - '§f') - '§o') - '§r')", target_property_name: "#text" },
+    { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" },
+    { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items" },
+    { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
   ]);
   const items = child(body, "items");
   expect(child(items, "reward_claimable_2")).toMatchObject({
@@ -110,6 +113,14 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
   expect(child(detail, "lottery_dialog_1").collection_index).toBe(d + 4);
   const shared = child(root, "journal_shared");
   expect(child(shared, "confirmation").collection_index).toBe(d + 4);
+  const confirmation = child(child(shared, "confirmation"), "dialog");
+  expect(child(confirmation, "frame").texture).toBe("textures/tzgq/journal/journal_sheet");
+  expect(confirmation.size?.[0]).toBe(192);
+  const prompts = ["claim", "consume", "claim_all_quest"].map(kind => child(confirmation, kind));
+  expect(new Set(prompts.map(prompt => prompt.bindings?.find(binding => binding.target_property_name === "#visible")?.source_property_name)).size).toBe(3);
+  for (const [index, kind] of ["claim", "consume", "claim_all_quest"].entries()) {
+    expect(prompts[index].bindings?.some(binding => binding.source_property_name === hasTag("|" + kind + "|"))).toBe(true);
+  }
   const footer = child(shared, "footer");
   for (const tag of ["pin", "unpin", "pin_limit", "claim", "claim_all_quest", "inspect"]) {
     const button = child(footer, tag);
@@ -137,8 +148,11 @@ it("references the shared progress bar at the first-pack size without a visibili
   expect(child(count, "text")).toMatchObject({
     text: "#text", collection_index: pages[0].detailStart! + DETAIL_PROGRESS_START, color: [0.23, 0.17, 0.13],
   });
-  expect(child(count, "text").bindings?.[0]).toMatchObject({ binding_condition: "always", binding_name: "#hover_text" });
-  expect(child(count, "text").bindings?.[1]?.source_property_name).toBe("(((#hover_text - '§f') - '§o') - '§r')");
+  expect(child(count, "text").bindings).toEqual([
+    { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" },
+    { binding_name: "#hover_text", binding_type: "collection", binding_collection_name: "container_items" },
+    { binding_type: "view", source_property_name: NORMALIZED_HOVER, target_property_name: "#text" },
+  ]);
   const bar = child(row, "bar@chest.journal_progress_0");
   expect(bar).toMatchObject({ size: [60, 3], offset: [47, 15], collection_index: pages[0].detailStart! + 5 });
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
