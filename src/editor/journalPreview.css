@@ -558,6 +558,8 @@
   text-align: left;
   cursor: pointer;
 }
+/* One line, ending in "…", as the game shows a title that does not fit. */
+.journal-series-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .journal-series-list { display: flex; flex-direction: column; gap: 2px; }
 .journal-series-option {
   display: flex;

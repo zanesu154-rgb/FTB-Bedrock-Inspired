@@ -316,12 +316,12 @@ export function JournalPreview(props: Props) {
     })}
     <div className="journal-list">
       {campaigns.length + (props.hasBounty ? 1 : 0) >= 2
-        ? <button type="button" className="journal-series" data-journal-series="" style={{ color: scoped && props.board?.ink(scoped.id) }}
+        ? <button type="button" className="journal-series" data-journal-series="" title={stripFormatting(scopeTitle)} style={{ color: scoped && props.board?.ink(scoped.id) }}
           onClick={() => {
             book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
             props.openSeries?.();
           }}>
-          <McText text={scopeTitle} />
+          <span className="journal-series-name"><McText text={scopeTitle} /></span>
         </button>
         : <strong><McText text={scopeTitle} /></strong>}
       <i className="journal-top-dots" />

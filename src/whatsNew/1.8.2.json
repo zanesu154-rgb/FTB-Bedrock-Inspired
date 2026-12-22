@@ -1,0 +1,54 @@
+{
+  "version": "1.8.2",
+  "date": "2026-12-22",
+  "items": {
+    "zh_CN": [
+      "悬赏可以设置前置任务：完成指定任务后，这条悬赏才会刷出来。",
+      "日志版式的悬赏榜可以全部在书页上编辑：榜单设置、悬赏属性、悬赏池，都是点一下就能改。",
+      "悬赏池可以起名，左侧栏新增悬赏树，点哪条就跳到哪条。",
+      "修复手机弹出键盘时书本缩小、长标题被截断、书签层次不对等问题。"
+    ],
+    "en_US": [
+      "Bounties can have a prerequisite quest: they only show up once that quest is completed.",
+      "Edit the whole bounty board inside the Journal book: board settings, bounty details and pools are all one tap away.",
+      "Bounty pools can have names, and a new bounty list in the left panel takes you straight to any bounty.",
+      "Fixed the book shrinking when a phone keyboard opens, cut-off long titles and bookmarks drawn in the wrong order."
+    ],
+    "ja_JP": [
+      "懸賞に前提クエストを設定できます。そのクエストを達成すると懸賞が出現します。",
+      "日誌スタイルの懸賞掲示板は、掲示板の設定、懸賞の内容、プールまですべて本のページ上で編集できます。",
+      "懸賞プールに名前を付けられます。左パネルの懸賞ツリーから目的の懸賞へすぐに移動できます。",
+      "スマホのキーボードを開くと本が縮む、長いタイトルが途切れる、しおりの重なり順がおかしい問題を修正しました。"
+    ],
+    "ko_KR": [
+      "현상금 의뢰에 선행 퀘스트를 설정할 수 있습니다. 해당 퀘스트를 완료해야 의뢰가 나타납니다.",
+      "일지 스타일의 의뢰 게시판을 책에서 모두 편집할 수 있습니다. 게시판 설정, 의뢰 속성, 풀까지 눌러서 바로 바꿉니다.",
+      "의뢰 풀에 이름을 붙일 수 있고, 왼쪽 패널의 의뢰 목록에서 원하는 의뢰로 바로 이동합니다.",
+      "휴대폰 키보드를 열면 책이 작아지는 문제, 긴 제목이 잘리는 문제, 책갈피 순서 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Nhiệm vụ thưởng có thể có nhiệm vụ tiên quyết: chỉ xuất hiện sau khi hoàn thành nhiệm vụ đó.",
+      "Chỉnh sửa toàn bộ bảng nhiệm vụ thưởng ngay trong sách kiểu Nhật ký: cài đặt bảng, chi tiết và các nhóm đều chỉ cần một lần chạm.",
+      "Có thể đặt tên cho nhóm, và danh sách mới ở bảng bên trái đưa bạn đến đúng nhiệm vụ thưởng.",
+      "Đã sửa lỗi sách bị thu nhỏ khi mở bàn phím điện thoại, tiêu đề dài bị cắt và dấu trang sai thứ tự."
+    ],
+    "ru_RU": [
+      "Контракту можно задать предварительное задание: он появится только после его выполнения.",
+      "Доску контрактов в стиле «Журнал» можно полностью редактировать прямо в книге: настройки доски, контракты и наборы меняются одним нажатием.",
+      "Наборам можно давать имена, а новый список слева сразу открывает нужный контракт.",
+      "Исправлено: книга уменьшалась при открытии клавиатуры на телефоне, длинные заголовки обрезались, закладки накладывались неправильно."
+    ],
+    "fr_FR": [
+      "Une prime peut exiger une quête préalable : elle n'apparaît qu'une fois cette quête terminée.",
+      "Modifiez tout le tableau des primes dans le livre du style Journal : réglages, primes et groupes se changent d'un simple toucher.",
+      "Les groupes peuvent avoir un nom, et une nouvelle liste à gauche mène directement à chaque prime.",
+      "Correction du livre qui rétrécissait à l'ouverture du clavier sur téléphone, des longs titres coupés et de l'ordre des signets."
+    ],
+    "pt_BR": [
+      "Um contrato pode exigir uma missão: ele só aparece depois que ela for concluída.",
+      "Edite todo o quadro de contratos dentro do livro no estilo Diário: ajustes do quadro, contratos e grupos mudam com um toque.",
+      "Os grupos podem ter nome, e a nova lista à esquerda leva direto a qualquer contrato.",
+      "Corrigidos o livro que encolhia ao abrir o teclado do celular, títulos longos cortados e a ordem dos marcadores."
+    ]
+  }
+}
