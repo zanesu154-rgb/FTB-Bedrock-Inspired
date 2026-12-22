@@ -41,7 +41,7 @@ try {
           return {              id: "hunt_" + i, titleKey, descriptionKey, icon: "book", weight: 1, rarity,
             ...(i === 0 ? { timeLimitMinutes: 1 } : i === 1 ? { noDeath: true } : {}),
             conditions: [{ id: "check", type: "checkmark" }],
-            rewards: [{                id: "reward", ...(i === 2 ? { type: "choice", options } : i === 3 ?
+            rewards: [{ id: "reward", ...(i === 2 ? { type: "choice", options } : i === 3 ?
               { type: "random", pool: options.map(reward => ({ weight: 1, reward })) } : options[0])              }]            };
         })         }]       };
       backup.lang.zh_CN["tzgq.bounty.board"] = "悬赏榜";
@@ -89,6 +89,16 @@ try {
         };
         await ui("reroll").waitFor();
         await shot("info");
+        // The corner shows its idle art; the title tint stays translucent so the name remains readable.
+        const corner = ui("close").locator('[data-texture="textures/tzgq/journal/journal_corner_back_default"]');
+        assert.equal(await corner.isVisible(), true);
+        await ui("title_slot").getByRole("button").hover();
+        const tint = ui("title_slot").locator('[data-texture="textures/tzgq/journal/journal_highlight"]').first();
+        assert.equal(await tint.evaluate(el => getComputedStyle(el).opacity), "0.3");
+        await page.mouse.down();
+        await shot("title");
+        await page.mouse.move(0, 0);
+        await page.mouse.up();
         assert.equal(await ui("common").count(), 0);
         await ui("bookmark_0").getByRole("button").first().click();
         assert.match(await ui("common").innerText(), /普通/);

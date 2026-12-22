@@ -90,9 +90,12 @@ try {
   });
   const bottom = await handle.boundingBox();
   assert.ok(bottom.y > port.y && bottom.y + bottom.height < port.y + port.height);
+  // Closing the flowchart opens the editable book and keeps the journal skin.
   await page.locator(".journal-canvas-close").click();
-  await canvas.locator(".node-artwork").first().waitFor();
-  assert.equal(await canvas.locator("[data-journal-node]").count(), 0);
+  await book.waitFor();
+  await book.locator("[data-detail-editor]").waitFor();
+  await book.locator(".journal-close").click();
+  await canvas.locator("[data-journal-node]").first().waitFor();
 } finally {
   await browser.close();
   await server.close();
