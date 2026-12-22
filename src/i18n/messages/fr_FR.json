@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "Actions du projet",
   "ui.projects.open": "Ouvrir",
   "ui.projects.backup": "Exporter la sauvegarde",
-  "validation.journalNodeOutOfBounds": "La quête {p0} est hors du cadre intérieur de l’organigramme"
+  "validation.journalNodeOutOfBounds": "La quête {p0} est hors du cadre intérieur de l’organigramme",
+  "ui.bounty.tree": "Liste des primes",
+  "ui.bounty.settings": "Réglages de la prime",
+  "ui.bounty.slots": "Emplacements",
+  "ui.bounty.active": "En même temps",
+  "ui.bounty.refresh": "Actualisation",
+  "ui.bounty.turnIn": "Après livraison",
+  "ui.bounty.failed": "Après échec",
+  "ui.bounty.abandoned": "Après abandon",
+  "ui.bounty.minutes": "{n} min",
+  "ui.bounty.pool": "Groupe {n}",
+  "ui.bounty.choosePool": "Choisir un groupe",
+  "ui.bounty.newPool": "Nouveau groupe",
+  "ui.bounty.bonus": "Empl. +{n}",
+  "ui.bounty.discount": "{n} % de remise",
+  "validation.bountyP0RequiresAQuestThatDoes": "La prime {p0} exige une quête qui n'existe pas.",
+  "ui.bounty.limit": "Temps limité"
 }

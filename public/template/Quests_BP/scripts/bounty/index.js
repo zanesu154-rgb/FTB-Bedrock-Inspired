@@ -166,8 +166,9 @@ export function readBountyBoard(player, tick = now()) {
   let reputation = getScore(player, objective());
   let benefits = boardBenefits(definition, reputation);
   const eligible = new Map();
-  const qualifies = pool => {
-    const requirement = pool.requires;
+  // Pools and single bounties share this check; a bounty only ever has a questId.
+  const qualifies = entry => {
+    const requirement = entry.requires;
     if (!requirement) return true;
     if (requirement.reputation !== undefined && reputation < requirement.reputation) return false;
     if (!requirement.questId) return true;

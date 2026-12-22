@@ -68,7 +68,9 @@ import { FeedbackDialog, SiteLinkButtons, SponsorDialog, useSponsorMenu } from "
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
-import { BountyEditor, defaultBoardTitleKey } from "./editor/BountyEditor";
+import { BountyEditor } from "./editor/BountyEditor";
+import { addBounty, BOUNTY_LIMIT, bountyCount, defaultBoardTitleKey, POOL_LIMIT, poolName } from "./editor/bountyFields";
+import { selectBounty, useBountySelection } from "./editor/bountySelection";
 import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
 import { inputInteger } from "./schema/numeric";
@@ -310,7 +312,9 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
     };
   }, [phone]);
   const jumpToIssue = (issue: Issue) => {
-    setBountyOpen(issue.code.startsWith("bounty."));
+    const bounty = issue.code.startsWith("bounty.");
+    setBountyOpen(bounty);
+    if (bounty) selectBounty(issue.loc?.questId ? { kind: "bounty", id: issue.loc.questId } : undefined);
     const field = issue.loc?.field;
     openDrawer();
     navigatingIssue.current = !!issue.loc;
@@ -1326,11 +1330,11 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
       }
     })}
     {renaming === "bounty" ? renameInput(boardTitle, title => state.setLang(state.locale, boardKey, title)) :
-      <button data-tour="bounty" type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={onBounty}
+      <button data-tour="bounty" type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={() => { selectBounty(); onBounty(); }}
         onDoubleClick={() => { setName(boardTitle); setRenaming("bounty"); }}>
         <span>{boardTitle}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
       </button>}
-    <section className="current-tasks">
+    {bountyOpen && state.config.bounty ? <BountyTree issues={issues} onOpen={onBounty} /> : <section className="current-tasks">
       <h3>{uiText("ui.questsOnThisPage")}</h3>
       {current.length ? current.map(quest => <button className="tree-btn" key={quest.id}
         aria-current={state.selection?.kind === "quest" && state.selection.id === quest.id}
@@ -1341,8 +1345,43 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
           requestAnimationFrame(() => document.querySelector(`[data-quest="${CSS.escape(quest.id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }));
         }}>{localized(state.lang, state.locale, quest.titleKey)}<IssueBadge issues={issues.filter(({ loc }) => loc?.campaignId === state.campaignId && loc.questId === quest.id)} /></button>) :
         <p>{uiText("ui.addedQuestsWillAppearHere")}</p>}
-    </section>
+    </section>}
   </aside>;
+}
+
+/** The open bounty board by pool. It takes the place of the page's quest list (journal-layout.md §7.2). */
+function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: () => void }) {
+  const { config, lang, locale } = useEditor();
+  const board = config.bounty!;
+  const selection = useBountySelection(board);
+  const full = bountyCount(board) >= BOUNTY_LIMIT;
+  const list = useRef<HTMLElement>(null);
+  const id = selection.kind === "info" ? undefined : selection.id;
+  useEffect(() => {
+    // The book can open a bounty that is scrolled out of this list.
+    const root = list.current?.closest<HTMLElement>(".editor-tree");
+    const row = list.current?.querySelector('[aria-current="true"]');
+    if (!id || !root?.clientHeight || !row) return;
+    const box = root.getBoundingClientRect(), area = row.getBoundingClientRect();
+    if (area.top < box.top) root.scrollTop += area.top - box.top;
+    else if (area.bottom > box.bottom) root.scrollTop += area.bottom - box.bottom;
+  }, [id]);
+  return <section className="current-tasks bounty-tree" ref={list}>
+    <h3>{uiText("ui.bounty.tree")}</h3>
+    <button className="tree-btn" aria-current={selection.kind === "info"} onClick={() => { selectBounty(); onOpen(); }}>{uiText("ui.journal.board_info")}</button>
+    {board.pools.map(pool => <div key={pool.id}>
+      <button className="tree-btn" data-bounty-pool={pool.id} aria-current={selection.kind === "pool" && id === pool.id}
+        onClick={() => { selectBounty({ kind: "pool", id: pool.id }); onOpen(); }}><strong>{poolName(board, pool)}</strong> <small>{pool.bounties.length}</small></button>
+      <div className="tree-children">
+        {pool.bounties.map(offer => <button className="tree-btn" key={offer.id} data-bounty={offer.id} aria-current={selection.kind === "bounty" && id === offer.id}
+          onClick={() => { selectBounty({ kind: "bounty", id: offer.id }); onOpen(); }}>{localized(lang, locale, offer.titleKey)}<IssueBadge
+            issues={issues.filter(issue => issue.code.startsWith("bounty.") && issue.loc?.questId === offer.id)} /></button>)}
+        <button className="tree-btn bounty-add" disabled={full || pool.bounties.length >= POOL_LIMIT}
+          onClick={() => { addBounty(pool.id); onOpen(); }}>+ {uiText("ui.bounty")}</button>
+      </div>
+    </div>)}
+    <button className="tree-btn bounty-add" disabled={full} onClick={() => { addBounty(); onOpen(); }}>+ {uiText("ui.bounty.newPool")}</button>
+  </section>;
 }
 
 /** Chapters in sidebar order: ungrouped first, then each group with its chapters (chapter-sidebar.md §2). */

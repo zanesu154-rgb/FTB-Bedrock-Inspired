@@ -422,6 +422,8 @@ const bountySchema = z.object({
   reputation: nonNegativeInt.default(1),
   failReputation: nonNegativeInt.optional(), abandonReputation: nonNegativeInt.optional(),
   timeLimitMinutes: bountyMinutes.optional(), noDeath: z.boolean().optional(), wanted: z.boolean().optional(),
+  /** The bounty can only be drawn once this quest is complete. */
+  requires: z.object({ questId: configId }).strict().optional(),
 }).strict();
 const bountyPoolSchema = z.object({
   id: configId, weight: positiveInt,

@@ -98,6 +98,31 @@ function game(definition: BountyBoard = board) {
   return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
 
+it("draws a bounty with its own prerequisite only once that quest is complete", () => {
+  const gated = { ...second, requires: { questId: "intro" } };
+  const pools = [{ id: "open", weight: 1, bounties: [gated] }];
+  const done = new Set<string>();
+  const eligible = (entry: { requires?: { questId?: string } }) => !entry.requires?.questId || done.has(entry.requires.questId);
+  for (const rules of [pure, mirror]) {
+    done.clear();
+    expect(rules.drawOffer(pools, new Set(), eligible, () => 0)).toBeUndefined();
+    done.add("intro");
+    expect(rules.drawOffer(pools, new Set(), eligible, () => 0)?.id).toBe(second.id);
+  }
+  // A lock does not keep an offer the player can no longer draw.
+  const state = pure.newBoard(0);
+  const locked = { ...board, pools: [{ id: "mixed", weight: 1, bounties: [gated, first] }] };
+  const offers = new Map<string, Bounty>([[gated.id, gated], [first.id, first]]);
+  const refresh = (now: number) => pure.refreshBoard(state, locked, now, { slots: 1 }, offers, eligible as () => boolean, vi.fn(), () => 0);
+  refresh(0);
+  expect(state.slots[0].bountyId).toBe(gated.id);
+  state.lock = state.slots[0].instance;
+  done.clear();
+  refresh(1);
+  expect(state.lock).toBeUndefined();
+  expect(state.slots[0].bountyId).toBe(first.id);
+});
+
 it("keeps the editor board mirror identical to the packaged rules after erasing types", () => {
   const js = readFileSync(new URL("../../public/template/Quests_BP/scripts/bounty/board.js", import.meta.url), "utf8");
   const typed = readFileSync(new URL("../../src/editor/bountyBoard.ts", import.meta.url), "utf8");

@@ -39,7 +39,7 @@ try {
     assert.ok(disable.x >= addPool.x + addPool.width + 8 || disable.y >= addPool.y + addPool.height + 8);
     assert.equal(await page.locator(".canvas-content .bounty-editor").count(), 0);
     await editor.getByRole("button", { name: "新悬赏", exact: true }).click();
-    const edit = page.getByRole("dialog", { name: "悬赏详情" });
+    const edit = editor.locator("[data-bounty-offer]");
     assert.equal(await edit.locator('option[value="cherry"]').first().textContent(), "樱花木");
     assert.equal(await edit.locator('option[value="common"]').first().textContent(), "普通");
     await edit.getByRole("button", { name: "选择…", exact: true }).click();
@@ -52,7 +52,8 @@ try {
     await edit.locator("label").filter({ hasText: "说明" }).locator("textarea").fill("第一段悬赏描述\n第二段悬赏描述");
     await edit.locator("label").filter({ hasText: "告示牌材质" }).locator("select").selectOption("cherry");
     await edit.locator("label").filter({ hasText: "限时（游戏分钟）" }).locator("input").fill("0.1");
-    await edit.getByRole("button", {name: "关闭", exact: true}).click();
+    await editor.locator(".bounty-back").click();
+    await editor.locator(".bounty-cards").waitFor();
     await page.getByRole("button", { name: "玩家视角", exact: true }).click();
     const board = page.locator('[data-ui-control="tzgq_bounty_board"]');
     const offer = board.getByRole("button", {name: "新悬赏", exact: true});

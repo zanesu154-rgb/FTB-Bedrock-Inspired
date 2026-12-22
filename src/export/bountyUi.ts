@@ -248,7 +248,7 @@ export function bountySource(board: BountyBoard, d: number, icon: (id: string) =
     ...board, ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d),
     pools: board.pools.map(pool => ({ ...pool, bounties: pool.bounties.map(bounty => ({
       id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
-      failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
+      requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
       wood: bountyWood(bounty), urgency: bountyUrgency(bounty), detailId: bountyDetailId(bounty.id),
       iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), quest: canonQuest(bountyQuest(bounty)),

@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "프로젝트 작업",
   "ui.projects.open": "열기",
   "ui.projects.backup": "백업 내보내기",
-  "validation.journalNodeOutOfBounds": "퀘스트 {p0}이(가) 순서도 안쪽 틀 밖에 있습니다"
+  "validation.journalNodeOutOfBounds": "퀘스트 {p0}이(가) 순서도 안쪽 틀 밖에 있습니다",
+  "ui.bounty.tree": "의뢰 목록",
+  "ui.bounty.settings": "의뢰 설정",
+  "ui.bounty.slots": "칸",
+  "ui.bounty.active": "동시 진행",
+  "ui.bounty.refresh": "갱신 간격",
+  "ui.bounty.turnIn": "완료 후 보충",
+  "ui.bounty.failed": "실패 후 보충",
+  "ui.bounty.abandoned": "포기 후 보충",
+  "ui.bounty.minutes": "{n}분",
+  "ui.bounty.pool": "의뢰 풀 {n}",
+  "ui.bounty.choosePool": "의뢰 풀 선택",
+  "ui.bounty.newPool": "새 풀",
+  "ui.bounty.bonus": "칸 +{n}",
+  "ui.bounty.discount": "{n}% 할인",
+  "validation.bountyP0RequiresAQuestThatDoes": "의뢰 {p0}의 선행 퀘스트가 없습니다.",
+  "ui.bounty.limit": "제한 시간"
 }

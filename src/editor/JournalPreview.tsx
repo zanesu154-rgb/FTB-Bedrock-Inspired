@@ -13,6 +13,7 @@ import { lotteryAnimated } from "../export/lottery";
 import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
+import { defaultText } from "../i18n/messages";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
 import { journalLang } from "../skin/journalLang";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -29,7 +30,19 @@ import "./journalPreview.css";
 type Props = {
   edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void; target?: DetailTarget };
   /** Shows the bounty board instead of a campaign: rarities take the place of chapters. */
-  board?: { titleKey: string; ink: (rarity: string) => string; note: (id: string) => string | undefined };
+  board?: {
+    titleKey: string;
+    ink: (rarity: string) => string;
+    note: (id: string) => string | undefined;
+    /** Rarities in use; only these get a bookmark. */
+    ribbons: readonly string[];
+    /** The board's own page. It replaces the bounty on the right while it is open. */
+    info: { open: boolean; select: () => void; page: ReactNode };
+    /** Adds a bounty of this rarity; missing at the limit. */
+    add?: (rarity: string) => void;
+    /** Settings below a bounty's rewards. */
+    settings: ReactNode;
+  };
   /** Player view: reports the opened quest so the sidebar can follow. */
   follow?: (quest: Quest) => void;
   flowPages?: BuiltPage[];
@@ -187,7 +200,14 @@ export function JournalPreview(props: Props) {
     groups.push({ id: chapter.id, label: text(chapter.titleKey), titleKey: chapter.titleKey, locked, rows });
   }
   const visible = groups.flatMap(g => folded.has(g.id) ? [] : g.rows).filter(q => visibility(q) === "visible");
-  const quest = props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
+  const info = props.board?.info;
+  const quest = info?.open ? undefined : props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
+  // A bounty opened elsewhere, or moved to another rarity, stays listed under the open bookmark.
+  useEffect(() => {
+    if (!props.board || !quest) return;
+    setScope(current => current && quest.chapterId);
+    setFolded(current => current.has(quest.chapterId) ? new Set([...current].filter(id => id !== quest.chapterId)) : current);
+  }, [quest?.id, quest?.chapterId]);
   // Follow the sidebar: show the selected quest, else one on the current page, and make sure the list includes it.
   useEffect(() => {
     if (props.board) return;
@@ -265,7 +285,7 @@ export function JournalPreview(props: Props) {
     },
   }));
   return <><div className="journal-book" inert={!!dialog} data-editing={props.edit ? "" : undefined} ref={book} style={sprites as CSSProperties}>
-    {chapters.slice(0, JOURNAL_RIBBONS).map((chapter, i) => {
+    {chapters.filter(c => !props.board || props.board.ribbons.includes(c.id)).slice(0, JOURNAL_RIBBONS).map((chapter, i) => {
       const enabled = unlocked(chapter);
       if (!enabled && chapter.hiddenUntilUnlocked) return null;
       const active = scoped === chapter;
@@ -295,7 +315,16 @@ export function JournalPreview(props: Props) {
         : <strong><McText text={scopeTitle} /></strong>}
       <i className="journal-top-dots" />
       <div className="journal-scroll">
-        {groups.filter(g => g.locked || g.rows.length).map(g => {
+        {info && <div className="journal-group"><button type="button" className="journal-info" data-journal-info="" aria-pressed={info.open} onClick={() => {
+          book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
+          info.select();
+        }}>
+          {info.open && <i className="journal-highlight" />}
+          <span className="journal-name">{label("board_info")}</span>
+          <img className="journal-arrow" src={art("arrow_r")} alt="" />
+        </button></div>}
+        {groups.filter(g => g.locked || g.rows.length || props.board && g.id !== "@pins").map(g => {
+          const add = props.board?.add;
           const chapterLines = Math.max(g.titleKey ? journalPreviewLines(primary(g.titleKey), JOURNAL_WRAP.chapter) : 1, journalPreviewLines(g.label, JOURNAL_WRAP.chapter));
           return <div className="journal-group" key={g.id}>
             <button data-journal-fold={g.id} data-lines={chapterLines} disabled={g.locked}
@@ -308,7 +337,7 @@ export function JournalPreview(props: Props) {
               const secret = visibility(q) === "secret";
               const lines = Math.min(JOURNAL_MAX_LINES, Math.max(journalPreviewLines(secret ? "???" : primary(q.titleKey), JOURNAL_WRAP.quest),
                 journalPreviewLines(secret ? "???" : text(q.titleKey), JOURNAL_WRAP.quest)));
-              const last = index === g.rows.length - 1;
+              const last = index === g.rows.length - 1 && !add;
               const shown = secret ? "???" : text(q.titleKey);
               const nameLines = journalPreviewNameLines(shown, JOURNAL_WRAP.quest, lines);
               const highlight = journalHighlightWidth(nameLines, JOURNAL_WRAP.quest);
@@ -330,6 +359,11 @@ export function JournalPreview(props: Props) {
                 <img className="journal-arrow" src={art("arrow_r")} alt="" />
               </button>;
             })}
+            {add && !folded.has(g.id) && <button type="button" data-journal-add={g.id} style={{ height: ROW }} onClick={() => add(g.id)}>
+              <img className="journal-tree" data-last="" src={art("tree_l")} alt="" />
+              <img className="journal-state" src={publicUrl("skin/ui/journal_state_add.png")} alt="" />
+              <span className="journal-name">{defaultText("bounty", siteLocale)}</span>
+            </button>}
           </div>;
         })}
       </div>
@@ -348,7 +382,7 @@ export function JournalPreview(props: Props) {
       </div>
     </div>
     <div className="journal-paper">
-      {props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
+      {info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: quest.chapterId, pageId: quest.pageId }) : undefined}
@@ -501,6 +535,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
         })}
         {fields?.add("rewards")}
       </div>
+      {board && <div className="journal-settings">{board.settings}</div>}
     </div>
     {!fields && <div className="journal-buttons">
       {(state === "active" || state === "claimable") &&

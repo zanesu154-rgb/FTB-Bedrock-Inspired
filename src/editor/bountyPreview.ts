@@ -25,7 +25,7 @@ function effectiveTimings(board: BountyBoard, state: BoardState): BountyTimings 
   };
 }
 
-const qualifier = (reputation: number, questComplete: (id: string) => boolean) => ({ requires }: BountyBoard["pools"][number]) =>
+const qualifier = (reputation: number, questComplete: (id: string) => boolean) => ({ requires }: Pick<BountyBoard["pools"][number], "requires">) =>
   reputation >= (requires?.reputation ?? -Infinity) && (!requires?.questId || questComplete(requires.questId));
 
 export function advanceBountyPreview(previous: Preview | undefined, board: BountyBoard, tick: number,
@@ -36,7 +36,7 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
   const addReputation = (points: number) => {
     reputation = Math.min(2147483647, Math.max(-2147483648, reputation + points));
   };
-  const qualifies = (pool: BountyBoard["pools"][number]) => qualifier(reputation, questComplete)(pool);
+  const qualifies = (entry: Pick<BountyBoard["pools"][number], "requires">) => qualifier(reputation, questComplete)(entry);
   // Like readBountyBoard, finish the current draw before applying failure penalties and rereading.
   const read = () => {
     let penalties: number[];

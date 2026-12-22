@@ -923,9 +923,15 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     }
     for (const pool of board.pools) {
       if (pool.requires?.questId && !ids.has(pool.requires.questId)) error("pool_unlock", message(site, "validation.bountyPoolP0RequiresAQuestThatDoes", { p0: pool.id }));
+      for (const entry of pool.bounties) {
+        if (entry.requires && !ids.has(entry.requires.questId)) {
+          push({ severity: "error", code: "bounty.offer_unlock", loc: { questId: entry.id },
+            message: message(site, "validation.bountyP0RequiresAQuestThatDoes", { p0: entry.id }) });
+        }
+      }
       if (pool.bounties.length < board.slots) warn("pool_size", message(site, "validation.bountyPoolP0HasFewerBountiesThanThe", { p0: pool.id }));
     }
-    if (board.pools.length && !board.pools.some(pool => !pool.requires?.questId && !pool.requires?.reputation)) {
+    if (board.pools.length && !board.pools.some(pool => !pool.requires?.questId && !pool.requires?.reputation && pool.bounties.some(entry => !entry.requires))) {
       warn("pool_initial", message(site, "validation.noBountyPoolIsAvailableAtTheStart"));
     }
     const cost = board.reroll?.cost;

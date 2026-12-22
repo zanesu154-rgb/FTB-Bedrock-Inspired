@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "项目操作",
   "ui.projects.open": "打开",
   "ui.projects.backup": "导出备份",
-  "validation.journalNodeOutOfBounds": "任务 {p0} 落在流程图内框外"
+  "validation.journalNodeOutOfBounds": "任务 {p0} 落在流程图内框外",
+  "ui.bounty.tree": "悬赏树",
+  "ui.bounty.settings": "悬赏设置",
+  "ui.bounty.slots": "槽位",
+  "ui.bounty.active": "同时进行",
+  "ui.bounty.refresh": "刷新时间",
+  "ui.bounty.turnIn": "交付补位",
+  "ui.bounty.failed": "失败补位",
+  "ui.bounty.abandoned": "放弃补位",
+  "ui.bounty.minutes": "{n} 分钟",
+  "ui.bounty.pool": "悬赏池 {n}",
+  "ui.bounty.choosePool": "选择悬赏池",
+  "ui.bounty.newPool": "新建悬赏池",
+  "ui.bounty.bonus": "槽位 +{n}",
+  "ui.bounty.discount": "折扣 {n}%",
+  "validation.bountyP0RequiresAQuestThatDoes": "悬赏 {p0} 的前置任务不存在。",
+  "ui.bounty.limit": "限时"
 }
