@@ -1342,7 +1342,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
-          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}`} lang={previewLocale}
+          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}${paperBoard ? " paper-board" : ""}`} lang={previewLocale}
             data-package-scale={gui.scale} style={{
               width: frameRect.width, height: frameRect.height, left: frameRect.x * gui.scale, top: frameRect.y * gui.scale,
               transform: `scale(${gui.scale})`,
