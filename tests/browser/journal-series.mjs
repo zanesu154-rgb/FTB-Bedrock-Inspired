@@ -184,6 +184,19 @@ try {
         assert.equal(await tree.locator('[aria-current="true"]').innerText(), "榜单信息");
         assert.notEqual(await tree.locator(".tree-children > div").nth(1).evaluate(el => getComputedStyle(el, "::after").borderTopStyle), "none");
         await button("属性").click();
+        // A board name that does not fit stays on one line.
+        await data("name").getByRole("button").click();
+        await field.locator("input").fill("Adventurer Bounties of the North");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Escape");
+        await title.filter({ hasText: "Adventurer" }).waitFor();
+        assert.ok(await title.evaluate(el => el.scrollHeight <= el.clientHeight && el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth));
+        await shotBook("long-board-name");
+        await data("name").getByRole("button").click();
+        await field.locator("input").fill("悬赏榜");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Escape");
+        await title.filter({ hasText: "悬赏榜" }).waitFor();
         await data("slots").getByRole("button").click();
         await field.locator("input").fill("4");
         await shotBook("board-info");
