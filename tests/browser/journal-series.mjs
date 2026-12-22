@@ -114,6 +114,16 @@ try {
         await page.mouse.up();
         assert.equal(await ui("common").count(), 0);
         await ui("bookmark_0").getByRole("button").first().click();
+        await page.mouse.move(0, 0);
+        await shot("ribbons-player");
+        const onBoard = await board.evaluate(el => {
+          const box = el.getBoundingClientRect(), unit = box.width / 320;
+          const at = (x, y) => document.elementFromPoint(box.left + x * unit, box.top + y * unit)?.closest("[data-ui-control^=bookmark_]")?.dataset.uiControl;
+          // The exported cover ignores the pointer, so compare a closed bookmark's layer with the cover's.
+          const layer = name => Number(getComputedStyle(el.querySelector(`[data-ui-control="${name}"]`)).zIndex);
+          return [at(-5, 32), at(2, 32), at(-5, 48), layer("frame") > Number(getComputedStyle(el.querySelector('[data-ui-control="bookmark_1"] [data-ui-control="normal"]')).zIndex)];
+        });
+        assert.deepEqual(onBoard, ["bookmark_0", "bookmark_0", "bookmark_1", true]);
         assert.match(await ui("common").innerText(), /普通/);
         await shot("rarity");
         await ui("bookmark_0").getByRole("button").first().click();
@@ -213,6 +223,14 @@ try {
         await page.keyboard.press("Escape");
         await book.locator('[data-journal-ribbon="rare"]').click();
         assert.equal(await title.innerText(), "稀有");
+        // Closed bookmarks sit behind the cover, the open one above it, in both views.
+        const inBook = await book.evaluate(el => {
+          const box = el.getBoundingClientRect(), unit = box.width / 320;
+          const at = (x, y) => document.elementFromPoint(box.left + x * unit, box.top + y * unit)?.closest(".journal-ribbon")?.dataset.journalRibbon;
+          return [at(-5, 32), at(2, 32), at(-5, 48), at(2, 48)];
+        });
+        assert.deepEqual(inBook, ["common", undefined, "rare", "rare"]);
+        await shotBook("ribbons-edit");
         await book.locator('[data-journal-quest="hunt_1"]').click();
         await book.locator('[data-detail-editor="hunt_1"]').waitFor();
         await title.click();

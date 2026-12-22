@@ -198,6 +198,16 @@ try {
       return box.left >= frame.left && box.top >= frame.top;
     }), part);
   }
+  // The soft keyboard shortens the window. The book keeps its size while typing and afterwards.
+  await book.locator(".journal-heading-title button").click();
+  await book.locator("input.detail-inline").waitFor();
+  await page.setViewportSize({ width: 360, height: 414 });
+  await page.waitForTimeout(400);
+  assert.equal((await book.boundingBox()).width, 320);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.waitForTimeout(700);
+  assert.equal((await book.boundingBox()).width, 320);
   await book.locator(".journal-close").click();
   const flow = page.locator("[data-journal-flow-shell]");
   await flow.waitFor();

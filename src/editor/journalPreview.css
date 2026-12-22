@@ -89,7 +89,7 @@
 .journal-book .journal-ribbon {
   position: absolute;
   left: calc(-1 * var(--journal-ribbon-collapsed));
-  z-index: 1;
+  z-index: -1; /* behind the cover, as in game */
   width: var(--journal-ribbon-w);
   height: var(--journal-ribbon-pitch);
   mask: var(--j-ribbon) center/100% 100%;
@@ -97,13 +97,23 @@
   background-size: 100% 100%;
   background-blend-mode: multiply;
 }
-.journal-book .journal-ribbon:is(:hover, :focus-visible)::after {
+.journal-book .journal-ribbon:focus-visible::after {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--j-highlight) center / 100% 100%;
   opacity: 0.3;
   pointer-events: none;
+}
+@media (hover: hover) {
+  .journal-book .journal-ribbon:hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--j-highlight) center / 100% 100%;
+    opacity: 0.3;
+    pointer-events: none;
+  }
 }
 .journal-book .journal-ribbon[aria-pressed=true] {
   left: calc(-1 * var(--journal-ribbon-selected));
@@ -135,7 +145,10 @@
   height: var(--journal-corner);
   background: var(--j-corner_back_default) center/contain no-repeat;
 }
-.journal-book .journal-close:is(:hover, :focus-visible) { background-image: var(--j-corner_back_hover); }
+.journal-book .journal-close:focus-visible { background-image: var(--j-corner_back_hover); }
+@media (hover: hover) {
+  .journal-book .journal-close:hover { background-image: var(--j-corner_back_hover); }
+}
 .journal-book .journal-close:active { background-image: var(--j-corner_back_pressed); }
 .journal-detail {
   display: grid;
@@ -187,12 +200,21 @@
   display: block;
   padding: 0;
 }
-.journal-group button[data-journal-fold]:not(:disabled):is(:hover, :focus-visible)::before {
+.journal-group button[data-journal-fold]:not(:disabled):focus-visible::before {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--j-highlight) center / 100% 100%;
   opacity: 0.3;
+}
+@media (hover: hover) {
+  .journal-group button[data-journal-fold]:not(:disabled):hover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--j-highlight) center / 100% 100%;
+    opacity: 0.3;
+  }
 }
 .journal-group [data-journal-fold] img {
   position: absolute;
@@ -282,7 +304,10 @@
   height: 6px;
   opacity: 0;
 }
-.journal-group button[data-journal-quest]:is(:hover, :focus-visible) .journal-arrow { opacity: 0.3; }
+.journal-group button[data-journal-quest]:focus-visible .journal-arrow { opacity: 0.3; }
+@media (hover: hover) {
+  .journal-group button[data-journal-quest]:hover .journal-arrow { opacity: 0.3; }
+}
 .journal-group button[data-journal-quest][aria-pressed=true] .journal-arrow { opacity: 1; }
 .journal-filters {
   position: absolute;
@@ -464,7 +489,10 @@
   border-image: var(--j-button_default) 4 fill / 4px;
 }
 .journal-buttons .journal-action { flex: 1; max-width: 50%; height: 14px; }
-.journal-action:enabled:is(:hover, :focus-visible) { border-image-source: var(--j-button_hover); filter: none; }
+.journal-action:enabled:focus-visible { border-image-source: var(--j-button_hover); filter: none; }
+@media (hover: hover) {
+  .journal-action:enabled:hover { border-image-source: var(--j-button_hover); filter: none; }
+}
 .journal-action:enabled:active { border-image-source: var(--j-button_pressed); }
 .journal-dialog-shield {
   position: absolute;
@@ -500,12 +528,21 @@
   line-height: 10px;
   text-align: left;
 }
-.journal-book .journal-list > .journal-series:not(:disabled):is(:hover, :focus-visible)::before {
+.journal-book .journal-list > .journal-series:not(:disabled):focus-visible::before {
   content: "";
   position: absolute;
   inset: 0 0 -1px;
   background: var(--j-highlight) center / 100% 100%;
   opacity: 0.3;
+}
+@media (hover: hover) {
+  .journal-book .journal-list > .journal-series:not(:disabled):hover::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -1px;
+    background: var(--j-highlight) center / 100% 100%;
+    opacity: 0.3;
+  }
 }
 .journal-bounty-note { color: rgb(179, 31, 26); }
 /* The exported bounty book uses the same text size as the quest book. */
@@ -583,12 +620,15 @@
 }
 .journal-fields .detail-add { flex: none; width: 18px; height: 18px; }
 .journal-fields .journal-condition .detail-add { position: absolute; top: 2px; left: 0; }
-.journal-fields .detail-hotspot:is(:hover,:focus-visible) { background: #bd893830; }
+.journal-fields .detail-hotspot:focus-visible { background: #bd893830; }
+@media (hover: hover) {
+  .journal-fields .detail-hotspot:hover { background: #bd893830; }
+}
 
-/* The open journal uses the same 336 × 224 frame in both views, independent of graph height. */
+/* The open journal uses the same frame in both views, independent of graph height. */
 .shell[data-phone="portrait"] .canvas-content:has(.journal-book) {
-  min-height: min(calc(100vw * 224 / 336), 55dvh);
-  max-height: min(calc(100vw * 224 / 336), 55dvh);
+  min-height: var(--phone-journal-height);
+  max-height: var(--phone-journal-height);
 }
 
 .journal-flow-dialog {
@@ -609,3 +649,8 @@
 }
 .journal-flow-dialog .game-scrollbar, .journal-flow-dialog .game-thumb { background: transparent; }
 .journal-flow-dialog .game-scrollbar button { display: none; }
+
+/* A tap leaves :hover on until the next one. Tooltips still open on touch. */
+@media (hover: none) {
+  .paper-board .json-ui-button:not(:active, :focus-visible) > .json-ui-button-hover:not(:has(.preview-tooltip)) { opacity: 0; }
+}

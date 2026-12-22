@@ -240,7 +240,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   const issues = useIssues();
   const base = useLayout();
   const touch = useTouch();
-  const { phone, keyboard, visible } = usePhoneLayout(touch);
+  const { phone, keyboard, visible, full } = usePhoneLayout(touch);
   const layout = phone === "landscape" ? "compact" : phone ?? base;
   const panel = phone ? phonePanel : ordinary;
   const setPanel = (next: Panel | null) => {
@@ -369,7 +369,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
             ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.appearance"]] as const).map(([key,label]) =>
               <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}><MiddleText>{uiText(label)}</MiddleText></button>)}
         </nav>}
-        <Center liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
+        <Center fullHeight={full} liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
           <Aside phone={!!phone} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
@@ -821,7 +821,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boolean; phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
+function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { fullHeight: number; liveOnly: boolean; phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
   const previewLocale = state.locale;
   const fallbackSources = useMemo(() => {
@@ -873,7 +873,9 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
   // The journal book opens over any page, so its canvas is never shorter than the book needs.
   const phoneRatio = canvasFrame && Math.max(canvasFrame.height / canvasFrame.width,
     state.skinId === "journal" ? JOURNAL_FRAME.height / JOURNAL_FRAME.width : 0);
-  const phoneHeight = phone === "portrait" && phoneRatio ? `min(${100 * phoneRatio}vw, 55dvh)` : undefined;
+  // Uses the height without the soft keyboard (dvh follows the keyboard), so typing never shrinks the canvas.
+  const phoneCanvas = (ratio: number) => `min(${100 * ratio}vw, ${Math.round(0.55 * fullHeight)}px)`;
+  const phoneHeight = phone === "portrait" && phoneRatio ? phoneCanvas(phoneRatio) : undefined;
   const [skippedPages, setSkippedPages] = useState<string[]>([]);
   const [resetSimulation, setResetSimulation] = useState(0);
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">
@@ -930,7 +932,8 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
         <div className={phone ? "phone-proof-host" : "desktop-proof-host"} ref={setProofHost} />
       </div>;
   return (
-    <main ref={column} className="canvas-col" style={{ "--phone-canvas-height": phoneHeight } as React.CSSProperties} onContextMenu={event => {
+    <main ref={column} className="canvas-col" style={{ "--phone-canvas-height": phoneHeight,
+      "--phone-journal-height": phoneHeight && phoneCanvas(JOURNAL_FRAME.height / JOURNAL_FRAME.width) } as React.CSSProperties} onContextMenu={event => {
       if (input.touch && !(event.target as Element).closest("input, textarea, [contenteditable], .detail-inline")) {
         event.preventDefault();
       }
