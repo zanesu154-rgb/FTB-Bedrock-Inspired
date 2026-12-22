@@ -9,10 +9,11 @@ function orientation(width: number, height: number, touch: boolean): Phone {
 
 export function usePhoneLayout(touch: boolean) {
   const [layout, setLayout] = useState(() => ({
-    phone: orientation(innerWidth, innerHeight, touch), keyboard: false, visible: innerHeight,
+    phone: orientation(innerWidth, innerHeight, touch), keyboard: false, visible: innerHeight, full: innerHeight,
   }));
   useLayoutEffect(() => {
     let timer: number;
+    let settle: number;
     let width = innerWidth;
     let height = innerHeight;
     const update = () => {
@@ -20,16 +21,18 @@ export function usePhoneLayout(touch: boolean) {
       const editing = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
       const visible = Math.min(innerHeight, window.visualViewport?.height ?? innerHeight);
       // resizes-content can change the orientation media query without a rotation.
-      if (width !== innerWidth || !editing) height = innerHeight;
+      clearTimeout(settle);
+      if (width !== innerWidth || innerHeight >= height || !editing && !touch) height = innerHeight;
+      // A field loses focus before its keyboard has closed. Accept a shorter window only once it stays that way.
+      else if (!editing) settle = window.setTimeout(() => { height = innerHeight; update(); }, 500);
       width = innerWidth;
-      height = Math.max(height, innerHeight);
       const phone = orientation(width, height, touch);
       // Inline detail fields are portalled to body, but still belong to the canvas.
       const canvasField = editing && field.closest(".canvas-content, .detail-editor");
       const keyboard = editing && !canvasField && !!field.closest(".bottom-panel, .modal-root") &&
         phone === "portrait" && height - visible > 100;
-      setLayout(last => last.phone === phone && last.keyboard === keyboard && last.visible === visible
-        ? last : { phone, keyboard, visible });
+      setLayout(last => last.phone === phone && last.keyboard === keyboard && last.visible === visible && last.full === height
+        ? last : { phone, keyboard, visible, full: height });
       clearTimeout(timer);
       if (editing && phone) {
         timer = window.setTimeout(() => {
@@ -59,6 +62,7 @@ export function usePhoneLayout(touch: boolean) {
     document.addEventListener("focusout", blur);
     return () => {
       clearTimeout(timer);
+      clearTimeout(settle);
       window.removeEventListener("resize", update);
       window.visualViewport?.removeEventListener("resize", update);
       document.removeEventListener("focusin", update);

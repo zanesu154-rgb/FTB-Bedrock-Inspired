@@ -1610,6 +1610,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
 }
 
 type Scene = {
+  /** Accumulated layer inside the journal's bookmark group. */
+  ribbonLayer?: number;
   flowSlots?: FlowView["slots"];
   journalChoice?: boolean;
   choiceTarget?: Rect;
@@ -1789,7 +1791,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);
-  const zIndex = scene.bounty && name.startsWith("bounty_slot_") ? `var(--preview-bounty-slot-layer, ${layer})` : layer;
+  // Game layers add up across nested panels, so an open journal bookmark rises above the cover (a sibling of
+  // its group) while closed ones stay behind it. Flatten these groups to compare them with the cover here too.
+  const ribbonGroup = /^(?:ribbons|bookmark)_/.test(name);
+  const ribbonLayer = scene.ribbonLayer;
+  if (ribbonGroup) scene = { ...scene, ribbonLayer: (ribbonLayer ?? 0) + layer };
+  else if (ribbonLayer !== undefined) scene = { ...scene, ribbonLayer: undefined };
+  const zIndex = ribbonGroup ? "auto" : ribbonLayer !== undefined ? ribbonLayer + layer + 1 :
+    scene.bounty && name.startsWith("bounty_slot_") ? `var(--preview-bounty-slot-layer, ${layer})` : layer;
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex, opacity: control.alpha };
   const className = scene.flowSlots || scene.paperBoard ? "json-ui-control" : `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
