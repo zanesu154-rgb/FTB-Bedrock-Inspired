@@ -1,5 +1,5 @@
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
-import { journalColor } from "./export/journal";
+import { journalColor, JOURNAL_FRAME } from "./export/journal";
 import { UpdateBanner } from "./whatsNew/UpdateBanner";
 import { transfer } from "./whatsNew/transfers";
 import { revealIds, separateReveal } from "./schema/reveal";
@@ -870,7 +870,10 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
     const gui = computeGuiLayout(screen, scale, fit);
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
-  const phoneHeight = phone === "portrait" && canvasFrame ? `min(${100 * canvasFrame.height / canvasFrame.width}vw, 55dvh)` : undefined;
+  // The journal book opens over any page, so its canvas is never shorter than the book needs.
+  const phoneRatio = canvasFrame && Math.max(canvasFrame.height / canvasFrame.width,
+    state.skinId === "journal" ? JOURNAL_FRAME.height / JOURNAL_FRAME.width : 0);
+  const phoneHeight = phone === "portrait" && phoneRatio ? `min(${100 * phoneRatio}vw, 55dvh)` : undefined;
   const [skippedPages, setSkippedPages] = useState<string[]>([]);
   const [resetSimulation, setResetSimulation] = useState(0);
   const simulationMenu = !bountyOpen && state.display === "package" && <div className="canvas-secondary">

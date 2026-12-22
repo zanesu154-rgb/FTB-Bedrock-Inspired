@@ -22,7 +22,7 @@ import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import type { FlowView } from "./journalFlow";
 import { JournalPreview } from "./JournalPreview";
-import { journalLines, JOURNAL_WRAP, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT } from "../export/journal";
+import { journalLines, JOURNAL_WRAP, JOURNAL_BOOK, JOURNAL_FRAME, JOURNAL_RIGHT_CONTENT } from "../export/journal";
 import { JournalFlowShell } from "./JournalCanvas";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
@@ -1288,15 +1288,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
       const journalBook = paperBoard || journal && (!editing || !!activeDetail);
-      const journalFrame = { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 };
-      const fitFrame = journalBook ? journalFrame : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
+      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
       // Without proof tools the journal fills the canvas instead of simulating a whole game screen.
-      const journalFit = (journalBook || journal && !phone) && !proofOpen && !overlay?.enabled;
-      // Desktop leaves room for the bookmarks and the clip, which stick out of the book.
-      const margin = phone ? 16 : 28;
-      const surface = (journal || paperBoard) ? !journalFit ? screen : { width: (JOURNAL_BOOK[0] + margin) * gui.scale, height: (JOURNAL_BOOK[1] + margin) * gui.scale } : tools.frame && !tools.taskFit ? {
+      const journalFit = (journalBook || journal) && !proofOpen && !overlay?.enabled;
+      const surface = (journal || paperBoard) ? !journalFit ? screen : { width: JOURNAL_FRAME.width * gui.scale, height: JOURNAL_FRAME.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
       const fit = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
@@ -1375,7 +1372,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             {editor}
           </div>
         </div>;
-      } else if (displayScale > 0) content = <div className="package-scaled" data-journal-fit={journalFit && !phone ? "" : undefined}
+      } else if (displayScale > 0) content = <div className="package-scaled" data-journal-fit={journalFit ? "" : undefined}
         data-fit-width={zoom === "fit" && !crop ? surface.width * Math.min(space.height / surface.height, 1) : undefined}
         key={state.display} style={{
         width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
@@ -1583,7 +1580,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         {error || uiText("ui.preparing") + "…"}
       </div>
     )}
-    {editing && !activeDetail && state.skinId === "journal" && campaign && <label className="journal-chapter-switch">{uiText("ui.chapter")}
+    {/* Phones choose chapters in the overview tab and keep this height for the canvas. */}
+    {editing && !phone && !activeDetail && state.skinId === "journal" && campaign && <label className="journal-chapter-switch">{uiText("ui.chapter")}
       <select aria-label={uiText("ui.chapter")} value={state.chapterId} onChange={event => {
         const next = campaign.chapters.find(chapter => chapter.id === event.target.value);
         if (next) useEditor.getState().openPage(campaign.id, next.id, next.pages[0].id);

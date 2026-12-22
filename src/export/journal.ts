@@ -9,6 +9,8 @@ export function slotCount(value?: string | number) {
 export const JOURNAL_FIRST_ROW = 17;
 // Book coordinates use the book image's top-left as the origin. UI units.
 export const JOURNAL_BOOK = [320, 208] as const;
+/** The book plus what sticks out of it: the open bookmark (16) and the clip (11). Kept symmetric so the book stays centred. */
+export const JOURNAL_FRAME = { width: JOURNAL_BOOK[0] + 34, height: JOURNAL_BOOK[1] + 26 } as const;
 /** Fixed flowchart popup. The inner box is the editable area below the title bar. */
 export const JOURNAL_FLOW = { width: 320, height: 210, inner: { x: 4, y: 22, width: 312, height: 184 } } as const;
 // Offsets from detailStart while the flowchart replaces the book. The 28
@@ -28,7 +30,10 @@ export const JOURNAL_MAX_LINES = 3;
 
 /** Break a list name into at most three lines; the label clips anything past the last. */
 export function journalLines(text: string, width: number): string {
-  const lines = wrapTooltipText(text, width + 4).split("\n");
+  const plain = wrapTooltipText(text, width + 4).split("\n");
+  // Prefer moving a short "（…）" to the next line whole, unless that costs another line.
+  const grouped = wrapTooltipText(text, width + 4, true).split("\n");
+  const lines = grouped.length <= plain.length ? grouped : plain;
   if (lines.length <= JOURNAL_MAX_LINES) return lines.join("\n");
   // Rejoin the overflow; only Latin words lost a space at the break.
   const rest = lines.slice(JOURNAL_MAX_LINES - 1).reduce((joined, line) =>

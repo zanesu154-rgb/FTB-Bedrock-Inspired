@@ -13,6 +13,7 @@ import { lotteryAnimated } from "../export/lottery";
 import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
+import { carouselMembers } from "../schema/anyOf";
 import { conditionIconItem } from "../schema/conditionArt";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
 import { journalLang } from "../skin/journalLang";
@@ -119,6 +120,7 @@ const bookVars = {
   "--journal-ribbon-w": "14px",
   "--journal-ribbon-face": "22px",
   "--journal-ribbon-tail": RIBBON_TAIL + "px",
+  "--journal-ribbon-tail-art": 22 * RIBBON_TAIL + "px", // stretches one column over the tail
   "--journal-chapter-gap": "6px",
   "--journal-open-gap": "1px",
   "--journal-condition-h": "23px",
@@ -190,6 +192,11 @@ export function JournalPreview(props: Props) {
     const onPage = (q: Quest) => q.chapterId === chapterId && q.pageId === pageId && visibility(q) === "visible";
     const target = selection?.kind === "quest" ? campaign.quests.find(q => q.id === selection.id)
       : quest && onPage(quest) ? quest : campaign.quests.find(onPage);
+    // The sidebar picks the range: a series shows every quest, a chapter or page pulls out its bookmark.
+    if (selection?.kind === "campaign" || selection?.kind === "chapter" || selection?.kind === "page") {
+      setLinked(undefined);
+      setScope(selection.kind === "campaign" ? undefined : chapterId);
+    }
     if (!target || visibility(target) !== "visible" || !chapters.some(c => c.id === target.chapterId && unlocked(c))) return;
     setSelected(target.id);
     if (matches(target) && !folded.has(target.chapterId)) return;
@@ -316,7 +323,7 @@ export function JournalPreview(props: Props) {
                   width: highlight,
                 }} />)}
                 <span className="journal-name" style={{ WebkitLineClamp: lines } as CSSProperties}>
-                  {nameLines.map((line, index) => <span key={index}><McText text={line} /></span>)}
+                  {nameLines.map((line, index) => <span key={index} data-fits={textWidth(line) <= JOURNAL_WRAP.quest || undefined}><McText text={line} /></span>)}
                 </span>
                 <img className="journal-arrow" src={art("arrow_r")} alt="" />
               </button>;
@@ -442,7 +449,8 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}
       <div className="journal-count">{label("tasks")}<i /><b>{finished}/{quest.conditions.length}</b></div>
       {quest.conditions.map((entry, index) => {
-        const item = conditionIconItem(entry);
+        // Same order as conditionArt: any-of targets, then the entity, then the representative item.
+        const item = carouselMembers(entry)?.ids[0] ?? ("entityId" in entry && entry.entityId || conditionIconItem(entry));
         const src = (item && icon(item)) || image(conditionArt(entry));
         const action = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         const count = "count" in entry && slotCount(entry.count);
