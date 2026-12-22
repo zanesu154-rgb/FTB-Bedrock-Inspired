@@ -77,6 +77,26 @@ describe("rewards-v2 schema, validation, normalization, and detail UI", () => {
     }));
   });
 
+  it("shows scoreboard rewards by objective or display name and rejects 0", () => {
+    const config = questConfigSchema.parse(makeConfig([
+      { id: "a", type: "scoreboard", objective: "coins", amount: 5 },
+      { id: "b", type: "scoreboard", objective: "coins", amount: -2, textKey: "tzgq.campaign.main.gold", rarity: "rare" },
+      { id: "c", type: "choice", options: [{ type: "scoreboard", objective: "karma", amount: 1 }, { type: "xp", amount: 1, unit: "points" }] },
+    ]));
+    const quest = config.campaigns[0].quests[0];
+    const lang = { en_US: { "tzgq.campaign.main.gold": "Gold" }, zh_CN: { "tzgq.campaign.main.gold": "金币" } };
+    const text = detailLanguage([{ id: "q1", quest }], lang);
+    expect(text.en_US["tzgq.detail.q1.reward.0"]).toBe("coins +5");
+    expect(text.zh_CN["tzgq.detail.q1.reward.1"]).toMatch(/^§.金币§r -2$/);
+    expect(text.en_US["tzgq.detail.q1.reward.2.option.0"]).toBe("karma +1");
+    expect(canonicalize(config)).toMatchObject({ campaigns: [{ quests: [{ rewards: quest.rewards }] }] });
+    const issue = expect.objectContaining({ code: "count.invalid", loc: expect.objectContaining({ field: "rewards.0.amount" }) });
+    expect(validate(config, { lang, skin: prototypeSkin() })).not.toContainEqual(issue);
+    (quest.rewards[0] as { amount: number }).amount = 0;
+    expect(validate(config, { lang, skin: prototypeSkin() })).toContainEqual(issue);
+    expect(questConfigSchema.safeParse(makeConfig([{ id: "a", type: "scoreboard", objective: " ", amount: 1 }])).success).toBe(false);
+  });
+
   it("accepts command, loot_table (3 path forms), and random rewards, and normalizes on export", () => {
     const raw = makeConfig([
       { id: "r1", type: "command", command: "  /effect @s speed 30 1  ", textKey: "tzgq.campaign.main.r1" },
@@ -226,7 +246,7 @@ function createRewardRuntimeHarness(questSpec: {
   autoClaim?: boolean;
   repeatable?: { cooldownSec: number };
   rewards: Record<string, unknown>[];
-}, opts: { containerSize?: number; prefillSlots?: number; onCreate?: (id: string) => void } = {}) {
+}, opts: { containerSize?: number; prefillSlots?: number; onCreate?: (id: string) => void; addScore?: (...args: unknown[]) => void } = {}) {
   const playerProps = new Map<string, string>();
   const worldProps = new Map<string, string>();
   const world = {
@@ -297,6 +317,7 @@ function createRewardRuntimeHarness(questSpec: {
     claimChoice: (...args: unknown[]) => string;
     autoClaim: (...args: unknown[]) => number;
   }>("rewards/index.js", ["claim", "claimChoice", "autoClaim"], {
+    addScore: opts.addScore,
     ItemStack: class extends MockItemStack {
       constructor(id: string) {
         super(id);
@@ -322,6 +343,48 @@ function createRewardRuntimeHarness(questSpec: {
 }
 
 describe("rewards-v2 runtime", () => {
+  it("adds scoreboard points once through direct, choice and random claims, and keeps a failed grant pending", () => {
+    const points = (objective: string, amount: number) => ({ type: "scoreboard", objective, amount });
+    const addScore = vi.fn();
+    const h = createRewardRuntimeHarness({ rewards: [
+      { id: "direct", ...points("coins", 5) },
+      { id: "choice", type: "choice", options: [points("coins", 2), points("karma", -3)] },
+      { id: "draw", type: "random", pool: [{ reward: points("luck", 1), weight: 1 }] },
+      { id: "broken", ...points("bad", 1) },
+    ] }, { addScore });
+    const args = [h.player, h.campaign, h.scope, h.quest] as const;
+    const [direct, choice, draw, broken] = h.quest.rewards;
+    expect(h.rewardsMod.claim(...args, direct, h.snapshot)).toBe("success");
+    expect(h.rewardsMod.claim(...args, direct, h.snapshot)).toBe("claimed");
+    expect(h.rewardsMod.claimChoice(...args, choice, 1, h.snapshot)).toBe("success");
+    expect(h.rewardsMod.claim(...args, draw, h.snapshot)).toBe("success");
+    expect(addScore.mock.calls.map(call => call.slice(1))).toEqual([["coins", 5], ["karma", -3], ["luck", 1]]);
+    addScore.mockImplementationOnce(() => { throw new Error("no scoreboard"); });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(h.rewardsMod.claim(...args, broken, h.snapshot)).toBe("pending");
+    warn.mockRestore();
+    expect(h.rewardsMod.claim(...args, broken, h.snapshot)).toBe("pending");
+    expect(addScore).toHaveBeenCalledTimes(4);
+  });
+
+  it("creates a missing objective, starts from 0 and clamps scores", () => {
+    const objectives = new Map<string, Map<unknown, number>>();
+    const wrap = (name: string) => {
+      const scores = objectives.get(name);
+      return scores && { getScore: (player: unknown) => scores.get(player), setScore: (player: unknown, value: number) => scores.set(player, value) };
+    };
+    const world = { afterEvents: { playerLeave: { subscribe() {} } }, scoreboard: { getObjective: wrap, addObjective: (name: string) => { objectives.set(name, new Map()); return wrap(name); } } };
+    const { addScore } = loadRuntime<{ addScore: (player: unknown, name: string, points: number) => void }>(
+      "bounty/index.js", ["addScore"], { world, bountyDefinition: undefined, campaigns: new Map() });
+    const player = {};
+    addScore(player, "coins", 5);
+    addScore(player, "coins", -8);
+    expect(objectives.get("coins")!.get(player)).toBe(-3);
+    addScore(player, "coins", 2147483647);
+    addScore(player, "coins", 2147483647);
+    expect(objectives.get("coins")!.get(player)).toBe(2147483647);
+  });
+
   it("rolls ranged quantities once, including both endpoints, across the three claim paths", () => {
     const h = createRewardRuntimeHarness({ rewards: [
       { id: "direct", type: "item", itemId: "minecraft:apple", count: "2-6" },

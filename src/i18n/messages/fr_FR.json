@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "Réglages du groupe",
   "ui.bounty.poolId": "ID du groupe",
   "ui.bounty.poolIdTaken": "Un autre groupe utilise déjà cet ID.",
-  "ui.bounty.poolIdInvalid": "Saisissez un ID de groupe valide."
+  "ui.bounty.poolIdInvalid": "Saisissez un ID de groupe valide.",
+  "ui.scoreRewardHelp": "Ajoute ou retire des points au joueur qui récupère la récompense.",
+  "ui.scoreAmount": "Points à ajouter",
+  "ui.scoreAmountHint": "Ne peut pas être 0. Un nombre négatif retire des points. Un objectif manquant est créé automatiquement.",
+  "ui.scoreName": "Nom affiché",
+  "validation.scoreRewardAmount": "Les points de la récompense {p0} doivent être un entier différent de 0."
 }

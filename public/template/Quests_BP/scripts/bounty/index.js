@@ -17,13 +17,14 @@ function getScore(player, name) {
   catch { return 0; }
 }
 
-function addReputation(player, points) {
+export function addScore(player, name, points) {
   if (!points) return;
-  const name = objective();
   const scoreboard = world.scoreboard;
   const entry = scoreboard.getObjective(name) ?? scoreboard.addObjective(name, name);
   entry.setScore(player, Math.min(2147483647, Math.max(-2147483648, getScore(player, name) + points)));
 }
+
+const addReputation = (player, points) => addScore(player, objective(), points);
 
 function completed(player, reference) {
   for (const campaign of campaigns.values()) {

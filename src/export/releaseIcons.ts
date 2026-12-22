@@ -63,6 +63,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
       const addLeafRewardIcons = (reward: { type: string; itemId?: string; icon?: string }) => {
         if (reward.type === "item" && reward.itemId) add(reward.itemId);
         else if (reward.type === "command") reward.icon ? addNode(reward.icon) : add("minecraft:command_block");
+        else if (reward.type === "scoreboard") reward.icon ? addNode(reward.icon) : add("minecraft:oak_sign");
         else if (reward.type === "loot_table") reward.icon ? addNode(reward.icon) : add("minecraft:chest");
       };
       for (const reward of quest.rewards) {

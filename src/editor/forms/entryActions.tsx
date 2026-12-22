@@ -24,7 +24,7 @@ export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
 
 function needsPickerOrModal(entry: Condition | Reward): boolean {
-  return entry.type === "enter_structure" || Boolean(entryTarget(entry)) || entry.type === "xp";
+  return entry.type === "enter_structure" || Boolean(entryTarget(entry)) || entry.type === "xp" || (entry.type === "scoreboard" && "amount" in entry);
 }
 
 /**
@@ -104,7 +104,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     };
     const menu = (x: number, y: number) => { onMenu?.(); openContextMenu(x, y, [
       { label: uiText("ui.edit"), run: () => openEntry(group, item.id) },
-      ...(count !== undefined ? [{ tour: "detail-quantity", label: uiText("ui.count2"), run: () => setCounting({ group, id: item.id }) }] : []),
+      ...(count !== undefined && item.type !== "scoreboard" ? [{ tour: "detail-quantity", label: uiText("ui.count2"), run: () => setCounting({ group, id: item.id }) }] : []),
       ...(canFamily ? [{ label: uiText(isAnyOf ? "ui.editAlternatives" : "ui.convertToItemFamily"), run: () => setFamily(item.id) }] : []),
       { label: uiText("ui.useAsQuestIcon"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
       { label: uiText("ui.moveUp"), disabled: index === 0, run: () => moveTo(index - 1) },
@@ -172,6 +172,17 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     }} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
       <label className="field">{uiText("ui.count")}<input name="amount" type="number" min={1} defaultValue={1} required /></label>
       <label className="field">{uiText("ui.experienceUnit")}<MiddleSelect name="unit"><option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option></MiddleSelect></label>
+    </Modal>}
+    {pending?.group === "rewards" && pending.entry.type === "scoreboard" && <Modal title={uiText("ui.scoreboard")} onClose={() => setPending(undefined)} onSubmit={event => {
+      if (pending.group !== "rewards" || pending.entry.type !== "scoreboard") return;
+      const form = new FormData(event.currentTarget);
+      append({ group: "rewards", entry: { ...pending.entry, objective: String(form.get("objective")).trim(), amount: Number(form.get("amount")) } });
+      setPending(undefined);
+    }} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
+      <label className="field">{uiText("ui.objective")}<input name="objective" defaultValue={pending.entry.objective} maxLength={32} pattern=".*\S.*" required /></label>
+      <label className="field">{uiText("ui.scoreAmount")}<input name="amount" type="number" step={1} min={-2147483647} max={2147483647} defaultValue={1} required
+        onInput={event => event.currentTarget.setCustomValidity(Number(event.currentTarget.value) ? "" : uiText("ui.scoreAmountHint"))} />
+        <Caption text="ui.scoreAmountHint" /></label>
     </Modal>}
     {counting && (() => {
       const item = (quest[counting.group] as (Condition | Reward)[]).find(row => row.id === counting.id);
