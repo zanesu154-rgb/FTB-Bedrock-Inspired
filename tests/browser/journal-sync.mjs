@@ -14,7 +14,7 @@ try {
   // Stand-in Release art: the entity icon must win over the generic condition icon.
   const variants = JSON.parse(await readFile("src/editor/entityArtVariants.json", "utf8"));
   await page.route("**/editor-art/index.json", route => route.fulfill({
-    json: { items: [], blocks: [], entities: Object.values(variants).flat() },
+    json: { items: [], blocks: [], entities: [...Object.values(variants).flat(), "pig", "zombie", "husk"] },
   }));
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -42,10 +42,14 @@ try {
   first.pages.push({ ...structuredClone(first.pages[0]), id: "second_page", edges: [] });
   campaign.chapters.push({ ...structuredClone(first), id: "chapter_x", titleKey: "tzgq.campaign.trail.chapter_x", order: 99, group: "group_x",
     pages: ["page_x", "page_empty"].map(id => ({ ...structuredClone(first.pages[0]), id, edges: [] })) });
+  campaign.quests.find(entry => entry.chapterId === first.id && entry.pageId === first.pages[0].id && entry.deps.length).hideIncomingEdges = true;
   add("page_two", first.id, "second_page");
   add("other", "chapter_x", "page_x");
   Object.assign(campaign.quests.at(-1), { titleKey: "tzgq.campaign.trail.other",
-    conditions: [{ id: "meet", type: "interact_entity", entityId: "minecraft:villager_v2", count: 1 }] });
+    conditions: [
+      { id: "meet", type: "interact_entity", entityId: "minecraft:pig", count: 1 },
+      { id: "hunt", type: "kill", entityId: "minecraft:zombie", entityIds: ["minecraft:husk"], count: 1 }],
+    icon: "minecraft:villager_v2", frameSize: 56 });
   for (const bucket of Object.values(backup.lang)) Object.assign(bucket, { "tzgq.campaign.trail.group_x": "分组甲", "tzgq.campaign.trail.chapter_x": "第二章节",
     "tzgq.campaign.trail.other": "圆石生成器（等级1）" });
   await writeFile(path, JSON.stringify(backup));
@@ -61,6 +65,8 @@ try {
   await title.waitFor();
   await canvas.locator("[data-journal-node]").first().waitFor();
   if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/flow.png` });
+  const hidden = canvas.locator("[data-hidden-edge]").first();
+  assert.deepEqual(await hidden.evaluate(el => [getComputedStyle(el).stroke, el.getAttribute("stroke-width")]), ["rgb(110, 82, 58)", "1"]);
   const chapterName = await title.innerText();
   assert.notEqual(chapterName, "流程图");
   const node = canvas.locator('[data-quest="ready"]');
@@ -127,7 +133,16 @@ try {
     const inside = await pressed.evaluate(el => el.getBoundingClientRect().left - el.closest(".package-scaled").getBoundingClientRect().left);
     assert.ok(inside >= 0, String(inside));
     assert.deepEqual(await book.locator('[data-journal-quest="other"] .journal-name > span').allInnerTexts(), ["圆石生成器", "（等级1）"]);
-    assert.match(await book.locator(".journal-condition .journal-slot img").first().getAttribute("src"), /editor-art\/entities\//);
+    const art = index => book.locator(".journal-condition .journal-slot img").nth(index).getAttribute("src");
+    assert.match(await art(0), /editor-art\/entities\/pig\.png/);
+    // Any-of targets and the villager's variants rotate.
+    const rotates = async read => {
+      const seen = new Set();
+      for (let i = 0; i < 24 && seen.size < 2; i++) { seen.add(await read()); await page.waitForTimeout(150); }
+      assert.equal(seen.size, 2, [...seen].join());
+    };
+    await rotates(() => art(1));
+    await rotates(() => book.locator(".journal-icon img").getAttribute("src"));
     if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/scope-${mode === "编辑" ? "edit" : "player"}.png` });
     await page.waitForTimeout(1200);
     if (mode === "编辑") assert.equal(await page.evaluate(() => window.flashes), 0);
@@ -135,6 +150,11 @@ try {
   await button("编辑").click();
   await page.locator("[data-journal-flow-shell]").waitFor();
   assert.equal(await title.innerText(), "第二章节");
+  // Icons grow with the node and rotate on the flowchart too.
+  const nodeIcon = canvas.locator('[data-quest="other"] .journal-node-icon');
+  assert.equal(await nodeIcon.getAttribute("width"), "32");
+  const firstArt = await nodeIcon.getAttribute("href");
+  await page.waitForFunction(href => document.querySelector('[data-quest="other"] .journal-node-icon')?.getAttribute("href") !== href, firstArt);
   await page.locator(".journal-canvas-close").click();
   await showing("other");
   await tree.locator('.tree-entry[title="page_empty"]').click();

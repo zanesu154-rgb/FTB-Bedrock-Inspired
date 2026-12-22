@@ -7,7 +7,7 @@ import { detailLanguage } from "../../src/export/detailUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { encodePNG } from "../../src/export/png";
 import { carouselReleaseIds } from "../../src/export/releaseIcons";
-import { carouselFrames } from "../../src/editor/releaseArt";
+import { carouselFrames, conditionIcon } from "../../src/editor/releaseArt";
 import { conditionSummary } from "../../src/editor/forms/summaries";
 import { carouselKey, carouselMembers, conditionTargets, questCarousel, withTargets } from "../../src/schema/anyOf";
 import { newIdentity } from "../../src/store/progressMode";
@@ -177,6 +177,38 @@ describe("any-of conditions: carousel art", () => {
     expect(configJs).toContain('"ids"');
   });
 
+  it("rotates the same strips in the journal's detail, heading and flowchart, with entity art before eggs", async () => {
+    const { config, lang } = project([
+      { id: "c1", type: "kill", entityId: "minecraft:zombie", entityIds: ["minecraft:husk"], count: 2 },
+      { id: "c2", type: "interact_entity", entityId: "minecraft:cow", count: 1 },
+    ]);
+    config.campaigns[0].quests[0].icon = "minecraft:oak_log";
+    config.campaigns[0].quests[0].iconIds = ["minecraft:birch_log"];
+    const { chestUi } = await buildPackFiles({
+      config, lang, skin: skinView("journal"), loadFrame: loadPublicFrame, template: loadTemplate(), identity: newIdentity(),
+      releaseIcons: new Map([
+        ["minecraft:oak_log", solidPng(160, 120, 60)], ["minecraft:birch_log", solidPng(220, 220, 200)],
+        ["entity:minecraft:zombie", solidPng(40, 140, 60)], ["entity:minecraft:husk", solidPng(140, 120, 60)],
+        ["entity:minecraft:cow", solidPng(80, 60, 40)], ["minecraft:cow_spawn_egg", solidPng(1, 2, 3)],
+      ]),
+    });
+    const all: Record<string, unknown>[] = [];
+    const walk = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      if (typeof (value as Record<string, unknown>).texture === "string") all.push(value as Record<string, unknown>);
+      Object.values(value).forEach(walk);
+    };
+    walk(chestUi);
+    const quest = questCarousel(config.campaigns[0].quests[0])!;
+    const kill = carouselMembers(config.campaigns[0].quests[0].conditions[0])!;
+    const using = (key: string) => all.filter(control => control.texture === `textures/tzgq/strips/${key}`);
+    expect(using(carouselKey(kill.kind, kill.ids))).toEqual([expect.objectContaining({ uv: "@chest.tzgq_flip_2_64" })]);
+    // The heading on the right page and the flowchart node.
+    expect(using(carouselKey(quest.kind, quest.ids)).map(control => control.uv)).toEqual(["@chest.tzgq_flip_2_64", "@chest.tzgq_flip_2_64"]);
+    expect(all.some(control => control.texture === "textures/tzgq/icons/entity_cow")).toBe(true);
+    expect(all.some(control => String(control.texture).endsWith("cow_spawn_egg"))).toBe(false);
+  });
+
   it("preserves explicit icon alternatives and exports their own ordered node carousel", async () => {
     const { config, lang } = project([{ id: "c1", type: "checkmark" }]);
     const quest = config.campaigns[0].quests[0];
@@ -226,6 +258,14 @@ describe("any-of conditions: editor node carousel", () => {
     expect(carouselFrames({ ...quest, icon: "minecraft:diamond" }, urls)).toBeUndefined();
     expect(carouselFrames(quest, urls, undefined, new Set(["minecraft:oak_log"]))).toBeUndefined();
   });
+});
+
+it("shows entity art, not the spawn egg, for a condition target in the editor", () => {
+  const art = { blocks: new Set<string>(), items: new Set(["zombie_spawn_egg", "cow_spawn_egg", "allay_spawn_egg"]), entities: new Set(["zombie", "husk", "cow"]) };
+  const many = conditionIcon({ id: "a", type: "kill", entityId: "minecraft:zombie", entityIds: ["minecraft:husk"], count: 1 }, {}, art);
+  expect(many.sequence?.map(url => url.slice(url.indexOf("entities/")))).toEqual(["entities/zombie.png", "entities/husk.png"]);
+  expect(conditionIcon({ id: "b", type: "interact_entity", entityId: "minecraft:cow", count: 1 }, {}, art).icon).toMatch(/entities\/cow\.png$/);
+  expect(conditionIcon({ id: "c", type: "tame", entityId: "minecraft:allay", count: 1 }, {}, art).icon).toMatch(/allay_spawn_egg/);
 });
 
 describe("any-of conditions: runtime", () => {

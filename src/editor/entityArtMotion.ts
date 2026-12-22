@@ -56,6 +56,14 @@ export function useAnimatedIconSequence(frames: readonly string[], enabled = tru
   return frames.length ? frames[animated ? index % frames.length : 0] : undefined;
 }
 
+/** One picture for a node or slot: the any-of carousel when there is one, else the (possibly animated) icon. */
+export function useCarouselIcon(icon?: string | null, id?: string, sequence?: readonly string[]) {
+  const animate = useEditor(state => state.animateIconSequences);
+  const single = useAnimatedEntityIcon(icon, id);
+  const carousel = useAnimatedIconSequence(sequence ?? [], animate);
+  return sequence && sequence.length > 1 ? carousel : single;
+}
+
 export function useAnimatedEntityIcon(icon?: string | null, id?: string, fromPackage = false) {
   const animateIconSequences = useEditor(state => state.animateIconSequences);
   const name = id?.slice("minecraft:".length);

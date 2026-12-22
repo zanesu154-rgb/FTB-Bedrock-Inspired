@@ -3,6 +3,7 @@ import type { QuestState } from "../export/contract";
 import { uiText } from "../ui/siteLanguage";
 import { JOURNAL_FLOW } from "../export/journal";
 import { journalMetrics, journalBadge, journalLinePieces, JOURNAL_HIT_PADDING, type JournalLinePiece } from "./journalLines";
+import { useCarouselIcon } from "./entityArtMotion";
 import { McText } from "./mcText";
 import type { Point } from "./geometry";
 import type { ReactNode } from "react";
@@ -37,10 +38,11 @@ export function JournalFlowShell({ title, children, onClose }: { title: string; 
   </div>;
 }
 
-export function JournalNodeArtwork({ frameSize, state, icon, selected, overflow, badges = false, hover = false, pressed = false }: {
-  frameSize?: number; state: QuestState; icon?: string | null; selected: boolean; overflow?: boolean; badges?: boolean; hover?: boolean; pressed?: boolean;
+export function JournalNodeArtwork({ frameSize, state, icon, entityId, sequence, selected, overflow, badges = false, hover = false, pressed = false }: {
+  frameSize?: number; state: QuestState; icon?: string | null; entityId?: string; sequence?: readonly string[]; selected: boolean; overflow?: boolean; badges?: boolean; hover?: boolean; pressed?: boolean;
 }) {
   const { frame, hit, icon: pixels, inset: iconInset } = journalMetrics(frameSize);
+  const image = useCarouselIcon(icon, entityId, sequence);
   pressed ||= selected;
   const badge = badges ? journalBadge(state) : undefined;
   const button = pressed ? "journal_node_pressed" : hover ? "journal_node_hover" : "journal_node_default";
@@ -52,7 +54,7 @@ export function JournalNodeArtwork({ frameSize, state, icon, selected, overflow,
       <foreignObject className="journal-node-frame" width={frame} height={frame} pointerEvents="none">
         <div className="journal-node-button" style={{ borderImageSource: `url("${journalArt(button)}")` }} />
       </foreignObject>
-      {icon && <image className="journal-node-icon" href={icon} x={iconInset} y={iconInset} width={pixels} height={pixels} />}
+      {image && <image className="journal-node-icon" href={image} x={iconInset} y={iconInset} width={pixels} height={pixels} />}
       {badge && <image className="journal-node-badge" data-journal-badge={state} href={journalArt(badge)}
         x={frame - 7} y={-2} width={7} height={badge === "journal_badge_lock" ? 8 : 7} />}
       {overflow && <rect className="node-ring" x={0.5} y={0.5} width={frame - 1} height={frame - 1}

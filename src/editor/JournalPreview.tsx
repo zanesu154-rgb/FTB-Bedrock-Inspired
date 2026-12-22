@@ -13,13 +13,12 @@ import { lotteryAnimated } from "../export/lottery";
 import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
-import { carouselMembers } from "../schema/anyOf";
-import { conditionIconItem } from "../schema/conditionArt";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
 import { journalLang } from "../skin/journalLang";
 import { vanillaTextureUrl } from "../skin/itemArt";
 import { useEditor } from "../store/editorStore";
 import { conditionProgressText } from "./EntryVisuals";
+import { useCarouselIcon } from "./entityArtMotion";
 import { McText, stripFormatting } from "./mcText";
 import { resolveProjectText } from "../schema/projectText";
 import type { Texture } from "./UiTexture";
@@ -47,6 +46,9 @@ type Props = {
   textures: ReadonlyMap<string, Texture>;
   text: (key: string) => string;
   icon: (id: string) => string | null | undefined;
+  /** A condition's target art and a quest's carousel, matching the exported pack. */
+  conditionIcon: (condition: Quest["conditions"][number]) => { id?: string; icon?: string | null; sequence?: readonly string[] };
+  questFrames: (quest: Quest) => readonly string[] | undefined;
   visibility: (quest: Quest) => QuestVisibility;
   status: (quest: Quest) => QuestState;
   unlocked: (chapter: Chapter) => boolean;
@@ -366,6 +368,11 @@ export function JournalPreview(props: Props) {
   </div>{dialog}</>;
 }
 
+function JournalArt({ icon, id, sequence }: { icon?: string | null; id?: string; sequence?: readonly string[] }) {
+  const src = useCarouselIcon(icon, id, sequence);
+  return src ? <img alt="" src={src} /> : null;
+}
+
 function JournalStamp({ text, color }: { text: string; color: string }) {
   const width = textWidth(stripFormatting(text));
   return <span className="journal-stamp" style={{ color }}>
@@ -423,7 +430,7 @@ function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string;
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board }:
+function JournalDetail({ campaign, text, details, icon, conditionIcon, questFrames, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board }:
   Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
@@ -438,7 +445,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
   const finished = quest.conditions.filter(() => done).length;
   return <div className="journal-detail" data-journal-detail={quest.id}>
     <div className="journal-heading">
-      <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
+      <div className="journal-icon"><JournalArt icon={icon(quest.icon)} id={quest.icon} sequence={questFrames(quest)} /></div>
       <div className="journal-heading-title"><span><McText text={text(quest.titleKey)} /></span>{fields?.title}</div>
       {board ? <JournalStamp text={text("tzgq.ui.bounty_offered")} color={stampColors.locked} /> : <JournalStamp text={label(state)} color={stampColors[state]} />}
       <span className="journal-subtitle" style={{ color: chapter && board?.ink(chapter.id) }}>{chapter && <McText text={text(chapter.titleKey)} />}</span>
@@ -449,14 +456,12 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}
       <div className="journal-count">{label("tasks")}<i /><b>{finished}/{quest.conditions.length}</b></div>
       {quest.conditions.map((entry, index) => {
-        // Same order as conditionArt: any-of targets, then the entity, then the representative item.
-        const item = carouselMembers(entry)?.ids[0] ?? ("entityId" in entry && entry.entityId || conditionIconItem(entry));
-        const src = (item && icon(item)) || image(conditionArt(entry));
+        const target = conditionIcon(entry);
         const action = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";
         const count = "count" in entry && slotCount(entry.count);
         return <div key={index} className="journal-condition">
           <JournalTip lines={[entryName("condition." + index)]}>
-            <div className="journal-slot" data-done={done}>{src && <img alt="" src={src} />}{count && !done && <span>{count}</span>}</div>
+            <div className="journal-slot" data-done={done}><JournalArt {...target} icon={target.icon || image(conditionArt(entry))} />{count && !done && <span>{count}</span>}</div>
           </JournalTip>
           <div className="journal-condition-name">{entryName("condition." + index)}</div>
           <div className="journal-progress" data-done={done}>
@@ -488,7 +493,7 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
                 if (lotteryAnimated(reward) || (claimable && reward.type === "choice")) openReward?.(quest.id, i);
                 else if (claimable) ask(quest, "tzgq.ui.claim_prompt");
               }}>
-              {src && <img src={src} alt="" />}
+              <JournalArt icon={src} id={reward.type === "item" ? reward.itemId : undefined} />
               {count && !claimable && !claimed && <span>{count}</span>}
             </button>
             {fields?.entry("rewards", i)}

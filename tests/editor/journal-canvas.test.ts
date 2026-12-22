@@ -85,7 +85,9 @@ it("keeps the quest-graph node artwork unchanged", () => {
 
 it("sizes journal hits, icons and both ends of an edge independently", () => {
   expect(journalMetrics(16)).toEqual({ frame: 16, hit: 20, icon: 11, inset: 3 });
-  expect(journalMetrics(36)).toEqual({ frame: 36, hit: 40, icon: 16, inset: 10 });
+  expect(journalMetrics(36)).toEqual({ frame: 36, hit: 40, icon: 20, inset: 8 });
+  expect(journalMetrics(28)).toEqual({ frame: 28, hit: 32, icon: 16, inset: 6 });
+  expect(journalMetrics(56)).toEqual({ frame: 56, hit: 60, icon: 32, inset: 12 });
   const a = { id: "a", x: 20, y: 20, frameSize: 16 };
   const b = { id: "b", x: 80, y: 20, frameSize: 36 };
   const ends = [{ x: 28, y: 20 }, { x: 62, y: 20 }];
@@ -97,7 +99,7 @@ it.each([
   [16, 11, 3],
   [23, 15, 4],
   [24, 16, 4],
-  [40, 16, 12],
+  [40, 22, 9],
 ])("renders the actual %i-unit frame, hit area and integer-pixel icon", (frameSize, pixels, inset) => {
   const host = document.createElement("div");
   const root = createRoot(host);

@@ -31,7 +31,7 @@ import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/ra
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalPathRouter, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
+import { journalPathRouter, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_LINE_COLOR, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -64,6 +64,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const journal = skinId === "journal";
+  /** Editor marks need dark ink on the journal's paper. */
+  const ink = journal ? JOURNAL_LINE_COLOR : "var(--game-text)";
   const setDisplay = useEditor(state => state.setDisplay);
   const layer = useExportedLayer();
   const uploadedIconIds = useEditor(state => state.uploadedIconIds);
@@ -859,7 +861,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             return (
               <g key={`${edge.from}-${edge.to}-${index}`}>
                 {hidden && <polyline data-hidden-edge="" points={points.map(p => [p.x, p.y].join(",")).join(" ")}
-                  pointerEvents="none" fill="none" stroke="var(--game-text)" strokeWidth={edgeWidth} strokeDasharray="6 4" opacity={0.35} />}
+                  pointerEvents="none" fill="none" stroke={ink} strokeWidth={journal ? 1 : edgeWidth} strokeDasharray={journal ? "3 3" : "6 4"} opacity={journal ? 0.6 : 0.35} transform={journal ? "translate(.5 .5)" : undefined} />}
                 {marker && <path data-decorative-edge="" d="M0 -5 L5 0 0 5 -5 0Z" transform={`translate(${marker.x} ${marker.y})`}
                   pointerEvents="none" fill="#222" stroke="white" opacity={hidden ? 0.35 : 1} />}
                 {!journal && !hidden && !edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />}
@@ -869,7 +871,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
                   fill="none"
-                  stroke={selected && !hidden ? "color-mix(in srgb, var(--game-text) 33%, transparent)" : "transparent"}
+                  stroke={selected && !hidden ? `color-mix(in srgb, ${ink} 33%, transparent)` : "transparent"}
                   strokeWidth={selected ? edgeWidth + 1 : edgeWidth}
                   strokeLinejoin="round"
                   strokeLinecap="square"
@@ -891,7 +893,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                     cx={point.x}
                     cy={point.y}
                     r={3}
-                    fill="var(--game-text)"
+                    fill={ink}
                     onDoubleClick={event => {
                       event.stopPropagation();
                       removeWaypoint(index, pointIndex);
@@ -973,7 +975,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               >
                 {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 {journal
-                  ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} selected={selected || highlighted === quest.id} overflow={overflow > 0}
+                  ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} overflow={overflow > 0}
                     hover={hoveredQuest === quest.id} pressed={dragPreview?.kind === "nodes" && !!dragPreview.positions[quest.id]} />
                   : <NodeArtwork exported={Boolean(textures.ready?.has(quest.id) && exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
@@ -981,13 +983,13 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                     {placed.x}, {placed.y}{resizing && ` · ${frame}×${frame}`}
                   </text>}
                 {showIds && <text className="canvas-id-label" x={artHalf} y={artSize + 9}>{quest.id}</text>}
-                {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill="var(--game-text)"><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
+                {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill={ink}><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
                 {selected && !touch && <g data-successor="true" className="quest-successor" onClick={() => {
                   const store = useEditor.getState();
                   if (!store.generateChain(1, "x", quest.id, undefined, journal ? JOURNAL_COLUMN_STEP : undefined)) store.notifyPlacement();
                 }}>
                   <title>{uiText("ui.addSuccessorTab")}</title>
-                  <circle cx={artSize + 2} cy={artHalf} r="5" fill="var(--game-info)" stroke="var(--game-text)" />
+                  <circle cx={artSize + 2} cy={artHalf} r="5" fill="var(--game-info)" stroke={ink} />
                   <path d={`M${artSize - 1} ${artHalf}h6m-3-3v6`} stroke="var(--game-text)" />
                 </g>}
               </g>

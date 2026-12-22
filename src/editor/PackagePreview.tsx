@@ -17,7 +17,7 @@ import { frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
+import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import type { FlowView } from "./journalFlow";
@@ -582,6 +582,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const boardEdit = paperBoard && state.display === "graph" && config.bounty ? journalBoard(config.bounty) : undefined;
     const editedOffer = boardEdit && (boardEdit.offers.find(offer => offer.id === boardOffer) ?? boardEdit.offers[0]);
     const journal = skinId === "journal" && !bountyOpen;
+    const journalArt: Pick<ComponentProps<typeof JournalPreview>, "icon" | "conditionIcon" | "questFrames"> = {
+      icon: id => editorArtwork(id, iconUrls, release, uploadedIconIds),
+      conditionIcon: condition => conditionIcon(condition, iconUrls, release, uploadedIconIds),
+      questFrames: quest => carouselFrames(quest, iconUrls, release, uploadedIconIds),
+    };
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
@@ -1393,7 +1398,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             {boardEdit && editedOffer && artifact ? <JournalPreview key="board" board={boardEdit.view} hasBounty campaign={boardEdit.campaign} campaigns={config.campaigns}
               text={text} textures={artifact.textures} related={{}} details={boardEdit.campaign.quests.map(quest => ({ id: bountyDetailId(quest.id), quest }))}
               edit={{ quest: boardEdit.campaign.quests.find(quest => quest.id === editedOffer.id)!, phone: !!phone, select: quest => setBoardOffer(quest.id), target: bountyActions(editedOffer) }}
-              icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={() => "visible"} status={() => "active"}
+              {...journalArt} visibility={() => "visible"} status={() => "active"}
               unlocked={() => true} pinned={[]} togglePin={() => {}} checkOrClaim={() => {}}
               close={() => {
                 if (activeModal) { setModal(null); return; }
@@ -1418,7 +1423,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   }}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
-                  icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
+                  {...journalArt} visibility={questVis} status={status}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
                   checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => activeModal ? setModal(null) : editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {

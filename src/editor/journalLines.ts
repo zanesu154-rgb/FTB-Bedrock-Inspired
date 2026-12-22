@@ -26,7 +26,11 @@ type SizedPoint = Point & { frameSize?: number };
 type JournalNode = SizedPoint & { id: string };
 
 export function journalMetrics(frame = JOURNAL_NODE_SIZE) {
-  const icon = Math.round(16 * Math.min(1, frame / 24));
+  // Below the default frame the icon stays as large as it fits; above it, it grows with the frame.
+  // Growing sizes keep the frame's parity, so the icon stays centred on whole units.
+  const icon = frame > JOURNAL_NODE_SIZE
+    ? frame - 2 * Math.round((frame - 16 * frame / JOURNAL_NODE_SIZE) / 2)
+    : Math.round(16 * Math.min(1, frame / 24));
   return { frame, hit: frame + 2 * JOURNAL_HIT_PADDING, icon, inset: Math.round((frame - icon) / 2) };
 }
 
