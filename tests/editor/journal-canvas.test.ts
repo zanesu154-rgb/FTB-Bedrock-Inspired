@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { JournalLines, JournalNodeArtwork } from "../../src/editor/JournalCanvas";
 import { clampJournalPage, journalMetrics, journalAutoPath, journalBadge, journalLinePieces, journalRoute, orthogonalPath } from "../../src/editor/journalLines";
 import { JOURNAL_FLOW } from "../../src/export/journal";
-import { fitJournalPages } from "../../src/export/layout";
+import { buildLayouts } from "../../src/export/layout";
 import { loadSampleConfig } from "../helpers";
 import { NodeArtwork } from "../../src/editor/NodeArtwork";
 
@@ -28,14 +28,6 @@ it("draws journal nodes and orthogonal line pieces from the journal sprites", ()
   expect(journalAutoPath({ id: "a", x: 36, y: 60 }, { id: "b", x: 112, y: 40 }, [{ id: "b", x: 112, y: 40 }, { id: "c", x: 112, y: 91 }]))
     .toEqual([{ x: 50, y: 60 }, { x: 74, y: 60 }, { x: 74, y: 40 }, { x: 98, y: 40 }]);
   expect(journalAutoPath({ id: "a", x: 112, y: 40 }, { id: "b", x: 36, y: 60 }, [])).toBeUndefined();
-  const sample = loadSampleConfig();
-  const wide = sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
-  expect(wide.width).toBeGreaterThan(320);
-  const fitted = fitJournalPages(sample).campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!;
-  expect(fitted.width).toBeLessThanOrEqual(320);
-  expect(fitted.height).toBeLessThanOrEqual(210);
-  expect(sample.campaigns[0].chapters[0].pages.find(page => page.id === "layout_demo")!.width).toBe(wide.width);
-
   const corner = journalLinePieces([{ points: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }], arrow: true }]);
   expect(corner.some(piece => piece.name === "journal_line_corner_tr")).toBe(true);
   expect(corner.some(piece => piece.name === "journal_line_px")).toBe(true);
@@ -122,4 +114,17 @@ it.each([
   expect(attr(".journal-node-art", "data-journal-button")).toBe("pressed");
   expect(host.querySelector(".node-ring")).toBeNull();
   act(() => root.unmount());
+});
+
+it("exports original coordinates and tall pages without fitting to the popup", async () => {
+  const sample = loadSampleConfig();
+  const chapter = sample.campaigns[0].chapters[0];
+  const authored = chapter.pages.find(page => page.id === "layout_demo")!;
+  authored.height = 500;
+  const nodes = sample.campaigns[0].quests.filter(q => q.chapterId === chapter.id && q.pageId === authored.id);
+  const before = structuredClone(nodes);
+  const page = (await buildLayouts(sample, undefined, true)).pages.find(p => p.pageId === authored.id)!;
+  expect(page.height).toBe(500);
+  expect(page.width).toBe(authored.width);
+  expect(page.flow?.nodes).toEqual(before);
 });

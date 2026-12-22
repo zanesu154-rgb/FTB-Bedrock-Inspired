@@ -317,6 +317,7 @@
   "ui.journal.verify": "Kiểm tra",
   "ui.journal.submit": "Nộp",
   "ui.journal.related": "Liên quan",
+  "ui.journal.showFlowchart": "Hiển thị nút “Sơ đồ” trong chi tiết nhiệm vụ",
   "ui.journal.flowchart": "Sơ đồ",
   "validation.journalPageTooLarge": "Trang {p0} có kích thước {p1}×{p2}, vượt giới hạn chiều rộng {p3} của nhật ký",
   "validation.journalNodeInHeader": "Nhiệm vụ {p0} nằm trong thanh tiêu đề sơ đồ",

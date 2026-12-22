@@ -317,6 +317,7 @@
   "ui.journal.verify": "Verificar",
   "ui.journal.submit": "Entregar",
   "ui.journal.related": "Relacionadas",
+  "ui.journal.showFlowchart": "Mostrar o botão Fluxograma nos detalhes da missão",
   "ui.journal.flowchart": "Fluxograma",
   "validation.journalPageTooLarge": "A página {p0} mede {p1}×{p2} e excede a largura máxima do diário ({p3})",
   "validation.journalNodeInHeader": "A missão {p0} está na barra de título do fluxograma",

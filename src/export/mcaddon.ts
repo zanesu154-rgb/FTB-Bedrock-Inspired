@@ -17,7 +17,8 @@ import type { ImportedResources, PackReference } from "../editor/mainPack";
 import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { addSelectedSeriesLanguage } from "./bookModals";
-import { journalAssets } from "../skin/journalAssets";
+import { journalRaster } from "./journalRaster";
+import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
@@ -275,7 +276,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
   if (journal) {
-    for (const path of journalAssets) {
+    for (const path of input.config.journalFlowchart === false ? journalBaseAssets : journalAssets) {
       const bytes = input.template.get(path);
       if (!bytes?.length || (path.endsWith(".png") && !isPng(bytes))) {
         throw Error(uiText("validation.journalMissing", { files: path }));
@@ -323,7 +324,19 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   addSidebarLanguage(detailLang, built.pages);
   addSelectedSeriesLanguage(detailLang, input.config, journal);
   for (const page of built.pages) {
-    if (journal) continue;
+    if (journal) {
+      // Bookmarks can switch to any chapter without rebuilding the preview.
+      const flow = page.flow;
+      if (flow?.texture) {
+        const bytes = await journalRaster(flow.page, flow.nodes, async path => {
+          const sprite = input.template.get(path);
+          if (!sprite) throw Error(uiText("validation.journalMissing", { files: path }));
+          return sprite;
+        });
+        put("Quests_RP/" + flow.texture + ".png", bytes);
+      }
+      continue;
+    }
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
     const geometry = exportedEdges(input.config, page.campaignId, page.chapterId, page.pageId);
@@ -900,7 +913,7 @@ export function countControls(value: unknown): number {
 // Preflight counts definitions without loading textures or rasterizing edges.
 // Each edge contributes one control regardless of its bounding rectangle.
 async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinView["id"], target?: BookTarget) {
-  const built = await buildLayouts(config, undefined, skin === "journal");
+  const built = await buildLayouts(config, skin === "journal" ? lang : undefined, skin === "journal");
   const book = projectBook(config.campaigns, target, skin);
   let images = 0;
   for (const page of built.pages) {

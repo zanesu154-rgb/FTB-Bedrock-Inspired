@@ -31,7 +31,7 @@ import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/ra
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalAutoPath, journalRoute, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
+import { journalPathRouter, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -549,22 +549,15 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   // The transparent polyline handles both pointer and touch input. Give it
   // exactly the path painted by the journal sprites, including while dragging.
   const routed = dragPreview?.kind === "nodes" ? quests.map(q => ({ ...q, ...dragPreview.positions[q.id] })) : quests;
-  const nodes = journal ? routed.map(q => ({ ...q, frameSize: frameSize(q), shape: "square" as const })) : routed;
-  const byId = new Map(nodes.map(q => [q.id, q]));
+  const journalPath = journal ? journalPathRouter(routed) : undefined;
+  const byId = new Map(routed.map(q => [q.id, q]));
   const edgePaths = edges.map((edge, index) => {
     const waypoints = edge.waypoints?.map((point, pointIndex) =>
       dragPreview?.kind === "waypoint" && dragPreview.edge === index && dragPreview.index === pointIndex ? dragPreview.point : point);
-    const from = byId.get(edge.from);
-    const to = byId.get(edge.to);
-    const hidden = edgeHidden(edge, to);
+    const hidden = edgeHidden(edge, byId.get(edge.to));
     const routes = hidden ? edges : drawn;
-    const path = () => edgePolyline(nodes, { ...edge, waypoints }, skinId, routes, undefined, journal ? 1 : edgeWidth);
-    const auto = journal && from && to && !waypoints?.length && (!edge.route || edge.route === "tree")
-      ? journalAutoPath(from, to, routes.flatMap(sibling => {
-        const node = sibling.from === edge.from && byId.get(sibling.to);
-        return node ? [node] : [];
-      })) : undefined;
-    const points = journal && from && to ? auto ?? journalRoute(path(), from, to) : path();
+    const points = journalPath ? journalPath({ ...edge, waypoints }, routes)
+      : edgePolyline(routed, { ...edge, waypoints }, skinId, routes, undefined, edgeWidth);
     return { edge, hidden, points, waypoints, arrow: !edge.decorative };
   });
 
@@ -927,8 +920,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const sequence = carouselFrames(quest, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
             // Only width is limited: pages scroll vertically.
-            const frame = frameSize(quest);
-            const nodeSize = journal ? journalMetrics(frame).hit : frame;
+            const metrics = journal ? journalMetrics(quest.frameSize) : undefined;
+            const frame = metrics?.frame ?? frameSize(quest);
+            const nodeSize = metrics?.hit ?? frame;
             const overflow = Math.ceil(placed.x + frame / 2 - (guide.x + guide.width));
             const artSize = journal ? nodeSize : NODE_SIZE;
             const artHalf = artSize / 2;

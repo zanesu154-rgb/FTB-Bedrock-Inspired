@@ -1,4 +1,6 @@
 import { JOURNAL_FLOW } from "../export/journal";
+import type { Edge } from "../schema/quest";
+import { edgePolyline } from "./edgeGeometry";
 import type { Point } from "./geometry";
 
 export const JOURNAL_NODE_SIZE = 28;
@@ -45,6 +47,26 @@ export function journalAutoPath(from: JournalNode, to: JournalNode, siblings: re
   if (mid <= start.x || mid >= end.x) return undefined;
   return [start, { x: mid, y: from.y }, { x: mid, y: to.y }, end];
 }
+
+/** One router per page (or drag preview). Only visible siblings share a trunk. */
+export function journalPathRouter(quests: readonly JournalNode[]) {
+  const nodes = quests.map(q => ({ ...q, frameSize: q.frameSize ?? JOURNAL_NODE_SIZE, shape: "square" }));
+  const byId = new Map(nodes.map(q => [q.id, q]));
+  return (edge: Edge, routes: readonly Edge[]): Point[] => {
+    const from = byId.get(edge.from);
+    const to = byId.get(edge.to);
+    if (!from || !to) return [];
+    if (!edge.waypoints?.length && (!edge.route || edge.route === "tree")) {
+      const auto = journalAutoPath(from, to, routes.flatMap(sibling => {
+        const node = sibling.from === edge.from && byId.get(sibling.to);
+        return node ? [node] : [];
+      }));
+      if (auto) return auto;
+    }
+    return journalRoute(edgePolyline(nodes, edge, "journal", routes, undefined, 1), from, to);
+  };
+}
+
 export const JOURNAL_LINE_COLOR = "#6E523A";
 
 export type JournalDir = "l" | "r" | "u" | "d";

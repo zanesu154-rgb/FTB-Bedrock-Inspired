@@ -317,6 +317,7 @@
   "ui.journal.verify": "Vérifier",
   "ui.journal.submit": "Remettre",
   "ui.journal.related": "Liées",
+  "ui.journal.showFlowchart": "Afficher le bouton « Organigramme » dans les détails de la quête",
   "ui.journal.flowchart": "Organigramme",
   "validation.journalPageTooLarge": "La page {p0} mesure {p1}×{p2} et dépasse la largeur maximale du journal ({p3})",
   "validation.journalNodeInHeader": "La quête {p0} est dans la barre de titre de l’organigramme",

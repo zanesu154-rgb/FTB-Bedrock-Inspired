@@ -1,5 +1,5 @@
 import { journalRelated } from "./journalLinks";
-import { JOURNAL_FIRST_ROW, JOURNAL_FLOW } from "./journal";
+import { JOURNAL_FIRST_ROW } from "./journal";
 import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
@@ -46,6 +46,8 @@ export type PlacedAction = Action & {
 };
 
 export type BuiltPage = {
+  /** Static lines and node order shared by JSON UI, preview and the chest slot map. */
+  flow?: { nodes: Quest[]; page: Page; texture?: string };
   related?: Record<string, string[]>;
   detailStart?: number;
   details?: { id: string; quest: Quest }[];
@@ -78,34 +80,8 @@ export function containerSlots(actionsAndEdges: number, bounty: boolean) {
     + (bounty ? BOUNTY_METADATA_SLOTS : 0);
 }
 
-export function fitJournalPages(config: QuestConfig): QuestConfig {
-  return {
-    ...config,
-    campaigns: config.campaigns.map(campaign => ({
-      ...campaign,
-      chapters: campaign.chapters.map(chapter => ({
-        ...chapter,
-        pages: chapter.pages.map(page => {
-          const scale = Math.min(1, JOURNAL_FLOW.inner.width / page.width, JOURNAL_FLOW.inner.height / page.height);
-          if (scale === 1) return page;
-          return {
-            ...page, width: Math.round(page.width * scale), height: Math.round(page.height * scale),
-            ...(page.edges ? { edges: page.edges.map(edge => edge.waypoints ? { ...edge, waypoints: edge.waypoints.map(point => ({ x: Math.round(point.x * scale), y: Math.round(point.y * scale) })) } : edge) } : {}),
-          };
-        }),
-      })),
-      quests: campaign.quests.map(quest => {
-        const page = campaign.chapters.find(chapter => chapter.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
-        if (!page) return quest;
-        const scale = Math.min(1, JOURNAL_FLOW.inner.width / page.width, JOURNAL_FLOW.inner.height / page.height);
-        return scale === 1 ? quest : { ...quest, x: Math.round(quest.x * scale), y: Math.round(quest.y * scale) };
-      }),
-    })),
-  };
-}
-
 export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal = false): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
-  if (journal) config = fitJournalPages(config);
+  const flowchart = journal && config.journalFlowchart !== false;
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
     const related = journal ? journalRelated(campaign, lang) : {};
@@ -114,7 +90,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       for (const [index, page] of chapter.pages.entries()) {
         const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
         const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
-        const edges = journal ? [] : exportedEdges(config, campaign.id, chapter.id, page.id);
+        const edges = journal && !flowchart ? [] : exportedEdges(config, campaign.id, chapter.id, page.id);
         drafts.push({
           page: {
             campaignId: campaign.id,
@@ -132,8 +108,9 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
             width: page.width,
             height: page.height,
             ...(journal ? { related: Object.fromEntries(onPage.filter(q => related[q.id]).map(q => [q.id, related[q.id]])) } : {}),
+            ...(flowchart ? { flow: { nodes: onPage, page: { ...page, edges } } } : {}),
             actions,
-            edges,
+            edges: journal ? [] : edges,
             placed,
             screen,
           },
@@ -169,6 +146,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       ...(edge.decorative ? { decorative: true as const } : {}),
       texture: `edge_${layoutId}_${index}`,
     }));
+    const flow = draft.page.flow;
+    if (flow?.page.edges?.length) flow.texture = `textures/tzgq/journal/flow_${layoutId}`;
     pages.push({ ...draft.page, layoutId, token: `TZGQ/v1/${layoutId}`, edges });
   }
   // Journal rows are shared across the campaign. Reserve a pinned header + three
@@ -177,6 +156,9 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
     ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.length + 4)))
     : Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length)));
+  // Flow nodes reuse slots 1..detailStart-1 while the list is hidden. Unlike
+  // the list, a single authored page cannot be split across containers.
+  if (pages.some(page => page.flow && page.flow.nodes.length >= detailStart)) throw Error(uiText("error.layout.76"));
   const modalStart = detailStart + DETAIL_SLOTS;
   const modals = createBookModals(config, journal);
   if (containerSlots(detailStart - 1, !!config.bounty) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
@@ -197,6 +179,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
     tree[page.campaignId][page.chapterId][page.pageId] = {
       token: page.token,
       ...(journal ? { journal: true } : {}),
+      ...(page.flow ? { flow: page.flow.nodes.map(node => node.id) } : {}),
       ...(page.related && Object.keys(page.related).length ? { related: page.related } : {}),
       detailStart,
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),

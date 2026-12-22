@@ -41,6 +41,8 @@ try {
   );
   const otherCampaign = backup.config.campaigns.find(entry => entry.id !== campaign.id)?.id;
   if (!otherCampaign) throw new Error("expected a second campaign in the sample backup");
+  // This test exercises "Check now", which the flowchart entry replaces when enabled.
+  backup.config.journalFlowchart = false;
   await writeFile(backupPath, JSON.stringify(backup));
 
   await page.keyboard.press("Control+O");

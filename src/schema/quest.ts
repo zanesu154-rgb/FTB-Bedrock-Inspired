@@ -459,6 +459,7 @@ export const questConfigSchema = questConfigV1Schema.extend({
   missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
   bookItem: bookItemSchema.optional(),
   pinActionBar: z.boolean().optional(),
+  journalFlowchart: z.boolean().optional(),
   sounds: projectSounds.optional(),
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),

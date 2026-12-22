@@ -12,7 +12,7 @@ import { buildPackFiles } from "../../src/export/mcaddon";
 import { journalRelated, colorDescriptions } from "../../src/export/journalLinks";
 import { JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { journalAssets, journalRoot } from "../../src/skin/journalAssets";
+import { journalAssets, journalBaseAssets, journalInputs, journalRoot } from "../../src/skin/journalAssets";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
 import { minimal, warningCodes, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
@@ -23,10 +23,10 @@ const input = () => ({
 });
 const read = (files: Map<string, Uint8Array>, path: string) => new TextDecoder().decode(files.get(path));
 
-it("includes only phase-one journal sprites, with alpha, original nine-slices and vanilla references", () => {
+it("loads journal sprites and flowchart line pieces with alpha and matching nine-slices", () => {
   const template = loadTemplate();
   expect(template.get(journalRoot + "journal_book.png")?.[25]).toBe(6);
-  for (const path of journalAssets) {
+  for (const path of journalInputs) {
     const bytes = template.get(path)!;
     if (path.endsWith(".png")) {
       expect(bytes[25], path).toBe(6);
@@ -36,7 +36,7 @@ it("includes only phase-one journal sprites, with alpha, original nine-slices an
     const view = new DataView(image.buffer, image.byteOffset);
     expect(JSON.parse(read(template, path))).toEqual({
       base_size: [view.getUint32(16), view.getUint32(20)],
-      nineslice_size: path.includes("bar_") ? [1, 1, 1, 1] : path.includes("filter_ring") ? [10, 4, 10, 4] : path.includes("sheet") ? 8 : 4,
+      nineslice_size: path.includes("journal_node_") ? 2 : path.includes("bar_") ? [1, 1, 1, 1] : path.includes("filter_ring") ? [10, 4, 10, 4] : path.includes("sheet") ? 8 : 4,
     });
   }
   expect(JOURNAL_RIBBONS).toBe(8);
@@ -52,6 +52,17 @@ it("rejects missing journal sprites only for journal exports", async () => {
   expect(read(graph.files, "Quests_RP/texts/en_US.lang")).not.toContain("tzgq.ui.journal_");
 });
 
+it("does not require or export flowchart assets when the journal button is disabled", async () => {
+  const data = input();
+  const file = journalRoot + "journal_node_default.png";
+  data.template.delete(file);
+  await expect(buildPackFiles(data)).rejects.toThrow(/journal_node_default.png/);
+  const { files, built } = await buildPackFiles({ ...data, config: { ...data.config, journalFlowchart: false } });
+  expect(built.pages.every(page => !page.flow)).toBe(true);
+  expect(read(files, "Quests_RP/ui/chest_screen.json")).not.toContain("tzgq.ui.journal_flowchart");
+  expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalBaseAssets].sort());
+});
+
 it.each(["desktop", "phone"] as const)("exports the responsive journal for %s without changing graph data", async kind => {
   const data = input();
   data.config.campaigns[0].chapters[0].color = "#642ade";
@@ -60,7 +71,8 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(data.config).toEqual(before);
   expect(built.pages[0].chapterColor).toBe("#642ade");
   expect(built.pages.every(p => !p.edges.length && !p.placed.length)).toBe(true);
-  expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalAssets].sort());
+  const flowImages = built.pages.flatMap(page => page.flow?.texture ? ["Quests_RP/" + page.flow.texture + ".png"] : []);
+  expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalAssets, ...flowImages].sort());
   expect([...files.keys()].some(path => path.startsWith("Quests_RP/textures/ui/book_"))).toBe(false);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
   expect(ui.includes("textures/tzgq/journal/journal_book")).toBe(true);
@@ -177,31 +189,28 @@ it("uses the journal book image and rejects tiled empty centers or a mismatched 
   expect(checkChestUi(files, built.tree as LayoutIndex).some(error => error.includes("journal_stamp.json"))).toBe(true);
 });
 
-it("references every journal texture or lists it as phase-two art", async () => {
+it("references exported journal textures and leaves unused and raw line assets out of the pack", async () => {
   const pack = input();
   pack.config.campaigns[0].quests[0].rewards.push({
     id: "roll", type: "random", pool: [{ weight: 1, reward: { type: "item", itemId: "minecraft:apple", count: 1 } }],
   });
   const { files } = await buildPackFiles(pack);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
-  const phaseTwo = new Set([
-    "journal_arrow_d.png", "journal_arrow_u.png", "journal_badge_locked.png",
-    "journal_close_default.png", "journal_close_hover.png", "journal_close_pressed.png",
-    "journal_divider_gem.png", "journal_hud_pin.png", "journal_icon_graph.png",
-    "journal_line_corner_bl.png", "journal_line_corner_br.png", "journal_line_corner_tl.png", "journal_line_corner_tr.png",
-    "journal_line_cross.png", "journal_line_t_down.png", "journal_line_t_left.png", "journal_line_t_right.png", "journal_line_t_up.png",
-    "journal_node.png", "journal_node_selected.png", "journal_canvas.png", "journal_divider_full.png",
-    "journal_line_px.png", "journal_badge_lock.png",
-    "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
-    "pat_next.png", "pat_next_hover.png", "pat_next_pressed.png",
-    "pat_prev.png", "pat_prev_hover.png", "pat_prev_pressed.png",
+  const unused = new Set([
+    "journal_badge_locked.png", "journal_divider_gem.png", "journal_hud_pin.png", "journal_icon_graph.png",
+    "journal_node.png", "journal_node_selected.png", "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
+    // Editor canvas background only; the in-game flowchart draws straight onto the sheet.
+    "journal_canvas.png",
   ]);
   const folder = "public/template/" + journalRoot;
   const editor = ["JournalCanvas.tsx", "journalCanvas.css", "useJournalAssets.ts"]
     .map(name => readFileSync("src/editor/" + name, "utf8")).join("\n");
   for (const name of readdirSync(folder)) {
     const texture = name.replace(/\.json$/, ".png");
-    if (phaseTwo.has(texture)) continue;
+    if (unused.has(texture) || texture.startsWith("journal_line_") || ["journal_arrow_d.png", "journal_arrow_u.png"].includes(texture)) {
+      expect(files.has(journalRoot + name), name).toBe(false);
+      continue;
+    }
     const id = texture.replace(/\.png$/, "");
     expect(ui.includes("textures/tzgq/journal/" + id) || editor.includes(id), name).toBe(true);
   }

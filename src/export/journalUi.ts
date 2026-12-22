@@ -1,3 +1,6 @@
+import { JOURNAL_HIT_PADDING, journalMetrics } from "../editor/journalLines";
+import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
+import { JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
 import { registered } from "../i18n/registry";
 import { journalLang } from "../skin/journalLang";
 import { textWidth } from "./tooltipText";
@@ -123,17 +126,18 @@ function journalRow(slot: number, next?: number): UiControl {
   ]);
 }
 
-function bookmarks(pages: BuiltPage[]): Children {
+function bookmarks(pages: BuiltPage[], flow?: BuiltPage): Children {
   const campaigns = new Map<string, Map<string, string | undefined>>();
   for (const page of pages) {
+    if (flow && page.campaignId !== flow.campaignId) continue;
     const chapters = campaigns.get(page.campaignId) ?? new Map();
     chapters.set(page.chapterId, page.chapterColor);
     campaigns.set(page.campaignId, chapters);
   }
   return Array.from(campaigns, ([campaign, chapters]) => ({
-    ["ribbons_" + campaign]: visible(0, hasTag("|journal:" + campaign + "|"),
+    ["ribbons_" + campaign]: visible(0, hasTag(flow ? "|flow:" + flow.layoutId + "|" : "|journal:" + campaign + "|"),
       panel([0, JOURNAL_RIBBON.top], [JOURNAL_RIBBON.selected + 6, "100% - " + JOURNAL_RIBBON.top + "px"], Array.from(chapters.values()).slice(0, JOURNAL_RIBBONS).map((custom, index) => {
-        const slot = 4 + index;
+        const slot = flow ? flow.detailStart! + flowSlots.ribbon + index : 4 + index;
         const hex = journalColor(index, custom);
         const value = (start: number) => parseInt(hex.slice(start, start + 2), 16) / 255;
         const color: [number, number, number] = [value(1), value(3), value(5)];
@@ -143,13 +147,14 @@ function bookmarks(pages: BuiltPage[]): Children {
         const ribbon = (selected: boolean) => {
           const width = selected ? 22 + tail : 14;
           const shown = selected ? JOURNAL_RIBBON.selected : JOURNAL_RIBBON.collapsed;
-          return visible(slot, hasTag(selected ? "|selected|" : "|ribbon|"),
+          const tag = flow ? "|" + (selected ? "s" : "r") + index + "|" : selected ? "|selected|" : "|ribbon|";
+          return visible(flow ? flow.detailStart! + flowSlots.navigation : slot, hasTag(tag),
             // The selected ribbon draws over the book image (layer 12), as if it
             // comes out from between the pages; collapsed ribbons stay behind it.
             panel([-shown, JOURNAL_RIBBON.pitch * index], [width, JOURNAL_RIBBON.pitch], [
               { face: { ...art(selected ? "ribbon_selected" : "ribbon", [0, 0], selected ? [22, "100%"] : full), color } },
               ...(selected ? [{ tail: { ...art("ribbon_selected", [22, 0], [tail, "100%"]), uv: [21, 0], uv_size: [1, 16], color } }] : []),
-              { press: press(slot) },
+              { press: flow ? barePress(slot) : press(slot) },
             ], selected ? 10 : 1));
         };
         return { ["bookmark_" + index]: panel([0, 0], full, [{ normal: ribbon(false) }, { selected: ribbon(true) }]) };
@@ -233,4 +238,100 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
     ]), max_size: ["100% - 16px", "100% - 16px"], anchor_from: "center", anchor_to: "center",
   });
   return { book, rows, thumb: art("scroll", [0, 0], [2, "100%"]) };
+}
+
+function flowButton(slot: number, offset: Pair, size: Pair, sprite: string, frame?: number): UiControl {
+  const states = ["default", "hover", "pressed"];
+  return {
+    ...barePress(slot, offset, size),
+    default_control: "default", hover_control: "hover", pressed_control: "pressed",
+    controls: states.map(state => {
+      const path = sprite.startsWith("pat_")
+        ? "textures/tzgq/journal/" + sprite + (state === "default" ? "" : "_" + state)
+        : "textures/tzgq/journal/journal_" + sprite + "_" + state;
+      const face = frame ? art("", [JOURNAL_HIT_PADDING, JOURNAL_HIT_PADDING], [frame, frame]) : art("");
+      return { [state]: { ...face, texture: path } };
+    }),
+  };
+}
+
+function flowFooter(d: number, index: number, total: number): Children {
+  return [
+    { divider: art("divider_full", [140, 191], [39, 3]) },
+    { number: { ...text(`${index + 1} / ${total}`, [140, 196], [40, 10], true), localize: false } },
+    ...(["prev", "next"] as const).map((direction, i) => {
+      const offset: Pair = [i ? 181 : 121, 195];
+      const size: Pair = [18, 11];
+      const sprite = "pat_" + direction;
+      // The disabled face is always present. Enabled buttons draw their
+      // opaque faces on top of it and never gate themselves on a click.
+      return { [direction]: panel(offset, size, [
+        { disabled: { ...art(""), texture: "textures/tzgq/journal/" + sprite, alpha: 0.4 } },
+        { enabled: visible(d + flowSlots.navigation, hasTag("|" + direction + "|"),
+          panel([0, 0], full, [{ press: flowButton(d + flowSlots[direction], [0, 0], size, sprite) }])) },
+      ]) };
+    }),
+  ];
+}
+
+/** The list and the sheet occupy the same container at different times. Slot
+ * zero selects one page, so removing the item under a pointer cannot collapse
+ * the scroll range or change any node's appearance. */
+export function journalFlowPages(
+  pages: BuiltPage[], contents: Record<string, UiControl>, foreground: (id: string, key?: string) => string,
+  strips?: IconStripRegistry, animations?: UsedFlipAnimations,
+): Children {
+  const { width, height, inner } = JOURNAL_FLOW;
+  return pages.flatMap((page): Children => {
+    if (!page.flow) return [];
+    const d = page.detailStart!;
+    const chapter = pages.filter(p => p.campaignId === page.campaignId && p.chapterId === page.chapterId);
+    const multi = chapter.length > 1;
+    const content = "journal_flow_" + page.layoutId;
+    const size: Pair = [page.width, page.height];
+    const nodes = page.flow.nodes.map((quest, index) => {
+      const { frame, hit, icon, inset } = journalMetrics(quest.frameSize);
+      const texture = foreground(quest.icon, page.campaignId + "/" + quest.id);
+      const state = d + flowSlots.states + Math.floor(index / flowSlots.group);
+      const when = (tag: string, child: UiControl) => visible(state, hasTag("|" + tag + index % flowSlots.group + "|"), child);
+      const hitOffset: Pair = [-JOURNAL_HIT_PADDING, -JOURNAL_HIT_PADDING];
+      const button = index + 1;
+      return { ["node_" + index]: panel([quest.x - frame / 2, quest.y - frame / 2], [frame, frame], [
+        { normal: when("n", panel([0, 0], full, [
+          { press: flowButton(button, hitOffset, [hit, hit], "node", frame) },
+        ])) },
+        { selected: when("s", panel([0, 0], full, [
+          { frame: art("node_pressed") }, { press: barePress(button, hitOffset, [hit, hit]) },
+        ])) },
+        { secret: when("q", panel([0, 0], full, [
+          { frame: art("node_default") }, { question: { ...text("?", [0, 0], full, true), localize: false } },
+        ])) },
+        { icon: when("v", resolveIconControl(texture, placement([inset, inset], [icon, icon], 12), strips, animations)) },
+        { locked: when("l", art("badge_lock", [frame - 7, -2], [7, 8], 13)) },
+        { claimable: when("r", art("badge_claimable", [frame - 7, -2], [7, 7], 13)) },
+        { complete: when("c", art("badge_done", [frame - 7, -2], [7, 7], 13)) },
+      ], 4) };
+    });
+    contents[content] = panel([0, 0], [inner.width, page.height], [
+      { page_layer: panel([Math.max(0, Math.floor((inner.width - page.width) / 2)), 0], size, [
+        ...(page.flow.texture ? [{ lines: { ...art("", [0, 0], size, 2), texture: page.flow.texture } }] : []),
+        ...nodes,
+      ]) },
+    ]);
+    const sheet = panel([0, 0], [width, height], [
+      ...bookmarks(pages, page),
+      { sheet: art("sheet", [0, 0], full, 4) },
+      // The chapter name is the title; long names are clipped at the close button.
+      { title: { ...placement([11, 8], [285, 10], 5), type: "panel", clips_children: true, controls: [
+        { name: { ...text(page.chapterTitleKey, [0, 0], ["default", 10]), layer: 5 } },
+      ] } },
+      { dots: { ...art("dots", [11, 17], [285, 1], 5), tiled: true } },
+      { close: flowButton(d + flowSlots.close, [303, 4], [13, 13], "close") },
+      { viewport: { ...placement([inner.x, inner.y], [inner.width, inner.height - (multi ? 18 : 0)], 6),
+        type: "panel", clips_children: true, controls: [{ "scroll@common.scrolling_panel": journalScroll(content) }] } },
+      ...(multi ? [{ footer: panel([0, 0], full, flowFooter(d, chapter.indexOf(page), chapter.length), 6) }] : []),
+    ]);
+    return [{ ["tzgq_flow_" + page.layoutId]: visible(0, hasTag("|flow:" + page.layoutId + "|"),
+      { ...sheet, anchor_from: "center", anchor_to: "center" }) }];
+  });
 }

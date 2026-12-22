@@ -317,6 +317,7 @@
   "ui.journal.verify": "確認",
   "ui.journal.submit": "提出",
   "ui.journal.related": "関連",
+  "ui.journal.showFlowchart": "クエスト詳細に「フローチャート」ボタンを表示",
   "ui.journal.flowchart": "フローチャート",
   "validation.journalPageTooLarge": "ページ {p0} は {p1}×{p2} で、日誌の幅の上限 {p3} を超えています",
   "validation.journalNodeInHeader": "クエスト {p0} がフローチャートのタイトル欄にあります",

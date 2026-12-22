@@ -114,6 +114,7 @@ type EditorState = {
   resizePage: (width: number, height: number, shift?: Point) => void;
   setPageTitle: (campaignId: string, chapterId: string, pageId: string, value: string) => void;
   setPinActionBar: (enabled: boolean) => void;
+  setJournalFlowchart: (enabled: boolean) => void;
   setPageSkipWhenEmpty: (enabled: boolean) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
@@ -401,6 +402,13 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
+    setJournalFlowchart(enabled) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (enabled) delete next.journalFlowchart;
+      else next.journalFlowchart = false;
+      commit(next, lang);
     },
     setPinActionBar(enabled) {
       const { config, lang } = get();

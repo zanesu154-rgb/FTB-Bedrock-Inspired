@@ -317,6 +317,7 @@
   "ui.journal.verify": "확인",
   "ui.journal.submit": "제출",
   "ui.journal.related": "관련",
+  "ui.journal.showFlowchart": "퀘스트 상세 정보에 ‘순서도’ 버튼 표시",
   "ui.journal.flowchart": "순서도",
   "validation.journalPageTooLarge": "페이지 {p0}의 크기는 {p1}×{p2}이며 일지 너비 제한 {p3}을 초과합니다",
   "validation.journalNodeInHeader": "퀘스트 {p0}이(가) 순서도 제목 칸에 있습니다",

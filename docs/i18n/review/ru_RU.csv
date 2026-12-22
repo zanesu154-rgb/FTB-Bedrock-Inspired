@@ -317,6 +317,7 @@
 "ui.journal.verify","ui","Verify","Проверить","pending","","","","","校验","sha256:792911e35cab427654e7cd3132d9f7cc659fefc669f51bc2dd924b4972d99860"
 "ui.journal.submit","ui","Submit","Сдать","pending","","","","","提交","sha256:8512b4ec3eb36d00718e8982e1e02efacdace50342aae99a41bf876a3917ab32"
 "ui.journal.related","ui","Related","Связанные","pending","","","","","相关","sha256:e9be791d7af0f828d131864965272f63efee99d90800f58c850ba25293919c21"
+"ui.journal.showFlowchart","ui","Show the Flowchart button in quest details","Показывать кнопку «Схема» в описании задания","pending","","","","","在任务详情中显示「流程图」按钮","sha256:17cdd643d7c3a4c2524c54d6a1a932a2373df65fe73bed52586efec29424acc7"
 "ui.journal.flowchart","ui","Flowchart","Схема","pending","","","","","流程图","sha256:5cd11073acb1077b2b84f7de60d1ac1c4e9651b9129b8b221259e6e9c4555874"
 "validation.journalPageTooLarge","validation","Page {p0} is {p1}×{p2}, exceeding the journal width limit of {p3}","Размер страницы {p0} — {p1}×{p2}, ширина превышает предел журнала ({p3})","pending","","","","","页面 {p0} 为 {p1}×{p2}，超过日志版式宽度上限 {p3}","sha256:dfb2a478e7ec461f99829d81f3a40c6a4ecd413f578316744113cd7e0eaed147"
 "validation.journalNodeInHeader","validation","Quest {p0} sits in the flowchart title bar","Задание {p0} находится в заголовке схемы","pending","","","","","任务 {p0} 落在流程图标题栏里","sha256:3c5ec5600f831cd92cbdfeed97dc7a3fc1ce1f1a15111c50d28d25b7833afa64"

@@ -167,7 +167,7 @@ function modal(control: UiControl): UiControl {
   };
 }
 
-function sharedControls(d: number): UiControl {
+function sharedControls(d: number, flow: boolean): UiControl {
   const stamps = (Object.keys(stampColors) as (keyof typeof stampColors)[]).map(state => {
     const hex = stampColors[state];
     const channel = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -199,6 +199,8 @@ function sharedControls(d: number): UiControl {
             const key = tag === "unpin" ? "unpin" : "pin";
             return { [tag]: gate("|" + tag + "|", d + DETAIL_PIN_SLOT, action(d + DETAIL_PIN_SLOT, key, pinPosition, key, "|" + tag + "|")) };
           }),
+          // Pages with a flowchart show it where "Check now" would be (the script swaps the action).
+          ...(flow ? [{ flowchart: gate("|flowchart|", d + 1, action(d + 1, "journal_flowchart", claimPosition)) }] : []),
           ...["claim", "claim_all_quest", "inspect"].map(tag => ({
             [tag]: gate("|" + tag + "|", d + 1, action(d + 1, tag, claimPosition)),
           })),
@@ -369,6 +371,6 @@ export function journalDetails(
       ],
     }) });
   }
-  controls.push({ journal_shared: sharedControls(d) });
+  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow)) });
   return { controls, definitions };
 }
