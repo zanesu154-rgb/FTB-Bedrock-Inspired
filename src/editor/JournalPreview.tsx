@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
-import { DetailEditor, type JournalFields } from "./DetailEditor";
+import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
   journalColor, journalLines, JOURNAL_BOOK, JOURNAL_CLIP, JOURNAL_CORNER, JOURNAL_LEFT_CONTENT,
@@ -27,7 +27,9 @@ import { journalFlowView, type FlowView } from "./journalFlow";
 import "./journalPreview.css";
 
 type Props = {
-  edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void };
+  edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void; target?: DetailTarget };
+  /** Shows the bounty board instead of a campaign: rarities take the place of chapters. */
+  board?: { titleKey: string; ink: (rarity: string) => string; note: (id: string) => string | undefined };
   flowPages?: BuiltPage[];
   drawFlow?: (view: FlowView) => ReactNode;
   claimed?: (quest: Quest, index: number) => boolean;
@@ -197,7 +199,8 @@ export function JournalPreview(props: Props) {
     setLinked(new Set(related?.map(q => q.id)));
   };
   const label = (id: string) => text("tzgq.ui.journal_" + (id === "complete" ? "done" : id));
-  const scopeTitle = linked ? label("related") : scoped ? text(scoped.titleKey) : label("all_quests");
+  const scopeTitle = linked ? label("related") : scoped ? text(scoped.titleKey) : props.board ? text(props.board.titleKey) : label("all_quests");
+  const shownFilters = props.board ? filters.filter(id => id !== "complete") : filters;
   const art = (id: string) => textures.get(prefix + id)?.url;
   const sprites: Record<string, string> = { ...(bookVars as Record<string, string>) };
   textures.forEach(({ url }, key) => {
@@ -241,7 +244,11 @@ export function JournalPreview(props: Props) {
     })}
     <div className="journal-list">
       {campaigns.length + (props.hasBounty ? 1 : 0) >= 2
-        ? <button type="button" className="journal-series" data-journal-series="" disabled={!!props.edit} onClick={() => props.openSeries?.()}>
+        ? <button type="button" className="journal-series" data-journal-series="" style={{ color: scoped && props.board?.ink(scoped.id) }}
+          onClick={() => {
+            book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
+            props.openSeries?.();
+          }}>
           <McText text={scopeTitle} />
         </button>
         : <strong><McText text={scopeTitle} /></strong>}
@@ -292,11 +299,11 @@ export function JournalPreview(props: Props) {
       </div>
       <i className="journal-bottom-dots" />
       <div className="journal-filters">
-        {filters.map((id, index) => {
+        {shownFilters.map((id, index) => {
           const key = id === "complete" ? "done" : id;
           const width = journalFilterWidth(key);
           return <button key={id} data-journal-filter={id} disabled={!!props.edit} aria-pressed={filter === id}
-            style={{ left: index * 100 / 3 + "%" }}
+            style={{ left: index * 100 / shownFilters.length + "%", width: props.board ? 51 : undefined }}
             onClick={() => { setLinked(undefined); setFilter(id); }}>
             <i className="journal-filter-ring" style={{ width: journalFilterRing(key) }} />
             <span style={{ width, height: 10 }}>{label(id)}</span>
@@ -305,7 +312,7 @@ export function JournalPreview(props: Props) {
       </div>
     </div>
     <div className="journal-paper">
-      {props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
+      {props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: quest.chapterId, pageId: quest.pageId }) : undefined}
@@ -382,7 +389,7 @@ function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string;
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed }:
+function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board }:
   Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
@@ -399,11 +406,12 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
     <div className="journal-heading">
       <div className="journal-icon"><img alt="" src={icon(quest.icon) ?? undefined} /></div>
       <div className="journal-heading-title"><span><McText text={text(quest.titleKey)} /></span>{fields?.title}</div>
-      <JournalStamp text={label(state)} color={stampColors[state]} />
-      <span className="journal-subtitle">{chapter && <McText text={text(chapter.titleKey)} />}</span>
+      {board ? <JournalStamp text={text("tzgq.ui.bounty_offered")} color={stampColors.locked} /> : <JournalStamp text={label(state)} color={stampColors[state]} />}
+      <span className="journal-subtitle" style={{ color: chapter && board?.ink(chapter.id) }}>{chapter && <McText text={text(chapter.titleKey)} />}</span>
     </div>
     <div className="journal-scroll">
       <div className="journal-description"><span><McText text={text(quest.descriptionKey)} /></span>{fields?.description}</div>
+      {board?.note(quest.id) && <div className="journal-bounty-note">{text(board.note(quest.id)!)}</div>}
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}
       <div className="journal-count">{label("tasks")}<i /><b>{finished}/{quest.conditions.length}</b></div>
       {quest.conditions.map((entry, index) => {

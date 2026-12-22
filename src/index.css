@@ -1544,7 +1544,7 @@ dialog.modal-root[open] {
   place-items: center;
   inset: 0;
   pointer-events: none;
-  color: var(--game-text);
+  color: var(--text);
   text-align: center;
 }
 .canvas-tools {

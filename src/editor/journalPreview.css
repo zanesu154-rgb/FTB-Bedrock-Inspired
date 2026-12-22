@@ -501,6 +501,7 @@
   background: var(--j-highlight) center / 100% 100%;
   opacity: 0.3;
 }
+.journal-bounty-note { color: rgb(179, 31, 26); }
 /* The exported bounty book uses the same text size as the quest book. */
 .canvas-content .package-shell.paper-board[lang] { --game-font: "Journal Latin", "Journal CJK", var(--fallback-font); }
 .journal-series {

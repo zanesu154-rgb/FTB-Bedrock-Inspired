@@ -152,6 +152,43 @@ try {
         await ui("close").click();
 
         await book.locator('[data-journal-quest="ready"]').waitFor();
+
+        // Edit view: quests and bounties are both edited in the book, and switching never lands on the flowchart.
+        await button("编辑").click();
+        await page.locator(".journal-canvas-close").click();
+        await book.locator("[data-detail-editor]").waitFor();
+        const shotBook = async name => {
+          if (process.env.BOARD_SHOTS) await book.screenshot({ path: process.env.BOARD_SHOTS + "/" + name + ".png" });
+        };
+        await shotBook("edit-quest");
+        await title.click();
+        await dialog.locator('[data-ui-control="modal_button_1"]').getByRole("button").click();
+        const hunt = book.locator('[data-detail-editor="hunt_0"]');
+        await hunt.waitFor();
+        assert.equal(await title.innerText(), "悬赏榜");
+        assert.equal(await book.locator("[data-journal-filter]").count(), 2);
+        assert.equal(await book.locator("[data-journal-quest]").count(), 4);
+        await shotBook("edit-bounty");
+        await hunt.locator(".journal-heading-title button").click();
+        await hunt.locator("input.detail-inline").fill("新的巡查");
+        await page.keyboard.press("Enter");
+        await book.locator('[data-journal-quest="hunt_0"]').filter({ hasText: "新的巡查" }).waitFor();
+        await hunt.locator('[data-detail-add="rewards"]').click();
+        await page.locator(".editor-context-menu").getByText("经验", { exact: true }).click();
+        await page.locator("dialog[open]").locator("button.primary").click();
+        await hunt.locator('[data-detail-entry^="rewards/"]').nth(1).waitFor();
+        await page.keyboard.press("Escape");
+        await book.locator('[data-journal-ribbon="rare"]').click();
+        assert.equal(await title.innerText(), "稀有");
+        await book.locator('[data-journal-quest="hunt_1"]').click();
+        await book.locator('[data-detail-editor="hunt_1"]').waitFor();
+        await title.click();
+        await dialog.locator('[data-ui-control="modal_button_0"]').getByRole("button").click();
+        await book.locator('[data-journal-quest="ready"]').waitFor();
+        await book.locator("[data-detail-editor]").waitFor();
+        assert.equal(await page.locator("[data-journal-flow-shell]").count(), 0);
+        await button("玩家视角").click();
+        await book.locator('[data-journal-quest="ready"]').waitFor();
       } else {
         await book.locator(`[data-journal-quest="${backup.config.campaigns[1].quests[0].id}"]`).waitFor();
       }

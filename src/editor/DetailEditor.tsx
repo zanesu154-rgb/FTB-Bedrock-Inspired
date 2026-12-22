@@ -41,7 +41,15 @@ export type JournalFields = {
   add: (group: Group) => ReactNode;
 };
 
-export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }: { journal?: (fields: JournalFields) => ReactNode; phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
+/** Where edits go when the detail is not a campaign quest (a bounty). */
+export type DetailTarget = {
+  entries: (patch: Partial<Quest>) => void;
+  title: (value: string) => void;
+  conditionText: (id: string, value: string) => void;
+  namespace: string;
+};
+
+export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, target }: { target?: DetailTarget; journal?: (fields: JournalFields) => ReactNode; phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
   const state = useEditor();
   const { config, lang, itemNames, skinId, iconUrls, campaignId, locale } = state;
   const layer = useRef<HTMLDivElement>(null);
@@ -51,9 +59,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }:
   const [editing, setEditing] = useState<"title" | "description">();
   const release = useReleaseArt();
   const issues = useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
-    .filter(issue => issue.loc?.campaignId === campaignId && issue.loc?.questId === quest.id),
-  [config, state.siteLocale, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release]);
-  const onChange = (patch: Partial<Quest>) => { void state.updateQuest(quest.id, patch); };
+    .filter(issue => issue.loc?.questId === quest.id && (target ? issue.code.startsWith("bounty.") : issue.loc.campaignId === campaignId)),
+  [config, state.siteLocale, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release, !target]);
+  const onChange = (patch: Partial<Quest>) => { if (target) target.entries(patch); else void state.updateQuest(quest.id, patch); };
   const anchorOf = (group: Group, id: string) => layer.current?.querySelector(`[data-detail-entry="${CSS.escape(`${group}/${id}`)}"]`)?.getBoundingClientRect();
   const fallbackAnchor = () => layer.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);
   const openEntry = (group: Group, id: string) => {
@@ -190,8 +198,8 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }:
     const exists = quest[popover.group].some(entry => entry.id === popover.id);
     if (!exists) return null;
     return popover.group === "conditions"
-      ? <Conditions onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} />
-      : <Rewards onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} />;
+      ? <Conditions onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} onConditionText={target?.conditionText} />
+      : <Rewards onlyId={popover.id} quest={quest} advanced={false} onChange={onChange} namespace={target?.namespace} />;
   };
   const content = popoverBody();
 
@@ -201,7 +209,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal }:
           onBlur={event => {
             const value = event.currentTarget.value;
             setEditing(undefined);
-            if (value !== title) void state.setQuestTitle(quest.id, locale, value);
+            if (value === title) return;
+            if (target) target.title(value);
+            else void state.setQuestTitle(quest.id, locale, value);
           }}
           onKeyDown={event => {
             if (event.key === "Enter") event.currentTarget.blur();
