@@ -84,6 +84,8 @@
   top: 8px;
   font-size: 8px;
   line-height: 8px;
+  max-width: 290px;
+  overflow-x: clip;
   white-space: nowrap;
 }
 

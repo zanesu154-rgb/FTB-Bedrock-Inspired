@@ -30,6 +30,8 @@ type Props = {
   edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void; target?: DetailTarget };
   /** Shows the bounty board instead of a campaign: rarities take the place of chapters. */
   board?: { titleKey: string; ink: (rarity: string) => string; note: (id: string) => string | undefined };
+  /** Player view: reports the opened quest so the sidebar can follow. */
+  follow?: (quest: Quest) => void;
   flowPages?: BuiltPage[];
   drawFlow?: (view: FlowView) => ReactNode;
   claimed?: (quest: Quest, index: number) => boolean;
@@ -152,6 +154,8 @@ export function JournalPreview(props: Props) {
   const [filter, setFilter] = useState<typeof filters[number]>("all");
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const selection = useEditor(state => state.selection);
+  const chapterId = useEditor(state => state.chapterId);
+  const pageId = useEditor(state => state.pageId);
   const [selected, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
   const campaigns = props.campaigns ?? [campaign];
@@ -180,9 +184,28 @@ export function JournalPreview(props: Props) {
   }
   const visible = groups.flatMap(g => folded.has(g.id) ? [] : g.rows).filter(q => visibility(q) === "visible");
   const quest = props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
+  // Follow the sidebar: show the selected quest, else one on the current page, and make sure the list includes it.
   useEffect(() => {
-    if (selection?.kind === "quest") setSelected(selection.id);
-  }, [selection]);
+    if (props.board) return;
+    const onPage = (q: Quest) => q.chapterId === chapterId && q.pageId === pageId && visibility(q) === "visible";
+    const target = selection?.kind === "quest" ? campaign.quests.find(q => q.id === selection.id)
+      : quest && onPage(quest) ? quest : campaign.quests.find(onPage);
+    if (!target || visibility(target) !== "visible" || !chapters.some(c => c.id === target.chapterId && unlocked(c))) return;
+    setSelected(target.id);
+    if (matches(target) && !folded.has(target.chapterId)) return;
+    setLinked(undefined);
+    setFilter("all");
+    setScope(current => current && target.chapterId);
+    setFolded(current => new Set([...current].filter(id => id !== target.chapterId)));
+  }, [selection, chapterId, pageId]);
+  const open = (target: Quest) => {
+    book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
+    if (props.edit) props.edit.select(target);
+    else {
+      setSelected(target.id);
+      props.follow?.(target);
+    }
+  };
   const chart = flow && !props.edit && quest && props.flowPages?.find(p => p.chapterId === flow.chapterId && p.pageId === flow.pageId);
   useEffect(() => {
     if (!quest || chart) return;
@@ -228,7 +251,7 @@ export function JournalPreview(props: Props) {
         next.delete("@pins");
         return next;
       });
-      setSelected(target.id);
+      open(target);
       closeFlow();
     },
   }));
@@ -240,7 +263,16 @@ export function JournalPreview(props: Props) {
       return <button key={chapter.id} className="journal-ribbon" data-journal-ribbon={chapter.id}
         aria-pressed={active} disabled={!enabled} title={text(chapter.titleKey)} aria-label={text(chapter.titleKey)}
         style={{ top: `calc(var(--journal-ribbon-top) + ${i} * var(--journal-ribbon-pitch))`, backgroundColor: journalColor(i, chapter.color) }}
-        onClick={() => { setLinked(undefined); setScope(active ? undefined : chapter.id); if (folded.has(chapter.id)) fold(chapter.id); }} />;
+        onClick={() => {
+          setLinked(undefined);
+          setScope(active ? undefined : chapter.id);
+          if (folded.has(chapter.id)) fold(chapter.id);
+          // Opening another chapter also opens its first quest, so the sidebar and the right page stay in step.
+          const first = !active && quest?.chapterId !== chapter.id && chapter.pages.flatMap(p => campaign.quests.filter(q =>
+            q.chapterId === chapter.id && q.pageId === p.id && visibility(q) === "visible" &&
+            (filter === "all" || status(q) === filter || filter === "complete" && status(q) === "claimable")))[0];
+          if (first) open(first);
+        }} />;
     })}
     <div className="journal-list">
       {campaigns.length + (props.hasBounty ? 1 : 0) >= 2
@@ -273,12 +305,7 @@ export function JournalPreview(props: Props) {
               const highlight = journalHighlightWidth(nameLines, JOURNAL_WRAP.quest);
               return <button key={q.id} data-journal-quest={q.id} data-lines={lines} aria-pressed={q === quest} disabled={secret}
                 style={{ height: ROW + (lines - 1) * EXTRA }}
-                onClick={() => {
-                  if (props.edit) {
-                    book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
-                    props.edit.select(q);
-                  } else setSelected(q.id);
-                }}
+                onClick={() => open(q)}
                 onContextMenu={event => { event.preventDefault(); props.contextQuest?.(q.id, event.clientX, event.clientY); }}>
                 <img className="journal-tree" data-last={last || undefined} src={art(last ? "tree_l" : "tree_t")} alt="" />
                 {!last && lines > 1 && <i className="journal-tree-more" style={{ height: (lines - 1) * EXTRA, backgroundImage: art("tree_v") ? `url("${art("tree_v")}")` : undefined }} />}

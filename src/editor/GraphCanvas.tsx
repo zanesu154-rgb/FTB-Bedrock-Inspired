@@ -31,7 +31,7 @@ import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/ra
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
 import { JOURNAL_FLOW } from "../export/journal";
-import { journalPathRouter, snapJournalGrid, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
+import { journalPathRouter, JOURNAL_COLUMN_STEP, journalMetrics, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP } from "./journalLines";
 
 const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: -1, y: -1 }, cursor: "nwse-resize" }, { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
@@ -428,8 +428,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     const origin = quests.find(quest => quest.id === current.id);
     if (!origin) return;
     const raw = snapToAxes({ x: point.x + current.ox, y: point.y + current.oy }, quests.filter(({ id }) => !ids.includes(id)));
-    const snapped = journal ? { x: snapJournalGrid(raw.x), y: snapJournalGrid(raw.y) } : raw;
-    const delta = { x: Math.round(snapped.x - origin.x), y: Math.round(snapped.y - origin.y) };
+    const delta = { x: Math.round(raw.x - origin.x), y: Math.round(raw.y - origin.y) };
     // The tour grid is 16 units. Snap near the illustrated destination.
     if (viewport.current?.closest('[data-demo-step="drag"]') && Math.abs(delta.x - 16) <= 6 && Math.abs(delta.y) <= 6) {
       delta.x = 16;

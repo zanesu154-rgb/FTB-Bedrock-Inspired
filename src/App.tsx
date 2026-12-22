@@ -1121,6 +1121,26 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const [insertion, setInsertion] = useState<{ key: string; position: TreePosition }>();
   const dragged = useRef<TreeItem | null>(null);
   const [foldedGroups, setFoldedGroups] = useState<Record<string, boolean>>({});
+  const aside = useRef<HTMLElement>(null);
+  // Follow navigation from the canvas: unfold the current chapter's group, then bring its entry into view.
+  useEffect(() => {
+    const campaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+    const group = campaign?.chapters.find(entry => entry.id === state.chapterId)?.group;
+    if (group) setFoldedGroups(current => {
+      const key = `group/${state.campaignId}/${group}`;
+      return current[key] ? { ...current, [key]: false } : current;
+    });
+    const frame = requestAnimationFrame(() => {
+      const root = aside.current;
+      const active = root?.querySelector(".tree-entry.active");
+      if (!root || !active || !root.clientHeight) return;
+      const box = root.getBoundingClientRect();
+      const row = active.getBoundingClientRect();
+      if (row.top < box.top) root.scrollTop += row.top - box.top;
+      else if (row.bottom > box.bottom) root.scrollTop += row.bottom - box.bottom;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [state.campaignId, state.chapterId, state.pageId]);
   const boardKey = state.config.bounty?.titleKey ?? defaultBoardTitleKey;
   // Before the board is enabled the tree entry is a built-in action, not a project reference.
   const boardTitle = (state.config.bounty ? resolveProjectText(state.lang, state.locale, boardKey).value
@@ -1251,7 +1271,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   const quests = state.config.campaigns.flatMap(campaign => campaign.quests);
   const current = state.config.campaigns.find(campaign => campaign.id === state.campaignId)?.quests.filter(
     quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? [];
-  return <aside data-tour="tree" className="pack-col editor-tree">
+  return <aside ref={aside} data-tour="tree" className="pack-col editor-tree">
     {iconPicker && <IconGrid value={iconPicker.value} close={() => setIconPicker(undefined)} choose={icon => {
       iconPicker.choose(icon);
       setIconPicker(undefined);

@@ -260,6 +260,14 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   return { built: result.built, pageControl, scrollThumb: skinId === "journal" ? chest.journal_scroll_thumb : chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
+/** The quest an open journal book shows: the selected one, else the current one, else the page's first. */
+function bookQuest(state: ReturnType<typeof useEditor.getState>, current?: string): string | null {
+  const quests = state.config.campaigns.find(entry => entry.id === state.campaignId)?.quests ?? [];
+  const selected = state.selection?.kind === "quest" ? state.selection.id : undefined;
+  const here = quests.filter(quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId);
+  return (quests.find(quest => quest.id === selected) ?? here.find(quest => quest.id === current) ?? here[0])?.id ?? null;
+}
+
 export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
   onSkippedPages: (ids: string[]) => void;
   resetSimulation: number; liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
@@ -281,10 +289,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     return cached?.artifact ? cached : undefined;
   });
   // While a refresh is generating, keep showing the last preview of the same project and look.
+  // The journal book lists every page at once, so its preview also survives a page change.
   const fresh = ready === findPreview(state) ? ready?.artifact : undefined;
   const stale = ready?.artifact && ready.inputs.projectId === state.projectId && ready.inputs.skinId === state.skinId &&
-    ready.inputs.bookTarget === state.bookTarget && ready.inputs.campaignId === state.campaignId &&
-    ready.inputs.chapterId === state.chapterId && ready.inputs.pageId === state.pageId ? ready.artifact : undefined;
+    ready.inputs.bookTarget === state.bookTarget && (state.skinId === "journal" || ready.inputs.campaignId === state.campaignId &&
+    ready.inputs.chapterId === state.chapterId && ready.inputs.pageId === state.pageId) ? ready.artifact : undefined;
   const artifact = fresh ?? stale;
   const previewConfig = artifact ? ready?.inputs.config : undefined;
   const [error, setError] = useTransientError();
@@ -364,8 +373,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   }, [widthFit]);
   /** The bounty shown in the journal's edit view. */
   const [boardOffer, setBoardOffer] = useState<string>();
-  /** Quest to open in the book once the bounty board has closed. */
-  const reopenBook = useRef<string | null>(null);
+  const boardWasOpen = useRef(bountyOpen);
   const [boardActive, setBoardActive] = useState(false);
   const [boardRarity, setBoardRarity] = useState<string>();
   const [boardSpecial, setBoardSpecial] = useState<number>();
@@ -420,14 +428,19 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   useEffect(() => {
     // Restoring the graph after the final demonstration also reopens the
     // practice detail. Do not undo that reset when the display effect runs.
-    if (!demoFrame || !editing) setDetail(editing ? reopenBook.current : null);
-    reopenBook.current = null;
+    // Leaving the journal's bounty board returns to the book, not to the flowchart.
+    if (!demoFrame || !editing) setDetail(editing && boardWasOpen.current && state.skinId === "journal" ? bookQuest(useEditor.getState()) : null);
+    boardWasOpen.current = bountyOpen;
     setBoardActive(false);
     setBoardRarity(undefined);
     setBoardSpecial(undefined);
     setBountyAbandon(false);
     setClosed(false);
   }, [editing, bountyOpen, state.projectId, resetSimulation]);
+  // The open journal book follows the sidebar. An empty page has nothing to open, so it shows its flowchart.
+  useEffect(() => {
+    if (editing && state.skinId === "journal") setDetail(current => current && bookQuest(useEditor.getState(), current));
+  }, [editing, state.skinId, state.campaignId, state.chapterId, state.pageId, state.selection]);
   // Edit view: double-click, "打开详情" or Enter opens the selected quest's detail for editing (spec §4.7).
   useEffect(() => {
     if (!editing) return;
@@ -1024,10 +1037,14 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (editing) state.select({ kind: "quest", id: targetQuest.id });
       setDetail(targetQuest.id);
     };
+    /** Player view: the page and selection follow the quest opened in the book. */
+    const followQuest = (target: Quest) => {
+      if (target.chapterId !== state.chapterId || target.pageId !== state.pageId) state.openPage(campaign.id, target.chapterId, target.pageId);
+      state.select({ kind: "quest", id: target.id });
+    };
     // Closing the flowchart returns to the book, as in game: the selected quest, else the first one on this page.
     const openSeriesBook = (target: typeof campaign, chapterId: string) => {
       const first = target.quests.find(quest => quest.chapterId === chapterId) ?? target.quests[0];
-      if (bountyOpen) reopenBook.current = first?.id ?? null;
       state.openPage(target.id, first?.chapterId ?? chapterId, first?.pageId ?? target.chapters.find(entry => entry.id === chapterId)!.pages[0].id);
       if (first) state.select({ kind: "quest", id: first.id });
       setDetail(first?.id ?? null);
@@ -1275,13 +1292,19 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const fitFrame = journalBook ? journalFrame : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
-      const surface = journal && !journalBook ? screen : (journal || paperBoard) && phone ? proofOpen ? screen : { width: journalFrame.width * gui.scale, height: journalFrame.height * gui.scale } : tools.frame && !tools.taskFit ? {
+      // Without proof tools the journal fills the canvas instead of simulating a whole game screen.
+      const journalFit = (journalBook || journal && !phone) && !proofOpen && !overlay?.enabled;
+      // Desktop leaves room for the bookmarks and the clip, which stick out of the book.
+      const margin = phone ? 16 : 28;
+      const surface = (journal || paperBoard) ? !journalFit ? screen : { width: (JOURNAL_BOOK[0] + margin) * gui.scale, height: (JOURNAL_BOOK[1] + margin) * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
       const fit = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
-      // Snap the combined GUI and viewport scale, unless even 1× cannot fit.
-      const fitScale = journalBook && !proofOpen && fit * gui.scale >= 1
-        ? Math.floor(fit * gui.scale) / gui.scale : fit;
+      // Snap the combined GUI and viewport scale to whole device pixels, unless even 1× cannot fit.
+      // Browser zoom changes the CSS pixel, so snapping to CSS pixels would shrink the book when zooming in.
+      const pixelRatio = window.devicePixelRatio || 1;
+      const fitScale = journalFit && fit * gui.scale * pixelRatio >= 1
+        ? Math.floor(fit * gui.scale * pixelRatio + 1e-6) / pixelRatio / gui.scale : fit;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       // Only the detail body should occupy the preview width, independent of book chrome.
       const layer = detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
@@ -1352,7 +1375,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             {editor}
           </div>
         </div>;
-      } else if (displayScale > 0) content = <div className="package-scaled"
+      } else if (displayScale > 0) content = <div className="package-scaled" data-journal-fit={journalFit && !phone ? "" : undefined}
         data-fit-width={zoom === "fit" && !crop ? surface.width * Math.min(space.height / surface.height, 1) : undefined}
         key={state.display} style={{
         width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
@@ -1380,10 +1403,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                 openSeriesBook(campaign, chapter.id);
                 onBounty(false);
               }} openSeries={() => setModal(modalTag("campaign"))} />
-            : journal && editing && !activeDetail ? <JournalFlowShell onClose={openBook}>{editor}</JournalFlowShell>
+            : journal && editing && !activeDetail ? <JournalFlowShell title={text(chapter.titleKey)} onClose={openBook}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
+                  follow={followQuest}
                   flowPages={artifact.built.pages.filter(p => p.campaignId === campaign.id && p.flow)}
                   drawFlow={flow => {
                     const name = "tzgq_flow_" + flow.page.layoutId;
@@ -1554,7 +1578,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   return <div className="package-preview" data-preview-ready={!!fresh} data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
-    {editing && activeDetail && !detailEditor && !fresh && (
+    {editing && activeDetail && !detailEditor && (skinId === "journal" ? !artifact || error : !fresh) && (
       <div className="detail-preparing" role={error ? "alert" : "status"}>
         {error || uiText("ui.preparing") + "…"}
       </div>
