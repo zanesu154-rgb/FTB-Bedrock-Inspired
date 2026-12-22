@@ -170,9 +170,11 @@
   position: absolute;
   left: 0;
   top: 15px;
-  width: 100%;
+  /* The scrollbar sits beside the 102-unit column, so rows keep the exported width (98 after the indent). */
+  width: calc(100% + 4px);
   height: calc(100% - 34px);
 }
+.journal-list .journal-group { width: var(--journal-left-w); box-sizing: border-box; }
 .journal-scroll { overflow: hidden auto; overscroll-behavior: contain; padding-right: 2px; }
 .journal-scroll::-webkit-scrollbar { display: block; width: 2px; }
 .journal-scroll::-webkit-scrollbar-track { background: #c9bc9955; }
@@ -213,7 +215,7 @@
   justify-content: flex-start;
   align-items: flex-start;
   position: relative;
-  padding: 1px 8px 0 19px;
+  padding: 1px 0 0 19px;
 }
 .journal-tree {
   position: absolute;
@@ -250,6 +252,8 @@
 .journal-group [data-journal-quest] .journal-name {
   display: flex;
   flex-direction: column;
+  flex: none;
+  width: var(--journal-wrap-quest);
   position: relative;
   z-index: 1;
 }
@@ -262,8 +266,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Web fonts can draw full-width punctuation a little wider than the game's column. */
-.journal-group [data-journal-quest] .journal-name > span[data-fits] { max-width: none; overflow: visible; }
 .journal-highlight {
   position: absolute;
   left: 17px;

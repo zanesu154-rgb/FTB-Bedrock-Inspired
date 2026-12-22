@@ -325,7 +325,7 @@ export function JournalPreview(props: Props) {
                   width: highlight,
                 }} />)}
                 <span className="journal-name" style={{ WebkitLineClamp: lines } as CSSProperties}>
-                  {nameLines.map((line, index) => <span key={index} data-fits={textWidth(line) <= JOURNAL_WRAP.quest || undefined}><McText text={line} /></span>)}
+                  {nameLines.map((line, index) => <span key={index}><McText text={line} /></span>)}
                 </span>
                 <img className="journal-arrow" src={art("arrow_r")} alt="" />
               </button>;
