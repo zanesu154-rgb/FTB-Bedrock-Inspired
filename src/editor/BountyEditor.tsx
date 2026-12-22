@@ -8,8 +8,8 @@ import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { uiText } from "../ui/siteLanguage";
 import {
-  addBounty, addThreshold, BOUNTY_LIMIT, boardFields, bountyCount, changeBoard, defaultBoardTitleKey, newBounty, Numeric, offerFields,
-  offerText, POOL_LIMIT, poolName, QuestSelect, removeBounty, reputationFields, type DataField,
+  addBounty, addPool, addThreshold, BOUNTY_LIMIT, boardFields, bountyCount, changeBoard, defaultBoardTitleKey, newBounty, offerFields,
+  offerText, POOL_LIMIT, poolFields, poolName, removeBounty, removePool, reputationFields, type DataField,
 } from "./bountyFields";
 import { selectBounty, useBountySelection } from "./bountySelection";
 import { useCarouselIcon } from "./entityArtMotion";
@@ -114,7 +114,7 @@ export function BountyEditor() {
       <PoolEditor board={board} pool={entry} />
     </details>)}
     <div className="bounty-actions">
-      <button type="button" className="ghost" disabled={bountyCount(board) >= BOUNTY_LIMIT} onClick={() => addBounty()}>+ {uiText("ui.bountyPools")}</button>
+      <button type="button" className="ghost" disabled={bountyCount(board) >= BOUNTY_LIMIT} onClick={addPool}>+ {uiText("ui.bountyPools")}</button>
       <button type="button" className="danger" onClick={() => state.setBounty(undefined)}>{uiText("ui.disableBountyBoard")}</button>
     </div>
   </section>;
@@ -123,14 +123,10 @@ export function BountyEditor() {
 function PoolEditor({ board, pool }: { board: BountyBoard; pool: BountyPool }) {
   const state = useEditor();
   const journal = state.skinId === "journal";
-  const update = (patch: Partial<BountyPool>) => changeBoard({ pools: board.pools.map(entry => entry.id === pool.id ? { ...entry, ...patch } : entry) });
   return <>
     <div className="bounty-fields">
-      <Numeric label="ui.poolWeight" value={pool.weight} min={1} onChange={weight => weight && update({ weight })} />
-      <Numeric label="ui.minimumReputation" value={pool.requires?.reputation} onChange={reputation => update({ requires: { ...pool.requires, reputation } })} />
-      <QuestSelect label="ui.prerequisiteQuests" value={pool.requires?.questId ?? ""}
-        onChange={questId => update({ requires: { ...pool.requires, questId: questId || undefined } })} />
-      <button type="button" disabled={board.pools.length <= 1} onClick={() => { changeBoard({ pools: board.pools.filter(entry => entry.id !== pool.id) }); selectBounty(); }}>{uiText("ui.removePool")}</button>
+      <Fields fields={poolFields(board, pool)} />
+      <button type="button" disabled={board.pools.length <= 1} onClick={() => removePool(pool.id)}>{uiText("ui.removePool")}</button>
     </div>
     <div className={journal ? "bounty-cards bounty-rows" : "bounty-cards"}>{pool.bounties.map(offer => <button type="button" key={offer.id} onClick={() => selectBounty({ kind: "bounty", id: offer.id })}>
       {journal ? <OfferRow offer={offer} /> : <><Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span></>}

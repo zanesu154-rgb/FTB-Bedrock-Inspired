@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "Vagas +{n}",
   "ui.bounty.discount": "{n}% de desconto",
   "validation.bountyP0RequiresAQuestThatDoes": "O contrato {p0} exige uma missão que não existe.",
-  "ui.bounty.limit": "Tempo limite"
+  "ui.bounty.limit": "Tempo limite",
+  "ui.bounty.tabBounties": "Contratos",
+  "ui.bounty.tabPools": "Grupos",
+  "ui.bounty.poolSettings": "Ajustes do grupo",
+  "ui.bounty.poolId": "ID do grupo",
+  "ui.bounty.poolIdTaken": "Outro grupo já usa este ID.",
+  "ui.bounty.poolIdInvalid": "Digite um ID de grupo válido."
 }

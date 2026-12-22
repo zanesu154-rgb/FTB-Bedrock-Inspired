@@ -246,7 +246,7 @@ export function bountySource(board: BountyBoard, d: number, icon: (id: string) =
   let sequence = 0;
   return `export default ${JSON.stringify({
     ...board, ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d),
-    pools: board.pools.map(pool => ({ ...pool, bounties: pool.bounties.map(bounty => ({
+    pools: board.pools.map(({ name: _name, ...pool }) => ({ ...pool, bounties: pool.bounties.map(bounty => ({
       id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
       requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,

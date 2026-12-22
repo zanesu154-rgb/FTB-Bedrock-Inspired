@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "槽位 +{n}",
   "ui.bounty.discount": "折扣 {n}%",
   "validation.bountyP0RequiresAQuestThatDoes": "悬赏 {p0} 的前置任务不存在。",
-  "ui.bounty.limit": "限时"
+  "ui.bounty.limit": "限时",
+  "ui.bounty.tabBounties": "悬赏",
+  "ui.bounty.tabPools": "悬赏池",
+  "ui.bounty.poolSettings": "池设置",
+  "ui.bounty.poolId": "悬赏池 ID",
+  "ui.bounty.poolIdTaken": "ID 已被其他悬赏池使用。",
+  "ui.bounty.poolIdInvalid": "请输入有效的悬赏池 ID。"
 }

@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "Slots +{n}",
   "ui.bounty.discount": "{n}% off",
   "validation.bountyP0RequiresAQuestThatDoes": "Bounty {p0} requires a quest that does not exist.",
-  "ui.bounty.limit": "Time limit"
+  "ui.bounty.limit": "Time limit",
+  "ui.bounty.tabBounties": "Bounties",
+  "ui.bounty.tabPools": "Pools",
+  "ui.bounty.poolSettings": "Pool settings",
+  "ui.bounty.poolId": "Pool ID",
+  "ui.bounty.poolIdTaken": "Another pool already uses this ID.",
+  "ui.bounty.poolIdInvalid": "Enter a valid pool ID."
 }

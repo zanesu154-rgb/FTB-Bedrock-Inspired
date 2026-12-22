@@ -48,7 +48,7 @@ import { openContextMenu } from "./ContextMenu";
 import type { Bounty, Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
-import { conditionProgressText } from "./EntryVisuals";
+import { conditionProgressText, EntryPlus } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, tooltipBounds, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
@@ -70,9 +70,12 @@ import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSl
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 import { bountyActions } from "./BountyEditor";
-import { addThreshold, boardFields, offerFields, removeBounty, reputationFields, useAddBounty } from "./bountyFields";
-import { selectBounty, useBountySelection } from "./bountySelection";
-import { JournalBoardPage, JournalDataRows } from "./JournalDataRows";
+import {
+  addBounty, addPool, addThreshold, BOUNTY_LIMIT, boardFields, bountyCount, offerFields, POOL_LIMIT, poolFields, poolName, removeBounty, removePool,
+  reputationFields, useAddBounty,
+} from "./bountyFields";
+import { leavePools, selectBounty, useBountySelection } from "./bountySelection";
+import { JournalBoardPage, JournalDataRows, JournalDivider, JournalPoolBounty } from "./JournalDataRows";
 import { journalBoard } from "./journalBoard";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
@@ -374,7 +377,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       savedScroll.current = null;
     }
   }, [widthFit]);
-  const boardSelection = useBountySelection(state.config.bounty, true);
+  const boardSelection = useBountySelection(state.config.bounty);
   const newOffer = useAddBounty(state.config.bounty);
   const boardWasOpen = useRef(bountyOpen);
   const [boardActive, setBoardActive] = useState(false);
@@ -600,19 +603,41 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const boardPages = (view: { titleKey: string }, offer: Bounty) => {
       const board = config.bounty!;
       const rows = { icon: journalArt.icon, phone: !!phone };
+      const page = { subtitle: text(view.titleKey), art: journalArt.icon };
+      const pool = boardSelection.kind === "pool" ? board.pools.find(entry => entry.id === boardSelection.id) : undefined;
       return {
         info: {
-          open: boardSelection.kind !== "bounty", select: () => selectBounty(),
-          page: <JournalBoardPage title={text("tzgq.ui.journal_board_info")} subtitle={text(view.titleKey)} icon={board.icon} art={journalArt.icon}>
+          open: boardSelection.kind === "info", select: () => selectBounty(),
+          page: <JournalBoardPage kind="board" title={text("tzgq.ui.journal_board_info")} icon={board.icon} {...page}>
             <JournalDataRows fields={boardFields(board)} {...rows} />
-            <div className="journal-count">{text("tzgq.ui.bounty_reputation")}<i /></div>
+            <JournalDivider>{text("tzgq.ui.bounty_reputation")}</JournalDivider>
             <JournalDataRows fields={reputationFields(board)} {...rows} />
             <button type="button" className="journal-action journal-settings-action" data-journal-threshold="" onClick={addThreshold}>+ {uiText("ui.reputationThreshold")}</button>
           </JournalBoardPage>,
         },
+        pools: {
+          open: !!pool,
+          show: (open: boolean) => open ? selectBounty({ kind: "pool", id: (board.pools.find(entry => entry.bounties.some(item =>
+            boardSelection.kind === "bounty" && item.id === boardSelection.id)) ?? board.pools[0]).id }) : leavePools(),
+          rows: board.pools.map(entry => ({ id: entry.id, name: poolName(board, entry), selected: entry === pool })),
+          select: (id: string) => selectBounty({ kind: "pool", id }),
+          add: bountyCount(board) < BOUNTY_LIMIT ? () => addPool() : undefined,
+          page: pool && <JournalBoardPage key={pool.id} kind="pool" title={poolName(board, pool)} icon={pool.bounties[0].icon} {...page}>
+            <div className="journal-count">{uiText("ui.bounty")}<i /><b>{pool.bounties.length}</b></div>
+            {pool.bounties.map(entry => <JournalPoolBounty key={entry.id} offer={entry} name={text(entry.titleKey)} art={journalArt.icon}
+              rarity={text("tzgq.ui.bounty_rarity_" + (entry.rarity ?? "common"))} open={() => selectBounty({ kind: "bounty", id: entry.id })} />)}
+            {pool.bounties.length < POOL_LIMIT && bountyCount(board) < BOUNTY_LIMIT && <div className="journal-condition journal-pool-add">
+              <button type="button" className="detail-add" data-journal-pool-add="" aria-label={uiText("ui.bounty")} onClick={() => addBounty(pool.id)}><EntryPlus /></button>
+            </div>}
+            <JournalDivider>{uiText("ui.bounty.poolSettings")}</JournalDivider>
+            <JournalDataRows fields={poolFields(board, pool)} {...rows} />
+            {board.pools.length > 1 && <button type="button" className="journal-action journal-settings-action" data-journal-remove=""
+              onClick={() => removePool(pool.id)}>{uiText("ui.removePool")}</button>}
+          </JournalBoardPage>,
+        },
         add: newOffer.add && ((level: string) => newOffer.add!(level as NonNullable<Bounty["rarity"]>)),
         settings: <>
-          <div className="journal-count">{uiText("ui.bounty.settings")}<i /></div>
+          <JournalDivider>{uiText("ui.bounty.settings")}</JournalDivider>
           <JournalDataRows key={offer.id} fields={offerFields(board, offer, bountyActions(offer).change)} {...rows} />
           {board.pools.some(pool => pool.bounties.length > 1 && pool.bounties.some(entry => entry.id === offer.id)) &&
             <button type="button" className="journal-action journal-settings-action" data-journal-remove="" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}

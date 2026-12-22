@@ -268,10 +268,11 @@ button:focus-visible {
   color: var(--text);
 }
 
-.page-btn.active,
-.tree-btn:hover,
-.page-btn:hover {
+.page-btn.active {
   background: var(--accent-2);
+}
+@media (hover: hover) {
+  .tree-btn:hover, .page-btn:hover { background: var(--accent-2); }
 }
 
 /* Landscape tools and touch actions can be portalled outside the canvas. */
@@ -1099,7 +1100,10 @@ dialog.modal-root[open] {
   overflow-wrap: anywhere;
 }
 
-.tree-entry:hover,
+/* Touch keeps :hover on the last tapped row, which would look like a second selection. */
+@media (hover: hover) {
+  .tree-entry:hover { background: var(--accent-2); }
+}
 .tree-entry.active {
   background: var(--accent-2);
 }
@@ -2858,7 +2862,7 @@ body:has(.tour-dialog) .update-banner { display: none; }
 }
 .project-list-row > button[aria-haspopup] { justify-content: center; text-align: center; }
 
-.bounty-tree .tree-btn small { color: var(--muted); }
+.bounty-tree > .tree-children { margin-left: 6px; }
 .bounty-add { color: var(--muted); }
 .bounty-back { justify-self: start; }
 .bounty-pool-list { display: grid; gap: .5rem; }

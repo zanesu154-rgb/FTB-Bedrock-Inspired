@@ -69,7 +69,7 @@ import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
 import { BountyEditor } from "./editor/BountyEditor";
-import { addBounty, BOUNTY_LIMIT, bountyCount, defaultBoardTitleKey, POOL_LIMIT, poolName } from "./editor/bountyFields";
+import { addBounty, addPool, BOUNTY_LIMIT, bountyCount, defaultBoardTitleKey, POOL_LIMIT, poolName } from "./editor/bountyFields";
 import { selectBounty, useBountySelection } from "./editor/bountySelection";
 import { bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
@@ -1366,21 +1366,27 @@ function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: () => void })
     if (area.top < box.top) root.scrollTop += area.top - box.top;
     else if (area.bottom > box.bottom) root.scrollTop += area.bottom - box.bottom;
   }, [id]);
+  const row = (current: boolean, caption: React.ReactNode, open: () => void,
+    props: React.ComponentPropsWithoutRef<"button"> & { "data-bounty-pool"?: string; "data-bounty"?: string } = {}, extra?: React.ReactNode) =>
+    <button type="button" className={"tree-entry" + (current ? " active" : "") + ("disabled" in props ? " bounty-add" : "")} aria-current={current}
+      onClick={() => { open(); onOpen(); }} {...props}><span>{caption}</span>{extra}</button>;
   return <section className="current-tasks bounty-tree" ref={list}>
     <h3>{uiText("ui.bounty.tree")}</h3>
-    <button className="tree-btn" aria-current={selection.kind === "info"} onClick={() => { selectBounty(); onOpen(); }}>{uiText("ui.journal.board_info")}</button>
-    {board.pools.map(pool => <div key={pool.id}>
-      <button className="tree-btn" data-bounty-pool={pool.id} aria-current={selection.kind === "pool" && id === pool.id}
-        onClick={() => { selectBounty({ kind: "pool", id: pool.id }); onOpen(); }}><strong>{poolName(board, pool)}</strong> <small>{pool.bounties.length}</small></button>
-      <div className="tree-children">
-        {pool.bounties.map(offer => <button className="tree-btn" key={offer.id} data-bounty={offer.id} aria-current={selection.kind === "bounty" && id === offer.id}
-          onClick={() => { selectBounty({ kind: "bounty", id: offer.id }); onOpen(); }}>{localized(lang, locale, offer.titleKey)}<IssueBadge
-            issues={issues.filter(issue => issue.code.startsWith("bounty.") && issue.loc?.questId === offer.id)} /></button>)}
-        <button className="tree-btn bounty-add" disabled={full || pool.bounties.length >= POOL_LIMIT}
-          onClick={() => { addBounty(pool.id); onOpen(); }}>+ {uiText("ui.bounty")}</button>
-      </div>
-    </div>)}
-    <button className="tree-btn bounty-add" disabled={full} onClick={() => { addBounty(); onOpen(); }}>+ {uiText("ui.bounty.newPool")}</button>
+    <div className="tree-children">
+      <div>{row(selection.kind === "info", uiText("ui.journal.board_info"), () => selectBounty())}</div>
+      {board.pools.map(pool => <div key={pool.id}>
+        {row(selection.kind === "pool" && id === pool.id, <strong>{poolName(board, pool)}</strong>, () => selectBounty({ kind: "pool", id: pool.id }),
+          { "data-bounty-pool": pool.id, title: pool.id }, <small>{pool.bounties.length}</small>)}
+        <div className="tree-children">
+          {pool.bounties.map(offer => <div key={offer.id}>
+            {row(selection.kind === "bounty" && id === offer.id, localized(lang, locale, offer.titleKey), () => selectBounty({ kind: "bounty", id: offer.id }),
+              { "data-bounty": offer.id }, <IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty.") && issue.loc?.questId === offer.id)} />)}
+          </div>)}
+          <div>{row(false, "+ " + uiText("ui.bounty"), () => addBounty(pool.id), { disabled: full || pool.bounties.length >= POOL_LIMIT })}</div>
+        </div>
+      </div>)}
+      <div>{row(false, "+ " + uiText("ui.bounty.newPool"), addPool, { disabled: full })}</div>
+    </div>
   </section>;
 }
 

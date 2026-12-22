@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { publicUrl } from "../publicUrl";
+import { rarityInk } from "../schema/bounty";
+import type { Bounty } from "../schema/quest";
 import { rewardArt } from "../export/detailUi";
 import { vanillaTextureUrl } from "../skin/itemArt";
 import { uiText } from "../ui/siteLanguage";
@@ -69,12 +71,30 @@ function DataIcon({ field, icon }: { field: DataField; icon: (id: string) => str
   return src ? <img alt="" src={src} /> : null;
 }
 
-/** The board's own page in edit view. It lists the settings; a player's reputation and totals belong to the player view. */
-export function JournalBoardPage({ title, subtitle, icon, art, children }: {
-  title: string; subtitle: string; icon: string; art: (id: string) => string | null | undefined; children: ReactNode;
+export const JournalDivider = ({ children }: { children: ReactNode }) => <div className="journal-count journal-divider"><i />{children}<i /></div>;
+
+/** A bounty listed on its pool's page, drawn like a condition: name above, rarity below. */
+export function JournalPoolBounty({ offer, name, rarity, art, open }: {
+  offer: Bounty; name: string; rarity: string; art: (id: string) => string | null | undefined; open: () => void;
+}) {
+  const src = useCarouselIcon(art(offer.icon), offer.icon);
+  return <div className="journal-condition">
+    <div className="journal-slot">{src && <img alt="" src={src} />}</div>
+    <div className="journal-condition-name">{name}</div>
+    <div className="journal-progress" style={{ color: rarityInk[offer.rarity ?? "common"] }}>{rarity}</div>
+    <button type="button" className="journal-row-button" data-journal-pool-bounty={offer.id} aria-label={name + " " + rarity} onClick={open} />
+  </div>;
+}
+
+/**
+ * A page of the bounty editor that is not a bounty: the board or a pool.
+ * It lists settings; a player's reputation and totals belong to the player view.
+ */
+export function JournalBoardPage({ kind, title, subtitle, icon, art, children }: {
+  kind: "board" | "pool"; title: string; subtitle: string; icon: string; art: (id: string) => string | null | undefined; children: ReactNode;
 }) {
   const src = useCarouselIcon(art(icon), icon);
-  return <div className="journal-detail" data-journal-board="">
+  return <div className="journal-detail" data-journal-board={kind}>
     <div className="journal-heading">
       <div className="journal-icon">{src && <img alt="" src={src} />}</div>
       <div className="journal-heading-title"><span>{title}</span></div>

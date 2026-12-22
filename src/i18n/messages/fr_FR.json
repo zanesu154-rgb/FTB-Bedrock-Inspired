@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "Empl. +{n}",
   "ui.bounty.discount": "{n} % de remise",
   "validation.bountyP0RequiresAQuestThatDoes": "La prime {p0} exige une quête qui n'existe pas.",
-  "ui.bounty.limit": "Temps limité"
+  "ui.bounty.limit": "Temps limité",
+  "ui.bounty.tabBounties": "Primes",
+  "ui.bounty.tabPools": "Groupes",
+  "ui.bounty.poolSettings": "Réglages du groupe",
+  "ui.bounty.poolId": "ID du groupe",
+  "ui.bounty.poolIdTaken": "Un autre groupe utilise déjà cet ID.",
+  "ui.bounty.poolIdInvalid": "Saisissez un ID de groupe valide."
 }
