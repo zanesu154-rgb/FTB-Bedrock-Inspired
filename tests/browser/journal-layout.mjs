@@ -32,8 +32,14 @@ try {
   const capture = async name => {
     await detail("ready").waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const box = await book.boundingBox();
-    const port = await page.locator(".package-viewport").boundingBox();
+    // A viewport change reaches the book one resize observation later.
+    let box, port;
+    for (let i = 0; i < 40; i++) {
+      box = await book.boundingBox();
+      port = await page.locator(".package-viewport").boundingBox();
+      if (box.y >= port.y - 1 && box.y + box.height <= port.y + port.height + 1) break;
+      await page.waitForTimeout(50);
+    }
     assert.ok(box.width > 200 && box.height > 100 && box.y >= port.y - 1 && box.y + box.height <= port.y + port.height + 1);
     const measurements = await book.evaluate(root => {
       const rect = selector => root.querySelector(selector).getBoundingClientRect();
