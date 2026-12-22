@@ -1,3 +1,4 @@
+import { flowNavigationTag, flowNodeTag } from "../../src/editor/journalFlow";
 import { modalTag } from "../../src/export/bookModals";
 import { bountyBoardSchema } from "../../src/schema/quest";
 import { expect, it, vi } from "vitest";
@@ -76,7 +77,7 @@ async function journal(description = "", wide: Record<string, number> = {}, mode
   };
   const rows = () => view.slots.slice(17).filter(row => row.text !== "|blank|").map(row => row.text.slice(96));
   const index = (id: string) => view.slots.findIndex(slot => slot.action?.id === id);
-  return { view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
+  return { pages: built.pages, view, rows, click, modalClick, index, container, start: built.pages[0].detailStart!, claim, submit };
 }
 
 it("lists visible chapters, masks secrets, skips hidden pages and respects early reveal and folding", async () => {
@@ -297,4 +298,71 @@ it("keeps journal inspect on the detail action slot and hides it after the quest
     complete: true, conditions: { goal: { count: 1, done: true } }, rewards: { gift: { state: "claimed" } },
   }, "complete", false, ...Array(8), true);
   expect(claimed[1]).toBeUndefined();
+});
+
+it("uses the same independent flow state tags as the journal preview", () => {
+  const runtime = loadRuntime<{ flowNodeTag: typeof flowNodeTag; flowNavigationTag: typeof flowNavigationTag }>(
+    "ui/chest.js", ["flowNodeTag", "flowNavigationTag"], { key: () => "" });
+  for (const visibility of ["visible", "secret", "hidden"] as const) {
+    for (const status of ["locked", "active", "claimable", "complete"] as const) {
+      for (const i of [0, 15, 16, 445]) for (const selected of [false, true]) {
+        expect(runtime.flowNodeTag(i, visibility, status, selected)).toBe(flowNodeTag(i, visibility, status, selected));
+      }
+    }
+  }
+  const ribbons = ["ribbon", "selected", "hidden"];
+  for (const prev of [false, true]) for (const next of [false, true]) {
+    expect(runtime.flowNavigationTag(prev, next, ribbons)).toBe(flowNavigationTag(prev, next, ribbons));
+  }
+});
+
+it("opens the selected flow page, pages within a chapter and keeps the original selection on close", async () => {
+  const { click, start, container, index, view, pages } = await journal();
+  const tag = (i: number) => container.getItem(i)?.nameTag;
+  click(index("done"));
+  const before = tag(0);
+  click(start);
+  expect(tag(0)).toBe("|flow:" + pages[0].layoutId + "|");
+  expect(tag(start + 11)).toContain("|s1||v1||c1|");
+  expect(tag(start + 11)).toContain("|n2||v2||r2|");
+  expect(tag(start + 11)).toContain("|q3|");
+  expect(tag(start + 11)).toContain("|n4||v4||l4|");
+  expect(container.getItem(4)?.amount).toBe(1); // Secret nodes cannot be clicked.
+  expect(tag(start + 1)).toBe("|disabled|");
+  expect(container.getItem(start + 1)?.amount).toBe(1);
+  expect(tag(start + 39)).toBe("|next||s0||r1|");
+  click(start + 2);
+  expect(tag(0)).toBe("|flow:" + pages[1].layoutId + "|");
+  expect(tag(start + 11)).toBe("|blank|"); // The page contains just one hidden quest.
+  expect(tag(start + 2)).toBe("|disabled|");
+  expect(container.getItem(start + 2)?.amount).toBe(1);
+  expect(tag(start + 39)).toBe("|prev||s0||r1|");
+  click(start + 1);
+  expect(tag(0)).toBe("|flow:" + pages[0].layoutId + "|");
+  click(start + 4);
+  expect(tag(0)).toBe("|flow:" + pages[2].layoutId + "|");
+  expect(tag(start + 39)).toBe("|r0||s1|");
+  click(start);
+  expect(tag(0)).toBe(before);
+  expect(tag(start + 39)).toBeUndefined();
+  expect(view.slots[index("done")].text).toContain("|selected|");
+});
+
+it("selects visible locked nodes and follows a bookmark to the first page without closing", async () => {
+  const { click, start, container, view, index, pages } = await journal();
+  click(start);
+  click(5); // Locked, but already revealed.
+  expect(view.slots[index("revealed")].text).toContain("|selected|");
+  expect(container.getItem(0)?.nameTag).toContain("|detail:" + pages[0].details![4].id + "|");
+  click(start);
+  click(start + 2);
+  click(start + 3);
+  expect(container.getItem(0)?.nameTag).toBe("|flow:" + pages[0].layoutId + "|");
+  click(start + 4);
+  click(1);
+  expect(view.chapter.id).toBe("extra");
+  expect(view.slots[index("another")].text).toContain("|selected|");
+  expect(container.getItem(0)?.nameTag).toContain("|detail:" + pages[2].details![0].id + "|");
+  click(start);
+  expect(container.getItem(0)?.nameTag).toBe("|flow:" + pages[2].layoutId + "|");
 });

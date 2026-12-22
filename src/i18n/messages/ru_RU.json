@@ -317,6 +317,7 @@
   "ui.journal.verify": "Проверить",
   "ui.journal.submit": "Сдать",
   "ui.journal.related": "Связанные",
+  "ui.journal.showFlowchart": "Показывать кнопку «Схема» в описании задания",
   "ui.journal.flowchart": "Схема",
   "validation.journalPageTooLarge": "Размер страницы {p0} — {p1}×{p2}, ширина превышает предел журнала ({p3})",
   "validation.journalNodeInHeader": "Задание {p0} находится в заголовке схемы",

@@ -11,6 +11,9 @@ export const JOURNAL_FIRST_ROW = 17;
 export const JOURNAL_BOOK = [320, 208] as const;
 /** Fixed flowchart popup. The inner box is the editable area below the title bar. */
 export const JOURNAL_FLOW = { width: 320, height: 210, inner: { x: 4, y: 22, width: 312, height: 184 } } as const;
+// Offsets from detailStart while the flowchart replaces the book. The 28
+// state stacks and the navigation stack are never themselves clicked.
+export const JOURNAL_FLOW_SLOTS = { close: 0, prev: 1, next: 2, ribbon: 3, states: 11, navigation: 39, group: 16 } as const;
 export const JOURNAL_LEFT_PAGE = { x: 10, y: 9, right: 120, bottom: 198 };
 export const JOURNAL_RIGHT_PAGE = { x: 131, y: 8, right: 305, bottom: 199 };
 export const JOURNAL_LEFT_CONTENT = { x: 14, y: 13, width: 102, height: 181 };

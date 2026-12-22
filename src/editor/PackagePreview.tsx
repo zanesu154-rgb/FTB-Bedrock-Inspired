@@ -20,6 +20,7 @@ import { resolveForeground } from "../skin/vanilla-icons";
 import { editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
+import type { FlowView } from "./journalFlow";
 import { JournalPreview } from "./JournalPreview";
 import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT } from "../export/journal";
 import { JournalFlowShell } from "./JournalCanvas";
@@ -178,7 +179,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const chest = result.chestUi as unknown as Record<string, UiControl>;
   const root = chest.tzgq_quest_book.controls![0].tzgq_data;
   const entries = root.controls ?? [];
-  const shared = entries.filter(group => !Object.keys(group).some(name => /^(tzgq_page_|tzgq_detail_|tzgq_bounty_)/.test(name)));
+  const shared = entries.filter(group => !Object.keys(group).some(name => /^(tzgq_page_|tzgq_detail_|tzgq_bounty_|tzgq_flow_)/.test(name)));
   const details = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_detail_"));
   const pages = new Map(entries.flatMap(group => Object.entries(group)).filter(([name]) => name.startsWith("tzgq_page_")));
   const bounty = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_bounty_"));
@@ -195,7 +196,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
       }
       return control;
     }
-    if (name.startsWith("tzgq_modal_")) {
+    if (name.startsWith("tzgq_modal_") || name.startsWith("tzgq_flow_")) {
       const modal = entries.find(group => group[name])?.[name];
       if (!modal) return undefined;
       let control = expanded.get(name);
@@ -248,7 +249,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
     { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
   const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
-  return { built: result.built, pageControl, scrollThumb: chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
+  return { built: result.built, pageControl, scrollThumb: skinId === "journal" ? chest.journal_scroll_thumb : chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
 export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
@@ -1206,6 +1207,17 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             : journal ? artifact
               ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
+                  flowPages={artifact.built.pages.filter(p => p.campaignId === campaign.id && p.flow)}
+                  drawFlow={flow => {
+                    const name = "tzgq_flow_" + flow.page.layoutId;
+                    const sheet = artifact.pageControl(name);
+                    return sheet && <div key={name} className="journal-export-overlay journal-flow-dialog" role="dialog" aria-label={text("tzgq.ui.journal_flowchart")}>
+                      {drawControl(name, sheet, { x: 0, y: 0, width: JOURNAL_BOOK[0], height: JOURNAL_BOOK[1] }, {
+                        ...sceneBase, ...flow, flowSlots: flow.slots, pageSize: flow.page,
+                        act: slot => flow.slots[slot.index]?.activate?.(),
+                      })}
+                    </div>;
+                  }}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
@@ -1394,6 +1406,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
 }
 
 type Scene = {
+  flowSlots?: FlowView["slots"];
   journalChoice?: boolean;
   choiceTarget?: Rect;
   pageSize: { width: number; height: number };
@@ -1572,7 +1585,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);
   const zIndex = scene.bounty && name.startsWith("bounty_slot_") ? `var(--preview-bounty-slot-layer, ${layer})` : layer;
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex, opacity: control.alpha };
-  const className = `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
+  const className = scene.flowSlots ? "json-ui-control" : `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   // While editing, locks would hide the art being edited; the frame colour still shows the state.
   if (scene.editingLayer && (name === "locked_shade" || (name === "node_status" && slot?.data?.startsWith("l|")))) return null;
@@ -1593,6 +1606,23 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   }
   const action = !scene.bounty && slot ? scene.page.actions[slot.index] : undefined;
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
+    if (scene.flowSlots && slot) {
+      const target = scene.flowSlots[slot.index];
+      // Draw all three exported faces at their own size and inset. The hit area
+      // extends past the frame, and a selected node has only a bare button.
+      const face = (key: unknown) => {
+        if (typeof key !== "string") return null;
+        const image = control.controls?.find(group => group[key])?.[key];
+        return image && <span className={"json-ui-button-" + (key === "default" ? "normal" : key)}>
+          {drawControl(key, image, rect, scene, slot)}
+        </span>;
+      };
+      return <button key={name} type="button" className={className + " json-ui-button" + (target.flowAction ? " journal-flow-" + target.flowAction : "")}
+        data-ui-control={name} data-flow-quest={target.questId} data-flow-ribbon={target.ribbonId}
+        style={style} aria-label={stripFormatting(target.label)} disabled={!target.activate} onClick={target.activate}>
+        {face(control.default_control)}{face(control.hover_control)}{face(control.pressed_control)}
+      </button>;
+    }
     const highlight = control.controls?.find(group => group.highlight)?.highlight;
     const defaultControl = control.default_control;
     const normal = typeof defaultControl === "string" ? control.controls?.find(group => group[defaultControl])?.[defaultControl] : undefined;
@@ -1636,7 +1666,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
-  const descScroll = name === "description_scroll" || name === "chapter_port";
+  const flowPort = !!scene.flowSlots && name === "viewport";
+  const descScroll = name === "description_scroll" || name === "chapter_port" || flowPort;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
@@ -1697,7 +1728,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
 
   </div>;
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
-    horizontal={horizontal} thickness={name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+    horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
     {element}
   </PreviewScroll>;

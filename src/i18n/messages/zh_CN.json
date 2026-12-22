@@ -317,6 +317,7 @@
   "ui.journal.verify": "校验",
   "ui.journal.submit": "提交",
   "ui.journal.related": "相关",
+  "ui.journal.showFlowchart": "在任务详情中显示「流程图」按钮",
   "ui.journal.flowchart": "流程图",
   "validation.journalPageTooLarge": "页面 {p0} 为 {p1}×{p2}，超过日志版式宽度上限 {p3}",
   "validation.journalNodeInHeader": "任务 {p0} 落在流程图标题栏里",

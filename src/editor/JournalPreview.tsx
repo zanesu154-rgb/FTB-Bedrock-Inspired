@@ -22,10 +22,14 @@ import { conditionProgressText } from "./EntryVisuals";
 import { McText, stripFormatting } from "./mcText";
 import { resolveProjectText } from "../schema/projectText";
 import type { Texture } from "./UiTexture";
+import type { BuiltPage } from "../export/layout";
+import { journalFlowView, type FlowView } from "./journalFlow";
 import "./journalPreview.css";
 
 type Props = {
   edit?: { quest: Quest; phone: boolean; select: (quest: Quest) => void };
+  flowPages?: BuiltPage[];
+  drawFlow?: (view: FlowView) => ReactNode;
   claimed?: (quest: Quest, index: number) => boolean;
   campaign: Campaign;
   campaigns?: Campaign[];
@@ -140,6 +144,7 @@ export function JournalPreview(props: Props) {
   const { campaign, text, status, visibility, unlocked, pinned, textures } = props;
   const lang = useEditor(state => state.lang);
   const siteLocale = useEditor(state => state.siteLocale);
+  const [flow, setFlow] = useState<Pick<Quest, "chapterId" | "pageId">>();
   const [linked, setLinked] = useState<Set<string>>();
   const [scope, setScope] = useState<string>();
   const [filter, setFilter] = useState<typeof filters[number]>("all");
@@ -176,10 +181,11 @@ export function JournalPreview(props: Props) {
   useEffect(() => {
     if (selection?.kind === "quest") setSelected(selection.id);
   }, [selection]);
+  const chart = flow && !props.edit && quest && props.flowPages?.find(p => p.chapterId === flow.chapterId && p.pageId === flow.pageId);
   useEffect(() => {
-    if (!quest) return;
+    if (!quest || chart) return;
     book.current?.querySelector(`[data-journal-quest="${CSS.escape(quest.id)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [quest?.id]);
+  }, [quest?.id, chart]);
   const links = quest && props.related[quest.id];
   const related = links && campaign.quests.filter(q =>
     (links.includes("quest:" + q.id) || links.includes("page:" + q.pageId) || links.includes("chapter:" + q.chapterId)) &&
@@ -205,7 +211,25 @@ export function JournalPreview(props: Props) {
     return next;
   });
   const ask = (target: Quest, prompt: string) => setConfirm({ quest: target, prompt });
-  return <div className="journal-book" data-editing={props.edit ? "" : undefined} ref={book} style={sprites as CSSProperties}>
+  const closeFlow = () => setFlow(undefined);
+  const dialog = chart && quest && props.drawFlow?.(journalFlowView(chart, chapters, quest, {
+    visibility, status, text, unlocked, close: closeFlow,
+    navigate: (chapterId, pageId) => setFlow({ chapterId, pageId }),
+    pick: target => {
+      setScope(target.chapterId);
+      setFilter("all");
+      setLinked(undefined);
+      setFolded(current => {
+        const next = new Set(current);
+        next.delete(target.chapterId);
+        next.delete("@pins");
+        return next;
+      });
+      setSelected(target.id);
+      closeFlow();
+    },
+  }));
+  return <><div className="journal-book" inert={!!dialog} data-editing={props.edit ? "" : undefined} ref={book} style={sprites as CSSProperties}>
     {chapters.slice(0, JOURNAL_RIBBONS).map((chapter, i) => {
       const enabled = unlocked(chapter);
       if (!enabled && chapter.hiddenUntilUnlocked) return null;
@@ -284,6 +308,7 @@ export function JournalPreview(props: Props) {
       {props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
+        openFlow={props.flowPages?.length ? () => setFlow({ chapterId: quest.chapterId, pageId: quest.pageId }) : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
     </div>
     <img className="journal-clip" src={art("clip")} alt="" />
@@ -297,7 +322,7 @@ export function JournalPreview(props: Props) {
         </div>
       </div>
     </div>}
-  </div>;
+  </div>{dialog}</>;
 }
 
 function JournalStamp({ text, color }: { text: string; color: string }) {
@@ -357,8 +382,8 @@ function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string;
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed }:
-  Props & { fields?: JournalFields; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
+function JournalDetail({ campaign, text, details, icon, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed }:
+  Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
   const detailId = details.find(entry => entry.quest.id === quest.id)?.id;
@@ -367,6 +392,8 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
   const pin = activePin ? "unpin" : "pin";
   const chapter = campaign.chapters.find(c => c.id === quest.chapterId);
   const addCondition = fields?.add("conditions");
+  const batch = state === "claimable" && quest.rewards.filter((entry, i) =>
+    entry.type !== "choice" && !isClaimed?.(quest, i)).length >= 2;
   const finished = quest.conditions.filter(() => done).length;
   return <div className="journal-detail" data-journal-detail={quest.id}>
     <div className="journal-heading">
@@ -432,9 +459,12 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         <button className="journal-pin journal-action" aria-pressed={activePin} onClick={() => togglePin(quest)}>
           <img src={image(prefix + "icon_" + pin)} alt="" />{text("tzgq.ui." + pin)}
         </button>}
+      {openFlow && <button className="journal-flow-open journal-action" onClick={openFlow}>{label("flowchart")}</button>}
       {state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.inspect")}</button>}
-      {state === "claimable" && <button className="journal-claim journal-action" onClick={() => ask(quest, "tzgq.ui.claim_prompt")}>{text("tzgq.ui.claim")}</button>}
-      {state === "claimable" && quest.rewards.length > 1 && <button className="journal-claim-all journal-action" onClick={() => ask(quest, "tzgq.ui.claim_all_quest_prompt")}>{text("tzgq.ui.claim_all_quest")}</button>}
+      {state === "claimable" && <button className={`journal-claim journal-action${batch ? " journal-claim-all" : ""}`}
+        onClick={() => ask(quest, batch ? "tzgq.ui.claim_all_quest_prompt" : "tzgq.ui.claim_prompt")}>
+        {text(batch ? "tzgq.ui.claim_all_quest" : "tzgq.ui.claim")}
+      </button>}
     </div>}
   </div>;
 }

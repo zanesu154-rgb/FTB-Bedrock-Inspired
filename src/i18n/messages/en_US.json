@@ -317,6 +317,7 @@
   "ui.journal.verify": "Verify",
   "ui.journal.submit": "Submit",
   "ui.journal.related": "Related",
+  "ui.journal.showFlowchart": "Show the Flowchart button in quest details",
   "ui.journal.flowchart": "Flowchart",
   "validation.journalPageTooLarge": "Page {p0} is {p1}×{p2}, exceeding the journal width limit of {p3}",
   "validation.journalNodeInHeader": "Quest {p0} sits in the flowchart title bar",

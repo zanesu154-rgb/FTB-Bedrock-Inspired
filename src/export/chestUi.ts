@@ -1,5 +1,5 @@
 import { journalDetails } from "./journalDetailUi";
-import { journalUi } from "./journalUi";
+import { journalUi, journalFlowPages } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
@@ -365,7 +365,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
-  const pageControls = layout ? [{ tzgq_journal: layout.book }] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
+  const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
@@ -396,7 +396,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...(details.length || bountyDetails.length || paper?.controls.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),
     ...(details.length || bountyDetails.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
-    ...(Object.keys(scrollContents).length || details.length || bountyDetails.length ? { graph_scroll_thumb: scrollThumb } : {}),
+    ...(!journal && Object.keys(scrollContents).length || details.length || bountyDetails.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
     small_chest_screen: {
       "$new_container_title|default": "$container_title",

@@ -118,7 +118,7 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
           }
           continue;
         }
-        const name = typeof target === "string" && /^chest\.(graph|sidebar)_scroll_content_\w+$/.test(target) ? target.slice(6) : "";
+        const name = typeof target === "string" && /^chest\.((graph|sidebar)_scroll_content|journal_flow)_\w+$/.test(target) ? target.slice(6) : "";
         const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer || group.chapter_rows);
         if (!layer) throw Error(uiText("error.chestTemplates.72", { p0: String(target) }));
         Object.assign(output, expand(layer, variables, stack));

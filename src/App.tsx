@@ -1799,6 +1799,8 @@ function LangEditor() {
 }
 
 export function SkinPanel() {
+  const showFlowchart = useEditor(state => state.config.journalFlowchart !== false);
+  const setJournalFlowchart = useEditor(state => state.setJournalFlowchart);
   const edgeWidth = useEditor(state => state.edgeWidth);
   const bookTarget = useEditor(state => state.bookTarget);
   const setBookTarget = useEditor(state => state.setBookTarget);
@@ -1839,7 +1841,9 @@ export function SkinPanel() {
         </MiddleSelect>
       </label>
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
-      {skinId !== "journal" && <BookBackgroundCard />}
+      {skinId === "journal"
+        ? <Switch checked={showFlowchart} onChange={setJournalFlowchart}>{uiText("ui.journal.showFlowchart")}</Switch>
+        : <BookBackgroundCard />}
       <BookItemPanel />
       <section className="icon-assets">
         <h3>{uiText("ui.iconAssets")}</h3>

@@ -167,7 +167,7 @@ function modal(control: UiControl): UiControl {
   };
 }
 
-function sharedControls(d: number): UiControl {
+function sharedControls(d: number, flow: boolean): UiControl {
   const stamps = (Object.keys(stampColors) as (keyof typeof stampColors)[]).map(state => {
     const hex = stampColors[state];
     const channel = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -175,8 +175,8 @@ function sharedControls(d: number): UiControl {
     return { state, color, key: state === "complete" ? "done" : state };
   });
   const stampPosition = box("100% - 55px", 1, 54, 14);
-  const pinPosition = box(0, 0, "50% - 2px", full);
-  const claimPosition = box("50% + 2px", 0, "50% - 2px", full);
+  const pinPosition = flow ? box(0, 0, 40, full) : box(0, 0, "50% - 2px", full);
+  const claimPosition = flow ? box(92, 0, 54, full) : box("50% + 2px", 0, "50% - 2px", full);
   return gate(DETAIL_PANEL_MARKER, 0, {
     ...panel, size: [full, full], layer: 3,
     controls: [
@@ -199,6 +199,7 @@ function sharedControls(d: number): UiControl {
             const key = tag === "unpin" ? "unpin" : "pin";
             return { [tag]: gate("|" + tag + "|", d + DETAIL_PIN_SLOT, action(d + DETAIL_PIN_SLOT, key, pinPosition, key, "|" + tag + "|")) };
           }),
+          ...(flow ? [{ flowchart: action(d, "journal_flowchart", box(42, 0, 48, full)) }] : []),
           ...["claim", "claim_all_quest", "inspect"].map(tag => ({
             [tag]: gate("|" + tag + "|", d + 1, action(d + 1, tag, claimPosition)),
           })),
@@ -369,6 +370,6 @@ export function journalDetails(
       ],
     }) });
   }
-  controls.push({ journal_shared: sharedControls(d) });
+  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow)) });
   return { controls, definitions };
 }

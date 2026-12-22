@@ -772,8 +772,12 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               loc: { ...ploc, questId: quest.id, field: "deps" } });
           }
         }
-        // Journal slots are paged by campaign. Graph geometry and edge counts
-        // remain editable but are not used to draw this book.
+        // Journal rows can paginate, but flow nodes share one container per page.
+        if (ctx.skin.id === "journal" && config.journalFlowchart !== false) {
+          const slots = containerSlots(onPage.length, !!config.bounty);
+          if (slots > CONTAINER_SLOTS) push({ severity: "error", code: "budget.slots",
+            message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slots }), loc: ploc });
+        }
         if (ctx.skin.id !== "journal") {
           const bounds = pageContentBounds(onPage, drawn, ctx.edgeWidth ?? STROKE);
           const guide = visibleCanvasGuide(book.target, ctx.skin.id, page);

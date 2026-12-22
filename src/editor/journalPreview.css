@@ -571,3 +571,35 @@
   min-height: min(calc(100vw * 224 / 336), 55dvh);
   max-height: min(calc(100vw * 224 / 336), 55dvh);
 }
+
+.journal-buttons:has(.journal-flow-open) {
+  display: grid;
+  grid-template-columns: 40px 48px 54px;
+  gap: 2px;
+  padding-right: 16px;
+}
+.journal-buttons:has(.journal-flow-open) .journal-action {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.journal-buttons .journal-flow-open { grid-column: 2; }
+.journal-flow-dialog {
+  font: 8px / 10px "Journal Latin", "Journal CJK", var(--fallback-font);
+  image-rendering: pixelated;
+}
+.journal-book[inert] { visibility: hidden; }
+.journal-flow-dialog .json-ui-button {
+  appearance: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.journal-flow-dialog .game-scrollbar, .journal-flow-dialog .game-thumb { background: transparent; }
+.journal-flow-dialog .game-scrollbar button { display: none; }

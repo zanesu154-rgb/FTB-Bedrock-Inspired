@@ -145,6 +145,7 @@ function populate(view, snapshot = snapshotFor(view)) {
   const layout = layouts[campaign.id][chapter.id][page.id];
   if (layout.journal) {
     if (view.detail) resetDetail(view, () => {});
+    if (view.journal?.flow) syncSlot(view.container, view.journal.start + 39);
     view.journal = { start: layout.detailStart, filter: "all", folded: new Set(), page: 0 };
     return refreshJournal(view, snapshot, true);
   }
@@ -362,6 +363,97 @@ function selectJournalQuest(view, id, snapshot) {
   view.chapter = chapter;
   view.page = pageForQuest(view.campaign, quest);
   showQuest(view, id, undefined, snapshot);
+}
+
+// Mirror of src/editor/journalFlow.ts. Sixteen status tags share a read-only
+// stack (at most 16 × 15 characters). Clicking a node only removes its button.
+function flowNodeTag(index, visibility, status, selected) {
+  const n = index % 16;
+  if (visibility === "hidden") return "";
+  if (visibility === "secret") return "|q" + n + "|";
+  const badge = status === "locked" ? "l" : status === "claimable" ? "r" : status === "complete" ? "c" : "";
+  return (selected ? "|s" : "|n") + n + "||v" + n + "|" + (badge ? "|" + badge + n + "|" : "");
+}
+
+function flowNavigationTag(prev, next, ribbons) {
+  return (prev ? "|prev|" : "") + (next ? "|next|" : "") + ribbons.map((ribbon, i) =>
+    ribbon === "hidden" ? "" : (ribbon === "selected" ? "|s" : "|r") + i + "|").join("");
+}
+
+// The sheet temporarily owns the container, not the journal selection. Keep the
+// book's chapter, page, detail and list filters intact until a node is chosen.
+function showJournalFlow(view, chapter, page, snapshot) {
+  const { campaign, container, journal, detail } = view;
+  const d = journal.start;
+  const layout = layouts[campaign.id][chapter.id][page.id];
+  const slots = [{ text: "|flow:" + layout.token.slice("TZGQ/v1/".length) + "|" }];
+  const button = action => action ? { text: "|enabled|", action } : { text: "|disabled|" };
+  const tags = [];
+  layout.flow.forEach((id, i) => {
+    const quest = campaign.questsById.get(id);
+    const visibility = questVisibility(quest, snapshot, page);
+    const visible = visibility === "visible";
+    const status = visible ? stateFor(view.scope, campaign, quest, undefined, snapshot) : undefined;
+    slots[1 + i] = button(visible && { kind: "node", id });
+    const group = i >> 4;
+    tags[group] = (tags[group] ?? "") + flowNodeTag(i, visibility, status, id === detail.quest.id);
+  });
+
+  const index = chapter.pages.indexOf(page);
+  const prev = chapter.pages[index - 1], next = chapter.pages[index + 1];
+  slots[d] = button({ kind: "close" });
+  slots[d + 1] = button(prev && { kind: "page", page: prev });
+  slots[d + 2] = button(next && { kind: "page", page: next });
+  const ribbons = campaign.chapters.slice(0, 8).map((target, i) => {
+    const enabled = canUseChapter(view, target, snapshot);
+    const ribbon = !enabled && target.hiddenUntilUnlocked ? "hidden" : chapter === target ? "selected" : "ribbon";
+    slots[d + 3 + i] = button(enabled && { kind: "chapter", chapter: target });
+    return ribbon;
+  });
+  tags.forEach((text, i) => { slots[d + 11 + i] = { text: text || "|blank|" }; });
+  // The first modal slot is available while the flowchart owns input.
+  slots[d + 39] = { text: flowNavigationTag(prev, next, ribbons) || "|blank|" };
+  for (let i = 1; i < slots.length; i++) syncSlot(container, i, slots[i]);
+  syncSlot(container, 0, slots[0]);
+  journal.flow = { chapter, page, slots };
+}
+
+function closeJournalFlow(view, snapshot, quest) {
+  const { journal } = view;
+  journal.flow = undefined;
+  syncSlot(view.container, journal.start + 39);
+  if (quest) {
+    journal.filter = "all";
+    journal.related = undefined;
+    journal.scope = quest.chapterId;
+    journal.folded.delete(quest.chapterId);
+    journal.folded.delete("@pins");
+    selectJournalQuest(view, quest.id, snapshot);
+    const row = journalRows(view, snapshot).findIndex(entry => entry.quest === quest);
+    journal.page = Math.floor(Math.max(0, row) / (journal.start - JOURNAL_FIRST_ROW));
+  }
+  refreshJournal(view, snapshot);
+  if (!quest) updateDetail(view, snapshot);
+}
+
+function pollJournalFlow(view) {
+  const { chapter, page, slots } = view.journal.flow;
+  const clicked = pressedSlot(view.container, slots, 0);
+  if (clicked < 0 && !eligibilityDue(view)) return;
+  if (clicked >= 0) clearButtons(view.player);
+  const snapshot = snapshotFor(view);
+  if (!checkEligibility(view, snapshot)) return forget(view.player.id);
+  const action = slots[clicked]?.action;
+  if (action?.kind === "close" || !canUseChapter(view, chapter, snapshot)) return closeJournalFlow(view, snapshot);
+  if (action?.kind === "page") return showJournalFlow(view, chapter, action.page, snapshot);
+  if (action?.kind === "chapter" && canUseChapter(view, action.chapter, snapshot)) {
+    return showJournalFlow(view, action.chapter, action.chapter.pages[0], snapshot);
+  }
+  if (action?.kind === "node") {
+    const quest = view.campaign.questsById.get(action.id);
+    if (questVisibility(quest, snapshot, page) === "visible") return closeJournalFlow(view, snapshot, quest);
+  }
+  showJournalFlow(view, chapter, page, snapshot);
 }
 
 function journalAction(view, action, snapshot) {
@@ -692,6 +784,10 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   );
 // @journal-begin
   if (view.journal) {
+    // Journal details have no back arrow. Reuse its idle slot for the sheet.
+    if (detail.slots[0]?.action?.kind === "back" && layouts[campaign.id][detail.quest.chapterId][detail.quest.pageId].flow) {
+      detail.slots[0].action = { kind: "flow" };
+    }
     detail.slots[3] = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && relatedQuests(view, snapshot)
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
@@ -776,6 +872,9 @@ function lotteryAction(view, action, snapshot) {
 }
 
 function pollDetail(view) {
+// @journal-begin
+  if (view.journal?.flow) return pollJournalFlow(view);
+// @journal-end
   const { detail, player, campaign, scope, container } = view;
   const snapshot = snapshotFor(view);
   let cooldownRefresh = false;
@@ -836,6 +935,7 @@ function pollDetail(view) {
       return;
     }
 // @journal-begin
+    if (view.journal && action.kind === "flow") return showJournalFlow(view, view.chapter, view.page, snapshot);
     if (view.journal && action.kind === "related") {
       Object.assign(view.journal, { related: relatedQuests(view, snapshot), filter: "all", page: 0, scope: undefined, folded: new Set() });
       refreshJournal(view, snapshot, true);
