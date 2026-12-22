@@ -170,7 +170,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const [edgeHit, setEdgeHit] = useState<EdgeHit>();
   const finger = useRef<{ id?: string; moved: boolean; edge?: EdgeHit } | null>(null);
   const heldMenu = useRef<Point | null>(null);
-  const lastTap = useRef<{ id: string; at: number } | null>(null);
+  const lastTap = useRef<{ id?: string; at: number; x: number; y: number } | null>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinching = useRef(false);
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; screenToPage?: DOMMatrix; px: number; py: number; ox: number; oy: number } | null>(null);
@@ -747,8 +747,16 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           } else if (pending.edge) {
             setEdgeHit(pending.edge);
             select({ kind: "edge", index: pending.edge.index });
-          } else if (!id) select(null);
-          else if (multi) {
+          } else if (!id) {
+            select(null);
+            if (multi || tapDistance > 3) return;
+            // A second tap on the same empty spot adds a quest there, like a double-click.
+            if (recent && !recent.id && event.timeStamp - recent.at < 350
+              && Math.hypot(event.clientX - recent.x, event.clientY - recent.y) <= 24) {
+              const point = pointOf(event);
+              addQuest(point.x, point.y);
+            } else lastTap.current = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+          } else if (multi) {
             const old = selectedIds(selection);
             const ids = old.includes(id) ? old.filter(q => q !== id) : [...old, id];
             select(ids.length > 1 ? { kind: "quests", ids } : ids.length ? { kind: "quest", id } : null);
@@ -756,7 +764,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             select({ kind: "quest", id });
             if (tapDistance <= 3 && recent?.id === id && event.timeStamp - recent.at < 350) {
               window.dispatchEvent(new Event("tzgq:edit-detail"));
-            } else if (tapDistance <= 3) lastTap.current = { id, at: event.timeStamp };
+            } else if (tapDistance <= 3) lastTap.current = { id, at: event.timeStamp, x: event.clientX, y: event.clientY };
           }
           return;
         }
