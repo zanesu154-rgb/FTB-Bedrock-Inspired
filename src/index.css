@@ -1810,6 +1810,9 @@ dialog.modal-root[open] {
   min-width: 166px;
   max-width: calc(100vw - 8px);
   max-height: calc(100vh - 8px);
+  /* On phones 100vh also counts the area behind the browser bars. */
+  max-height: calc(100dvh - 8px);
+  overscroll-behavior: contain;
   overflow: auto;
   padding: 5px;
   border: 1px solid var(--border);

@@ -67,6 +67,18 @@ try {
   await send("touchEnd");
   await tap(blank);
   await page.locator(".editor-context-menu").waitFor({state:"hidden"});
+  // Two quick taps on an empty spot add a quest there; slow taps do not.
+  const quests = page.locator("[data-quest]"), total = await quests.count();
+  await page.waitForTimeout(400);
+  await tap(blank);
+  await page.waitForTimeout(400);
+  await tap(blank);
+  assert.equal(await quests.count(), total);
+  await tap(blank);
+  await page.waitForFunction(n => document.querySelectorAll("[data-quest]").length === n, total + 1);
+  await page.getByRole("button",{name:"撤销",exact:true}).first().tap();
+  await page.waitForFunction(n => document.querySelectorAll("[data-quest]").length === n, total);
+  await tap(await center(node));
   assert.equal(await strip.locator("button:enabled").count(), 4);
   assert.equal(await stage.locator("[data-port],[data-successor]").count(),0);
   await move(await center(node),4);
@@ -203,6 +215,14 @@ try {
   await page.touchscreen.tap(point.x,point.y);
   await page.touchscreen.tap(point.x,point.y);
   await detail.waitFor();
+  // "+" opens the scrollable type list on touch screens; the last type can be reached and picked.
+  await detail.locator(".detail-add").last().tap();
+  const types = page.locator(".entry-type-options button");
+  await types.last().waitFor();
+  if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/add-types.png` });
+  await types.last().tap();
+  await types.last().waitFor({ state: "detached" });
+  assert.equal(await page.locator(".editor-context-menu").count(), 0);
 
   // A convertible uses the same screen for touch and mouse. Switching input
   // must restore the small desktop handles and commit the mouse drag on up.

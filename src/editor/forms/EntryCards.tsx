@@ -126,17 +126,25 @@ function EntryCard<T extends string>({ entryKey, art, index, count, kind, option
       <button type="button" className="ghost" disabled={index + 1 === count} onClick={() => onMove(index + 1)}>{uiText("ui.moveDown")}</button>
       <button type="button" className="danger" onClick={onRemove}>{uiText("ui.delete")}</button>
     </footer>
-    {picking && <Modal title={uiText("ui.chooseType")} onClose={() => setPicking(false)} onSubmit={() => setPicking(false)} footer={null}>
-      <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
-        const [source, label, help] = options[value];
-        const unavailable = value === "enter_structure" && !firstStructure();
-        return <button disabled={unavailable} type="button" key={value} data-tour={"entry-" + value} aria-pressed={value === kind} onClick={() => {
-          if (value !== kind) onType(value);
-          setPicking(false);
-        }}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(unavailable ? "ui.structure.none" : help)}</small></button>;
-      })}</div>
-    </Modal>}
+    {picking && <EntryTypeDialog options={options} kind={kind} onClose={() => setPicking(false)} onPick={value => {
+      if (value !== kind) onType(value);
+      setPicking(false);
+    }} />}
   </article>;
+}
+
+/** Every condition or reward type with its icon and description. */
+export function EntryTypeDialog<T extends string>({ options, kind, onPick, onClose }: {
+  options: Record<T, Choice>; kind?: T; onPick: (value: T) => void; onClose: () => void;
+}) {
+  return <Modal title={uiText("ui.chooseType")} onClose={onClose} onSubmit={onClose} footer={null}>
+    <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
+      const [source, label, help] = options[value];
+      const unavailable = value === "enter_structure" && !firstStructure();
+      return <button disabled={unavailable} type="button" key={value} data-tour={"entry-" + value} aria-pressed={kind && value === kind}
+        onClick={() => onPick(value)}><EntryTypeIcon source={source} /><strong>{uiText(label)}</strong><small>{uiText(unavailable ? "ui.structure.none" : help)}</small></button>;
+    })}</div>
+  </Modal>;
 }
 
 function changeAt<T>(entries: T[], index: number, entry: T) {
