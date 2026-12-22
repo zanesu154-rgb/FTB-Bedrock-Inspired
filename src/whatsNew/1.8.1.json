@@ -1,0 +1,54 @@
+{
+  "version": "1.8.1",
+  "date": "2026-12-22",
+  "items": {
+    "zh_CN": [
+      "日志版式的悬赏榜现在也是一本书：左页看榜单，右页看详情，书签按难度筛选。",
+      "可以锁定一条想要的悬赏，刷新时不会被换掉。",
+      "编辑悬赏和编辑任务一样，直接在书页上改；左侧章节栏与书本同步跳转。",
+      "修复日志编辑器的多处显示问题：图标不轮播、书签被截断、手机流程图过小等。"
+    ],
+    "en_US": [
+      "The bounty board in the Journal style is now a book too: the board on the left page, details on the right, and bookmarks that filter by rarity.",
+      "You can lock one bounty you want so a refresh won't replace it.",
+      "Edit bounties right on the page, just like quests. The chapter list and the book now follow each other.",
+      "Fixed several Journal display issues in the editor, including icons that didn't rotate, cut-off bookmarks and a tiny flowchart on phones."
+    ],
+    "ja_JP": [
+      "日誌スタイルの懸賞掲示板も本になりました。左ページに一覧、右ページに詳細が表示され、しおりで難易度ごとに絞り込めます。",
+      "欲しい懸賞を1件固定でき、更新しても入れ替わりません。",
+      "懸賞もクエストと同じように、ページ上で直接編集できます。左の章一覧と本の表示も連動します。",
+      "アイコンが切り替わらない、しおりが途切れる、スマホでフローチャートが小さいなど、日誌エディターの表示の問題を修正しました。"
+    ],
+    "ko_KR": [
+      "일지 스타일의 현상금 의뢰 게시판도 책으로 바뀌었습니다. 왼쪽에는 목록, 오른쪽에는 상세가 표시되고 책갈피로 난이도별로 볼 수 있습니다.",
+      "원하는 의뢰 하나를 잠그면 갱신해도 바뀌지 않습니다.",
+      "의뢰도 퀘스트처럼 책 페이지에서 바로 편집할 수 있습니다. 왼쪽 챕터 목록과 책도 함께 이동합니다.",
+      "아이콘이 순환하지 않거나 책갈피가 잘리고 휴대폰에서 순서도가 작게 보이는 등 일지 편집기의 표시 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Bảng nhiệm vụ thưởng kiểu Nhật ký giờ cũng là một cuốn sách: danh sách ở trang trái, chi tiết ở trang phải, và dấu trang để lọc theo độ hiếm.",
+      "Bạn có thể khóa một nhiệm vụ thưởng mình muốn để nó không bị thay khi làm mới.",
+      "Chỉnh sửa nhiệm vụ thưởng ngay trên trang sách, giống như nhiệm vụ thường. Danh sách chương và cuốn sách giờ luôn đồng bộ.",
+      "Đã sửa nhiều lỗi hiển thị của kiểu Nhật ký trong trình chỉnh sửa: biểu tượng không luân phiên, dấu trang bị cắt và sơ đồ quá nhỏ trên điện thoại."
+    ],
+    "ru_RU": [
+      "Доска контрактов в стиле «Журнал» теперь тоже книга: список на левой странице, подробности на правой, а закладки фильтруют по редкости.",
+      "Можно закрепить один нужный контракт, и обновление его не заменит.",
+      "Контракты редактируются прямо на странице, как и задания. Список глав и книга теперь переключаются вместе.",
+      "Исправлены ошибки отображения «Журнала» в редакторе: значки не сменялись, закладки обрезались, а схема на телефоне была слишком мелкой."
+    ],
+    "fr_FR": [
+      "Le tableau des primes en style Journal est désormais un livre : la liste à gauche, le détail à droite et des signets pour filtrer par rareté.",
+      "Vous pouvez verrouiller une prime qui vous intéresse : l'actualisation ne la remplacera pas.",
+      "Modifiez les primes directement sur la page, comme les quêtes. La liste des chapitres et le livre se suivent maintenant.",
+      "Correction de plusieurs défauts d'affichage du style Journal dans l'éditeur : icônes figées, signets coupés et organigramme trop petit sur téléphone."
+    ],
+    "pt_BR": [
+      "O quadro de contratos no estilo Diário agora também é um livro: a lista na página esquerda, os detalhes na direita e marcadores para filtrar por raridade.",
+      "Você pode travar um contrato que quer, e a atualização não o substitui.",
+      "Edite contratos direto na página, como as missões. A lista de capítulos e o livro agora andam juntos.",
+      "Corrigidos vários problemas de exibição do estilo Diário no editor: ícones que não alternavam, marcadores cortados e fluxograma pequeno demais no celular."
+    ]
+  }
+}
