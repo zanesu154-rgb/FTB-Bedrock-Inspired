@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "Действия с проектом",
   "ui.projects.open": "Открыть",
   "ui.projects.backup": "Экспортировать резервную копию",
-  "validation.journalNodeOutOfBounds": "Задание {p0} находится вне внутренней рамки схемы"
+  "validation.journalNodeOutOfBounds": "Задание {p0} находится вне внутренней рамки схемы",
+  "ui.bounty.tree": "Список контрактов",
+  "ui.bounty.settings": "Настройки контракта",
+  "ui.bounty.slots": "Места",
+  "ui.bounty.active": "Одновременно",
+  "ui.bounty.refresh": "Обновление",
+  "ui.bounty.turnIn": "Замена: сдан",
+  "ui.bounty.failed": "Замена: провал",
+  "ui.bounty.abandoned": "Замена: отказ",
+  "ui.bounty.minutes": "{n} мин",
+  "ui.bounty.pool": "Набор {n}",
+  "ui.bounty.choosePool": "Выберите набор",
+  "ui.bounty.newPool": "Новый набор",
+  "ui.bounty.bonus": "Места +{n}",
+  "ui.bounty.discount": "Скидка {n}%",
+  "validation.bountyP0RequiresAQuestThatDoes": "Контракт {p0} требует несуществующее задание.",
+  "ui.bounty.limit": "Лимит времени"
 }

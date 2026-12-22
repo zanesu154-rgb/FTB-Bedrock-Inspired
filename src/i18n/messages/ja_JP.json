@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "プロジェクトの操作",
   "ui.projects.open": "開く",
   "ui.projects.backup": "バックアップをエクスポート",
-  "validation.journalNodeOutOfBounds": "クエスト {p0} がフローチャートの内側枠の外にあります"
+  "validation.journalNodeOutOfBounds": "クエスト {p0} がフローチャートの内側枠の外にあります",
+  "ui.bounty.tree": "懸賞ツリー",
+  "ui.bounty.settings": "懸賞の設定",
+  "ui.bounty.slots": "枠",
+  "ui.bounty.active": "同時進行",
+  "ui.bounty.refresh": "更新間隔",
+  "ui.bounty.turnIn": "達成後の補充",
+  "ui.bounty.failed": "失敗後の補充",
+  "ui.bounty.abandoned": "放棄後の補充",
+  "ui.bounty.minutes": "{n} 分",
+  "ui.bounty.pool": "懸賞プール {n}",
+  "ui.bounty.choosePool": "懸賞プールを選択",
+  "ui.bounty.newPool": "新しいプール",
+  "ui.bounty.bonus": "枠 +{n}",
+  "ui.bounty.discount": "{n}% 割引",
+  "validation.bountyP0RequiresAQuestThatDoes": "懸賞 {p0} の前提クエストが存在しません。",
+  "ui.bounty.limit": "制限時間"
 }

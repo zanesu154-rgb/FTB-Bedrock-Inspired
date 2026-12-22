@@ -127,7 +127,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector("dialog.modal-root[open], .editor-context-menu")) return;
+      if (event.key !== "Escape" || document.querySelector("dialog.modal-root[open], .editor-context-menu, [data-field-popover]")) return;
       if (event.target instanceof Element && event.target.closest(".detail-inline")) return;
       event.preventDefault();
       event.stopPropagation();
@@ -268,7 +268,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   </FieldIssues.Provider>;
 }
 
-function Popover({ anchor, refObject, label, children, phone, close }: {
+export function Popover({ anchor, refObject, label, children, phone, close }: {
   phone: boolean; close: () => void;
   anchor: DOMRect; refObject: React.RefObject<HTMLDivElement | null>; label: string; children: ReactNode;
 }) {

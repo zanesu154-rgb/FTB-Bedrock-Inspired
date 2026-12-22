@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "Ações do projeto",
   "ui.projects.open": "Abrir",
   "ui.projects.backup": "Exportar backup",
-  "validation.journalNodeOutOfBounds": "A missão {p0} está fora da moldura interna do fluxograma"
+  "validation.journalNodeOutOfBounds": "A missão {p0} está fora da moldura interna do fluxograma",
+  "ui.bounty.tree": "Lista de contratos",
+  "ui.bounty.settings": "Ajustes do contrato",
+  "ui.bounty.slots": "Vagas",
+  "ui.bounty.active": "Ao mesmo tempo",
+  "ui.bounty.refresh": "Atualização",
+  "ui.bounty.turnIn": "Após entregar",
+  "ui.bounty.failed": "Após falhar",
+  "ui.bounty.abandoned": "Após desistir",
+  "ui.bounty.minutes": "{n} min",
+  "ui.bounty.pool": "Grupo {n}",
+  "ui.bounty.choosePool": "Escolher um grupo",
+  "ui.bounty.newPool": "Novo grupo",
+  "ui.bounty.bonus": "Vagas +{n}",
+  "ui.bounty.discount": "{n}% de desconto",
+  "validation.bountyP0RequiresAQuestThatDoes": "O contrato {p0} exige uma missão que não existe.",
+  "ui.bounty.limit": "Tempo limite"
 }

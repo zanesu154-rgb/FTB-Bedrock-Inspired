@@ -2857,3 +2857,10 @@ body:has(.tour-dialog) .update-banner { display: none; }
   text-align: left;
 }
 .project-list-row > button[aria-haspopup] { justify-content: center; text-align: center; }
+
+.bounty-tree .tree-btn small { color: var(--muted); }
+.bounty-add { color: var(--muted); }
+.bounty-back { justify-self: start; }
+.bounty-pool-list { display: grid; gap: .5rem; }
+.bounty-pool-list button { display: grid; gap: .2rem; padding: .6rem .75rem; text-align: left; overflow-wrap: anywhere; }
+.bounty-pool-list small { color: var(--muted); }

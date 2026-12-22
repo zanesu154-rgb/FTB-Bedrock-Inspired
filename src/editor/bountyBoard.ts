@@ -20,7 +20,8 @@ export type BoardState = {
 };
 
 type FilteredBoard = BountyBoard & { missingAddons?: (id: string) => string[] };
-type Qualifies = (pool: BountyPool) => boolean;
+/** Pools and single bounties carry the same kind of requirement. */
+type Qualifies = (entry: Pick<BountyPool, "requires">) => boolean;
 
 export const BOUNTY_PROPERTY = "tzgq:bounty";
 const ticks = (minutes: number) => Math.max(1, Math.round(minutes * 1200));
@@ -58,7 +59,7 @@ function weighted<T extends { weight: number }>(entries: T[], random: () => numb
 
 export function drawOffer(pools: BountyPool[], used: Set<string>, qualifies: Qualifies, random = Math.random) {
   const candidates = pools.filter(qualifies).map(pool => ({
-    weight: pool.weight, entries: pool.bounties.filter(bounty => !used.has(bounty.id)),
+    weight: pool.weight, entries: pool.bounties.filter(bounty => !used.has(bounty.id) && qualifies(bounty)),
   })).filter(pool => pool.entries.length);
   if (!candidates.length) return undefined;
   const pool = weighted(candidates, random)!;
@@ -77,7 +78,7 @@ export function rerollSlots(state: BoardState, board: FilteredBoard, capacity: n
   if (board.missingAddons) {
     for (const pool of board.pools) for (const bounty of pool.bounties) if (board.missingAddons(bounty.id).length) used.add(bounty.id);
   }
-  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id))) ? indices : [];
+  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id) && qualifies(bounty))) ? indices : [];
 }
 
 export function fillOffers(state: BoardState, board: FilteredBoard, indices: number[], qualifies: Qualifies, random?: () => number) {
@@ -138,7 +139,7 @@ export function refreshBoard(state: BoardState, board: FilteredBoard, now: numbe
     const locked = state.slots.findIndex(slot => slot.state === "offered" && slot.instance === state.lock);
     const offer = locked < 0 ? undefined : offers.get(state.slots[locked].bountyId!);
     if (!offer || locked >= benefits.slots || board.missingAddons?.(offer.id).length ||
-        !board.pools.some(pool => pool.bounties.some(entry => entry.id === offer.id) && qualifies(pool))) {
+        !board.pools.some(pool => pool.bounties.some(entry => entry.id === offer.id && qualifies(entry)) && qualifies(pool))) {
       delete state.lock;
       if (offer && locked < benefits.slots && !changes.includes(locked)) changes.push(locked);
     } else {

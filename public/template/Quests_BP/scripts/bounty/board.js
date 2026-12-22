@@ -34,7 +34,7 @@ function weighted(entries, random) {
 
 export function drawOffer(pools, used, qualifies, random = Math.random) {
   const candidates = pools.filter(qualifies).map(pool => ({
-    weight: pool.weight, entries: pool.bounties.filter(bounty => !used.has(bounty.id)),
+    weight: pool.weight, entries: pool.bounties.filter(bounty => !used.has(bounty.id) && qualifies(bounty)),
   })).filter(pool => pool.entries.length);
   if (!candidates.length) return undefined;
   const pool = weighted(candidates, random);
@@ -55,7 +55,7 @@ export function rerollSlots(state, board, capacity, qualifies, only) {
     for (const pool of board.pools) for (const bounty of pool.bounties) if (board.missingAddons(bounty.id).length) used.add(bounty.id);
   }
   // @addons-end
-  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id))) ? indices : [];
+  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id) && qualifies(bounty))) ? indices : [];
 }
 
 export function fillOffers(state, board, indices, qualifies, random) {
@@ -120,7 +120,7 @@ export function refreshBoard(state, board, now, benefits, offers, qualifies, fai
     const locked = state.slots.findIndex(slot => slot.state === "offered" && slot.instance === state.lock);
     const offer = locked < 0 ? undefined : offers.get(state.slots[locked].bountyId);
     if (!offer || locked >= benefits.slots || board.missingAddons?.(offer.id).length ||
-        !board.pools.some(pool => pool.bounties.some(entry => entry.id === offer.id) && qualifies(pool))) {
+        !board.pools.some(pool => pool.bounties.some(entry => entry.id === offer.id && qualifies(entry)) && qualifies(pool))) {
       delete state.lock;
       if (offer && locked < benefits.slots && !changes.includes(locked)) changes.push(locked);
     } else {

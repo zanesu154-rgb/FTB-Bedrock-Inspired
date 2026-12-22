@@ -45,7 +45,7 @@ import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { formatCooldown, simulatedNodeVisual } from "./preview";
 import { openContextMenu } from "./ContextMenu";
-import type { Quest } from "../schema/quest";
+import type { Bounty, Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText } from "./EntryVisuals";
@@ -70,6 +70,9 @@ import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSl
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 import { bountyActions } from "./BountyEditor";
+import { addThreshold, boardFields, offerFields, removeBounty, reputationFields, useAddBounty } from "./bountyFields";
+import { selectBounty, useBountySelection } from "./bountySelection";
+import { JournalBoardPage, JournalDataRows } from "./JournalDataRows";
 import { journalBoard } from "./journalBoard";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
@@ -371,8 +374,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       savedScroll.current = null;
     }
   }, [widthFit]);
-  /** The bounty shown in the journal's edit view. */
-  const [boardOffer, setBoardOffer] = useState<string>();
+  const boardSelection = useBountySelection(state.config.bounty, true);
+  const newOffer = useAddBounty(state.config.bounty);
   const boardWasOpen = useRef(bountyOpen);
   const [boardActive, setBoardActive] = useState(false);
   const [boardRarity, setBoardRarity] = useState<string>();
@@ -580,7 +583,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const paperBoard = bountyOpen && skinId === "journal";
     // Edit view: the same book as quests, listing every authored bounty by rarity.
     const boardEdit = paperBoard && state.display === "graph" && config.bounty ? journalBoard(config.bounty) : undefined;
-    const editedOffer = boardEdit && (boardEdit.offers.find(offer => offer.id === boardOffer) ?? boardEdit.offers[0]);
+    const editedOffer = boardEdit && (boardEdit.offers.find(offer => boardSelection.kind === "bounty" && offer.id === boardSelection.id) ?? boardEdit.offers[0]);
     const journal = skinId === "journal" && !bountyOpen;
     const journalArt: Pick<ComponentProps<typeof JournalPreview>, "icon" | "conditionIcon" | "questFrames"> = {
       icon: id => editorArtwork(id, iconUrls, release, uploadedIconIds),
@@ -593,8 +596,33 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
       ],
     } : artifact?.pageControl(paperBoard ? "tzgq_journal_board" : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
+    /** The two pages of the journal's bounty editor: the board's settings, and what follows a bounty's rewards. */
+    const boardPages = (view: { titleKey: string }, offer: Bounty) => {
+      const board = config.bounty!;
+      const rows = { icon: journalArt.icon, phone: !!phone };
+      return {
+        info: {
+          open: boardSelection.kind !== "bounty", select: () => selectBounty(),
+          page: <JournalBoardPage title={text("tzgq.ui.journal_board_info")} subtitle={text(view.titleKey)} icon={board.icon} art={journalArt.icon}>
+            <JournalDataRows fields={boardFields(board)} {...rows} />
+            <div className="journal-count">{text("tzgq.ui.bounty_reputation")}<i /></div>
+            <JournalDataRows fields={reputationFields(board)} {...rows} />
+            <button type="button" className="journal-action journal-settings-action" data-journal-threshold="" onClick={addThreshold}>+ {uiText("ui.reputationThreshold")}</button>
+          </JournalBoardPage>,
+        },
+        add: newOffer.add && ((level: string) => newOffer.add!(level as NonNullable<Bounty["rarity"]>)),
+        settings: <>
+          <div className="journal-count">{uiText("ui.bounty.settings")}<i /></div>
+          <JournalDataRows key={offer.id} fields={offerFields(board, offer, bountyActions(offer).change)} {...rows} />
+          {board.pools.some(pool => pool.bounties.length > 1 && pool.bounties.some(entry => entry.id === offer.id)) &&
+            <button type="button" className="journal-action journal-settings-action" data-journal-remove="" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}
+        </>,
+      };
+    };
     const localized = (key: string) => (liveShell ? resolveProjectText(lang, state.locale, key).value || editLanguage[state.locale]?.[key] || editLanguage.en_US[key] :
-      artifact?.language[previewLocale]?.[key] ?? artifact?.language.en_US[key]) ?? key;
+      artifact?.language[previewLocale]?.[key] ?? artifact?.language.en_US[key] ??
+      // A quest or bounty added a moment ago is not in the generated pack yet.
+      (resolveProjectText(lang, state.locale, key).value || undefined)) ?? key;
     const text = (key: string) => {
       const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
       return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);
@@ -1114,6 +1142,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         if (action?.kind === "modal_page") setModal(action.id ?? null);
         if (action?.kind === "modal_bounty" && (bountyAvailable || state.display === "graph")) {
           setModal(null);
+          selectBounty();
           onBounty(true);
         }
         if (action?.kind === "modal_campaign") {
@@ -1395,9 +1424,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {boardEdit && editedOffer && artifact ? <JournalPreview key="board" board={boardEdit.view} hasBounty campaign={boardEdit.campaign} campaigns={config.campaigns}
+            {boardEdit && editedOffer && artifact ? <JournalPreview key="board" board={{ ...boardEdit.view, ...boardPages(boardEdit.view, editedOffer) }} hasBounty campaign={boardEdit.campaign} campaigns={config.campaigns}
               text={text} textures={artifact.textures} related={{}} details={boardEdit.campaign.quests.map(quest => ({ id: bountyDetailId(quest.id), quest }))}
-              edit={{ quest: boardEdit.campaign.quests.find(quest => quest.id === editedOffer.id)!, phone: !!phone, select: quest => setBoardOffer(quest.id), target: bountyActions(editedOffer) }}
+              edit={{ quest: boardEdit.campaign.quests.find(quest => quest.id === editedOffer.id)!, phone: !!phone, select: quest => selectBounty({ kind: "bounty", id: quest.id }), target: bountyActions(editedOffer) }}
               {...journalArt} visibility={() => "visible"} status={() => "active"}
               unlocked={() => true} pinned={[]} togglePin={() => {}} checkOrClaim={() => {}}
               close={() => {
@@ -1578,6 +1607,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       </div>, proofPanel)}
     </details>;
   return <div className="package-preview" data-preview-ready={!!fresh} data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
+    {newOffer.dialog}
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
     {editing && activeDetail && !detailEditor && (skinId === "journal" ? !artifact || error : !fresh) && (

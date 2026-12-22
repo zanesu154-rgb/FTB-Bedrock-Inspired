@@ -2238,8 +2238,10 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
     config.bounty = {
       ...bounty,
       unlock: unlock && "questId" in unlock && unlock.questId === id ? { questId: next } : unlock,
-      pools: bounty.pools.map(pool => pool.requires?.questId === id ?
-        { ...pool, requires: { ...pool.requires, questId: next } } : pool),
+      pools: bounty.pools.map(pool => ({
+        ...pool, ...(pool.requires?.questId === id ? { requires: { ...pool.requires, questId: next } } : {}),
+        bounties: pool.bounties.map(entry => entry.requires?.questId === id ? { ...entry, requires: { questId: next } } : entry),
+      })),
     };
   }
   const selected = state.selection?.kind === "quest" && state.selection.id === id;

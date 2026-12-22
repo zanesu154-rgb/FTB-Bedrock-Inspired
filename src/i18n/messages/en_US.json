@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "Project actions",
   "ui.projects.open": "Open",
   "ui.projects.backup": "Export backup",
-  "validation.journalNodeOutOfBounds": "Quest {p0} sits outside the flowchart inner frame"
+  "validation.journalNodeOutOfBounds": "Quest {p0} sits outside the flowchart inner frame",
+  "ui.bounty.tree": "Bounty list",
+  "ui.bounty.settings": "Bounty settings",
+  "ui.bounty.slots": "Slots",
+  "ui.bounty.active": "Active at once",
+  "ui.bounty.refresh": "Refresh time",
+  "ui.bounty.turnIn": "Refill: turned in",
+  "ui.bounty.failed": "Refill: failed",
+  "ui.bounty.abandoned": "Refill: abandoned",
+  "ui.bounty.minutes": "{n} min",
+  "ui.bounty.pool": "Pool {n}",
+  "ui.bounty.choosePool": "Choose a pool",
+  "ui.bounty.newPool": "New pool",
+  "ui.bounty.bonus": "Slots +{n}",
+  "ui.bounty.discount": "{n}% off",
+  "validation.bountyP0RequiresAQuestThatDoes": "Bounty {p0} requires a quest that does not exist.",
+  "ui.bounty.limit": "Time limit"
 }

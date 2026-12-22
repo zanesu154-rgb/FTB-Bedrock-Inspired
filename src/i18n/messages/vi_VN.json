@@ -2084,5 +2084,21 @@
   "ui.projects.actions": "Thao tác dự án",
   "ui.projects.open": "Mở",
   "ui.projects.backup": "Xuất bản sao lưu",
-  "validation.journalNodeOutOfBounds": "Nhiệm vụ {p0} nằm ngoài khung trong của sơ đồ"
+  "validation.journalNodeOutOfBounds": "Nhiệm vụ {p0} nằm ngoài khung trong của sơ đồ",
+  "ui.bounty.tree": "Cây nhiệm vụ thưởng",
+  "ui.bounty.settings": "Cài đặt nhiệm vụ thưởng",
+  "ui.bounty.slots": "Số ô",
+  "ui.bounty.active": "Làm cùng lúc",
+  "ui.bounty.refresh": "Thời gian làm mới",
+  "ui.bounty.turnIn": "Bù khi nộp",
+  "ui.bounty.failed": "Bù khi thất bại",
+  "ui.bounty.abandoned": "Bù khi bỏ",
+  "ui.bounty.minutes": "{n} phút",
+  "ui.bounty.pool": "Nhóm {n}",
+  "ui.bounty.choosePool": "Chọn nhóm",
+  "ui.bounty.newPool": "Nhóm mới",
+  "ui.bounty.bonus": "Ô +{n}",
+  "ui.bounty.discount": "Giảm {n}%",
+  "validation.bountyP0RequiresAQuestThatDoes": "Nhiệm vụ thưởng {p0} yêu cầu một nhiệm vụ không tồn tại.",
+  "ui.bounty.limit": "Giới hạn thời gian"
 }
