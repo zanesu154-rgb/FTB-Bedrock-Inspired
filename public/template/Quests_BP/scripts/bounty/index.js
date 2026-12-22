@@ -103,6 +103,10 @@ function load(raw, tick) {
           .map(key => [key, saved.timings?.[key]])
           .filter(([key, minutes]) => validBountyMinutes(key, minutes)));
       }
+// @journal-begin
+      if (!Number.isSafeInteger(saved.completed) || saved.completed < 0) delete saved.completed;
+      if (!Number.isSafeInteger(saved.lock) || saved.lock < 1) delete saved.lock;
+// @journal-end
       return saved;
     }
   } catch { /* Bad or missing player data starts with a fresh board. */ }
@@ -184,6 +188,9 @@ export function readBountyBoard(player, tick = now()) {
     let changed = false;
     for (let index = benefits.slots; index < saved.slots.length; index++) {
       if (saved.slots[index].state !== "offered") continue;
+// @journal-begin
+      if (saved.slots[index].instance === saved.lock) delete saved.lock;
+// @journal-end
       cooldown(saved, index, tick, 0);
       changed = true;
     }
@@ -316,14 +323,14 @@ export function bountyRerollStatus(player, { state, benefits }) {
   const { cost } = definition.reroll;
   const amount = discountedCost(cost, benefits.discount);
   const affordable = pay(player, cost, amount, false);
-  const canReroll = affordable && state.slots.some((slot, index) => slot.state === "offered" && index < benefits.slots);
+  const canReroll = affordable && state.slots.some((slot, index) => slot.state === "offered" && /*@journal*/slot.instance !== state.lock && /*@end*/index < benefits.slots);
   return { amount, affordable, canReroll };
 }
 
 export function rerollBounties(player) {
   if (!bountyAvailable(player) || !definition.reroll) return false;
   const { state, benefits, qualifies } = readBountyBoard(player);
-  const slots = state.slots.flatMap((slot, index) => slot.state === "offered" && index < benefits.slots ? [index] : []);
+  const slots = state.slots.flatMap((slot, index) => slot.state === "offered" && /*@journal*/slot.instance !== state.lock && /*@end*/index < benefits.slots ? [index] : []);
   const { cost } = definition.reroll;
   if (!slots.length) return false;
   const next = { ...state, slots: state.slots.slice() };
@@ -351,6 +358,18 @@ export function bountyOffer(slot) {
   return offers.get(slot?.bountyId);
 }
 
+// @journal-begin
+export function toggleBountyLock(player, index, instance) {
+  if (!bountyAvailable(player)) return false;
+  const { state, benefits } = readBountyBoard(player);
+  const slot = state.slots[index];
+  if (index >= benefits.slots || slot?.state !== "offered" || slot.instance !== instance || !bountyOffer(slot)) return false;
+  if (state.lock === instance) delete state.lock;
+  else state.lock = instance;
+  save(player, state);
+  return true;
+}
+// @journal-end
 export function acceptBounty(player, index, instance) {
   if (!bountyAvailable(player)) return false;
   const { state, tick, benefits } = readBountyBoard(player);
@@ -378,6 +397,9 @@ export function finishBounty(player, index, instance) {
   if (!bounty) return false; // @addons
   if (slot?.state !== "ready" || slot.instance !== instance || !bounty.quest.rewards.every(
     reward => ["claimed", "pending"].includes(slot.record.rewards[reward.id]?.state))) return false;
+// @journal-begin
+  state.completed = (state.completed ?? 0) + 1;
+// @journal-end
   cooldown(state, index, tick, definition.cooldownMinutes);
   save(player, state);
   addReputation(player, bounty.reputation);

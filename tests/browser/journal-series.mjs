@@ -9,7 +9,12 @@ const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 try {
   for (const mode of ["single", "board", "two"]) {
-    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: "zh-CN", deviceScaleFactor: process.env.BOARD_SHOTS ? 3 : 1, viewport: { width: 1440, height: 900 } });
+    if (mode === "board") await page.clock.install();
+    if (mode === "board") await page.addInitScript(() => {
+      // Make the initial timed offer and the refreshed row deterministic.
+      Math.random = () => 0.01;
+    });
     page.setDefaultTimeout(12000);
     await skipStartupDialogs(page);
     await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
@@ -22,14 +27,26 @@ try {
     if (mode === "two") backup.config.campaigns[1].progressMode = "solo";
     else backup.config.campaigns.splice(1);
     if (mode === "board") {
-      const { titleKey, descriptionKey } = backup.config.campaigns[0].quests[0];
-      backup.config.bounty = { titleKey: "tzgq.bounty.board", slots: 1, icon: "book",
-        pools: [{ id: "pool", weight: 1, bounties: [{
-          id: "hunt", titleKey, descriptionKey, icon: "book", weight: 1,
-          conditions: [{ id: "check", type: "checkmark" }], rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }],
-        }] }] };
+      backup.config.bounty = {         titleKey: "tzgq.bounty.board", slots: 3, icon: "book", refreshMinutes: 1,
+        reroll: { cost: { type: "xp", amount: 0, unit: "points" } },
+        reputation: { unlocks: [{ at: 2, slots: 1 }] },
+        pools: [{           id: "pool", weight: 1, bounties: ["common", "rare", "epic", "legend"].map((rarity, i) => {
+          const titleKey = "tzgq.bounty.hunt_" + i;
+          const descriptionKey = titleKey + ".desc";
+          backup.lang.zh_CN[titleKey] = ["林间巡查", "遗迹守卫", "补给委托", "幸运宝藏"][i];
+          backup.lang.zh_CN[descriptionKey] = "前往指定地点，勾选下方条件后交付悬赏。";
+          backup.lang.en_US[titleKey] = ["Forest patrol", "Guard the ruins", "Supplies", "Lucky treasure"][i];
+          backup.lang.en_US[descriptionKey] = "Visit the site and check the box below.";
+          const options = ["apple", "diamond"].map(id => ({ type: "item", itemId: "minecraft:" + id, count: 1 }));
+          return {              id: "hunt_" + i, titleKey, descriptionKey, icon: "book", weight: 1, rarity,
+            ...(i === 0 ? { timeLimitMinutes: 1 } : i === 1 ? { noDeath: true } : {}),
+            conditions: [{ id: "check", type: "checkmark" }],
+            rewards: [{                id: "reward", ...(i === 2 ? { type: "choice", options } : i === 3 ?
+              { type: "random", pool: options.map(reward => ({ weight: 1, reward })) } : options[0])              }]            };
+        })         }]       };
       backup.lang.zh_CN["tzgq.bounty.board"] = "悬赏榜";
       backup.lang.en_US["tzgq.bounty.board"] = "Bounties";
+
     }
     await page.keyboard.press("Control+O");
     await page.locator('dialog[open] input[type="file"]').setInputFiles({
@@ -59,7 +76,51 @@ try {
       if (mode === "board") assert.match(await row.innerText(), /悬赏榜/);
       await row.getByRole("button").click();
       if (mode === "board") {
-        await page.locator('[data-ui-control="tzgq_bounty_board"] [data-ui-control="close"]').click();
+        const board = page.locator('[data-ui-control="tzgq_journal_board"]');
+        const ui = name => board.locator(`[data-ui-control="${name}"]`);
+        const press = name => ui(name).getByRole("button").first().click();
+        const shot = async name => {
+          if (process.env.BOARD_SHOTS) {
+            const r = await board.boundingBox();
+            const scale = r.width / 320;
+            await page.screenshot({              path: process.env.BOARD_SHOTS + "/" + name + ".png",
+              clip: { x: r.x - 20 * scale, y: r.y - 14 * scale, width: 344 * scale, height: 226 * scale }            });
+          }
+        };
+        await ui("reroll").waitFor();
+        await shot("info");
+        await press("offer_3");
+        await ui("requirement").waitFor();
+        await shot("locked");
+        await press("offer_0");
+        await ui("lock").waitFor();
+        await shot("offered");
+        await press("lock");
+        await ui("unlock").waitFor();
+        await press("info");
+        await press("reroll");
+        await press("offer_0");
+        await ui("unlock").waitFor();
+        await press("accept");
+        await ui("abandon").waitFor();
+        await shot("active");
+        await press("action");
+        await ui("claim").waitFor();
+        await shot("ready");
+        await press("claim");
+        await ui("reroll").waitFor();
+        assert.equal(await ui("journal_done").innerText().then(t => t.includes("1")), true);
+        await press("offer_0");
+        await ui("refresh").waitFor();
+        await shot("waiting");
+        await page.clock.fastForward(305000);
+        await press("offer_0");
+        await press("accept");
+        await page.clock.fastForward(61000);
+        await ui("cancel_failed").waitFor();
+        await shot("failed");
+        await ui("close").click();
+
         await book.locator('[data-journal-quest="ready"]').waitFor();
       } else {
         await book.locator(`[data-journal-quest="${backup.config.campaigns[1].quests[0].id}"]`).waitFor();

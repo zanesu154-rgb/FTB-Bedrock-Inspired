@@ -25,7 +25,7 @@ import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX
 import type { UiBinding, UiControl } from "./jsonUi";
 import { bountyBoardUi, bountyMetadataStart } from "./bountyUi";
 import { bountyDetailUi } from "./detailUi";
-import { BOUNTY_PAGE, bountyDetailId } from "../schema/bounty";
+import { BOUNTY_PAGE, bountyDetailId, bountyQuest, BOUNTY_CAMPAIGN } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
 
@@ -353,14 +353,22 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...details,
     { [DETAIL_SHARED_OVERLAY]: sharedDetail.overlay },
   ] : [];
-  const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(offer => ({
+  const d = modalStart - DETAIL_SLOTS;
+  const offers = journal && bounty ? bounty.pools.flatMap(pool => pool.bounties) : [];
+  const boardPaper = journal && bounty ? journalDetails(offers.map(offer => ({
+    ...pages[0], detailStart: d, campaignId: BOUNTY_CAMPAIGN, related: undefined, flow: undefined,
+    chapterTitleKey: "tzgq.ui.bounty_rarity_" + (offer.rarity ?? "common"),
+    details: [{ id: bountyDetailId(offer.id), quest: bountyQuest(offer) }],
+  })), language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, bounty) : undefined;
+  const boardBook = boardPaper && journalUi(pages, d, boardPaper.controls, bounty, bountyMetadataStart(d));
+  const bountyDetails = journal ? [] : bounty?.pools.flatMap(pool => pool.bounties.map(offer => ({
     [`tzgq_bounty_detail_${bountyDetailId(offer.id)}`]:
       bountyDetailUi(offer, modalStart - DETAIL_SLOTS, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   }))) ?? [];
   if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
-    ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
+    ...(boardBook?.rows.controls ?? []), ...(boardPaper ? [boardPaper.definitions] : []), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
   ]) : {};
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
@@ -370,7 +378,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
-  const bountyControls = bounty ? [{ tzgq_bounty_board: bountyBoardUi(bounty, skin, bountyMetadataStart(modalStart - DETAIL_SLOTS), {
+  const bountyControls = boardBook ? [{ tzgq_journal_board: boardBook.book }] : bounty ? [{ tzgq_bounty_board: bountyBoardUi(bounty, skin, bountyMetadataStart(modalStart - DETAIL_SLOTS), {
     ...frame, ...chrome, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
     innerWidth: book.width, footerY: chrome.top + book.height,
   }, language) }] : [];
@@ -392,6 +400,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
+    ...(boardBook ? { board_rows: boardBook.rows, ...boardPaper!.definitions } : {}),
     ...(layout ? { journal_rows: layout.rows, journal_scroll_thumb: layout.thumb, ...paper!.definitions } : {}),
     ...(details.length || bountyDetails.length || paper?.controls.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),

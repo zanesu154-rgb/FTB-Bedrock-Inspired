@@ -46,3 +46,8 @@ export function bountyArtConfig(config: QuestConfig): QuestConfig {
 export const bountyDetailId = (id: string) => `bty_${id}`;
 
 export const bountyToastId = (sequence: number) => `b${String(sequence).padStart(4, "0")}`;
+
+export function boardRarities(board: BountyBoard) {
+  const used = new Set(board.pools.flatMap(pool => pool.bounties.map(b => b.rarity ?? "common")));
+  return (["common", "uncommon", "rare", "epic", "legend"] as const).filter(r => used.has(r));
+}

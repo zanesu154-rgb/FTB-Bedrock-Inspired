@@ -1,5 +1,5 @@
 import "./journalRewardDialog.css";
-import { TOOLTIP_MAX_WIDTH } from "../export/tooltipText";
+import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
 import { createPortal } from "react-dom";
@@ -22,7 +22,7 @@ import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import type { FlowView } from "./journalFlow";
 import { JournalPreview } from "./JournalPreview";
-import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT } from "../export/journal";
+import { journalLines, JOURNAL_WRAP, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT } from "../export/journal";
 import { JournalFlowShell } from "./JournalCanvas";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
@@ -66,7 +66,7 @@ import { DetailEditor, editorRowShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
-import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardSlots, bountyDetailId, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
+import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 
@@ -186,6 +186,12 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const expanded = new Map<string, UiControl>();
   // Expanding templates for every page on each refresh is wasted work; expand the page on demand.
   const pageControl = (name: string) => {
+    if (name === "tzgq_journal_board") {
+      if (!expanded.has(name)) expanded.set(name, expandChestControl(chest, {
+        ...root, controls: entries.filter(group => group[name] || Object.keys(group)[0].startsWith("tzgq_modal_")),
+      }));
+      return expanded.get(name);
+    }
     if (name === "tzgq_bounty_board" || name.startsWith("tzgq_bounty_detail_")) {
       const board = bounty.filter(group => group.tzgq_bounty_board || group[name]);
       if (!board.length) return undefined;
@@ -354,6 +360,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       savedScroll.current = null;
     }
   }, [widthFit]);
+  const [boardActive, setBoardActive] = useState(false);
+  const [boardRarity, setBoardRarity] = useState<string>();
+  const [boardSpecial, setBoardSpecial] = useState<number>();
   const [bountyAbandon, setBountyAbandon] = useState(false);
   /** Groups the preview player folded or unfolded, keyed campaign/group (chapter-sidebar.md §5). */
   const [folded, setFolded] = useState<Record<string, boolean>>({});
@@ -406,6 +415,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     // Restoring the graph after the final demonstration also reopens the
     // practice detail. Do not undo that reset when the display effect runs.
     if (!demoFrame || !editing) setDetail(null);
+    setBoardActive(false);
+    setBoardRarity(undefined);
+    setBoardSpecial(undefined);
     setBountyAbandon(false);
     setClosed(false);
   }, [editing, bountyOpen, state.projectId, resetSimulation]);
@@ -545,13 +557,14 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       liveTextures.set(bg.texture, { url, pixels });
       return [{ ...bg, id: layer.id, aboveGraph: layer.aboveGraph }];
     });
+    const paperBoard = bountyOpen && skinId === "journal";
     const journal = skinId === "journal" && !bountyOpen;
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
       ],
-    } : artifact?.pageControl(bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
+    } : artifact?.pageControl(paperBoard ? "tzgq_journal_board" : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
     const localized = (key: string) => (liveShell ? resolveProjectText(lang, state.locale, key).value || editLanguage[state.locale]?.[key] || editLanguage.en_US[key] :
       artifact?.language[previewLocale]?.[key] ?? artifact?.language.en_US[key]) ?? key;
     const text = (key: string) => {
@@ -709,7 +722,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (!remove && ids.length >= 3) { setPinLimit(true); return; }
       setPins(current => new Map(current).set(campaign.id, remove ? ids.filter(id => id !== quest.id) : [...ids, quest.id]));
     };
-    const rewardKey = (q: Quest, index: number) => JSON.stringify([campaign.id, q.id, q.rewards[index].id]);
+    const rewardKey = (q: Quest, index: number) => JSON.stringify([paperBoard ? "board:" + bountyDetail?.instance : campaign.id, q.id, q.rewards[index].id]);
     const claimed = (q: Quest, index: number) => journalClaims.has(rewardKey(q, index));
     const claimSlot = (q: Quest, index: number) => {
       if (status(q) !== CLAIMABLE || claimed(q, index)) return;
@@ -725,14 +738,62 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const modalMarker = showPins
       ? activeModal.tag.replace("|modal:list:", "|modal:pinlist:") + `|pinned:${campaign.id}|`
       : activeModal?.tag ?? "";
-    const rootData = (bountyOpen ? BOUNTY_PAGE : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
-      (bountyDetail ? `|detail:${bountyDetailId(bountyDetail.offer.id)}|bounty_panel|` : detailEntry ? detailMarker(detailEntry.id) : "") +
+    let rootData = (bountyOpen ? BOUNTY_PAGE : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
+      (!paperBoard && bountyDetail ? `|detail:${bountyDetailId(bountyDetail.offer.id)}|bounty_panel|` : detailEntry ? detailMarker(detailEntry.id) : "") +
       modalMarker + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
     const addData = (index: number, data: string, label = "", questId?: string) => {
       slots[index - 1] = { index: index - 1, data, label, questId };
     };
-    if (bountyOpen && board) {
+    if (paperBoard && board) {
+      slots.length = 0;
+      const m = bountyMetadataStart(d);
+      const value = (i: number, n: number | string) => addData(m + i, "§r" + n);
+      const unlocks = (board.reputation?.unlocks ?? []).flatMap(u => Array<number>(u.slots ?? 0).fill(u.at)).sort((a, b) => a - b);
+      addData(1, boardActive ? "" : "|selected|");
+      addData(2, boardActive ? "|selected|" : "");
+      boardRarities(board).forEach((r, i) => addData(4 + i, r === boardRarity ? "|selected|" : "|ribbon|", text("tzgq.ui.bounty_rarity_" + r)));
+      addData(12, "|enabled|");
+      addData(13, "", text("tzgq.ui.close"));
+      addData(16, "", text(board.titleKey));
+      addData(17, "", text("tzgq.ui.journal_board_info"));
+      let special = "";
+      const rows: number[] = [];
+      for (let i = 0; i < Math.min(8, boardSlots(board)); i++) {
+        const entry = bounty.slots[i];
+        const item = entry && "offer" in entry ? entry : undefined;
+        if (boardActive && (!item || item.status === "offered")) continue;
+        if (boardRarity && (!item || (item.offer.rarity ?? "common") !== boardRarity)) continue;
+        const locked = i >= bounty.capacity;
+        const icon = !item ? locked ? "locked" : "waiting" : item.instance === bounty.lock ? "pinned" :
+          item.status === "ready" ? "claimable" : item.status === "failed" ? "failed" : "active";
+        if (!item && boardSpecial === i) {
+          special = "|special||" + icon + "|";
+          value(13, locked ? unlocks[i - board.slots] : formatCooldown((entry && "readyAt" in entry ? entry.readyAt : bounty.nextRefresh) - bounty.now));
+        }
+        const name = text(item?.offer.titleKey ?? (locked ? "tzgq.ui.journal_locked" : "tzgq.ui.bounty_waiting"));
+        const label = journalLines(name, JOURNAL_WRAP.quest);
+        const n = label.split("\n").length;
+        const selected = i === (bountyDetail ? bountyIndex : boardSpecial);
+        addData(18 + i, "", name);
+        addData(m + i, "|show||" + icon + "||n" + n + "|" + (selected ? "|selected|" : ""), label);
+        rows.push(i);
+      }
+      rows.forEach((i, k) => {
+        const row = slots[m + i - 1];
+        row.data += k === rows.length - 1 ? "|last|" : "|cont|" + (row.label.includes("\n") ? "|l2c|" : "") + (row.label.split("\n").length === 3 ? "|l3c|" : "");
+      });
+      if (!bountyDetail) rootData += special || "|info|";
+      value(8, bounty.reputation);
+      value(9, bounty.completed);
+      value(10, bounty.active + "/" + board.maxActive);
+      value(11, formatCooldown(bounty.nextRefresh - bounty.now));
+      if (bounty.price !== undefined) {
+        value(12, bounty.price);
+        addData(m + 14, bounty.canRefresh ? "|refreshable|" : "|disabled|");
+        if (bounty.canRefresh) addData(26, "|enabled|", text("tzgq.ui.bounty_reroll"));
+      }
+    } else if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d);
       for (let index = 0; index < Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board)); index++) {
@@ -836,6 +897,16 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bountyDetail.status];
           const limit = bountyDetail.status === "offered" && (!bounty.canAccept || bountyIndex >= bounty.capacity);
           addData(d + 4, `|${visual}||bty_status_${state}|${bountyAbandon ? "|confirm||abandon|" : limit ? "|bty_limit|" : ""}`);
+          if (paperBoard && !bountyAbandon) {
+            const stamp = { offered: "locked", active: "active", ready: "claimable", failed: "complete" }[bountyDetail.status];
+            slots[d + 3].data += "|stamp_" + stamp + "||button_" + (limit ? "limit" : action) + "|";
+            if (bountyDetail.status === "offered") {
+              const key = bounty.lock === bountyDetail.instance ? "unlock" : "lock";
+              slots[d + 3].data += "|" + key + "|";
+              addData(d + 38, "|enabled|", text("tzgq.ui.journal_" + key));
+            }
+            addData(d + 37, (bountyDetail.status === "ready" ? quest.conditions.length : 0) + "/" + quest.conditions.length);
+          }
           if (bountyRemaining > 0) addData(d + 2, formatCooldown(bountyRemaining));
           if (bountyAbandon) {
             addData(d + 29, "|enabled|");
@@ -867,6 +938,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const ready = visual === "active" && entry.type === "checkmark";
           addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
           addData(d + DETAIL_PROGRESS_START + i, conditionProgressText(entry, complete));
+          if (paperBoard) slots[d + 4 + i].data += complete ? "|show_done||bar:60|" : "|show_count||show_bar||show_qty|" + (ready ? "|show_action|" : "");
           if (ready) {
             addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
           }
@@ -874,6 +946,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         quest.rewards.forEach((reward, i) => {
           addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
             visual === "claimable" ? "|available|" : "|reward|");
+          if (paperBoard) slots[d + 10 + i].data += claimed(quest, i) ? "|show_claimed|" : visual === "claimable" ? "|show_claimable|" : "|show_qty|";
+          if (paperBoard && claimed(quest, i)) return;
           if (lotteryAnimated(reward)) addData(d + 23 + i, "|enabled|", text("tzgq.ui.detail_click_lottery"));
           else if (visual === "claimable") {
             addData(d + 23 + i, "|enabled|", text(reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.claim"));
@@ -929,6 +1003,23 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (editing) state.select({ kind: "quest", id: targetQuest.id });
       setDetail(targetQuest.id);
     };
+    // Keep choice and lottery picks separate across instances of the same bounty.
+    const deliver = (picked?: number) => {
+      if (paperBoard && bountyDetail?.status === "ready") {
+        const quest = bountyQuest(bountyDetail.offer);
+        if (picked !== undefined) setJournalClaims(previous => new Set(previous).add(rewardKey(quest, picked)));
+        const next = quest.rewards.findIndex((r, i) => i !== picked && !claimed(quest, i) && (r.type === "choice" || lotteryAnimated(r)));
+        if (next >= 0) {
+          if (picked !== undefined) return;
+          const reward = quest.rewards[next];
+          if (reward.type === "choice") setChoicePreview(next);
+          else if (reward.type === "random") setLotteryPreview({ reward: next, size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
+          return;
+        }
+      }
+      bounty.act(bountyIndex, "remove");
+      setDetail(null);
+    };
     const act = (slot: Slot) => {
       if (activeModal) {
         if (showPins && slot.index + 1 >= modalStart + PIN_START) {
@@ -980,10 +1071,31 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
         return;
       }
+      if (paperBoard && board && slot.index + 1 < d) {
+        if (bountyAbandon || lotteryPreview || choicePreview !== null) return;
+        const index = slot.index + 1;
+        if (index === 16) { setModal(modalTag("campaign")); return; }
+        if (index === 13) { onBounty(false); return; }
+        setDetail(null);
+        setBoardSpecial(undefined);
+        if (index === 1 || index === 2) setBoardActive(index === 2);
+        if (index >= 4 && index <= 8) {
+          const rarity = boardRarities(board)[index - 4];
+          setBoardRarity(boardRarity === rarity ? undefined : rarity);
+        }
+        if (index === 26 && bounty.canRefresh) bounty.refresh();
+        if (index >= 18 && index <= 25) {
+          const entry = bounty.slots[index - 18];
+          if (entry && "offer" in entry) setDetail(String(entry.instance));
+          else setBoardSpecial(index - 18);
+        }
+        return;
+      }
       if (detailEntry) {
         const offset = slot.index + 1 - d;
         if (lotteryPreview) {
           const reward = detailEntry.quest.rewards[lotteryPreview.reward];
+          if (paperBoard && offset === 24 && lotteryPreview.phase === "done") deliver(lotteryPreview.reward);
           if (offset === 30 && lotteryPreview.phase === "idle" || offset === 24 && lotteryPreview.phase === "done") setLotteryPreview(null);
           else if (offset === 23 && lotteryPreview.phase === "spin") setLotteryPreview({ ...lotteryPreview, phase: "done", position: lotteryPreview.pick, sub: 0 });
           else if (offset === 29 && lotteryPreview.phase === "idle" && reward?.type === "random") {
@@ -999,11 +1111,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         if (choicePreview !== null) {
           const choice = detailEntry.quest.rewards[choicePreview];
           const pick = choice?.type === "choice" && choice.options[offset - 23];
+          if (pick && paperBoard) deliver(choicePreview);
           if (pick && journal) claimSlot(detailEntry.quest, choicePreview);
           if (offset === 30 || pick) setChoicePreview(null);
           return;
         }
         if (bountyDetail) {
+          if (paperBoard && offset === 38) { bounty.act(bountyIndex, "lock"); return; }
           if (bountyAbandon) {
             if (offset === 29) { bounty.act(bountyIndex, "remove"); setDetail(null); }
             if (offset === 29 || offset === 30) setBountyAbandon(false);
@@ -1012,7 +1126,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           if (offset === 1) {
             if (bountyDetail.status === "offered") bounty.act(bountyIndex, "accept");
             else if (bountyDetail.status === "active") setBountyAbandon(true);
-            else { bounty.act(bountyIndex, "remove"); setDetail(null); }
+            else deliver();
+            return;
+          }
+          if (paperBoard && offset >= 23 && offset < 29 && bountyDetail.status === "ready" &&
+            detailEntry.quest.rewards[offset - 23]?.type !== "choice" && !lotteryAnimated(detailEntry.quest.rewards[offset - 23])) {
+            deliver();
             return;
           }
           if (offset === 17 && detailEntry.quest.conditions.length === 1 && detailEntry.quest.conditions[0].type === "checkmark") {
@@ -1103,12 +1222,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (journal) detailToggle = null;
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
-      const journalBook = journal && (!editing || !!activeDetail);
+      const journalBook = paperBoard || journal && (!editing || !!activeDetail);
       const journalFrame = { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 };
       const fitFrame = journalBook ? journalFrame : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
-      const surface = journal && !journalBook ? screen : journal && phone ? proofOpen ? screen : { width: journalFrame.width * gui.scale, height: journalFrame.height * gui.scale } : tools.frame && !tools.taskFit ? {
+      const surface = journal && !journalBook ? screen : (journal || paperBoard) && phone ? proofOpen ? screen : { width: journalFrame.width * gui.scale, height: journalFrame.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
       const fit = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
@@ -1134,7 +1253,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         scrollThumb: artifact?.scrollThumb,
         textures: liveShell ? liveTextures : artifact!.textures, slots, page,
         text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
-        act, contextQuest, rootData, bounty: bountyOpen,
+        act, contextQuest, rootData, bounty: bountyOpen, paperBoard,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
         phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
@@ -1416,6 +1535,7 @@ type Scene = {
   slots: Slot[];
   rootData: string;
   bounty: boolean;
+  paperBoard?: boolean;
   phone: boolean;
   phoneTarget: boolean;
   phoneOverflowNodes: Map<string, number>;
@@ -1561,6 +1681,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
   if (visible && !previewVisible(visible.source_property_name ?? "",
     control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "")) return null;
+  if (scene.paperBoard) control = layoutPaperControl(control, parent, scene);
   const tooltip = drawTooltip(name, control, scene);
   if (tooltip) return tooltip;
   const placed = controlRect({ x: 0, y: 0, width: parent.width, height: parent.height }, control, (() => {
@@ -1585,7 +1706,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);
   const zIndex = scene.bounty && name.startsWith("bounty_slot_") ? `var(--preview-bounty-slot-layer, ${layer})` : layer;
   const style = { left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex, opacity: control.alpha };
-  const className = scene.flowSlots ? "json-ui-control" : `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
+  const className = scene.flowSlots || scene.paperBoard ? "json-ui-control" : `json-ui-control ${cssNames[name] ?? name.replaceAll("_", "-")}`;
   if (rect.width <= 0 || rect.height <= 0 || (name === "btb_drawer" && !scene.drawerOpen) || (name === "btb_drawer_rail" && scene.drawerOpen)) return null;
   // While editing, locks would hide the art being edited; the frame colour still shows the state.
   if (scene.editingLayer && (name === "locked_shade" || (name === "node_status" && slot?.data?.startsWith("l|")))) return null;
@@ -1660,21 +1781,21 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const texture = textureKey && scene.textures.get(textureKey);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text"
-    ? (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
+    ? scene.paperBoard && slot?.data?.includes("|show|") ? slot.label : (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
     : control.text === "#hover_text" ? (slot?.data ?? "") : undefined;
   const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
   const flowPort = !!scene.flowSlots && name === "viewport";
-  const descScroll = name === "description_scroll" || name === "chapter_port" || flowPort;
+  const descScroll = scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "chapter_port" || flowPort;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
   const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
-  const wraps = name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
+  const wraps = scene.paperBoard && control.text === "#text" || name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
   const fadeWidth = name === "reel" ? control.controls?.find(group => group.fade_left)?.fade_left.size?.[0] : undefined;
   const maskReel = typeof fadeWidth === "number";
@@ -1830,4 +1951,54 @@ function PreviewTexture({ textureKey, texture, flip, ...props }: ComponentProps<
 function readJson<T>(files: Map<string, Uint8Array>, path: string): T | undefined {
   const bytes = files.get(path);
   return bytes ? JSON.parse(new TextDecoder().decode(bytes)) as T : undefined;
+}
+
+// Resolve the intrinsic and stacked dimensions emitted by journalDetails.
+// The JSON UI remains the source of every control, binding and position.
+function layoutPaperControl(control: UiControl, parent: Rect, scene: Scene): UiControl {
+  const size = control.size;
+  const measure = (item: UiControl) => {
+    const [w, h] = item.size ?? ["100%", "100%"];
+    if (item.type === "label" && (w === "default" || h === "default")) {
+      const caption = item.localize ? scene.text(item.text ?? "") : item.text ?? "";
+      return {         ...item, size: [w === "default" ? textWidth(caption) + 1 : w,
+        h === "default" ? 10 * wrapTooltipText(caption, parent.width).split("\n").length : h] as [string | number, string | number]       };
+    }
+    return item;
+  };
+  if (size?.[1] === "100%cm") {
+    const data = scene.slots[Number(control.collection_index) - 1]?.data ?? "";
+    const height = Math.max(0, ...(control.controls ?? []).flatMap(group => Object.values(group).map(child => {
+      const expression = child.bindings?.find(b => b.target_property_name === "#visible")?.source_property_name;
+      return expression && !previewVisible(expression, data) ? 0 : Number(child.size?.[1]) || 0;
+    })));
+    return { ...control, size: [size[0], height] };
+  }
+  if (control.type === "stack_panel") {
+    const horizontal = control.orientation === "horizontal";
+    const axis = horizontal ? 0 : 1;
+    const entries = (control.controls ?? []).flatMap(group => Object.entries(group)).flatMap(([key, item]) => {
+      const expression = item.bindings?.find(b => b.target_property_name === "#visible")?.source_property_name;
+      if (expression && !previewVisible(expression, scene.slots[Number(item.collection_index) - 1]?.data ?? "")) return [];
+      return [{ key, item: layoutPaperControl(item, parent, scene) }];
+    });
+    const remaining = parent.width - entries.reduce((total, { item }) => total + (Number(item.size?.[axis]) || 0), 0);
+    let offset = 0;
+    const controls = entries.map(({ key, item }) => {
+      const extent = item.size?.[axis] === "fill" ? remaining : Number(item.size?.[axis]) || 0;
+      const placed: UiControl = {         ...item, anchor_from: "top_left", anchor_to: "top_left",
+        size: horizontal ? [extent, item.size?.[1] ?? 10] : [item.size?.[0] ?? "100%", extent],
+        offset: horizontal ? [offset, 0] : [0, offset]       };
+      offset += extent;
+      return { [key]: placed };
+    });
+    return { ...control, type: "panel", controls, ...(!horizontal && { anchor_from: "top_left", anchor_to: "top_left", size: ["100%", offset] as [string, number] }) };
+  }
+  if (control.controls?.some(group => group.border?.size?.[0] === "100%sm + 8px")) {
+    const caption = control.controls.find(g => g.caption)!.caption;
+    const width = textWidth(scene.text(caption.text!)) + 1;
+    return {       ...control, controls: control.controls.map((group): Record<string, UiControl> => group.border ?
+      { border: { ...group.border, size: [width + 8, 16] } } : { caption: { ...caption, size: [width, 10] } })     };
+  }
+  return measure(control);
 }

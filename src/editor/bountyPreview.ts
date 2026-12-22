@@ -9,7 +9,7 @@ type Preview = { state: BoardState; reputation: number };
 type PreviewSlot = { readyAt: number } | {
   offer: Bounty; status: Exclude<BoardSlot["state"], "empty">; instance: number; deadline?: number;
 };
-type SlotAction = "accept" | "ready" | "remove";
+type SlotAction = "lock" | "accept" | "ready" | "remove";
 type Action = { kind: SlotAction; index: number; instance: number }
   | { kind: "refresh"; balance?: number }
   | { kind: "timer"; key: keyof BountyTimings; minutes: number };
@@ -26,7 +26,7 @@ function effectiveTimings(board: BountyBoard, state: BoardState): BountyTimings 
 }
 
 const rerollIndices = (state: BoardState, capacity: number) =>
-  state.slots.flatMap((slot, index) => index < capacity && slot.state === "offered" ? [index] : []);
+  state.slots.flatMap((slot, index) => index < capacity && slot.state === "offered" && slot.instance !== state.lock ? [index] : []);
 
 export function advanceBountyPreview(previous: Preview | undefined, board: BountyBoard, tick: number,
   questComplete: (id: string) => boolean, action?: Action, random = Math.random): Preview {
@@ -67,7 +67,10 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
     const slot = state.slots[index];
     if (slot && slot.state !== "empty" && slot.instance === instance) {
       const offer = offers.get(slot.bountyId)!;
-      if (kind === "accept" && index < capacity) {
+      if (kind === "lock" && index < capacity && slot.state === "offered") {
+        if (state.lock === instance) delete state.lock;
+        else state.lock = instance;
+      } else if (kind === "accept" && index < capacity) {
         // The shared acceptance rule counts active and ready slots in this latest state.
         acceptOffer(state, board, index, instance, offer, tick);
       } else if (kind === "ready" && slot.state === "active") {
@@ -76,6 +79,7 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
       } else if (kind === "remove" && slot.state !== "offered") {
         const timings = effectiveTimings(board, state);
         const minutes = slot.state === "ready" ? board.cooldownMinutes : slot.state === "failed" ? timings.failed : timings.abandon;
+        if (slot.state === "ready") state.completed = (state.completed ?? 0) + 1;
         cooldown(state, index, tick, minutes);
         addReputation(slot.state === "ready" ? offer.reputation : slot.state === "active" ? -(offer.abandonReputation ?? 0) : 0);
         // The open preview reads the board again to show any newly unlocked or refillable slots.
@@ -143,6 +147,7 @@ export function useBountyPreview(board: BountyBoard | undefined, open: boolean, 
     };
   });
   return {
+    lock: state.lock, completed: state.completed ?? 0, active,
     slots, reputation, capacity: benefits.slots, nextRefresh: state.nextRefresh * 50, now: tick * 50,
     canAccept: Boolean(board && active < board.maxActive),
     canRefresh: affordable && price !== undefined && rerollIndices(state, benefits.slots).length > 0,

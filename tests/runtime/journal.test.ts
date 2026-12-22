@@ -52,7 +52,7 @@ async function journal(description = "", wide: Record<string, number> = {}, mode
   const submit = vi.fn(), claim = vi.fn();
   let pinned = false;
   const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["populate", "pollDetail", "pollModal", "pollBounty"], {
-    bountyDefinition: config.bounty && { metadataStart: 475 }, bountyAvailable: () => true,
+    bountyDefinition: config.bounty && { journal: true, slots: 1, maxActive: 1, rarities: ["rare"], metadataStart: 475, reputation: { unlocks: [{ at: 10, slots: 1 }] } }, bountyAvailable: () => true,
     bountyOffer: () => undefined, formatCooldown: () => "1m",
     readBountyBoard: () => ({ state: { slots: [], nextRefresh: 20 }, tick: 0, reputation: 0, benefits: { slots: 1 } }),
     JOURNAL_WIDE: wide, ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
@@ -186,8 +186,16 @@ it("opens the board from a scoped title and restores the journal on close", asyn
     expect.objectContaining({ action: expect.objectContaining({ kind: "modal_bounty" }) }),
   ]) } });
   modalClick(1);
-  expect(container.getItem(0)?.nameTag).toBe("|bounty_board|");
-  click(29);
+  expect(container.getItem(0)?.nameTag).toBe("|bounty_board||info|");
+  click(4);
+  expect(container.getItem(18)).toBeUndefined();
+  click(4);
+  click(18);
+  expect(container.getItem(0)?.nameTag).toContain("|waiting|");
+  click(19);
+  expect(container.getItem(0)?.nameTag).toContain("|locked|");
+  expect(container.getItem(488)?.nameTag).toBe("§r10");
+  click(13);
   expect(container.getItem(0)?.nameTag).toContain("|journal:");
   click(16);
   expect(container.getItem(0)?.nameTag).toContain("|modal:campaign|");
@@ -365,4 +373,49 @@ it("selects visible locked nodes and follows a bookmark to the first page withou
   expect(container.getItem(0)?.nameTag).toContain("|detail:" + pages[2].details![0].id + "|");
   click(start + 1);
   expect(container.getItem(0)?.nameTag).toBe("|flow:" + pages[2].layoutId + "|");
+});
+
+it.each(["abandon", "claim"])("uses journal detail actions and returns to board info after %s", outcome => {
+  const quest = node("hunt", { rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }] });
+  const offer = { quest, titleKey: quest.titleKey, detailId: "bty_hunt", rarity: "rare" };
+  const record = { conditions: {}, rewards: {}, revision: 0, complete: false };
+  const slot = { state: "offered", instance: 1, bountyId: "hunt", record };
+  const board = { state: { slots: [slot], nextRefresh: 1200, lock: 0, completed: 0 }, tick: 0, benefits: { slots: 1 }, reputation: 0 };
+  const container = mockContainer(500);
+  const view = { player: { getComponent: vi.fn() }, container, bounty: {} };
+  const detail = loadRuntime<Record<string, Handler>>("ui/chestDetail.js", ["detailSlots", "detailAction"], {});
+  const claim = vi.fn();
+  const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["renderBountyBoard", "pollBounty"], {
+    ...detail, ItemStack, key: () => "test", formatCooldown: () => "1m", inspect: vi.fn(), claim,
+    bountyDefinition: { journal: true, slots: 1, maxActive: 1, detailStart: 31, metadataStart: 84, rarities: ["rare"] },
+    readBountyBoard: () => board, bountyOffer: () => slot.state === "empty" ? undefined : offer,
+    activeBountyCampaign: () => ({ campaign: { questsById: new Map([["bounty:1", quest]]) }, scope: {} }),
+    createProgressSnapshot: () => ({ record: () => record }),
+    toggleBountyLock: () => { board.state.lock = 1; },
+    acceptBounty: () => { slot.state = "active"; board.state.lock = 0; return true; },
+    abandonBounty: () => { slot.state = "empty"; return true; },
+    finishBounty: () => { if (!claim.mock.calls.length) return false; slot.state = "empty"; board.state.completed++; return true; },
+  });
+  chest.renderBountyBoard(view, board);
+  const click = (i: number) => {
+    expect(container.getItem(i)?.amount).toBe(2);
+    container.setItem(i);
+    chest.pollBounty(view);
+  };
+  click(18);
+  click(69);
+  expect(container.getItem(84)?.nameTag).toContain("|pinned|");
+  click(32);
+  expect(container.getItem(35)?.nameTag).toContain("|button_abandon|");
+  if (outcome === "claim") {
+    slot.state = "ready"; record.complete = true;
+    chest.pollBounty(view);
+    click(32);
+  } else {
+    click(32);
+    expect(container.getItem(35)?.nameTag).toContain("|confirm|");
+    click(60);
+  }
+  expect(container.getItem(0)?.nameTag).toContain("|info|");
+  expect(container.getItem(93)?.nameTag).toBe(outcome === "claim" ? "§r1" : "§r0");
 });
