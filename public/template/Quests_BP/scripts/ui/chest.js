@@ -784,9 +784,12 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   );
 // @journal-begin
   if (view.journal) {
-    // Journal details have no back arrow. Reuse its idle slot for the sheet.
-    if (detail.slots[0]?.action?.kind === "back" && layouts[campaign.id][detail.quest.chapterId][detail.quest.pageId].flow) {
-      detail.slots[0].action = { kind: "flow" };
+    // Pages with a flowchart replace "Check now" (and the empty slot after the
+    // quest is finished) with the flowchart entry. Claim buttons keep the slot.
+    const idle = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice);
+    if (idle && layouts[campaign.id][detail.quest.chapterId][detail.quest.pageId].flow &&
+      (!detail.slots[1] || detail.slots[1].action?.kind === "inspect")) {
+      detail.slots[1] = { text: "|enabled|flowchart|", action: { kind: "flow" } };
     }
     detail.slots[3] = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && relatedQuests(view, snapshot)
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;

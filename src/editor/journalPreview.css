@@ -572,19 +572,6 @@
   max-height: min(calc(100vw * 224 / 336), 55dvh);
 }
 
-.journal-buttons:has(.journal-flow-open) {
-  display: grid;
-  grid-template-columns: 40px 48px 54px;
-  gap: 2px;
-  padding-right: 16px;
-}
-.journal-buttons:has(.journal-flow-open) .journal-action {
-  max-width: none;
-  padding: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.journal-buttons .journal-flow-open { grid-column: 2; }
 .journal-flow-dialog {
   font: 8px / 10px "Journal Latin", "Journal CJK", var(--fallback-font);
   image-rendering: pixelated;

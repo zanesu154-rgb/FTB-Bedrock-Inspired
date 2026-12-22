@@ -54,9 +54,9 @@ it("rejects missing journal sprites only for journal exports", async () => {
 
 it("does not require or export flowchart assets when the journal button is disabled", async () => {
   const data = input();
-  const file = journalRoot + "journal_canvas.png";
+  const file = journalRoot + "journal_node_default.png";
   data.template.delete(file);
-  await expect(buildPackFiles(data)).rejects.toThrow(/journal_canvas.png/);
+  await expect(buildPackFiles(data)).rejects.toThrow(/journal_node_default.png/);
   const { files, built } = await buildPackFiles({ ...data, config: { ...data.config, journalFlowchart: false } });
   expect(built.pages.every(page => !page.flow)).toBe(true);
   expect(read(files, "Quests_RP/ui/chest_screen.json")).not.toContain("tzgq.ui.journal_flowchart");
@@ -199,6 +199,8 @@ it("references exported journal textures and leaves unused and raw line assets o
   const unused = new Set([
     "journal_badge_locked.png", "journal_divider_gem.png", "journal_hud_pin.png", "journal_icon_graph.png",
     "journal_node.png", "journal_node_selected.png", "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
+    // Editor canvas background only; the in-game flowchart draws straight onto the sheet.
+    "journal_canvas.png",
   ]);
   const folder = "public/template/" + journalRoot;
   const editor = ["JournalCanvas.tsx", "journalCanvas.css", "useJournalAssets.ts"]

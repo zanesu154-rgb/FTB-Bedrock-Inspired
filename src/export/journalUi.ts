@@ -314,7 +314,6 @@ export function journalFlowPages(
     });
     contents[content] = panel([0, 0], [inner.width, page.height], [
       { page_layer: panel([Math.max(0, Math.floor((inner.width - page.width) / 2)), 0], size, [
-        { canvas: art("canvas") },
         ...(page.flow.texture ? [{ lines: { ...art("", [0, 0], size, 2), texture: page.flow.texture } }] : []),
         ...nodes,
       ]) },
@@ -322,7 +321,10 @@ export function journalFlowPages(
     const sheet = panel([0, 0], [width, height], [
       ...bookmarks(pages, page),
       { sheet: art("sheet", [0, 0], full, 4) },
-      { title: { ...text("tzgq.ui.journal_flowchart", [11, 8], [285, 10]), layer: 5 } },
+      // The chapter name is the title; long names are clipped at the close button.
+      { title: { ...placement([11, 8], [285, 10], 5), type: "panel", clips_children: true, controls: [
+        { name: { ...text(page.chapterTitleKey, [0, 0], ["default", 10]), layer: 5 } },
+      ] } },
       { dots: { ...art("dots", [11, 17], [285, 1], 5), tiled: true } },
       { close: flowButton(d + flowSlots.close, [303, 4], [13, 13], "close") },
       { viewport: { ...placement([inner.x, inner.y], [inner.width, inner.height - (multi ? 18 : 0)], 6),

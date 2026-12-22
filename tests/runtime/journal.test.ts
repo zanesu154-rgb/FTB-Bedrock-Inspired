@@ -321,7 +321,7 @@ it("opens the selected flow page, pages within a chapter and keeps the original 
   const tag = (i: number) => container.getItem(i)?.nameTag;
   click(index("done"));
   const before = tag(0);
-  click(start);
+  click(start + 1);
   expect(tag(0)).toBe("|flow:" + pages[0].layoutId + "|");
   expect(tag(start + 11)).toContain("|s1||v1||c1|");
   expect(tag(start + 11)).toContain("|n2||v2||r2|");
@@ -350,11 +350,11 @@ it("opens the selected flow page, pages within a chapter and keeps the original 
 
 it("selects visible locked nodes and follows a bookmark to the first page without closing", async () => {
   const { click, start, container, view, index, pages } = await journal();
-  click(start);
+  click(start + 1);
   click(5); // Locked, but already revealed.
   expect(view.slots[index("revealed")].text).toContain("|selected|");
   expect(container.getItem(0)?.nameTag).toContain("|detail:" + pages[0].details![4].id + "|");
-  click(start);
+  click(start + 1);
   click(start + 2);
   click(start + 3);
   expect(container.getItem(0)?.nameTag).toBe("|flow:" + pages[0].layoutId + "|");
@@ -363,6 +363,6 @@ it("selects visible locked nodes and follows a bookmark to the first page withou
   expect(view.chapter.id).toBe("extra");
   expect(view.slots[index("another")].text).toContain("|selected|");
   expect(container.getItem(0)?.nameTag).toContain("|detail:" + pages[2].details![0].id + "|");
-  click(start);
+  click(start + 1);
   expect(container.getItem(0)?.nameTag).toBe("|flow:" + pages[2].layoutId + "|");
 });

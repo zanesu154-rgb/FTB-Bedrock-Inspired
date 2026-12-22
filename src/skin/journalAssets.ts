@@ -12,7 +12,7 @@ export const journalBaseAssets = [
   ...sliced.map(name => journalRoot + "journal_" + name + ".json"),
 ];
 
-const flowSlices = ["canvas", "node_default", "node_hover", "node_pressed"];
+const flowSlices = ["node_default", "node_hover", "node_pressed"];
 export const journalFlowAssets = [
   ...[...flowSlices, "divider_full", "badge_lock", "close_default", "close_hover", "close_pressed"]
     .map(name => journalRoot + "journal_" + name + ".png"),

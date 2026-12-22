@@ -459,8 +459,9 @@ function JournalDetail({ campaign, text, details, icon, status, quest, label, sh
         <button className="journal-pin journal-action" aria-pressed={activePin} onClick={() => togglePin(quest)}>
           <img src={image(prefix + "icon_" + pin)} alt="" />{text("tzgq.ui." + pin)}
         </button>}
-      {openFlow && <button className="journal-flow-open journal-action" onClick={openFlow}>{label("flowchart")}</button>}
-      {state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.inspect")}</button>}
+      {/* Pages with a flowchart show its entry where "Check now" would be (chest.js swaps slot 1). */}
+      {openFlow && state !== "claimable" && <button className="journal-flow-open journal-action" onClick={openFlow}>{label("flowchart")}</button>}
+      {!openFlow && state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.inspect")}</button>}
       {state === "claimable" && <button className={`journal-claim journal-action${batch ? " journal-claim-all" : ""}`}
         onClick={() => ask(quest, batch ? "tzgq.ui.claim_all_quest_prompt" : "tzgq.ui.claim_prompt")}>
         {text(batch ? "tzgq.ui.claim_all_quest" : "tzgq.ui.claim")}

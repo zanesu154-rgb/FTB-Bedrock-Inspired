@@ -73,6 +73,7 @@ it("exports a fixed journal sheet with full-height scroll content, centred narro
   expect(children(custom.selected).press.collection_index).toBe(17);
   const shared = children(journalDetails(pages, undefined, new Map())).journal_shared;
   const entry = children(children(shared).footer).flowchart;
-  expect(children(entry).press.collection_index).toBe(d);
+  gate(entry, d + 1, "|flowchart|");
+  expect(children(entry).press.collection_index).toBe(d + 1);
   expect(children(children(entry).caption).text.text).toBe("tzgq.ui.journal_flowchart");
 });
