@@ -1,0 +1,54 @@
+{
+  "version": "1.8.0",
+  "date": "2026-12-22",
+  "items": {
+    "zh_CN": [
+      "游戏内流程图：日志版式的任务详情多了「流程图」按钮，可以看到当前章节的任务关系，点节点直接跳到该任务。",
+      "外观选「日志」时，编辑画布换成羊皮纸流程图，连线自动走线，双击节点打开可编辑的书本。",
+      "日志左页标题可以切换系列，也能从这里进入悬赏榜。",
+      "修复 iPhone 上修改节点形状后图标消失，以及游戏内容日志刷报错的问题。"
+    ],
+    "en_US": [
+      "In-game flowchart: quest details in the Journal style now have a \"Flowchart\" button that shows how the chapter's quests connect. Tap a node to jump to that quest.",
+      "With the Journal style, the editing canvas becomes a parchment flowchart with automatic line routing. Double-click a node to open the editable book.",
+      "The title on the journal's left page now switches campaigns and opens the bounty board.",
+      "Fixed node icons disappearing on iPhone after changing a shape, and the content log filling up with errors."
+    ],
+    "ja_JP": [
+      "ゲーム内フローチャート：日誌スタイルのクエスト詳細に「フローチャート」ボタンが追加され、章のクエストのつながりを確認できます。ノードをタップするとそのクエストに移動します。",
+      "日誌スタイルでは、編集キャンバスが羊皮紙のフローチャートになり、線は自動で配置されます。ノードをダブルクリックすると編集できる本が開きます。",
+      "日誌の左ページのタイトルからシリーズを切り替えたり、懸賞掲示板を開いたりできます。",
+      "iPhone で形を変えるとノードのアイコンが消える問題と、コンテンツログにエラーが大量に出る問題を修正しました。"
+    ],
+    "ko_KR": [
+      "게임 속 순서도: 일지 스타일의 퀘스트 상세에 「순서도」 버튼이 생겨 챕터의 퀘스트 연결을 볼 수 있습니다. 노드를 누르면 해당 퀘스트로 이동합니다.",
+      "일지 스타일에서는 편집 캔버스가 양피지 순서도로 바뀌고 선이 자동으로 배치됩니다. 노드를 더블클릭하면 편집 가능한 책이 열립니다.",
+      "일지 왼쪽 페이지 제목에서 시리즈를 바꾸거나 현상금 의뢰 게시판을 열 수 있습니다.",
+      "iPhone에서 모양을 바꾸면 노드 아이콘이 사라지는 문제와 콘텐츠 로그에 오류가 쌓이는 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Sơ đồ trong game: chi tiết nhiệm vụ kiểu Nhật ký có thêm nút \"Sơ đồ\" để xem các nhiệm vụ trong chương liên kết với nhau thế nào. Chạm vào một nút để chuyển đến nhiệm vụ đó.",
+      "Với kiểu Nhật ký, khung chỉnh sửa trở thành sơ đồ giấy da với đường nối tự động. Nhấp đúp vào một nút để mở cuốn sách có thể chỉnh sửa.",
+      "Tiêu đề trang trái của nhật ký giờ có thể đổi chuỗi nhiệm vụ và mở bảng nhiệm vụ thưởng.",
+      "Đã sửa lỗi biểu tượng nút biến mất trên iPhone sau khi đổi hình dạng, và lỗi nhật ký nội dung bị lỗi tràn ngập."
+    ],
+    "ru_RU": [
+      "Схема в игре: в подробностях задания в стиле «Журнал» появилась кнопка «Схема», показывающая связи заданий главы. Нажмите на узел, чтобы перейти к заданию.",
+      "В стиле «Журнал» холст редактора превращается в пергаментную схему с автоматической прокладкой линий. Двойной щелчок по узлу открывает редактируемую книгу.",
+      "Заголовок левой страницы журнала теперь переключает серии и открывает доску контрактов.",
+      "Исправлено исчезновение значков узлов на iPhone после смены формы и поток ошибок в журнале контента."
+    ],
+    "fr_FR": [
+      "Organigramme en jeu : le détail des quêtes en style Journal a un bouton « Organigramme » qui montre les liens entre les quêtes du chapitre. Touchez un nœud pour aller à cette quête.",
+      "En style Journal, le canevas d'édition devient un organigramme sur parchemin avec un tracé automatique des liens. Double-cliquez sur un nœud pour ouvrir le livre modifiable.",
+      "Le titre de la page de gauche du journal permet de changer de série et d'ouvrir le tableau des primes.",
+      "Correction des icônes de nœud qui disparaissaient sur iPhone après un changement de forme, et des erreurs qui remplissaient le journal de contenu."
+    ],
+    "pt_BR": [
+      "Fluxograma no jogo: os detalhes da missão no estilo Diário agora têm um botão \"Fluxograma\" que mostra como as missões do capítulo se ligam. Toque em um nó para ir a essa missão.",
+      "No estilo Diário, a tela de edição vira um fluxograma em pergaminho com linhas traçadas automaticamente. Dê um clique duplo em um nó para abrir o livro editável.",
+      "O título da página esquerda do diário agora troca de série e abre o quadro de contratos.",
+      "Corrigidos os ícones de nó que sumiam no iPhone depois de mudar o formato e o log de conteúdo cheio de erros."
+    ]
+  }
+}
