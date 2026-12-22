@@ -11,6 +11,18 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1600, height: 900 } });
   page.setDefaultTimeout(15000);
+  // Stand-in Release art: the entity icon must win over the generic condition icon.
+  const variants = JSON.parse(await readFile("src/editor/entityArtVariants.json", "utf8"));
+  await page.route("**/editor-art/index.json", route => route.fulfill({
+    json: { items: [], blocks: [], entities: Object.values(variants).flat() },
+  }));
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    canvas.getContext("2d").fillRect(0, 0, 64, 64);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.route("**/editor-art/entities/*.png", route => route.fulfill({ contentType: "image/png", body: Buffer.from(png, "base64") }));
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
   const button = name => page.getByRole("button", { name, exact: true });
@@ -32,7 +44,10 @@ try {
     pages: ["page_x", "page_empty"].map(id => ({ ...structuredClone(first.pages[0]), id, edges: [] })) });
   add("page_two", first.id, "second_page");
   add("other", "chapter_x", "page_x");
-  for (const bucket of Object.values(backup.lang)) Object.assign(bucket, { "tzgq.campaign.trail.group_x": "分组甲", "tzgq.campaign.trail.chapter_x": "第二章节" });
+  Object.assign(campaign.quests.at(-1), { titleKey: "tzgq.campaign.trail.other",
+    conditions: [{ id: "meet", type: "interact_entity", entityId: "minecraft:villager_v2", count: 1 }] });
+  for (const bucket of Object.values(backup.lang)) Object.assign(bucket, { "tzgq.campaign.trail.group_x": "分组甲", "tzgq.campaign.trail.chapter_x": "第二章节",
+    "tzgq.campaign.trail.other": "圆石生成器（等级1）" });
   await writeFile(path, JSON.stringify(backup));
   await page.keyboard.press("Control+O");
   await page.locator('dialog[open] input[type="file"]').setInputFiles(path);
@@ -83,6 +98,9 @@ try {
     if (mode === "玩家视角") {
       await button(mode).click();
       await book.locator(".journal-buttons").waitFor();
+      // The bookmark picked in the sidebar stays out in the other view.
+      await book.locator('.journal-ribbon[aria-pressed="true"][data-journal-ribbon="chapter_x"]').waitFor();
+      await tree.locator(".tree-campaign").first().locator(".tree-entry").first().click();
     }
     await book.locator('[data-journal-quest="page_two"]').click();
     await showing("page_two");
@@ -96,8 +114,21 @@ try {
     await showing("ready");
     await tree.locator('.tree-entry[title="second_page"]').click();
     await showing("page_two");
+    const pressed = book.locator('.journal-ribbon[aria-pressed="true"]');
+    assert.equal(await pressed.getAttribute("data-journal-ribbon"), first.id);
+    // A series shows every quest with all bookmarks in; a page pulls its chapter's bookmark out, uncut.
+    await tree.locator(".tree-campaign").first().locator(".tree-entry").first().click();
+    await showing("ready");
+    assert.equal(await pressed.count(), 0);
+    assert.equal(await book.locator('[data-journal-quest="other"]').count(), 1);
     await tree.locator('.tree-entry[title="page_x"]').click();
     await showing("other");
+    assert.equal(await pressed.getAttribute("data-journal-ribbon"), "chapter_x");
+    const inside = await pressed.evaluate(el => el.getBoundingClientRect().left - el.closest(".package-scaled").getBoundingClientRect().left);
+    assert.ok(inside >= 0, String(inside));
+    assert.deepEqual(await book.locator('[data-journal-quest="other"] .journal-name > span').allInnerTexts(), ["圆石生成器", "（等级1）"]);
+    assert.match(await book.locator(".journal-condition .journal-slot img").first().getAttribute("src"), /editor-art\/entities\//);
+    if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/scope-${mode === "编辑" ? "edit" : "player"}.png` });
     await page.waitForTimeout(1200);
     if (mode === "编辑") assert.equal(await page.evaluate(() => window.flashes), 0);
   }
@@ -113,6 +144,8 @@ try {
   await tree.locator('.tree-entry[title="page_x"]').click();
   await page.locator(".journal-canvas-close").click();
   await showing("other");
+  await tree.locator('.tree-entry[title="page_x"]').click();
+  await book.locator('.journal-ribbon[aria-pressed="true"]').waitFor();
   const cdp = await page.context().newCDPSession(page);
   const sizes = [];
   for (const zoom of [1, 1.1, 1.25]) {
@@ -126,6 +159,32 @@ try {
   }
   console.log("Device pixels per unit", sizes);
   assert.ok(sizes[1] >= sizes[0] && sizes[2] >= sizes[0], JSON.stringify(sizes));
+
+  // Phone: book and flowchart use the same frame, and nothing that sticks out is cut.
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.waitForTimeout(800);
+  await page.locator(".canvas-zoom").selectOption("book");
+  await page.waitForTimeout(500);
+  const shot = async name => {
+    if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/${name}.png` });
+  };
+  await shot("phone-book");
+  const phoneBook = await book.boundingBox();
+  assert.equal(phoneBook.width, 320);
+  for (const part of [".journal-ribbon[aria-pressed=true]", ".journal-clip"]) {
+    assert.ok(await book.locator(part).evaluate(el => {
+      const box = el.getBoundingClientRect(), frame = el.closest(".package-viewport").getBoundingClientRect();
+      return box.left >= frame.left && box.top >= frame.top;
+    }), part);
+  }
+  await book.locator(".journal-close").click();
+  const flow = page.locator("[data-journal-flow-shell]");
+  await flow.waitFor();
+  await page.waitForTimeout(500);
+  await shot("phone-flow");
+  const phoneFlow = await flow.boundingBox();
+  assert.ok(Math.abs(phoneFlow.width - phoneBook.width) < 1, JSON.stringify({ phoneBook, phoneFlow }));
   console.log("journal sync passed");
 } finally {
   await browser.close();

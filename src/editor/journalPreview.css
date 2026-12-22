@@ -109,9 +109,11 @@
   left: calc(-1 * var(--journal-ribbon-selected));
   z-index: 4;
   width: calc(var(--journal-ribbon-face) + var(--journal-ribbon-tail));
-  mask-image: var(--j-ribbon_selected);
-  background-image: var(--j-ribbon_selected);
-  background-size: var(--journal-ribbon-face) 100%, var(--journal-ribbon-tail) 100%;
+  /* The face keeps its size; the tail repeats the texture's last column, as in game. */
+  mask: var(--j-ribbon_selected) left center / var(--journal-ribbon-face) 100% no-repeat,
+    linear-gradient(#000 0 0) right center / var(--journal-ribbon-tail) 100% no-repeat;
+  background-image: var(--j-ribbon_selected), var(--j-ribbon_selected);
+  background-size: var(--journal-ribbon-face) 100%, var(--journal-ribbon-tail-art) 100%;
   background-position: left center, right center;
   background-repeat: no-repeat;
 }
@@ -260,6 +262,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Web fonts can draw full-width punctuation a little wider than the game's column. */
+.journal-group [data-journal-quest] .journal-name > span[data-fits] { max-width: none; overflow: visible; }
 .journal-highlight {
   position: absolute;
   left: 17px;

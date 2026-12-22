@@ -15,10 +15,18 @@ export function textWidth(text: string) {
   return [...text.replace(styleCodes, "")].reduce((width, char) => width + glyphWidth(char), 0);
 }
 
-function wrapParagraph(text: string, limit: number) {
+const bracketGroups = /([（(「『【〈《][^（(「『【〈《）)」』】〉》]*[）)」』】〉》][，。！？、；：,.!?;:]*)/;
+
+/** Bracketed text that fits on one line stays in one piece; everything else breaks as usual. */
+function groupParts(text: string, limit: number) {
+  return text.split(bracketGroups).flatMap((piece, index) =>
+    index % 2 && textWidth(piece) <= limit ? [piece] : piece.match(parts) ?? []);
+}
+
+function wrapParagraph(text: string, limit: number, keepGroups = false) {
   const lines: string[] = [];
   let line = "", width = 0, gap = "", style = "";
-  for (const part of text.match(parts) ?? []) {
+  for (const part of keepGroups ? groupParts(text, limit) : text.match(parts) ?? []) {
     if (/^[ \t]+$/.test(part)) {
       gap += part;
       continue;
@@ -43,6 +51,6 @@ function wrapParagraph(text: string, limit: number) {
 }
 
 /** Wrap localized tooltip text without changing the source description or splitting quantities. */
-export function wrapTooltipText(text: string, columnWidth: number) {
-  return text.split(/\r\n|\n|\r/).map(line => wrapParagraph(line, Math.max(8, columnWidth - 4))).join("\n");
+export function wrapTooltipText(text: string, columnWidth: number, keepGroups = false) {
+  return text.split(/\r\n|\n|\r/).map(line => wrapParagraph(line, Math.max(8, columnWidth - 4), keepGroups)).join("\n");
 }
