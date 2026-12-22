@@ -22,6 +22,8 @@ try {
   const skin = page.getByRole("combobox", { name: "皮肤", exact: true });
   const original = await skin.inputValue();
   await skin.selectOption("journal");
+  // This test exercises "Check now", which the flowchart entry replaces when enabled.
+  await page.getByRole("switch", { name: "在任务详情中显示「流程图」按钮" }).uncheck();
   await button("玩家视角").click();
   const book = page.locator(".package-viewport:not([inert]) .journal-book");
   const entry = id => book.locator(`[data-journal-quest="${id}"]`);
