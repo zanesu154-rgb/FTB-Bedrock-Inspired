@@ -79,7 +79,10 @@ const ROW = 11;
 // branch continues on them for middle quests (|l2c|, |l3c|), the highlight covers
 // them when selected (|l2s|, |l3s|), and they are clickable.
 const EXTRA = 10;
-function journalRow(slot: number, next?: number): UiControl {
+/** The most lines any chapter or quest name takes in this book. */
+export type JournalLines = { chapter: number; quest: number };
+
+function journalRow(slot: number, next: number | undefined, most: JournalLines): UiControl {
   // The script marks every row with its line count (|n1| to |n3|). Each count has
   // its own caption whose height stops at that many lines, so a language that
   // runs longer than the main one ends in "..." instead of spilling onto the
@@ -91,9 +94,10 @@ function journalRow(slot: number, next?: number): UiControl {
     collection_index: slot,
     bindings: [hover, bind(rowText, "#text"), bind(hasTag(group ? "|group|" : "|leaf|"))],
   });
-  const counts = [1, 2, 3] as const;
+  // Each count adds controls to every row, so the book only carries those it uses.
+  const upTo = (n: number) => ([1, 2, 3] as const).filter(count => count <= n);
   const when = (tag: string, control: UiControl) => visible(slot, hasTag(tag), control);
-  const lines = [2, 3] as const;
+  const lines = upTo(Math.max(most.chapter, most.quest)).filter(n => n > 1);
   const top = (n: number) => ROW + (n - 2) * EXTRA;
   const tall = (n: number) => ({ type: "panel", size: ["100%", top(n) + EXTRA] }) as UiControl;
   // "100%cm" (largest child), not "100%c" (sum): the height requests overlap.
@@ -112,12 +116,12 @@ function journalRow(slot: number, next?: number): UiControl {
       ...["locked", "active", "claimable", "complete"].map(state => ({
         ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 2], [8, 8], 3)),
       })),
-      ...counts.map(n => ({ ["heading_" + n]: when("|n" + n + "|", panel([0, 0], full, [{ caption: caption(true, n) }])) })),
+      ...upTo(most.chapter).map(n => ({ ["heading_" + n]: when("|n" + n + "|", panel([0, 0], full, [{ caption: caption(true, n) }])) })),
       { claimable: when("|chapter_claimable|", {
         ...art("badge_claimable", [0, 0], [7, 7], 4),
         anchor_from: "right_middle", anchor_to: "right_middle", offset: [-1, 0],
       }) },
-      ...counts.map(n => ({ ["leaf_" + n]: when("|n" + n + "|", panel([19, 0], ["100% - 26px", ROW], [
+      ...upTo(most.quest).map(n => ({ ["leaf_" + n]: when("|n" + n + "|", panel([19, 0], ["100% - 26px", ROW], [
         { name: caption(false, n) },
         { selected: when("|selected|", art("highlight", [-2, 0], ["100%sm + 4px", ROW])) },
         ...lines.filter(line => line <= n).map(line => ({ ["selected_" + line]: when("|l" + line + "s|", art("highlight", [-2, top(line)], ["100%sm + 4px", EXTRA])) })),
@@ -207,7 +211,7 @@ function list(board?: BountyBoard, index = 0): UiControl {
   ], 4);
 }
 
-export function journalUi(pages: BuiltPage[], detailStart: number, details: Children, board?: BountyBoard, metadata = 0, index = 0) {
+export function journalUi(pages: BuiltPage[], detailStart: number, details: Children, board?: BountyBoard, metadata = 0, index = 0, most: JournalLines = { chapter: 3, quest: 3 }) {
   const rows: UiControl = {
     type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
     controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => {
@@ -220,7 +224,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
         }) })));
       return [
         ...(i ? [{ ["chapter_gap_" + i]: gap(6, [slot - 1, "|gn|"], [slot, "|group|"]) }] : []),
-        { ["journal_row_" + i]: journalRow(slot, last ? undefined : slot + 1) },
+        { ["journal_row_" + i]: journalRow(slot, last ? undefined : slot + 1, most) },
         // As in the reference book, no line joins a chapter to its first quest.
         { ["tree_gap_" + i]: gap(1, [slot, "|open|"], ...(last ? [] : [[slot + 1, "|ao|"] as [number, string]])) },
       ];
@@ -245,10 +249,12 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
 }
 
 function flowButton(slot: number, offset: Pair, size: Pair, sprite: string, frame?: number): UiControl {
-  const states = ["default", "hover", "pressed"];
+  // Pressing one of these hides the sheet at once, before the button is released. The game then keeps
+  // showing its pressed face whenever the sheet opens again, so it has none.
+  const states = ["default", "hover"];
   return {
     ...barePress(slot, offset, size),
-    default_control: "default", hover_control: "hover", pressed_control: "pressed",
+    default_control: "default", hover_control: "hover", pressed_control: "default",
     controls: states.map(state => {
       const path = sprite.startsWith("pat_")
         ? "textures/tzgq/journal/" + sprite + (state === "default" ? "" : "_" + state)

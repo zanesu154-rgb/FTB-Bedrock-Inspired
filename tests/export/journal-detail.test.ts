@@ -14,7 +14,7 @@ function child(control: UiControl, name: string) {
 it("keeps all journal conditions and rewards in the scrollable body and the pin and claim actions outside it", async () => {
   const config = minimal();
   const quest = config.campaigns[0].quests[0];
-  quest.conditions = Array.from({ length: 6 }, (_, i) => ({ id: "goal" + i, type: "checkmark" }));
+  quest.conditions = Array.from({ length: 6 }, (_, i) => i ? { id: "goal" + i, type: "kill" as const, entityId: "minecraft:zombie", count: 8 } : { id: "goal0", type: "checkmark" as const });
   const leaf = { type: "item", itemId: "minecraft:apple", count: 1 } as const;
   quest.rewards = [
     { id: "choose", type: "choice", options: [leaf, { ...leaf, itemId: "minecraft:carrot" }] },
@@ -39,7 +39,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       collection_index: d + 5 + i,
     });
     // The bar starts 3 after the count, whose width fits the widest "n/n" at scale 1.
-    expect(child(row, "bar@chest.journal_progress_" + i).offset).toEqual([22 + Number(count.size?.[0]) + 3, 15]);
+    expect(child(row, "bar@chest.journal_progress_" + (i ? "" : "one_") + i).offset).toEqual([22 + Number(count.size?.[0]) + 3, 15]);
     expect(child(count, "text").font_scale_factor).toBe(1);
     expect(child(count, "text")).toMatchObject({
       text: "#hover_text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false, color: [0.23, 0.17, 0.13],
@@ -57,7 +57,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
     expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
     expect(row.controls?.some(group => group.empty)).toBe(false);
-    const bar = child(row, "bar@chest.journal_progress_" + i);
+    const bar = child(row, "bar@chest.journal_progress_" + (i ? "" : "one_") + i);
     expect(bar.size).toEqual([60, 3]);
     const visit = (control: UiControl) => {
       if (typeof control.offset?.[1] === "number" && typeof control.size?.[1] === "number") {
@@ -68,13 +68,14 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     visit(row);
     expect(child(row, "action").controls?.find(group => group.caption)?.caption.layer).toBe(8);
     expect(child(child(child(row, "action"), "caption"), "text")).toMatchObject({
-      text: "tzgq.ui.journal_verify", anchor_from: "center", size: ["default", "default"],
+      text: "tzgq.ui.journal_" + (i ? "auto" : "verify"), anchor_from: "center", size: ["default", "default"],
     });
     // The action shares the second line with the count and bar; the name spans the row.
     expect(child(row, "action")).toMatchObject({ anchor_from: "bottom_right", offset: [-1, 0], size: [38, 11] });
     expect(child(row, "name").size).toEqual(["100% - 24px", 11]);
-    for (const width of [2, 30, 60]) {
-      expect(child(definitions["journal_progress_" + i], "fill_" + width)).toMatchObject({
+    // A total of 1 is empty or full, so its bar has a single fill.
+    for (const width of i ? [3, 30, 60] : [60]) {
+      expect(child(definitions["journal_progress_" + (i ? "" : "one_") + i], "fill_" + width)).toMatchObject({
         collection_index: d + 5 + i, size: [width, 3],
       });
     }
@@ -173,4 +174,30 @@ it("references the shared progress bar at the first-pack size without a visibili
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
   expect(child(row, "completed").offset).toEqual([22, 12]);
   expect(child(definitions.journal_progress_0, "fill_30")).toMatchObject({ size: [30, 3] });
+});
+
+it("opens a choice's tooltip under its option, inside the book, in light text", async () => {
+  const config = minimal();
+  const item = (itemId: string) => ({ type: "item", itemId, count: 6 }) as const;
+  config.campaigns[0].quests[0].rewards = [{ id: "choose", type: "choice", options: [item("minecraft:bread"), item("minecraft:torch"), item("minecraft:apple")] }];
+  const { pages } = await buildLayouts(config, undefined, true);
+  const { controls } = journalDetails(pages, undefined, new Map());
+  const dialog = child(child(child({ controls }, "tzgq_detail_" + pages[0].details![0].id), "choice_dialog_0"), "dialog");
+  for (let i = 0; i < 3; i++) {
+    const tips: UiControl[] = [];
+    const walk = (control: UiControl) => {
+      for (const group of control.controls ?? []) for (const [key, nested] of Object.entries(group)) {
+        if (key === "highlight") tips.push(nested);
+        walk(nested);
+      }
+    };
+    walk(child(dialog, "option_target_" + i));
+    expect(tips.length).toBeGreaterThan(0);
+    for (const tip of tips) {
+      // Targets are 20 square: centred, just below.
+      expect(tip.offset).toEqual([10, 22]);
+      expect(child(tip, "background").anchor_from).toBe("top_middle");
+      for (const row of child(tip, "body_text").controls!) for (const text of Object.values(row)) expect(text.color ?? [1, 1, 1]).not.toEqual([0.23, 0.17, 0.13]);
+    }
+  }
 });

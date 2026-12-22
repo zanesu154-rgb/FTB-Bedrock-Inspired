@@ -207,6 +207,8 @@ it("references exported journal textures and leaves unused and raw line assets o
     .map(name => readFileSync("src/editor/" + name, "utf8")).join("\n");
   for (const name of readdirSync(folder)) {
     const texture = name.replace(/\.json$/, ".png");
+    // The tree line is only drawn beside names of two or more lines; page turns have no pressed face.
+    if (texture === "journal_tree_v.png" || /_pressed\.png$/.test(texture) && texture.startsWith("pat_")) continue;
     if (unused.has(texture) || texture.startsWith("journal_line_") || ["journal_arrow_d.png", "journal_arrow_u.png"].includes(texture)) {
       expect(files.has(journalRoot + name), name).toBe(false);
       continue;

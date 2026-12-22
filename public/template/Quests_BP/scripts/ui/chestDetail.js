@@ -80,7 +80,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
 // @journal-begin
     if (journal) {
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
-      const level = saved.done ? 60 : fraction > 0 ? Math.min(60, Math.max(2, Math.round(60 * fraction))) : 0;
+      const level = saved.done ? 60 : fraction > 0 ? fraction < 1 ? Math.min(57, Math.max(3, 3 * Math.round(20 * fraction))) : 60 : 0;
       slots[5 + i].text += `|bar:${level}|`;
       // Item names render as white italic (§f§o); §r resets the count to the label's ink.
       slots[31 + i].text = "§r" + slots[31 + i].text;

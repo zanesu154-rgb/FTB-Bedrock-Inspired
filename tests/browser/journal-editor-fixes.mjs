@@ -162,6 +162,7 @@ try {
     const tooltip = await target.locator(".preview-tooltip").boundingBox();
     assert.equal(await target.locator(".preview-tooltip > div").first().evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
     assert.ok(tooltip.y >= icon.y + icon.height || tooltip.y + tooltip.height <= icon.y);
+    if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/choice.png` });
     assert.ok(tooltip.x < icon.x + icon.width && tooltip.x + tooltip.width > icon.x);
   }
   await choice.getByRole("button", { name: /磨制黑石砖楼梯/ }).click();

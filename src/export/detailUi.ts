@@ -159,6 +159,7 @@ function wrappedTooltipKey(key: string, width: number, language: LangPack) {
 /** Size the frame and wrapping from the same text column. The native stack measures height. */
 export function tooltipContents(rows: Record<string, UiControl>[], anchor = "top_left", contentWidth?: number, language?: LangPack): Record<string, UiControl>[] {
   const left = anchor.endsWith("left");
+  const side = anchor.endsWith("middle") ? 0 : left ? 4 : -4;
   const top = anchor.startsWith("top");
   const boundedRows = contentWidth === undefined ? rows : rows.map(row => Object.fromEntries(
     Object.entries(row).map(([name, control]): [string, UiControl] => {
@@ -172,7 +173,7 @@ export function tooltipContents(rows: Record<string, UiControl>[], anchor = "top
       size: [contentWidth === undefined ? "100%sm + 8px" : contentWidth + 8, "100%sm + 8px"],
       anchor_from: anchor, anchor_to: anchor, offset: [0, 0], layer: 0 } },
     { body_text: {
-      ...box(left ? 4 : -4, top ? 4 : -4, contentWidth ?? "100%c", "100%c"),
+      ...box(side, top ? 4 : -4, contentWidth ?? "100%c", "100%c"),
       anchor_from: anchor, anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
       collection_name: collection, controls: boundedRows,
     } },
@@ -202,6 +203,8 @@ export function tooltipButton(
   extra: { lines?: { text: string }[]; fitText?: boolean } = {},
   /** Journal tooltips show the passive hint from a positive tag instead of a negated enabled check. */
   hintTag?: string,
+  /** Centres the tooltip under the target, so a row of targets stays visible while one is read. */
+  below = false,
 ): UiControl {
   const size = 20;
   const localized = (key: string) => Object.values(language ?? {}).map(strings => strings[key]).filter((value): value is string => value !== undefined);
@@ -212,9 +215,11 @@ export function tooltipButton(
     ? Math.max(0, ...localized(key).map(value => value.split("\n").length - 1)) : 0;
   const extraLines = (progressSlot !== undefined ? 1 : 0) + (hints.length > 0 ? 1 : 0)
     + bundleRows(title) + lines.reduce((n, row) => n + 1 + bundleRows(row.text), 0);
-  const { anchor, offsetX, offsetY } = tooltipBounds(
+  const bounds = tooltipBounds(
     x, y, [...text, ...hints, ...lines.flatMap(entry => localized(entry.text))], viewport, size, size, extraLines,
   );
+  const { anchor, offsetX, offsetY } = !below ? bounds
+    : { anchor: "top_middle", offsetX: size / 2, offsetY: Math.min(size + 2, viewport.maxY - bounds.height - y) };
   const active = button("claim", actionSlot, x, y, size, enabled).controls![2].press;
   active.size = [size, size];
   const line = (key: string): UiControl => ({
@@ -765,14 +770,18 @@ export function detailRewardDialogs(
                 const ox = iconX((skin === "journal" ? Math.round(JOURNAL_BOOK[0] * 0.6) : 210) / 2, k, reward.options.length);
                 const oy = 40;
                 const optCount = rewardCountText(option);
-                const choiceViewport: TooltipViewport = {
+                // Coordinates start at the dialog, which is centred on the whole book in the journal and on the detail elsewhere.
+                const bookX = (JOURNAL_BOOK[0] - Math.round(JOURNAL_BOOK[0] * 0.6)) / 2, bookY = (JOURNAL_BOOK[1] - 108) / 2;
+                const choiceViewport: TooltipViewport = skin === "journal" ? {
+                  minX: -bookX, maxX: JOURNAL_BOOK[0] - bookX, minY: -bookY, maxY: JOURNAL_BOOK[1] - bookY,
+                } : {
                   minX: viewport.minX - 70, maxX: viewport.maxX - 70,
                   minY: viewport.minY - 58, maxY: viewport.maxY - 58,
                 };
                 return [
                   { [`option_icon_${k}`]: resolveIconControl(rewardArt(option, releaseTextures), box(ox, oy, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
                   ...(optCount !== undefined ? [{ [`option_count_${k}`]: { ...countBadgeBase(ox, oy), text: optCount } }] : []),
-                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, leafTooltipKey(`${prefix}.reward.${r}.option.${k}`, option), "tzgq.ui.detail_click_choose", language, undefined, choiceViewport) },
+                  { [`option_target_${k}`]: tooltipButton(d + 23 + k, ox, oy, leafTooltipKey(`${prefix}.reward.${r}.option.${k}`, option), "tzgq.ui.detail_click_choose", language, undefined, choiceViewport, undefined, undefined, skin === "journal") },
                 ];
               }),
               { cancel: (() => {

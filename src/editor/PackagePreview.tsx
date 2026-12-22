@@ -50,7 +50,7 @@ import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText, EntryPlus } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
-import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, tooltipBounds, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
 import { effectiveLockedProgress } from "../schema/lockedProgress";
 import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
@@ -1523,7 +1523,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               const dialog = owner && findControl(owner, name);
               return dialog ? <div className="journal-export-overlay journal-reward-dialog">
                 <div className="journal-export-page" style={{ left: JOURNAL_RIGHT_CONTENT.x, top: JOURNAL_RIGHT_CONTENT.y, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }}>
-                  {drawChildren({ size: [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], controls: [{ reward_dialog: dialog }] }, { x: 0, y: 0, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }, { ...sceneBase, journalChoice: choicePreview !== null })}
+                  {drawChildren({ size: [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], controls: [{ reward_dialog: dialog }] }, { x: 0, y: 0, width: JOURNAL_RIGHT_CONTENT.width, height: JOURNAL_RIGHT_CONTENT.height }, sceneBase)}
                 </div>
               </div> : null;
             })()}
@@ -1672,8 +1672,6 @@ type Scene = {
   /** Accumulated layer inside the journal's bookmark group. */
   ribbonLayer?: number;
   flowSlots?: FlowView["slots"];
-  journalChoice?: boolean;
-  choiceTarget?: Rect;
   pageSize: { width: number; height: number };
   scrollThumb?: UiControl;
   textures: Map<string, Texture>;
@@ -1767,24 +1765,18 @@ function drawTooltip(name: string, control: UiControl, scene: Scene) {
       ? data : row.text ? scene.text(row.text) : undefined;
     return { key, row, value };
   }) ?? [];
-  // The journal modal is centered on the whole book. Its generated hover
-  // offsets were computed for the scrolling right page, not this overlay.
-  const target = scene.choiceTarget;
-  const bounds = target && tooltipBounds(target.x, target.y, rows.map(row => row.value ?? ""),
-    { minX: 0, minY: 0, maxX: JOURNAL_BOOK[0], maxY: JOURNAL_BOOK[1] }, target.width, target.height, rows.length - 1);
-  // Leave the full row of option icons exposed while reading any one option.
-  const anchor = target ? "top_left" : background.anchor_to ?? "top_left";
+  const anchor = background.anchor_to ?? "top_left";
   const transform = `translate(${anchor.endsWith("right") ? "-100%" : anchor.endsWith("middle") ? "-50%" : "0"}, ${anchor.startsWith("bottom") ? "-100%" : "0"})`;
   const width = background.size?.[0];
   return <div key={name} className="preview-tooltip" data-ui-control="reward-tooltip" data-texture={VANILLA_TOOLTIP}
     style={{
-      left: target && bounds ? Math.max(-target.x, Math.min((target.width - bounds.width) / 2, JOURNAL_BOOK[0] - target.x - bounds.width)) : Number(control.offset?.[0] ?? 22),
-      top: target && bounds ? (target.y + target.height + 2 + bounds.height <= JOURNAL_BOOK[1] ? target.height + 2 : -bounds.height - 2) : Number(control.offset?.[1] ?? -8),
+      left: Number(control.offset?.[0] ?? 22),
+      top: Number(control.offset?.[1] ?? -8),
       width: typeof width === "number" ? width : undefined, maxWidth: TOOLTIP_MAX_WIDTH + 8, transform,
       borderImageSource: `url("${publicUrl("skin/ui/purpleBorder.png")}")`,
     }}>
     {rows.map(({ key, row, value }) => {
-      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: target && key === "name" ? "inherit" : row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
+      return value ? <div key={key} style={{ whiteSpace: "pre-wrap", color: row.color && `rgb(${row.color.map(channel => 255 * channel).join(" ")})` }}>
         <McText text={value} />
       </div> : null;
     })}
@@ -1843,10 +1835,6 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     placed.width = scene.pageSize.width;
   }
   const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
-  if (scene.journalChoice && name.startsWith("option_target_")) {
-    // Each option is a direct child of the exported dialog.
-    scene = { ...scene, choiceTarget: { ...rect, x: parent.x + rect.x, y: parent.y + rect.y } };
-  }
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);

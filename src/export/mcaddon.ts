@@ -20,6 +20,7 @@ import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalRaster } from "./journalRaster";
 import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
+import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
@@ -565,24 +566,17 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
 
+  let journalLineLimit: JournalLines | undefined;
   // Long journal list names get a pre-wrapped key in every language; the script
   // gives those rows a second and third line (docs/spec/journal-layout.md §3.2).
   if (journal) {
-    const wide: Record<string, number> = {};
-    const names = input.config.campaigns.flatMap(campaign => [
-      ...campaign.chapters.map(chapter => [chapter.titleKey, JOURNAL_WRAP.chapter] as const),
-      ...campaign.quests.map(quest => [quest.titleKey, JOURNAL_WRAP.quest] as const),
-    ]);
-    for (const offer of offers) names.push([offer.titleKey, JOURNAL_WRAP.quest]);
     // The project's main language (the editor language) decides how many lines a
     // row gets; other languages reuse that layout and clip when longer.
     const main = [input.siteLocale, "zh_CN", "en_US"].find(locale => locale && detailLang[locale as keyof typeof detailLang]);
     const mainTable = detailLang[main as keyof typeof detailLang] ?? {};
-    for (const [key, width] of names) {
-      if (wide[key] || mainTable[key] === undefined) continue;
-      const lines = journalLines(mainTable[key], width).split("\n").length;
-      if (lines < 2) continue;
-      wide[key] = lines;
+    const { wide, widths, limit } = longNames(input.config, mainTable);
+    journalLineLimit = limit;
+    for (const [key, width] of Object.entries(widths)) {
       for (const strings of Object.values(detailLang)) {
         if (strings[key] !== undefined) strings[JOURNAL_WRAP_KEY + key] = journalLines(strings[key], width);
       }
@@ -595,7 +589,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -921,6 +915,27 @@ export function countControls(value: unknown): number {
   return count;
 }
 
+/** Names that need more than one line in the journal's list, and the most lines any chapter or quest takes. */
+function longNames(config: QuestConfig, table: Record<string, string>) {
+  const wide: Record<string, number> = {}, widths: Record<string, number> = {};
+  const limit: JournalLines = { chapter: 1, quest: 1 };
+  const check = (kind: keyof JournalLines, key: string) => {
+    if (table[key] === undefined) return;
+    const width = widths[key] ?? JOURNAL_WRAP[kind];
+    const lines = wide[key] ?? journalLines(table[key], width).split("\n").length;
+    if (lines < 2) return;
+    wide[key] = lines;
+    widths[key] = width;
+    limit[kind] = Math.min(3, Math.max(limit[kind], lines));
+  };
+  for (const campaign of config.campaigns) {
+    for (const chapter of campaign.chapters) check("chapter", chapter.titleKey);
+    for (const quest of campaign.quests) check("quest", quest.titleKey);
+  }
+  for (const board of config.bounties ?? []) for (const pool of board.pools) for (const offer of pool.bounties) check("quest", offer.titleKey);
+  return { wide, widths, limit };
+}
+
 // Preflight counts definitions without loading textures or rasterizing edges.
 // Each edge contributes one control regardless of its bounding rectangle.
 async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinView["id"], target?: BookTarget) {
@@ -933,7 +948,7 @@ async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinV
     if (skin !== "journal") images += effectiveLayers(config, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
   }
   return images + countControls(buildChestUi(built.pages, new Set(), lang, book, built.modals, built.modalStart,
-    undefined, undefined, skin, undefined, true, config.bounties));
+    undefined, undefined, skin, undefined, true, config.bounties, undefined, longNames(config, lang.zh_CN ?? lang.en_US ?? {}).limit));
 }
 
 // Projects and language maps are immutable snapshots. Only cache the latest view per snapshot.
