@@ -8,7 +8,7 @@ import { whenIsActive } from "./whenText";
 
 export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string], lang?: LangPack): string {
   const source = JSON.stringify({ ...canonicalize(config, requirements, lang), structures, bountyRequirements }, null, 2);
-  return config.bounty ? `import bounty from "../generated/bounty.js";\nexport default { ...${source}, bounty };\n` :
+  return config.bounties?.length ? `import bounties from "../generated/bounty.js";\nexport default { ...${source}, bounties };\n` :
     `export default ${source};\n`;
 }
 

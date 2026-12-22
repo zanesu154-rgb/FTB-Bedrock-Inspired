@@ -10,7 +10,7 @@ it("exports a bounty's prerequisite, but keeps the editor's pool names out of th
       requires: { questId: "intro" }, conditions: [{ id: "check", type: "checkmark" }], rewards: [{ id: "xp", type: "xp", unit: "levels", amount: 1 }],
     }] }],
   });
-  const source = bountySource(board, 0, id => id);
+  const source = bountySource([board], 0, id => id);
   expect(source).toContain('"requires":{"questId":"intro"}');
   expect(source).toContain('"id":"snow"');
   expect(source).not.toContain("雪原委托");

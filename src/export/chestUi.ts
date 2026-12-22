@@ -1,5 +1,5 @@
 import { journalDetails } from "./journalDetailUi";
-import { journalUi, journalFlowPages } from "./journalUi";
+import { boardRowsName, journalUi, journalFlowPages } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
@@ -25,7 +25,7 @@ import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX
 import type { UiBinding, UiControl } from "./jsonUi";
 import { bountyBoardUi, bountyMetadataStart } from "./bountyUi";
 import { bountyDetailUi } from "./detailUi";
-import { BOUNTY_PAGE, bountyDetailId, bountyQuest, BOUNTY_CAMPAIGN } from "../schema/bounty";
+import { boardControl, BOUNTY_PAGE, bountyDetailId, bountyQuest, BOUNTY_CAMPAIGN } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
 import { DETAIL_SLOTS } from "./detailUi";
 
@@ -313,7 +313,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, bounty?: BountyBoard, timeIcons?: { day: boolean; night: boolean }) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -354,34 +354,36 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     { [DETAIL_SHARED_OVERLAY]: sharedDetail.overlay },
   ] : [];
   const d = modalStart - DETAIL_SLOTS;
-  const offers = journal && bounty ? bounty.pools.flatMap(pool => pool.bounties) : [];
-  const boardPaper = journal && bounty ? journalDetails(offers.map(offer => ({
-    ...pages[0], detailStart: d, campaignId: BOUNTY_CAMPAIGN, related: undefined, flow: undefined,
-    chapterTitleKey: "tzgq.ui.bounty_rarity_" + (offer.rarity ?? "common"),
-    details: [{ id: bountyDetailId(offer.id), quest: bountyQuest(offer) }],
-  })), language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, bounty) : undefined;
-  const boardBook = boardPaper && journalUi(pages, d, boardPaper.controls, bounty, bountyMetadataStart(d));
-  const bountyDetails = journal ? [] : bounty?.pools.flatMap(pool => pool.bounties.map(offer => ({
+  const paperBoards = journal ? boards.map((board, index) => {
+    const paper = journalDetails(board.pools.flatMap(pool => pool.bounties).map(offer => ({
+      ...pages[0], detailStart: d, campaignId: BOUNTY_CAMPAIGN, related: undefined, flow: undefined,
+      chapterTitleKey: "tzgq.ui.bounty_rarity_" + (offer.rarity ?? "common"),
+      details: [{ id: bountyDetailId(offer.id), quest: bountyQuest(offer) }],
+    })), language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, board);
+    return { definitions: paper.definitions, ...journalUi(pages, d, paper.controls, board, bountyMetadataStart(d), index) };
+  }) : [];
+  const bountyDetails = journal ? [] : boards.flatMap(board => board.pools.flatMap(pool => pool.bounties.map(offer => ({
     [`tzgq_bounty_detail_${bountyDetailId(offer.id)}`]:
       bountyDetailUi(offer, modalStart - DETAIL_SLOTS, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
-  }))) ?? [];
+  }))));
   if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
-    ...(boardBook?.rows.controls ?? []), ...(boardPaper ? [boardPaper.definitions] : []), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
+    ...paperBoards.flatMap(board => board.rows.controls ?? []), ...paperBoards.map(board => board.definitions), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
   ]) : {};
   const scrollContents: Record<string, UiControl> = {};
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
   const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
-  if (bounty && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
+  if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
-  const bountyControls = boardBook ? [{ tzgq_journal_board: boardBook.book }] : bounty ? [{ tzgq_bounty_board: bountyBoardUi(bounty, skin, bountyMetadataStart(modalStart - DETAIL_SLOTS), {
+  const bountyControls = journal ? paperBoards.map((board, index) => ({ [boardControl("tzgq_journal_board", index)]: board.book }))
+    : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: bountyBoardUi(board, skin, bountyMetadataStart(modalStart - DETAIL_SLOTS), {
     ...frame, ...chrome, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
     innerWidth: book.width, footerY: chrome.top + book.height,
-  }, language) }] : [];
+  }, language, index) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
   for (const [index, modal] of modals.entries()) {
     if (!modal.tag.startsWith("|modal:list:")) continue;
@@ -400,7 +402,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       .map(([name, { frameCount, frameSize }]) => [name, flipBookAnimation(frameCount, frameSize)]),
   );
   return { ...templates, ...scrollContents, ...flipAnimations,
-    ...(boardBook ? { board_rows: boardBook.rows, ...boardPaper!.definitions } : {}),
+    ...(Object.assign({}, ...paperBoards.map((board, index) => ({ [boardRowsName(index)]: board.rows, ...board.definitions }))) as Record<string, UiControl>),
     ...(layout ? { journal_rows: layout.rows, journal_scroll_thumb: layout.thumb, ...paper!.definitions } : {}),
     ...(details.length || bountyDetails.length || paper?.controls.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),

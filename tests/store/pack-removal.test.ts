@@ -56,7 +56,7 @@ it("checks nested conditions, filters, rewards, icons, bounty and chapter/page s
   quest.conditions = [{ id: "c", type: "kill", entityId: "sample:mob", count: 1, entityIds: ["sample:mob", "sample:other"], when: { biome: ["sample:biome"], area: { dimensionId: "sample:dimension", min: [0, 0, 0], max: [2, 2, 2] } } }];
   quest.rewards = [{ id: "r", type: "choice", options: [{ type: "item", itemId: "sample:token", count: 1 }, { type: "item", itemId: "sample:second", count: 1 }] }];
   // The traversal covers future settings as well without extending quests_config.
-  const extended = { ...config, bounty: { pools: [{ bounties: [{ icon: "sample:bounty" }] }] } } as unknown as typeof config;
+  const extended = { ...config, bounties: [{ pools: [{ bounties: [{ icon: "sample:bounty" }] }] }] } as unknown as typeof config;
   campaign.chapters[0].icon = "sample:chapter";
   campaign.chapters[0].pages[0].background = { texture: "sample:page" } as unknown as NonNullable<typeof campaign.chapters[0]["background"]>;
   const ids = new Set(["sample:token", "sample:second", "entity:sample:mob", "entity:sample:other", "biome:sample:biome", "dimension:sample:dimension", "sample:bounty", "sample:chapter", "sample:page"]);

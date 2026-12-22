@@ -34,7 +34,7 @@ import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
-import { bountyArtConfig, boardSlots, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
+import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
 export type Issue = {
   severity: "error" | "warning" | "info";
@@ -45,6 +45,8 @@ export type Issue = {
     chapterId?: string;
     pageId?: string;
     questId?: string;
+    /** The bounty board the issue is on. */
+    boardId?: string;
     edgeIndex?: number;
     field?: string;
   };
@@ -782,7 +784,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         }
         // Journal rows can paginate, but flow nodes share one container per page.
         if (ctx.skin.id === "journal" && config.journalFlowchart !== false) {
-          const slots = containerSlots(onPage.length, !!config.bounty);
+          const slots = containerSlots(onPage.length, !!config.bounties?.length);
           if (slots > CONTAINER_SLOTS) push({ severity: "error", code: "budget.slots",
             message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slots }), loc: ploc });
         }
@@ -828,7 +830,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           }
           const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
           const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
-          const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounty);
+          const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounties?.length);
           if (slotCount > CONTAINER_SLOTS) {
             push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
           }
@@ -909,23 +911,32 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
     }
   }
-  if (config.bounty) {
-    const board = config.bounty;
+  const boards = config.bounties ?? [];
+  const ids = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.id)));
+  const chapters = new Set(config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => chapter.id)));
+  // Generated texts and controls are named by bounty ID, so it is unique across boards.
+  const repeated = dupes(boards.flatMap(board => board.pools.flatMap(pool => pool.bounties.map(entry => entry.id))));
+  const boardIssue = (severity: Issue["severity"], code: string, text: string) => issues.push({ severity, code: `bounty.${code}`, message: text });
+  if (boards.length > BOARD_LIMIT) boardIssue("error", "boards", message(site, "validation.boardLimit", { n: BOARD_LIMIT }));
+  for (const id of dupes(boards.map(board => board.id))) boardIssue("error", "board_id", message(site, "validation.duplicateBoard", { id }));
+  if (boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).length > BOUNTY_DETAIL_LIMIT) boardIssue("error", "limit", message(site, "validation.theBoardCanHaveUpTo64Bounties"));
+  for (const id of repeated) boardIssue("error", "id", message(site, "validation.duplicateBountyIDP0", { p0: id }));
+  for (const objective of dupes(boards.map(board => board.reputation?.objective ?? "tzgq_rep"))) {
+    boardIssue("info", "shared_reputation", message(site, "validation.sharedReputation", { id: objective }));
+  }
+  for (const board of boards) {
+    const push = (issue: Issue) => issues.push({ ...issue, loc: { ...issue.loc, boardId: board.id } });
     const entries = board.pools.flatMap(pool => pool.bounties);
     const error = (code: string, message: string) => push({ severity: "error", code: `bounty.${code}`, message });
     const warn = (code: string, message: string) => push({ severity: "warning", code: `bounty.${code}`, message });
-    const ids = new Set(config.campaigns.flatMap(campaign => campaign.quests.map(quest => quest.id)));
-    const chapters = new Set(config.campaigns.flatMap(campaign => campaign.chapters.map(chapter => chapter.id)));
     const parsed = bountyBoardSchema.safeParse(board);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) error("schema", `${issue.path.join(".") || "bounty"} · ${issue.message}`);
     }
     if (board.maxActive > board.slots) error("active", message(site, "validation.theActiveBountyLimitCannotExceedTheInitial"));
     if (boardSlots(board) > BOUNTY_SLOT_LIMIT) error("slots", message(site, "validation.theBoardCanHaveUpTo8Slots"));
-    if (entries.length > BOUNTY_DETAIL_LIMIT) error("limit", message(site, "validation.theBoardCanHaveUpTo64Bounties"));
     if (!board.pools.length) error("pools", message(site, "validation.addAtLeastOneBountyPool"));
     for (const id of dupes(board.pools.map(pool => pool.id))) error("pool_id", message(site, "validation.duplicateBountyPoolIDP0", { p0: id }));
-    for (const id of dupes(entries.map(entry => entry.id))) error("id", message(site, "validation.duplicateBountyIDP0", { p0: id }));
     if (board.unlock && ("questId" in board.unlock ? !ids.has(board.unlock.questId) : !chapters.has(board.unlock.chapterId))) {
       error("unlock", message(site, "validation.theBountyBoardUnlockTargetDoesNotExist"));
     }

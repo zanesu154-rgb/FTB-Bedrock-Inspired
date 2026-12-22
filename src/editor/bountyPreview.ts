@@ -93,13 +93,19 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
 
 export function useBountyPreview(board: BountyBoard | undefined, open: boolean, questComplete: (id: string) => boolean) {
   const [tick, setTick] = useState(tickNow);
-  const [preview, setPreview] = useState(() => startPreview(tick));
-  const [balance, setBalance] = useState<number>();
+  // Boards keep their simulation while another one is open. Editing a board restarts its own.
+  const [saved, setSaved] = useState<{ boards: Record<string, { board: BountyBoard; state: BoardState; balance?: number }>; scores: Record<string, number> }>(
+    { boards: {}, scores: {} });
+  const objective = board?.reputation?.objective ?? "tzgq_rep";
+  const entry = board && saved.boards[board.id]?.board === board ? saved.boards[board.id] : undefined;
+  const preview: Preview = entry ? { state: entry.state, reputation: saved.scores[objective] ?? 0 } : startPreview(tick);
+  const balance = entry?.balance;
+  const setBalance = (value: number | undefined) => setSaved(current => !entry || !board ? current :
+    ({ ...current, boards: { ...current.boards, [board.id]: { ...current.boards[board.id], balance: value } } }));
   useEffect(() => {
     const current = tickNow();
     setTick(current);
-    setBalance(undefined);
-    setPreview(board ? advanceBountyPreview(undefined, board, current, questComplete) : startPreview(current));
+    update(current);
   }, [board]);
 
   useEffect(() => {
@@ -113,12 +119,16 @@ export function useBountyPreview(board: BountyBoard | undefined, open: boolean, 
     if (!board) return;
     // React can replay an updater. Reuse the same random draws for each replay.
     const draws: number[] = [];
-    setPreview(current => {
+    setSaved(current => {
       let index = 0;
-      return advanceBountyPreview(current, board, at, questComplete, action, () => {
-        const draw = index++;
-        return draws[draw] ?? (draws[draw] = Math.random());
-      });
+      const last = current.boards[board.id];
+      const kept = last?.board === board ? last : undefined;
+      const { state, reputation } = advanceBountyPreview(kept && { state: kept.state, reputation: current.scores[objective] ?? 0 },
+        board, at, questComplete, action, () => {
+          const draw = index++;
+          return draws[draw] ?? (draws[draw] = Math.random());
+        });
+      return { boards: { ...current.boards, [board.id]: { board, state, balance: kept?.balance } }, scores: { ...current.scores, [objective]: reputation } };
     });
   }
 

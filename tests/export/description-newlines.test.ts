@@ -80,11 +80,11 @@ describe("quest description manual newlines", () => {
     const config = loadSampleConfig();
     const ctx = context();
     const quest = config.campaigns[0].quests[0];
-    config.bounty = bountyBoardSchema.parse({ titleKey: "bounty.board", icon: "book", slots: 1, maxActive: 1,
+    config.bounties = [bountyBoardSchema.parse({ titleKey: "bounty.board", icon: "book", slots: 1, maxActive: 1,
       pools: [{ id: "base", weight: 1, bounties: [{ id: "offer", titleKey: "bounty.title", descriptionKey: "bounty.desc",
         icon: "book", weight: 1, conditions: [{ type: "checkmark", id: "check" }],
         rewards: [{ type: "xp", id: "reward", amount: 1, unit: "levels" }] }] }],
-    });
+    })];
     for (const locale of ["en_US", "zh_CN"] as const) {
       Object.assign(ctx.lang[locale], { [quest.descriptionKey]: "One\nTwo", "bounty.desc": "Three\nFour",
         "bounty.board": "Board", "bounty.title": "Title" });

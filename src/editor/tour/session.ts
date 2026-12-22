@@ -253,7 +253,7 @@ export function newPracticeProject(name: string) {
   const chapterKey = "tzgq.campaign.main.start";
   const config = {
     ...initial.config,
-    bounty: undefined,
+    bounties: undefined,
     campaigns: [
       {
         id,

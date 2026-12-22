@@ -8,14 +8,14 @@ import { context, loadSampleConfig, loadTemplate, loadPublicFrame } from "../hel
 it("keeps the eleven-offer journal within the pre-book board budget (6803d67)", async () => {
   const config = loadSampleConfig();
   const { titleKey, descriptionKey } = config.campaigns[0].quests[0];
-  config.bounty = bountyBoardSchema.parse({
+  config.bounties = [bountyBoardSchema.parse({
     titleKey, icon: "book", slots: 3,
     pools: [{ id: "pool", weight: 1, bounties: Array.from({ length: 11 }, (_, i) => ({
       id: "hunt_" + i, titleKey, descriptionKey, icon: "book", weight: 1,
       conditions: [{ id: "check", type: "checkmark" }],
       rewards: [{ id: "apple", type: "item", itemId: "minecraft:apple", count: 1 }],
     })) }],
-  });
+  })];
   const { lang } = context();
   const pack = await buildPackFiles({ ...context(), config, lang, skin: skinView("journal"),
     identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });

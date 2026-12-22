@@ -10,7 +10,7 @@ import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
 import { ui } from "./ui/session.js";
 import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
-import { activeBountyCampaign, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
+import { activeBountyCampaign, bountyBoards, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -89,13 +89,15 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
       optionalParameters: [
         { name: "tzgq:bounty_timer", type: CustomCommandParamType.Enum },
         { name: "minutes", type: CustomCommandParamType.Float },
+        { name: "board", type: CustomCommandParamType.String },
       ],
-    }, (origin, timer, minutes) => {
+    }, (origin, timer, minutes, board) => {
       const player = origin.sourceEntity;
       if (origin.sourceType !== CustomCommandSource.Entity || player?.typeId !== "minecraft:player") {
         return { status: CustomCommandStatus.Failure };
       }
-      const valid = timer === undefined || validBountyMinutes(timer, minutes);
+      const boards = bountyBoards(board);
+      const valid = boards.length > 0 && (timer === undefined || validBountyMinutes(timer, minutes));
       system.run(() => {
         if (!player.isValid) return;
         try {
@@ -103,8 +105,13 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
             player.sendMessage(ui("bounty_timer_usage"));
             return;
           }
-          const { refresh, failed, abandon } = bountyTimerSettings(player, timer, minutes);
-          player.sendMessage(ui("bounty_timer_settings", String(refresh), String(failed), String(abandon)));
+          // Without a board ID, the command shows or changes every board.
+          for (const def of boards) {
+            const { refresh, failed, abandon } = bountyTimerSettings(player, timer, minutes, def);
+            const message = ui("bounty_timer_settings", String(refresh), String(failed), String(abandon));
+            player.sendMessage(bountyBoards().length > 1
+              ? { rawtext: [{ translate: def.titleKey }, { text: ` (${def.id})\n` }, message] } : message);
+          }
         } catch (error) {
           report(error);
           if (player.isValid) player.sendMessage(ui("error"));

@@ -181,7 +181,7 @@ type EditorState = {
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   resizeSelectedNodes: (steps: number, now?: number) => boolean;
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
-  setBounty: (bounty: QuestConfig["bounty"], strings?: LangPack) => void;
+  setBounties: (boards: NonNullable<QuestConfig["bounties"]>, strings?: LangPack) => void;
   deleteSelection: () => void;
   applyTranslations: (expected: Pick<EditorState, "projectId" | "config" | "lang">, lang: LangPack) => Promise<void>;
   setLang: (locale: SiteLocale, key: string, value: string | undefined, draft?: HistoryEntry) => void;
@@ -1192,11 +1192,11 @@ export const useEditor = create<EditorState>((set, get) => {
       }));
       commit(config, removeUnusedText(state, config), { selection: null });
     },
-    setBounty(bounty, strings) {
+    setBounties(boards, strings) {
       const state = get();
-      const { bounty: previous, ...config } = state.config;
-      if (!bounty && !previous) return;
-      const next = bounty ? { ...config, bounty } : config;
+      const { bounties: previous, ...config } = state.config;
+      if (!boards.length && !previous) return;
+      const next = boards.length ? { ...config, bounties: boards } : config;
       const lang = removeUnusedText(state, next);
       if (!strings) return commit(next, lang);
       const merged = { ...lang };
@@ -2232,17 +2232,15 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
       pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.map((edge) => ({ ...edge, from: edge.from === id ? next : edge.from, to: edge.to === id ? next : edge.to })) } : page),
     })),
   }));
-  const bounty = config.bounty;
-  if (bounty && !config.campaigns.some(campaign => campaign.quests.some(entry => entry.id === id))) {
-    const unlock = bounty.unlock;
-    config.bounty = {
+  if (config.bounties && !config.campaigns.some(campaign => campaign.quests.some(entry => entry.id === id))) {
+    config.bounties = config.bounties.map(({ unlock, ...bounty }) => ({
       ...bounty,
       unlock: unlock && "questId" in unlock && unlock.questId === id ? { questId: next } : unlock,
       pools: bounty.pools.map(pool => ({
         ...pool, ...(pool.requires?.questId === id ? { requires: { ...pool.requires, questId: next } } : {}),
         bounties: pool.bounties.map(entry => entry.requires?.questId === id ? { ...entry, requires: { questId: next } } : entry),
       })),
-    };
+    }));
   }
   const selected = state.selection?.kind === "quest" && state.selection.id === id;
   const tracked = `${state.campaignId}/${id}`;

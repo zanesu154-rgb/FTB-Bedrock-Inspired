@@ -1,5 +1,5 @@
 import config from "./quests_config.js";
-export const bountyDefinition = config.bounty;
+export const bountyDefinitions = config.bounties ?? [];
 
 if (config.schemaVersion !== 1 && config.schemaVersion !== 2) {
   throw Error(`Unsupported quests_config schemaVersion: ${config.schemaVersion}`);

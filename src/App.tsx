@@ -56,7 +56,7 @@ import { Caption, Field, projectField } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText as dictionaryText } from "./i18n/messages";
 import { effectiveLockedProgress, lockedProgressSource } from "./schema/lockedProgress";
-import type { LockedProgress } from "./schema/quest";
+import type { BountyBoard, LockedProgress } from "./schema/quest";
 import { uiText } from "./ui/siteLanguage";
 import { useSiteNotice, useTransientError } from "./ui/useSiteNotice";
 import { useComparison } from "./editor/useComparison";
@@ -69,9 +69,9 @@ import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
 import { acceptsDrop, type TreeItem, type TreePosition } from "./store/outline";
 import { BountyEditor } from "./editor/BountyEditor";
-import { addBounty, addPool, BOUNTY_LIMIT, bountyCount, defaultBoardTitleKey, POOL_LIMIT, poolName } from "./editor/bountyFields";
-import { selectBounty, useBountySelection } from "./editor/bountySelection";
-import { bountyArtConfig } from "./schema/bounty";
+import { addBoard, addBounty, addPool, bountiesFull, defaultBoardTitleKey, moveBoard, POOL_LIMIT, poolName, removeBoard } from "./editor/bountyFields";
+import { selectBounty, useBoard, useBountySelection } from "./editor/bountySelection";
+import { BOARD_LIMIT, bountyArtConfig } from "./schema/bounty";
 import { PackagePreview } from "./editor/PackagePreview";
 import { inputInteger } from "./schema/numeric";
 import { NODE_SIZE } from "./editor/geometry";
@@ -314,7 +314,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   const jumpToIssue = (issue: Issue) => {
     const bounty = issue.code.startsWith("bounty.");
     setBountyOpen(bounty);
-    if (bounty) selectBounty(issue.loc?.questId ? { kind: "bounty", id: issue.loc.questId } : undefined);
+    if (bounty) selectBounty(issue.loc?.questId ? { kind: "bounty", id: issue.loc.questId } : undefined, issue.loc?.boardId);
     const field = issue.loc?.field;
     openDrawer();
     navigatingIssue.current = !!issue.loc;
@@ -906,7 +906,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
             {chapter.pages.filter(p => state.display === "graph" || !skippedPages.includes(p.id)).map(p => <option key={p.id} value={p.id}>{pageName(state.lang, state.locale, p)}</option>)}
           </MiddleSelect>
         </label>}
-        {(!bountyOpen || state.config.bounty) && <MiddleSelect className="canvas-zoom" aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
+        {(!bountyOpen || state.config.bounties) && <MiddleSelect className="canvas-zoom" aria-label={uiText("ui.zoom")} value={phone && !taskFit && zoom === "fit" ? "book" : zoom} onChange={event => {
           state.resetView();
           const value = event.target.value;
           if (phone && (value === "book" || value === "fit")) {
@@ -947,7 +947,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
       {phone === "portrait" && fallbackLabels}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
       <div className="canvas-content" style={phoneHeight ? { height: phoneHeight, flex: "none" } : undefined}>
-        {bountyOpen && !state.config.bounty ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
+        {bountyOpen && !state.config.bounties ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider
             value={{ touch: input.touch, multi: input.multi, taskFit, frame: phone ? frame : undefined, fit: zoom === "fit" && !(phone && proofOpen), detail: false }}>
           <PackagePreview onSkippedPages={setSkippedPages} resetSimulation={resetSimulation} liveOnly={liveOnly} proofOpen={proofOpen} setProofOpen={setProofOpen} comparison={comparison} proofPanel={proofPanel}
@@ -969,7 +969,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
             <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
         {/* The journal bounty board shares the quest book's position, so reserve the same bar for it. */}
-        {bountyOpen && !phone && state.config.bounty && state.skinId === "journal" &&
+        {bountyOpen && !phone && state.config.bounties && state.skinId === "journal" &&
           <div className="canvas-actionbar quest-actions" inert><QuestChainButtons id={undefined} /></div>}
       </div>
     </main>
@@ -1151,10 +1151,31 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     });
     return () => cancelAnimationFrame(frame);
   }, [state.campaignId, state.chapterId, state.pageId]);
-  const boardKey = state.config.bounty?.titleKey ?? defaultBoardTitleKey;
-  // Before the board is enabled the tree entry is a built-in action, not a project reference.
-  const boardTitle = (state.config.bounty ? resolveProjectText(state.lang, state.locale, boardKey).value
-    : state.lang[state.locale]?.[boardKey]) || uiText("ui.bountyBoard", state.locale);
+  const boards = state.config.bounties ?? [];
+  const openBoard = useBoard();
+  const boardProblems = issues.filter(issue => issue.code.startsWith("bounty."));
+  /** One entry per board. Before the first board exists, the entry is a built-in action, not a project reference. */
+  const boardEntry = (board?: BountyBoard, index = 0) => {
+    const key = board?.titleKey ?? defaultBoardTitleKey;
+    const title = (board ? resolveProjectText(state.lang, state.locale, key).value : state.lang[state.locale]?.[key]) || uiText("ui.bountyBoard", state.locale);
+    const id = "bounty/" + (board?.id ?? "");
+    if (renaming === id) return renameInput(title, value => state.setLang(state.locale, key, value));
+    const active = bountyOpen && board === openBoard;
+    const open = () => { selectBounty(undefined, board?.id); onBounty(); };
+    const rename = () => { setName(title); setRenaming(id); };
+    const menu = (x: number, y: number) => board && openContextMenu(x, y, [
+      { label: uiText("ui.moveUp"), disabled: !index, run: () => moveBoard(board.id, -1) },
+      { label: uiText("ui.moveDown"), disabled: index === boards.length - 1, run: () => moveBoard(board.id, 1) },
+      { label: uiText("ui.rename"), run: rename },
+      { label: uiText("ui.delete"), run: () => removeBoard(board) },
+    ]);
+    return <button key={id} data-tour={index ? undefined : "bounty"} data-board={board?.id} type="button" className={`tree-entry ${active ? "active" : ""}`} aria-current={active}
+      onClick={() => { if (!press.suppressClick()) open(); }} onDoubleClick={rename}
+      onContextMenu={event => { if (board) { event.preventDefault(); menu(event.clientX, event.clientY); } }}
+      onPointerDown={event => press.begin(event, menu)} onPointerMove={press.move} onPointerUp={press.clear} onPointerCancel={press.clear}>
+      <span>{title}</span><IssueBadge issues={boardProblems.filter(issue => !issue.loc?.boardId ? !index : issue.loc.boardId === board?.id)} count />
+    </button>;
+  };
   const renameInput = (original: string, rename: (title: string) => void) =>
     <input className="tree-rename" aria-label={uiText("ui.rename")} autoFocus value={name} onChange={event => setName(event.target.value)}
       onBlur={() => { if (name.trim() && name.trim() !== original) rename(name.trim()); setRenaming(null); }}
@@ -1329,12 +1350,10 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
           </div>;
       }
     })}
-    {renaming === "bounty" ? renameInput(boardTitle, title => state.setLang(state.locale, boardKey, title)) :
-      <button data-tour="bounty" type="button" className={`tree-entry ${bountyOpen ? "active" : ""}`} aria-current={bountyOpen} onClick={() => { selectBounty(); onBounty(); }}
-        onDoubleClick={() => { setName(boardTitle); setRenaming("bounty"); }}>
-        <span>{boardTitle}</span><IssueBadge issues={issues.filter(issue => issue.code.startsWith("bounty."))} count />
-      </button>}
-    {bountyOpen && state.config.bounty ? <BountyTree issues={issues} onOpen={onBounty} /> : <section className="current-tasks">
+    {boards.length ? boards.map(boardEntry) : boardEntry()}
+    {boards.length > 0 && <button type="button" className="tree-entry bounty-add" data-board-add="" disabled={boards.length >= BOARD_LIMIT || bountiesFull(state.config)}
+      onClick={() => { addBoard(); onBounty(); }}><span>+ {uiText("ui.bountyBoard")}</span></button>}
+    {bountyOpen && state.config.bounties ? <BountyTree issues={issues} onOpen={onBounty} /> : <section className="current-tasks">
       <h3>{uiText("ui.questsOnThisPage")}</h3>
       {current.length ? current.map(quest => <button className="tree-btn" key={quest.id}
         aria-current={state.selection?.kind === "quest" && state.selection.id === quest.id}
@@ -1352,9 +1371,9 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
 /** The open bounty board by pool. It takes the place of the page's quest list (journal-layout.md §7.2). */
 function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: () => void }) {
   const { config, lang, locale } = useEditor();
-  const board = config.bounty!;
+  const board = useBoard()!;
   const selection = useBountySelection(board);
-  const full = bountyCount(board) >= BOUNTY_LIMIT;
+  const full = bountiesFull(config);
   const list = useRef<HTMLElement>(null);
   const id = selection.kind === "info" ? undefined : selection.id;
   useEffect(() => {

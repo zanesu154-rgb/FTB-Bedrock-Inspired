@@ -51,13 +51,13 @@ describe("page budget", () => {
       campaign.chapterGroups = [{ id: "group", titleKey: "tzgq.campaign.trail.group", collapsed: true }];
       if (grouped) campaign.chapters[0].group = "group";
       if (bounty) {
-        config.bounty = bountyBoardSchema.parse({
+        config.bounties = [bountyBoardSchema.parse({
           titleKey: "bounty.board", icon: "book", slots: 1, maxActive: 1,
           pools: [{ id: "pool", weight: 1, bounties: [{
             id: "hunt", titleKey: "bounty.hunt", descriptionKey: "bounty.desc", icon: "book", weight: 1,
             conditions: [{ id: "check", type: "checkmark" }], rewards: [{ id: "xp", type: "xp", amount: 1, unit: "levels" }],
           }] }],
-        });
+        })];
       }
       return validate(config, withLang(config)).find(issue => issue.code === "budget.slots");
     };

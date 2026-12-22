@@ -1,15 +1,21 @@
 import { world } from "@minecraft/server";
-import { bountyDefinition, campaigns, indexCampaignEvents } from "../config/index.js";
+import { bountyDefinitions, campaigns, indexCampaignEvents } from "../config/index.js";
 import { createProgressSnapshot, scopeFor } from "../progress/store.js";
 import { inventory } from "../conditions/index.js";
 import { BTB_SLOT_ICON_LEN, notify } from "../ui/toast.js";
 import { BOUNTY_PROPERTY, acceptOffer, boardBenefits, cooldown, discountedCost, fillOffers, newBoard, refreshBoard, rerollSlots, rescheduleRefresh } from "./board.js";
 
-const definition = bountyDefinition;
+// Every board (docs/spec/multi-bounty.md) keeps its own slots, timers, objective and saved property.
+// Functions take the board's definition last; it defaults to the first board.
+const boards = bountyDefinitions;
 export const BOUNTY_CAMPAIGN = "$bounty";
-const offers = new Map(definition?.pools.flatMap(pool => pool.bounties.map(bounty => [bounty.id, bounty])) ?? []);
-export const bountyEnabled = Boolean(definition);
-const objective = () => definition.reputation?.objective ?? "tzgq_rep";
+const offers = new Map(boards.map(def => [def, new Map(def.pools.flatMap(pool => pool.bounties.map(bounty => [bounty.id, bounty])))]));
+export const bountyEnabled = boards.length > 0;
+const objective = def => def.reputation?.objective ?? "tzgq_rep";
+// The board of a project made before several boards existed has the ID "bounty" and keeps its old property.
+const property = def => def.id === undefined || def.id === "bounty" ? BOUNTY_PROPERTY : `${BOUNTY_PROPERTY}:${def.id}`;
+/** Instance numbers restart on every board, so quest IDs name the board as well. In memory only. */
+export const bountyQuestId = (def, instance) => `bounty:${def.id ?? "bounty"}:${instance}`;
 const now = () => world.getAbsoluteTime();
 
 function getScore(player, name) {
@@ -24,7 +30,7 @@ export function addScore(player, name, points) {
   entry.setScore(player, Math.min(2147483647, Math.max(-2147483648, getScore(player, name) + points)));
 }
 
-const addReputation = (player, points) => addScore(player, objective(), points);
+const addReputation = (player, points, def) => addScore(player, objective(def), points);
 
 function completed(player, reference) {
   for (const campaign of campaigns.values()) {
@@ -52,9 +58,9 @@ function completed(player, reference) {
   return false;
 }
 
-export function bountyAvailable(player) {
-  if (definition?.missingAddons && !definition.pools.some(pool => pool.bounties.some(b => !definition.missingAddons(b.id).length))) return false; // @addons
-  return bountyEnabled && (!definition.unlock || completed(player, definition.unlock));
+export function bountyAvailable(player, def = boards[0]) {
+  if (def?.missingAddons && !def.pools.some(pool => pool.bounties.some(b => !def.missingAddons(b.id).length))) return false; // @addons
+  return Boolean(def) && (!def.unlock || completed(player, def.unlock));
 }
 
 function validSlot(slot) {
@@ -72,14 +78,20 @@ function validSlot(slot) {
 // The serialized property is the version token. Only the tick-local board
 // expires with time. Campaign scopes stay attached to the same parsed slots.
 // Bedrock can supply distinct wrappers for the same player within one tick.
-const snapshots = new Map();
-world.afterEvents.playerLeave.subscribe(({ playerId }) => snapshots.delete(playerId));
+const caches = new Map(boards.map(def => [def, new Map()]));
+// Player ID -> accepted bounties of all boards as one campaign, valid while every board's snapshot is the same.
+const contexts = new Map();
+world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+  for (const snapshots of caches.values()) snapshots.delete(playerId);
+  contexts.delete(playerId);
+});
 
-function snapshot(player, tick) {
+function snapshot(player, tick, def) {
+  const snapshots = caches.get(def);
   const last = snapshots.get(player.id);
   if (last?.tick === tick) return last;
   let raw;
-  try { raw = player.getDynamicProperty(BOUNTY_PROPERTY); }
+  try { raw = player.getDynamicProperty(property(def)); }
   catch (error) {
     snapshots.delete(player.id);
     throw error; // Never overwrite a board we could not read.
@@ -89,7 +101,7 @@ function snapshot(player, tick) {
     last.board = undefined;
     return last;
   }
-  const current = { tick, raw, state: load(raw, tick), contexts: new Map() };
+  const current = { tick, raw, state: load(raw, tick) };
   snapshots.set(player.id, current);
   return current;
 }
@@ -114,11 +126,12 @@ function load(raw, tick) {
   return newBoard(tick);
 }
 
-function save(player, state, raw = JSON.stringify(state)) {
+function save(player, state, def, raw = JSON.stringify(state)) {
+  const snapshots = caches.get(def);
   // Never retain a mutated snapshot after a failed write.
-  const next = { tick: now(), raw, state: JSON.parse(raw), contexts: new Map() };
+  const next = { tick: now(), raw, state: JSON.parse(raw) };
   snapshots.delete(player.id);
-  player.setDynamicProperty(BOUNTY_PROPERTY, raw);
+  player.setDynamicProperty(property(def), raw);
   snapshots.set(player.id, next);
 }
 
@@ -127,27 +140,30 @@ export function validBountyMinutes(key, minutes) {
     Number.isFinite(minutes) && minutes >= 0 && minutes <= 1440 && (key !== "refresh" || minutes > 0);
 }
 
-function effectiveTimings(state) {
+function effectiveTimings(state, def) {
   return {
-    refresh: state.timings?.refresh ?? definition.refreshMinutes,
-    failed: state.timings?.failed ?? definition.failedCooldownMinutes ?? 3,
-    abandon: state.timings?.abandon ?? definition.abandonCooldownMinutes ?? 8,
+    refresh: state.timings?.refresh ?? def.refreshMinutes,
+    failed: state.timings?.failed ?? def.failedCooldownMinutes ?? 3,
+    abandon: state.timings?.abandon ?? def.abandonCooldownMinutes ?? 8,
   };
 }
 
-export function bountyTimerSettings(player, key, minutes) {
-  if (!bountyEnabled || (key !== undefined && !validBountyMinutes(key, minutes))) return undefined;
-  const { state, tick } = readBountyBoard(player);
+export function bountyTimerSettings(player, key, minutes, def = boards[0]) {
+  if (!def || (key !== undefined && !validBountyMinutes(key, minutes))) return undefined;
+  const { state, tick } = readBountyBoard(player, def);
   if (key !== undefined) {
     state.timings = { ...state.timings, [key]: minutes };
     if (key === "refresh") rescheduleRefresh(state, tick, minutes);
-    save(player, state);
+    save(player, state, def);
   }
-  return effectiveTimings(state);
+  return effectiveTimings(state, def);
 }
 
-function noticeFailure(player, bounty) {
-  addReputation(player, -(bounty.failReputation ?? 0));
+/** The named board, or all of them without an ID. */
+export const bountyBoards = id => id === undefined ? boards : boards.filter(def => def.id === id);
+
+function noticeFailure(player, bounty, def) {
+  addReputation(player, -(bounty.failReputation ?? 0), def);
   notifyBounty(player, bounty, "bounty_failed", bounty.toastId?.replace(/^b/, "f"));
 }
 
@@ -159,13 +175,14 @@ function notifyBounty(player, bounty, heading, toastId) {
   }
 }
 
-export function readBountyBoard(player, tick = now()) {
-  if (!bountyEnabled) return undefined;
-  const current = snapshot(player, tick);
+export function readBountyBoard(player, def = boards[0], tick = now()) {
+  if (!def) return undefined;
+  const snapshots = caches.get(def);
+  const current = snapshot(player, tick, def);
   if (current.board) return current.board;
   const { state } = current;
-  let reputation = getScore(player, objective());
-  let benefits = boardBenefits(definition, reputation);
+  let reputation = getScore(player, objective(def));
+  let benefits = boardBenefits(def, reputation);
   const eligible = new Map();
   // Pools and single bounties share this check; a bounty only ever has a questId.
   const qualifies = entry => {
@@ -178,14 +195,14 @@ export function readBountyBoard(player, tick = now()) {
   };
 
   const failed = [];
-  refreshBoard(state, definition, tick, benefits, offers, qualifies, bounty => failed.push(bounty));
+  refreshBoard(state, def, tick, benefits, offers.get(def), qualifies, bounty => failed.push(bounty));
   const raw = JSON.stringify(state);
-  if (current.raw !== raw) save(player, state, raw);
-  for (const bounty of failed) noticeFailure(player, bounty);
+  if (current.raw !== raw) save(player, state, def, raw);
+  for (const bounty of failed) noticeFailure(player, bounty, def);
   if (failed.length) {
     const saved = snapshots.get(player.id).state;
-    reputation = getScore(player, objective());
-    benefits = boardBenefits(definition, reputation);
+    reputation = getScore(player, objective(def));
+    benefits = boardBenefits(def, reputation);
     // Penalties can lock offered slots. Do not draw a second set of offers.
     let changed = false;
     for (let index = benefits.slots; index < saved.slots.length; index++) {
@@ -196,7 +213,7 @@ export function readBountyBoard(player, tick = now()) {
       cooldown(saved, index, tick, 0);
       changed = true;
     }
-    if (changed) save(player, saved);
+    if (changed) save(player, saved, def);
   }
   const latest = snapshots.get(player.id);
   latest.board = { state: latest.state, tick, reputation, benefits, qualifies };
@@ -205,33 +222,43 @@ export function readBountyBoard(player, tick = now()) {
 
 export function activeBountyCampaign(player, includeReady = false) {
   if (!bountyEnabled) return undefined;
-  const tick = now(), saved = snapshot(player, tick).state;
-  if (!saved.slots.some(slot => slot.state === "active" || includeReady && slot.state === "ready")) return undefined;
-  const board = readBountyBoard(player, tick);
-  const contexts = snapshots.get(player.id).contexts;
-  const ready = includeReady && board.state.slots.some(slot => slot.state === "ready");
-  if (contexts.has(ready)) return contexts.get(ready);
-  const quests = board.state.slots.flatMap(slot => {
-    if (slot.state !== "active" && !(includeReady && slot.state === "ready")) return [];
-    if (!bountyOffer(slot)) return []; // @addons
-    const entry = offers.get(slot.bountyId);
-    return entry && slot.record ? [{
-      ...entry.quest, id: `bounty:${slot.instance}`, bountyId: entry.id,
-      detailId: entry.detailId,
-    }] : [];
-  });
+  const tick = now();
+  const wanted = slot => slot.state === "active" || includeReady && slot.state === "ready";
+  // Boards without an accepted bounty are not refreshed here.
+  const open = boards.filter(def => snapshot(player, tick, def).state.slots.some(wanted))
+    .map(def => ({ def, ...readBountyBoard(player, def, tick) }));
+  if (!open.length) return undefined;
+  const ready = includeReady && open.some(({ state }) => state.slots.some(slot => slot.state === "ready"));
+  const parts = open.map(({ def }) => caches.get(def).get(player.id));
+  let cache = contexts.get(player.id);
+  if (!cache) contexts.set(player.id, cache = {});
+  const last = cache[ready];
+  if (last?.parts.length === parts.length && last.parts.every((part, i) => part === parts[i])) return last.context;
+  const quests = [], owners = new Map();
+  for (const { def, state } of open) for (const slot of state.slots) {
+    if (!wanted(slot)) continue;
+    if (!bountyOffer(slot, def)) continue; // @addons
+    const entry = offers.get(def).get(slot.bountyId);
+    if (!entry || !slot.record) continue;
+    const id = bountyQuestId(def, slot.instance);
+    quests.push({ ...entry.quest, id, bountyId: entry.id, detailId: entry.detailId });
+    owners.set(id, { def, state, instance: slot.instance });
+  }
   if (!quests.length) return undefined;
   const events = indexCampaignEvents(quests);
   const exploration = quests.flatMap(quest => quest.conditions
     .filter(condition => condition.type === "reach_dimension" || condition.type === "reach_biome")
     .map(condition => ({ quest, condition })));
   const campaign = {
-    id: BOUNTY_CAMPAIGN, titleKey: definition.titleKey, progressMode: "solo", quests,
+    id: BOUNTY_CAMPAIGN, titleKey: open[0].def.titleKey, progressMode: "solo", quests,
     chapters: [{ id: "bounty", pages: [], completionToast: "off" }],
     questsById: new Map(quests.map(quest => [quest.id, quest])), successors: new Map(),
     ...events, pollConditions: [...events.pollConditions, ...exploration],
   };
-  const instanceSlot = id => board.state.slots.find(slot => id === `bounty:${slot.instance}`);
+  const instanceSlot = id => {
+    const owner = owners.get(id);
+    return owner?.state.slots.find(slot => slot.instance === owner.instance);
+  };
   const scope = {
     owner: player, id: player.id, parts: ["solo", BOUNTY_CAMPAIGN],
     bountyRecord: id => instanceSlot(id)?.record,
@@ -241,33 +268,36 @@ export function activeBountyCampaign(player, includeReady = false) {
       slot.record = record;
       const completedNow = slot.state === "active" && record.complete;
       if (completedNow) slot.state = "ready";
-      save(player, board.state);
+      const { def, state } = owners.get(id);
+      save(player, state, def);
       if (completedNow) {
-        const offer = offers.get(slot.bountyId);
+        const offer = offers.get(def).get(slot.bountyId);
         notifyBounty(player, offer, "bounty_complete", offer.toastId);
       }
     },
   };
   const context = { campaign, scope };
-  contexts.set(ready, context);
+  cache[ready] = { parts, context };
   return context;
 }
 
 export function bountyDeath(player) {
   if (!bountyEnabled || player?.typeId !== "minecraft:player") return;
-  const { state } = snapshot(player, now());
-  const failed = [];
-  for (const slot of state.slots) {
-    const bounty = offers.get(slot.bountyId);
-    if (!bountyOffer(slot)) continue; // @addons
-    if (slot.state === "active" && bounty?.noDeath) {
-      slot.state = "failed";
-      failed.push(bounty);
+  for (const def of boards) {
+    const { state } = snapshot(player, now(), def);
+    const failed = [];
+    for (const slot of state.slots) {
+      const bounty = offers.get(def).get(slot.bountyId);
+      if (!bountyOffer(slot, def)) continue; // @addons
+      if (slot.state === "active" && bounty?.noDeath) {
+        slot.state = "failed";
+        failed.push(bounty);
+      }
     }
+    if (!failed.length) continue;
+    save(player, state, def);
+    for (const bounty of failed) noticeFailure(player, bounty, def);
   }
-  if (!failed.length) return;
-  save(player, state);
-  for (const bounty of failed) noticeFailure(player, bounty);
 }
 
 function pay(player, cost, amount, undo) {
@@ -321,31 +351,31 @@ function pay(player, cost, amount, undo) {
   return true;
 }
 
-export function bountyRerollStatus(player, { state, benefits, qualifies }, only) {
-  const { cost } = definition.reroll;
+export function bountyRerollStatus(player, { state, benefits, qualifies }, only, def = boards[0]) {
+  const { cost } = def.reroll;
   const amount = discountedCost(cost, benefits.discount);
   const affordable = pay(player, cost, amount, false);
-  const canReroll = affordable && rerollSlots(state, definition, benefits.slots, qualifies, only).length > 0;
+  const canReroll = affordable && rerollSlots(state, def, benefits.slots, qualifies, only).length > 0;
   return { amount, affordable, canReroll };
 }
 
-export function rerollBounties(player, only) {
-  if (!bountyAvailable(player) || !definition.reroll) return false;
-  const { state, tick, benefits, qualifies } = readBountyBoard(player);
-  const slots = rerollSlots(state, definition, benefits.slots, qualifies, only);
-  const { cost } = definition.reroll;
+export function rerollBounties(player, only, def = boards[0]) {
+  if (!bountyAvailable(player, def) || !def.reroll) return false;
+  const { state, tick, benefits, qualifies } = readBountyBoard(player, def);
+  const slots = rerollSlots(state, def, benefits.slots, qualifies, only);
+  const { cost } = def.reroll;
   if (!slots.length) return false;
   const next = { ...state, slots: state.slots.map(slot => ({ ...slot })) };
   // A full refresh starts a new passive period; filling one slot does not.
-  if (only === undefined) rescheduleRefresh(next, tick, effectiveTimings(state).refresh);
-  fillOffers(next, definition, slots, qualifies);
+  if (only === undefined) rescheduleRefresh(next, tick, effectiveTimings(state, def).refresh);
+  fillOffers(next, def, slots, qualifies);
   const raw = JSON.stringify(next);
   // Bedrock string dynamic properties are limited to 32767 UTF-8 bytes.
   if (encodeURIComponent(raw).replace(/%[0-9A-F]{2}/g, "_").length > 32767) return false;
   const undo = [];
   try {
     if (!pay(player, cost, discountedCost(cost, benefits.discount), undo)) return false;
-    save(player, next, raw);
+    save(player, next, def, raw);
     return true;
   } catch (error) {
     for (const restore of undo.reverse()) {
@@ -357,55 +387,55 @@ export function rerollBounties(player, only) {
   }
 }
 
-export function bountyOffer(slot) {
-  if (slot?.bountyId && definition.missingAddons?.(slot.bountyId).length) return undefined; // @addons
-  return offers.get(slot?.bountyId);
+export function bountyOffer(slot, def = boards[0]) {
+  if (slot?.bountyId && def.missingAddons?.(slot.bountyId).length) return undefined; // @addons
+  return offers.get(def).get(slot?.bountyId);
 }
 
 // @journal-begin
-export function toggleBountyLock(player, index, instance) {
-  if (!bountyAvailable(player)) return false;
-  const { state, benefits } = readBountyBoard(player);
+export function toggleBountyLock(player, index, instance, def = boards[0]) {
+  if (!bountyAvailable(player, def)) return false;
+  const { state, benefits } = readBountyBoard(player, def);
   const slot = state.slots[index];
-  if (index >= benefits.slots || slot?.state !== "offered" || slot.instance !== instance || !bountyOffer(slot)) return false;
+  if (index >= benefits.slots || slot?.state !== "offered" || slot.instance !== instance || !bountyOffer(slot, def)) return false;
   if (state.lock === instance) delete state.lock;
   else state.lock = instance;
-  save(player, state);
+  save(player, state, def);
   return true;
 }
 // @journal-end
-export function acceptBounty(player, index, instance) {
-  if (!bountyAvailable(player)) return false;
-  const { state, tick, benefits } = readBountyBoard(player);
-  if (index >= benefits.slots || !acceptOffer(state, definition, index, instance, bountyOffer(state.slots[index]), tick)) return false;
-  save(player, state);
+export function acceptBounty(player, index, instance, def = boards[0]) {
+  if (!bountyAvailable(player, def)) return false;
+  const { state, tick, benefits } = readBountyBoard(player, def);
+  if (index >= benefits.slots || !acceptOffer(state, def, index, instance, bountyOffer(state.slots[index], def), tick)) return false;
+  save(player, state, def);
   return true;
 }
 
-export function abandonBounty(player, index, instance) {
-  const { state, tick } = readBountyBoard(player);
+export function abandonBounty(player, index, instance, def = boards[0]) {
+  const { state, tick } = readBountyBoard(player, def);
   const slot = state.slots[index];
   if (!slot || (slot.state !== "active" && slot.state !== "failed") || slot.instance !== instance) return false;
-  if (!bountyOffer(slot)) return false; // @addons
-  const penalty = slot.state === "active" ? bountyOffer(slot).abandonReputation ?? 0 : 0;
-  const timings = effectiveTimings(state);
+  if (!bountyOffer(slot, def)) return false; // @addons
+  const penalty = slot.state === "active" ? bountyOffer(slot, def).abandonReputation ?? 0 : 0;
+  const timings = effectiveTimings(state, def);
   cooldown(state, index, tick, slot.state === "failed" ? timings.failed : timings.abandon);
-  save(player, state);
-  addReputation(player, -penalty);
+  save(player, state, def);
+  addReputation(player, -penalty, def);
   return true;
 }
 
-export function finishBounty(player, index, instance) {
-  const { state, tick } = readBountyBoard(player);
-  const slot = state.slots[index], bounty = bountyOffer(slot);
+export function finishBounty(player, index, instance, def = boards[0]) {
+  const { state, tick } = readBountyBoard(player, def);
+  const slot = state.slots[index], bounty = bountyOffer(slot, def);
   if (!bounty) return false; // @addons
   if (slot?.state !== "ready" || slot.instance !== instance || !bounty.quest.rewards.every(
     reward => ["claimed", "pending"].includes(slot.record.rewards[reward.id]?.state))) return false;
 // @journal-begin
   state.completed = (state.completed ?? 0) + 1;
 // @journal-end
-  cooldown(state, index, tick, definition.cooldownMinutes);
-  save(player, state);
-  addReputation(player, bounty.reputation);
+  cooldown(state, index, tick, def.cooldownMinutes);
+  save(player, state, def);
+  addReputation(player, bounty.reputation, def);
   return true;
 }

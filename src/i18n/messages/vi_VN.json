@@ -201,7 +201,6 @@
   "ui.bountyBoard": "Bảng nhiệm vụ thưởng",
   "ui.enableTheBountyBoardInProperties": "Bật bảng nhiệm vụ thưởng trong phần Thuộc tính",
   "ui.enableBountyBoard": "Bật bảng nhiệm vụ thưởng",
-  "ui.disableBountyBoard": "Tắt bảng nhiệm vụ thưởng",
   "ui.boardSettings": "Cài đặt bảng",
   "ui.startingSlots": "Số ô ban đầu",
   "ui.maximumActiveBounties": "Số nhiệm vụ thưởng tối đa có thể nhận cùng lúc",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "Chuỗi biểu tượng {p0} có {p1} khung hình. Giới hạn là {p2}. Chỉ {p2} khung hình đầu tiên được xuất.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "Giới hạn nhiệm vụ thưởng đang thực hiện không được vượt quá số ô ban đầu.",
   "validation.theBoardCanHaveUpTo8Slots": "Bảng có thể có tối đa 8 ô sau khi mở khóa các nâng cấp.",
-  "validation.theBoardCanHaveUpTo64Bounties": "Bảng có thể có tối đa 64 nhiệm vụ thưởng.",
+  "validation.theBoardCanHaveUpTo64Bounties": "Tất cả các bảng cộng lại có tối đa 64 nhiệm vụ thưởng.",
   "validation.addAtLeastOneBountyPool": "Thêm ít nhất một nhóm nhiệm vụ thưởng.",
   "validation.duplicateBountyPoolIDP0": "ID nhóm nhiệm vụ thưởng bị trùng: {p0}",
   "validation.duplicateBountyIDP0": "ID nhiệm vụ thưởng bị trùng: {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "Số điểm cộng",
   "ui.scoreAmountHint": "Không được là 0. Nhập số âm để trừ điểm. Bảng điểm chưa có sẽ được tự động tạo.",
   "ui.scoreName": "Tên hiển thị",
-  "validation.scoreRewardAmount": "Số điểm của phần thưởng {p0} phải là số nguyên khác 0."
+  "validation.scoreRewardAmount": "Số điểm của phần thưởng {p0} phải là số nguyên khác 0.",
+  "ui.bounty.removeBoard": "Xóa bảng nhiệm vụ thưởng",
+  "ui.bounty.removeBoardConfirm": "Xóa bảng này cùng {n} nhiệm vụ thưởng? Tiến độ của người chơi trên bảng này sẽ không còn dùng được.",
+  "validation.boardLimit": "Một dự án có tối đa {n} bảng nhiệm vụ thưởng.",
+  "validation.duplicateBoard": "ID bảng nhiệm vụ thưởng bị trùng: {id}",
+  "validation.sharedReputation": "Có các bảng dùng chung bảng điểm danh tiếng {id}: danh tiếng nhận ở bảng này cũng tính cho bảng kia."
 }

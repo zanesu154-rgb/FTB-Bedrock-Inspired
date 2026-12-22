@@ -1,5 +1,5 @@
 import type { BountyBoard } from "../schema/quest";
-import { boardRarities, boardSlots, BOUNTY_PAGE, rarityInk, rarityRibbon } from "../schema/bounty";
+import { boardRarities, boardSlots, bountyPage, rarityInk, rarityRibbon } from "../schema/bounty";
 import { JOURNAL_HIT_PADDING, journalMetrics } from "../editor/journalLines";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { inkColor, JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
@@ -164,7 +164,9 @@ function bookmarks(pages: BuiltPage[], flow?: BuiltPage): Children {
   }));
 }
 
-function list(board?: BountyBoard): UiControl {
+export const boardRowsName = (index: number) => index ? `board_rows_${index}` : "board_rows";
+
+function list(board?: BountyBoard, index = 0): UiControl {
   const page = JOURNAL_LEFT_CONTENT;
   return panel([page.x, page.y], [page.width, page.height], [
     { scope: board ? boardScope(board) : { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
@@ -186,15 +188,15 @@ function list(board?: BountyBoard): UiControl {
     })),
     { top_dots: { ...art("dots", [0, 12], ["100%", 1]), tiled: true } },
     { body: { ...placement([0, 15], ["100%", "100% - 34px"]), type: "panel", clips_children: true,
-      controls: [{ "scroll@common.scrolling_panel": journalScroll(board ? "board_rows" : "journal_rows") }]       }     },
+      controls: [{ "scroll@common.scrolling_panel": journalScroll(board ? boardRowsName(index) : "journal_rows") }]       }     },
     { bottom_dots: { ...art("dots", [0, "100% - 18px"], ["100%", 1]), tiled: true } },
     // From the bottom of the dotted rule to the paper edge (4 below the list).
-    ...(board ? ["all", "active"] : ["all", "done", "active"]).map((key, index, keys) => {
+    ...(board ? ["all", "active"] : ["all", "done", "active"]).map((key, i, keys) => {
       const id = "tzgq.ui.journal_" + key;
       const width = Math.max(...registered.map(({ id: locale }) => textWidth(journalLang(locale)[id])));
       const center = { anchor_from: "center", anchor_to: "center" };
-      const slot = 1 + index;
-      return {         ["filter_" + key]: panel([index * 100 / keys.length + "%", "100% - 17px"], [board ? 51 : 37, 21], [
+      const slot = 1 + i;
+      return {         ["filter_" + key]: panel([i * 100 / keys.length + "%", "100% - 17px"], [board ? 51 : 37, 21], [
         { ring: visible(slot, hasTag("|selected|"), {
           ...art("filter_ring", [0, 0], [Math.min(37, width + 8), 18]), ...center,
         }) },
@@ -205,7 +207,7 @@ function list(board?: BountyBoard): UiControl {
   ], 4);
 }
 
-export function journalUi(pages: BuiltPage[], detailStart: number, details: Children, board?: BountyBoard, metadata = 0) {
+export function journalUi(pages: BuiltPage[], detailStart: number, details: Children, board?: BountyBoard, metadata = 0, index = 0) {
   const rows: UiControl = {
     type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
     controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => {
@@ -225,12 +227,12 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
     }).flat(),
   };
   const clipTop = JOURNAL_RIGHT_PAGE.y + JOURNAL_CLIP.bite - JOURNAL_CLIP.height;
-  const book = visible(0, hasTag(board ? BOUNTY_PAGE : "|journal:"), {
+  const book = visible(0, hasTag(board ? bountyPage(index) : "|journal:"), {
     ...panel([0, 0], [...JOURNAL_BOOK], [
       { frame: { ...placement([0, 0], [...JOURNAL_BOOK], 12), type: "image", texture: "textures/tzgq/journal/journal_book" } },
-      ...(board ? rarityBookmarks(board, pages[0]) : bookmarks(pages)),
+      ...(board ? rarityBookmarks(board, pages[0], index) : bookmarks(pages)),
       { clip: { ...art("clip", [JOURNAL_CLIP.centerX - JOURNAL_CLIP.width / 2, clipTop], [JOURNAL_CLIP.width, JOURNAL_CLIP.height]), layer: 16 } },
-      { list: { ...list(board), layer: 14 } },
+      { list: { ...list(board, index), layer: 14 } },
       { right: panel([JOURNAL_RIGHT_CONTENT.x, JOURNAL_RIGHT_CONTENT.y], [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], details, 14) },
       { close: {
         ...barePress(13, [JOURNAL_BOOK[0] - JOURNAL_CORNER.width, JOURNAL_BOOK[1] - JOURNAL_CORNER.height], [JOURNAL_CORNER.width, JOURNAL_CORNER.height]),
@@ -350,11 +352,11 @@ function boardScope(board: BountyBoard): UiControl {
   ]);
 }
 
-function rarityBookmarks(board: BountyBoard, page: BuiltPage) {
+function rarityBookmarks(board: BountyBoard, page: BuiltPage, index: number) {
   const ribbons = bookmarks(boardRarities(board).map(r => ({
     ...page, campaignId: "board", chapterId: r, chapterColor: rarityRibbon[r],
   })));
-  return ribbons.map(({ ribbons_board }) => ({ ribbons_board: visible(0, hasTag(BOUNTY_PAGE), ribbons_board) }));
+  return ribbons.map(({ ribbons_board }) => ({ ribbons_board: visible(0, hasTag(bountyPage(index)), ribbons_board) }));
 }
 
 // Only metadata determines the height. Picking up an action stack cannot reflow the book.

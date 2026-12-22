@@ -201,7 +201,6 @@
   "ui.bountyBoard": "懸賞掲示板",
   "ui.enableTheBountyBoardInProperties": "プロパティで懸賞掲示板を有効にしてください",
   "ui.enableBountyBoard": "懸賞掲示板を有効化",
-  "ui.disableBountyBoard": "懸賞掲示板を無効化",
   "ui.boardSettings": "掲示板の設定",
   "ui.startingSlots": "初期枠数",
   "ui.maximumActiveBounties": "同時に受注できる懸賞の上限",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "アイコン列{p0}には{p1}フレームあります。上限は{p2}フレームです。先頭の{p2}フレームのみエクスポートされます。",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "受注中の懸賞の上限は初期スロット数以下にしてください。",
   "validation.theBoardCanHaveUpTo8Slots": "掲示板のスロット数はアップグレード解放後も最大8個です。",
-  "validation.theBoardCanHaveUpTo64Bounties": "掲示板に登録できる懸賞は最大64件です。",
+  "validation.theBoardCanHaveUpTo64Bounties": "登録できる懸賞は、すべての掲示板を合わせて最大64件です。",
   "validation.addAtLeastOneBountyPool": "懸賞プールを1つ以上追加してください。",
   "validation.duplicateBountyPoolIDP0": "懸賞プールIDが重複しています：{p0}",
   "validation.duplicateBountyIDP0": "懸賞IDが重複しています：{p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "加算するポイント",
   "ui.scoreAmountHint": "0 は使えません。負の数で減算します。スコアボードがなければ自動で作成されます。",
   "ui.scoreName": "表示名",
-  "validation.scoreRewardAmount": "報酬 {p0} のポイントは 0 以外の整数にしてください。"
+  "validation.scoreRewardAmount": "報酬 {p0} のポイントは 0 以外の整数にしてください。",
+  "ui.bounty.removeBoard": "懸賞掲示板を削除",
+  "ui.bounty.removeBoardConfirm": "この懸賞掲示板と {n} 件の懸賞を削除しますか？この掲示板でのプレイヤーの進行状況は使えなくなります。",
+  "validation.boardLimit": "懸賞掲示板は最大 {n} 個までです。",
+  "validation.duplicateBoard": "懸賞掲示板の ID が重複しています：{id}",
+  "validation.sharedReputation": "評判スコアボード {id} を複数の掲示板が共有しています。一方で得た評判は、もう一方でも有効です。"
 }

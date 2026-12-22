@@ -63,6 +63,8 @@ it("includes every member in pack removal, optional probes, required dependencie
   const offer = { id: "offer", titleKey, descriptionKey, icon, conditions, weight: 1, rewards: [choice(bundle), random(bundle)] };
   const board = { titleKey, icon, pools: [{ id: "p", weight: 1, bounties: [offer] }] };
   const parsed = parseConfig({ ...config, bounty: board });
-  expect(parsed.bounty).toMatchObject(board);
+  // A project from before several boards keeps its board as the first one.
+  expect(parsed.bounties).toMatchObject([{ id: "bounty", ...board }]);
+  expect(parsed).not.toHaveProperty("bounty");
   expect(requiredMainPacks(usedImportedResources(bountyArtConfig(parsed), resources).values()).map(p => p.name)).toEqual(["Food", "Kit"]);
 });

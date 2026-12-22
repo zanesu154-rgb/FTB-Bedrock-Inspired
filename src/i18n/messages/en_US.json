@@ -201,7 +201,6 @@
   "ui.bountyBoard": "Bounty board",
   "ui.enableTheBountyBoardInProperties": "Enable the bounty board in Properties",
   "ui.enableBountyBoard": "Enable bounty board",
-  "ui.disableBountyBoard": "Disable bounty board",
   "ui.boardSettings": "Board settings",
   "ui.startingSlots": "Starting slots",
   "ui.maximumActiveBounties": "Maximum active bounties",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "Icon sequence {p0} has {p1} frames. The limit is {p2}. Only the first {p2} frames will be exported.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "The active bounty limit cannot exceed the initial slot count.",
   "validation.theBoardCanHaveUpTo8Slots": "The board can have up to 8 slots after unlocking upgrades.",
-  "validation.theBoardCanHaveUpTo64Bounties": "The board can have up to 64 bounties.",
+  "validation.theBoardCanHaveUpTo64Bounties": "All bounty boards together can have up to 64 bounties.",
   "validation.addAtLeastOneBountyPool": "Add at least one bounty pool.",
   "validation.duplicateBountyPoolIDP0": "Duplicate bounty pool ID: {p0}",
   "validation.duplicateBountyIDP0": "Duplicate bounty ID: {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "Points to add",
   "ui.scoreAmountHint": "Cannot be 0. Use a negative number to subtract. A missing objective is created automatically.",
   "ui.scoreName": "Display name",
-  "validation.scoreRewardAmount": "The points of reward {p0} must be a whole number other than 0."
+  "validation.scoreRewardAmount": "The points of reward {p0} must be a whole number other than 0.",
+  "ui.bounty.removeBoard": "Delete bounty board",
+  "ui.bounty.removeBoardConfirm": "Delete this bounty board and its {n} bounties? Players' progress on it will no longer be available.",
+  "validation.boardLimit": "A project can have up to {n} bounty boards.",
+  "validation.duplicateBoard": "Duplicate bounty board ID: {id}",
+  "validation.sharedReputation": "Some bounty boards share the reputation scoreboard {id}: reputation earned on one also counts on the other."
 }

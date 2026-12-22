@@ -201,7 +201,6 @@
   "ui.bountyBoard": "현상금 의뢰 게시판",
   "ui.enableTheBountyBoardInProperties": "속성에서 현상금 의뢰 게시판을 활성화하세요",
   "ui.enableBountyBoard": "현상금 의뢰 게시판 활성화",
-  "ui.disableBountyBoard": "현상금 의뢰 게시판 비활성화",
   "ui.boardSettings": "게시판 설정",
   "ui.startingSlots": "초기 슬롯 수",
   "ui.maximumActiveBounties": "동시 진행 가능한 현상금 의뢰 한도",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "아이콘 시퀀스 {p0}에 프레임이 {p1}개 있습니다. 한도는 {p2}개입니다. 처음 {p2}개 프레임만 내보냅니다.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "동시 진행 가능한 현상금 의뢰 한도는 초기 슬롯 수를 초과할 수 없습니다.",
   "validation.theBoardCanHaveUpTo8Slots": "업그레이드 잠금을 해제한 뒤에도 게시판 슬롯은 최대 8개까지 허용됩니다.",
-  "validation.theBoardCanHaveUpTo64Bounties": "게시판에 현상금 의뢰를 최대 64개까지 등록할 수 있습니다.",
+  "validation.theBoardCanHaveUpTo64Bounties": "현상금 의뢰는 모든 게시판을 합쳐 최대 64개까지 등록할 수 있습니다.",
   "validation.addAtLeastOneBountyPool": "현상금 의뢰 풀을 하나 이상 추가하세요.",
   "validation.duplicateBountyPoolIDP0": "중복된 현상금 의뢰 풀 ID: {p0}",
   "validation.duplicateBountyIDP0": "중복된 현상금 의뢰 ID: {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "더할 점수",
   "ui.scoreAmountHint": "0은 사용할 수 없습니다. 음수를 넣으면 점수를 뺍니다. 스코어보드가 없으면 자동으로 만듭니다.",
   "ui.scoreName": "표시 이름",
-  "validation.scoreRewardAmount": "보상 {p0}의 점수는 0이 아닌 정수여야 합니다."
+  "validation.scoreRewardAmount": "보상 {p0}의 점수는 0이 아닌 정수여야 합니다.",
+  "ui.bounty.removeBoard": "현상금 의뢰 게시판 삭제",
+  "ui.bounty.removeBoardConfirm": "이 게시판과 의뢰 {n}개를 삭제할까요? 플레이어가 이 게시판에서 진행한 내용은 더 이상 쓸 수 없습니다.",
+  "validation.boardLimit": "현상금 의뢰 게시판은 최대 {n}개까지 만들 수 있습니다.",
+  "validation.duplicateBoard": "현상금 의뢰 게시판 ID가 중복됩니다: {id}",
+  "validation.sharedReputation": "여러 게시판이 평판 스코어보드 {id}를 함께 씁니다. 한 게시판에서 얻은 평판이 다른 게시판에서도 적용됩니다."
 }

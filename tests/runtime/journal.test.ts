@@ -35,12 +35,12 @@ async function journal(description = "", wide: Record<string, number> = {}, mode
     config.campaigns.pop();
     campaigns.delete(other.id);
   }
-  if (mode === "board") config.bounty = bountyBoardSchema.parse({
+  if (mode === "board") config.bounties = [bountyBoardSchema.parse({
     titleKey: "bounty.board", icon: "book", slots: 1, pools: [{ id: "pool", weight: 1, bounties: [{
       id: "hunt", titleKey: "bounty.hunt", descriptionKey: "bounty.description", icon: "book", weight: 1,
       conditions: [{ id: "check", type: "checkmark" }], rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }],
     }] }],
-  });
+  })];
   const built = await buildLayouts(config, { en_US: { [book.quests[0].descriptionKey]: description }, zh_CN: {} }, true);
   const container = mockContainer(500);
   const scope = { id: "test", revision: 0 };
@@ -52,7 +52,7 @@ async function journal(description = "", wide: Record<string, number> = {}, mode
   const submit = vi.fn(), claim = vi.fn();
   let pinned = false;
   const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["populate", "pollDetail", "pollModal", "pollBounty"], {
-    bountyDefinition: config.bounty && { journal: true, slots: 1, maxActive: 1, rarities: ["rare"], metadataStart: 475, reputation: { unlocks: [{ at: 10, slots: 1 }] } }, bountyAvailable: () => true,
+    bountyDefinitions: config.bounties ? [{ id: "bounty", page: "|bounty_board:0|", journal: true, slots: 1, maxActive: 1, rarities: ["rare"], metadataStart: 475, reputation: { unlocks: [{ at: 10, slots: 1 }] } }] : [], bountyAvailable: () => true,
     bountyOffer: () => undefined, formatCooldown: () => "1m",
     readBountyBoard: () => ({ state: { slots: [], nextRefresh: 20 }, tick: 0, reputation: 0, benefits: { slots: 1 } }),
     JOURNAL_WIDE: wide, ItemStack, layouts: built.tree, campaigns, bookModals: built.modals, modalStart: built.modalStart, key: () => "", ...store, ...detail,
@@ -187,7 +187,7 @@ it("opens the board from a scoped title and restores the journal on close", asyn
     expect.objectContaining({ action: expect.objectContaining({ kind: "modal_bounty" }) }),
   ]) } });
   modalClick(1);
-  expect(container.getItem(0)?.nameTag).toBe("|bounty_board||info||scope:all|");
+  expect(container.getItem(0)?.nameTag).toBe("|bounty_board:0||info||scope:all|");
   click(4);
   expect(container.getItem(0)?.nameTag).toContain("|scope:rare|");
   expect(container.getItem(18)).toBeUndefined();
@@ -384,12 +384,13 @@ it.each(["abandon", "claim"])("uses journal detail actions and returns to board 
   const slot = { state: "offered", instance: 1, bountyId: "hunt", record };
   const board = { state: { slots: [slot], nextRefresh: 1200, lock: 0, completed: 0 }, tick: 0, benefits: { slots: 1 }, reputation: 0 };
   const container = mockContainer(500);
-  const view = { player: { getComponent: vi.fn() }, container, bounty: {} };
+  const def = { id: "bounty", page: "|bounty_board:0|", journal: true, slots: 1, maxActive: 1, detailStart: 31, metadataStart: 84, rarities: ["rare"] };
+  const view = { player: { getComponent: vi.fn() }, container, bounty: { def } };
   const detail = loadRuntime<Record<string, Handler>>("ui/chestDetail.js", ["detailSlots", "detailAction"], {});
   const claim = vi.fn();
   const chest = loadRuntime<Record<string, Handler>>("ui/chest.js", ["renderBountyBoard", "pollBounty"], {
     ...detail, ItemStack, key: () => "test", formatCooldown: () => "1m", inspect: vi.fn(), claim,
-    bountyDefinition: { journal: true, slots: 1, maxActive: 1, detailStart: 31, metadataStart: 84, rarities: ["rare"] },
+    bountyDefinitions: [def], bountyQuestId: () => "bounty:1",
     readBountyBoard: () => board, bountyOffer: () => slot.state === "empty" ? undefined : offer,
     activeBountyCampaign: () => ({ campaign: { questsById: new Map([["bounty:1", quest]]) }, scope: {} }),
     createProgressSnapshot: () => ({ record: () => record }),

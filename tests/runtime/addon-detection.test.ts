@@ -21,13 +21,13 @@ async function fixture(withChapter: boolean, required = false) {
     ];
     config.missingChapterPolicy = "blocked";
   }
-  config.bounty = bountyBoardSchema.parse({
+  config.bounties = [bountyBoardSchema.parse({
     titleKey, icon: "book", reroll: { cost: { type: "xp", unit: "levels", amount: 0 } },
     pools: [{ id: "pool", weight: 1, bounties: [{
       id: "offer", titleKey, descriptionKey, icon: "book", weight: 1,
       conditions: [{ id: "check", type: "checkmark" }], rewards: [gem],
     }] }],
-  });
+  })];
   const version: [number, number, number] = [1, 0, 0];
   const packs = [{ name: "Mining", uuid: "bp", version },
     { name: "Textures", uuid: "rp", addon: { name: "Mining", version } }];
@@ -61,8 +61,8 @@ function boot(script: (name: string) => string, installed: boolean) {
     const source = script(name).replace(/^import .*;$/gm, "").replace(/^export default /gm, "return ").replace(/^export /gm, "");
     return new Function(...Object.keys(deps), source + "\nreturn " + result)(...Object.values(deps));
   }
-  const bounty = run("generated/bounty", {}, "null");
-  const config = run("config/quests_config", { bounty }, "null");
+  const [bounty] = run("generated/bounty", {}, "null");
+  const config = run("config/quests_config", { bounties: [bounty] }, "null");
   const installAddonChecks = run("generated/optionalAddons", api, "installAddonChecks");
   const campaigns = run("config/index", { config, installAddonChecks }, "campaigns");
   return { api, load, bounty, campaign: campaigns.get("trail") };

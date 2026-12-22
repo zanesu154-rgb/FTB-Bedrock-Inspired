@@ -84,7 +84,7 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
     for (const chapter of chapters) {
       const old = chapter.id;
       chapter.id = availableId(old, to.chapters, "chapter_");
-      if (chapter.id !== old && config.bounty?.unlock && "chapterId" in config.bounty.unlock && config.bounty.unlock.chapterId === old) return;
+      if (chapter.id !== old && config.bounties?.some(({ unlock }) => unlock && "chapterId" in unlock && unlock.chapterId === old)) return;
       for (const q of from.quests) if (q.chapterId === old && !moved.has(q.id)) {
         moved.add(q.id);
         q.chapterId = chapter.id;

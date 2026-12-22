@@ -132,7 +132,8 @@ function timeIconStatus(input: PackInput) {
 
 export async function buildPackFiles(input: PackInput, forPreview = false) {
   const artConfig = bountyArtConfig(input.config);
-  const bounty = input.config.bounty;
+  const boards = input.config.bounties ?? [];
+  const bounty = boards.length > 0;
   const uploads = new Map([...(input.uploads ?? [])].filter(([id, bytes]) => isUploadIconId(id) && isPng(bytes)));
   const uploadedIconIds = new Set([...uploads.keys()].filter(id => !input.uploadedIconIds || input.uploadedIconIds.has(id)));
   // Ingredients need manifest dependencies but no textures or UI controls.
@@ -293,7 +294,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const toastEnabled = input.completionToastEnabled !== false;
   const chapterToastOn = input.config.campaigns.some(campaign => campaign.chapters.some(chapter => chapter.completionToast === "on"));
-  const exportToastUi = toastEnabled || chapterToastOn || Boolean(bounty);
+  const exportToastUi = toastEnabled || chapterToastOn || bounty;
   const toastStyle: ToastStyle = input.toastStyle ?? "auto";
   const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n` +
@@ -304,7 +305,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
-  const bountyDetails = bounty?.pools.flatMap(pool => pool.bounties.map(entry => ({ id: bountyDetailId(entry.id), quest: bountyQuest(entry) }))) ?? [];
+  const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties));
+  const bountyDetails = offers.map(entry => ({ id: bountyDetailId(entry.id), quest: bountyQuest(entry) }));
   const details = [...built.pages.flatMap(page => page.details ?? []), ...bountyDetails];
   // Resolve sparse author text before building any derived label. Never materialize
   // fallbacks in the editable project or mix generated English text into other locales.
@@ -518,10 +520,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const release = releaseTextures.get(id) ?? releaseTextures.get(nodeReleaseKey(id) ?? "");
       return release && !release.startsWith("textures/tzgq/strips/") ? release : resolveForeground(id, uploads.has(id)).texture;
     };
-    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(bounty, built.modalStart - DETAIL_SLOTS, icon, journal));
+    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.modalStart - DETAIL_SLOTS, icon, journal));
     if (journal) copyTexture(input, put, "bounty/barrier.png");
     else for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
-    addBountyLanguage(bounty, detailLang, itemNames);
+    addBountyLanguage(boards, detailLang, itemNames);
   }
   const paperText = (strings: Record<string, string>) => {
     colorDescriptions(input.config, strings);
@@ -544,7 +546,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config, journal);
-    if (bounty) addBountyLanguage(bounty, translated, names);
+    if (bounty) addBountyLanguage(boards, translated, names);
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
       paperText(translated.en_US);
@@ -571,9 +573,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       ...campaign.chapters.map(chapter => [chapter.titleKey, JOURNAL_WRAP.chapter] as const),
       ...campaign.quests.map(quest => [quest.titleKey, JOURNAL_WRAP.quest] as const),
     ]);
-    if (bounty) for (const pool of bounty.pools) for (const offer of pool.bounties) {
-      names.push([offer.titleKey, JOURNAL_WRAP.quest]);
-    }
+    for (const offer of offers) names.push([offer.titleKey, JOURNAL_WRAP.quest]);
     // The project's main language (the editor language) decides how many lines a
     // row gets; other languages reuse that layout and clip when longer.
     const main = [input.siteLocale, "zh_CN", "en_US"].find(locale => locale && detailLang[locale as keyof typeof detailLang]);
@@ -595,7 +595,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, bounty, timeReady);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -658,7 +658,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   if (!forPreview) putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, Boolean(bounty)), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, bounty), null, 2)}\n`);
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   // Both packs need their own translations for the manifest header.
@@ -933,7 +933,7 @@ async function estimateControls(config: QuestConfig, lang: LangPack, skin: SkinV
     if (skin !== "journal") images += effectiveLayers(config, chapter, chapter.pages.find(p => p.id === page.pageId)).filter(l => l.visible).length;
   }
   return images + countControls(buildChestUi(built.pages, new Set(), lang, book, built.modals, built.modalStart,
-    undefined, undefined, skin, undefined, true, config.bounty));
+    undefined, undefined, skin, undefined, true, config.bounties));
 }
 
 // Projects and language maps are immutable snapshots. Only cache the latest view per snapshot.

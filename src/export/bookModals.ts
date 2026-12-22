@@ -17,7 +17,7 @@ export const selectedSeriesKey = (titleKey: string) => `tzgq.series.selected.${t
 
 export function addSelectedSeriesLanguage(lang: LangPack, config: QuestConfig, journal = false) {
   const titles = config.campaigns.map(campaign => campaign.titleKey);
-  if (config.bounty) titles.push(config.bounty.titleKey);
+  titles.push(...(config.bounties ?? []).map(board => board.titleKey));
   for (const title of titles) {
     for (const locale of ["en_US", "zh_CN"] as const) {
       const name = lang[locale][title] ?? lang.en_US[title] ?? title;
@@ -43,7 +43,7 @@ export function createBookModals(config?: QuestConfig, journal = false): BookMod
       : [...campaign.chapters].sort((a, b) => a.order - b.order)[0]?.icon,
     action: { kind: "modal_campaign", id: campaign.id },
   })) ?? [];
-  if (config?.bounty) campaigns.push({ label: config.bounty.titleKey, icon: config.bounty.icon, action: { kind: "modal_bounty", id: "bounty" } });
+  for (const board of config?.bounties ?? []) campaigns.push({ label: board.titleKey, icon: board.icon, action: { kind: "modal_bounty", id: board.id } });
   // In the journal the left page replaces graph list and navigation dialogs.
   if (journal) return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns)];
   const lists = config?.campaigns.flatMap(campaign => campaign.chapters.flatMap(chapter => {

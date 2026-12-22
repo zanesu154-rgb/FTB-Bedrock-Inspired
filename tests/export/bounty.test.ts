@@ -12,7 +12,7 @@ function fixture() {
   const config = loadSampleConfig();
   const { lang, skin } = context();
   const { titleKey, descriptionKey } = config.campaigns[0].quests[0];
-  config.bounty = bountyBoardSchema.parse({
+  config.bounties = [bountyBoardSchema.parse({
     titleKey, icon: "book", reroll: { cost: { type: "xp", unit: "levels", amount: 0 } },
     reputation: { unlocks: [{ at: 10, slots: 2, rerollDiscount: 25 }] },
     pools: [{ id: "pool", weight: 1, bounties: [{
@@ -22,8 +22,8 @@ function fixture() {
         { type: "xp", amount: 1, unit: "levels" }, { type: "item", itemId: "minecraft:apple", count: 1 },
       ] }],
     }] }],
-  });
-  return { config, lang, skin, board: config.bounty };
+  })];
+  return { config, lang, skin, board: config.bounties[0] };
 }
 
 it("defaults and validates a board alongside normal quests", () => {
@@ -100,9 +100,9 @@ it("exports the entry, sign bindings, detail, and script and passes pack self-ch
   expect(pack.uiStats.components.bounty).toBeGreaterThan(0);
   expect(pack.uiStats.detail).toBeGreaterThan(pack.uiStats.components.detailInstances);
   const generated = JSON.parse(/^export default (.*);/.exec(read("Quests_BP/scripts/generated/bounty.js"))![1]);
-  const offer = generated.pools[0].bounties[0];
+  const offer = generated[0].pools[0].bounties[0];
   expect(offer).toMatchObject({ detailId: "bty_hunt", wood: "mangrove", urgency: "orange" });
-  expect(generated.detailStart).toBeGreaterThan(30);
+  expect(generated[0].detailStart).toBeGreaterThan(30);
   expect(pack.files.has(`Quests_RP/${offer.iconTexture}.png`) || offer.iconTexture.startsWith("textures/items/")).toBe(true);
   expect(pack.files.has("Quests_RP/textures/tzgq/bounty/hanging_sign_mangrove_no_chains.png")).toBe(true);
   expect(pack.built.modals.some(modal => modal.rows.some(row => row.action.kind === "modal_bounty"))).toBe(true);
@@ -136,4 +136,49 @@ it("ships the bundle handler and localized names even when only a bounty uses bu
       expect(strings[key + ".bundle"]).toContain("×2–5");
     }
   }
+});
+
+it.each(["prototype", "btb", "journal"] as const)("exports eight boards, each with its own page, in %s", async id => {
+  const { config, lang, skin, board } = fixture();
+  const copy = (n: number) => ({ ...board, id: "board_" + n, titleKey: board.titleKey,
+    reroll: { cost: { type: "item" as const, itemId: n % 2 ? "minecraft:diamond" : "minecraft:emerald", count: 1 } },
+    pools: [{ ...board.pools[0], bounties: [{ ...board.pools[0].bounties[0], id: "hunt_" + n }] }] });
+  config.bounties = [board, ...[1, 2, 3, 4, 5, 6, 7].map(copy)];
+  const uid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const build = (boards: typeof config.bounties) => buildPackFiles({
+    config: { ...config, bounties: boards }, lang, skin: { ...skin, id }, template: loadTemplate(), loadFrame: loadPublicFrame,
+    identity: { name: "Boards", version: [1, 0, 0], bpHeader: uid(1), bpData: uid(2), bpScript: uid(3), rpHeader: uid(4), rpModule: uid(5) },
+  });
+  // buildPackFiles runs the pack self-checks, which cover every board and its bounties.
+  const pack = await build(config.bounties);
+  const read = (path: string) => new TextDecoder().decode(pack.files.get(path));
+  const ui = read("Quests_RP/ui/chest_screen.json");
+  for (let i = 0; i < 8; i++) expect(ui).toContain(`|bounty_board:${i}|`);
+  const generated = JSON.parse(/^export default (.*);/.exec(read("Quests_BP/scripts/generated/bounty.js"))![1]);
+  expect(generated.map((entry: { page: string }) => entry.page)).toEqual(Array.from({ length: 8 }, (_, i) => `|bounty_board:${i}|`));
+  expect(generated.map((entry: { pools: { bounties: { toastId: string }[] }[] }) => entry.pools[0].bounties[0].toastId)).toEqual(
+    Array.from({ length: 8 }, (_, i) => "b000" + (i + 1)));
+  const rows = pack.built.modals.filter(modal => modal.tag.startsWith("|modal:campaign")).flatMap(modal => modal.rows);
+  expect(rows.filter(row => row.action.kind === "modal_bounty").map(row => row.action.id)).toEqual(config.bounties.map(entry => entry.id));
+  // Each board charges its own item.
+  const zh = read("Quests_RP/texts/zh_CN.lang");
+  if (id !== "journal") expect(zh.match(/^tzgq\.bounty\.reroll_cost_1\.1=.*$/m)![0]).not.toBe(zh.match(/^tzgq\.bounty\.reroll_cost_2\.1=.*$/m)![0].replace("_2", "_1"));
+  const one = await build([board]);
+  if (process.env.BOARD_COUNTS) console.log(id, one.uiStats.controls, pack.uiStats.controls, one.uiStats.total, pack.uiStats.total);
+});
+
+it("checks every board, and limits that span boards", () => {
+  const { config, lang, skin, board } = fixture();
+  config.bounties = [board, { ...board, id: "second", slots: 8, maxActive: 1 }];
+  const codes = () => validate(config, { lang, skin }).filter(issue => issue.code.startsWith("bounty."));
+  expect(codes()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ code: "bounty.id", severity: "error" }),
+    expect.objectContaining({ code: "bounty.shared_reputation", severity: "info" }),
+    expect.objectContaining({ code: "bounty.pool_size", loc: expect.objectContaining({ boardId: "second" }) }),
+  ]));
+  config.bounties[1] = { ...config.bounties[1], id: board.id, reputation: { objective: "own_rep", unlocks: [] } };
+  expect(codes().map(issue => issue.code)).toContain("bounty.board_id");
+  expect(codes().map(issue => issue.code)).not.toContain("bounty.shared_reputation");
+  config.bounties = Array.from({ length: 9 }, (_, i) => ({ ...board, id: "b" + i }));
+  expect(codes().map(issue => issue.code)).toContain("bounty.boards");
 });

@@ -25,7 +25,7 @@ it("names bounty and reward text, and keeps the pack name short", () => {
   expect(formatLanguageCaption(languageCaption(config, sampleLang, "zh_CN", "pack.name")!, key => labels[key])).toBe("包名");
 
   const bounty = {
-    titleKey: "tzgq.bounty.board", icon: "book", slots: 4, refreshMinutes: 5, cooldownMinutes: 5,
+    id: "bounty",     titleKey: "tzgq.bounty.board", icon: "book", slots: 4, refreshMinutes: 5, cooldownMinutes: 5,
     failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
     pools: [{ id: "wood", weight: 1, bounties: [{
       id: "timber", titleKey: "tzgq.bounty.timber", descriptionKey: "tzgq.bounty.timber_desc", icon: "wood",
@@ -33,7 +33,7 @@ it("names bounty and reward text, and keeps the pack name short", () => {
       rewards: [{ id: "pay", type: "item" as const, itemId: "minecraft:emerald", count: 1 }],
     }] }],
   };
-  const withBounty = { ...config, bounty } as QuestConfig;
+  const withBounty = { ...config, bounties: [bounty] } as QuestConfig;
   const lang = { ...sampleLang, zh_CN: { ...sampleLang.zh_CN, "tzgq.bounty.timber": "营地木材征集" } };
   const parts = languageCaption(withBounty, lang, "zh_CN", "tzgq.bounty.timber_desc");
   expect(formatLanguageCaption(parts!, key => labels[key])).toBe("悬赏 · 营地木材征集 · 说明");

@@ -152,8 +152,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   }
   // Journal rows are shared across the campaign. Reserve a pinned header + three
   // pins, and use the journal's paging buttons for books larger than one container.
-  const rowCapacity = CONTAINER_SLOTS - DETAIL_SLOTS - MODAL_SLOTS - (config.bounty ? BOUNTY_METADATA_SLOTS : 0);
-  const detailStart = Math.max(config.bounty ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
+  const rowCapacity = CONTAINER_SLOTS - DETAIL_SLOTS - MODAL_SLOTS - (config.bounties?.length ? BOUNTY_METADATA_SLOTS : 0);
+  const detailStart = Math.max(config.bounties?.length ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
     ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.length + 4)))
     : Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length)));
   // Flow nodes reuse slots 1..detailStart-1 while the list is hidden. Unlike
@@ -161,7 +161,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   if (pages.some(page => page.flow && page.flow.nodes.length >= detailStart)) throw Error(uiText("error.layout.76"));
   const modalStart = detailStart + DETAIL_SLOTS;
   const modals = createBookModals(config, journal);
-  if (containerSlots(detailStart - 1, !!config.bounty) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
+  if (containerSlots(detailStart - 1, !!config.bounties?.length) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
     const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
     page.detailStart = detailStart;

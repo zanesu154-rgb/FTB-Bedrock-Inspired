@@ -111,16 +111,17 @@ it("excludes a missing active offer from the limit without shifting another offe
   const saved = { bountyId: "old", state: "active", instance: 4 };
   const available = { bountyId: "current", state: "offered", instance: 5 };
   const board = { state: { slots: [saved, available], nextRefresh: 100 }, benefits: { slots: 2 }, tick: 1, reputation: 0 };
+  const def = { id: "bounty", page: "", metadataStart: 400, detailStart: 100, maxActive: 1 };
   const acceptBounty = vi.fn(() => true);
   const detailSlots = vi.fn(() => [{ action: { kind: "bounty_accept" } }]);
   const runtime = loadRuntime<{ renderBountyBoard(view: unknown, board: unknown): void; pollBounty(view: unknown): void }>(
     "ui/chest.js", ["renderBountyBoard", "pollBounty"], {
-      key: () => "prefs", ItemStack, bountyDefinition: { metadataStart: 400, detailStart: 100, maxActive: 1 },
+      key: () => "prefs", ItemStack, bountyDefinitions: [def], bountyQuestId: () => "",
       readBountyBoard: () => board, bountyOffer: (slot: unknown) => slot === available
         ? { id: "current", detailId: "test", quest: { conditions: [] } } : undefined,
       activeBountyCampaign: () => undefined, acceptBounty, detailSlots, formatCooldown: String,
     });
-  const view = { container: mockContainer(500), player: { getComponent: () => undefined }, bounty: {} };
+  const view = { container: mockContainer(500), player: { getComponent: () => undefined }, bounty: { def } };
   runtime.renderBountyBoard(view, board);
   expect(view.container.getItem(1)?.amount).toBe(1);
   view.container.setItem(2, undefined);
@@ -128,6 +129,6 @@ it("excludes a missing active offer from the limit without shifting another offe
   expect(detailSlots.mock.calls[0].at(-1)).toMatchObject({ canAccept: true });
   view.container.setItem(100, undefined);
   runtime.pollBounty(view);
-  expect(acceptBounty).toHaveBeenCalledWith(view.player, 1, 5);
+  expect(acceptBounty).toHaveBeenCalledWith(view.player, 1, 5, def);
   expect(board.state.slots).toEqual([saved, available]);
 });

@@ -16,9 +16,9 @@ it.each(["journal", "adrift", "btb"] as const)("writes valid control lists and c
   // A description link adds the related-quests button, another gated child of the detail stack.
   const lang = structuredClone(sampleLang);
   for (const strings of Object.values(lang)) strings[descriptionKey] = `[Next](quest:${config.campaigns[0].quests[1].id})`;
-  config.bounty = bountyBoardSchema.parse({ titleKey, slots: 1, icon: "book", reroll: { cost: { type: "item", itemId: "minecraft:emerald", count: 1 } },
+  config.bounties = [bountyBoardSchema.parse({ titleKey, slots: 1, icon: "book", reroll: { cost: { type: "item", itemId: "minecraft:emerald", count: 1 } },
     pools: [{ id: "pool", weight: 1, bounties: [{ id: "hunt", titleKey, descriptionKey, icon: "book", weight: 1,
-      conditions: [{ id: "check", type: "checkmark" }], rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }] }] }] });
+      conditions: [{ id: "check", type: "checkmark" }], rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }] }] }] })];
   const { bytes } = await buildPack({ config, lang, skin: skinView(skin), identity: newIdentity(),
     template: loadTemplate(), loadFrame: loadPublicFrame });
   const zip = await JSZip.loadAsync(bytes);
