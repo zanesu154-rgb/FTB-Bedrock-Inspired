@@ -69,6 +69,8 @@ import { UiTexture, type Texture } from "./UiTexture";
 import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
+import { bountyActions } from "./BountyEditor";
+import { journalBoard } from "./journalBoard";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
@@ -360,6 +362,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       savedScroll.current = null;
     }
   }, [widthFit]);
+  /** The bounty shown in the journal's edit view. */
+  const [boardOffer, setBoardOffer] = useState<string>();
+  /** Quest to open in the book once the bounty board has closed. */
+  const reopenBook = useRef<string | null>(null);
   const [boardActive, setBoardActive] = useState(false);
   const [boardRarity, setBoardRarity] = useState<string>();
   const [boardSpecial, setBoardSpecial] = useState<number>();
@@ -414,7 +420,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   useEffect(() => {
     // Restoring the graph after the final demonstration also reopens the
     // practice detail. Do not undo that reset when the display effect runs.
-    if (!demoFrame || !editing) setDetail(null);
+    if (!demoFrame || !editing) setDetail(editing ? reopenBook.current : null);
+    reopenBook.current = null;
     setBoardActive(false);
     setBoardRarity(undefined);
     setBoardSpecial(undefined);
@@ -558,6 +565,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       return [{ ...bg, id: layer.id, aboveGraph: layer.aboveGraph }];
     });
     const paperBoard = bountyOpen && skinId === "journal";
+    // Edit view: the same book as quests, listing every authored bounty by rarity.
+    const boardEdit = paperBoard && state.display === "graph" && config.bounty ? journalBoard(config.bounty) : undefined;
+    const editedOffer = boardEdit && (boardEdit.offers.find(offer => offer.id === boardOffer) ?? boardEdit.offers[0]);
     const journal = skinId === "journal" && !bountyOpen;
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
@@ -840,7 +850,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const data = quest
         ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "n|hidden|"
           : questVisState === "secret" ? "n|secret|" : modalStatusSlot(status(quest), isNavModalTag(activeModal?.tag)))
-        : entry.action.kind === "modal_bounty" ? (!bountyAvailable ? "|unavailable|" : bountyOpen ? "|selected|" : "")
+        : entry.action.kind === "modal_bounty" ? (!bountyAvailable && state.display !== "graph" ? "|unavailable|" : bountyOpen ? "|selected|" : "")
         : !bountyOpen && target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
@@ -1015,6 +1025,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       setDetail(targetQuest.id);
     };
     // Closing the flowchart returns to the book, as in game: the selected quest, else the first one on this page.
+    const openSeriesBook = (target: typeof campaign, chapterId: string) => {
+      const first = target.quests.find(quest => quest.chapterId === chapterId) ?? target.quests[0];
+      if (bountyOpen) reopenBook.current = first?.id ?? null;
+      state.openPage(target.id, first?.chapterId ?? chapterId, first?.pageId ?? target.chapters.find(entry => entry.id === chapterId)!.pages[0].id);
+      if (first) state.select({ kind: "quest", id: first.id });
+      setDetail(first?.id ?? null);
+    };
     const openBook = () => {
       const selected = state.selection?.kind === "quest" ? state.selection.id : undefined;
       const target = campaign.quests.find(quest => quest.id === selected) ??
@@ -1073,7 +1090,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           setModal(null);
         }
         if (action?.kind === "modal_page") setModal(action.id ?? null);
-        if (action?.kind === "modal_bounty" && bountyAvailable) {
+        if (action?.kind === "modal_bounty" && (bountyAvailable || state.display === "graph")) {
           setModal(null);
           onBounty(true);
         }
@@ -1086,10 +1103,14 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             const first = [...target.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(target, entry));
             if (!first) { setModalReturn(activeModal.tag); setModal(modalTag("no_chapter")); return; }
             if (journal) setJournalVisit(n => n + 1);
-            state.openPage(target.id, first.id, first.pages[0].id);
+            // The journal's edit view stays in the book; its flowchart is one click away.
+            if (skinId === "journal" && state.display === "graph") openSeriesBook(target, first.id);
+            else {
+              state.openPage(target.id, first.id, first.pages[0].id);
+              setDetail(null);
+            }
             onBounty(false);
             setModal(null);
-            setDetail(null);
           }
         }
         return;
@@ -1349,7 +1370,17 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {journal && editing && !activeDetail ? <JournalFlowShell onClose={openBook}>{editor}</JournalFlowShell>
+            {boardEdit && editedOffer && artifact ? <JournalPreview key="board" board={boardEdit.view} hasBounty campaign={boardEdit.campaign} campaigns={config.campaigns}
+              text={text} textures={artifact.textures} related={{}} details={boardEdit.campaign.quests.map(quest => ({ id: bountyDetailId(quest.id), quest }))}
+              edit={{ quest: boardEdit.campaign.quests.find(quest => quest.id === editedOffer.id)!, phone: !!phone, select: quest => setBoardOffer(quest.id), target: bountyActions(editedOffer) }}
+              icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={() => "visible"} status={() => "active"}
+              unlocked={() => true} pinned={[]} togglePin={() => {}} checkOrClaim={() => {}}
+              close={() => {
+                if (activeModal) { setModal(null); return; }
+                openSeriesBook(campaign, chapter.id);
+                onBounty(false);
+              }} openSeries={() => setModal(modalTag("campaign"))} />
+            : journal && editing && !activeDetail ? <JournalFlowShell onClose={openBook}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
@@ -1368,7 +1399,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
                   icon={id => editorArtwork(id, iconUrls, release, uploadedIconIds)} visibility={questVis} status={status}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
-                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => editing ? setDetail(null) : setClosed(true)}
+                  checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => activeModal ? setModal(null) : editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {
                     const quest = campaign.quests.find(entry => entry.id === questId);
                     const reward = quest?.rewards[index];
@@ -1394,7 +1425,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               } : undefined,
               editor: editor || (liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined),
             })}
-            {journal && artifact && activeModal && (() => {
+            {(journal || boardEdit) && artifact && activeModal && (() => {
               const index = artifact.built.modals.findIndex(entry => entry.tag === activeModal.tag);
               const modal = index >= 0 ? artifact.pageControl("tzgq_modal_" + index) : undefined;
               return modal ? <div className="journal-export-overlay" data-journal-series-dialog="">
@@ -1853,7 +1884,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ...(name === "page_layer" ? { zIndex: "auto" } : {}),
       pointerEvents: name.startsWith("custom_bg") ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
       overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor ? "9px" : "10px", margin: 0, padding: 0 } : {}),
+      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
       flip={flipBook(control)} /> :

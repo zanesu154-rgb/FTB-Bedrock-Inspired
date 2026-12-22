@@ -74,6 +74,33 @@ function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
   </span>;
 }
 
+/** Edits one bounty, from the properties dialog or directly in the journal book. */
+export function bountyActions(offer: Bounty) {
+  const state = useEditor.getState();
+  const change = (patch: Partial<Bounty>) => {
+    // Read the board again: a text edit and an entry edit can follow each other in one event.
+    const { config, setBounty } = useEditor.getState();
+    if (config.bounty) setBounty({ ...config.bounty, pools: config.bounty.pools.map(pool => ({ ...pool,
+      bounties: pool.bounties.map(entry => entry.id === offer.id ? { ...entry, ...patch } : entry) })) });
+  };
+  return {
+    change,
+    entries: ({ icon, conditions, rewards }: Partial<Quest>) => change({
+      ...(icon && { icon }), ...(conditions && { conditions }), ...(rewards && { rewards }),
+    }),
+    title: (value: string) => state.setLang(state.locale, offer.titleKey, value),
+    conditionText: (id: string, value: string) => {
+      const current = offer.conditions.find(condition => condition.id === id)!;
+      const key = current.textKey ?? `tzgq.bounty.${offer.id}.condition.${id}`;
+      state.setLang(state.locale, key, value.trim() ? value : undefined);
+      const keepKey = value.trim() || Object.entries(state.lang).some(([locale, bucket]) => locale !== state.locale && bucket[key]?.trim());
+      change({ conditions: offer.conditions.map(condition => condition.id === id ?
+        { ...condition, textKey: keepKey ? key : undefined } : condition) });
+    },
+    namespace: `tzgq.bounty.${offer.id}`,
+  };
+}
+
 export function BountyEditor() {
   const state = useEditor();
   const board = state.config.bounty;
@@ -194,18 +221,7 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
   const state = useEditor();
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
-  const text = (id: string, value: string) => {
-    const current = offer.conditions.find(condition => condition.id === id)!;
-    const key = current.textKey ?? `tzgq.bounty.${offer.id}.condition.${id}`;
-    state.setLang(state.locale, key, value.trim() ? value : undefined);
-    const keepKey = value.trim() || Object.entries(state.lang).some(([locale, bucket]) => locale !== state.locale && bucket[key]?.trim());
-    onChange({ conditions: offer.conditions.map(condition => condition.id === id ?
-      { ...condition, textKey: keepKey ? key : undefined } : condition) });
-  };
-  const entries = (patch: Partial<Quest>) => {
-    if (patch.conditions) onChange({ conditions: patch.conditions });
-    if (patch.rewards) onChange({ rewards: patch.rewards });
-  };
+  const { entries, conditionText, namespace } = bountyActions(offer);
   return <Modal title={uiText("ui.bountyDetails")} onClose={onClose} onSubmit={() => {}} footer={null}>
     <Sign offer={offer} hanging={false} />
     <div className="bounty-fields">
@@ -230,9 +246,9 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
       <label><input type="checkbox" checked={!!offer.wanted} onChange={e => onChange({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>
     </div>
     <h3>{uiText("ui.conditions")}</h3>
-    <Conditions quest={quest} advanced onChange={entries} onConditionText={text} limit={6} />
+    <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} limit={6} />
     <h3>{uiText("ui.rewards")}</h3>
-    <Rewards quest={quest} advanced onChange={entries} namespace={`tzgq.bounty.${offer.id}`} limit={6} />
+    <Rewards quest={quest} advanced onChange={entries} namespace={namespace} limit={6} />
     {onDelete && <button type="button" onClick={onDelete}>{uiText("ui.removeBounty")}</button>}
   </Modal>;
 }

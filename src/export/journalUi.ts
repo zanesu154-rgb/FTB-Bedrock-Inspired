@@ -1,5 +1,5 @@
 import type { BountyBoard } from "../schema/quest";
-import { boardRarities, boardSlots, BOUNTY_PAGE, rarityInk } from "../schema/bounty";
+import { boardRarities, boardSlots, BOUNTY_PAGE, rarityInk, rarityRibbon } from "../schema/bounty";
 import { JOURNAL_HIT_PADDING, journalMetrics } from "../editor/journalLines";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { inkColor, JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
@@ -351,9 +351,8 @@ function boardScope(board: BountyBoard): UiControl {
 }
 
 function rarityBookmarks(board: BountyBoard, page: BuiltPage) {
-  const colors = { common: "#FFFFFF", uncommon: "#FFFF55", rare: "#55FFFF", epic: "#FF55FF", legend: "#FFAA00" };
   const ribbons = bookmarks(boardRarities(board).map(r => ({
-    ...page, campaignId: "board", chapterId: r, chapterColor: colors[r],
+    ...page, campaignId: "board", chapterId: r, chapterColor: rarityRibbon[r],
   })));
   return ribbons.map(({ ribbons_board }) => ({ ribbons_board: visible(0, hasTag(BOUNTY_PAGE), ribbons_board) }));
 }
