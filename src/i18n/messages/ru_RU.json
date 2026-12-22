@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "Настройки набора",
   "ui.bounty.poolId": "ID набора",
   "ui.bounty.poolIdTaken": "Этот ID уже занят другим набором.",
-  "ui.bounty.poolIdInvalid": "Введите допустимый ID набора."
+  "ui.bounty.poolIdInvalid": "Введите допустимый ID набора.",
+  "ui.scoreRewardHelp": "Прибавляет или отнимает очки у игрока, получающего награду.",
+  "ui.scoreAmount": "Сколько очков прибавить",
+  "ui.scoreAmountHint": "Не может быть 0. Отрицательное число отнимает очки. Если счётчика нет, он создаётся автоматически.",
+  "ui.scoreName": "Отображаемое имя",
+  "validation.scoreRewardAmount": "Очки награды {p0} должны быть целым числом, отличным от 0."
 }

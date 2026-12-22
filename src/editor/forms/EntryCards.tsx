@@ -8,7 +8,7 @@ import type { LangPack } from "../../schema/lang";
 import { BTB_CHECK } from "../../skin/btb";
 import { EntryTypeIcon, type EntryTypeIconSource } from "./EntryTypeIcon";
 import { timeArt, useReleaseArt } from "../releaseArt";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { isResourceId, normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
 import { Modal } from "../../ui/Modal";
@@ -99,6 +99,7 @@ function LootTablePicker({ value, onChange }: { value: string; onChange: (table:
 export const rewardChoices = {
   item: ["minecraft:oak_planks", "ui.item", "ui.grantsTheSpecifiedItems"],
   xp: ["minecraft:experience_bottle", "ui.experience", "ui.grantsExperiencePointsOrLevels"],
+  scoreboard: ["minecraft:oak_sign", "ui.scoreboard", "ui.scoreRewardHelp"],
   command: ["minecraft:command_block", "ui.command", "ui.runACommandAsTheClaimingPlayer"],
   loot_table: ["minecraft:chest", "ui.lootTable", "ui.spawnDropsFromABehaviorPackLootTable"],
   random: ["textures/ui/random_dice", "ui.randomReward", "ui.pickOneRewardFromAWeightedPool"],
@@ -330,7 +331,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "has_tag" && <Field field={`conditions.${index}.tag`} label={uiText("ui.tag")} value={entry.tag}
           onCommit={value => replace({ ...entry, tag: value })} />}
         {entry.type === "scoreboard" && <>
-          <Field field={`conditions.${index}.objective`} label={uiText("ui.objective")} value={entry.objective}
+          <ObjectiveField field={`conditions.${index}.objective`} value={entry.objective}
             onCommit={value => replace({ ...entry, objective: value })} />
           <IntegerField field={`conditions.${index}.min`} label={uiText("ui.minimumScore")} value={String(entry.min)}
             onCommit={value => replace({ ...entry, min: value })} />
@@ -360,6 +361,24 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
   </div>;
 }
 
+/** Objective name with the ones this project already uses as suggestions. */
+export function ObjectiveField({ value, onCommit, field }: { value: string; onCommit: (value: string) => void; field?: string }) {
+  const id = useId();
+  const config = useEditor(state => state.config);
+  const names = useMemo(() => {
+    const found = new Set<string>(config.bounty ? [config.bounty.reputation?.objective ?? "tzgq_rep"] : []);
+    JSON.stringify(config, (key, entry) => {
+      if (key === "objective" && typeof entry === "string" && entry) found.add(entry);
+      return entry;
+    });
+    return [...found];
+  }, [config]);
+  return <>
+    <Field field={field} list={id} label={uiText("ui.objective")} value={value} onCommit={next => onCommit(next.trim())} />
+    <datalist id={id}>{names.map(name => <option key={name} value={name} />)}</datalist>
+  </>;
+}
+
 function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang, onChange }: {
   entry: LeafReward;
   fieldPrefix: string;
@@ -383,6 +402,22 @@ function LeafRewardFields({ entry, fieldPrefix, advanced, locale, lang, setLang,
         <RewardUnit field={`${fieldPrefix}.unit`} value={entry.unit} onChange={unit => onChange({ ...entry, unit })} />
         <Caption text="ui.chooseWhetherTheAmountRepresentsPointsOrPlayer" />
       </label>
+    </>;
+  }
+  if (entry.type === "scoreboard") {
+    const setName = (value: string) => {
+      const key = entry.textKey ?? `tzgq.campaign.${useEditor.getState().campaignId}.score_${crypto.randomUUID().slice(0, 8)}`;
+      setLang(locale, key, value.trim() || undefined);
+      const named = Object.values(useEditor.getState().lang).some(strings => strings?.[key]?.trim());
+      if (named !== Boolean(entry.textKey)) onChange({ ...entry, textKey: named ? key : undefined });
+    };
+    return <>
+      <ObjectiveField field={`${fieldPrefix}.objective`} value={entry.objective} onCommit={objective => onChange({ ...entry, objective })} />
+      <IntegerField field={`${fieldPrefix}.amount`} label={uiText("ui.scoreAmount")} value={String(entry.amount)}
+        onCommit={amount => onChange({ ...entry, amount })} />
+      <Caption text="ui.scoreAmountHint" />
+      <Field field={`${fieldPrefix}.textKey`} label={uiText("ui.scoreName")}
+        {...projectField(lang, locale, entry.textKey, entry.objective)} onCommit={setName} />
     </>;
   }
   if (entry.type === "command") {
@@ -472,6 +507,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                         <option value="item">{uiText("ui.item")}</option>
                         <option value="bundle">{uiText("ui.bundle.label")}</option>
                         <option value="xp">{uiText("ui.experience")}</option>
+                        <option value="scoreboard">{uiText("ui.scoreboard")}</option>
                         <option value="command">{uiText("ui.command")}</option>
                         <option value="loot_table">{uiText("ui.lootTable")}</option>
                       </MiddleSelect>
@@ -507,6 +543,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
                         <option value="item">{uiText("ui.item")}</option>
                         <option value="bundle">{uiText("ui.bundle.label")}</option>
                         <option value="xp">{uiText("ui.experience")}</option>
+                        <option value="scoreboard">{uiText("ui.scoreboard")}</option>
                         <option value="command">{uiText("ui.command")}</option>
                         <option value="loot_table">{uiText("ui.lootTable")}</option>
                       </MiddleSelect>
@@ -575,6 +612,7 @@ export function blankLeafReward(type: LeafReward["type"], textKey = "tzgq.campai
     items: [{ itemId: "", count: 1 }, { itemId: "", count: 1 }] };
   if (type === "item") return { type, itemId: "minecraft:torch", count: 1 };
   if (type === "xp") return { type, amount: 1, unit: "points" };
+  if (type === "scoreboard") return { type, objective: "points", amount: 1 };
   if (type === "command") return { type, command: "effect @s speed 30 1", textKey };
   return { type: "loot_table", table: "chests/simple_dungeon" };
 }

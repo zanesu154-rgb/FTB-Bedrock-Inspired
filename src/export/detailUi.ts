@@ -373,10 +373,13 @@ const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
   "collect", "kill", "tame", "breed", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "scoreboard",
 ]);
 
+export const signed = (amount: number) => amount < 0 ? String(amount) : `+${amount}`;
+
 export function rewardCountText(reward: { type: string; count?: number | string; amount?: number; unit?: "points" | "levels" }): string | undefined {
   // Like Java FTB, a single item still shows "1" (docs/spec/ftb-parity.md §4).
   if (reward.type === "item") return String(reward.count ?? 1);
   if (reward.type === "xp") return reward.unit === "levels" ? `Lv${reward.amount}` : String(reward.amount);
+  if (reward.type === "scoreboard") return String(reward.amount);
   if (reward.type === "random") return "?";
   return undefined;
 }
@@ -396,6 +399,9 @@ export function rewardArt(reward: Reward | LeafReward, releaseTextures?: Readonl
   }
   if (reward.type === "command") {
     return releaseTextures?.get("minecraft:command_block") ?? resolveForeground("minecraft:command_block", false).texture;
+  }
+  if (reward.type === "scoreboard") {
+    return releaseTextures?.get("minecraft:oak_sign") ?? resolveForeground("minecraft:oak_sign", false).texture;
   }
   if (reward.type === "loot_table") {
     return releaseTextures?.get("minecraft:chest") ?? resolveForeground("minecraft:chest", false).texture;
@@ -1156,6 +1162,10 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
         if (entry.type === "xp") {
           return entry.textKey ? own(format(entry.textKey, [String(entry.amount)]))
             : format(`tzgq.ui.${entry.unit}`, ["", key(String(entry.amount))]);
+        }
+        if (entry.type === "scoreboard") {
+          const name = entry.textKey && strings[entry.textKey]?.trim() ? format(entry.textKey, []) : entry.objective.trim();
+          return `${key(name)} ${signed(entry.amount)}`;
         }
         if (entry.type === "command" || entry.type === "bundle") return own(format(entry.textKey, []));
         return entry.textKey ? own(format(entry.textKey, [])) : format("tzgq.ui.loot_table", [key(lootTableName(normalizeLootTable(entry.table), target ?? locale) ?? normalizeLootTable(entry.table))]);

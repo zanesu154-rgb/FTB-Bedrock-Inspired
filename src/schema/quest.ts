@@ -212,6 +212,11 @@ const lootTablePath = z.string().refine(isLootTablePath);
 /** How rare a reward is; drawn as its frame in the lottery (docs/spec/lottery.md). Unset counts as common. */
 export const rarity = z.enum(["common", "uncommon", "rare", "epic", "legend"]);
 
+/** Adds to (or, when negative, takes from) the claiming player's score (docs/spec/scoreboard-reward.md). */
+const scoreReward = {
+  objective: objectiveText, amount: z.number().int().min(-2147483648).max(2147483647),
+  textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional(),
+};
 const leafRewardV2 = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("bundle"),
@@ -220,6 +225,7 @@ const leafRewardV2 = z.discriminatedUnion("type", [
   }).strict(),
   z.object({ type: z.literal("item"), itemId: resourceId, count: itemRewardCount, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ type: z.literal("scoreboard"), ...scoreReward }).strict(),
   z.object({ type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({ type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),
 ]);
@@ -235,6 +241,7 @@ const rewardV2 = z.discriminatedUnion("type", [
   // rarity colours the reward's name in tooltips (docs/spec/ftb-parity.md §5).
   z.object({ id: configId, type: z.literal("item"), itemId: resourceId, count: itemRewardCount, textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
   z.object({ id: configId, type: z.literal("xp"), amount: positiveInt, unit: z.enum(["points", "levels"]), textKey: langKey.optional(), rarity: rarity.optional() }).strict(),
+  z.object({ id: configId, type: z.literal("scoreboard"), ...scoreReward }).strict(),
   z.object({ id: configId, type: z.literal("command"), command: commandText, textKey: langKey, icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({ id: configId, type: z.literal("loot_table"), table: lootTablePath, textKey: langKey.optional(), icon: z.string().optional(), rarity: rarity.optional() }).strict(),
   z.object({

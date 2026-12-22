@@ -3,6 +3,9 @@ import { ItemStack } from "@minecraft/server";
 import { inventory } from "../conditions/index.js";
 import { layouts } from "../generated/layout.js";
 import { transact } from "../progress/store.js";
+// @score-begin
+import { addScore } from "../bounty/index.js";
+// @score-end
 
 // @bundle-begin
 function bundleStack(itemId) {
@@ -107,6 +110,9 @@ function grantLeaf(player, reward/*@bundle*/, overflow/*@end*/) {
     return actualCount;
   } else if (reward.type === "xp" && reward.unit === "points") player.addExperience(reward.amount);
   else if (reward.type === "xp" && reward.unit === "levels") player.addLevels(reward.amount);
+// @score-begin
+  else if (reward.type === "scoreboard") addScore(player, reward.objective, reward.amount);
+// @score-end
   else if (reward.type === "command") {
     const tag = `tzgq_cmd_${Math.random().toString(36).slice(2, 10)}`;
     const cmd = reward.command.replace(/^\//, "");
@@ -207,7 +213,7 @@ export function claim(player, campaign, scope, quest, reward, snapshot, batch) {
       return "success";
     }
 
-    if (reward.type !== "item" && reward.type !== "xp") {
+    if (reward.type !== "item" && reward.type !== "xp"/*@score*/ && reward.type !== "scoreboard"/*@end*/) {
       throw Error(`Unknown reward: ${reward.type}/${reward.id}`);
     }
 

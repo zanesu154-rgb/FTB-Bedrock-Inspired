@@ -93,3 +93,19 @@ it("binds a single frame in rolling slots and preserves animated art for the idl
   expect(new TextDecoder().decode(files.get("Quests_BP/scripts/generated/lottery.js"))).toContain("textures/tzgq/icons/compass");
   expect(new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"))).toContain("textures/tzgq/strips/compass");
 });
+
+it("ships the score grant only with a scoreboard reward", async () => {
+  const build = async (rewards: Quest["rewards"]) => {
+    const config = minimal();
+    config.campaigns[0].quests[0].rewards = rewards;
+    const { lang, skin } = withLang(config);
+    const { files } = await buildPackFiles({ config, lang, skin, template: loadTemplate(), loadFrame: loadPublicFrame, identity: newIdentity("score") } as never);
+    return new TextDecoder().decode(files.get("Quests_BP/scripts/rewards/index.js"));
+  };
+  const plain = await build([{ id: "xp", type: "xp", amount: 1, unit: "points" }]);
+  expect(plain).not.toMatch(/score/i);
+  const scored = await build([{ id: "s", type: "scoreboard", objective: "coins", amount: 1 }]);
+  expect(scored).toContain('import { addScore } from "../bounty/index.js";');
+  expect(scored).toContain('reward.type !== "scoreboard"');
+  expect(scored).not.toContain("@score");
+});

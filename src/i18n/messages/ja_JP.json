@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "プールの設定",
   "ui.bounty.poolId": "プール ID",
   "ui.bounty.poolIdTaken": "この ID は別のプールで使用されています。",
-  "ui.bounty.poolIdInvalid": "有効なプール ID を入力してください。"
+  "ui.bounty.poolIdInvalid": "有効なプール ID を入力してください。",
+  "ui.scoreRewardHelp": "受け取ったプレイヤーのスコアを増減します。",
+  "ui.scoreAmount": "加算するポイント",
+  "ui.scoreAmountHint": "0 は使えません。負の数で減算します。スコアボードがなければ自動で作成されます。",
+  "ui.scoreName": "表示名",
+  "validation.scoreRewardAmount": "報酬 {p0} のポイントは 0 以外の整数にしてください。"
 }

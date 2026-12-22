@@ -91,7 +91,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Sidebar truncation now ends in ASCII "..." and uses textWidth, which moves the cut on two English chapter lines.
   // Refreshing bounties also fills cooling slots and restarts the passive period: only bounty/board.js and bounty/index.js change.
   // Pin rows are collection panels so their progress label may carry collection_index (content log); only chest_screen.json changes.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"dbc395a8187677f00a37008e3857b1741f76cef36df6182888b78dc4e78886ee"`);
+  // Scoreboard rewards share addScore: only bounty/index.js changes (reverting it restores both previous hashes).
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f13deb221b78eac1d56c23cebbfee1d6602e185093792ebbc06a7c09a8a3984e"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -125,7 +126,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // The same sidebar truncation change updates the English sidebar lines in this fixture too.
   // Per-bounty prerequisites: with bounty/board.js and bounty/index.js reverted, both exports match the previous hashes.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"ddad474e3160bae95fc0c824103e96ddfe7c30cddafc661b1f6e8fed7f544f1a"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"32b646447eaa5ccaf663e31c0a08277a8a2ba3697f41e3798b4ea4342a1808f6"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

@@ -164,6 +164,10 @@ function canonLeafReward(reward: LeafReward): Record<string, unknown> {
   if (reward.type === "xp") {
     return { type: reward.type, amount: reward.amount, unit: reward.unit, ...(reward.textKey ? { textKey: reward.textKey } : {}), ...rarity };
   }
+  if (reward.type === "scoreboard") {
+    return { type: reward.type, objective: reward.objective, amount: reward.amount,
+      ...(reward.textKey ? { textKey: reward.textKey } : {}), ...(reward.icon ? { icon: reward.icon } : {}), ...rarity };
+  }
   if (reward.type === "command") {
     return {
       type: reward.type,

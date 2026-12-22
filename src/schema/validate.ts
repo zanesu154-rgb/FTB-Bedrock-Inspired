@@ -642,6 +642,14 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           }
           if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx, atLeaf("icon"), push);
           push({ severity: "warning", code: "reward.command", message: message(site, "validation.questP0RunsARewardCommandAsThe", { p0: quest.id }), loc: atLeaf("command") });
+        } else if (type === "scoreboard") {
+          if (typeof leaf.objective !== "string" || !isObjectiveText(leaf.objective)) {
+            push({ severity: "error", code: "id.syntax", message: message(site, "validation.scoreboardObjectivesMustContain132CharactersAnd"), loc: atLeaf("objective") });
+          }
+          if (!Number.isInteger(leaf.amount) || !leaf.amount || Math.abs(leaf.amount as number) > 2147483647) {
+            push({ severity: "error", code: "count.invalid", message: message(site, "validation.scoreRewardAmount", { p0: label }), loc: atLeaf("amount") });
+          }
+          if (typeof leaf.icon === "string" && leaf.icon) considerIcon(site, leaf.icon, ctx, atLeaf("icon"), push);
         } else if (type === "loot_table") {
           if (typeof leaf.table !== "string" || !isLootTablePath(leaf.table)) {
             push({ severity: "error", code: "id.syntax", message: message(site, "validation.invalidLootTablePathP0", { p0: String(leaf.table ?? "") }), loc: atLeaf("table") });
@@ -691,7 +699,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             });
           }
           if (reward.icon) considerIcon(site, reward.icon, ctx, at("icon"), push);
-        } else if (reward.type === "item" || reward.type === "xp" || reward.type === "command" || reward.type === "loot_table") {
+        } else if (reward.type === "item" || reward.type === "xp" || reward.type === "scoreboard" || reward.type === "command" || reward.type === "loot_table") {
           validateLeafReward(reward as unknown as Record<string, unknown>, base, reward.id);
         } else {
           push({ severity: "error", code: "type.unknown", message: message(site, "validation.unknownRewardTypeP0", { p0: (reward as { type: string }).type }), loc: qloc });

@@ -41,6 +41,29 @@ try {
     await dialog.locator('[data-tour="resource-confirm"]').click();
     await dialog.waitFor({ state: "hidden" });
   }
+  // A scoreboard reward asks for its objective and points, and can have a display name.
+  const count = await page.locator('[data-entry-key^="rewards/"]').count();
+  await toolbar.getByRole("button", { name: "添加奖励" }).click();
+  await page.getByRole("menuitem", { name: "记分板", exact: true }).click();
+  const score = page.getByRole("dialog", { name: "记分板" });
+  await score.locator('[name="objective"]').fill("coins");
+  await score.locator('[name="amount"]').fill("0");
+  await score.getByRole("button", { name: "确认" }).click();
+  assert.ok(await score.isVisible());
+  await score.locator('[name="amount"]').fill("5");
+  await score.getByRole("button", { name: "确认" }).click();
+  await card.getByText("coins +5").waitFor();
+  const shown = card.getByRole("textbox", { name: "显示名称", exact: true });
+  await shown.fill("金币");
+  await shown.press("Enter");
+  await card.getByText("金币 +5").waitFor();
+  if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/score.png` });
+  await shown.fill("");
+  await shown.press("Enter");
+  await card.getByText("coins +5").waitFor();
+  await card.getByRole("button", { name: "删除" }).click();
+  await page.waitForFunction(n => document.querySelectorAll('[data-entry-key^="rewards/"]').length === n, count);
+
   await add("自选奖励");
   await checkIconCells(page, bundle.locator(".resource-trigger .resource-art"));
   const name = bundle.getByRole("textbox", { name: "名称", exact: true });

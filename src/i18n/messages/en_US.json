@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "Pool settings",
   "ui.bounty.poolId": "Pool ID",
   "ui.bounty.poolIdTaken": "Another pool already uses this ID.",
-  "ui.bounty.poolIdInvalid": "Enter a valid pool ID."
+  "ui.bounty.poolIdInvalid": "Enter a valid pool ID.",
+  "ui.scoreRewardHelp": "Adds to or subtracts from the claiming player's score.",
+  "ui.scoreAmount": "Points to add",
+  "ui.scoreAmountHint": "Cannot be 0. Use a negative number to subtract. A missing objective is created automatically.",
+  "ui.scoreName": "Display name",
+  "validation.scoreRewardAmount": "The points of reward {p0} must be a whole number other than 0."
 }

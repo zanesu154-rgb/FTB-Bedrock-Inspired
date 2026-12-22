@@ -205,6 +205,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const bundles = artConfig.campaigns.some(c => c.quests.some(q => q.rewards.some(reward =>
     reward.type === "choice" ? reward.options.some(option => option.type === "bundle") :
       reward.type === "random" && reward.pool.some(entry => entry.reward.type === "bundle"))));
+  const scores = artConfig.campaigns.some(c => c.quests.some(q => q.rewards.some(reward =>
+    (reward.type === "choice" ? reward.options : reward.type === "random" ? reward.pool.map(entry => entry.reward) : [reward])
+      .some(leaf => leaf.type === "scoreboard"))));
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
@@ -242,6 +245,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         if (output.includes("@bundle")) {
           output = output.replace(/^\/\/ @bundle-begin\n([\s\S]*?)^\/\/ @bundle-end\n/gm, bundles ? "$1" : "")
             .replace(/\/\*@bundle\*\/(.*?)\/\*@end\*\//g, bundles ? "$1" : "");
+        }
+        if (output.includes("@score")) {
+          output = output.replace(/^\/\/ @score-begin\n([\s\S]*?)^\/\/ @score-end\n/gm, scores ? "$1" : "")
+            .replace(/\/\*@score\*\/(.*?)\/\*@end\*\//g, scores ? "$1" : "");
         }
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);

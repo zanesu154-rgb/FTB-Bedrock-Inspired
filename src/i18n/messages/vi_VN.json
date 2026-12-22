@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "Cài đặt nhóm",
   "ui.bounty.poolId": "ID nhóm",
   "ui.bounty.poolIdTaken": "ID này đã được nhóm khác sử dụng.",
-  "ui.bounty.poolIdInvalid": "Nhập ID nhóm hợp lệ."
+  "ui.bounty.poolIdInvalid": "Nhập ID nhóm hợp lệ.",
+  "ui.scoreRewardHelp": "Cộng hoặc trừ điểm của người chơi nhận thưởng.",
+  "ui.scoreAmount": "Số điểm cộng",
+  "ui.scoreAmountHint": "Không được là 0. Nhập số âm để trừ điểm. Bảng điểm chưa có sẽ được tự động tạo.",
+  "ui.scoreName": "Tên hiển thị",
+  "validation.scoreRewardAmount": "Số điểm của phần thưởng {p0} phải là số nguyên khác 0."
 }

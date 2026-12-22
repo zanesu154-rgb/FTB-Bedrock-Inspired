@@ -2106,5 +2106,10 @@
   "ui.bounty.poolSettings": "池设置",
   "ui.bounty.poolId": "悬赏池 ID",
   "ui.bounty.poolIdTaken": "ID 已被其他悬赏池使用。",
-  "ui.bounty.poolIdInvalid": "请输入有效的悬赏池 ID。"
+  "ui.bounty.poolIdInvalid": "请输入有效的悬赏池 ID。",
+  "ui.scoreRewardHelp": "给领取玩家的记分板加分或扣分。",
+  "ui.scoreAmount": "分数",
+  "ui.scoreAmountHint": "不能为 0，填负数为扣分。记分板不存在时会自动创建。",
+  "ui.scoreName": "显示名称",
+  "validation.scoreRewardAmount": "奖励 {p0} 的分数必须是整数，且不能为 0"
 }

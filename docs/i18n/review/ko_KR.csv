@@ -2107,3 +2107,8 @@
 "ui.bounty.poolId","ui","Pool ID","풀 ID","pending","","","","","悬赏池 ID","sha256:1dff88fda19ba731d30f6cd5574587ad42b4782f8e18b9a07c520c41530a6d60"
 "ui.bounty.poolIdTaken","ui","Another pool already uses this ID.","다른 풀에서 이미 사용 중인 ID입니다.","pending","","","","","ID 已被其他悬赏池使用。","sha256:2c77c0e5a4e0919f694b3cd54953c39d28bfb2e836f9709c698222ca398db523"
 "ui.bounty.poolIdInvalid","ui","Enter a valid pool ID.","유효한 풀 ID를 입력하세요.","pending","","","","","请输入有效的悬赏池 ID。","sha256:d143b6efec213af07d76ba678b8a3d4f9bc636f7c5c395b9445caef4e8553bae"
+"ui.scoreRewardHelp","ui","Adds to or subtracts from the claiming player's score.","보상을 받는 플레이어의 점수를 더하거나 뺍니다.","pending","","","","","给领取玩家的记分板加分或扣分。","sha256:d7fa6c0151ad474336da43b45cab71810990f9894e43c80c44d9d3cc1e3299f8"
+"ui.scoreAmount","ui","Points to add","더할 점수","pending","","","","","分数","sha256:cddd6a603d31bbeb136eb1c03caa6c943ed09b2a06bf51640aa5884065b67ea3"
+"ui.scoreAmountHint","ui","Cannot be 0. Use a negative number to subtract. A missing objective is created automatically.","'0은 사용할 수 없습니다. 음수를 넣으면 점수를 뺍니다. 스코어보드가 없으면 자동으로 만듭니다.","pending","","","","","不能为 0，填负数为扣分。记分板不存在时会自动创建。","sha256:2b529b68517c2a2cdb4c1532c0962707ddf728472695aacac5ba9cbeb76e8453"
+"ui.scoreName","ui","Display name","표시 이름","pending","","","","","显示名称","sha256:fcc5a9a325d2d9b0a79349d71ca536e1c53baac3ec9d7d214738b83172704ab0"
+"validation.scoreRewardAmount","validation","The points of reward {p0} must be a whole number other than 0.","보상 {p0}의 점수는 0이 아닌 정수여야 합니다.","pending","","","","","奖励 {p0} 的分数必须是整数，且不能为 0","sha256:24f80dd6227a36f34bb345f399473e5c217c9aad3d844aaa5d18413288bd2347"

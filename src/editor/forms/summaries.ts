@@ -1,4 +1,4 @@
-import { anyOfName, detailName, nearbyText, sameItemText } from "../../export/detailUi";
+import { anyOfName, detailName, nearbyText, sameItemText, signed } from "../../export/detailUi";
 import { message } from "../../i18n/messages";
 import { conditionTargets, groupName, isAnyOf } from "../../schema/anyOf";
 import { withWhen } from "../../export/whenText";
@@ -160,6 +160,10 @@ export function leafRewardSummary(reward: LeafReward, context: SummaryContext): 
   if (reward.type === "xp") {
     return uiText(reward.unit === "points" ? "ui.countXPPoints" : "ui.countXPLevels", context.locale)
       .replace("{count}", String(reward.amount));
+  }
+  if (reward.type === "scoreboard") {
+    const name = context.lang && reward.textKey && resolveProjectText(context.lang, context.projectLocale ?? context.locale, reward.textKey).value.trim();
+    return `${name || reward.objective} ${signed(reward.amount)}`;
   }
   if (reward.type === "command") {
     const label = context.lang && resolveProjectText(context.lang, context.projectLocale ?? context.locale, reward.textKey).value.trim();
