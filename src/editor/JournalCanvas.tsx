@@ -3,6 +3,7 @@ import type { QuestState } from "../export/contract";
 import { uiText } from "../ui/siteLanguage";
 import { JOURNAL_FLOW } from "../export/journal";
 import { journalMetrics, journalBadge, journalLinePieces, JOURNAL_HIT_PADDING, type JournalLinePiece } from "./journalLines";
+import { McText } from "./mcText";
 import type { Point } from "./geometry";
 import type { ReactNode } from "react";
 import "./journalCanvas.css";
@@ -13,13 +14,13 @@ export function journalArt(name: string) {
   return publicUrl(root + name + ".png");
 }
 
-export function JournalFlowShell({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function JournalFlowShell({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const { width, height, inner } = JOURNAL_FLOW;
   const dotsWidth = Math.max(0, width - 4 - 13 - 7 - 11);
   return <div className="journal-flow-shell" data-journal-flow-shell="" style={{ width, height }}>
     <div className="journal-canvas-fill" style={{ width, height, borderImageSource: `url("${journalArt("journal_sheet")}")` }} />
     <div className="journal-canvas-header-inner" data-journal-header="" style={{ width, height: 20 }}>
-      <span className="journal-canvas-title">{uiText("ui.journal.flowchart")}</span>
+      <span className="journal-canvas-title"><McText text={title} /></span>
       <span className="journal-canvas-dots" style={{ width: dotsWidth, backgroundImage: `url("${journalArt("journal_dots")}")` }} />
       <button type="button" className="journal-canvas-close" aria-label={uiText("ui.close")}
         style={{

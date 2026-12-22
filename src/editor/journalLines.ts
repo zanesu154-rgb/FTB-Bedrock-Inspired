@@ -6,7 +6,6 @@ import type { Point } from "./geometry";
 export const JOURNAL_NODE_SIZE = 28;
 export const JOURNAL_HIT_PADDING = 2;
 export const JOURNAL_MAX_WIDTH = JOURNAL_FLOW.inner.width;
-export const JOURNAL_GRID = 6;
 export const JOURNAL_HEADER = 20;
 export const JOURNAL_NODE_MIN_Y = 22;
 export const JOURNAL_COLUMN_STEP = 48;
@@ -21,10 +20,6 @@ export function clampJournalPage(width: number, height: number) {
     width: Math.min(JOURNAL_MAX_WIDTH, Math.max(1, Math.round(width))),
     height: Math.max(1, Math.round(height)),
   };
-}
-
-export function snapJournalGrid(value: number) {
-  return Math.round(value / JOURNAL_GRID) * JOURNAL_GRID;
 }
 
 type SizedPoint = Point & { frameSize?: number };

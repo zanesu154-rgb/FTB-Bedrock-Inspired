@@ -1492,7 +1492,7 @@ dialog.modal-root[open] {
 }
 
 /* Draw outside the scaled surface so the guide stays one CSS pixel. */
-.package-scaled:has(> .simulated-screen)::after {
+.package-scaled:not([data-journal-fit]):has(> .simulated-screen)::after {
   content: ""; position: absolute; inset: 0; z-index: 30;
   border: 1px dashed var(--border-strong); pointer-events: none;
 }

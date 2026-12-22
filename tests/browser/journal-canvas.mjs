@@ -29,7 +29,7 @@ try {
   assert.ok(await canvas.locator("[data-page-resize]").count() > 0);
   assert.notEqual(await canvas.locator(".quest-page-boundary").evaluate(el => getComputedStyle(el).stroke), "none");
   assert.ok(await canvas.locator('[data-journal-node="button"] .journal-node-button').count() > 0);
-  assert.equal(await page.locator("[data-journal-header] .journal-canvas-title").innerText(), "流程图");
+  assert.equal(await page.locator("[data-journal-header] .journal-canvas-title").innerText(), "主世界的准备");
   assert.equal(await page.locator(".journal-canvas-close").count(), 1);
   assert.equal(await canvas.locator("[data-journal-badge]").count(), 0);
   assert.equal(await canvas.locator('[data-journal-node="done"]').count(), 0);

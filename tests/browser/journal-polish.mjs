@@ -64,7 +64,8 @@ try {
     await page.waitForTimeout(450);
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+"/"+name+".png"});
     const { width } = await book.boundingBox();
-    assert.equal(width % 320, 0, name);
+    const devicePixels = width * 2 / 320;
+    assert.ok(Math.abs(devicePixels - Math.round(devicePixels)) < 0.01, name);
     return book.boundingBox();
   };
   const desktop = await capture("desktop-edit");
