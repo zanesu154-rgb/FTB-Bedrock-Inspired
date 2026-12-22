@@ -201,7 +201,6 @@
   "ui.bountyBoard": "Tableau des primes",
   "ui.enableTheBountyBoardInProperties": "Activez le tableau des primes dans les propriétés",
   "ui.enableBountyBoard": "Activer le tableau des primes",
-  "ui.disableBountyBoard": "Désactiver le tableau des primes",
   "ui.boardSettings": "Paramètres du tableau",
   "ui.startingSlots": "Emplacements de départ",
   "ui.maximumActiveBounties": "Nombre maximal de primes en cours",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "La séquence d’icônes {p0} compte {p1} images. La limite est de {p2}. Seules les {p2} premières images seront exportées.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "La limite de primes actives ne peut pas dépasser le nombre initial d’emplacements.",
   "validation.theBoardCanHaveUpTo8Slots": "Le tableau peut comporter jusqu’à 8 emplacements après déblocage des améliorations.",
-  "validation.theBoardCanHaveUpTo64Bounties": "Le tableau peut contenir jusqu’à 64 primes.",
+  "validation.theBoardCanHaveUpTo64Bounties": "Tous les tableaux réunis peuvent contenir jusqu’à 64 primes.",
   "validation.addAtLeastOneBountyPool": "Ajoutez au moins un groupe de primes.",
   "validation.duplicateBountyPoolIDP0": "ID de groupe de primes en double : {p0}",
   "validation.duplicateBountyIDP0": "ID de prime en double : {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "Points à ajouter",
   "ui.scoreAmountHint": "Ne peut pas être 0. Un nombre négatif retire des points. Un objectif manquant est créé automatiquement.",
   "ui.scoreName": "Nom affiché",
-  "validation.scoreRewardAmount": "Les points de la récompense {p0} doivent être un entier différent de 0."
+  "validation.scoreRewardAmount": "Les points de la récompense {p0} doivent être un entier différent de 0.",
+  "ui.bounty.removeBoard": "Supprimer le tableau des primes",
+  "ui.bounty.removeBoardConfirm": "Supprimer ce tableau et ses {n} primes ? La progression des joueurs sur ce tableau ne sera plus disponible.",
+  "validation.boardLimit": "Un projet peut contenir jusqu’à {n} tableaux des primes.",
+  "validation.duplicateBoard": "ID de tableau des primes en double : {id}",
+  "validation.sharedReputation": "Des tableaux partagent l’objectif de réputation {id} : la réputation gagnée sur l’un compte aussi sur l’autre."
 }

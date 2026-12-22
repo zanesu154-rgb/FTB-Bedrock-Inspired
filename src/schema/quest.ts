@@ -440,6 +440,8 @@ const bountyPoolSchema = z.object({
   bounties: z.array(bountySchema).min(1).max(16),
 }).strict();
 export const bountyBoardSchema = z.object({
+  /** Names the board in players' saves, so it never changes. Projects made before several boards existed have none. */
+  id: configId.default("bounty"),
   titleKey: langKey, icon: z.string().min(1),
   unlock: z.union([z.object({ questId: configId }).strict(), z.object({ chapterId: configId }).strict()]).optional(),
   slots: z.number().int().min(1).max(8).default(4),
@@ -478,8 +480,12 @@ export const questConfigSchema = questConfigV1Schema.extend({
     chapterGroups: z.array(chapterGroup).optional() })).min(1),
   backgroundLayers,
   background: backgroundConfig.optional(),
+  bounties: z.array(bountyBoardSchema).max(8).optional(),
+  /** Before several boards (docs/spec/multi-bounty.md §7). */
   bounty: bountyBoardSchema.optional(),
-}).transform(({ includeMainPackDependencies, ...config }) => {
+}).transform(({ includeMainPackDependencies, bounty, bounties, ...rest }) => {
+  const boards = [...(bounty ? [bounty] : []), ...(bounties ?? [])];
+  const config = { ...rest, ...(boards.length ? { bounties: boards } : {}) };
   // The legacy checkbox was session-only. Do not materialize defaults in old projects.
   if (!config.addonDependencyMode && includeMainPackDependencies !== undefined) {
     config.addonDependencyMode = includeMainPackDependencies ? "required" : "optional";
@@ -504,7 +510,7 @@ export type Condition = Quest["conditions"][number];
 export function usesStructures(config: QuestConfig): boolean {
   const hasEntry = (task: { conditions: Condition[] }) => task.conditions.some(c => c.type === "enter_structure");
   return config.campaigns.some(c => c.quests.some(hasEntry)) ||
-    !!config.bounty?.pools.some(pool => pool.bounties.some(hasEntry));
+    !!config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(hasEntry)));
 }
 export type EventWhen = NonNullable<Extract<Condition, { when?: unknown }>["when"]>;
 export type Reward = Quest["rewards"][number];

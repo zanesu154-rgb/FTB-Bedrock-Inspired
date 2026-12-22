@@ -375,7 +375,7 @@ describe("rewards-v2 runtime", () => {
     };
     const world = { afterEvents: { playerLeave: { subscribe() {} } }, scoreboard: { getObjective: wrap, addObjective: (name: string) => { objectives.set(name, new Map()); return wrap(name); } } };
     const { addScore } = loadRuntime<{ addScore: (player: unknown, name: string, points: number) => void }>(
-      "bounty/index.js", ["addScore"], { world, bountyDefinition: undefined, campaigns: new Map() });
+      "bounty/index.js", ["addScore"], { world, bountyDefinitions: [], campaigns: new Map() });
     const player = {};
     addScore(player, "coins", 5);
     addScore(player, "coins", -8);

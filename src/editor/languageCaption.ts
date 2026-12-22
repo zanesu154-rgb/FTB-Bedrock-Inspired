@@ -40,15 +40,15 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
       if (quest.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.quest", name, field: "ui.rewards" };
     }
   }
-  const board = config.bounty;
-  if (!board) return;
-  if (board.titleKey === key) return { type: "ui.bounty", name: titled(lang, locale, board.titleKey, "bounty"), field: "ui.title" };
-  for (const pool of board.pools) for (const bounty of pool.bounties) {
-    const name = titled(lang, locale, bounty.titleKey, bounty.id);
-    if (bounty.titleKey === key) return { type: "ui.bounty", name, field: "ui.title" };
-    if (bounty.descriptionKey === key) return { type: "ui.bounty", name, field: "ui.description" };
-    if (bounty.conditions.some(condition => condition.textKey === key)) return { type: "ui.bounty", name, field: "ui.conditions" };
-    if (bounty.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.bounty", name, field: "ui.rewards" };
+  for (const board of config.bounties ?? []) {
+    if (board.titleKey === key) return { type: "ui.bounty", name: titled(lang, locale, board.titleKey, "bounty"), field: "ui.title" };
+    for (const pool of board.pools) for (const bounty of pool.bounties) {
+      const name = titled(lang, locale, bounty.titleKey, bounty.id);
+      if (bounty.titleKey === key) return { type: "ui.bounty", name, field: "ui.title" };
+      if (bounty.descriptionKey === key) return { type: "ui.bounty", name, field: "ui.description" };
+      if (bounty.conditions.some(condition => condition.textKey === key)) return { type: "ui.bounty", name, field: "ui.conditions" };
+      if (bounty.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.bounty", name, field: "ui.rewards" };
+    }
   }
 }
 

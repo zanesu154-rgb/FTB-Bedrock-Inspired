@@ -201,7 +201,6 @@
   "ui.bountyBoard": "Quadro de contratos",
   "ui.enableTheBountyBoardInProperties": "Ative o quadro de contratos em Propriedades",
   "ui.enableBountyBoard": "Ativar quadro de contratos",
-  "ui.disableBountyBoard": "Desativar quadro de contratos",
   "ui.boardSettings": "Configurações do quadro",
   "ui.startingSlots": "Espaços iniciais",
   "ui.maximumActiveBounties": "Máximo de contratos ativos",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "A sequência de ícones {p0} tem {p1} quadros. O limite é {p2}. Apenas os primeiros {p2} quadros serão exportados.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "O limite de contratos ativos não pode exceder o número inicial de espaços.",
   "validation.theBoardCanHaveUpTo8Slots": "O quadro pode ter até 8 espaços após desbloquear melhorias.",
-  "validation.theBoardCanHaveUpTo64Bounties": "O quadro pode ter até 64 contratos.",
+  "validation.theBoardCanHaveUpTo64Bounties": "Todos os quadros juntos podem ter até 64 contratos.",
   "validation.addAtLeastOneBountyPool": "Adicione pelo menos um grupo de contratos.",
   "validation.duplicateBountyPoolIDP0": "ID de grupo de contratos duplicado: {p0}",
   "validation.duplicateBountyIDP0": "ID de contrato duplicado: {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "Pontos a somar",
   "ui.scoreAmountHint": "Não pode ser 0. Use um número negativo para subtrair. Um objetivo ausente é criado automaticamente.",
   "ui.scoreName": "Nome exibido",
-  "validation.scoreRewardAmount": "Os pontos da recompensa {p0} devem ser um número inteiro diferente de 0."
+  "validation.scoreRewardAmount": "Os pontos da recompensa {p0} devem ser um número inteiro diferente de 0.",
+  "ui.bounty.removeBoard": "Excluir quadro de contratos",
+  "ui.bounty.removeBoardConfirm": "Excluir este quadro e seus {n} contratos? O progresso dos jogadores nele deixará de estar disponível.",
+  "validation.boardLimit": "Um projeto pode ter até {n} quadros de contratos.",
+  "validation.duplicateBoard": "ID de quadro de contratos duplicado: {id}",
+  "validation.sharedReputation": "Há quadros que compartilham o placar de reputação {id}: a reputação ganha em um também vale no outro."
 }

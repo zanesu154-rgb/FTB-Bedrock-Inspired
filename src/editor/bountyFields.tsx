@@ -3,12 +3,13 @@ import { defaultText, message } from "../i18n/messages";
 import { fallback, type SiteLocale } from "../i18n/registry";
 import { isConfigId } from "../schema/ids";
 import type { LangPack } from "../schema/lang";
-import { rarity, type Bounty, type BountyBoard, type BountyCost, type BountyPool } from "../schema/quest";
+import { rarity, type Bounty, type BountyBoard, type BountyCost, type BountyPool, type QuestConfig } from "../schema/quest";
+import { BOARD_LIMIT } from "../schema/bounty";
 import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { selectBounty } from "./bountySelection";
+import { currentBoard, selectBounty } from "./bountySelection";
 import { IconField, IconGrid } from "./forms/Appearance";
 import { blankCondition } from "./forms/EntryCards";
 import { Field, projectField } from "./forms/Field";
@@ -51,15 +52,15 @@ export function newBounty(level?: Bounty["rarity"]): Bounty {
   };
 }
 
-export function offerText(offer: Bounty, locale: SiteLocale, boardLang?: LangPack): LangPack {
+export function offerText(offer: Bounty, locale: SiteLocale, boardLang?: LangPack, boardKey = defaultBoardTitleKey): LangPack {
   const text: LangPack = {};
   for (const id of fallback(locale)) {
     text[id] = {
       [offer.titleKey]: defaultText("bounty", id),
       [offer.descriptionKey]: defaultText("offer", id),
     };
-    if (boardLang && boardLang[id]?.[defaultBoardTitleKey] === undefined) {
-      text[id][defaultBoardTitleKey] = defaultText("board", id);
+    if (boardLang && boardLang[id]?.[boardKey] === undefined) {
+      text[id][boardKey] = defaultText("board", id);
     }
   }
   return text;
@@ -74,52 +75,101 @@ function defaultPoolName(board: BountyBoard, pool: BountyPool) {
   return /^pool(?:_[0-9a-f]{8})?$/.test(pool.id) ? fill("ui.bounty.pool", board.pools.findIndex(entry => entry.id === pool.id) + 1) : pool.id;
 }
 
-export const bountyCount = (board: BountyBoard) => board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
+/** All boards of a project share one limit on bounties. */
+export const bountiesFull = (config: QuestConfig) => (config.bounties ?? []).reduce((total, board) =>
+  total + board.pools.reduce((sum, pool) => sum + pool.bounties.length, 0), 0) >= BOUNTY_LIMIT;
+
+/** Writes one board, replacing the saved board with the same ID. */
+function saveBoard(board: BountyBoard, strings?: LangPack) {
+  const { config, setBounties } = useEditor.getState();
+  setBounties((config.bounties ?? []).map(entry => entry.id === board.id ? board : entry), strings);
+}
+
+const defaultObjective = "tzgq_rep";
+
+/** A new board counts reputation on a scoreboard of its own. */
+export function addBoard() {
+  const { config, setBounties, siteLocale, lang } = useEditor.getState();
+  const boards = config.bounties ?? [];
+  if (boards.length >= BOARD_LIMIT || bountiesFull(config)) return;
+  const id = newId("board"), offer = newBounty();
+  const used = new Set(boards.map(board => board.reputation?.objective ?? defaultObjective));
+  let objective = defaultObjective;
+  for (let n = 2; used.has(objective); n++) objective = `${defaultObjective}_${n}`;
+  const titleKey = boards.some(board => board.titleKey === defaultBoardTitleKey) ? `tzgq.bounty.${id}.board` : defaultBoardTitleKey;
+  setBounties([...boards, {
+    id, titleKey, icon: "book", slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
+    failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
+    ...(objective === defaultObjective ? {} : { reputation: { objective, unlocks: [] } }),
+    pools: [{ id: newId("pool"), weight: 1, bounties: [offer] }],
+  }], offerText(offer, siteLocale, lang, titleKey));
+  selectBounty(undefined, id);
+}
+
+export function moveBoard(id: string, step: -1 | 1) {
+  const { config, setBounties } = useEditor.getState();
+  const boards = [...config.bounties ?? []];
+  const index = boards.findIndex(board => board.id === id);
+  if (index < 0 || !boards[index + step]) return;
+  boards.splice(index + step, 0, ...boards.splice(index, 1));
+  setBounties(boards);
+}
+
+export function removeBoard(board: BountyBoard) {
+  const count = board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
+  if (!window.confirm(fill("ui.bounty.removeBoardConfirm", count))) return;
+  const { config, setBounties } = useEditor.getState();
+  setBounties((config.bounties ?? []).filter(entry => entry.id !== board.id));
+  selectBounty();
+}
 
 /** Creates a bounty in this pool (or in a new one) and opens it. */
 export function addBounty(poolId?: string, level?: Bounty["rarity"]) {
-  const { config, setBounty, siteLocale } = useEditor.getState();
-  const board = config.bounty;
-  if (!board || bountyCount(board) >= BOUNTY_LIMIT) return;
+  const { config, siteLocale } = useEditor.getState();
+  const board = currentBoard();
+  if (!board || bountiesFull(config)) return;
   const offer = newBounty(level);
   const pools = poolId ? board.pools.map(pool => pool.id === poolId ? { ...pool, bounties: [...pool.bounties, offer] } : pool)
     : [...board.pools, { id: newId("pool"), weight: 1, bounties: [offer] }];
-  setBounty({ ...board, pools }, offerText(offer, siteLocale));
+  saveBoard({ ...board, pools }, offerText(offer, siteLocale));
   selectBounty({ kind: "bounty", id: offer.id });
 }
 
 /** A new pool starts with one bounty. Its own page opens first, so it can be named. */
 export function addPool() {
   addBounty();
-  const pool = useEditor.getState().config.bounty?.pools.at(-1);
+  const pool = currentBoard()?.pools.at(-1);
   if (pool) selectBounty({ kind: "pool", id: pool.id });
 }
 
 /** A pool always keeps one bounty, so the last one cannot be removed or moved away. */
 export function removeBounty(id: string) {
-  const { config, setBounty } = useEditor.getState();
-  const board = config.bounty;
+  const board = currentBoard();
   const pool = board?.pools.find(entry => entry.bounties.some(offer => offer.id === id));
   if (!board || !pool || pool.bounties.length < 2) return;
-  setBounty({ ...board, pools: board.pools.map(entry => entry === pool ?
+  saveBoard({ ...board, pools: board.pools.map(entry => entry === pool ?
     { ...pool, bounties: pool.bounties.filter(offer => offer.id !== id) } : entry) });
   selectBounty();
 }
 
+/** The target is "<board>/<pool>"; a bounty can move to another board. */
 function moveBounty(offer: Bounty, target: string) {
-  const { config, setBounty } = useEditor.getState();
-  const board = config.bounty;
-  const source = board?.pools.find(pool => pool.bounties.some(entry => entry.id === offer.id));
-  const pool = board?.pools.find(entry => entry.id === target);
-  if (!board || !source || !pool || source === pool || source.bounties.length < 2 || pool.bounties.length >= POOL_LIMIT) return;
-  setBounty({ ...board, pools: board.pools.map(entry => entry === source ?
-    { ...source, bounties: source.bounties.filter(item => item.id !== offer.id) } : entry === pool ?
-    { ...pool, bounties: [...pool.bounties, offer] } : entry) });
+  const { config, setBounties } = useEditor.getState();
+  const boards = config.bounties ?? [];
+  const [boardId, poolId] = target.split("/");
+  const source = boards.flatMap(board => board.pools).find(pool => pool.bounties.some(entry => entry.id === offer.id));
+  const pool = boards.find(board => board.id === boardId)?.pools.find(entry => entry.id === poolId);
+  if (!source || !pool || source === pool || source.bounties.length < 2 || pool.bounties.length >= POOL_LIMIT) return;
+  setBounties(boards.map(board => !board.pools.includes(source) && !board.pools.includes(pool) ? board : ({
+    ...board, pools: board.pools.map(entry => entry === source ? { ...source, bounties: source.bounties.filter(item => item.id !== offer.id) }
+      : entry === pool ? { ...pool, bounties: [...pool.bounties, offer] } : entry),
+  })));
+  selectBounty({ kind: "bounty", id: offer.id }, boardId);
 }
 
 export function changeBoard(patch: Partial<BountyBoard>) {
-  const { config, setBounty } = useEditor.getState();
-  if (config.bounty) setBounty({ ...config.bounty, ...patch });
+  const board = currentBoard();
+  if (board) saveBoard({ ...board, ...patch });
 }
 
 export function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {
@@ -238,7 +288,7 @@ export function boardFields(board: BountyBoard): DataField[] {
 }
 
 export function addThreshold() {
-  const reputation = useEditor.getState().config.bounty?.reputation ?? { objective: "tzgq_rep", unlocks: [] };
+  const reputation = currentBoard()?.reputation ?? { objective: "tzgq_rep", unlocks: [] };
   changeBoard({ reputation: { ...reputation, unlocks: [...reputation.unlocks, { at: 10, slots: 1 }] } });
 }
 
@@ -265,7 +315,7 @@ export function reputationFields(board: BountyBoard): DataField[] {
 }
 
 export function removePool(id: string) {
-  const board = useEditor.getState().config.bounty;
+  const board = currentBoard();
   if (!board || board.pools.length < 2) return;
   changeBoard({ pools: board.pools.filter(pool => pool.id !== id) });
   selectBounty();
@@ -273,7 +323,7 @@ export function removePool(id: string) {
 
 export function poolFields(board: BountyBoard, pool: BountyPool): DataField[] {
   const change = (patch: Partial<BountyPool>) => {
-    const pools = useEditor.getState().config.bounty?.pools ?? [];
+    const pools = currentBoard()?.pools ?? [];
     changeBoard({ pools: pools.map(entry => entry.id === pool.id ? { ...entry, ...patch } : entry) });
   };
   const requires = (patch: BountyPool["requires"]) => {
@@ -302,6 +352,10 @@ export function offerFields(board: BountyBoard, offer: Bounty, change: (patch: P
   const site = useEditor.getState().siteLocale;
   const pool = board.pools.find(entry => entry.bounties.some(item => item.id === offer.id))!;
   const level = offer.rarity ?? "common";
+  const { config, lang, locale } = useEditor.getState();
+  const boards = config.bounties ?? [];
+  const pools = (target: BountyBoard) => target.pools.map(entry => <option key={entry.id} value={target.id + "/" + entry.id}
+    disabled={entry !== pool && entry.bounties.length >= POOL_LIMIT}>{poolName(target, entry)}</option>);
   const levelName = (value: string) => message(site, `tzgq.ui.bounty_rarity_${value}`);
   return [
     iconField(offer.icon, icon => change({ icon })),
@@ -325,9 +379,9 @@ export function offerFields(board: BountyBoard, offer: Bounty, change: (patch: P
       editor: <QuestSelect label="ui.prerequisiteQuests" value={offer.requires?.questId ?? ""}
         onChange={questId => change({ requires: questId ? { questId } : undefined })} /> },
     { id: "pool", short: uiText("ui.bountyPools"), value: poolName(board, pool),
-      editor: <label className="field">{uiText("ui.bountyPools")}<MiddleSelect value={pool.id} disabled={pool.bounties.length < 2}
+      editor: <label className="field">{uiText("ui.bountyPools")}<MiddleSelect value={board.id + "/" + pool.id} disabled={pool.bounties.length < 2}
         onChange={e => moveBounty(offer, e.target.value)}>
-        {board.pools.map(entry => <option key={entry.id} value={entry.id} disabled={entry !== pool && entry.bounties.length >= POOL_LIMIT}>{poolName(board, entry)}</option>)}
+        {boards.length > 1 ? boards.map(target => <optgroup key={target.id} label={localized(lang, locale, target.titleKey)}>{pools(target)}</optgroup>) : pools(board)}
       </MiddleSelect></label> },
   ];
 }
@@ -350,7 +404,8 @@ export function PoolPicker({ board, level, onClose }: { board: BountyBoard; leve
 /** Creates right away when there is only one pool to choose from. */
 export function useAddBounty(board: BountyBoard | undefined) {
   const [level, setLevel] = useState<Bounty["rarity"]>();
-  const open = board && bountyCount(board) < BOUNTY_LIMIT;
+  const full = useEditor(state => bountiesFull(state.config));
+  const open = board && !full;
   return {
     add: open ? (next: NonNullable<Bounty["rarity"]>) => {
       if (board.pools.length === 1 && board.pools[0].bounties.length < POOL_LIMIT) addBounty(board.pools[0].id, next);

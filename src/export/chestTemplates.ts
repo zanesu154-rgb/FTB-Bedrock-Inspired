@@ -103,7 +103,7 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
     for (const [key, child] of Object.entries(value)) {
       if (key === "scroll@common.scrolling_panel" || key === "body_scroll@common.scrolling_panel") {
         const target = (child as UiControl).$scrolling_content;
-        if (target === "chest.board_rows" || typeof target === "string" && target.startsWith("chest.journal_body_")) {
+        if (typeof target === "string" && (target.startsWith("chest.board_rows") || target.startsWith("chest.journal_body_"))) {
           const name = target.slice(6);
           if (!document[name]) throw Error(uiText("error.chestTemplates.72", { p0: target }));
           output[name] = expand(document[name], variables, stack);

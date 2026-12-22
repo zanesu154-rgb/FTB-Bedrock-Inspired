@@ -366,7 +366,7 @@ export function ObjectiveField({ value, onCommit, field }: { value: string; onCo
   const id = useId();
   const config = useEditor(state => state.config);
   const names = useMemo(() => {
-    const found = new Set<string>(config.bounty ? [config.bounty.reputation?.objective ?? "tzgq_rep"] : []);
+    const found = new Set<string>(config.bounties?.map(board => board.reputation?.objective ?? "tzgq_rep"));
     JSON.stringify(config, (key, entry) => {
       if (key === "objective" && typeof entry === "string" && entry) found.add(entry);
       return entry;

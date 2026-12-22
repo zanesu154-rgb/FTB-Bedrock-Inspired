@@ -17,7 +17,7 @@ const first = offer("first", { timeLimitMinutes: 1, noDeath: true, failReputatio
 const second = offer("second", { abandonReputation: 1 });
 const third = offer("third");
 const board = {
-  titleKey: "bounty", icon: "book", slots: 3, maxActive: 2, refreshMinutes: 20, cooldownMinutes: 1,
+  id: "bounty", titleKey: "bounty", icon: "book", slots: 3, maxActive: 2, refreshMinutes: 20, cooldownMinutes: 1,
   failedCooldownMinutes: 1, abandonCooldownMinutes: 1,
   reputation: { objective: "tzgq_rep", unlocks: [{ at: 10, rerollDiscount: 25 }] },
   reroll: { cost: { type: "item", itemId: "minecraft:emerald", count: 3 } },
@@ -60,7 +60,7 @@ it("weights both levels, filters eligibility, and leaves unfillable slots empty 
   expect(pure.discountedCost(board.reroll.cost, 25)).toBe(3);
 });
 
-function game(definition: BountyBoard = board) {
+function game(definition: BountyBoard | BountyBoard[] = board) {
   let tick = 0;
   const properties = () => {
     const data = new Map<string, string>();
@@ -69,11 +69,15 @@ function game(definition: BountyBoard = board) {
   const player = { ...properties(), typeId: "minecraft:player", id: "player", isValid: true, sendMessage: vi.fn() };
   const bag = mockContainer(10);
   const scores = new Map<string, number>();
-  const score = { getScore: (target: typeof player) => scores.get(target.id), setScore: (target: typeof player, value: number) => scores.set(target.id, value) };
+  const objective = (name: string) => ({
+    getScore: (target: typeof player) => scores.get(name + target.id), setScore: (target: typeof player, value: number) => scores.set(name + target.id, value),
+  });
+  const reputation = objective("tzgq_rep");
+  const score = Object.assign(reputation, { of: objective });
   let leave: (event: { playerId: string }) => void;
   const world = { ...properties(), getAbsoluteTime: () => tick,
     afterEvents: { playerLeave: { subscribe(callback: typeof leave) { leave = callback; } } },
-    scoreboard: { getObjective: () => score, addObjective: () => score } };
+    scoreboard: { getObjective: (name: string) => name === "north_rep" ? objective(name) : score, addObjective: objective } };
   const config = loadRuntime<Record<string, unknown>>("config/index.js", ["campaigns", "indexCampaignEvents"], { config: { schemaVersion: 2, campaigns: [] } });
   const indexEvents = vi.fn(config.indexCampaignEvents as (...args: unknown[]) => unknown);
   const progress = loadRuntime<Record<string, unknown>>("progress/store.js", [
@@ -83,18 +87,19 @@ function game(definition: BountyBoard = board) {
     { world, ...progress, autoClaim: vi.fn() });
   const notice = vi.fn(() => true);
   const runtime = loadRuntime<{
-    readBountyBoard: (player: unknown) => { state: BoardState; reputation: number; benefits: { slots: number; discount: number } };
+    bountyBoards: (id?: string) => BountyBoard[];
+    readBountyBoard: (player: unknown, def?: BountyBoard) => { state: BoardState; reputation: number; benefits: { slots: number; discount: number } };
     toggleBountyLock: (player: unknown, index: number, instance: number) => boolean;
-    acceptBounty: (player: unknown, index: number, instance: number) => boolean;
-    abandonBounty: (player: unknown, index: number, instance: number) => boolean;
-    finishBounty: (player: unknown, index: number, instance: number) => boolean;
+    acceptBounty: (player: unknown, index: number, instance: number, def?: BountyBoard) => boolean;
+    abandonBounty: (player: unknown, index: number, instance: number, def?: BountyBoard) => boolean;
+    finishBounty: (player: unknown, index: number, instance: number, def?: BountyBoard) => boolean;
     bountyRerollStatus: (player: unknown, board: object, only?: number) => { amount: number; affordable: boolean; canReroll: boolean };
-    rerollBounties: (player: unknown, only?: number) => boolean;
+    rerollBounties: (player: unknown, only?: number, def?: BountyBoard) => boolean;
     bountyDeath: (player: unknown) => void;
-    bountyTimerSettings: (player: unknown, key?: string, minutes?: number) => { refresh: number; failed: number; abandon: number } | undefined;
+    bountyTimerSettings: (player: unknown, key?: string, minutes?: number, def?: BountyBoard) => { refresh: number; failed: number; abandon: number } | undefined;
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
-  }>("bounty/index.js", ["readBountyBoard", "toggleBountyLock", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
-    { ...pure, world, bountyDefinition: definition, ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
+  }>("bounty/index.js", ["readBountyBoard", "toggleBountyLock", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "bountyBoards", "activeBountyCampaign"],
+    { ...pure, world, bountyDefinitions: Array.isArray(definition) ? definition : [definition], ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
   return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
 
@@ -194,7 +199,7 @@ it("matches runtime state after each preview action and clock advance", () => {
     expect(abandon(127, abandoned).state.slots[abandoned].readyAt).toBe(367);
     accept(130, claimed);
 
-    const id = `bounty:${initial[claimed].instance}`;
+    const id = `bounty:bounty:${initial[claimed].instance}`;
     const scope = () => runtime.activeBountyCampaign(player, true)!.scope as {
       bountyRecord: (id: string) => NonNullable<Slot["record"]>;
       saveBountyRecord: (id: string, record: NonNullable<Slot["record"]>) => void;
@@ -333,18 +338,19 @@ it("expires and fails active offers once, applies abandonment, then draws a fres
 it("writes independent texture slots, timers, and the refresh state without deducting the cost", () => {
   const { runtime, player, bag } = game();
   const offered = runtime.readBountyBoard(player).state;
+  const def = { ...board, page: "|bounty_board:0|", metadataStart: 85 };
   const entry = { ...first, wood: "mangrove", urgency: "red", iconTexture: "textures/items/book_normal" };
   const chest = loadRuntime<{ renderBountyBoard: (view: object, board: object) => void }>("ui/chest.js", ["renderBountyBoard"], {
-    ItemStack, key: () => "", bountyDefinition: { ...board, metadataStart: 85 }, bountyRerollStatus: runtime.bountyRerollStatus,
+    ItemStack, key: () => "", bountyDefinitions: [def], bountyQuestId: () => "", bountyRerollStatus: runtime.bountyRerollStatus,
     bountyOffer: (slot: Slot | undefined) => slot?.bountyId === first.id ? entry : undefined,
     formatCooldown: (ms: number) => String(ms),
   });
   const container = mockContainer(500);
-  const view = { container, player, bounty: {} };
+  const view = { container, player, bounty: { def } };
   const renderedBoard = { state: offered, benefits: { slots: 3, discount: 25 }, reputation: 10, tick: 0, qualifies: () => true };
   chest.renderBountyBoard(view, renderedBoard);
   const index = offered.slots.findIndex(slot => slot.bountyId === first.id);
-  expect(container.getItem(0)?.nameTag).toBe("|bounty_board|");
+  expect(container.getItem(0)?.nameTag).toBe("|bounty_board:0|");
   expect(container.getItem(index + 1)).toMatchObject({ amount: 2, nameTag: "|bty:offered||wood:mangrove||urg:red|" });
   expect(container.getItem(index + 9)).toMatchObject({ amount: 1, nameTag: "textures/items/book_normal" });
   expect(container.getItem(index + 21)?.nameTag).toBe("textures/tzgq/bounty/hanging_sign_mangrove_no_chains");
@@ -441,9 +447,9 @@ it("shares one property read per tick and one event index over 20 open detail ti
   const chest = loadRuntime<{
     views: Map<string, object>; pollBounty(view: object): void; markBountyInventory(player: object): void;
   }>("ui/chest.js", ["views", "pollBounty", "markBountyInventory"], {
-    ...runtime, ItemStack, key: () => "", bountyDefinition: definition, bountyOffer: () => entry, countInventory, detailSlots,
+    ...runtime, ItemStack, key: () => "", bountyDefinitions: [definition], bountyQuestId: () => "", bountyOffer: () => entry, countInventory, detailSlots,
   });
-  const view = { player, container: mockContainer(100), bounty: { detail: { index: 0, instance, slots: [], start: 32 } } };
+  const view = { player, container: mockContainer(100), bounty: { def: definition, detail: { index: 0, instance, slots: [], start: 32 } } };
   chest.views.set(player.id, view);
   for (let tick = 0; tick < 20; tick++) {
     time(tick);
@@ -639,4 +645,61 @@ it("refreshes cooling slots, either all of them or just one, and never charges f
   const empty = slots.findIndex(slot => slot.state === "empty");
   expect(only.runtime.rerollBounties(only.player, empty)).toBe(false);
   expect(only.bag.getItem(0)?.amount).toBe(9);
+});
+
+it("keeps every board's offers, timers, progress and reputation apart, and reads the old save for the first board", () => {
+  const north = { ...board, id: "north", refreshMinutes: 10, reputation: { objective: "north_rep", unlocks: [] },
+    pools: [{ id: "base", weight: 1, bounties: [offer("n1"), offer("n2"), offer("n3")] }] } as BountyBoard;
+  // A player in the middle of a bounty, saved by a pack with a single board.
+  const old = game();
+  const taken = old.runtime.readBountyBoard(old.player).state.slots[0].instance;
+  old.runtime.acceptBounty(old.player, 0, taken);
+  const saved = old.player.getDynamicProperty("tzgq:bounty")!;
+
+  const { runtime, player, score, conditions, time } = game([board, north]);
+  player.setDynamicProperty("tzgq:bounty", saved);
+  expect(runtime.readBountyBoard(player).state.slots[0]).toMatchObject({ state: "active", instance: taken });
+  const there = () => runtime.readBountyBoard(player, north).state;
+  // Instance numbers restart on the second board, so both boards now have the same one in progress.
+  const twin = there().slots.findIndex(slot => slot.instance === taken);
+  expect(runtime.acceptBounty(player, twin, taken, north)).toBe(true);
+  const { campaign, scope } = runtime.activeBountyCampaign(player)!;
+  expect(campaign.quests.map(quest => quest.id)).toEqual([`bounty:bounty:${taken}`, `bounty:north:${taken}`]);
+
+  conditions.completeCondition(player, campaign, scope, campaign.quests[1], campaign.quests[1].conditions[0]);
+  expect(there().slots[twin].state).toBe("ready");
+  expect(runtime.readBountyBoard(player).state.slots[0].state).toBe("active");
+  const done = there().slots[twin];
+  done.record!.rewards.xp = { state: "claimed" };
+  expect(runtime.finishBounty(player, twin, taken, north)).toBe(true);
+  expect(score.of("north_rep").getScore(player)).toBe(3);
+  expect(score.getScore(player)).toBeUndefined();
+  expect(player.getDynamicProperty("tzgq:bounty:north")).toBeDefined();
+
+  // Refreshing and timers change one board only.
+  const before = player.getDynamicProperty("tzgq:bounty");
+  expect(runtime.bountyTimerSettings(player, "refresh", 30, north)).toMatchObject({ refresh: 30 });
+  expect(player.getDynamicProperty("tzgq:bounty")).toBe(before);
+  expect(runtime.bountyTimerSettings(player)).toMatchObject({ refresh: 20 });
+  expect(runtime.bountyBoards()).toHaveLength(2);
+  expect(runtime.bountyBoards("north")).toEqual([north]);
+  expect(runtime.bountyBoards("nowhere")).toEqual([]);
+
+  // A board without an accepted bounty is not refreshed by condition checks.
+  time(40000);
+  const idle = player.getDynamicProperty("tzgq:bounty:north");
+  runtime.activeBountyCampaign(player);
+  expect(player.getDynamicProperty("tzgq:bounty:north")).toBe(idle);
+  runtime.bountyDeath(player);
+  expect(there().nextRefresh).toBeGreaterThan(40000);
+});
+
+it("shares reputation between boards on the same objective", () => {
+  const twin = { ...board, id: "twin", pools: [{ id: "base", weight: 1, bounties: [offer("t1", { abandonReputation: 4 })] }] } as BountyBoard;
+  const { runtime, player } = game([board, twin]);
+  const { slots } = runtime.readBountyBoard(player, twin).state;
+  const index = slots.findIndex(slot => slot.bountyId);
+  runtime.acceptBounty(player, index, slots[index].instance, twin);
+  runtime.abandonBounty(player, index, slots[index].instance, twin);
+  expect(runtime.readBountyBoard(player).reputation).toBe(-4);
 });

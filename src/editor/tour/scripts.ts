@@ -18,7 +18,7 @@ const input = (target: string) => find(target) as HTMLInputElement | null;
 const expanded = (id: string) => find(id)?.getAttribute("aria-expanded") === "true";
 const pressed = (target: string) => find(target)?.getAttribute("aria-pressed") === "true";
 const ready = (target: string) => !!find(target)?.getClientRects().length;
-const board = () => state().config.bounty!;
+const board = () => state().config.bounties![0];
 const selected = () => {
   const s = state().selection;
   return s?.kind === "quest" && s.id === quests()[1].id;
@@ -389,9 +389,9 @@ function completed(id: string) {
         !!find("player")?.querySelector('[data-ui-control="body"]')
       );
     case "pool":
-      return (board().pools[0].weight ?? 1) > (old.config.bounty!.pools[0].weight ?? 1);
+      return (board().pools[0].weight ?? 1) > (old.config.bounties![0].pools[0].weight ?? 1);
     case "refresh":
-      return board().refreshMinutes !== old.config.bounty!.refreshMinutes;
+      return board().refreshMinutes !== old.config.bounties![0].refreshMinutes;
     default:
       return false;
   }

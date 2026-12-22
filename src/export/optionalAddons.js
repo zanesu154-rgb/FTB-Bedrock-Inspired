@@ -42,7 +42,7 @@ export function installAddonChecks(campaigns, config) {
     campaign.missingChapterPolicy = config.missingChapterPolicy ?? "satisfied";
     attach(campaign, campaign.chapterRequirements);
   }
-  if (config.bounty) attach(config.bounty, config.bountyRequirements);
+  for (const board of config.bounties ?? []) attach(board, config.bountyRequirements);
 
   world.afterEvents.worldLoad.subscribe(() => {
     const cache = new Map();

@@ -201,7 +201,6 @@
   "ui.bountyBoard": "Доска контрактов",
   "ui.enableTheBountyBoardInProperties": "Включите доску контрактов в свойствах",
   "ui.enableBountyBoard": "Включить доску контрактов",
-  "ui.disableBountyBoard": "Отключить доску контрактов",
   "ui.boardSettings": "Настройки доски",
   "ui.startingSlots": "Начальное число ячеек",
   "ui.maximumActiveBounties": "Максимум активных контрактов",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "В последовательности значков {p0} кадров: {p1}. Лимит: {p2}. Будут экспортированы только первые {p2} кадров.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "Лимит активных контрактов не может превышать начальное число ячеек.",
   "validation.theBoardCanHaveUpTo8Slots": "После открытия улучшений на доске может быть до 8 ячеек.",
-  "validation.theBoardCanHaveUpTo64Bounties": "На доске может быть до 64 контрактов.",
+  "validation.theBoardCanHaveUpTo64Bounties": "На всех досках вместе может быть до 64 контрактов.",
   "validation.addAtLeastOneBountyPool": "Добавьте хотя бы один пул контрактов.",
   "validation.duplicateBountyPoolIDP0": "Повторяющийся ID пула контрактов: {p0}",
   "validation.duplicateBountyIDP0": "Повторяющийся ID контракта: {p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "Сколько очков прибавить",
   "ui.scoreAmountHint": "Не может быть 0. Отрицательное число отнимает очки. Если счётчика нет, он создаётся автоматически.",
   "ui.scoreName": "Отображаемое имя",
-  "validation.scoreRewardAmount": "Очки награды {p0} должны быть целым числом, отличным от 0."
+  "validation.scoreRewardAmount": "Очки награды {p0} должны быть целым числом, отличным от 0.",
+  "ui.bounty.removeBoard": "Удалить доску контрактов",
+  "ui.bounty.removeBoardConfirm": "Удалить эту доску и контракты на ней ({n})? Прогресс игроков на этой доске станет недоступен.",
+  "validation.boardLimit": "В проекте может быть не более {n} досок контрактов.",
+  "validation.duplicateBoard": "Повторяющийся ID доски контрактов: {id}",
+  "validation.sharedReputation": "Несколько досок используют общий счётчик репутации {id}: репутация с одной доски учитывается и на другой."
 }

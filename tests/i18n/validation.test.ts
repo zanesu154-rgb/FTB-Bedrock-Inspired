@@ -12,12 +12,12 @@ it("localizes validation independently of project text without changing issue lo
   ctx.lang.en_US[campaign.chapters[0].titleKey] = "An exceptionally long chapter name for testing";
   quest.conditions.push({ type: "kill", id: "kill", entityId: "custom:example", count: 1 });
   quest.rewards.push({ type: "command", id: "message", command: "say hello", textKey: quest.titleKey });
-  config.bounty = bountyBoardSchema.parse({
+  config.bounties = [bountyBoardSchema.parse({
     titleKey: "test.board", icon: "book", pools: [{ id: "starter", weight: 1, bounties: [{
       id: "offer", titleKey: "test.offer", descriptionKey: "test.description", icon: "book", weight: 1,
       conditions: [{ type: "checkmark", id: "check" }], rewards: [{ type: "xp", unit: "points", amount: 1, id: "xp" }],
     }] }],
-  });
+  })];
   const zh = validate(config, ctx);
   const en = validate(config, { ...ctx, siteLocale: "en_US" });
   expect(en.map(({ message, ...issue }) => issue)).toEqual(zh.map(({ message, ...issue }) => issue));

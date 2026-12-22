@@ -201,7 +201,6 @@
   "ui.bountyBoard": "悬赏榜",
   "ui.enableTheBountyBoardInProperties": "请在属性面板启用悬赏榜",
   "ui.enableBountyBoard": "启用悬赏榜",
-  "ui.disableBountyBoard": "停用悬赏榜",
   "ui.boardSettings": "榜单设置",
   "ui.startingSlots": "初始槽位",
   "ui.maximumActiveBounties": "同时接取上限",
@@ -1033,7 +1032,7 @@
   "validation.iconSequenceP0HasP1FramesTheLimit": "图标序列 {p0} 共有 {p1} 帧，超过 {p2} 帧上限，导出时仅保留前 {p2} 帧",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "悬赏接取上限不能大于初始槽位数",
   "validation.theBoardCanHaveUpTo8Slots": "解锁后的悬赏槽位不能超过 8",
-  "validation.theBoardCanHaveUpTo64Bounties": "悬赏总数不能超过 64",
+  "validation.theBoardCanHaveUpTo64Bounties": "悬赏总数不能超过 64，所有悬赏榜合计",
   "validation.addAtLeastOneBountyPool": "至少需要一个悬赏池",
   "validation.duplicateBountyPoolIDP0": "悬赏池 ID 重复：{p0}",
   "validation.duplicateBountyIDP0": "悬赏 ID 重复：{p0}",
@@ -2111,5 +2110,10 @@
   "ui.scoreAmount": "分数",
   "ui.scoreAmountHint": "不能为 0，填负数为扣分。记分板不存在时会自动创建。",
   "ui.scoreName": "显示名称",
-  "validation.scoreRewardAmount": "奖励 {p0} 的分数必须是整数，且不能为 0"
+  "validation.scoreRewardAmount": "奖励 {p0} 的分数必须是整数，且不能为 0",
+  "ui.bounty.removeBoard": "删除悬赏榜",
+  "ui.bounty.removeBoardConfirm": "删除这个悬赏榜和其中的 {n} 条悬赏？玩家在这个榜的进度将不再可用。",
+  "validation.boardLimit": "最多可以有 {n} 个悬赏榜",
+  "validation.duplicateBoard": "悬赏榜 ID 重复：{id}",
+  "validation.sharedReputation": "有悬赏榜共用声望记分板 {id}：在一个榜获得的声望，在另一个榜也有效"
 }

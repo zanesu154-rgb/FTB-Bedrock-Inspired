@@ -1,6 +1,6 @@
 import { pinStatus, pinnedQuests, togglePin } from "./pins.js";
 import { ItemStack, system, world } from "@minecraft/server";
-import { bountyDefinition, campaigns } from "../config/index.js";
+import { bountyDefinitions, campaigns } from "../config/index.js";
 import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { lotteryArt } from "../generated/lottery.js";
@@ -16,7 +16,7 @@ import { ui } from "./session.js";
 // @journal-begin
 import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 // @journal-end
-import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyRerollStatus, /*@journal*/toggleBountyLock, /*@end*/finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
+import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyQuestId, bountyRerollStatus, /*@journal*/toggleBountyLock, /*@end*/finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -300,7 +300,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
   }
   // Unavailable series are still visible in the picker. Slot 12 gates the
   // highlight separately so slot 16 remains a plain localizable title key.
-  const switchable = campaigns.size + (bountyDefinition ? 1 : 0) >= 2;
+  const switchable = campaigns.size + bountyDefinitions.length >= 2;
   slots.push({ text: switchable ? "|enabled|" : "|disabled|" }, { text: "|enabled|", action: { kind: "close" } });
   const rows = journalRows(view, snapshot);
   const capacity = journal.start - JOURNAL_FIRST_ROW;
@@ -552,6 +552,8 @@ function syncSlot(container, index, entry) {
 
 const MODAL_ROWS = 8;
 
+const boardOf = id => bountyDefinitions.find(def => def.id === id);
+
 const isNavModal = tag => tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:");
 
 function openModal(view, tag, returnTo, snapshot, returnQuest) {
@@ -566,9 +568,10 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
   ];
   for (const entry of entries) {
     if (entry.action.kind === "modal_bounty") {
-      entry.disabled = !bountyAvailable(view.player);
+      const def = boardOf(entry.action.id);
+      entry.disabled = !bountyAvailable(view.player, def);
       if (entry.disabled) entry.text = "|unavailable|";
-      else if (view.bounty) entry.text = "|selected|";
+      else if (view.bounty?.def === def) entry.text = "|selected|";
     }
     if (entry.action.kind === "modal_quest") {
       const quest = view.campaign.questsById.get(entry.action.id);
@@ -638,11 +641,12 @@ function pollModal(view) {
 
 function activateModal(view, action) {
   if (action.kind === "modal_bounty") {
-    if (!bountyAvailable(view.player)) return;
+    const def = boardOf(action.id);
+    if (!bountyAvailable(view.player, def)) return;
     closeModal(view);
-    view.bounty = {};
+    view.bounty = { def };
     clearBountySlots(view.container);
-    renderBountyBoard(view, readBountyBoard(view.player));
+    renderBountyBoard(view, readBountyBoard(view.player, def));
     return;
   }
   if (action.kind === "modal_close") {
@@ -990,12 +994,11 @@ function pollDetail(view) {
   updateDetail(view, snapshot, changed ? undefined : state);
 }
 
-const BOUNTY_PAGE = "|bounty_board|";
 const BOUNTY_CAPACITY = 8;
 
 function clearBountySlots(container) {
   for (let slot = 1; slot < modalStart; slot++) syncSlot(container, slot);
-  for (let index = 0; index < BOUNTY_CAPACITY * 2; index++) syncSlot(container, bountyDefinition.metadataStart + index);
+  for (let index = 0; index < BOUNTY_CAPACITY * 2; index++) syncSlot(container, bountyDefinitions[0].metadataStart + index);
 }
 
 function writeBountySlots(container, slots) {
@@ -1010,7 +1013,7 @@ const valueCells = text => Math.min(11, Math.ceil([...String(text)].reduce((widt
 function renderJournalBoard(view, board) {
   const { container, bounty } = view;
   const { state, benefits, tick } = board;
-  const def = bountyDefinition;
+  const { def } = bounty;
   const m = def.metadataStart;
   const slots = Array(27);
   const click = (kind, text, extra) => ({ text, action: { kind, ...extra } });
@@ -1035,7 +1038,7 @@ function renderJournalBoard(view, board) {
   const rows = [];
   for (let i = 0; i < total; i++) {
     const slot = state.slots[i];
-    const offer = bountyOffer(slot);
+    const offer = bountyOffer(slot, def);
     const locked = i >= benefits.slots && !offer;
     if (bounty.active && (!offer || slot.state === "offered")) continue;
     if (bounty.rarity && offer?.rarity !== bounty.rarity) continue;
@@ -1053,10 +1056,10 @@ function renderJournalBoard(view, board) {
   const waiting = selected.includes("|waiting|") ? bounty.special : undefined;
   if (bounty.detail) {
     const slot = state.slots[bounty.detail.index];
-    const offer = bountyOffer(slot);
+    const offer = bountyOffer(slot, def);
     selected = "|detail:" + offer.detailId + "|panel:01|overlay|";
   }
-  slots[0] = { text: BOUNTY_PAGE + selected + "|scope:" + (bounty.rarity ?? "all") + "|" };
+  slots[0] = { text: def.page + selected + "|scope:" + (bounty.rarity ?? "all") + "|" };
   const labels = Array(8);
   rows.forEach(({ i, icon, key }, index) => {
     let flags = "|show||" + icon + "|";
@@ -1071,11 +1074,11 @@ function renderJournalBoard(view, board) {
   for (let i = 0; i < 8; i++) syncSlot(container, m + i, labels[i]);
   value(8, board.reputation);
   value(9, state.completed ?? 0);
-  value(10, state.slots.filter(s => bountyOffer(s) && ["active", "ready"].includes(s.state)).length + "/" + def.maxActive);
+  value(10, state.slots.filter(s => bountyOffer(s, def) && ["active", "ready"].includes(s.state)).length + "/" + def.maxActive);
   value(11, countdown(state.nextRefresh));
   if (def.reroll) {
     // Board info refreshes every slot; an empty slot's page refreshes only that slot.
-    const status = bountyRerollStatus(view.player, board, waiting);
+    const status = bountyRerollStatus(view.player, board, waiting, def);
     const { type, unit } = def.reroll.cost;
     value(12, type === "item" ? status.amount + "x" : unit === "levels" ? "Lv." + status.amount : status.amount);
     syncSlot(container, m + 14, { text: (status.canReroll ? "|refreshable|" : "|disabled|") + (status.amount ? "|paid|" : "|free|") });
@@ -1088,6 +1091,7 @@ function renderJournalBoard(view, board) {
 
 function pollJournalBoard(view, board) {
   const { bounty, player, container } = view;
+  const { def } = bounty;
   const clicked = pressedSlot(container, bounty.slots, 0);
   if (clicked <= 0) return false;
   let action = bounty.slots[clicked].action;
@@ -1111,18 +1115,18 @@ function pollJournalBoard(view, board) {
   if (action.kind === "active" || action.kind === "all") bounty.active = action.kind === "active";
   if (action.kind === "rarity") bounty.rarity = bounty.rarity === action.rarity ? undefined : action.rarity;
   if (action.kind === "reroll") {
-    const done = rerollBounties(player, action.index);
-    board = readBountyBoard(player);
+    const done = rerollBounties(player, action.index, def);
+    board = readBountyBoard(player, def);
     // Show the bounty that replaced the empty slot.
     const slot = board.state.slots[action.index];
-    if (done && bountyOffer(slot)) action = { kind: "row", index: action.index, instance: slot.instance };
+    if (done && bountyOffer(slot, def)) action = { kind: "row", index: action.index, instance: slot.instance };
   }
   if (action.kind === "row") {
     const slot = board.state.slots[action.index];
-    const offer = bountyOffer(slot);
+    const offer = bountyOffer(slot, def);
     if (!offer && !action.instance) bounty.special = action.index;
     if (offer && slot.instance === action.instance) {
-      bounty.detail = { index: action.index, instance: action.instance, start: bountyDefinition.detailStart, slots: [] };
+      bounty.detail = { index: action.index, instance: action.instance, start: def.detailStart, slots: [] };
       drawBountyDetail(view, board, slot, offer);
     }
   }
@@ -1132,18 +1136,19 @@ function pollJournalBoard(view, board) {
 // @journal-end
 function renderBountyBoard(view, board) {
 // @journal-begin
-  if (bountyDefinition.journal) return renderJournalBoard(view, board);
+  if (view.bounty.def.journal) return renderJournalBoard(view, board);
 // @journal-end
+  const { def } = view.bounty;
   const slots = Array(31).fill(undefined);
-  slots[0] = { text: BOUNTY_PAGE };
+  slots[0] = { text: def.page };
   for (let index = 0; index < BOUNTY_CAPACITY; index++) {
     const slot = board.state.slots[index];
-    const bounty = bountyOffer(slot);
+    const bounty = bountyOffer(slot, def);
     const locked = index >= board.benefits.slots;
     const tick = bounty ? slot.state === "active" ? slot.deadline : undefined : locked ? undefined : slot?.readyAt ?? board.state.nextRefresh;
-    syncSlot(view.container, bountyDefinition.metadataStart + index,
+    syncSlot(view.container, def.metadataStart + index,
       tick === undefined ? undefined : { text: formatCooldown(Math.max(0, tick - board.tick) * 50) });
-    syncSlot(view.container, bountyDefinition.metadataStart + BOUNTY_CAPACITY + index,
+    syncSlot(view.container, def.metadataStart + BOUNTY_CAPACITY + index,
       bounty ? { text: `|offer:${bounty.id}|` } : undefined);
     if (!bounty) {
       slots[1 + index] = { text: locked ? "|barrier||rep_locked|" : "|barrier||slot_empty|" };
@@ -1158,8 +1163,8 @@ function renderBountyBoard(view, board) {
   }
   slots[17] = { text: String(board.reputation) };
   slots[18] = { text: formatCooldown(Math.max(0, board.state.nextRefresh - board.tick) * 50) };
-  if (bountyDefinition.reroll) {
-    const { amount, affordable, canReroll } = bountyRerollStatus(view.player, board);
+  if (def.reroll) {
+    const { amount, affordable, canReroll } = bountyRerollStatus(view.player, board, undefined, def);
     slots[19] = canReroll ? { text: "|enabled|", action: { kind: "reroll" } } : { text: "|disabled|" };
     slots[30] = { text: `|${affordable ? "price" : "need"}:${amount}|` };
   }
@@ -1188,18 +1193,18 @@ function markBountyInventory(player) {
 }
 
 function drawBountyDetail(view, board, slot, offer, force = false) {
-  const detail = view.bounty.detail;
+  const { detail, def } = view.bounty;
   const { player, container } = view;
   const record = slot.record ?? { revision: 0, conditions: {}, rewards: {} };
 // @addons-begin
   // Missing offers retain their saved slot, but do not count against the active limit.
-  if (board.state.slots.some(entry => (entry.state === "active" || entry.state === "ready") && !bountyOffer(entry))) {
-    board = { ...board, state: { ...board.state, slots: board.state.slots.filter(entry => bountyOffer(entry)) } };
+  if (board.state.slots.some(entry => (entry.state === "active" || entry.state === "ready") && !bountyOffer(entry, def))) {
+    board = { ...board, state: { ...board.state, slots: board.state.slots.filter(entry => bountyOffer(entry, def)) } };
   }
 // @addons-end
   const activeCount = board.state.slots.filter(entry => entry.state === "active" || entry.state === "ready").length;
   const remainingMs = slot.state === "active" && slot.deadline ? Math.max(0, slot.deadline - board.tick) * 50 : 0;
-  const canAccept = activeCount < bountyDefinition.maxActive && detail.index < board.benefits.slots;
+  const canAccept = activeCount < def.maxActive && detail.index < board.benefits.slots;
   const conditions = offer.quest.conditions;
   if (!detail.collected || detail.inventoryDirty) {
     const collect = conditions.filter(entry => entry.type === "collect");
@@ -1219,16 +1224,16 @@ function drawBountyDetail(view, board, slot, offer, force = false) {
   }
   if (!force && detail.rendered && values.every((value, i) => value === detail.rendered[i])) return;
   const ctx = activeBountyCampaign(player, true);
-  const quest = ctx?.campaign.questsById.get(`bounty:${slot.instance}`) ?? offer.quest;
+  const quest = ctx?.campaign.questsById.get(bountyQuestId(def, slot.instance)) ?? offer.quest;
   detail.quest = quest;
   const state = slot.state === "failed" || slot.state === "offered" ? "locked" : slot.state === "ready" ? "claimable" : "active";
   if (slot.state === "failed") detail.pending = undefined;
   detail.slots = detailSlots(quest, record, state, detail.pending, (_, entry) => detail.collected.get(entry.id), 0,
     id => scores.get(id), detail.choice, undefined, detail.lottery, {
       state: slot.state, canAccept, remainingMs,
-    }/*@journal*/, ...(bountyDefinition.journal ? [undefined, true] : [])/*@end*/);
+    }/*@journal*/, ...(def.journal ? [undefined, true] : [])/*@end*/);
 // @journal-begin
-  if (bountyDefinition.journal && !detail.pending && !detail.lottery && detail.choice === undefined) {
+  if (def.journal && !detail.pending && !detail.lottery && detail.choice === undefined) {
     const stamp = { offered: "locked", active: "active", ready: "claimable", failed: "complete" }[slot.state];
     const button = detail.slots[1]?.action?.kind.slice(7) ?? "limit";
     detail.slots[4].text += "|stamp_" + stamp + "||button_" + button + "|";
@@ -1241,9 +1246,9 @@ function drawBountyDetail(view, board, slot, offer, force = false) {
 // @journal-end
   detail.slots.forEach((entry, index) => syncSlot(container, detail.start + index, entry));
 // @journal-begin
-  if (!bountyDefinition.journal)
+  if (!def.journal)
 // @journal-end
-  syncSlot(container, 0, { text: `${BOUNTY_PAGE}|detail:${offer.detailId}|bounty_panel||overlay|` });
+  syncSlot(container, 0, { text: `${def.page}|detail:${offer.detailId}|bounty_panel||overlay|` });
   detail.rendered = values;
 }
 
@@ -1255,7 +1260,7 @@ function closeBountyDetail(view) {
 
 function handleBountyDetail(view, action, slot) {
   const { player } = view;
-  const detail = view.bounty.detail;
+  const { detail, def } = view.bounty;
   const { index, instance } = detail;
   if (action.kind === "back") {
     closeBountyDetail(view);
@@ -1273,16 +1278,16 @@ function handleBountyDetail(view, action, slot) {
     }
   }
   if (slot.state === "failed") {
-    if (action.kind === "bounty_cancel_failed" && abandonBounty(player, index, instance)) closeBountyDetail(view);
+    if (action.kind === "bounty_cancel_failed" && abandonBounty(player, index, instance, def)) closeBountyDetail(view);
     return;
   }
 // @journal-begin
-  if (action.kind === "lock") return toggleBountyLock(player, index, instance);
+  if (action.kind === "lock") return toggleBountyLock(player, index, instance, def);
 // @journal-end
   if (action.kind === "bounty_accept") {
-    if (!acceptBounty(player, index, instance)) return player.sendMessage(ui("bounty_limit"));
+    if (!acceptBounty(player, index, instance, def)) return player.sendMessage(ui("bounty_limit"));
     const ctx = activeBountyCampaign(player);
-    if (ctx) inspect(player, ctx.campaign, ctx.scope, false, ctx.campaign.questsById.get(`bounty:${instance}`));
+    if (ctx) inspect(player, ctx.campaign, ctx.scope, false, ctx.campaign.questsById.get(bountyQuestId(def, instance)));
     return;
   }
   const record = slot.record;
@@ -1294,7 +1299,7 @@ function handleBountyDetail(view, action, slot) {
   const ctx = activeBountyCampaign(player, true);
   if (!ctx) return;
   const { campaign, scope } = ctx;
-  const quest = campaign.questsById.get(`bounty:${instance}`);
+  const quest = campaign.questsById.get(bountyQuestId(def, instance));
   if (!quest) return;
   const local = { ...view, ...ctx, detail };
   const snapshot = createProgressSnapshot(scope, campaign);
@@ -1318,7 +1323,7 @@ function handleBountyDetail(view, action, slot) {
     detail.pending = pending;
     detail.choice = choice;
     if (execute?.kind === "abandon") {
-      if (abandonBounty(player, index, instance)) closeBountyDetail(view);
+      if (abandonBounty(player, index, instance, def)) closeBountyDetail(view);
       return;
     }
     if (execute) {
@@ -1328,19 +1333,20 @@ function handleBountyDetail(view, action, slot) {
       if (result && result !== "success") player.sendMessage(ui(result));
     }
   }
-  if (!detail.lottery && finishBounty(player, index, instance)) closeBountyDetail(view);
+  if (!detail.lottery && finishBounty(player, index, instance, def)) closeBountyDetail(view);
 }
 
 function pollBounty(view) {
   const { player, container, bounty } = view;
-  const board = readBountyBoard(player);
+  const { def } = bounty;
+  const board = readBountyBoard(player, def);
 // @journal-begin
-  if (bountyDefinition.journal && pollJournalBoard(view, board)) return;
+  if (def.journal && pollJournalBoard(view, board)) return;
 // @journal-end
   if (bounty.detail) {
     const detail = bounty.detail;
     const slot = board.state.slots[detail.index];
-    const offer = bountyOffer(slot);
+    const offer = bountyOffer(slot, def);
     if (!offer || slot.instance !== detail.instance) {
       closeBountyDetail(view);
     } else {
@@ -1351,18 +1357,18 @@ function pollBounty(view) {
         handleBountyDetail(view, detail.slots[pressed].action, slot);
       } else if (detail.lottery?.phase === "spin") frameChanged = lotteryTick({ ...view, detail });
       if (bounty.detail) {
-        const latest = pressed >= 0 || frameChanged ? readBountyBoard(player) : board;
+        const latest = pressed >= 0 || frameChanged ? readBountyBoard(player, def) : board;
         const current = latest.state.slots[detail.index];
         if (current?.instance === detail.instance) {
           drawBountyDetail(view, latest, current, offer, pressed >= 0 || frameChanged);
 // @journal-begin
-          if (bountyDefinition.journal) renderJournalBoard(view, latest);
+          if (def.journal) renderJournalBoard(view, latest);
 // @journal-end
           return;
         }
         closeBountyDetail(view);
       }
-      return renderBountyBoard(view, readBountyBoard(player));
+      return renderBountyBoard(view, readBountyBoard(player, def));
     }
   }
   const clicked = pressedSlot(container, bounty.slots, 0);
@@ -1378,19 +1384,19 @@ function pollBounty(view) {
     }
 // @journal-end
     if (action.kind === "close") return forget(player.id);
-    if (action.kind === "reroll") rerollBounties(player);
+    if (action.kind === "reroll") rerollBounties(player, undefined, def);
     if (action.kind === "detail") {
       const slot = board.state.slots[action.index];
-      const offer = bountyOffer(slot);
+      const offer = bountyOffer(slot, def);
       if (offer && slot.instance === action.instance) {
-        bounty.detail = { index: action.index, instance: action.instance, start: bountyDefinition.detailStart, slots: [] };
+        bounty.detail = { index: action.index, instance: action.instance, start: def.detailStart, slots: [] };
         syncSlot(container, clicked, bounty.slots[clicked]);
         drawBountyDetail(view, board, slot, offer);
         return;
       }
     }
   }
-  renderBountyBoard(view, clicked > 0 ? readBountyBoard(player) : board);
+  renderBountyBoard(view, clicked > 0 ? readBountyBoard(player, def) : board);
 }
 
 function canUseChapter(view, chapter = view.chapter, snapshot = snapshotFor(view)) {

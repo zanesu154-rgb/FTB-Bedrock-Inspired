@@ -9,18 +9,18 @@ import { loadPublicFrame, loadTemplate, minimal, node, withLang } from "../helpe
 
 it.each([446, 430])("shares the list without overwriting the detail and modal slots at %i nodes", async limit => {
   const config = minimal();
-  if (limit === 430) config.bounty = bountyBoardSchema.parse({
+  if (limit === 430) config.bounties = [bountyBoardSchema.parse({
     titleKey: "bounty.board", icon: "book", slots: 1, pools: [{ id: "pool", weight: 1, bounties: [{
       id: "hunt", titleKey: "bounty.hunt", descriptionKey: "bounty.description", icon: "book", weight: 1,
       conditions: [{ id: "check", type: "checkmark" }], rewards: [{ type: "xp", id: "xp", amount: 1, unit: "points" }],
     }] }],
-  });
+  })];
   const book = config.campaigns[0];
   book.quests = Array.from({ length: limit }, (_, i) => node("q" + i, { y: 40 + i * 36 }));
   book.chapters[0].pages[0].height = 40 + limit * 36;
   const built = await buildLayouts(config, undefined, true);
   expect(built.pages[0].detailStart).toBe(limit + 1);
-  expect(containerSlots(limit, !!config.bounty)).toBe(500);
+  expect(containerSlots(limit, !!config.bounties)).toBe(500);
   book.quests.push(node("extra"));
   const ctx = { ...withLang(config), skin: skinView("journal") };
   expect(validate(config, ctx).some(issue => issue.code === "budget.slots")).toBe(true);

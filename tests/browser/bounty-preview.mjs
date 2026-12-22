@@ -35,7 +35,7 @@ try {
     const editor = page.locator("#details-panel .bounty-editor");
     await editor.locator(".appearance-thumbnail img").waitFor();
     const addPool = await editor.getByRole("button", { name: "+ 悬赏池", exact: true }).boundingBox();
-    const disable = await editor.getByRole("button", { name: "停用悬赏榜" }).boundingBox();
+    const disable = await editor.getByRole("button", { name: "删除悬赏榜" }).boundingBox();
     assert.ok(disable.x >= addPool.x + addPool.width + 8 || disable.y >= addPool.y + addPool.height + 8);
     assert.equal(await page.locator(".canvas-content .bounty-editor").count(), 0);
     await editor.getByRole("button", { name: "新悬赏", exact: true }).click();

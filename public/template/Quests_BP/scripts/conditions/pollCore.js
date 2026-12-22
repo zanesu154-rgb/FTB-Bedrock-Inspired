@@ -132,7 +132,7 @@ export function pollStep(nowTick = system.currentTick ?? 0) {
     if (sent && typeof bountyEnabled !== "undefined" && bountyEnabled) {
       const active = new Set(bounty?.campaign.quests.map(quest => quest.id));
       for (const key of sent) {
-        const instance = /^\$bounty\/(bounty:\d+)\//.exec(key)?.[1];
+        const instance = /^\$bounty\/(bounty:[^/]+)\//.exec(key)?.[1];
         if (instance && !active.has(instance)) sent.delete(key);
       }
     }

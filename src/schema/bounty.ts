@@ -2,7 +2,12 @@ import type { Bounty, BountyBoard, BountyWood, Quest, QuestConfig } from "./ques
 
 export const BOUNTY_CAMPAIGN = "$bounty";
 const BOUNTY_CHAPTER = "bounty";
-export const BOUNTY_PAGE = "|bounty_board|";
+/** Marker at the start of slot 0 while any board is open; `bountyPage` names the board. */
+export const BOUNTY_PAGE = "|bounty_board:";
+export const bountyPage = (index: number) => `${BOUNTY_PAGE}${index}|`;
+/** Root control of a board. The first one keeps the name it had when a project had a single board. */
+export const boardControl = (name: "tzgq_bounty_board" | "tzgq_journal_board", index: number) => index ? `${name}_${index}` : name;
+export const BOARD_LIMIT = 8;
 export const BOUNTY_SLOT_LIMIT = 8;
 export const BOUNTY_DETAIL_LIMIT = 64;
 export const BOUNTY_ACTION_SLOTS = 30;
@@ -31,14 +36,14 @@ export function boardSlots(board: BountyBoard) {
 }
 
 export function bountyArtConfig(config: QuestConfig): QuestConfig {
-  const board = config.bounty;
-  if (!board) return config;
+  const boards = config.bounties;
+  if (!boards?.length) return config;
   return {
     ...config, campaigns: [...config.campaigns, {
-      id: BOUNTY_CAMPAIGN, progressMode: "solo", titleKey: board.titleKey,
-      quests: board.pools.flatMap(pool => pool.bounties.map(bountyQuest)),
-      chapters: [{ id: BOUNTY_CHAPTER, titleKey: board.titleKey, icon: board.icon, order: 1,
-        pages: [{ id: BOUNTY_CHAPTER, width: 350, height: 200 }] }],
+      id: BOUNTY_CAMPAIGN, progressMode: "solo", titleKey: boards[0].titleKey,
+      quests: boards.flatMap(board => board.pools.flatMap(pool => pool.bounties.map(bountyQuest))),
+      chapters: boards.map((board, index) => ({ id: index ? `${BOUNTY_CHAPTER}_${index}` : BOUNTY_CHAPTER, titleKey: board.titleKey, icon: board.icon, order: index + 1,
+        pages: [{ id: BOUNTY_CHAPTER, width: 350, height: 200 }] })),
     }],
   };
 }

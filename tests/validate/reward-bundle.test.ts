@@ -46,11 +46,11 @@ it("warns about duplicate rows and identical choice grants in quests and bountie
   const other = bundle();
   const { config, ctx } = fixture({ type: "choice", id: "r", options: [kit, other, { ...other, icon: "book" }] });
   const { titleKey, descriptionKey, rewards, conditions } = config.campaigns[0].quests[0];
-  config.bounty = bountyBoardSchema.parse({
+  config.bounties = [bountyBoardSchema.parse({
     titleKey, icon: "book", slots: 1, maxActive: 1, pools: [{ id: "pool", weight: 1, bounties: [
       { id: "hunt", titleKey, descriptionKey, icon: "book", weight: 1, rewards, conditions },
     ] }],
-  });
+  })];
   const issues = validate(config, ctx);
   expect(issues.filter(issue => issue.severity === "error")).toEqual([]);
   for (const prefix of ["", "bounty."]) {

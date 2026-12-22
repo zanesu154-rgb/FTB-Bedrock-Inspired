@@ -45,7 +45,7 @@ import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
 import { formatCooldown, simulatedNodeVisual } from "./preview";
 import { openContextMenu } from "./ContextMenu";
-import type { Bounty, Quest } from "../schema/quest";
+import type { Bounty, BountyBoard, Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText, EntryPlus } from "./EntryVisuals";
@@ -66,22 +66,22 @@ import { DetailEditor, editorRowShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
-import { BOUNTY_CAMPAIGN, BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
+import { BOUNTY_CAMPAIGN, BOUNTY_SLOT_LIMIT, boardControl, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 import { bountyActions } from "./BountyEditor";
 import {
-  addBounty, addPool, addThreshold, BOUNTY_LIMIT, boardFields, bountyCount, offerFields, POOL_LIMIT, poolFields, poolName, removeBounty, removePool,
+  addBounty, addPool, addThreshold, bountiesFull, boardFields, offerFields, POOL_LIMIT, poolFields, poolName, removeBounty, removePool,
   reputationFields, useAddBounty,
 } from "./bountyFields";
-import { leavePools, selectBounty, useBountySelection } from "./bountySelection";
+import { leavePools, selectBounty, useBoard, useBountySelection } from "./bountySelection";
 import { JournalBoardPage, JournalDataRows, JournalDivider, JournalPoolBounty } from "./JournalDataRows";
 import { journalBoard } from "./journalBoard";
 
 const isControl = (value: UiControl | string | undefined): value is UiControl => !!value && typeof value === "object";
 type Artifact = Pick<Awaited<ReturnType<typeof buildPackFiles>>, "built"> & {
   /** The expanded root control that shows one page (with every detail), built on first use. */
-  pageControl: (name: string) => UiControl | undefined;
+  pageControl: (name: string, boardIndex?: number) => UiControl | undefined;
   scrollThumb?: UiControl;
   textures: Map<string, Texture>;
   language: Record<SiteLocale, Record<string, string>>;
@@ -193,15 +193,17 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const bounty = entries.filter(group => Object.keys(group)[0].startsWith("tzgq_bounty_"));
   const expanded = new Map<string, UiControl>();
   // Expanding templates for every page on each refresh is wasted work; expand the page on demand.
-  const pageControl = (name: string) => {
-    if (name === "tzgq_journal_board") {
+  const pageControl = (name: string, boardIndex = 0) => {
+    if (name.startsWith("tzgq_journal_board")) {
       if (!expanded.has(name)) expanded.set(name, expandChestControl(chest, {
         ...root, controls: entries.filter(group => group[name] || Object.keys(group)[0].startsWith("tzgq_modal_")),
       }));
       return expanded.get(name);
     }
-    if (name === "tzgq_bounty_board" || name.startsWith("tzgq_bounty_detail_")) {
-      const board = bounty.filter(group => group.tzgq_bounty_board || group[name]);
+    if (name.startsWith("tzgq_bounty_")) {
+      // A bounty opens over its own board.
+      const below = boardControl("tzgq_bounty_board", boardIndex);
+      const board = bounty.filter(group => group[below] || group[name]);
       if (!board.length) return undefined;
       let control = expanded.get(name);
       if (!control) {
@@ -261,8 +263,8 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
   const lotteryArt = JSON.parse(/^export const lotteryArt = (.*);\s*$/s.exec(lotterySource)?.[1] ?? "{}") as Record<string, string[]>;
   const bountySource = new TextDecoder().decode(result.files.get("Quests_BP/scripts/generated/bounty.js"));
   const bountyData = JSON.parse(/^export default (.*);\s*$/s.exec(bountySource)?.[1] ?? "null") as
-    { pools: { bounties: { id: string; iconTexture: string }[] }[] } | null;
-  const bountyIcons = new Map(bountyData?.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const)));
+    { pools: { bounties: { id: string; iconTexture: string }[] }[] }[] | null;
+  const bountyIcons = new Map(bountyData?.flatMap(board => board.pools.flatMap(pool => pool.bounties.map(offer => [offer.id, offer.iconTexture] as const))));
   return { built: result.built, pageControl, scrollThumb: skinId === "journal" ? chest.journal_scroll_thumb : chest.graph_scroll_thumb, textures, lotteryArt, bountyIcons, language: Object.fromEntries(gameLocales.map(id => [id, languageFor(id)])) as Artifact["language"] };
 }
 
@@ -377,8 +379,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       savedScroll.current = null;
     }
   }, [widthFit]);
-  const boardSelection = useBountySelection(state.config.bounty);
-  const newOffer = useAddBounty(state.config.bounty);
+  const openBoard = useBoard();
+  const boardSelection = useBountySelection(openBoard);
+  const newOffer = useAddBounty(openBoard);
   const boardWasOpen = useRef(bountyOpen);
   const [boardActive, setBoardActive] = useState(false);
   const [boardRarity, setBoardRarity] = useState<string>();
@@ -442,7 +445,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     setBoardSpecial(undefined);
     setBountyAbandon(false);
     setClosed(false);
-  }, [editing, bountyOpen, state.projectId, resetSimulation]);
+  }, [editing, bountyOpen, bountyOpen && openBoard?.id, state.projectId, resetSimulation]);
   // The open journal book follows the sidebar. An empty page has nothing to open, so it shows its flowchart.
   useEffect(() => {
     if (editing && state.skinId === "journal") setDetail(current => current && bookQuest(useEditor.getState(), current));
@@ -515,13 +518,14 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const visual = overrides[`${target.id}/${id}`] ?? state.preview;
     return visual === "complete" || visual === "claimable" || visual === "cooldown";
   };
-  const bountyUnlock = config.bounty?.unlock;
-  const bountyAvailable = !bountyUnlock || config.campaigns.some(target => {
+  const bountyAvailable = (bountyUnlock: BountyBoard["unlock"]) => !bountyUnlock || config.campaigns.some(target => {
     if ("questId" in bountyUnlock) return completed(target, bountyUnlock.questId);
     const required = target.quests.filter(quest => quest.chapterId === bountyUnlock.chapterId && !quest.optional);
     return required.length > 0 && required.every(quest => completed(target, quest.id));
   });
-  const board = previewConfig?.bounty;
+  const boardIndex = Math.max(0, previewConfig?.bounties?.findIndex(entry => entry.id === openBoard?.id) ?? 0);
+  const board = previewConfig?.bounties?.[boardIndex];
+  const unlockOf = (id?: string) => config.bounties?.find(entry => entry.id === id)?.unlock;
   const bounty = useBountyPreview(board, bountyOpen && !closed, id => config.campaigns.some(target => completed(target, id)));
   const bountyIndex = bountyOpen && detail ? bounty.slots.findIndex(slot => slot && "instance" in slot && String(slot.instance) === detail) : -1;
   const bountySlot = bounty.slots[bountyIndex];
@@ -585,7 +589,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     });
     const paperBoard = bountyOpen && skinId === "journal";
     // Edit view: the same book as quests, listing every authored bounty by rarity.
-    const boardEdit = paperBoard && state.display === "graph" && config.bounty ? journalBoard(config.bounty) : undefined;
+    const boardEdit = paperBoard && state.display === "graph" && openBoard ? journalBoard(openBoard) : undefined;
     const editedOffer = boardEdit && (boardEdit.offers.find(offer => boardSelection.kind === "bounty" && offer.id === boardSelection.id) ?? boardEdit.offers[0]);
     const journal = skinId === "journal" && !bountyOpen;
     const journalArt: Pick<ComponentProps<typeof JournalPreview>, "icon" | "conditionIcon" | "questFrames"> = {
@@ -598,10 +602,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
       ],
-    } : artifact?.pageControl(paperBoard ? "tzgq_journal_board" : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : "tzgq_bounty_board" : `tzgq_page_${page.layoutId}`);
+    } : artifact?.pageControl(paperBoard ? boardControl("tzgq_journal_board", boardIndex) : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : boardControl("tzgq_bounty_board", boardIndex) : `tzgq_page_${page.layoutId}`, boardIndex);
     /** The two pages of the journal's bounty editor: the board's settings, and what follows a bounty's rewards. */
     const boardPages = (view: { titleKey: string }, offer: Bounty) => {
-      const board = config.bounty!;
+      const board = openBoard!;
       const rows = { icon: journalArt.icon, phone: !!phone };
       const page = { subtitle: text(view.titleKey), art: journalArt.icon };
       const pool = boardSelection.kind === "pool" ? board.pools.find(entry => entry.id === boardSelection.id) : undefined;
@@ -621,12 +625,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             boardSelection.kind === "bounty" && item.id === boardSelection.id)) ?? board.pools[0]).id }) : leavePools(),
           rows: board.pools.map(entry => ({ id: entry.id, name: poolName(board, entry), selected: entry === pool })),
           select: (id: string) => selectBounty({ kind: "pool", id }),
-          add: bountyCount(board) < BOUNTY_LIMIT ? () => addPool() : undefined,
+          add: !bountiesFull(config) ? () => addPool() : undefined,
           page: pool && <JournalBoardPage key={pool.id} kind="pool" title={poolName(board, pool)} icon={pool.bounties[0].icon} {...page}>
             <div className="journal-count">{uiText("ui.bounty")}<i /><b>{pool.bounties.length}</b></div>
             {pool.bounties.map(entry => <JournalPoolBounty key={entry.id} offer={entry} name={text(entry.titleKey)} art={journalArt.icon}
               rarity={text("tzgq.ui.bounty_rarity_" + (entry.rarity ?? "common"))} open={() => selectBounty({ kind: "bounty", id: entry.id })} />)}
-            {pool.bounties.length < POOL_LIMIT && bountyCount(board) < BOUNTY_LIMIT && <div className="journal-condition journal-pool-add">
+            {pool.bounties.length < POOL_LIMIT && !bountiesFull(config) && <div className="journal-condition journal-pool-add">
               <button type="button" className="detail-add" data-journal-pool-add="" aria-label={uiText("ui.bounty")} onClick={() => addBounty(pool.id)}><EntryPlus /></button>
             </div>}
             <JournalDivider>{uiText("ui.bounty.poolSettings")}</JournalDivider>
@@ -803,7 +807,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (!remove && ids.length >= 3) { setPinLimit(true); return; }
       setPins(current => new Map(current).set(campaign.id, remove ? ids.filter(id => id !== quest.id) : [...ids, quest.id]));
     };
-    const rewardKey = (q: Quest, index: number) => JSON.stringify([paperBoard ? "board:" + bountyDetail?.instance : campaign.id, q.id, q.rewards[index].id]);
+    const rewardKey = (q: Quest, index: number) => JSON.stringify([paperBoard ? "board:" + board?.id + ":" + bountyDetail?.instance : campaign.id, q.id, q.rewards[index].id]);
     const claimed = (q: Quest, index: number) => journalClaims.has(rewardKey(q, index));
     const claimSlot = (q: Quest, index: number) => {
       if (status(q) !== CLAIMABLE || claimed(q, index)) return;
@@ -819,7 +823,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const modalMarker = showPins
       ? activeModal.tag.replace("|modal:list:", "|modal:pinlist:") + `|pinned:${campaign.id}|`
       : activeModal?.tag ?? "";
-    let rootData = (bountyOpen ? BOUNTY_PAGE : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
+    let rootData = (bountyOpen ? bountyPage(boardIndex) : chapterLocked ? "" : "page:" + page.layoutId + campaignTag(campaign.id)) +
       (!paperBoard && bountyDetail ? `|detail:${bountyDetailId(bountyDetail.offer.id)}|bounty_panel|` : detailEntry ? detailMarker(detailEntry.id) : "") +
       modalMarker + (detailEntry || activeModal ? OVERLAY_MARKER : "");
     const d = page.detailStart ?? 0;
@@ -921,7 +925,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const data = quest
         ? (questVisState === "hidden" || (isNavModalTag(activeModal?.tag) && questVisState !== "visible") ? "n|hidden|"
           : questVisState === "secret" ? "n|secret|" : modalStatusSlot(status(quest), isNavModalTag(activeModal?.tag)))
-        : entry.action.kind === "modal_bounty" ? (!bountyAvailable && state.display !== "graph" ? "|unavailable|" : bountyOpen ? "|selected|" : "")
+        : entry.action.kind === "modal_bounty" ? (!bountyAvailable(unlockOf(entry.action.id)) && state.display !== "graph" ? "|unavailable|" : bountyOpen && entry.action.id === openBoard?.id ? "|selected|" : "")
         : !bountyOpen && target?.id === campaign.id ? "|selected|" : target?.progressMode === "team" ? "|unavailable|" : "";
       addData(modalStart + entry.offset, data, text(entry.label), quest?.id);
     }
@@ -1165,9 +1169,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           setModal(null);
         }
         if (action?.kind === "modal_page") setModal(action.id ?? null);
-        if (action?.kind === "modal_bounty" && (bountyAvailable || state.display === "graph")) {
+        if (action?.kind === "modal_bounty" && (bountyAvailable(unlockOf(action.id)) || state.display === "graph")) {
           setModal(null);
-          selectBounty();
+          selectBounty(undefined, action.id);
           onBounty(true);
         }
         if (action?.kind === "modal_campaign") {
@@ -1461,7 +1465,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               }} openSeries={() => setModal(modalTag("campaign"))} />
             : journal && editing && !activeDetail ? <JournalFlowShell title={text(chapter.titleKey)} onClose={openBook}>{editor}</JournalFlowShell>
             : journal ? artifact
-              ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
+              ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounties?.length} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
                   follow={followQuest}
                   flowPages={artifact.built.pages.filter(p => p.campaignId === campaign.id && p.flow)}

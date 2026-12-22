@@ -13,7 +13,7 @@ import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize, type TextureMetadata } from "../editor/nineSlice";
 import type { LayoutIndex } from "./checkJsonUi";
 import type { UiControl } from "./jsonUi";
-import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS, BOUNTY_PAGE } from "../schema/bounty";
+import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS, boardControl, bountyPage } from "../schema/bounty";
 
 const path = "Quests_RP/ui/chest_screen.json";
 // Mojang/bedrock-samples resource_pack/textures/ui/*.json. These are safe
@@ -317,34 +317,39 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       visitDetail(detailName, detail);
     }
   }
-  const bountyBoard = controls.get("tzgq_bounty_board");
+  const boardList = (name: "tzgq_bounty_board" | "tzgq_journal_board") =>
+    [...controls].filter(([key]) => key === name || key.startsWith(name + "_")).map(([, control]) => control);
+  const bountyBoards = boardList("tzgq_bounty_board"), paperBoards = boardList("tzgq_journal_board");
   const bountyDetails = [...controls].filter(([name]) => name.startsWith("tzgq_bounty_detail_"));
   const bountyScript = files.get("Quests_BP/scripts/generated/bounty.js");
-  const paperBoard = controls.get("tzgq_journal_board");
-  if (paperBoard) {
-    if (!journal || !bountyScript || bountyBoard || bountyDetails.length || paperBoard.collection_index !== 0 ||
-        !paperBoard.bindings?.some(b => b.source_property_name === hasTag(BOUNTY_PAGE))) fail(uiText("error.checkChestUi.33"));
+  if (paperBoards.length) {
+    if (!journal || !bountyScript || bountyBoards.length || bountyDetails.length || paperBoards.some((board, index) => board.collection_index !== 0 ||
+        !board.bindings?.some(b => b.source_property_name === hasTag(bountyPage(index))))) fail(uiText("error.checkChestUi.33"));
     try {
       const source = new TextDecoder().decode(bountyScript);
-      const generated = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, ""));
+      const boards = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, ""));
       const metadata = bountyMetadataStart(detailStart);
+      if (boards.length !== paperBoards.length) fail(uiText("error.checkChestUi.32"));
+      paperBoards.forEach((paperBoard, index) => {
+      const generated = boards[index];
       if (!generated.journal || generated.detailStart !== detailStart || generated.metadataStart !== metadata ||
         metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.40"));
       const right = new Map(children(new Map(children(paperBoard)).get("right")));
       const expected = new Set(["special", "info", "journal_shared"]);
       for (const pool of generated.pools) for (const entry of pool.bounties) {
         const name = "tzgq_detail_" + entry.detailId;
-        if (expected.has(name) || !markers.some(m => m.name === "tzgq_journal_board/right/" + name && m.text === detailMarker(entry.detailId))) fail(uiText("error.checkChestUi.44"));
+        if (expected.has(name) || !markers.some(m => m.name === boardControl("tzgq_journal_board", index) + "/right/" + name && m.text === detailMarker(entry.detailId))) fail(uiText("error.checkChestUi.44"));
         expected.add(name);
       }
       if (expected.size !== right.size || [...expected].some(key => !right.has(key))) fail(uiText("error.checkChestUi.44"));
+      });
     } catch { fail(uiText("error.checkChestUi.45")); }
-  } else if (Boolean(bountyBoard) !== Boolean(bountyScript) || Boolean(bountyBoard) !== Boolean(bountyDetails.length)) {
+  } else if (Boolean(bountyBoards.length) !== Boolean(bountyScript) || Boolean(bountyBoards.length) !== Boolean(bountyDetails.length)) {
     fail(uiText("error.checkChestUi.32"));
   }
-  if (bountyBoard) {
+  bountyBoards.forEach((bountyBoard, index) => {
     if (bountyBoard.collection_index !== 0 || bountyBoard.collection_name !== "container_items" ||
-        !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(BOUNTY_PAGE))) fail(uiText("error.checkChestUi.33"));
+        !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(bountyPage(index)))) fail(uiText("error.checkChestUi.33"));
     const buttonSlots = new Set<number>();
     const metadata = bountyMetadataStart(detailStart);
     if (metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.34"));
@@ -382,10 +387,15 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
         }
       }
     }
+  });
+  if (bountyBoards.length) {
+    const metadata = bountyMetadataStart(detailStart);
     try {
       const source = new TextDecoder().decode(bountyScript);
-      const generated = JSON.parse(/^export default (.*);$/.exec(source.trim())?.[1] ?? "");
+      const boards = JSON.parse(/^export default (.*);$/.exec(source.trim())?.[1] ?? "");
       const expected = new Set<string>();
+      if (boards.length !== bountyBoards.length) fail(uiText("error.checkChestUi.32"));
+      for (const generated of boards) {
       if (generated.detailStart !== detailStart || generated.metadataStart !== metadata) fail(uiText("error.checkChestUi.40"));
       for (const pool of generated.pools) for (const entry of pool.bounties) {
         const name = `tzgq_bounty_detail_${entry.detailId}`;
@@ -398,6 +408,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
           fail(uiText("error.checkChestUi.42", { p0: name, p1: texture }));
         }
         if (!files.has(`Quests_RP/textures/tzgq/bounty/hanging_sign_${entry.wood}_no_chains.png`)) fail(uiText("error.checkChestUi.43", { p0: name }));
+      }
       }
       if (expected.size !== bountyDetails.length) fail(uiText("error.checkChestUi.44"));
       for (const [name, detail] of bountyDetails) visitDetail(name, detail);

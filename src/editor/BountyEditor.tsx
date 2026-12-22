@@ -8,10 +8,10 @@ import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { uiText } from "../ui/siteLanguage";
 import {
-  addBounty, addPool, addThreshold, BOUNTY_LIMIT, boardFields, bountyCount, changeBoard, defaultBoardTitleKey, newBounty, offerFields,
-  offerText, POOL_LIMIT, poolFields, poolName, removeBounty, removePool, reputationFields, type DataField,
+  addBoard, addBounty, addPool, addThreshold, bountiesFull, boardFields, changeBoard, offerFields,
+  POOL_LIMIT, poolFields, poolName, removeBoard, removeBounty, removePool, reputationFields, type DataField,
 } from "./bountyFields";
-import { selectBounty, useBountySelection } from "./bountySelection";
+import { currentBoard, selectBounty, useBoard, useBountySelection } from "./bountySelection";
 import { useCarouselIcon } from "./entityArtMotion";
 import { Conditions, Rewards } from "./forms/EntryCards";
 import { Field, projectField } from "./forms/Field";
@@ -52,8 +52,8 @@ export function bountyActions(offer: Bounty) {
   const state = useEditor.getState();
   const change = (patch: Partial<Bounty>) => {
     // Read the board again: a text edit and an entry edit can follow each other in one event.
-    const { config, setBounty } = useEditor.getState();
-    if (config.bounty) setBounty({ ...config.bounty, pools: config.bounty.pools.map(pool => ({ ...pool,
+    const board = currentBoard();
+    if (board) changeBoard({ pools: board.pools.map(pool => ({ ...pool,
       bounties: pool.bounties.map(entry => entry.id === offer.id ? { ...entry, ...patch } : entry) })) });
   };
   return {
@@ -79,17 +79,10 @@ const Fields = ({ fields }: { fields: DataField[] }) => <>{fields.map(field => <
 /** The properties panel: the whole board, one pool or one bounty, following the book and the bounty list. */
 export function BountyEditor() {
   const state = useEditor();
-  const board = state.config.bounty;
+  const board = useBoard();
   const selection = useBountySelection(board);
-  const enable = () => {
-    const offer = newBounty();
-    state.setBounty({ titleKey: defaultBoardTitleKey, icon: "book", slots: 4, maxActive: 2, refreshMinutes: 5, cooldownMinutes: 5,
-      failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
-      pools: [{ id: `pool_${crypto.randomUUID().slice(0, 8)}`, weight: 1, bounties: [offer] }] },
-      offerText(offer, state.siteLocale, state.lang));
-  };
   if (!board) return <section className="bounty-editor"><h2>{uiText("ui.bountyBoard")}</h2>
-    <button type="button" onClick={enable}>{uiText("ui.enableBountyBoard")}</button></section>;
+    <button type="button" onClick={addBoard}>{uiText("ui.enableBountyBoard")}</button></section>;
   const offer = selection.kind === "bounty" && board.pools.flatMap(pool => pool.bounties).find(entry => entry.id === selection.id);
   const pool = selection.kind === "pool" && board.pools.find(entry => entry.id === selection.id);
   if (offer || pool) return <section className="bounty-editor">
@@ -99,7 +92,7 @@ export function BountyEditor() {
   </section>;
   const reputation = board.reputation;
   return <section className="bounty-editor">
-    <h2>{uiText("ui.bountyBoard")}</h2>
+    <h2>{resolveProjectText(state.lang, state.locale, board.titleKey).value || uiText("ui.bountyBoard")}</h2>
     <details open><summary>{uiText("ui.boardSettings")}</summary>
       <div className="bounty-fields"><Fields fields={boardFields(board)} /></div>
       <label><input type="checkbox" checked={!!reputation} onChange={event => changeBoard({ reputation: event.target.checked ? { objective: "tzgq_rep", unlocks: [] } : undefined })} /> {uiText("ui.configureReputationUnlocks")}</label>
@@ -114,8 +107,8 @@ export function BountyEditor() {
       <PoolEditor board={board} pool={entry} />
     </details>)}
     <div className="bounty-actions">
-      <button type="button" className="ghost" disabled={bountyCount(board) >= BOUNTY_LIMIT} onClick={addPool}>+ {uiText("ui.bountyPools")}</button>
-      <button type="button" className="danger" onClick={() => state.setBounty(undefined)}>{uiText("ui.disableBountyBoard")}</button>
+      <button type="button" className="ghost" disabled={bountiesFull(state.config)} onClick={addPool}>+ {uiText("ui.bountyPools")}</button>
+      <button type="button" className="danger" onClick={() => removeBoard(board)}>{uiText("ui.bounty.removeBoard")}</button>
     </div>
   </section>;
 }
@@ -131,7 +124,7 @@ function PoolEditor({ board, pool }: { board: BountyBoard; pool: BountyPool }) {
     <div className={journal ? "bounty-cards bounty-rows" : "bounty-cards"}>{pool.bounties.map(offer => <button type="button" key={offer.id} onClick={() => selectBounty({ kind: "bounty", id: offer.id })}>
       {journal ? <OfferRow offer={offer} /> : <><Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span></>}
     </button>)}</div>
-    <button type="button" disabled={bountyCount(board) >= BOUNTY_LIMIT || pool.bounties.length >= POOL_LIMIT} onClick={() => addBounty(pool.id)}>+ {uiText("ui.bounty")}</button>
+    <button type="button" disabled={bountiesFull(state.config) || pool.bounties.length >= POOL_LIMIT} onClick={() => addBounty(pool.id)}>+ {uiText("ui.bounty")}</button>
   </>;
 }
 
