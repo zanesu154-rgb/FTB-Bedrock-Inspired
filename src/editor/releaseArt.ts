@@ -203,6 +203,8 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
       ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
+  const cost = config.bounty?.reroll?.cost;
+  if (cost?.type === "item") independentIcons.add(cost.itemId);
   explicitIcons.forEach(id => independentIcons.add(id));
   bundleIcons(config).forEach(id => independentIcons.add(id));
   const fetchPng = (url: string) => {

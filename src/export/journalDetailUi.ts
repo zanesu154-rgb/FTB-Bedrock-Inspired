@@ -1,3 +1,6 @@
+import type { BountyBoard } from "../schema/quest";
+import { rarityInk } from "../schema/bounty";
+import { bountyMetadataStart } from "./bountyUi";
 import type { LangPack } from "../schema/lang";
 import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
@@ -5,7 +8,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
+import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
@@ -167,9 +170,13 @@ function modal(control: UiControl): UiControl {
   };
 }
 
-function sharedControls(d: number, flow: boolean): UiControl {
+function sharedControls(d: number, flow: boolean, board?: BountyBoard): UiControl {
+  const confirmation = detailConfirmation(d, "journal");
+  if (board) confirmation.controls!.find(group => group.dialog)!.dialog.controls!.push({
+    abandon: gate("|abandon|", d + 4, label("tzgq.ui.bounty_abandon_prompt", box(12, 35, 186, 12))),
+  });
   const stamps = (Object.keys(stampColors) as (keyof typeof stampColors)[]).map(state => {
-    const hex = stampColors[state];
+    const hex = stampColors[board && state === "complete" ? "locked" : state];
     const channel = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
     const color: UiControl["color"] = [channel(1), channel(3), channel(5)];
     return { state, color, key: state === "complete" ? "done" : state };
@@ -180,10 +187,10 @@ function sharedControls(d: number, flow: boolean): UiControl {
   return gate(DETAIL_PANEL_MARKER, 0, {
     ...panel, size: [full, full], layer: 3,
     controls: [
-      ...stamps.map(({state, key, color}) => ({ ["stamp_" + state]: gate("|" + state + "|", d + 4, {
+      ...stamps.map(({ state, key, color }) => ({         ["stamp_" + state]: gate("|" + (board ? "stamp_" + state : state) + "|", d + 4, {
         ...panel, ...box("100% - 55px", 0, 50, 12),
         controls: [
-          { caption: { ...label("tzgq.ui.journal_" + key, {}, 1), color, text_alignment: "center",
+          {               caption: {                 ...label("tzgq.ui." + (board ? ({ locked: "bounty_offered", active: "journal_active", claimable: "bounty_ready", complete: "bounty_failed" })[state] : "journal_" + key), {}, 1), color, text_alignment: "center",
             anchor_from: "right_middle", anchor_to: "right_middle" } },
           { border: { ...image("stamp"), anchor_from: "right_middle", anchor_to: "right_middle",
             offset: [3, -1], size: ["100%sm + 8px", "100%sm + 6px"], layer: 1, color } },
@@ -195,18 +202,24 @@ function sharedControls(d: number, flow: boolean): UiControl {
       { footer: {
         ...panel, ...box(0, "100% - 14px", "100% - 16px", 14),
         controls: [
-          ...["pin", "unpin", "pin_limit"].map(tag => {
+          ...(board ? [
+            ...["lock", "unlock"].map(tag => ({                 [tag]: gate("|" + tag + "|", d + 4,
+              action(d + 38, "journal_" + tag, pinPosition, tag === "lock" ? "pin" : "unpin"))               })),
+            ...["accept", "abandon", "claim", "cancel_failed", "limit"].map(tag => ({                 [tag]: gate("|button_" + tag + "|", d + 4,
+              action(d + 1, "bounty_" + tag, claimPosition))               })),
+          ] : []),
+          ...(board ? [] : ["pin", "unpin", "pin_limit"]).map(tag => {
             const key = tag === "unpin" ? "unpin" : "pin";
             return { [tag]: gate("|" + tag + "|", d + DETAIL_PIN_SLOT, action(d + DETAIL_PIN_SLOT, key, pinPosition, key, "|" + tag + "|")) };
           }),
           // Pages with a flowchart show it where "Check now" would be (the script swaps the action).
           ...(flow ? [{ flowchart: gate("|flowchart|", d + 1, action(d + 1, "journal_flowchart", claimPosition)) }] : []),
-          ...["claim", "claim_all_quest", "inspect"].map(tag => ({
+          ...(board ? [] : ["claim", "claim_all_quest", "inspect"]).map(tag => ({
             [tag]: gate("|" + tag + "|", d + 1, action(d + 1, tag, claimPosition)),
           })),
         ],
       } },
-      { confirmation: modal(detailConfirmation(d, "journal")) },
+      { confirmation: modal(confirmation) },
     ],
   });
 }
@@ -229,12 +242,12 @@ const HEADING_SCALE = 1;
 // label keeps its own collection_panel: a stack_panel between a bound label and
 // its collection breaks the slot binding in game. The number sits 1 lower so its
 // baseline meets the leader dots.
-function heading(section: string, amount: UiControl, width: number): UiControl {
+function heading(caption: string, amount: UiControl, width: number): UiControl {
   return { ...panel, ...box(0, 0, full, 14), controls: [{ line: {
     type: "stack_panel", orientation: "horizontal", size: [full, 10],
     anchor_from: "bottom_left", anchor_to: "bottom_left",
     controls: [
-      { caption: { ...label("tzgq.ui.journal_" + section, {}, HEADING_SCALE), size: ["default", 10] } },
+      { caption: { ...label("tzgq.ui." + caption, {}, HEADING_SCALE), size: ["default", 10] } },
       { gap_left: { type: "panel", size: [3, 10] } },
       { dots: { type: "panel", size: ["fill", 10], controls: [{ line: {
         ...image("dots"), tiled: true, size: ["100%", 1],
@@ -268,7 +281,7 @@ function progressBar(slot: number): UiControl {
 export function journalDetails(
   pages: BuiltPage[], language: LangPack | undefined, textures: ReadonlyMap<string, string>,
   strips?: IconStripRegistry, animations?: UsedFlipAnimations, _timeIcons?: { day: boolean; night: boolean },
-  foreground?: (id: string, questKey?: string) => string,
+  foreground?: (id: string, questKey?: string) => string, board?: BountyBoard,
 ) {
   const definitions: Group = {};
   const controls: Group[] = [];
@@ -277,6 +290,7 @@ export function journalDetails(
   const icon = (texture: string, position: UiControl) => resolveIconControl(texture, position, strips, animations, { layer: 2 });
   const viewport = { minX: -120, maxX: 184, minY: -56, maxY: 40 };
   for (const page of pages) for (const { quest, id } of page.details ?? []) {
+    const offer = board?.pools.flatMap(p => p.bounties).find(b => b.id === quest.id);
     const prefix = "tzgq.detail." + id;
     const body = "journal_body_" + id.replaceAll("-", "_");
     const rewards: Group[] = [];
@@ -307,10 +321,16 @@ export function journalDetails(
       ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
       controls: [
         { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 1), color: faded } },
-        ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
-          action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
+        ...(offer?.timeLimitMinutes || offer?.noDeath ? [{           extra: {
+          ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
+          color: [0.7, 0.12, 0.1] as [number, number, number],
+        }         }] : []),
+        ...(page.related?.[quest.id] ? [{ related: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
+          // The gate needs a collection panel as its direct parent; the stack is not one.
+          { button: gate("|related|", d + 3, action(d + 3, "journal_related", box(0, 0, "50%", 14))) },
+        ] } }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
-        { tasks: heading("tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
+        { tasks: heading("journal_tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
@@ -344,7 +364,7 @@ export function journalDetails(
             ],
           } };
         }),
-        { rewards: heading("rewards", { ...label(String(quest.rewards.length), {}, HEADING_SCALE), localize: false },
+        { rewards: heading("journal_rewards", { ...label(String(quest.rewards.length), {}, HEADING_SCALE), localize: false },
           numberWidth(String(quest.rewards.length))) },
         // Same 2-unit gap below the heading as condition slots (which sit at y 2 in their row).
         { items_gap: { type: "panel", size: ["100%", 2] } },
@@ -362,7 +382,9 @@ export function journalDetails(
         // One line high, so a long title ends in "..." instead of wrapping under the divider.
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1) },
         { divider: image("title_divider", box(28, 12, 35, 3)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1), color: faded } },
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1),
+          color: offer ? inkColor(rarityInk[offer.rarity ?? "common"]) : faded } },
+        ...(offer?.timeLimitMinutes ? [{ timer: gate("|bty_status_time|", d + 4, slotCountLabel(d + 2, box(98, 16, 62, 10), 1, "right")) }] : []),
         { body: {
           ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
@@ -371,6 +393,73 @@ export function journalDetails(
       ],
     }) });
   }
-  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow)) });
+  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board) });
+  if (board) {
+    const m = bountyMetadataStart(d);
+    // The dots end right before the value. Its width is only known in game, so the
+    // script reports it in six-unit cells (m + 15) and one line per width is gated.
+    const line = (key: string, y: number, rest: Group[], suffix: Group[] = []): UiControl => ({
+      ...panel, ...box(0, y, full, 14), controls: [{ line: {
+        type: "stack_panel", orientation: "horizontal", size: [full, 10], anchor_from: "bottom_left", anchor_to: "bottom_left",
+        controls: [
+          { caption: { ...label("tzgq.ui." + key, {}, HEADING_SCALE), size: ["default", 10] } },
+          { gap: { type: "panel", size: [3, 10] } },
+          { rest: { ...panel, size: ["fill", 10], controls: rest } },
+          ...suffix,
+        ],
+      } }],
+    });
+    const dots = (cells: number): UiControl => ({ ...image("dots"), tiled: true, size: [`100% - ${cells * 6 + 3}px`, 1],
+      anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
+    const row = (key: string, value: number, y: number, max: number, suffix?: Group[]) => line(key, y, [
+      ...Array.from({ length: max }, (_, i) => ({ ["dots_" + (i + 1)]: gate(`|w${value}:${i + 1}|`, m + 15, dots(i + 1)) })),
+      { value: { ...slotCountLabel(m + value, {}, HEADING_SCALE, "right").controls![0].text, ...box(0, 1, full, 9) } },
+    ], suffix);
+    const price = board.reroll?.cost;
+    const unit: Group[] = !price ? [] : price.type === "scoreboard" ? [
+      { unit_gap: { type: "panel", size: [2, 10] } },
+      { unit: { ...label("tzgq.ui.journal_points", {}, HEADING_SCALE), size: ["default", 10], offset: [0, 1] } },
+    ] : [{ unit: { type: "panel", size: [14, 10], controls: [
+      { icon: icon(rewardArt(price.type === "item" ? { type: "item", itemId: price.itemId, count: 1 } :
+        { type: "xp", amount: 1, unit: "points" }, textures), box(2, -1, 12, 12)) },
+    ] } }];
+    const cost = (y: number): UiControl => ({ ...panel, ...box(0, y, full, 14), controls: [
+      { free: gate("|free|", m + 14, line("journal_cost", 0, [
+        { dots: dots(1) }, { value: { ...label("0", box(0, 1, full, 9), HEADING_SCALE), localize: false, text_alignment: "right" } },
+      ])) },
+      { paid: gate("|paid|", m + 14, row("journal_cost", 12, 0, 7, unit)) },
+    ] });
+    const longest = Math.max(board.refreshMinutes, board.cooldownMinutes, board.failedCooldownMinutes, board.abandonCooldownMinutes);
+    const time = longest > 60 ? 11 : 7;
+    const special = (info: boolean): UiControl => {
+      const refresh = info ? "journal_refresh" : "journal_refresh_now";
+      return gate(info ? "|info|" : "|special|", 0, {
+      ...panel, size: [full, full], controls: [
+        { frame: image("icon_frame", box(0, 0, 24, 24)) },
+        { icon: icon(info ? foreground?.(board.icon) ?? board.icon : "textures/tzgq/bounty/barrier", box(4, 4, 16, 16)) },
+        ...(info ? [{ title: label("tzgq.ui.journal_board_info", box(28, 0, 132, 11)) }] :
+          ["waiting", "locked"].map(tag => ({ [tag]: gate("|" + tag + "|", 0, label("tzgq.ui." + (tag === "waiting" ? "bounty_waiting" : "journal_locked"), box(28, 0, 132, 11))) }))),
+        { divider: image("title_divider", box(28, 12, 35, 3)) },
+        { subtitle: { ...label(board.titleKey, box(28, 16, 132, 10)), color: faded } },
+        ...(info ? [
+          { bounty_reputation: row("bounty_reputation", 8, 36, 7) }, { journal_done: row("journal_done", 9, 55, 6) },
+          { journal_active: row("journal_active", 10, 74, 3) }, { bounty_refresh: row("bounty_refresh", 11, 93, time) },
+          ...(price ? [{ journal_cost: cost(112) }] : []),
+        ] : [
+          { requirement: gate("|locked|", 0, { ...panel, ...box(0, 36, full, 14), controls: [
+            { row: row("journal_threshold", 13, 0, 7) },
+          ] }) },
+          { refresh: gate("|waiting|", 0, { ...panel, ...box(0, 36, full, 33), controls: [
+            { row: row("bounty_refresh", 13, 0, time) }, ...(price ? [{ cost: cost(19) }] : []),
+          ] }) },
+        ]),
+        ...(board.reroll ? [{ actions: gate(info ? "|info|" : "|waiting|", 0, { ...panel, size: [full, full], controls: [
+          { reroll: gate("|refreshable|", m + 14, action(26, refresh, box(62, 169, 84, 14))) },
+          { disabled: gate("|disabled|", m + 14, { ...action(26, refresh, box(62, 169, 84, 14)), alpha: 0.55 }) },
+        ] }) }] : []),
+      ],
+    }); };
+    controls.push({ info: special(true) }, { special: special(false) });
+  }
   return { controls, definitions };
 }

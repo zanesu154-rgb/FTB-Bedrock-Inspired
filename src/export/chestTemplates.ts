@@ -11,6 +11,7 @@ const size = (value: unknown) => JSON.stringify(value).length;
 export function factorChestDetails(groups: Group[]): Group {
   const templates: Group = {};
   for (const [category, names] of [
+    ["boardRow", /^offer_\d+$/],
     ["journalRow", /^journal_row_\d+$/],
     ["tooltip", /^(?:highlight)$/],
     ["button", /^(?:press|hint_target)$/],
@@ -100,8 +101,14 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
     if (!value || typeof value !== "object") return value;
     const output: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      if (key === "scroll@common.scrolling_panel") {
+      if (key === "scroll@common.scrolling_panel" || key === "body_scroll@common.scrolling_panel") {
         const target = (child as UiControl).$scrolling_content;
+        if (target === "chest.board_rows" || typeof target === "string" && target.startsWith("chest.journal_body_")) {
+          const name = target.slice(6);
+          if (!document[name]) throw Error(uiText("error.chestTemplates.72", { p0: target }));
+          output[name] = expand(document[name], variables, stack);
+          continue;
+        }
         if (target === "chest.journal_rows") {
           if (!document.journal_rows) throw Error(uiText("error.chestTemplates.72", { p0: target }));
           output.journal_rows = expand(document.journal_rows, variables, stack);
@@ -124,7 +131,7 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
         Object.assign(output, expand(layer, variables, stack));
         continue;
       }
-      const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+)$/);
+      const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+|journal_progress_\d+)$/);
       if (!reference) {
         output[key] = expand(child, variables, stack);
         continue;

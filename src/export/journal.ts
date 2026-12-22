@@ -66,3 +66,6 @@ export function journalScroll(contentName: string): UiControl {
     $scrolling_pane_size: ["100%", "100%"], $scrolling_pane_offset: [0, 0],
   };
 }
+
+export const inkColor = (hex: string): [number, number, number] =>
+  [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];

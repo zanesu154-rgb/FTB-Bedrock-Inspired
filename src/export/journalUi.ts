@@ -1,6 +1,8 @@
+import type { BountyBoard } from "../schema/quest";
+import { boardRarities, boardSlots, BOUNTY_PAGE, rarityInk } from "../schema/bounty";
 import { JOURNAL_HIT_PADDING, journalMetrics } from "../editor/journalLines";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
+import { inkColor, JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
 import { registered } from "../i18n/registry";
 import { journalLang } from "../skin/journalLang";
 import { textWidth } from "./tooltipText";
@@ -162,10 +164,10 @@ function bookmarks(pages: BuiltPage[], flow?: BuiltPage): Children {
   }));
 }
 
-function list(): UiControl {
+function list(board?: BountyBoard): UiControl {
   const page = JOURNAL_LEFT_CONTENT;
   return panel([page.x, page.y], [page.width, page.height], [
-    { scope: { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
+    { scope: board ? boardScope(board) : { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
       bindings: [hover, bind(NORMALIZED_HOVER, "#text")] } },
     // Keep the visibility slot off the button's immediate collection parent.
     { campaign: visible(12, `(${NORMALIZED_HOVER} = '|enabled|')`, {
@@ -184,26 +186,26 @@ function list(): UiControl {
     })),
     { top_dots: { ...art("dots", [0, 12], ["100%", 1]), tiled: true } },
     { body: { ...placement([0, 15], ["100%", "100% - 34px"]), type: "panel", clips_children: true,
-      controls: [{ "scroll@common.scrolling_panel": journalScroll("journal_rows") }] } },
+      controls: [{ "scroll@common.scrolling_panel": journalScroll(board ? "board_rows" : "journal_rows") }]       }     },
     { bottom_dots: { ...art("dots", [0, "100% - 18px"], ["100%", 1]), tiled: true } },
     // From the bottom of the dotted rule to the paper edge (4 below the list).
-    ...["all", "done", "active"].map((key, index) => {
+    ...(board ? ["all", "active"] : ["all", "done", "active"]).map((key, index, keys) => {
       const id = "tzgq.ui.journal_" + key;
       const width = Math.max(...registered.map(({ id: locale }) => textWidth(journalLang(locale)[id])));
       const center = { anchor_from: "center", anchor_to: "center" };
       const slot = 1 + index;
-      return { ["filter_" + key]: panel([index * 100 / 3 + "%", "100% - 17px"], [37, 21], [
+      return {         ["filter_" + key]: panel([index * 100 / keys.length + "%", "100% - 17px"], [board ? 51 : 37, 21], [
         { ring: visible(slot, hasTag("|selected|"), {
           ...art("filter_ring", [0, 0], [Math.min(37, width + 8), 18]), ...center,
         }) },
         { caption: { ...text(id, [0, 0], [width, 10], true), ...center } },
-        { press: barePress(slot, [0, 0], [37, 21]) },
+        { press: barePress(slot, [0, 0], [board ? 51 : 37, 21]) },
       ]) };
     }),
   ], 4);
 }
 
-export function journalUi(pages: BuiltPage[], detailStart: number, details: Children) {
+export function journalUi(pages: BuiltPage[], detailStart: number, details: Children, board?: BountyBoard, metadata = 0) {
   const rows: UiControl = {
     type: "stack_panel", orientation: "vertical", ...placement([0, 0], ["100%", "100%c"]),
     controls: Array.from({ length: detailStart - JOURNAL_FIRST_ROW }, (_, i) => {
@@ -223,12 +225,12 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
     }).flat(),
   };
   const clipTop = JOURNAL_RIGHT_PAGE.y + JOURNAL_CLIP.bite - JOURNAL_CLIP.height;
-  const book = visible(0, hasTag("|journal:"), {
+  const book = visible(0, hasTag(board ? BOUNTY_PAGE : "|journal:"), {
     ...panel([0, 0], [...JOURNAL_BOOK], [
       { frame: { ...placement([0, 0], [...JOURNAL_BOOK], 12), type: "image", texture: "textures/tzgq/journal/journal_book" } },
-      ...bookmarks(pages),
+      ...(board ? rarityBookmarks(board, pages[0]) : bookmarks(pages)),
       { clip: { ...art("clip", [JOURNAL_CLIP.centerX - JOURNAL_CLIP.width / 2, clipTop], [JOURNAL_CLIP.width, JOURNAL_CLIP.height]), layer: 16 } },
-      { list: { ...list(), layer: 14 } },
+      { list: { ...list(board), layer: 14 } },
       { right: panel([JOURNAL_RIGHT_CONTENT.x, JOURNAL_RIGHT_CONTENT.y], [JOURNAL_RIGHT_CONTENT.width, JOURNAL_RIGHT_CONTENT.height], details, 14) },
       { close: {
         ...barePress(13, [JOURNAL_BOOK[0] - JOURNAL_CORNER.width, JOURNAL_BOOK[1] - JOURNAL_CORNER.height], [JOURNAL_CORNER.width, JOURNAL_CORNER.height]),
@@ -237,7 +239,7 @@ export function journalUi(pages: BuiltPage[], detailStart: number, details: Chil
       } },
     ]), max_size: ["100% - 16px", "100% - 16px"], anchor_from: "center", anchor_to: "center",
   });
-  return { book, rows, thumb: art("scroll", [0, 0], [2, "100%"]) };
+  return { book, rows: board ? boardRows(board, metadata) : rows, thumb: art("scroll", [0, 0], [2, "100%"]) };
 }
 
 function flowButton(slot: number, offset: Pair, size: Pair, sprite: string, frame?: number): UiControl {
@@ -334,4 +336,54 @@ export function journalFlowPages(
     return [{ ["tzgq_flow_" + page.layoutId]: visible(0, hasTag("|flow:" + page.layoutId + "|"),
       { ...sheet, anchor_from: "center", anchor_to: "center" }) }];
   });
+}
+
+/** Board name, or the selected rarity in its own colour. */
+function boardScope(board: BountyBoard): UiControl {
+  const title = (tag: string, key: string, color?: UiControl["color"]) => visible(0, hasTag("|scope:" + tag + "|"),
+    panel([0, 0], full, [{ name: { ...text(key, [0, 0], full), ...(color && { color }) } }]));
+  return panel([0, 0], ["100%", 11], [
+    { all: title("all", board.titleKey) },
+    ...boardRarities(board).map(rarity => ({
+      [rarity]: title(rarity, "tzgq.ui.bounty_rarity_" + rarity, inkColor(rarityInk[rarity])),
+    })),
+  ]);
+}
+
+function rarityBookmarks(board: BountyBoard, page: BuiltPage) {
+  const colors = { common: "#FFFFFF", uncommon: "#FFFF55", rare: "#55FFFF", epic: "#FF55FF", legend: "#FFAA00" };
+  const ribbons = bookmarks(boardRarities(board).map(r => ({
+    ...page, campaignId: "board", chapterId: r, chapterColor: colors[r],
+  })));
+  return ribbons.map(({ ribbons_board }) => ({ ribbons_board: visible(0, hasTag(BOUNTY_PAGE), ribbons_board) }));
+}
+
+// Only metadata determines the height. Picking up an action stack cannot reflow the book.
+function boardRows(board: BountyBoard, m: number): UiControl {
+  return {     type: "stack_panel", orientation: "vertical", size: ["100%", "100%c"], controls: [
+    {         info: panel([4, 0], [98, 14], [
+      { selected: visible(0, hasTag("|info|"), art("highlight", [0, 0], [94, 12])) },
+      { caption: text("tzgq.ui.journal_board_info", [2, 1], [92, 11]) }, { press: barePress(JOURNAL_FIRST_ROW) },
+    ])       },
+    ...Array.from({ length: Math.min(8, boardSlots(board)) }, (_, i) => {
+      const slot = m + i;
+      const when = (tag: string, child: UiControl) => visible(slot, hasTag("|" + tag + "|"), child);
+      return {           // No collection_index here: a stack panel's children cannot carry one (content log).
+        ["offer_" + i]: panel([4, 0], [98, "100%cm"], [
+        ...[1, 2, 3].map(n => ({               ["lines_" + n]: when("n" + n, panel([0, 0], [98, ROW + (n - 1) * EXTRA], [
+          { selected: when("selected", art("highlight", [17, 0], [75, "100%"])) },
+          { caption: { ...text("#text", [19, 1], [72, "100%"], false), collection_index: slot, bindings: [hover, bind(rowText, "#text")] } },
+          { press: barePress(JOURNAL_FIRST_ROW + 1 + i) },
+        ]))             })),
+        { arrow: when("selected", art("arrow_r", [92, 3], [5, 6])) },
+        { branch: when("cont", art("tree_t", [3, 0], [3, ROW])) },
+        { corner: when("last", art("tree_l", [3, 0], [3, 6])) },
+        ...[2, 3].map(n => ({ ["branch_" + n]: when("l" + n + "c", art("tree_v", [3, ROW + (n - 2) * EXTRA], [1, EXTRA])) })),
+        ...["active", "claimable", "locked", "waiting", "failed", "pinned"].map(state => ({
+          [state]: when(state, {                 ...art(state === "pinned" ? "icon_pin" : "state_" + (state === "waiting" ? "locked" : state), [9, 2], [8, 8], 3),
+            ...(state === "failed" && { texture: "textures/ui/redX1" }), alpha: state === "waiting" ? 0.5 : 1               }),
+        })),
+      ])         };
+    }),
+  ]   };
 }

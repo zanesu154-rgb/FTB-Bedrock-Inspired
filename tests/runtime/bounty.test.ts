@@ -27,7 +27,7 @@ const board = {
 type Slot = { state: string; bountyId?: string; instance: number; readyAt?: number; record?: {
   revision: number; complete: boolean; conditions: Record<string, unknown>; rewards: Record<string, { state: string }>;
 } };
-type BoardState = { nextRefresh: number; serial: number; slots: Slot[] };
+type BoardState = { lock?: number; completed?: number; nextRefresh: number; serial: number; slots: Slot[] };
 type Ctx = { campaign: { quests: typeof first["quest"][]; kills: Map<string, unknown[]> }; scope: unknown };
 const pure = loadRuntime<{
   newBoard: (now: number) => BoardState;
@@ -36,7 +36,7 @@ const pure = loadRuntime<{
     qualifies: () => boolean, fail: () => void, rng: () => number) => void;
   fillOffers: (state: BoardState, board: BountyBoard, slots: number[], qualifies: () => boolean, rng: () => number) => void;
   discountedCost: (cost: NonNullable<BountyBoard["reroll"]>["cost"], discount: number) => number;
-}>("bounty/board.js", ["BOUNTY_PROPERTY", "newBoard", "boardBenefits", "cooldown", "acceptOffer", "discountedCost", "fillOffers", "drawOffer", "refreshBoard", "rescheduleRefresh"], {});
+}>("bounty/board.js", ["rerollSlots", "BOUNTY_PROPERTY", "newBoard", "boardBenefits", "cooldown", "acceptOffer", "discountedCost", "fillOffers", "drawOffer", "refreshBoard", "rescheduleRefresh"], {});
 
 it("weights both levels, filters eligibility, and leaves unfillable slots empty after one overdue refresh", () => {
   const pools = [{ id: "blocked", weight: 100, bounties: [third] },
@@ -84,15 +84,16 @@ function game(definition: BountyBoard = board) {
   const notice = vi.fn(() => true);
   const runtime = loadRuntime<{
     readBountyBoard: (player: unknown) => { state: BoardState; reputation: number; benefits: { slots: number; discount: number } };
+    toggleBountyLock: (player: unknown, index: number, instance: number) => boolean;
     acceptBounty: (player: unknown, index: number, instance: number) => boolean;
     abandonBounty: (player: unknown, index: number, instance: number) => boolean;
     finishBounty: (player: unknown, index: number, instance: number) => boolean;
-    bountyRerollStatus: (player: unknown, board: object) => { amount: number; affordable: boolean; canReroll: boolean };
-    rerollBounties: (player: unknown) => boolean;
+    bountyRerollStatus: (player: unknown, board: object, only?: number) => { amount: number; affordable: boolean; canReroll: boolean };
+    rerollBounties: (player: unknown, only?: number) => boolean;
     bountyDeath: (player: unknown) => void;
     bountyTimerSettings: (player: unknown, key?: string, minutes?: number) => { refresh: number; failed: number; abandon: number } | undefined;
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
-  }>("bounty/index.js", ["readBountyBoard", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
+  }>("bounty/index.js", ["readBountyBoard", "toggleBountyLock", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "activeBountyCampaign"],
     { ...pure, world, bountyDefinition: definition, ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
   return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
 }
@@ -268,6 +269,7 @@ it("keeps each player's active record isolated, preserves it through reroll, and
   });
   expect(runtime.finishBounty(player, 0, slots[0].instance)).toBe(true);
   expect(runtime.finishBounty(player, 0, slots[0].instance)).toBe(false);
+  expect(runtime.readBountyBoard(player).state.completed).toBe(1);
   expect(score.getScore(player)).toBe(13);
   expect(notice).toHaveBeenCalledTimes(1);
   expect(runtime.readBountyBoard(player).state.slots[0]).toMatchObject({ state: "empty", readyAt: 1200 });
@@ -314,7 +316,7 @@ it("writes independent texture slots, timers, and the refresh state without dedu
   });
   const container = mockContainer(500);
   const view = { container, player, bounty: {} };
-  const renderedBoard = { state: offered, benefits: { slots: 3, discount: 25 }, reputation: 10, tick: 0 };
+  const renderedBoard = { state: offered, benefits: { slots: 3, discount: 25 }, reputation: 10, tick: 0, qualifies: () => true };
   chest.renderBountyBoard(view, renderedBoard);
   const index = offered.slots.findIndex(slot => slot.bountyId === first.id);
   expect(container.getItem(0)?.nameTag).toBe("|bounty_board|");
@@ -538,4 +540,78 @@ it("keeps unavailable active bounties out of the event index without erasing the
   restored.player.setDynamicProperty("tzgq:bounty", player.getDynamicProperty("tzgq:bounty")!);
   expect(restored.runtime.activeBountyCampaign(restored.player)?.campaign.quests).toHaveLength(2);
   expect(restored.runtime.readBountyBoard(restored.player).state.slots[0]).toEqual(state.slots[0]);
+});
+
+it("keeps a v1 offer through both refreshes, transfers the lock and clears it on acceptance", () => {
+  const { runtime, player, bag, time } = game();
+  const read = () => runtime.readBountyBoard(player).state;
+  const [a, b] = read().slots;
+  const saved = JSON.parse(player.getDynamicProperty("tzgq:bounty")!);
+  expect(saved.v).toBe(1);
+  expect(saved.lock).toBeUndefined();
+  expect(saved.completed).toBeUndefined();
+  runtime.toggleBountyLock(player, 0, a.instance);
+  runtime.toggleBountyLock(player, 1, b.instance);
+  time(read().nextRefresh);
+  expect(read().slots[1].instance).toBe(b.instance);
+  expect(read().slots[0].instance).not.toBe(a.instance);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 5));
+  expect(runtime.rerollBounties(player)).toBe(true);
+  expect(read().slots[1].instance).toBe(b.instance);
+  expect(runtime.acceptBounty(player, 1, b.instance)).toBe(true);
+  expect(read().lock).toBeUndefined();
+});
+
+it("does not charge for refreshing a locked-only board", () => {
+  const { runtime, player, bag } = game({ ...board, slots: 1, maxActive: 1 });
+  const current = runtime.readBountyBoard(player);
+  runtime.toggleBountyLock(player, 0, current.state.slots[0].instance);
+  bag.setItem(0, new ItemStack("minecraft:emerald", 5));
+  expect(runtime.bountyRerollStatus(player, runtime.readBountyBoard(player)).canReroll).toBe(false);
+  expect(runtime.rerollBounties(player)).toBe(false);
+  expect(bag.getItem(0)?.amount).toBe(5);
+});
+
+it.each(["reputation", "deleted", "addon", "pool"])("releases an ineligible lock: %s", reason => {
+  const state: BoardState = {     ...pure.newBoard(0), nextRefresh: 100, serial: 1, lock: 1,
+    slots: [{ state: "offered", instance: 1, bountyId: first.id }]   };
+  const definition = { ...board, missingAddons: () => reason === "addon" ? ["pack"] : [] };
+  pure.refreshBoard(state, definition, 1, { slots: reason === "reputation" ? 0 : 1 },
+    new Map(reason === "deleted" ? [] : [[first.id, first]]), () => reason !== "pool", vi.fn(), () => 0);
+  expect(state.lock).toBeUndefined();
+});
+
+it("refreshes cooling slots, either all of them or just one, and never charges for an empty draw", () => {
+  const { runtime, player, bag, time } = game();
+  const read = () => runtime.readBountyBoard(player).state;
+  const status = (only?: number) => runtime.bountyRerollStatus(player, runtime.readBountyBoard(player), only).canReroll;
+  const [a, b] = read().slots;
+  bag.setItem(0, new ItemStack("minecraft:emerald", 9));
+  expect(status(0)).toBe(false); // Offered slots are only redrawn by the full refresh.
+  expect(runtime.acceptBounty(player, 0, a.instance)).toBe(true);
+  expect(status(0)).toBe(false);
+  expect(runtime.rerollBounties(player, 0)).toBe(false);
+  expect(runtime.abandonBounty(player, 0, a.instance)).toBe(true);
+  expect(read().slots[0].state).toBe("empty");
+  expect(status(0)).toBe(true);
+  expect(runtime.rerollBounties(player, 0)).toBe(true);
+  expect(read().slots[0].state).toBe("offered");
+  expect(read().slots[1].instance).toBe(b.instance);
+  expect(bag.getItem(0)?.amount).toBe(6);
+  const due = read().nextRefresh;
+  time(500); // Filling one slot keeps the passive period, a full refresh restarts it.
+  expect(read().nextRefresh).toBe(due);
+  const again = read().slots[0].instance;
+  runtime.acceptBounty(player, 0, again);
+  runtime.abandonBounty(player, 0, again);
+  expect(runtime.rerollBounties(player)).toBe(true);
+  expect(read().nextRefresh).toBe(500 + board.refreshMinutes * 1200);
+  expect(read().slots.map(slot => slot.state)).toEqual(read().slots.map(() => "offered"));
+
+  const only = game({ ...board, slots: 2, pools: [{ id: "one", weight: 1, bounties: [board.pools[0].bounties[0]] }] } as never);
+  only.bag.setItem(0, new ItemStack("minecraft:emerald", 9));
+  const slots = only.runtime.readBountyBoard(only.player).state.slots;
+  const empty = slots.findIndex(slot => slot.state === "empty");
+  expect(only.runtime.rerollBounties(only.player, empty)).toBe(false);
+  expect(only.bag.getItem(0)?.amount).toBe(9);
 });

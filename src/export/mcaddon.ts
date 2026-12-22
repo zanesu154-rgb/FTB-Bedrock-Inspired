@@ -511,8 +511,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const release = releaseTextures.get(id) ?? releaseTextures.get(nodeReleaseKey(id) ?? "");
       return release && !release.startsWith("textures/tzgq/strips/") ? release : resolveForeground(id, uploads.has(id)).texture;
     };
-    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(bounty, built.modalStart - DETAIL_SLOTS, icon));
-    for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
+    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(bounty, built.modalStart - DETAIL_SLOTS, icon, journal));
+    if (journal) copyTexture(input, put, "bounty/barrier.png");
+    else for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(bounty, detailLang, itemNames);
   }
   const paperText = (strings: Record<string, string>) => {
@@ -563,6 +564,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       ...campaign.chapters.map(chapter => [chapter.titleKey, JOURNAL_WRAP.chapter] as const),
       ...campaign.quests.map(quest => [quest.titleKey, JOURNAL_WRAP.quest] as const),
     ]);
+    if (bounty) for (const pool of bounty.pools) for (const offer of pool.bounties) {
+      names.push([offer.titleKey, JOURNAL_WRAP.quest]);
+    }
     // The project's main language (the editor language) decides how many lines a
     // row gets; other languages reuse that layout and clip when longer.
     const main = [input.siteLocale, "zh_CN", "en_US"].find(locale => locale && detailLang[locale as keyof typeof detailLang]);

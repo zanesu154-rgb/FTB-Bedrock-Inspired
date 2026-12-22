@@ -11,6 +11,8 @@ export type BoardSlot =
 
 export type BoardState = {
   v: 1;
+  lock?: number;
+  completed?: number;
   serial: number;
   nextRefresh: number;
   slots: BoardSlot[];
@@ -61,6 +63,21 @@ export function drawOffer(pools: BountyPool[], used: Set<string>, qualifies: Qua
   if (!candidates.length) return undefined;
   const pool = weighted(candidates, random)!;
   return weighted(pool.entries, random);
+}
+
+/** Offered slots are redrawn and empty slots skip their cooldown. Accepted bounties never change. */
+export function rerollSlots(state: BoardState, board: FilteredBoard, capacity: number, qualifies: Qualifies, only?: number) {
+  const indices = state.slots.flatMap((slot, index) => {
+    if (index >= capacity || (only !== undefined && only !== index)) return [];
+    if (slot.state === "empty") return [index];
+    return only === undefined && slot.state === "offered" && slot.instance !== state.lock ? [index] : [];
+  });
+  // Never charge for a refresh that cannot draw anything.
+  const used = new Set(state.slots.flatMap((slot, index) => !indices.includes(index) && slot.bountyId ? [slot.bountyId] : []));
+  if (board.missingAddons) {
+    for (const pool of board.pools) for (const bounty of pool.bounties) if (board.missingAddons(bounty.id).length) used.add(bounty.id);
+  }
+  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id))) ? indices : [];
 }
 
 export function fillOffers(state: BoardState, board: FilteredBoard, indices: number[], qualifies: Qualifies, random?: () => number) {
@@ -117,6 +134,18 @@ export function refreshBoard(state: BoardState, board: FilteredBoard, now: numbe
     }
     if ((fresh && current.state === "offered") || (current.state === "empty" && now >= current.readyAt)) changes.push(index);
   }
+  if (state.lock !== undefined) {
+    const locked = state.slots.findIndex(slot => slot.state === "offered" && slot.instance === state.lock);
+    const offer = locked < 0 ? undefined : offers.get(state.slots[locked].bountyId!);
+    if (!offer || locked >= benefits.slots || board.missingAddons?.(offer.id).length ||
+        !board.pools.some(pool => pool.bounties.some(entry => entry.id === offer.id) && qualifies(pool))) {
+      delete state.lock;
+      if (offer && locked < benefits.slots && !changes.includes(locked)) changes.push(locked);
+    } else {
+      const position = changes.indexOf(locked);
+      if (position >= 0) changes.splice(position, 1);
+    }
+  }
   fillOffers(state, board, changes, qualifies, random);
 }
 
@@ -129,6 +158,7 @@ export function acceptOffer(state: BoardState, board: FilteredBoard, index: numb
     (entry.state === "active" || entry.state === "ready") && board.missingAddons?.(entry.bountyId).length).length : 0;
   if (inactive) board = { ...board, maxActive: board.maxActive + inactive };
   if (active >= board.maxActive) return false;
+  if (state.lock === instance) delete state.lock;
   state.slots[index] = {
     ...slot, state: "active", acceptedAt: now,
     ...(bounty.timeLimitMinutes ? { deadline: now + ticks(bounty.timeLimitMinutes) } : {}),

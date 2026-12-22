@@ -1,5 +1,5 @@
 import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
-import { BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardSlots, bountyDetailId, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
+import { BOUNTY_PAGE, BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
@@ -242,12 +242,12 @@ export function addBountyLanguage(board: BountyBoard, lang: LangPack, itemNames?
   }
 }
 
-export function bountySource(board: BountyBoard, d: number, icon: (id: string) => string) {
+export function bountySource(board: BountyBoard, d: number, icon: (id: string) => string, journal = false) {
   let sequence = 0;
   return `export default ${JSON.stringify({
-    ...board, detailStart: d, metadataStart: bountyMetadataStart(d),
+    ...board, ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d),
     pools: board.pools.map(pool => ({ ...pool, bounties: pool.bounties.map(bounty => ({
-      id: bounty.id, weight: bounty.weight, reputation: bounty.reputation,
+      id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
       failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
       wood: bountyWood(bounty), urgency: bountyUrgency(bounty), detailId: bountyDetailId(bounty.id),

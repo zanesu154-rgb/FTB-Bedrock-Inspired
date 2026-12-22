@@ -36,6 +36,8 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
     if (id && !uploadedIds?.has(icon)) ids.add(id);
   };
   bundleIcons(config).forEach(addNode);
+  const cost = config.bounty?.reroll?.cost;
+  if (cost?.type === "item") add(cost.itemId);
   for (const campaign of config.campaigns) {
     for (const chapter of campaign.chapters) addNode(chapter.icon);
     for (const quest of campaign.quests) {

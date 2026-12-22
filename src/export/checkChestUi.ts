@@ -171,7 +171,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (journal.collection_index !== 0 || !journal.bindings?.some(b => b.source_property_name === hasTag("|journal:"))) {
       fail(uiText("error.checkChestUi.21", { p0: name }));
     }
-    if (containerSlots(detailStart - 1, controls.has("tzgq_bounty_board")) > CONTAINER_SLOTS) {
+    if (containerSlots(detailStart - 1, controls.has("tzgq_journal_board")) > CONTAINER_SLOTS) {
       fail(uiText("error.checkChestUi.28", { p0: name }));
     }
     const buttons = new Set<number>();
@@ -320,7 +320,26 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const bountyBoard = controls.get("tzgq_bounty_board");
   const bountyDetails = [...controls].filter(([name]) => name.startsWith("tzgq_bounty_detail_"));
   const bountyScript = files.get("Quests_BP/scripts/generated/bounty.js");
-  if (Boolean(bountyBoard) !== Boolean(bountyScript) || Boolean(bountyBoard) !== Boolean(bountyDetails.length)) {
+  const paperBoard = controls.get("tzgq_journal_board");
+  if (paperBoard) {
+    if (!journal || !bountyScript || bountyBoard || bountyDetails.length || paperBoard.collection_index !== 0 ||
+        !paperBoard.bindings?.some(b => b.source_property_name === hasTag(BOUNTY_PAGE))) fail(uiText("error.checkChestUi.33"));
+    try {
+      const source = new TextDecoder().decode(bountyScript);
+      const generated = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, ""));
+      const metadata = bountyMetadataStart(detailStart);
+      if (!generated.journal || generated.detailStart !== detailStart || generated.metadataStart !== metadata ||
+        metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.40"));
+      const right = new Map(children(new Map(children(paperBoard)).get("right")));
+      const expected = new Set(["special", "info", "journal_shared"]);
+      for (const pool of generated.pools) for (const entry of pool.bounties) {
+        const name = "tzgq_detail_" + entry.detailId;
+        if (expected.has(name) || !markers.some(m => m.name === "tzgq_journal_board/right/" + name && m.text === detailMarker(entry.detailId))) fail(uiText("error.checkChestUi.44"));
+        expected.add(name);
+      }
+      if (expected.size !== right.size || [...expected].some(key => !right.has(key))) fail(uiText("error.checkChestUi.44"));
+    } catch { fail(uiText("error.checkChestUi.45")); }
+  } else if (Boolean(bountyBoard) !== Boolean(bountyScript) || Boolean(bountyBoard) !== Boolean(bountyDetails.length)) {
     fail(uiText("error.checkChestUi.32"));
   }
   if (bountyBoard) {
