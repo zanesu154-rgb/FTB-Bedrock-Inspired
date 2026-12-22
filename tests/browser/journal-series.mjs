@@ -65,6 +65,15 @@ try {
       await book.locator(".journal-list > strong").waitFor();
     } else {
       const all = await title.innerText();
+      const questBook = await book.boundingBox();
+      const questFont = await book.evaluate(el => getComputedStyle(el).fontFamily);
+      // The scope title starts at the left edge of its button.
+      const inset = await title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().left - el.getBoundingClientRect().left;
+      });
+      assert.ok(Math.abs(inset) < 3, "title inset " + inset);
       await book.locator("[data-journal-ribbon]").first().click();
       assert.notEqual(await title.innerText(), all);
       await title.click();
@@ -89,6 +98,10 @@ try {
         };
         await ui("reroll").waitFor();
         await shot("info");
+        // Same place and same text size as the quest book.
+        const boardBox = await board.boundingBox();
+        for (const key of ["x", "y", "width", "height"]) assert.ok(Math.abs(boardBox[key] - questBook[key]) < 1, key);
+        assert.equal(await board.evaluate(el => getComputedStyle(el).fontFamily), questFont);
         // The corner shows its idle art; the title tint stays translucent so the name remains readable.
         const corner = ui("close").locator('[data-texture="textures/tzgq/journal/journal_corner_back_default"]');
         assert.equal(await corner.isVisible(), true);

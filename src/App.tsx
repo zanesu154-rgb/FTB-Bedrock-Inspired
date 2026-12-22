@@ -958,6 +958,9 @@ function Center({ liveOnly, phone, host, bountyOpen, onBounty }: { liveOnly: boo
           {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
             <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
+        {/* The journal bounty board shares the quest book's position, so reserve the same bar for it. */}
+        {bountyOpen && !phone && state.config.bounty && state.skinId === "journal" &&
+          <div className="canvas-actionbar quest-actions" inert><QuestChainButtons id={undefined} /></div>}
       </div>
     </main>
   );

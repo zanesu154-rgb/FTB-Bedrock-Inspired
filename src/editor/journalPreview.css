@@ -483,13 +483,26 @@
 .journal-dialog-buttons { display: flex; gap: 6px; margin-top: 8px; }
 .journal-dialog-buttons .journal-action { flex: 1; height: 16px; }
 .journal-confirm, .journal-series-dialog { box-sizing: border-box; width: 192px; }
-.journal-list > .journal-series {
+/* Outranks ".journal-book button", which centres its content. */
+.journal-book .journal-list > .journal-series {
   position: absolute;
   left: 0;
   top: 0;
+  justify-content: flex-start;
+  width: calc(100% - 20px);
   height: 11px;
   line-height: 10px;
+  text-align: left;
 }
+.journal-book .journal-list > .journal-series:not(:disabled):is(:hover, :focus-visible)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1px;
+  background: var(--j-highlight) center / 100% 100%;
+  opacity: 0.3;
+}
+/* The exported bounty book uses the same text size as the quest book. */
+.canvas-content .package-shell.paper-board[lang] { --game-font: "Journal Latin", "Journal CJK", var(--fallback-font); }
 .journal-series {
   display: block;
   width: calc(100% - 20px);
@@ -501,7 +514,6 @@
   text-align: left;
   cursor: pointer;
 }
-.journal-series:hover, .journal-series:focus-visible { background: var(--j-highlight) left / auto 100% no-repeat; }
 .journal-series-list { display: flex; flex-direction: column; gap: 2px; }
 .journal-series-option {
   display: flex;
