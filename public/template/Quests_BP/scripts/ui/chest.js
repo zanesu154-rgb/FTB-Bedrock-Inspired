@@ -247,7 +247,7 @@ function journalRows(view, snapshot) {
   const { journal, campaign } = view;
   const rows = [];
   const accepts = state => journal.filter === "all" ||
-    (journal.filter === "active" ? state === "active" || state === "claimable" : state === "complete");
+    (journal.filter === "active" ? state === "active" : state === "complete" || state === "claimable");
   function group(id, title, entries, locked = false) {
     if (!entries.length && !locked) return;
     const closed = locked || journal.folded.has(id);

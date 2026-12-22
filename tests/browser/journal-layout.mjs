@@ -201,9 +201,12 @@ try {
   await book.locator('[data-journal-fold="@pins"]').waitFor();
   await book.locator(".journal-pin").click();
   await book.locator(".journal-inspect").click();
+  await filter("active").click();
+  assert.equal(await entry("ready").count(), 0);
+  await filter("complete").click();
+  await entry("ready").click(); // Claimable counts as done.
   await book.locator(".journal-claim").click();
   await book.locator("[data-journal-confirm]").click();
-  await filter("complete").click();
   await entry("ready").waitFor();
   await book.locator('.journal-rewards [data-done="true"]').first().waitFor();
   assert.equal(await book.locator(".journal-progress").first().innerText(), "已完成");

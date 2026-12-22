@@ -101,9 +101,10 @@ it("lists visible chapters, masks secrets, skips hidden pages and respects early
   expect(view.chapter.id).toBe("extra");
   click(5);
   click(2);
-  expect(rows()).toEqual([view.chapter.titleKey, node("done").titleKey]);
+  // Claimable quests have met their conditions, so they are listed as done.
+  expect(rows()).toEqual([view.chapter.titleKey, node("done").titleKey, node("claimable").titleKey]);
   click(3);
-  expect(rows()).toEqual([firstTitle, node("ready").titleKey, node("claimable").titleKey,
+  expect(rows()).toEqual([firstTitle, node("ready").titleKey,
     "extra.title", node("another").titleKey]);
 });
 

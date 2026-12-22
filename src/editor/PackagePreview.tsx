@@ -1014,6 +1014,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (editing) state.select({ kind: "quest", id: targetQuest.id });
       setDetail(targetQuest.id);
     };
+    // Closing the flowchart returns to the book, as in game: the selected quest, else the first one on this page.
+    const openBook = () => {
+      const selected = state.selection?.kind === "quest" ? state.selection.id : undefined;
+      const target = campaign.quests.find(quest => quest.id === selected) ??
+        campaign.quests.find(quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? campaign.quests[0];
+      if (!target) return state.setDisplay("package");
+      if (target.chapterId !== state.chapterId || target.pageId !== state.pageId) {
+        state.openPage(campaign.id, target.chapterId, target.pageId);
+      }
+      state.select({ kind: "quest", id: target.id });
+      setDetail(target.id);
+    };
     // Keep choice and lottery picks separate across instances of the same bounty.
     const deliver = (picked?: number) => {
       if (paperBoard && bountyDetail?.status === "ready") {
@@ -1337,7 +1349,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
-            {journal && editing && !activeDetail ? <JournalFlowShell onClose={() => { useEditor.getState().setSkin("adrift"); useEditor.getState().setDisplay("graph"); }}>{editor}</JournalFlowShell>
+            {journal && editing && !activeDetail ? <JournalFlowShell onClose={openBook}>{editor}</JournalFlowShell>
             : journal ? artifact
               ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounty} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
@@ -1742,17 +1754,23 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   }
   const action = !scene.bounty && slot ? scene.page.actions[slot.index] : undefined;
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
+    // Draw all three exported faces at their own size, inset and alpha. The hit area
+    // extends past the frame, and a selected node has only a bare button.
+    const face = (key: unknown) => {
+      if (typeof key !== "string") return null;
+      const image = control.controls?.find(group => group[key])?.[key];
+      return image && <span className={"json-ui-button-" + (key === "default" ? "normal" : key)}>
+        {drawControl(key, image, rect, scene, slot)}
+      </span>;
+    };
+    if (scene.paperBoard && slot && control.hover_control === "hover") {
+      return <button key={name} type="button" className={className + " json-ui-button"} data-ui-control={name} style={style}
+        aria-label={stripFormatting(slot.label ?? "")} onClick={() => scene.act(slot)}>
+        {face(control.default_control)}{face(control.hover_control)}{face(control.pressed_control)}
+      </button>;
+    }
     if (scene.flowSlots && slot) {
       const target = scene.flowSlots[slot.index];
-      // Draw all three exported faces at their own size and inset. The hit area
-      // extends past the frame, and a selected node has only a bare button.
-      const face = (key: unknown) => {
-        if (typeof key !== "string") return null;
-        const image = control.controls?.find(group => group[key])?.[key];
-        return image && <span className={"json-ui-button-" + (key === "default" ? "normal" : key)}>
-          {drawControl(key, image, rect, scene, slot)}
-        </span>;
-      };
       return <button key={name} type="button" className={className + " json-ui-button" + (target.flowAction ? " journal-flow-" + target.flowAction : "")}
         data-ui-control={name} data-flow-quest={target.questId} data-flow-ribbon={target.ribbonId}
         style={style} aria-label={stripFormatting(target.label)} disabled={!target.activate} onClick={target.activate}>
@@ -1810,7 +1828,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
-  const wraps = scene.paperBoard && control.text === "#text" || name === "description" || name === "name" || name === "modal_message" || control.allow_clipping === false;
+  const wraps = scene.paperBoard && control.text === "#text" || name === "description" ||
+    // Journal condition names have one line and end in "...".
+    name === "name" && !(scene.paperBoard && rect.height <= 12) || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
   const fadeWidth = name === "reel" ? control.controls?.find(group => group.fade_left)?.fade_left.size?.[0] : undefined;
   const maskReel = typeof fadeWidth === "number";

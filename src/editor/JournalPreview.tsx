@@ -159,7 +159,7 @@ export function JournalPreview(props: Props) {
   const matches = (quest: Quest) => {
     const state = status(quest);
     return (!linked || linked.has(quest.id)) && (!scoped || quest.chapterId === scoped.id) && visibility(quest) !== "hidden" &&
-      (filter === "all" || state === filter || (filter === "active" && state === "claimable"));
+      (filter === "all" || state === filter || (filter === "complete" && state === "claimable"));
   };
   const pinIds = new Set(pinned.map(q => q.id));
   const groups = [{ id: "@pins", locked: false, label: text("tzgq.ui.pinned"), titleKey: "", rows: pinned.filter(matches) }];
