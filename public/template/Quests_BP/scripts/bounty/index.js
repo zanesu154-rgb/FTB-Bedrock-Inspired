@@ -3,7 +3,7 @@ import { bountyDefinition, campaigns, indexCampaignEvents } from "../config/inde
 import { createProgressSnapshot, scopeFor } from "../progress/store.js";
 import { inventory } from "../conditions/index.js";
 import { BTB_SLOT_ICON_LEN, notify } from "../ui/toast.js";
-import { BOUNTY_PROPERTY, acceptOffer, boardBenefits, cooldown, discountedCost, fillOffers, newBoard, refreshBoard, rescheduleRefresh } from "./board.js";
+import { BOUNTY_PROPERTY, acceptOffer, boardBenefits, cooldown, discountedCost, fillOffers, newBoard, refreshBoard, rerollSlots, rescheduleRefresh } from "./board.js";
 
 const definition = bountyDefinition;
 export const BOUNTY_CAMPAIGN = "$bounty";
@@ -319,18 +319,18 @@ function pay(player, cost, amount, undo) {
   return true;
 }
 
-export function bountyRerollStatus(player, { state, benefits }) {
+export function bountyRerollStatus(player, { state, benefits, qualifies }, only) {
   const { cost } = definition.reroll;
   const amount = discountedCost(cost, benefits.discount);
   const affordable = pay(player, cost, amount, false);
-  const canReroll = affordable && state.slots.some((slot, index) => slot.state === "offered" && /*@journal*/slot.instance !== state.lock && /*@end*/index < benefits.slots);
+  const canReroll = affordable && rerollSlots(state, definition, benefits.slots, qualifies, only).length > 0;
   return { amount, affordable, canReroll };
 }
 
-export function rerollBounties(player) {
+export function rerollBounties(player, only) {
   if (!bountyAvailable(player) || !definition.reroll) return false;
   const { state, benefits, qualifies } = readBountyBoard(player);
-  const slots = state.slots.flatMap((slot, index) => slot.state === "offered" && /*@journal*/slot.instance !== state.lock && /*@end*/index < benefits.slots ? [index] : []);
+  const slots = rerollSlots(state, definition, benefits.slots, qualifies, only);
   const { cost } = definition.reroll;
   if (!slots.length) return false;
   const next = { ...state, slots: state.slots.slice() };

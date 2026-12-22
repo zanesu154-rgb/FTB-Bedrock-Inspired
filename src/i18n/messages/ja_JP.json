@@ -311,6 +311,8 @@
   "ui.journal.cost": "更新費用",
   "ui.journal.threshold": "解放に必要な評判",
   "ui.journal.waiting": "更新待ち",
+  "ui.journal.refresh": "更新",
+  "ui.journal.refresh_now": "今すぐ更新",
   "ui.journal.all": "すべて",
   "ui.journal.done": "完了",
   "ui.journal.active": "進行中",

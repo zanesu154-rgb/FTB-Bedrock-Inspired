@@ -65,6 +65,21 @@ export function drawOffer(pools: BountyPool[], used: Set<string>, qualifies: Qua
   return weighted(pool.entries, random);
 }
 
+/** Offered slots are redrawn and empty slots skip their cooldown. Accepted bounties never change. */
+export function rerollSlots(state: BoardState, board: FilteredBoard, capacity: number, qualifies: Qualifies, only?: number) {
+  const indices = state.slots.flatMap((slot, index) => {
+    if (index >= capacity || (only !== undefined && only !== index)) return [];
+    if (slot.state === "empty") return [index];
+    return only === undefined && slot.state === "offered" && slot.instance !== state.lock ? [index] : [];
+  });
+  // Never charge for a refresh that cannot draw anything.
+  const used = new Set(state.slots.flatMap((slot, index) => !indices.includes(index) && slot.bountyId ? [slot.bountyId] : []));
+  if (board.missingAddons) {
+    for (const pool of board.pools) for (const bounty of pool.bounties) if (board.missingAddons(bounty.id).length) used.add(bounty.id);
+  }
+  return board.pools.some(pool => qualifies(pool) && pool.bounties.some(bounty => !used.has(bounty.id))) ? indices : [];
+}
+
 export function fillOffers(state: BoardState, board: FilteredBoard, indices: number[], qualifies: Qualifies, random?: () => number) {
   if (indices.length && board.missingAddons) {
     const missing = board.missingAddons;

@@ -784,14 +784,19 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         row.data += k === rows.length - 1 ? "|last|" : "|cont|" + (row.label.includes("\n") ? "|l2c|" : "") + (row.label.split("\n").length === 3 ? "|l3c|" : "");
       });
       if (!bountyDetail) rootData += special || "|info|";
+      rootData += "|scope:" + (boardRarity ?? "all") + "|";
       value(8, bounty.reputation);
       value(9, bounty.completed);
       value(10, bounty.active + "/" + board.maxActive);
       value(11, formatCooldown(bounty.nextRefresh - bounty.now));
       if (bounty.price !== undefined) {
         value(12, bounty.price);
-        addData(m + 14, bounty.canRefresh ? "|refreshable|" : "|disabled|");
-        if (bounty.canRefresh) addData(26, "|enabled|", text("tzgq.ui.bounty_reroll"));
+        const waiting = special.includes("|waiting|") ? boardSpecial : undefined;
+        const ready = bounty.canRefreshSlot(waiting);
+        addData(m + 14, ready ? "|refreshable|" : "|disabled|");
+        if (ready && (waiting !== undefined || !special)) {
+          addData(26, "|enabled|", text(waiting === undefined ? "tzgq.ui.journal_refresh" : "tzgq.ui.journal_refresh_now"));
+        }
       }
     } else if (bountyOpen && board) {
       slots.length = 0;
@@ -1083,7 +1088,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const rarity = boardRarities(board)[index - 4];
           setBoardRarity(boardRarity === rarity ? undefined : rarity);
         }
-        if (index === 26 && bounty.canRefresh) bounty.refresh();
+        if (index === 26 && bounty.canRefreshSlot(boardSpecial)) {
+          bounty.refresh(boardSpecial);
+          // Like the game, show the bounty that replaced the empty slot.
+          if (boardSpecial !== undefined) setDetail(String(bounty.nextInstance));
+        }
         if (index >= 18 && index <= 25) {
           const entry = bounty.slots[index - 18];
           if (entry && "offer" in entry) setDetail(String(entry.instance));

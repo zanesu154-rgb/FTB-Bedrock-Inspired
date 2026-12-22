@@ -1,8 +1,8 @@
 import type { BountyBoard } from "../schema/quest";
-import { boardRarities, boardSlots, BOUNTY_PAGE } from "../schema/bounty";
+import { boardRarities, boardSlots, BOUNTY_PAGE, rarityInk } from "../schema/bounty";
 import { JOURNAL_HIT_PADDING, journalMetrics } from "../editor/journalLines";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
-import { JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
+import { inkColor, JOURNAL_FLOW, JOURNAL_FLOW_SLOTS as flowSlots } from "./journal";
 import { registered } from "../i18n/registry";
 import { journalLang } from "../skin/journalLang";
 import { textWidth } from "./tooltipText";
@@ -167,7 +167,7 @@ function bookmarks(pages: BuiltPage[], flow?: BuiltPage): Children {
 function list(board?: BountyBoard): UiControl {
   const page = JOURNAL_LEFT_CONTENT;
   return panel([page.x, page.y], [page.width, page.height], [
-    {       scope: board ? text(board.titleKey, [0, 0], ["100%", 11]) : {         ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
+    { scope: board ? boardScope(board) : { ...text("#text", [0, 0], ["100% - 20px", 11]), font_type: "default", collection_index: 16,
       bindings: [hover, bind(NORMALIZED_HOVER, "#text")] } },
     // Keep the visibility slot off the button's immediate collection parent.
     { campaign: visible(12, `(${NORMALIZED_HOVER} = '|enabled|')`, {
@@ -336,6 +336,18 @@ export function journalFlowPages(
     return [{ ["tzgq_flow_" + page.layoutId]: visible(0, hasTag("|flow:" + page.layoutId + "|"),
       { ...sheet, anchor_from: "center", anchor_to: "center" }) }];
   });
+}
+
+/** Board name, or the selected rarity in its own colour. */
+function boardScope(board: BountyBoard): UiControl {
+  const title = (tag: string, key: string, color?: UiControl["color"]) => visible(0, hasTag("|scope:" + tag + "|"),
+    panel([0, 0], full, [{ name: { ...text(key, [0, 0], full), ...(color && { color }) } }]));
+  return panel([0, 0], ["100%", 11], [
+    { all: title("all", board.titleKey) },
+    ...boardRarities(board).map(rarity => ({
+      [rarity]: title(rarity, "tzgq.ui.bounty_rarity_" + rarity, inkColor(rarityInk[rarity])),
+    })),
+  ]);
 }
 
 function rarityBookmarks(board: BountyBoard, page: BuiltPage) {

@@ -89,6 +89,12 @@ try {
         };
         await ui("reroll").waitFor();
         await shot("info");
+        assert.equal(await ui("common").count(), 0);
+        await ui("bookmark_0").getByRole("button").first().click();
+        assert.match(await ui("common").innerText(), /普通/);
+        await shot("rarity");
+        await ui("bookmark_0").getByRole("button").first().click();
+        assert.equal(await ui("common").count(), 0);
         await press("offer_3");
         await ui("requirement").waitFor();
         await shot("locked");
@@ -113,8 +119,9 @@ try {
         await press("offer_0");
         await ui("refresh").waitFor();
         await shot("waiting");
-        await page.clock.fastForward(305000);
-        await press("offer_0");
+        // Refresh now fills only this slot and opens its new bounty.
+        await press("reroll");
+        await ui("lock").waitFor();
         await press("accept");
         await page.clock.fastForward(61000);
         await ui("cancel_failed").waitFor();

@@ -311,6 +311,8 @@
   "ui.journal.cost": "刷新花费",
   "ui.journal.threshold": "解锁所需声望",
   "ui.journal.waiting": "待刷新",
+  "ui.journal.refresh": "刷新",
+  "ui.journal.refresh_now": "立即刷新",
   "ui.journal.all": "全部",
   "ui.journal.done": "已完成",
   "ui.journal.active": "进行中",

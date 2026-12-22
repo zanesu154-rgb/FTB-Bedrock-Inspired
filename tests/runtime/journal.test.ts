@@ -186,8 +186,9 @@ it("opens the board from a scoped title and restores the journal on close", asyn
     expect.objectContaining({ action: expect.objectContaining({ kind: "modal_bounty" }) }),
   ]) } });
   modalClick(1);
-  expect(container.getItem(0)?.nameTag).toBe("|bounty_board||info|");
+  expect(container.getItem(0)?.nameTag).toBe("|bounty_board||info||scope:all|");
   click(4);
+  expect(container.getItem(0)?.nameTag).toContain("|scope:rare|");
   expect(container.getItem(18)).toBeUndefined();
   click(4);
   click(18);

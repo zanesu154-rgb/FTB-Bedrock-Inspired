@@ -47,6 +47,11 @@ export const bountyDetailId = (id: string) => `bty_${id}`;
 
 export const bountyToastId = (sequence: number) => `b${String(sequence).padStart(4, "0")}`;
 
+/** Rarity names on journal paper. The chat colours used elsewhere are too light to read there. */
+export const rarityInk = {
+  common: "#5F5548", uncommon: "#7C7400", rare: "#1A7F86", epic: "#9B2FA0", legend: "#A8580B",
+} as const;
+
 export function boardRarities(board: BountyBoard) {
   const used = new Set(board.pools.flatMap(pool => pool.bounties.map(b => b.rarity ?? "common")));
   return (["common", "uncommon", "rare", "epic", "legend"] as const).filter(r => used.has(r));

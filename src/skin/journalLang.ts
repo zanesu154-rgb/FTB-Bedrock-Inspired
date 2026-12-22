@@ -2,7 +2,7 @@ import { resolveMessage } from "../i18n/messages";
 
 // These short, page-specific labels are injected only into journal packs.
 // Keeping their sources in the regular dictionaries includes them in review.
-const labels = ["all_quests", "all", "done", "active", "locked", "claimable", "tasks", "rewards", "auto", "read", "verify", "submit", "related", "flowchart", "board_info", "lock", "unlock", "cost", "threshold", "waiting"];
+const labels = ["all_quests", "all", "done", "active", "locked", "claimable", "tasks", "rewards", "auto", "read", "verify", "submit", "related", "flowchart", "board_info", "lock", "unlock", "cost", "threshold", "waiting", "refresh", "refresh_now"];
 
 export function journalLang(locale: string): Record<string, string> {
   return Object.fromEntries(labels.map(id => [

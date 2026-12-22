@@ -1043,12 +1043,13 @@ function renderJournalBoard(view, board) {
     rows.push({ i, icon, key });
   }
   if (selected === "|info|") bounty.special = undefined;
+  const waiting = selected.includes("|waiting|") ? bounty.special : undefined;
   if (bounty.detail) {
     const slot = state.slots[bounty.detail.index];
     const offer = bountyOffer(slot);
     selected = "|detail:" + offer.detailId + "|panel:01|overlay|";
   }
-  slots[0] = { text: BOUNTY_PAGE + selected };
+  slots[0] = { text: BOUNTY_PAGE + selected + "|scope:" + (bounty.rarity ?? "all") + "|" };
   const labels = Array(8);
   rows.forEach(({ i, icon, key }, index) => {
     let flags = "|show||" + icon + "|";
@@ -1066,10 +1067,11 @@ function renderJournalBoard(view, board) {
   value(10, state.slots.filter(s => bountyOffer(s) && ["active", "ready"].includes(s.state)).length + "/" + def.maxActive);
   value(11, countdown(state.nextRefresh));
   if (def.reroll) {
-    const status = bountyRerollStatus(view.player, board);
+    // Board info refreshes every slot; an empty slot's page refreshes only that slot.
+    const status = bountyRerollStatus(view.player, board, waiting);
     value(12, status.amount);
     syncSlot(container, m + 14, { text: status.canReroll ? "|refreshable|" : "|disabled|" });
-    if (status.canReroll && selected === "|info|") slots[26] = click("reroll", "|enabled|");
+    if (status.canReroll && (selected === "|info|" || waiting !== undefined)) slots[26] = click("reroll", "|enabled|", { index: waiting });
   }
   bounty.slots = slots;
   writeBountySlots(container, slots);
@@ -1079,7 +1081,7 @@ function pollJournalBoard(view, board) {
   const { bounty, player, container } = view;
   const clicked = pressedSlot(container, bounty.slots, 0);
   if (clicked <= 0) return false;
-  const action = bounty.slots[clicked].action;
+  let action = bounty.slots[clicked].action;
   clearButtons(player);
   syncSlot(container, clicked, bounty.slots[clicked]);
   if (bounty.detail?.pending || bounty.detail?.lottery || bounty.detail?.choice !== undefined) return true;
@@ -1100,8 +1102,11 @@ function pollJournalBoard(view, board) {
   if (action.kind === "active" || action.kind === "all") bounty.active = action.kind === "active";
   if (action.kind === "rarity") bounty.rarity = bounty.rarity === action.rarity ? undefined : action.rarity;
   if (action.kind === "reroll") {
-    rerollBounties(player);
+    const done = rerollBounties(player, action.index);
     board = readBountyBoard(player);
+    // Show the bounty that replaced the empty slot.
+    const slot = board.state.slots[action.index];
+    if (done && bountyOffer(slot)) action = { kind: "row", index: action.index, instance: slot.instance };
   }
   if (action.kind === "row") {
     const slot = board.state.slots[action.index];
