@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "Места +{n}",
   "ui.bounty.discount": "Скидка {n}%",
   "validation.bountyP0RequiresAQuestThatDoes": "Контракт {p0} требует несуществующее задание.",
-  "ui.bounty.limit": "Лимит времени"
+  "ui.bounty.limit": "Лимит времени",
+  "ui.bounty.tabBounties": "Контракты",
+  "ui.bounty.tabPools": "Наборы",
+  "ui.bounty.poolSettings": "Настройки набора",
+  "ui.bounty.poolId": "ID набора",
+  "ui.bounty.poolIdTaken": "Этот ID уже занят другим набором.",
+  "ui.bounty.poolIdInvalid": "Введите допустимый ID набора."
 }

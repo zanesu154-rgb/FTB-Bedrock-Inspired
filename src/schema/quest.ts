@@ -427,6 +427,8 @@ const bountySchema = z.object({
 }).strict();
 const bountyPoolSchema = z.object({
   id: configId, weight: positiveInt,
+  /** Shown in the editor only; players never see pools. */
+  name: z.string().trim().min(1).max(64).optional(),
   requires: z.object({ reputation: nonNegativeInt.optional(), questId: configId.optional() }).strict().optional(),
   bounties: z.array(bountySchema).min(1).max(16),
 }).strict();

@@ -14,6 +14,7 @@ import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { registered } from "../i18n/registry";
 import { defaultText } from "../i18n/messages";
+import { uiText } from "../ui/siteLanguage";
 import type { Campaign, Chapter, Quest, QuestVisibility } from "../schema/quest";
 import { journalLang } from "../skin/journalLang";
 import { vanillaTextureUrl } from "../skin/itemArt";
@@ -38,6 +39,15 @@ type Props = {
     ribbons: readonly string[];
     /** The board's own page. It replaces the bounty on the right while it is open. */
     info: { open: boolean; select: () => void; page: ReactNode };
+    /** The list of pools, which can take the place of the bounties. */
+    pools: {
+      open: boolean;
+      show: (open: boolean) => void;
+      rows: { id: string; name: string; selected: boolean }[];
+      select: (id: string) => void;
+      add?: () => void;
+      page: ReactNode;
+    };
     /** Adds a bounty of this rarity; missing at the limit. */
     add?: (rarity: string) => void;
     /** Settings below a bounty's rewards. */
@@ -178,7 +188,8 @@ export function JournalPreview(props: Props) {
   const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
-  const scoped = chapters.find(c => scope === c.id && unlocked(c));
+  const pools = props.board?.pools;
+  const scoped = pools?.open ? undefined : chapters.find(c => scope === c.id && unlocked(c));
   const matches = (quest: Quest) => {
     const state = status(quest);
     return (!linked || linked.has(quest.id)) && (!scoped || quest.chapterId === scoped.id) && visibility(quest) !== "hidden" &&
@@ -201,7 +212,7 @@ export function JournalPreview(props: Props) {
   }
   const visible = groups.flatMap(g => folded.has(g.id) ? [] : g.rows).filter(q => visibility(q) === "visible");
   const info = props.board?.info;
-  const quest = info?.open ? undefined : props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
+  const quest = info?.open || pools?.open ? undefined : props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
   // A bounty opened elsewhere, or moved to another rarity, stays listed under the open bookmark.
   useEffect(() => {
     if (!props.board || !quest) return;
@@ -315,7 +326,11 @@ export function JournalPreview(props: Props) {
         : <strong><McText text={scopeTitle} /></strong>}
       <i className="journal-top-dots" />
       <div className="journal-scroll">
-        {info && <div className="journal-group"><button type="button" className="journal-info" data-journal-info="" aria-pressed={info.open} onClick={() => {
+        {pools?.open && <div className="journal-group">
+          {pools.rows.map(pool => <PoolRow key={pool.id} name={pool.name} selected={pool.selected} last={false} art={art} open={() => pools.select(pool.id)} />)}
+          {pools.add && <PoolRow name={uiText("ui.bounty.newPool")} last art={art} open={pools.add} />}
+        </div>}
+        {info && !pools?.open && <div className="journal-group"><button type="button" className="journal-info" data-journal-info="" aria-pressed={info.open} onClick={() => {
           book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
           info.select();
         }}>
@@ -323,7 +338,7 @@ export function JournalPreview(props: Props) {
           <span className="journal-name">{label("board_info")}</span>
           <img className="journal-arrow" src={art("arrow_r")} alt="" />
         </button></div>}
-        {groups.filter(g => g.locked || g.rows.length || props.board && g.id !== "@pins").map(g => {
+        {!pools?.open && groups.filter(g => g.locked || g.rows.length || props.board && g.id !== "@pins").map(g => {
           const add = props.board?.add;
           const chapterLines = Math.max(g.titleKey ? journalPreviewLines(primary(g.titleKey), JOURNAL_WRAP.chapter) : 1, journalPreviewLines(g.label, JOURNAL_WRAP.chapter));
           return <div className="journal-group" key={g.id}>
@@ -369,7 +384,18 @@ export function JournalPreview(props: Props) {
       </div>
       <i className="journal-bottom-dots" />
       <div className="journal-filters">
-        {shownFilters.map((id, index) => {
+        {/* Edit view has no progress to filter by, so the board's two buttons switch between bounties and pools. */}
+        {pools ? [false, true].map(open => {
+          const caption = uiText(open ? "ui.bounty.tabPools" : "ui.bounty.tabBounties");
+          return <button type="button" key={String(open)} data-journal-tab={open ? "pools" : "bounties"} aria-pressed={pools.open === open}
+            style={{ left: open ? "50%" : 0, width: 51 }} onClick={() => {
+              book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
+              if (pools.open !== open) pools.show(open);
+            }}>
+            <i className="journal-filter-ring" style={{ width: Math.min(51, textWidth(caption) + 8) }} />
+            <span style={{ height: 10 }}>{caption}</span>
+          </button>;
+        }) : shownFilters.map((id, index) => {
           const key = id === "complete" ? "done" : id;
           const width = journalFilterWidth(key);
           return <button key={id} data-journal-filter={id} disabled={!!props.edit} aria-pressed={filter === id}
@@ -382,7 +408,7 @@ export function JournalPreview(props: Props) {
       </div>
     </div>
     <div className="journal-paper">
-      {info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
+      {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: quest.chapterId, pageId: quest.pageId }) : undefined}
@@ -400,6 +426,21 @@ export function JournalPreview(props: Props) {
       </div>
     </div>}
   </div>{dialog}</>;
+}
+
+function PoolRow({ name, selected, last, art, open }: { name: string; selected?: boolean; last: boolean; art: (id: string) => string | undefined; open: () => void }) {
+  const lines = journalPreviewNameLines(name, JOURNAL_WRAP.quest, JOURNAL_MAX_LINES);
+  const more = lines.length > 1 && !last;
+  return <button type="button" data-journal-quest="" data-journal-pool={last ? "add" : ""} aria-pressed={selected ?? false} style={{ height: ROW + (lines.length - 1) * EXTRA }} onClick={open}>
+    <img className="journal-tree" data-last={last || undefined} src={art(last ? "tree_l" : "tree_t")} alt="" />
+    {more && <i className="journal-tree-more" style={{ height: (lines.length - 1) * EXTRA, backgroundImage: `url("${art("tree_v")}")` }} />}
+    <img className="journal-state" src={last ? publicUrl("skin/ui/journal_state_add.png") : art("state_active")} alt="" />
+    {selected && lines.map((_, line) => <i key={line} className="journal-highlight" style={{
+      top: line ? ROW + (line - 1) * EXTRA : 0, height: line ? EXTRA : ROW, width: journalHighlightWidth(lines, JOURNAL_WRAP.quest),
+    }} />)}
+    <span className="journal-name">{lines.map((line, index) => <span key={index}>{line}</span>)}</span>
+    <img className="journal-arrow" src={art("arrow_r")} alt="" />
+  </button>;
 }
 
 function JournalArt({ icon, id, sequence }: { icon?: string | null; id?: string; sequence?: readonly string[] }) {

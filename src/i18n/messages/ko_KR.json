@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "칸 +{n}",
   "ui.bounty.discount": "{n}% 할인",
   "validation.bountyP0RequiresAQuestThatDoes": "의뢰 {p0}의 선행 퀘스트가 없습니다.",
-  "ui.bounty.limit": "제한 시간"
+  "ui.bounty.limit": "제한 시간",
+  "ui.bounty.tabBounties": "의뢰",
+  "ui.bounty.tabPools": "의뢰 풀",
+  "ui.bounty.poolSettings": "풀 설정",
+  "ui.bounty.poolId": "풀 ID",
+  "ui.bounty.poolIdTaken": "다른 풀에서 이미 사용 중인 ID입니다.",
+  "ui.bounty.poolIdInvalid": "유효한 풀 ID를 입력하세요."
 }

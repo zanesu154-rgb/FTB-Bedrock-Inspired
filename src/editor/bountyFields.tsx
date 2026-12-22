@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { defaultText, message } from "../i18n/messages";
 import { fallback, type SiteLocale } from "../i18n/registry";
+import { isConfigId } from "../schema/ids";
 import type { LangPack } from "../schema/lang";
 import { rarity, type Bounty, type BountyBoard, type BountyCost, type BountyPool } from "../schema/quest";
 import { useEditor } from "../store/editorStore";
@@ -64,8 +65,12 @@ export function offerText(offer: Bounty, locale: SiteLocale, boardLang?: LangPac
   return text;
 }
 
-/** Pools have no name of their own. Generated IDs read as noise, so those are numbered instead. */
+/** The author's name for a pool, else its ID. Generated IDs read as noise, so those are numbered instead. */
 export function poolName(board: BountyBoard, pool: BountyPool) {
+  return pool.name || defaultPoolName(board, pool);
+}
+
+function defaultPoolName(board: BountyBoard, pool: BountyPool) {
   return /^pool(?:_[0-9a-f]{8})?$/.test(pool.id) ? fill("ui.bounty.pool", board.pools.findIndex(entry => entry.id === pool.id) + 1) : pool.id;
 }
 
@@ -81,6 +86,13 @@ export function addBounty(poolId?: string, level?: Bounty["rarity"]) {
     : [...board.pools, { id: newId("pool"), weight: 1, bounties: [offer] }];
   setBounty({ ...board, pools }, offerText(offer, siteLocale));
   selectBounty({ kind: "bounty", id: offer.id });
+}
+
+/** A new pool starts with one bounty. Its own page opens first, so it can be named. */
+export function addPool() {
+  addBounty();
+  const pool = useEditor.getState().config.bounty?.pools.at(-1);
+  if (pool) selectBounty({ kind: "pool", id: pool.id });
 }
 
 /** A pool always keeps one bounty, so the last one cannot be removed or moved away. */
@@ -249,6 +261,39 @@ export function reputationFields(board: BountyBoard): DataField[] {
           <button type="button" className="ghost" onClick={() => set({ unlocks: reputation.unlocks.filter((_, i) => i !== index) })}>{uiText("ui.delete")}</button>
         </div> };
     }),
+  ];
+}
+
+export function removePool(id: string) {
+  const board = useEditor.getState().config.bounty;
+  if (!board || board.pools.length < 2) return;
+  changeBoard({ pools: board.pools.filter(pool => pool.id !== id) });
+  selectBounty();
+}
+
+export function poolFields(board: BountyBoard, pool: BountyPool): DataField[] {
+  const change = (patch: Partial<BountyPool>) => {
+    const pools = useEditor.getState().config.bounty?.pools ?? [];
+    changeBoard({ pools: pools.map(entry => entry.id === pool.id ? { ...entry, ...patch } : entry) });
+  };
+  const requires = (patch: BountyPool["requires"]) => {
+    const { reputation, questId } = { ...pool.requires, ...patch };
+    change({ requires: reputation === undefined && !questId ? undefined : { reputation, questId: questId || undefined } });
+  };
+  return [
+    { id: "name", short: uiText("ui.name"), value: poolName(board, pool),
+      editor: <Field label={uiText("ui.name")} value={pool.name ?? ""} placeholder={defaultPoolName(board, pool)}
+        onCommit={name => change({ name: name.trim().slice(0, 64) || undefined })} /> },
+    { id: "id", short: uiText("ui.bounty.poolId"), value: pool.id,
+      editor: <Field label={uiText("ui.bounty.poolId")} value={pool.id}
+        validate={id => !isConfigId(id) ? uiText("ui.bounty.poolIdInvalid") : board.pools.some(entry => entry.id === id) ? uiText("ui.bounty.poolIdTaken") : undefined}
+        onCommit={id => { change({ id }); selectBounty({ kind: "pool", id }); }} /> },
+    { id: "weight", short: uiText("ui.poolWeight"), value: String(pool.weight),
+      editor: <Numeric label="ui.poolWeight" value={pool.weight} min={1} onChange={weight => weight && change({ weight })} /> },
+    { id: "reputation", short: uiText("ui.minimumReputation"), value: pool.requires?.reputation === undefined ? uiText("ui.none") : String(pool.requires.reputation),
+      editor: <Numeric label="ui.minimumReputation" value={pool.requires?.reputation} onChange={reputation => requires({ reputation })} /> },
+    { id: "requires", short: uiText("ui.prerequisiteQuests"), value: requirementName(pool.requires?.questId ? { questId: pool.requires.questId } : undefined),
+      editor: <QuestSelect label="ui.prerequisiteQuests" value={pool.requires?.questId ?? ""} onChange={questId => requires({ questId })} /> },
   ];
 }
 

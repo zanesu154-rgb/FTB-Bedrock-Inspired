@@ -663,6 +663,14 @@
 .journal-group button[data-journal-add] { position: relative; justify-content: flex-start; align-items: flex-start; padding: 1px 0 0 19px; color: var(--muted-ink); }
 .journal-group button[data-journal-add] .journal-state { top: 1px; width: 9px; height: 9px; }
 .journal-group button[data-journal-add] .journal-name { flex: none; width: var(--journal-wrap-quest); height: 10px; white-space: nowrap; }
+.journal-divider { color: var(--muted-ink); }
+.journal-filters button[data-journal-tab] { position: absolute; top: 0; height: var(--journal-filter-h); }
+.journal-book .journal-condition .journal-row-button { position: absolute; inset: 1px -2px 1px; z-index: 3; border: 0; box-shadow: none; outline: none; }
+.journal-pool-add .detail-add { position: absolute; top: 2px; left: 0; width: 18px; height: 18px; }
+.journal-row-button:focus-visible { background: #bd893830; }
+@media (hover: hover) {
+  .journal-row-button:hover { background: #bd893830; }
+}
 .journal-settings { margin-top: 4px; padding-bottom: 14px; }
 .journal-data { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 14px; }
 .journal-data span { flex: 0 1 auto; min-width: 0; line-height: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

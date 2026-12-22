@@ -7,14 +7,16 @@ export type BountySelection = { kind: "info" } | { kind: "bounty" | "pool"; id: 
 const info: BountySelection = { kind: "info" };
 const listeners = new Set<() => void>();
 let current: BountySelection = info;
-/** The page open in the book. Pools have no page, so choosing one leaves the book where it is. */
-let page: BountySelection = info;
+/** Where the book returns when its pool list closes. */
+let lastBounty: BountySelection = info;
 
 export function selectBounty(next: BountySelection = info) {
   current = next;
-  if (next.kind !== "pool") page = next;
+  if (next.kind !== "pool") lastBounty = next;
   for (const listener of listeners) listener();
 }
+
+export const leavePools = () => selectBounty(lastBounty);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -22,8 +24,8 @@ function subscribe(listener: () => void) {
 }
 
 /** Entries that no longer exist (deleted, undone, another project) fall back to the board itself. */
-export function useBountySelection(board: BountyBoard | undefined, book = false): BountySelection {
-  const selection = useSyncExternalStore(subscribe, () => book ? page : current);
+export function useBountySelection(board: BountyBoard | undefined): BountySelection {
+  const selection = useSyncExternalStore(subscribe, () => current);
   if (selection.kind === "info") return selection;
   const { kind, id } = selection;
   const exists = board?.pools.some(pool => kind === "pool" ? pool.id === id : pool.bounties.some(offer => offer.id === id));

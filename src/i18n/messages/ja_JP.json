@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "枠 +{n}",
   "ui.bounty.discount": "{n}% 割引",
   "validation.bountyP0RequiresAQuestThatDoes": "懸賞 {p0} の前提クエストが存在しません。",
-  "ui.bounty.limit": "制限時間"
+  "ui.bounty.limit": "制限時間",
+  "ui.bounty.tabBounties": "懸賞",
+  "ui.bounty.tabPools": "プール",
+  "ui.bounty.poolSettings": "プールの設定",
+  "ui.bounty.poolId": "プール ID",
+  "ui.bounty.poolIdTaken": "この ID は別のプールで使用されています。",
+  "ui.bounty.poolIdInvalid": "有効なプール ID を入力してください。"
 }

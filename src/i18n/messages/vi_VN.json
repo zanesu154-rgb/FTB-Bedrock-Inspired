@@ -2100,5 +2100,11 @@
   "ui.bounty.bonus": "Ô +{n}",
   "ui.bounty.discount": "Giảm {n}%",
   "validation.bountyP0RequiresAQuestThatDoes": "Nhiệm vụ thưởng {p0} yêu cầu một nhiệm vụ không tồn tại.",
-  "ui.bounty.limit": "Giới hạn thời gian"
+  "ui.bounty.limit": "Giới hạn thời gian",
+  "ui.bounty.tabBounties": "Nhiệm vụ",
+  "ui.bounty.tabPools": "Nhóm",
+  "ui.bounty.poolSettings": "Cài đặt nhóm",
+  "ui.bounty.poolId": "ID nhóm",
+  "ui.bounty.poolIdTaken": "ID này đã được nhóm khác sử dụng.",
+  "ui.bounty.poolIdInvalid": "Nhập ID nhóm hợp lệ."
 }
