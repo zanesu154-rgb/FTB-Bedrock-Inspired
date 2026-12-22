@@ -89,9 +89,9 @@ it("matches the current quest book export byte for byte", async () => {
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // Wider detail tooltips and concise reward labels change only chest_screen.json and en_US.lang in both packs.
   // Sidebar truncation now ends in ASCII "..." and uses textWidth, which moves the cut on two English chapter lines.
-  // Refreshing bounties also fills cooling slots: only bounty/board.js and bounty/index.js change.
+  // Refreshing bounties also fills cooling slots and restarts the passive period: only bounty/board.js and bounty/index.js change.
   // Pin rows are collection panels so their progress label may carry collection_index (content log); only chest_screen.json changes.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"5d65e4c23e8d7f567386094c6919db4914ccef2b72e9bf04acd2ace16bb98124"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"e4a974c21ab80b52c1160fecdc3ac9f01bbab51ebffe432c99b8e09d1c514df4"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -124,7 +124,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // list headers/compact lists. The extra detail slot shifts generated/layout.js modalStart by one.
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // The same sidebar truncation change updates the English sidebar lines in this fixture too.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"bf8bff0def4ba0acad87b695919d7b882997891c52f123c41925bc16c7f0509f"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"4db8272a636d561032e6f5f28454ec5c5ddafc08dab75d1d3e704a48f7f989c9"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

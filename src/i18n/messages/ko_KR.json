@@ -313,6 +313,7 @@
   "ui.journal.waiting": "갱신 대기 중",
   "ui.journal.refresh": "갱신",
   "ui.journal.refresh_now": "지금 갱신",
+  "ui.journal.points": "점",
   "ui.journal.all": "전체",
   "ui.journal.done": "완료",
   "ui.journal.active": "진행 중",

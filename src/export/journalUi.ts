@@ -368,7 +368,8 @@ function boardRows(board: BountyBoard, m: number): UiControl {
     ...Array.from({ length: Math.min(8, boardSlots(board)) }, (_, i) => {
       const slot = m + i;
       const when = (tag: string, child: UiControl) => visible(slot, hasTag("|" + tag + "|"), child);
-      return {           ["offer_" + i]: when("show", panel([4, 0], [98, "100%cm"], [
+      return {           // No collection_index here: a stack panel's children cannot carry one (content log).
+        ["offer_" + i]: panel([4, 0], [98, "100%cm"], [
         ...[1, 2, 3].map(n => ({               ["lines_" + n]: when("n" + n, panel([0, 0], [98, ROW + (n - 1) * EXTRA], [
           { selected: when("selected", art("highlight", [17, 0], [75, "100%"])) },
           { caption: { ...text("#text", [19, 1], [72, "100%"], false), collection_index: slot, bindings: [hover, bind(rowText, "#text")] } },
@@ -382,7 +383,7 @@ function boardRows(board: BountyBoard, m: number): UiControl {
           [state]: when(state, {                 ...art(state === "pinned" ? "icon_pin" : "state_" + (state === "waiting" ? "locked" : state), [9, 2], [8, 8], 3),
             ...(state === "failed" && { texture: "textures/ui/redX1" }), alpha: state === "waiting" ? 0.5 : 1               }),
         })),
-      ]))         };
+      ])         };
     }),
   ]   };
 }

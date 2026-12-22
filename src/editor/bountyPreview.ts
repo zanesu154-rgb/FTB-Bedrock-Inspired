@@ -53,7 +53,9 @@ export function advanceBountyPreview(previous: Preview | undefined, board: Bount
   if (action?.kind === "refresh" && board.reroll) {
     const price = discountedCost(board.reroll.cost, discount);
     if (action.balance === undefined || action.balance >= price) {
-      fillOffers(state, board, rerollSlots(state, board, capacity, qualifies, action.only), qualifies, random);
+      const slots = rerollSlots(state, board, capacity, qualifies, action.only);
+      if (slots.length && action.only === undefined) rescheduleRefresh(state, tick, effectiveTimings(board, state).refresh);
+      fillOffers(state, board, slots, qualifies, random);
     }
   } else if (action?.kind === "timer") {
     const { key, minutes } = action;

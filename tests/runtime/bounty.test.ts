@@ -582,7 +582,7 @@ it.each(["reputation", "deleted", "addon", "pool"])("releases an ineligible lock
 });
 
 it("refreshes cooling slots, either all of them or just one, and never charges for an empty draw", () => {
-  const { runtime, player, bag } = game();
+  const { runtime, player, bag, time } = game();
   const read = () => runtime.readBountyBoard(player).state;
   const status = (only?: number) => runtime.bountyRerollStatus(player, runtime.readBountyBoard(player), only).canReroll;
   const [a, b] = read().slots;
@@ -598,10 +598,14 @@ it("refreshes cooling slots, either all of them or just one, and never charges f
   expect(read().slots[0].state).toBe("offered");
   expect(read().slots[1].instance).toBe(b.instance);
   expect(bag.getItem(0)?.amount).toBe(6);
+  const due = read().nextRefresh;
+  time(500); // Filling one slot keeps the passive period, a full refresh restarts it.
+  expect(read().nextRefresh).toBe(due);
   const again = read().slots[0].instance;
   runtime.acceptBounty(player, 0, again);
   runtime.abandonBounty(player, 0, again);
   expect(runtime.rerollBounties(player)).toBe(true);
+  expect(read().nextRefresh).toBe(500 + board.refreshMinutes * 1200);
   expect(read().slots.map(slot => slot.state)).toEqual(read().slots.map(() => "offered"));
 
   const only = game({ ...board, slots: 2, pools: [{ id: "one", weight: 1, bounties: [board.pools[0].bounties[0]] }] } as never);

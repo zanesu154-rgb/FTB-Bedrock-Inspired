@@ -1004,6 +1004,9 @@ function writeBountySlots(container, slots) {
 }
 
 // @journal-begin
+/** Six-unit cells taken by a value; the leader dots end that far from the right. */
+const valueCells = text => Math.min(11, Math.ceil([...String(text)].reduce((width, char) => width + (char === " " ? 4 : char === "." ? 2 : 6), 0) / 6));
+
 function renderJournalBoard(view, board) {
   const { container, bounty } = view;
   const { state, benefits, tick } = board;
@@ -1012,7 +1015,11 @@ function renderJournalBoard(view, board) {
   const slots = Array(27);
   const click = (kind, text, extra) => ({ text, action: { kind, ...extra } });
   const countdown = end => formatCooldown(Math.max(0, end - tick) * 50);
-  const value = (offset, text) => syncSlot(container, m + offset, { text: "§r" + text });
+  let cells = "";
+  const value = (offset, text) => {
+    cells += "|w" + offset + ":" + valueCells(text) + "|";
+    syncSlot(container, m + offset, { text: "§r" + text });
+  };
   const unlocks = (def.reputation?.unlocks ?? []).flatMap(u => Array(u.slots ?? 0).fill(u.at)).sort((a, b) => a - b);
   const total = Math.min(8, def.slots + unlocks.length);
   slots[1] = click("all", bounty.active ? "|normal|" : "|selected|");
@@ -1069,10 +1076,12 @@ function renderJournalBoard(view, board) {
   if (def.reroll) {
     // Board info refreshes every slot; an empty slot's page refreshes only that slot.
     const status = bountyRerollStatus(view.player, board, waiting);
-    value(12, status.amount);
-    syncSlot(container, m + 14, { text: status.canReroll ? "|refreshable|" : "|disabled|" });
+    const { type, unit } = def.reroll.cost;
+    value(12, type === "item" ? status.amount + "x" : unit === "levels" ? "Lv." + status.amount : status.amount);
+    syncSlot(container, m + 14, { text: (status.canReroll ? "|refreshable|" : "|disabled|") + (status.amount ? "|paid|" : "|free|") });
     if (status.canReroll && (selected === "|info|" || waiting !== undefined)) slots[26] = click("reroll", "|enabled|", { index: waiting });
   }
+  syncSlot(container, m + 15, { text: cells });
   bounty.slots = slots;
   writeBountySlots(container, slots);
 }

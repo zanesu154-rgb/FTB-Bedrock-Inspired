@@ -313,6 +313,7 @@
   "ui.journal.waiting": "En attente",
   "ui.journal.refresh": "Actualiser",
   "ui.journal.refresh_now": "Actualiser",
+  "ui.journal.points": "pts",
   "ui.journal.all": "Tout",
   "ui.journal.done": "Finies",
   "ui.journal.active": "En cours",

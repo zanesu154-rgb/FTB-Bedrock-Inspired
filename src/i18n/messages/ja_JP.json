@@ -313,6 +313,7 @@
   "ui.journal.waiting": "更新待ち",
   "ui.journal.refresh": "更新",
   "ui.journal.refresh_now": "今すぐ更新",
+  "ui.journal.points": "ポイント",
   "ui.journal.all": "すべて",
   "ui.journal.done": "完了",
   "ui.journal.active": "進行中",

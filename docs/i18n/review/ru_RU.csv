@@ -313,6 +313,7 @@
 "ui.journal.waiting","ui","Waiting","Ожидание","pending","","","","","待刷新","sha256:b6acbccae0c175af1991cd44d98f42457b9a9f25d5928d948340c55194b649f1"
 "ui.journal.refresh","ui","Refresh","Обновить","pending","","","","","刷新","sha256:dfe7b9a070f0a6008dcc95a215969cb4b89746714eca9848e472c6553932a22e"
 "ui.journal.refresh_now","ui","Refresh now","Обновить","pending","","","","","立即刷新","sha256:616ef1bc3e77b352821861612c8739a9e21e9ff791bf9ba5a48af7ee7c247e1b"
+"ui.journal.points","ui","pts","очк.","pending","","","","","分","sha256:600e776b8db19e169f8756274327890fa2785454ee573fed020683e82049bee2"
 "ui.journal.all","ui","All","Все","pending","","","","","全部","sha256:1c1a9972271fbf9dcb4c322429f19a561e2eecdb7e567a265251aa980de559e1"
 "ui.journal.done","ui","Done","Готово","pending","","","","","已完成","sha256:b220976f2e132a36dacbf73fc62052d814ece0b78b511963a82e414adf494029"
 "ui.journal.active","ui","Active","В работе","pending","","","","","进行中","sha256:dbbab45f310e3b5db075c986ada43c593f6a2d2e944f73d210e9c449120b80c1"

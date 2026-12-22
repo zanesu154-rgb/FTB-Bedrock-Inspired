@@ -329,11 +329,13 @@ export function bountyRerollStatus(player, { state, benefits, qualifies }, only)
 
 export function rerollBounties(player, only) {
   if (!bountyAvailable(player) || !definition.reroll) return false;
-  const { state, benefits, qualifies } = readBountyBoard(player);
+  const { state, tick, benefits, qualifies } = readBountyBoard(player);
   const slots = rerollSlots(state, definition, benefits.slots, qualifies, only);
   const { cost } = definition.reroll;
   if (!slots.length) return false;
-  const next = { ...state, slots: state.slots.slice() };
+  const next = { ...state, slots: state.slots.map(slot => ({ ...slot })) };
+  // A full refresh starts a new passive period; filling one slot does not.
+  if (only === undefined) rescheduleRefresh(next, tick, effectiveTimings(state).refresh);
   fillOffers(next, definition, slots, qualifies);
   const raw = JSON.stringify(next);
   // Bedrock string dynamic properties are limited to 32767 UTF-8 bytes.

@@ -325,8 +325,10 @@ export function journalDetails(
           ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
           color: [0.7, 0.12, 0.1] as [number, number, number],
         }         }] : []),
-        ...(page.related?.[quest.id] ? [{ related: gate("|related|", d + 3,
-          action(d + 3, "journal_related", box(0, 0, "50%", 14))) }] : []),
+        ...(page.related?.[quest.id] ? [{ related: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
+          // The gate needs a collection panel as its direct parent; the stack is not one.
+          { button: gate("|related|", d + 3, action(d + 3, "journal_related", box(0, 0, "50%", 14))) },
+        ] } }] : []),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
         { tasks: heading("journal_tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
@@ -394,12 +396,41 @@ export function journalDetails(
   controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board) });
   if (board) {
     const m = bountyMetadataStart(d);
-    // Dots fill whatever the caption and the widest expected value leave free.
-    const row = (key: string, slot: number, y: number, widest: string): UiControl => ({
-      ...heading(key, slotCountLabel(slot, {}, HEADING_SCALE, "right").controls![0].text, numberWidth(widest)), ...box(0, y, full, 14),
+    // The dots end right before the value. Its width is only known in game, so the
+    // script reports it in six-unit cells (m + 15) and one line per width is gated.
+    const line = (key: string, y: number, rest: Group[], suffix: Group[] = []): UiControl => ({
+      ...panel, ...box(0, y, full, 14), controls: [{ line: {
+        type: "stack_panel", orientation: "horizontal", size: [full, 10], anchor_from: "bottom_left", anchor_to: "bottom_left",
+        controls: [
+          { caption: { ...label("tzgq.ui." + key, {}, HEADING_SCALE), size: ["default", 10] } },
+          { gap: { type: "panel", size: [3, 10] } },
+          { rest: { ...panel, size: ["fill", 10], controls: rest } },
+          ...suffix,
+        ],
+      } }],
     });
+    const dots = (cells: number): UiControl => ({ ...image("dots"), tiled: true, size: [`100% - ${cells * 6 + 3}px`, 1],
+      anchor_from: "bottom_left", anchor_to: "bottom_left", offset: [0, -1] });
+    const row = (key: string, value: number, y: number, max: number, suffix?: Group[]) => line(key, y, [
+      ...Array.from({ length: max }, (_, i) => ({ ["dots_" + (i + 1)]: gate(`|w${value}:${i + 1}|`, m + 15, dots(i + 1)) })),
+      { value: { ...slotCountLabel(m + value, {}, HEADING_SCALE, "right").controls![0].text, ...box(0, 1, full, 9) } },
+    ], suffix);
+    const price = board.reroll?.cost;
+    const unit: Group[] = !price ? [] : price.type === "scoreboard" ? [
+      { unit_gap: { type: "panel", size: [2, 10] } },
+      { unit: { ...label("tzgq.ui.journal_points", {}, HEADING_SCALE), size: ["default", 10], offset: [0, 1] } },
+    ] : [{ unit: { type: "panel", size: [14, 10], controls: [
+      { icon: icon(rewardArt(price.type === "item" ? { type: "item", itemId: price.itemId, count: 1 } :
+        { type: "xp", amount: 1, unit: "points" }, textures), box(2, -1, 12, 12)) },
+    ] } }];
+    const cost = (y: number): UiControl => ({ ...panel, ...box(0, y, full, 14), controls: [
+      { free: gate("|free|", m + 14, line("journal_cost", 0, [
+        { dots: dots(1) }, { value: { ...label("0", box(0, 1, full, 9), HEADING_SCALE), localize: false, text_alignment: "right" } },
+      ])) },
+      { paid: gate("|paid|", m + 14, row("journal_cost", 12, 0, 7, unit)) },
+    ] });
     const longest = Math.max(board.refreshMinutes, board.cooldownMinutes, board.failedCooldownMinutes, board.abandonCooldownMinutes);
-    const time = longest > 60 ? "23h 59m 59s" : "59m 59s";
+    const time = longest > 60 ? 11 : 7;
     const special = (info: boolean): UiControl => {
       const refresh = info ? "journal_refresh" : "journal_refresh_now";
       return gate(info ? "|info|" : "|special|", 0, {
@@ -410,16 +441,16 @@ export function journalDetails(
           ["waiting", "locked"].map(tag => ({ [tag]: gate("|" + tag + "|", 0, label("tzgq.ui." + (tag === "waiting" ? "bounty_waiting" : "journal_locked"), box(28, 0, 132, 11))) }))),
         { divider: image("title_divider", box(28, 12, 35, 3)) },
         { subtitle: { ...label(board.titleKey, box(28, 16, 132, 10)), color: faded } },
-        ...(info ? ([
-          ["bounty_reputation", "999999"], ["journal_done", "99999"], ["journal_active", "8/8"], ["bounty_refresh", time],
-          ...(board.reroll ? [["journal_cost", "99999"]] : []),
-        ]).map(([key, widest], i): Group => ({ [key]: row(key, m + 8 + i, 36 + i * 19, widest) })) : [
+        ...(info ? [
+          { bounty_reputation: row("bounty_reputation", 8, 36, 7) }, { journal_done: row("journal_done", 9, 55, 6) },
+          { journal_active: row("journal_active", 10, 74, 3) }, { bounty_refresh: row("bounty_refresh", 11, 93, time) },
+          ...(price ? [{ journal_cost: cost(112) }] : []),
+        ] : [
           { requirement: gate("|locked|", 0, { ...panel, ...box(0, 36, full, 14), controls: [
-            { row: row("journal_threshold", m + 13, 0, "999999") },
+            { row: row("journal_threshold", 13, 0, 7) },
           ] }) },
           { refresh: gate("|waiting|", 0, { ...panel, ...box(0, 36, full, 33), controls: [
-            { row: row("bounty_refresh", m + 13, 0, time) },
-            ...(board.reroll ? [{ cost: row("journal_cost", m + 12, 19, "99999") }] : []),
+            { row: row("bounty_refresh", 13, 0, time) }, ...(price ? [{ cost: cost(19) }] : []),
           ] }) },
         ]),
         ...(board.reroll ? [{ actions: gate(info ? "|info|" : "|waiting|", 0, { ...panel, size: [full, full], controls: [

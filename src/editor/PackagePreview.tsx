@@ -748,7 +748,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (paperBoard && board) {
       slots.length = 0;
       const m = bountyMetadataStart(d);
-      const value = (i: number, n: number | string) => addData(m + i, "§r" + n);
+      let cells = "";
+      const value = (i: number, n: number | string) => {
+        cells += "|w" + i + ":" + Math.min(11, Math.ceil(textWidth(String(n)) / 6)) + "|";
+        addData(m + i, "§r" + n);
+      };
       const unlocks = (board.reputation?.unlocks ?? []).flatMap(u => Array<number>(u.slots ?? 0).fill(u.at)).sort((a, b) => a - b);
       addData(1, boardActive ? "" : "|selected|");
       addData(2, boardActive ? "|selected|" : "");
@@ -790,14 +794,16 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       value(10, bounty.active + "/" + board.maxActive);
       value(11, formatCooldown(bounty.nextRefresh - bounty.now));
       if (bounty.price !== undefined) {
-        value(12, bounty.price);
+        const cost = board.reroll!.cost;
+        value(12, cost.type === "item" ? bounty.price + "x" : cost.type === "xp" && cost.unit === "levels" ? "Lv." + bounty.price : bounty.price);
         const waiting = special.includes("|waiting|") ? boardSpecial : undefined;
         const ready = bounty.canRefreshSlot(waiting);
-        addData(m + 14, ready ? "|refreshable|" : "|disabled|");
+        addData(m + 14, (ready ? "|refreshable|" : "|disabled|") + (bounty.price ? "|paid|" : "|free|"));
         if (ready && (waiting !== undefined || !special)) {
           addData(26, "|enabled|", text(waiting === undefined ? "tzgq.ui.journal_refresh" : "tzgq.ui.journal_refresh_now"));
         }
       }
+      addData(m + 15, cells);
     } else if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d);
@@ -1976,10 +1982,9 @@ function layoutPaperControl(control: UiControl, parent: Rect, scene: Scene): UiC
     return item;
   };
   if (size?.[1] === "100%cm") {
-    const data = scene.slots[Number(control.collection_index) - 1]?.data ?? "";
     const height = Math.max(0, ...(control.controls ?? []).flatMap(group => Object.values(group).map(child => {
       const expression = child.bindings?.find(b => b.target_property_name === "#visible")?.source_property_name;
-      return expression && !previewVisible(expression, data) ? 0 : Number(child.size?.[1]) || 0;
+      return expression && !previewVisible(expression, scene.slots[Number(child.collection_index) - 1]?.data ?? "") ? 0 : Number(child.size?.[1]) || 0;
     })));
     return { ...control, size: [size[0], height] };
   }
