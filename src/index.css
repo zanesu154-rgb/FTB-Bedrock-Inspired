@@ -2411,6 +2411,17 @@ dialog.modal-root[open] {
   gap: .25rem;
   padding: .4rem;
 }
+.bounty-rows { grid-template-columns: minmax(0, 1fr); }
+.bounty-rows button {
+  grid-template-columns: 32px minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: .6rem;
+  text-align: left;
+}
+.bounty-row-icon { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.bounty-rows small { display: flex; align-items: center; gap: .35rem; color: var(--muted); }
+.bounty-rows small i { width: 8px; height: 8px; border: 1px solid var(--border-strong); }
 .bounty-sign {
   display: inline-block;
   position: relative;

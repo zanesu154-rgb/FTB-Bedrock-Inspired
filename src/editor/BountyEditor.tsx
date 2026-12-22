@@ -2,7 +2,7 @@ import { MiddleSelect } from "../ui/MiddleSelect";
 import { defaultText, message } from "../i18n/messages";
 import { useState } from "react";
 import { publicUrl } from "../publicUrl";
-import { bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
+import { bountyQuest, bountyUrgency, bountyWood, rarityRibbon } from "../schema/bounty";
 import { bountyWoods, rarity, type Bounty, type BountyBoard, type BountyCost, type BountyPool, type Quest } from "../schema/quest";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -14,6 +14,8 @@ import { Field, projectField } from "./forms/Field";
 import { blankCondition, Conditions, Rewards } from "./forms/EntryCards";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
+import { useCarouselIcon } from "./entityArtMotion";
+import { ResourceField } from "./ResourcePicker";
 
 export const defaultBoardTitleKey = "tzgq.bounty.board";
 const asset = (file: string) => publicUrl(`template/Quests_RP/textures/tzgq/bounty/${file}.png`);
@@ -74,6 +76,20 @@ function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
   </span>;
 }
 
+/** The journal has no signs, so its bounties are listed by icon, title and rarity. */
+function OfferRow({ offer }: { offer: Bounty }) {
+  const state = useEditor();
+  const release = useReleaseArt();
+  const icon = useCarouselIcon(editorArtwork(offer.icon, state.iconUrls, release, state.uploadedIconIds), offer.icon);
+  const level = offer.rarity ?? "common";
+  return <>
+    {icon ? <img alt="" className="bounty-row-icon editor-icon" src={icon} /> : <span className="bounty-row-icon" />}
+    <span>{localized(state.lang, state.locale, offer.titleKey)}
+      <small><i style={{ background: rarityRibbon[level] }} />{message(state.siteLocale, `tzgq.ui.bounty_rarity_${level}`)}</small>
+    </span>
+  </>;
+}
+
 /** Edits one bounty, from the properties dialog or directly in the journal book. */
 export function bountyActions(offer: Bounty) {
   const state = useEditor.getState();
@@ -129,6 +145,7 @@ export function BountyEditor() {
     set({ ...board, pools }, offerText(offer, state.siteLocale));
   };
   const selection = board.pools.flatMap(pool => pool.bounties.map(offer => ({ pool, offer }))).find(({ offer }) => offer.id === selected);
+  const journal = state.skinId === "journal";
   const count = board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
   const reputation = board.reputation;
   return <section className="bounty-editor">
@@ -184,8 +201,8 @@ export function BountyEditor() {
         </MiddleSelect></label>
         <button disabled={board.pools.length <= 1} onClick={() => update({ pools: board.pools.filter(entry => entry !== pool) })}>{uiText("ui.removePool")}</button>
       </div>
-      <div className="bounty-cards">{pool.bounties.map(offer => <button key={offer.id} onClick={() => select(offer.id)}>
-        <Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span>
+      <div className={journal ? "bounty-cards bounty-rows" : "bounty-cards"}>{pool.bounties.map(offer => <button key={offer.id} onClick={() => select(offer.id)}>
+        {journal ? <OfferRow offer={offer} /> : <><Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span></>}
       </button>)}</div>
       <button disabled={count >= 64 || pool.bounties.length >= 16} onClick={() => append(pool)}>+ {uiText("ui.bounty")}</button>
     </details>)}
@@ -204,7 +221,8 @@ export function BountyEditor() {
 
 function CostFields({ cost, onChange }: { cost: BountyCost; onChange: (cost: BountyCost) => void }) {
   return <>
-    {cost.type === "item" && <Field label={uiText("ui.itemID")} value={cost.itemId} onCommit={itemId => onChange({ ...cost, itemId })} />}
+    {cost.type === "item" && <ResourceField advanced field="bounty.reroll.itemId" target={{ kind: "item", id: cost.itemId }}
+      onCommit={itemId => onChange({ ...cost, itemId })} />}
     {cost.type === "scoreboard" && <Field label={uiText("ui.scoreboard")} value={cost.objective} onCommit={objective => onChange({ ...cost, objective })} />}
     {cost.type === "xp" && <label className="field">{uiText("ui.unit")}<MiddleSelect value={cost.unit} onChange={event => onChange({ ...cost, unit: event.target.value as "points" | "levels" })}>
       <option value="levels">{uiText("ui.levels")}</option><option value="points">{uiText("ui.xpPoints")}</option>
@@ -219,31 +237,34 @@ function OfferEditor({ offer, onChange, onClose, onDelete }: {
   offer: Bounty; onChange: (patch: Partial<Bounty>) => void; onClose: () => void; onDelete?: () => void;
 }) {
   const state = useEditor();
+  const journal = state.skinId === "journal";
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
   const { entries, conditionText, namespace } = bountyActions(offer);
-  return <Modal title={uiText("ui.bountyDetails")} onClose={onClose} onSubmit={() => {}} footer={null}>
-    <Sign offer={offer} hanging={false} />
+  return <Modal title={uiText("ui.bountyDetails")} onClose={onClose} onSubmit={() => {}} hideCancel
+    footer={<button type="button" className="ghost" onClick={onClose}>{uiText("ui.close")}</button>}>
+    {!journal && <Sign offer={offer} hanging={false} />}
     <div className="bounty-fields">
+      <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <Field label={uiText("ui.title")} {...projectField(state.lang, state.locale, offer.titleKey)} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
       <label className="field">{uiText("ui.description")}<textarea value={description.value} placeholder={description.placeholder}
         onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} />
         {description.fallbackLabel && <small className="field-hint">{description.fallbackLabel}</small>}
       </label>
-      <BountyIcon value={offer.icon} onCommit={icon => onChange({ icon })} />
       <label className="field">{uiText("ui.rarity")}<MiddleSelect value={offer.rarity ?? "common"} onChange={e => onChange({ rarity: e.target.value as Bounty["rarity"] })}>
         {rarity.options.map(value => <option key={value} value={value}>{message(state.siteLocale, `tzgq.ui.bounty_rarity_${value}`)}</option>)}
       </MiddleSelect></label>
-      <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
+      {/* Signs and their exclamation mark exist only in the graph styles; the saved values are kept. */}
+      {!journal && <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => onChange({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
         <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value)}</option>)}
-      </MiddleSelect></label>
+      </MiddleSelect></label>}
       <Numeric label="ui.weight" value={offer.weight} min={1} onChange={weight => weight && onChange({ weight })} />
       <Numeric label="ui.reputationEarned" value={offer.reputation} onChange={reputation => reputation !== undefined && onChange({ reputation })} />
       <Numeric label="ui.reputationLostOnFailure" value={offer.failReputation} onChange={failReputation => onChange({ failReputation })} />
       <Numeric label="ui.reputationLostOnAbandonment" value={offer.abandonReputation} onChange={abandonReputation => onChange({ abandonReputation })} />
       <Numeric label="ui.timeLimitGameMinutes" value={offer.timeLimitMinutes} min={0.1} step={0.1} max={1440} onChange={timeLimitMinutes => onChange({ timeLimitMinutes })} />
       <label><input type="checkbox" checked={!!offer.noDeath} onChange={e => onChange({ noDeath: e.target.checked })} /> {uiText("ui.noDeaths")}</label>
-      <label><input type="checkbox" checked={!!offer.wanted} onChange={e => onChange({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>
+      {!journal && <label><input type="checkbox" checked={!!offer.wanted} onChange={e => onChange({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>}
     </div>
     <h3>{uiText("ui.conditions")}</h3>
     <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} limit={6} />
