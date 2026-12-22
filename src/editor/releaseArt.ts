@@ -5,9 +5,10 @@ import type { OfficialCatalog } from "./officialCatalog";
 import entityAliases from "./entityArtAliases.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { editorIconUrl, shownIcon } from "../skin/itemArt";
-import type { Quest, QuestConfig } from "../schema/quest";
+import type { Condition, Quest, QuestConfig } from "../schema/quest";
 import { bountyArtConfig } from "../schema/bounty";
-import { questCarousel } from "../schema/anyOf";
+import { carouselMembers, questCarousel } from "../schema/anyOf";
+import { conditionIconItem } from "../schema/conditionArt";
 import { bundleIcons, carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
@@ -339,11 +340,23 @@ export function releaseEntityIcons(art: ReleaseArt | undefined, id: string): str
 export function carouselFrames(quest: Pick<Quest, "icon" | "iconIds" | "conditions">, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
   const members = questCarousel(quest);
   if (!members || (members.kind !== "icon" && uploadedIds?.has(quest.icon))) return undefined;
-  const frames = members.ids.flatMap(id => {
-    const url = members.kind === "entity"
-      ? releaseEntityIcon(art, id) ?? editorArtwork(id + "_spawn_egg", urls, art, uploadedIds)
-      : editorArtwork(id, urls, art, uploadedIds);
-    return url ? [url] : [];
-  });
+  const frames = members.ids.flatMap(id => memberIcon(members.kind, id, urls, art, uploadedIds) ?? []);
   return frames.length > 1 ? frames : undefined;
+}
+
+/** Entities use their rendered art; the spawn egg is only the last resort, as in the exported pack. */
+function memberIcon(kind: string, id: string, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
+  return kind === "entity"
+    ? urls["entity:" + id] ?? releaseEntityIcon(art, id) ?? editorArtwork(id + "_spawn_egg", urls, art, uploadedIds)
+    : editorArtwork(id, urls, art, uploadedIds);
+}
+
+/** Editor art for a condition's target slot: the same picture or carousel conditionArt exports. */
+export function conditionIcon(condition: Condition, urls: Record<string, string | null>, art?: ReleaseArt, uploadedIds?: ReadonlySet<string>) {
+  const members = carouselMembers(condition);
+  const sequence = members?.ids.flatMap(id => memberIcon(members.kind, id, urls, art, uploadedIds) ?? []);
+  if (sequence && sequence.length > 1) return { icon: sequence[0], sequence };
+  const entity = "entityId" in condition ? condition.entityId : undefined;
+  const id = entity ?? conditionIconItem(condition);
+  return { id, icon: id ? memberIcon(entity ? "entity" : "item", id, urls, art, uploadedIds) : undefined };
 }

@@ -1,5 +1,4 @@
-import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
-import { useEditor } from "../store/editorStore";
+import { useCarouselIcon } from "./entityArtMotion";
 import type { QuestState } from "../export/contract";
 import type { QuestVisibility, Shape } from "../schema/quest";
 import { resolveFrame, resolveNodeHover, resolvePanelTexture, visualFrameShape, type SkinId } from "../skin/frames";
@@ -23,10 +22,7 @@ export function NodeArtwork({ skin, shape, state, icon, entityId, sequence, sele
   /** The exported page layer already draws this node: keep only the hit area and editor overlays. */
   exported?: boolean;
 }) {
-  const animate = useEditor(state => state.animateIconSequences);
-  const entityImage = useAnimatedEntityIcon(icon, entityId);
-  const carousel = useAnimatedIconSequence(sequence ?? [], animate);
-  const image = sequence && sequence.length > 1 ? carousel : entityImage;
+  const image = useCarouselIcon(icon, entityId, sequence);
   const visualShape = visualFrameShape(skin, shape);
   const source = resolveFrame(skin, shape, state);
   const frame = source && publicUrl(source);
