@@ -1,5 +1,5 @@
 import { isResourceId, recipeStations, type Recipe, type RecipeCell, type RecipeStation } from "../schema/quest";
-import { itemKey, itemOf, RECIPE_CELL_LIMIT, RECIPE_WAY_LIMIT, stationLayouts, withWays } from "../schema/recipe";
+import { itemKey, itemOf, RECIPE_CELL_LIMIT, RECIPE_WAY_LIMIT, stationLayouts, withFuel, withWays } from "../schema/recipe";
 import { ITEM_FAMILIES } from "../skin/itemFamilies";
 
 export type SourceRecipe = { station: RecipeStation; inputs: (RecipeCell | null)[]; output: RecipeCell; shapeless?: true };
@@ -154,7 +154,7 @@ export function unpackRecipe(line: string): SourceRecipe | undefined {
 /** Turns listed recipes for one result into one a quest can keep. More than one take turns in the picture. */
 export function fromSources([source, ...others]: SourceRecipe[], id: string): Recipe {
   const { station, inputs, output, shapeless } = source;
-  return withWays({ id, station, inputs, output, ...(shapeless ? { shapeless } : {}) }, [inputs, ...others.map(other => other.inputs)].slice(0, RECIPE_WAY_LIMIT));
+  return withWays({ id, station, inputs, output, ...(shapeless ? { shapeless } : {}) }, [inputs, ...others.map(other => other.inputs)].slice(0, RECIPE_WAY_LIMIT).map(way => withFuel(station, way)));
 }
 
 /** Recipes that can share one picture: same station, same kind of crafting, same result and count. */

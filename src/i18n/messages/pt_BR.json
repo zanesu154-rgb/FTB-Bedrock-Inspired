@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "O texto de {p0} em {p1} não pode conter quebras de linha.",
   "validation.iconSequenceP0HasP1FramesTheLimit": "A sequência de ícones {p0} tem {p1} quadros. O limite é {p2}. Apenas os primeiros {p2} quadros serão exportados.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "O limite de contratos ativos não pode exceder o número inicial de espaços.",
-  "validation.theBoardCanHaveUpTo8Slots": "O quadro pode ter até 8 espaços após desbloquear melhorias.",
+  "validation.theBoardCanHaveUpTo8Slots": "O quadro mostra no máximo {max} espaços ao mesmo tempo. Os espaços iniciais somados aos liberados por reputação dão {n}, então os extras não aparecem. Isso não limita o total de contratos.",
   "validation.theBoardCanHaveUpTo64Bounties": "Todos os quadros juntos podem ter até 64 contratos.",
   "validation.addAtLeastOneBountyPool": "Adicione pelo menos um grupo de contratos.",
   "validation.duplicateBountyPoolIDP0": "ID de grupo de contratos duplicado: {p0}",

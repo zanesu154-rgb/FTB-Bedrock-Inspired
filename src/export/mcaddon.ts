@@ -188,6 +188,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     timeIcons: timeIconStatus(input),
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || (
+    // These can be drawn as they are. Without a picture there would be nothing to press to correct them.
+    !["bounty.active", "bounty.unlock", "bounty.pool_unlock", "bounty.offer_unlock", "bounty.limit", "recipe.input", "recipe.output", "bounty.recipe.input", "bounty.recipe.output"].includes(issue.code) &&
     !["layout.margin", "layout.phoneWidth", "lang.missing", "bounty.lang.missing", "lang.escape", "bounty.lang.escape"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
   ));
   const gate = exportGate(issues, input.confirmOverLimit === true);

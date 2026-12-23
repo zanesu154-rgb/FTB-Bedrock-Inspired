@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { catalogLocale, type SiteLocale } from "../i18n/registry";
 import { publicUrl } from "../publicUrl";
 import { resolveProjectText } from "../schema/projectText";
@@ -8,8 +8,8 @@ import { potionName } from "../schema/potions";
 import { cellAt, itemKey, itemOf, type CellSlot, slotCarousel, stationLayouts } from "../schema/recipe";
 import { editorIconUrl } from "../skin/itemArt";
 import { useEditor } from "../store/editorStore";
-import { useAnimatedIconSequence } from "./entityArtMotion";
-import { useReleaseArt } from "./releaseArt";
+import { useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
+import { releaseItemIcons, useReleaseArt } from "./releaseArt";
 import { describeResource } from "./resourceCatalog";
 import { ResourceArt } from "./ResourcePicker";
 import { useResourceNames } from "./useResourceNames";
@@ -63,4 +63,67 @@ export function CellArt({ cell, frames }: { cell: RecipeCell | null; frames?: st
     <ResourceArt icon={icon} entityId={key} label={name} />
     {cell?.count && cell.count > 1 ? <b className="recipe-count">{cell.count}</b> : null}
   </>;
+}
+
+const pictures = new Map<string, Promise<HTMLImageElement>>();
+function picture(url: string) {
+  let pending = pictures.get(url);
+  if (!pending) {
+    pending = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url;
+    });
+    pictures.set(url, pending);
+    pending.catch(() => pictures.delete(url));
+  }
+  return pending;
+}
+
+/** Item art is 64 pixels for 16 units. */
+const DETAIL = 4;
+
+/**
+ * A recipe to look at. The station and its items are painted into one bitmap: as separate images the browser rounds
+ * each to whole screen pixels by itself, and at some zoom levels the items sit a pixel beside their slots.
+ */
+export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const describe = useItemDescription();
+  const release = useReleaseArt();
+  const animate = useEditor(state => state.animateIconSequences);
+  const { art, size, inputs, output } = stationLayouts[recipe.station];
+  const slots: [CellSlot, readonly (readonly [number, number])[]][] = [...inputs.map((places, i): [CellSlot, typeof places] => [i, places]), ["output", [output]]];
+  const items = slots.flatMap(([slot, places]) => {
+    const cell = cellAt(recipe, slot);
+    const keys = slotCarousel(recipe, slot)?.ids ?? (cell ? [itemKey(cell.items[0])] : []);
+    const looks = keys.length === 1 ? releaseItemIcons(release, keys[0]) : [];
+    const frames = looks.length > 1 ? looks : keys.map(key => key ? describe(key).icon ?? "" : "");
+    return places.map(at => ({ at, cell, frames }));
+  });
+  const frame = useIconFrame(animate && items.some(item => item.frames.length > 1));
+  const drawn = JSON.stringify(items.map(({ at, frames }) => [at, frames.length ? frames[frame % frames.length] : ""]));
+  useEffect(() => {
+    let current = true;
+    const station = publicUrl(`template/Quests_RP/textures/tzgq/recipe/${art}.png`);
+    const icons = JSON.parse(drawn) as [[number, number], string][];
+    void Promise.all([station, ...icons.map(([, url]) => url)].map(url => url ? picture(url).catch(() => undefined) : undefined)).then(([base, ...images]) => {
+      const context = canvas.current?.getContext("2d");
+      if (!current || !context) return;
+      context.imageSmoothingEnabled = false;
+      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+      if (base) context.drawImage(base, 0, 0, size[0] * DETAIL, size[1] * DETAIL);
+      images.forEach((image, i) => {
+        const [[x, y]] = icons[i];
+        if (image) context.drawImage(image, x * DETAIL, y * DETAIL, 16 * DETAIL, 16 * DETAIL);
+      });
+    });
+    return () => { current = false; };
+  }, [art, size, drawn]);
+  return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0], height: size[1] }}>
+    <canvas ref={canvas} className="recipe-art" width={size[0] * DETAIL} height={size[1] * DETAIL} />
+    {items.map(({ at: [x, y], cell }, i) => cell?.count && cell.count > 1
+      ? <span key={i} className="recipe-cell-art" style={{ left: x, top: y, width: 16, height: 16 }}><b className="recipe-count">{cell.count}</b></span> : null)}
+  </div>;
 }

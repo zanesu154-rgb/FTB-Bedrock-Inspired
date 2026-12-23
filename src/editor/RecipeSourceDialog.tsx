@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { recipeMaterialsText } from "../export/recipeText";
+import { message } from "../i18n/messages";
 import type { SiteLocale } from "../i18n/registry";
 import type { Quest } from "../schema/quest";
 import { conditionTargets } from "../schema/anyOf";
@@ -17,7 +18,7 @@ const PAGE = 60;
 
 /** Recipes of the game and of imported packs, one row per result. Items the quest asks for come first. */
 export function RecipeSourceDialog({ quest, onPick, onClose }: { quest: Quest; onPick: (recipes: SourceRecipe[]) => void; onClose: () => void }) {
-  const { packCatalog, locale } = useEditor();
+  const { packCatalog, locale, siteLocale } = useEditor();
   const describe = useItemDescription();
   const [vanilla, setVanilla] = useState<string[]>();
   const [failed, setFailed] = useState(false);
@@ -109,7 +110,7 @@ export function RecipeSourceDialog({ quest, onPick, onClose }: { quest: Quest; o
           }}>
             <span className="recipe-row-art"><CellArt cell={ways.length > 1 ? { items: recipe.output.items } : recipe.output} /></span>
             <span><strong>{cellName(recipe.output)}</strong>
-              <small>{[...new Set(ways.map(way => station(way.recipe)))].join(uiText("validation.separator"))}{" · "}
+              <small>{[...new Set(ways.map(way => station(way.recipe)))].join(message(siteLocale, "validation.separator"))}{" · "}
                 {ways.length > 1 ? uiText("ui.recipe.wayCount").replace("{n}", String(ways.length)) : materials(recipe)}</small></span>
             {ways.length > 1 && <b aria-hidden="true">›</b>}
           </button>

@@ -50,6 +50,11 @@ const idle = () => () => {};
 const zero = () => 0;
 const readFrame = () => frame;
 
+/** Counts up with every icon change on the page; stays 0 while nothing moves. */
+export function useIconFrame(enabled = true) {
+  return useSyncExternalStore(enabled ? subscribe : idle, enabled ? readFrame : zero, zero);
+}
+
 export function useAnimatedIconSequence(frames: readonly string[], enabled = true): string | undefined {
   const animated = enabled && frames.length > 1;
   const index = useSyncExternalStore(animated ? subscribe : idle, animated ? readFrame : zero, zero);

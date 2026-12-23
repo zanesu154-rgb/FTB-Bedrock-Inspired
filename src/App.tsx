@@ -387,7 +387,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
             ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.appearance"]] as const).map(([key,label]) =>
               <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}><MiddleText>{uiText(label)}</MiddleText></button>)}
         </nav>}
-        <Center fullHeight={full} liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} />
+        <Center fullHeight={full} liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} issues={issues} />
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
           <Aside phone={!!phone} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
         </BottomPanel>
@@ -839,7 +839,7 @@ function ToolIcon({ label, icon, onClick }: { label: string; icon: keyof typeof 
   </button>;
 }
 
-function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { fullHeight: number; liveOnly: boolean; phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
+function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty, issues }: { issues: Issue[]; fullHeight: number; liveOnly: boolean; phone: Phone; host: HTMLDivElement | null; bountyOpen: boolean; onBounty: (open: boolean) => void }) {
   const state = useEditor();
   const previewLocale = state.locale;
   const fallbackSources = useMemo(() => {
@@ -854,6 +854,8 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
   }, [state.display, state.config, state.lang, previewLocale]);
   const [simulation, setSimulation] = useState(DEFAULT_SIMULATION);
   const input = useTouchTools(JSON.stringify([state.campaignId, state.chapterId, state.pageId]));
+  const openBoard = useBoard();
+  const boardError = bountyOpen && issues.find(issue => issue.severity === "error" && issue.code.startsWith("bounty.") && (!issue.loc?.boardId || issue.loc.boardId === openBoard?.id));
   const touchGraph = (phone || input.touch) && !bountyOpen && state.display === "graph";
   const [zoom, setZoom] = useState<"fit" | "100" | "200">("fit");
   const [reference, setReference] = useState<string | null>(null);
@@ -960,6 +962,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
       {!phone && <div ref={setProofPanel} className="proof-panel" />}
       {phone === "portrait" && fallbackLabels}
       {state.placementMessage && <p role="status" className="editor-status">{uiText(state.placementMessage)}</p>}
+      {boardError && <p role="alert" className="editor-status">{boardError.message}</p>}
       <div className="canvas-content" style={phoneHeight ? { height: phoneHeight, flex: "none" } : undefined}>
         {bountyOpen && !state.config.bounties ? <p className="preview-message">{uiText("ui.enableTheBountyBoardInProperties")}</p> :
           !bountyOpen && state.display === "list" ? <ListPreview /> : <TouchGraph.Provider

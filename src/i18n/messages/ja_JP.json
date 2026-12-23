@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "{p1}の{p0}テキストには改行を含められません。",
   "validation.iconSequenceP0HasP1FramesTheLimit": "アイコン列{p0}には{p1}フレームあります。上限は{p2}フレームです。先頭の{p2}フレームのみエクスポートされます。",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "受注中の懸賞の上限は初期スロット数以下にしてください。",
-  "validation.theBoardCanHaveUpTo8Slots": "掲示板のスロット数はアップグレード解放後も最大8個です。",
+  "validation.theBoardCanHaveUpTo8Slots": "掲示板に同時に表示できるスロットは最大 {max} 個です。初期スロットと評判による解放の合計が {n} 個のため、超えた分は表示されません。懸賞の総数とは関係ありません。",
   "validation.theBoardCanHaveUpTo64Bounties": "登録できる懸賞は、すべての掲示板を合わせて最大64件です。",
   "validation.addAtLeastOneBountyPool": "懸賞プールを1つ以上追加してください。",
   "validation.duplicateBountyPoolIDP0": "懸賞プールIDが重複しています：{p0}",

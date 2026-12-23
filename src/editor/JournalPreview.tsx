@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
-import { CellArt, RecipePicture } from "./RecipePicture";
+import { RecipeCanvas } from "./RecipePicture";
 import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
@@ -539,7 +539,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
         const line = (part: string) => { const key = `tzgq.detail.${detailId}.recipe.${index}.${part}`; const value = text(key); return value === key ? "" : value; };
         return <div key={recipe.id} className="journal-recipe" data-journal-recipe={index}>
           <p><McText text={line("title")} /></p>
-          <RecipePicture recipe={recipe}>{(slot, cell, style, place, frames) => (cell || frames) && <span key={`${slot}_${place}`} className="recipe-cell-art" style={style}><CellArt cell={cell} frames={frames} /></span>}</RecipePicture>
+          <RecipeCanvas recipe={recipe} />
           <p className="journal-recipe-materials"><McText text={line("materials")} /></p>
           {fields?.recipe(index)}
         </div>;

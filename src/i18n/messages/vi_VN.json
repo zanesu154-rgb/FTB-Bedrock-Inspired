@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "Văn bản {p0} của {p1} không được xuống dòng.",
   "validation.iconSequenceP0HasP1FramesTheLimit": "Chuỗi biểu tượng {p0} có {p1} khung hình. Giới hạn là {p2}. Chỉ {p2} khung hình đầu tiên được xuất.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "Giới hạn nhiệm vụ thưởng đang thực hiện không được vượt quá số ô ban đầu.",
-  "validation.theBoardCanHaveUpTo8Slots": "Bảng có thể có tối đa 8 ô sau khi mở khóa các nâng cấp.",
+  "validation.theBoardCanHaveUpTo8Slots": "Bảng hiển thị tối đa {max} ô cùng lúc. Số ô ban đầu cộng với ô mở khóa bằng danh tiếng là {n}, nên phần dư sẽ không hiện. Điều này không giới hạn tổng số nhiệm vụ thưởng.",
   "validation.theBoardCanHaveUpTo64Bounties": "Tất cả các bảng cộng lại có tối đa 64 nhiệm vụ thưởng.",
   "validation.addAtLeastOneBountyPool": "Thêm ít nhất một nhóm nhiệm vụ thưởng.",
   "validation.duplicateBountyPoolIDP0": "ID nhóm nhiệm vụ thưởng bị trùng: {p0}",

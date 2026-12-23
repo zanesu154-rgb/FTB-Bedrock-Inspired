@@ -144,6 +144,22 @@ it("shows a bounty's recipes too", async () => {
   expect(read("Quests_BP/scripts/generated/bounty.js")).not.toContain("recipes");
 });
 
+it("still draws the preview while a recipe or a board is unfinished", async () => {
+  const config = sample([blankRecipe("r", "smithing")]);
+  config.bounties = [{ id: "board", titleKey: "board", icon: "book", slots: 8, maxActive: 1, refreshMinutes: 5, cooldownMinutes: 5, failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
+    unlock: { questId: "gone" }, reputation: { objective: "rep", unlocks: [{ at: 1, slots: 4 }] },
+    pools: [{ id: "pool", weight: 1, requires: { questId: "gone" }, bounties: [{ id: "hunt", titleKey: "title", descriptionKey: "text", icon: "book", weight: 1, reputation: 1,
+      conditions: [{ id: "check", type: "checkmark" }], rewards: [{ id: "xp", type: "xp", unit: "levels", amount: 1 }] }] }] }];
+  const { lang, skin } = withLang(config);
+  Object.assign(lang.en_US, { board: "Board", title: "Hunt", text: "Text" });
+  for (const id of ["adrift", "btb", "journal"] as const) {
+    const input = { config, lang, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame };
+    const { chestUi } = await buildPackFiles(input, true);
+    expect(chestUi, id).toHaveProperty("tzgq_quest_book");
+    await expect(buildPackFiles(input), id).rejects.toThrow();
+  }
+});
+
 it("exports nothing new without recipes", async () => {
   const { files, raw, read } = await build("adrift", loadSampleConfig());
   expect([...files.keys()].filter(path => path.includes("/recipe/"))).toEqual([]);
@@ -177,6 +193,7 @@ it("shortens a materials line that needs more than two rows", () => {
 it("counts equal ingredients together and keeps cells when the station changes", () => {
   const recipe = withCell(withCell(blankRecipe("a"), 0, cell("stick")), 5, cell("stick", 2));
   expect(recipeMaterials(recipe).map(entry => entry.count)).toEqual([3]);
+  expect(withStation(withCell(blankRecipe("b"), 4, cell("iron_ore")), "furnace").inputs).toEqual([cell("iron_ore"), cell("coal")]);
   expect(withStation(recipe, "furnace").inputs).toEqual([cell("stick"), cell("stick", 2)]);
   expect(withStation({ ...recipe, shapeless: true }, "anvil").shapeless).toBeUndefined();
   expect(withStation(filled("furnace"), "smithing").inputs).toEqual([cell("iron_ingot"), cell("iron_ingot"), null]);
@@ -192,6 +209,7 @@ it("reports incomplete recipes and too many of them", () => {
     return validate(config, { lang, skin, siteLocale: "en_US" }).filter(issue => issue.code.startsWith("recipe.")).map(issue => [issue.code, issue.loc?.field]);
   };
   expect(check([filled("anvil")])).toEqual([]);
+  expect(blankRecipe("b", "furnace").inputs).toEqual([null, cell("coal")]);
   expect(check([filled("anvil"), blankRecipe("b", "furnace")])).toEqual([["recipe.input", "recipes.1"], ["recipe.output", "recipes.1"]]);
   expect(check(recipeStations.slice(0, 5).map(filled))).toEqual([["recipe.limit", "recipes"]]);
   expect(check([withCell(filled("furnace"), 0, cell("a,b,c,d,e,f,g,h,i"))])).toEqual([["recipe.items", "recipes.0"]]);

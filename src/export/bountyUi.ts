@@ -102,7 +102,8 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   { width, height, inset, innerX, innerWidth, top, footer, footerY }: {
     width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
   }, language?: LangPack, index = 0): UiControl {
-  const count = boardSlots(board);
+  // The game never opens more slots than this (scripts/bounty/board.js).
+  const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
   const offers = board.pools.flatMap(pool => pool.bounties);
   const prices = rerollPrices(board);
   const columns = Math.min(count, 4), rows = Math.ceil(count / columns);

@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "Le texte {p0} de {p1} ne peut pas contenir de saut de ligne.",
   "validation.iconSequenceP0HasP1FramesTheLimit": "La séquence d’icônes {p0} compte {p1} images. La limite est de {p2}. Seules les {p2} premières images seront exportées.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "La limite de primes actives ne peut pas dépasser le nombre initial d’emplacements.",
-  "validation.theBoardCanHaveUpTo8Slots": "Le tableau peut comporter jusqu’à 8 emplacements après déblocage des améliorations.",
+  "validation.theBoardCanHaveUpTo8Slots": "Le tableau affiche au plus {max} emplacements à la fois. Les emplacements de départ et ceux débloqués par la réputation totalisent {n} : les emplacements en trop n’apparaîtront pas. Le nombre total de primes n’est pas concerné.",
   "validation.theBoardCanHaveUpTo64Bounties": "Tous les tableaux réunis peuvent contenir jusqu’à 64 primes.",
   "validation.addAtLeastOneBountyPool": "Ajoutez au moins un groupe de primes.",
   "validation.duplicateBountyPoolIDP0": "ID de groupe de primes en double : {p0}",
