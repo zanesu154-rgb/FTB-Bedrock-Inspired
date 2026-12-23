@@ -1,6 +1,6 @@
 # 链接任务
 
-状态：已实现，计划 v1.11.0。来源：DC ¿Blatant，2026-12-22。前置与章节规则见 [deps-chapters.md](deps-chapters.md)，连线见 [hidden-edges.md](hidden-edges.md)。
+状态：已实现，v1.11.0。来源：DC ¿Blatant，2026-12-22。前置与章节规则见 [deps-chapters.md](deps-chapters.md)，连线见 [hidden-edges.md](hidden-edges.md)。
 
 ## 1. 目标
 
