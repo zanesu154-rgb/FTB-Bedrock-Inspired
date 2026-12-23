@@ -5,12 +5,12 @@ import type { Chapter, Quest, QuestVisibility } from "../schema/quest";
 
 // Mirror of chest.js. These read-only slots survive clicks on the corresponding
 // buttons. Keep the tags identical so the exported gates drive both views.
-export function flowNodeTag(index: number, visibility: QuestVisibility, status: QuestState, selected: boolean) {
+export function flowNodeTag(index: number, visibility: QuestVisibility, status: QuestState) {
   const n = index % JOURNAL_FLOW_SLOTS.group;
   if (visibility === "hidden") return "";
   if (visibility === "secret") return "|q" + n + "|";
   const badge = status === "locked" ? "l" : status === "claimable" ? "r" : status === "complete" ? "c" : "";
-  return (selected ? "|s" : "|n") + n + "||v" + n + "|" + (badge ? "|" + badge + n + "|" : "");
+  return "|n" + n + "||v" + n + "|" + (badge ? "|" + badge + n + "|" : "");
 }
 
 export function flowNavigationTag(prev: boolean, next: boolean, ribbons: string[]) {
@@ -30,7 +30,7 @@ type FlowSlot = {
 
 export type FlowView = { page: BuiltPage; rootData: string; slots: FlowSlot[] };
 
-export function journalFlowView(page: BuiltPage, chapters: Chapter[], selected: Quest, actions: {
+export function journalFlowView(page: BuiltPage, chapters: Chapter[], actions: {
   visibility: (quest: Quest) => QuestVisibility;
   status: (quest: Quest) => QuestState;
   unlocked: (chapter: Chapter) => boolean;
@@ -49,7 +49,7 @@ export function journalFlowView(page: BuiltPage, chapters: Chapter[], selected: 
   for (const [i, quest] of page.flow!.nodes.entries()) {
     const vis = actions.visibility(quest);
     const group = d + offsets.states + Math.floor(i / offsets.group);
-    const tag = flowNodeTag(i, vis, actions.status(quest), quest.id === selected.id);
+    const tag = flowNodeTag(i, vis, actions.status(quest));
     write(group, (slots[group - 1]?.data ?? "") + tag);
     if (vis === "visible") {
       write(i + 1, "|enabled|", { questId: quest.id, label: actions.text(quest.titleKey), activate: () => actions.pick(quest) });

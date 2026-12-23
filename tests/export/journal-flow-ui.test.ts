@@ -70,9 +70,10 @@ it("exports a fixed journal sheet with full-height scroll content, centred narro
   expect(children(nodeUI.secret).press).toBeUndefined();
   const custom = children(children(layer).node_16);
   gate(custom.normal, d + 12, "|n0|");
-  gate(custom.selected, d + 12, "|s0|");
+  // The task last opened from the sheet looks like any other: its pressed frame read as a stuck button.
+  expect(custom.selected).toBeUndefined();
   expect(custom.icon).toMatchObject({ offset: [4, 4], size: [13, 13] });
-  expect(children(custom.selected).press.collection_index).toBe(17);
+  expect(children(custom.normal).press.collection_index).toBe(17);
   const shared = children(journalDetails(pages, undefined, new Map())).journal_shared;
   const entry = children(children(shared).footer).flowchart;
   gate(entry, d + 1, "|flowchart|");
