@@ -111,7 +111,10 @@ try {
     assert.equal(await board.locator('[data-ui-control="refresh_time"]').innerText(), "30s");
     const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
     assert.equal(await refresh.isDisabled(), true);
-    assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), mobile ? "0.5" : "0.55");
+    // The signs have a drawn disabled button; BTB dims the ordinary one.
+    const inactive = board.locator('[data-ui-control="inactive_face"]');
+    if (mobile) assert.match(await inactive.getAttribute("data-texture"), /sign_button_disabled$/);
+    else assert.equal(await inactive.evaluate(node => getComputedStyle(node).opacity), "0.55");
     if (!mobile) {
       await refresh.hover();
       await refresh.getByText("你需要 7 x 绿宝石").waitFor();
