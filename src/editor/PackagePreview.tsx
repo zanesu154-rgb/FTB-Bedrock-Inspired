@@ -1,4 +1,5 @@
 import "./journalRewardDialog.css";
+import { signBoard, signInk, signKey } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
@@ -904,19 +905,25 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     } else if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d, page.detailSlots);
+      const signs = signBoard(skinId);
       for (let index = 0; index < Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board)); index++) {
         const entry = bounty.slots[index];
         const locked = index >= bounty.capacity;
         if (entry && "offer" in entry && (!locked || entry.status !== "offered")) {
           const { offer, status, deadline } = entry;
           const wood = bountyWood(offer);
-          addData(1 + index, `|bty:${status}||wood:${wood}||urg:${status === "failed" ? "none" : bountyUrgency(offer)}|`, text(offer.titleKey));
+          const urgency = status === "failed" ? "none" : bountyUrgency(offer);
+          const sign = signs && signStatus(entry, bounty.now);
+          addData(1 + index, sign ? `|bty:${status}||urg:${urgency}||ink:${signInk(wood)}|${sign.status ? `|badged||st:${sign.status}|` : "|plain|"}`
+            : `|bty:${status}||wood:${wood}||urg:${urgency}|`, text(offer.titleKey));
           addData(9 + index, artifact?.bountyIcons.get(offer.id) ?? "");
           addData(21 + index, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
           addData(metadata + BOUNTY_SLOT_LIMIT + index, `|offer:${offer.id}|`);
-          if (status === "active" && deadline !== undefined) addData(metadata + index, formatCooldown(deadline - bounty.now));
+          if (sign) { if (sign.text) addData(metadata + index, sign.text); }
+          else if (status === "active" && deadline !== undefined) addData(metadata + index, formatCooldown(deadline - bounty.now));
         } else {
           addData(1 + index, locked ? "|barrier||rep_locked|" : "|barrier||slot_empty|");
+          if (signs) addData(21 + index, "textures/tzgq/bounty/hanging_sign_oak_no_chains");
           if (!locked) addData(metadata + index, formatCooldown((entry && "readyAt" in entry ? entry.readyAt : bounty.nextRefresh) - bounty.now));
         }
       }
@@ -925,9 +932,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       addData(20, "", text("tzgq.ui.switch_campaign"));
       addData(29, "", text("tzgq.ui.close"));
       if (bounty.price !== undefined) {
-        addData(19, bounty.canRefresh ? "|enabled|" : "|disabled|");
-        addData(30, `|${bounty.affordable ? "price" : "need"}:${bounty.price}|`);
+        const price = `|${bounty.affordable ? "price" : "need"}:${bounty.price}|`;
+        addData(19, (bounty.canRefresh ? "|enabled|" : "|disabled|") + (signs ? price : ""));
+        if (!signs) addData(30, price);
       }
+      if (signs) addData(30, "", text("tzgq.ui.back"));
     }
     const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
     for (const entry of controls) {
@@ -1326,6 +1335,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           if (skinId === "journal") onBounty(false);
           else setClosed(true);
         }
+        else if (index === 30 && signBoard(skinId)) onBounty(false);
         else if (index >= 1 && index <= BOUNTY_SLOT_LIMIT) {
           const entry = bounty.slots[index - 1];
           if (entry && "offer" in entry) { setBountyAbandon(false); setDetail(String(entry.instance)); }
@@ -1943,19 +1953,20 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const dataLabel = control.text === "#text"
     ? scene.paperBoard && slot?.data?.includes("|show|") ? slot.label : (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
     : control.text === "#hover_text" ? (slot?.data ?? "") : undefined;
-  const label = dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
+  const label = (control.text === "#text" && !scene.paperBoard && !scene.flowSlots ? signText(control, slot?.data ?? "", scene.text) : undefined) ?? dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
   const flowPort = !!scene.flowSlots && name === "viewport";
-  const descScroll = scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "chapter_port" || flowPort;
+  const descScroll = name === "signs_port" || scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "chapter_port" || flowPort;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
   const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
-  const wraps = scene.paperBoard && control.text === "#text" || name === "description" ||
+  const about = name === "sign_about";
+  const wraps = about || scene.paperBoard && control.text === "#text" || name === "description" ||
     // Journal condition names have one line and end in "...".
     name === "name" && !(scene.paperBoard && rect.height <= 12) || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.
@@ -1980,7 +1991,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ...(name === "page_layer" ? { zIndex: "auto" } : {}),
       pointerEvents: name.startsWith("custom_bg") ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
       overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
+      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: about ? "8px" : fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
       flip={flipBook(control)} /> :
@@ -1990,6 +2001,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflowWrap: wraps ? "anywhere" : undefined,
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
+      ...(about ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.floor(rect.height / 8), overflow: "hidden" } : {}),
     }}>{label && <McText text={label} />}</div>}
     {canScroll ? <div className="preview-scroll-extent" style={{
       position: "relative", height: scene.pageSize.height, pointerEvents: "none",
@@ -2039,6 +2051,27 @@ function boundTexture(source: string | undefined, slot: { data?: string; texture
   if (!prefix || !slot?.data) return slot?.texture ?? slot?.data;
   const length = Number(prefix[1]);
   return source!.startsWith("('%.") ? slot.data.slice(0, length) : slot.data.slice(length);
+}
+
+/** The text a sign builds from its slot: a language key for the bounty in it, or the slot's own key or value. */
+function signText(control: UiControl, data: string, text: (key: string) => string) {
+  const source = control.bindings?.find(binding => binding.target_property_name === "#text")?.source_property_name ?? "";
+  const part = /^\(\('tzgq\.bounty\.sign\.' .* \+ '\.(name|about|rarity)'\)$/.exec(source)?.[1];
+  if (part) {
+    const id = /\|offer:([^|]+)\|/.exec(data)?.[1];
+    return id ? text(signKey(id, part as "name")) : "";
+  }
+  return data.startsWith("tzgq.") ? text(data) : undefined;
+}
+
+/** What the script writes in the corner of a sign. The simulation has no progress of its own, so an accepted bounty shows none. */
+function signStatus({ offer, status, deadline }: { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; deadline?: number }, now: number): { status?: string; text?: string } {
+  if (status === "failed") return { status: "failed", text: "tzgq.ui.bounty_timed_out" };
+  if (status === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
+  if (status === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000) } : {};
+  if (deadline !== undefined) return { status: "time", text: formatCooldown(deadline - now) };
+  const [only] = offer.conditions;
+  return { text: `0/${offer.conditions.length > 1 ? offer.conditions.length : "count" in only ? only.count ?? 1 : 1}` };
 }
 
 /** The lottery's idle strip: a looping offset animation ("@chest.tzgq_lot_slide_<cells>", one cell of 34 a second). */

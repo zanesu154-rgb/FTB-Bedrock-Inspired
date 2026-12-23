@@ -1,0 +1,232 @@
+import { BOUNTY_SLOT_LIMIT, boardSlots, bountyPage } from "../schema/bounty";
+import type { BountyBoard } from "../schema/quest";
+import type { SkinId } from "../skin/frames";
+import { active, bountyAssets as assets, box, button, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
+import { hasTag, rewardArt } from "./detailUi";
+import type { LangPack } from "../schema/lang";
+import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
+import type { UiControl } from "./jsonUi";
+import { NORMALIZED_HOVER } from "./statusBadge";
+import { subtractAll } from "./uiExpression";
+
+type Color = [number, number, number];
+type Group = Record<string, UiControl>;
+
+/** The default skin draws its bounty board as signs (docs/spec/bounty-signs.md). BTB and the journal have boards of their own. */
+export const signBoard = (skin: SkinId) => skin !== "btb" && skin !== "journal";
+export const signsContent = (index: number) => `bounty_signs_${index}`;
+
+/** Pale planks take dark ink, dark planks take white with a shadow. */
+const darkWoods = new Set(["spruce", "jungle", "warped", "mangrove", "dark_oak", "crimson"]);
+export const signInk = (wood: string) => darkWoods.has(wood) ? "light" : "dark";
+const inks: Record<"dark" | "light", { color: Color; shadow: boolean }> = {
+  dark: { color: [0.2, 0.13, 0.05], shadow: false }, light: { color: [1, 1, 1], shadow: true },
+};
+const shade = "textures/ui/Black";
+const scrollBar = 6;
+
+/** Each slot past the first ones opens at a reputation, lowest first. */
+export const slotThresholds = (board: Pick<BountyBoard, "reputation">) =>
+  (board.reputation?.unlocks ?? []).flatMap(unlock => Array<number>(unlock.slots ?? 0).fill(unlock.at)).sort((a, b) => a - b);
+export const unlockKey = (at: number) => `tzgq.bounty.unlock.${at}`;
+export const signKey = (id: string, part: "name" | "about" | "rarity") => `tzgq.bounty.sign.${id}.${part}`;
+
+/**
+ * Two hanging signs side by side make one 30-texel card; two cards share a row. The scale is the largest that
+ * fits the width and still shows two rows. Also lays out the editor's board, so both always agree.
+ */
+export function signLayout(width: number, height: number, count: number) {
+  const column = Math.floor((width - scrollBar) / 2);
+  const s = Math.max(3, Math.floor(4 * Math.min((column - 6) / 30, (height - 6) / 32)) / 4);
+  const row = 16 * s + 4;
+  const nameY = 6 * s + 4;
+  const statusY = 16 * s - 14;
+  return {
+    s, column, row, width: 30 * s, height: 16 * s,
+    contentHeight: Math.ceil(count / 2) * row + 2,
+    at: (index: number) => ({ x: index % 2 * column + (column - 30 * s) / 2, y: 2 + Math.floor(index / 2) * row }),
+    icon: { x: 3.9 * s, y: 6 * s + 3, size: 10 * s - 21 },
+    plate: { x: 2.4 * s, y: 16 * s - 15, width: 8.6 * s, height: 12 },
+    // Text stops short of the edge by almost two texels of the plank.
+    text: { x: 11.8 * s, y: nameY, width: 15.45 * s, aboutY: nameY + 11, aboutHeight: 8 * Math.min(3, Math.floor((statusY - nameY - 11) / 8)), statusY },
+  };
+}
+
+const offerKey = (part: string) => `(('tzgq.bounty.sign.' + ${subtractAll(NORMALIZED_HOVER, "'|offer:'", "'|'")}) + '.${part}')`;
+
+/** A label whose text is a language key the script put into the slot. */
+const bound = (slot: number, expression: string, control: UiControl, marker?: string): UiControl => ({
+  ...control, type: "label", text: "#text", localize: true, collection_index: slot,
+  bindings: [details, hover, view(expression, "#text"), ...(marker ? [view(hasTag(marker), "#visible")] : [])],
+});
+
+function card(board: BountyBoard, position: number, metadataStart: number, layout: ReturnType<typeof signLayout>, language?: LangPack): UiControl {
+  const { s, text, icon, plate } = layout;
+  const slot = position + 1, sign = 20 + slot, status = metadataStart + position, offer = status + BOUNTY_SLOT_LIMIT;
+  const { x, y } = layout.at(position);
+  const threshold = slotThresholds(board)[position - board.slots];
+  const plank = (left: number) => image(assets + "hanging_sign_oak_no_chains", left, 6 * s, 14 * s, 10 * s, 2);
+  const backing = (left: number) => image(assets + "hanging_sign_oak_backing", left, 0, 16 * s, 16 * s);
+  const backingTexture = `((${NORMALIZED_HOVER} - '_no_chains') + '_backing')`;
+  const badge = { x: text.x + text.width - 8, y: text.statusY + 1 };
+  const plateText = (key: string): UiControl => ({ ...label(key, plate.x, plate.y + 2, plate.width, true), layer: 6, font_scale_factor: 0.8 });
+  const ink = (tone: "dark" | "light"): UiControl => keyed(slot, panel({
+    ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
+      { sign_name: bound(offer, offerKey("name"), { ...box(text.x, text.y, text.width, 10), ...inks[tone], text_alignment: "left" }) },
+      { sign_about: bound(offer, offerKey("about"), { ...box(text.x, text.aboutY, text.width, text.aboutHeight), ...inks[tone], text_alignment: "left", font_scale_factor: 0.8 }) },
+      ...[["plain", text.width], ["badged", text.width - 11]].map(([kind, width]) => ({ [`status_${kind}`]: keyed(slot, panel({
+        ...box(text.x, text.statusY, Number(width), 10), controls: [
+          { status: bound(status, NORMALIZED_HOVER, { ...box(0, 0, Number(width), 10), ...inks[tone], text_alignment: "right", font_scale_factor: 0.9 }) },
+        ],
+      }), `|${kind}|`) })),
+    ],
+  }), `|ink:${tone}|`);
+  return panel({ ...box(x, y, layout.width, layout.height), layer: 1, controls: [
+    { backing: texture(sign, backing(0), backingTexture, "_no_chains") },
+    { backing_right: texture(sign, backing(14 * s), backingTexture, "_no_chains") },
+    { sign: texture(sign, plank(s), NORMALIZED_HOVER, "_no_chains") },
+    { sign_right: texture(sign, plank(15 * s), NORMALIZED_HOVER, "_no_chains") },
+    { offer_icon: texture(8 + slot, image("textures/tzgq/start_concealed_hidden", icon.x, icon.y, icon.size, icon.size, 4)) },
+    ...["red", "orange"].map(urgency => ({ [`urg_${urgency}`]: keyed(slot,
+      image(assets + `icon_exclamation_point_${urgency}`, 1.9 * s, 6 * s + 4, s, 4 * s, 5), `|urg:${urgency}|`) })),
+    { plate: { ...image(shade, plate.x, plate.y, plate.width, plate.height, 4), alpha: 0.68 } },
+    { rarity: bound(offer, offerKey("rarity"), { ...box(plate.x, plate.y + 2, plate.width, 9), layer: 6, text_alignment: "center", font_scale_factor: 0.8 }, "|offer:") },
+    { ink_dark: ink("dark") },
+    { ink_light: ink("light") },
+    { failed: keyed(slot, image(BOUNTY_FAILED_TEXTURE, badge.x, badge.y, 8, 8, 5), "|st:failed|") },
+    { submit: keyed(slot, image("textures/tzgq/start_badge_complete", badge.x, badge.y, 8, 8, 5), "|st:submit|") },
+    { ready: keyed(slot, image("textures/tzgq/start_badge_claimable", badge.x, badge.y, 8, 8, 5), "|st:ready|") },
+    { timed: keyed(slot, image("textures/ui/timer", badge.x, badge.y, 8, 8, 5), "|st:time|") },
+    // Cooling down and locked slots: a barrier, what it is on the plate, and what it waits for beside it.
+    { barrier: keyed(slot, image(assets + "barrier", icon.x, icon.y, icon.size, icon.size, 4), "|barrier|") },
+    { refill: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
+      { caption: plateText("tzgq.ui.bounty_refilling") },
+      { clock: image("textures/ui/timer", text.x, text.aboutY + 1, 8, 8, 5) },
+      { time: bound(status, NORMALIZED_HOVER, { ...box(text.x + 11, text.aboutY, text.width - 11, 10), ...inks.dark, text_alignment: "left" }) },
+    ] }), "|slot_empty|") },
+    ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
+      { caption: plateText("tzgq.ui.locked") },
+      { need: { ...label(unlockKey(threshold), text.x, text.aboutY, text.width), size: [text.width, 20], ...inks.dark } },
+    ] }), "|rep_locked|") }]),
+    { select: button(slot, s, 6 * s, 28 * s, 10 * s, [
+      { highlight: panel({ ...box(0, 0, 28 * s, 10 * s), allow_clipping: false, controls: [
+        { face: { ...image("textures/tzgq/start_hover", 0, 0, 28 * s, 10 * s), alpha: 0.3 } },
+        { goal_tooltip: goalTooltip(board.pools.flatMap(pool => pool.bounties), offer, position % 2 ? -5 : 28 * s + 5,
+          position > 1 ? 10 * s : 0, position > 1, Math.min(TOOLTIP_MAX_WIDTH, layout.column - 16), language) },
+      ] }) },
+    ], "|bty:") },
+  ] });
+}
+
+export function bountySignsUi(board: BountyBoard, metadataStart: number,
+  { width, height, innerX, innerWidth, top }: { width: number; height: number; innerX: number; innerWidth: number; top: number },
+  releaseTextures: ReadonlyMap<string, string>, language: LangPack | undefined, index: number): { root: UiControl; content: UiControl } {
+  const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
+  const side = { x: 7, y: 7, width: innerX - 11, height: height - 14 };
+  const portHeight = height - top - 7;
+  const layout = signLayout(innerWidth, portHeight, count);
+  const cost = board.reroll?.cost;
+  const inset = 7, textWidth = side.width - 2 * inset;
+  const dark = inks.dark;
+  // Planks keep their proportions; the last one is cut to the space left.
+  const plankHeight = side.width * 10 / 14;
+  const planks = Array.from({ length: Math.ceil(side.height / plankHeight) }, (_, i): Group =>
+  {
+    const part = Math.min(1, (side.height - i * plankHeight) / plankHeight);
+    return { [`plank_${i}`]: { ...image(assets + "hanging_sign_oak_no_chains", 0, i * plankHeight, side.width, plankHeight * part, 1),
+      ...(part < 1 ? { uv: [0, 0], uv_size: [14, Math.max(1, Math.round(10 * part))] } : {}) } };
+  });
+  const edge = (x: number, y: number, w: number, h: number): UiControl => ({ ...image(shade, x, y, w, h, 2), alpha: 0.5 });
+  // Label above value: several languages are too long for one line at this width.
+  const datum = (name: string, caption: string, y: number, value: Group[]): Group => ({ [`side_${name}`]: panel({
+    ...box(inset, y, textWidth, 21), layer: 4, controls: [
+      { caption: { ...label(caption, 0, 0, textWidth), ...dark, font_scale_factor: 0.8 } },
+      ...value,
+    ],
+  }) });
+  const value = (slot: number): UiControl => keyed(slot, { ...label("#hover_text", 0, 10, textWidth), ...dark, localize: false });
+  const prices = cost ? rerollPrices(board) : [];
+  const priceArt = cost && cost.type !== "scoreboard" ? rewardArt(cost.type === "item" ? { type: "item", itemId: cost.itemId, count: 1 } :
+    { type: "xp", amount: 1, unit: "points" }, releaseTextures) : undefined;
+  const priceText = (amount: number) => cost?.type === "scoreboard" ? `${amount} ${cost.objective}` : cost?.type === "xp" && cost.unit === "levels" ? `Lv.${amount}` : `x${amount}`;
+  let y = 8;
+  const next = (step: number) => { const at = y; y += step; return at; };
+  const data = [
+    datum("reputation", "tzgq.ui.bounty_reputation", next(23), [{ reputation: value(17) }]),
+    datum("refresh", "tzgq.ui.bounty_refresh", next(23), [{ refresh_time: value(18) }]),
+    ...(cost ? [datum("cost", "tzgq.ui.bounty_price", next(23), [
+      ...(priceArt ? [{ price_icon: image(priceArt, 0, 9, 10, 10, 1) }] : []),
+      ...prices.flatMap(amount => ([["price", dark], ["need", { color: [0.66, 0.06, 0.04] as Color, shadow: false }]] as const).map(([mode, tone]): Group => ({
+        [`${mode}_${amount}`]: keyed(19, { ...label(priceText(amount), priceArt ? 13 : 0, 10, textWidth - (priceArt ? 13 : 0)), ...tone, localize: false }, `|${mode}:${amount}|`),
+      }))),
+    ])] : []),
+  ];
+  const price = () => costTooltip(prices, 160, index, language, 19);
+  const command = (name: string, slot: number, caption: string, at: number, gated = false): Group => {
+    const size = [textWidth, 17] as const;
+    const face = image(assets + "hanging_sign_dark_oak_no_chains", 0, 0, ...size);
+    const text: UiControl = { ...label(caption, 0, 4, size[0], true), layer: 8, shadow: true };
+    return { [name]: panel({ ...box(inset, at, ...size), layer: 4, controls: [
+      { face: gated ? keyed(slot, face, "|enabled|") : face },
+      { caption: gated ? keyed(slot, text, "|enabled|") : text },
+      ...(gated ? [
+        { inactive_face: keyed(slot, { ...face, alpha: 0.5 }, "|disabled|") },
+        { inactive_caption: keyed(slot, { ...text, color: [0.62, 0.58, 0.52], shadow: false }, "|disabled|") },
+      ] : []),
+      { press: button(slot, 0, 0, ...size, [{ highlight: panel({ ...box(0, 0, ...size), allow_clipping: false, controls: [
+        { surface: { ...image("textures/tzgq/start_hover", 0, 0, ...size), alpha: 0.35 } },
+        ...(gated ? [{ tooltip: price() }] : []),
+      ] }) }], gated ? "|enabled|" : undefined) },
+      // A button without a press action, so the price also shows while it can't be paid.
+      ...(gated ? [{ inactive: keyed(slot, {
+        ...box(0, 0, ...size), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight", controls: [{ highlight: price() }],
+      }, "|disabled|") }] : []),
+    ] }) };
+  };
+  y += 2;
+  const commands = [
+    ...(cost ? [command("reroll", 19, "tzgq.ui.bounty_reroll", next(20), true)] : []),
+    command("campaigns", 20, "tzgq.ui.switch_campaign", next(20)),
+    command("return", 30, "tzgq.ui.back", next(20)),
+  ];
+  const closeX = width - 7 - 16;
+  const content: UiControl = {
+    ...box(0, 0, 1, layout.contentHeight), size: ["100%", layout.contentHeight], type: "collection_panel", collection_name: "container_items",
+    controls: Array.from({ length: count }, (_, position): Group => ({ [`bounty_slot_${position + 1}`]: card(board, position, metadataStart, layout, language) })),
+  };
+  const root: UiControl = {
+    ...keyed(0, panel({
+      anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
+      controls: [
+        { frame: image("textures/tzgq/start_canvas", 0, 0, width, height, 0) },
+        { heading: { ...label(board.titleKey, innerX, 8, innerWidth - 20, true), color: [0.16, 0.16, 0.16], shadow: false } },
+        { sidebar: panel({ ...box(side.x, side.y, side.width, side.height), layer: 1, controls: [
+          ...planks,
+          { edge_top: edge(0, 0, side.width, 2) }, { edge_bottom: edge(0, side.height - 2, side.width, 2) },
+          { edge_left: edge(0, 2, 2, side.height - 4) }, { edge_right: edge(side.width - 2, 2, 2, side.height - 4) },
+          ...data, ...commands,
+        ] }) },
+        { inner: panel({ ...box(innerX, top, innerWidth, portHeight), layer: 1, controls: [
+          { canvas_shade: image("textures/tzgq/chest_panel_shade", 0, 0, innerWidth, portHeight) },
+          { signs_port: { ...box(1, 1, innerWidth - 2, portHeight - 2), type: "panel", layer: 2, clips_children: true, controls: [{
+            "scroll@common.scrolling_panel": {
+              ...box(0, 0, 1, 1), size: ["100%", "100%"],
+              $show_background: false, $scrolling_content: `chest.${signsContent(index)}`,
+              $scroll_size: [scrollBar - 1, "100%"], $scroll_size_touch: [scrollBar - 1, "100%"],
+              $scroll_bar_left_padding_size: [0, 0], $scroll_bar_right_padding_size: [0, 0],
+              $scroll_bar_left_padding_size_touch: [0, 0], $scroll_bar_right_padding_size_touch: [0, 0],
+              $scroll_bar_contained_touch: false, $view_port_size_touch: ["fill", "100%"],
+              $scroll_box_visible_touch: true, $scroll_track_image_control: "common.empty_panel",
+              $scroll_box_mouse_image_control: "chest.graph_scroll_thumb", $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+              $scrolling_pane_size: ["100%", "100%"], $scrolling_pane_offset: [0, 0],
+            } as UiControl,
+          }] } },
+        ] }) },
+        { close: button(29, closeX, 4, 16, 16, [{ icon: image("textures/tzgq/start_close", 5, 5, 6, 6) }]) },
+      ],
+    }), bountyPage(index)),
+    bindings: [details, hover, view(hasTag(bountyPage(index)), "#visible"), view(active, "#enabled")],
+  };
+  return { root, content };
+}
+

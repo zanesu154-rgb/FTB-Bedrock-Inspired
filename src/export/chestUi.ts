@@ -24,6 +24,7 @@ import { PIN_START, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "
 import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
 import type { UiBinding, UiControl } from "./jsonUi";
 import { bountyBoardUi, bountyMetadataStart } from "./bountyUi";
+import { bountySignsUi, signBoard, signsContent } from "./bountySigns";
 import { bountyDetailUi } from "./detailUi";
 import { boardControl, BOUNTY_PAGE, bountyDetailId, bountyQuest, BOUNTY_CAMPAIGN } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
@@ -388,6 +389,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
   const bountyControls = journal ? paperBoards.map((board, index) => ({ [boardControl("tzgq_journal_board", index)]: board.book }))
+    : signBoard(skin) ? boards.map((board, index) => {
+      const signs = bountySignsUi(board, bountyMetadataStart(modalStart - detailSlots, detailSlots),
+        { ...frame, innerX: chrome.inset + BOOK_SIDEBAR_WIDTH, innerWidth: book.width, top: chrome.top }, releaseTextures, language, index);
+      scrollContents[signsContent(index)] = signs.content;
+      return { [boardControl("tzgq_bounty_board", index)]: signs.root };
+    })
     : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
     ...frame, ...chrome, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
     innerWidth: book.width, footerY: chrome.top + book.height,

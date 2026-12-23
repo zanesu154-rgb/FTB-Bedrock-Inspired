@@ -2137,5 +2137,12 @@
   "tzgq.ui.route_more": "ほか %1 件",
   "tzgq.ui.route_closed": "別のルートを選択済み",
   "tzgq.ui.route_chosen": "「%1」を選択しました。ほかのルートは閉じられました。",
-  "validation.wideDetailSlots": "。条件または報酬が 6 件を超えるクエストがあるため、{slots} スロット多く使っています。"
+  "validation.wideDetailSlots": "。条件または報酬が 6 件を超えるクエストがあるため、{slots} スロット多く使っています。",
+  "tzgq.ui.bounty_price": "更新費用",
+  "tzgq.ui.bounty_refilling": "補充中",
+  "tzgq.ui.bounty_unlock": "評判 %1 が必要",
+  "tzgq.ui.bounty_hand_in": "納品可能",
+  "tzgq.ui.bounty_claim_now": "受取可能",
+  "tzgq.ui.bounty_timed_out": "時間切れ",
+  "tzgq.ui.bounty_lost": "失敗"
 }

@@ -43,6 +43,7 @@ import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
+import { signBoard } from "./bountySigns";
 import { exclusiveGroups } from "../schema/exclusive";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
@@ -218,6 +219,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
   const journal = input.skin.id === "journal";
+  const signs = signBoard(input.skin.id) && !!input.config.bounties?.length;
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
@@ -234,6 +236,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         if (output.includes("@journal")) {
           output = output.replace(/^\/\/ @journal-begin\n([\s\S]*?)^\/\/ @journal-end\n/gm, journal ? "$1" : "")
             .replace(/\/\*@journal\*\/(.*?)\/\*@end\*\//g, journal ? "$1" : "");
+        }
+        if (output.includes("@signs")) {
+          output = output.replace(/^\/\/ @signs-begin\n([\s\S]*?)^\/\/ @signs-end\n/gm, signs ? "$1" : "")
+            .replace(/\/\*@signs\*\/(.*?)\/\*@end\*\//g, signs ? "$1" : "");
         }
         if (path === "Quests_BP/scripts/progress/store.js") {
           output = output.replace(/^\/\/ @reveal-begin\n([\s\S]*?)^\/\/ @reveal-end\n/gm, reveal ? "$1" : "")
@@ -523,10 +529,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const release = releaseTextures.get(id) ?? releaseTextures.get(nodeReleaseKey(id) ?? "");
       return release && !release.startsWith("textures/tzgq/strips/") ? release : resolveForeground(id, uploads.has(id)).texture;
     };
-    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.detailStart, icon, journal, built.detailSlots));
+    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.detailStart, icon, journal, built.detailSlots, signs));
     if (journal) copyTexture(input, put, "bounty/barrier.png");
     else for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
-    addBountyLanguage(boards, detailLang, itemNames);
+    addBountyLanguage(boards, detailLang, itemNames, signs);
   }
   const paperText = (strings: Record<string, string>) => {
     colorDescriptions(input.config, strings);
@@ -549,7 +555,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
     addSelectedSeriesLanguage(translated, input.config, journal);
-    if (bounty) addBountyLanguage(boards, translated, names);
+    if (bounty) addBountyLanguage(boards, translated, names, signs);
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
       paperText(translated.en_US);

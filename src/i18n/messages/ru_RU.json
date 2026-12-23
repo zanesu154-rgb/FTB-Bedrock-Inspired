@@ -2137,5 +2137,12 @@
   "tzgq.ui.route_more": "ещё %1",
   "tzgq.ui.route_closed": "Выбран другой путь",
   "tzgq.ui.route_chosen": "Выбран путь «%1». Остальные пути закрыты.",
-  "validation.wideDetailSlots": " В книге есть задание, где больше 6 условий или наград, поэтому занято ещё {slots} слотов."
+  "validation.wideDetailSlots": " В книге есть задание, где больше 6 условий или наград, поэтому занято ещё {slots} слотов.",
+  "tzgq.ui.bounty_price": "Цена обновления",
+  "tzgq.ui.bounty_refilling": "Пополнение",
+  "tzgq.ui.bounty_unlock": "Нужна репутация: %1",
+  "tzgq.ui.bounty_hand_in": "Можно сдать",
+  "tzgq.ui.bounty_claim_now": "Забрать",
+  "tzgq.ui.bounty_timed_out": "Время вышло",
+  "tzgq.ui.bounty_lost": "Провалено"
 }
