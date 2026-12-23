@@ -242,7 +242,7 @@ it("reuses a navigation slot for related journal entries and still excludes hidd
   expect(rows()).toContain(node("ready").titleKey);
 });
 
-it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 2], [1, 8, 8]])(
+it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 3], [1, 8, 9], [99, 100, 57]])(
   "draws journal progress %i/%i at %i UI units", (count, target, width) => {
     const { detailSlots } = loadRuntime<{ detailSlots: (...args: unknown[]) => Slot[] }>(
       "ui/chestDetail.js", ["detailSlots"], {});

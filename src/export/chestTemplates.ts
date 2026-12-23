@@ -131,7 +131,7 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
         Object.assign(output, expand(layer, variables, stack));
         continue;
       }
-      const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+|journal_progress_\d+)$/);
+      const reference = key.match(/^(.*)@chest\.(tzgq_tpl_\w+|journal_progress_(?:one_)?\d+)$/);
       if (!reference) {
         output[key] = expand(child, variables, stack);
         continue;

@@ -1,5 +1,5 @@
 import { journalDetails } from "./journalDetailUi";
-import { boardRowsName, journalUi, journalFlowPages } from "./journalUi";
+import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
@@ -313,7 +313,7 @@ function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -342,7 +342,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
   const journal = skin === "journal";
   const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground) : undefined;
-  const layout = paper && journalUi(pages, modalStart - DETAIL_SLOTS, paper.controls);
+  const layout = paper && journalUi(pages, modalStart - DETAIL_SLOTS, paper.controls, undefined, 0, 0, journalLines);
   const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons),
   })));

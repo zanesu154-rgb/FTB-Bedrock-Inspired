@@ -6,6 +6,7 @@ import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
   DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
+  VANILLA_TOOLTIP,
 } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
@@ -89,6 +90,8 @@ const nearWhite = (color: UiControl["color"]) => !color || color.every(channel =
 // paper sheet, journal buttons, and ink so the text stays readable.
 function paperDialog(control: UiControl): UiControl {
   const walk = (item: UiControl, name: string) => {
+    // Tooltips keep their dark frame, so their text stays light.
+    if (item.controls?.some(group => group.background?.texture === VANILLA_TOOLTIP)) return;
     if (item.texture === "textures/tzgq/start_canvas") item.texture = "textures/tzgq/journal/journal_sheet";
     const face = item.controls?.find(group => group.face)?.face;
     if (face?.texture === "textures/tzgq/start_hover") {
@@ -264,15 +267,17 @@ const numberWidth = (text: string) => textWidth(text) + 1;
 // Count text as compactCount writes it, so the slot never outgrows its box.
 const countText = (value: number) => value < 1000 ? String(value) : value < 1e6 ? "9.9k" : "9.9m";
 
-// The slot carries the filled width in UI units alongside the ordinary condition-state tag. Each
-// condition index shares one definition across all quests in the book.
-function progressBar(slot: number): UiControl {
+// The slot carries the filled width in UI units alongside the ordinary condition-state tag. The script
+// rounds it to steps of three: every condition of every quest draws its own bar when the book opens, so
+// each possible width costs opening time. A condition with a total of 1 is either empty or full.
+const BAR_STEP = 3;
+function progressBar(slot: number, single: boolean): UiControl {
+  const widths = single ? [60] : Array.from({ length: 60 / BAR_STEP }, (_, i) => (i + 1) * BAR_STEP);
   return {
     ...panel, ...box(0, 0, full, full), controls: [
       { track: image("bar_bg") },
-      ...Array.from({ length: 59 }, (_, i) => ({
-        ["fill_" + (i + 2)]: gate("|bar:" + (i + 2) + "|", slot,
-          { ...image("bar_fill", box(0, 0, i + 2, 3)), layer: 1 }),
+      ...widths.map(width => ({
+        ["fill_" + width]: gate("|bar:" + width + "|", slot, { ...image("bar_fill", box(0, 0, width, 3)), layer: 1 }),
       })),
     ],
   };
@@ -334,8 +339,9 @@ export function journalDetails(
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + 5 + i;
-          const bar = "journal_progress_" + i;
-          definitions[bar] ??= progressBar(status);
+          const single = entry.type !== "scoreboard" && (!("count" in entry) || (entry.count ?? 1) === 1);
+          const bar = "journal_progress_" + (single ? "one_" : "") + i;
+          definitions[bar] ??= progressBar(status, single);
           const total = countText(entry.type === "scoreboard" ? entry.min : "count" in entry && typeof entry.count === "number" ? entry.count : 1);
           const countWidth = numberWidth(`${total}/${total}`);
           const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";

@@ -57,7 +57,9 @@ it("exports a fixed journal sheet with full-height scroll content, centred narro
   expect(firstNode).toMatchObject({ offset: [26, 26], size: [28, 28] });
   const button = children(children(firstNode).normal).press;
   expect(button).toMatchObject({ offset: [-2, -2], size: [32, 32], collection_index: 1 });
-  for (const state of ["default", "hover", "pressed"]) {
+  // A click hides the sheet before the button is released, so a pressed face would stay on.
+  expect(button.pressed_control).toBe("default");
+  for (const state of ["default", "hover"]) {
     expect(children(button)[state].texture).toMatch(new RegExp("journal_node_" + state + "$"));
   }
   const nodeUI = children(firstNode);
