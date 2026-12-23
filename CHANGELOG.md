@@ -12,6 +12,8 @@
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
+## [1.11.0] - 2026-12-24
+
 ### 新增
 
 - 链接任务（[规范](docs/spec/linked-quests.md)）：同一个任务可以显示在同一系列的多个页面上。
@@ -532,7 +534,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.10.1...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.9.0...v1.9.1

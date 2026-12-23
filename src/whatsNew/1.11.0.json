@@ -1,0 +1,46 @@
+{
+  "version": "1.11.0",
+  "date": "2026-12-24",
+  "items": {
+    "zh_CN": [
+      "新增「链接任务」：同一个任务可以显示在同一系列的多个页面上，进度只有一份，奖励只能领一次。",
+      "在任务上右键或长按，选「添加链接到…」；也可以在空白处选「链接任务…」，或复制任务后「粘贴为链接」。",
+      "点开链接会留在当前页。链接的位置、大小和形状可以单独设置，还能先隐藏，等原任务可见后再出现。"
+    ],
+    "en_US": [
+      "New: linked quests. Show one quest on several pages of the same series. Progress is shared, and rewards can only be claimed once.",
+      "Right-click or long-press a quest and choose \"Also show on…\". You can also choose \"Link a quest…\" on an empty spot, or copy quests and \"Paste as links\".",
+      "Opening a link keeps players on the current page. Each link has its own position, size and shape, and can stay hidden until the quest itself is visible."
+    ],
+    "ja_JP": [
+      "新機能「リンクしたクエスト」：1 つのクエストを同じシリーズの複数のページに表示できます。進行状況は共通で、報酬を受け取れるのは 1 回だけです。",
+      "クエストを右クリックまたは長押しして「別のページにも表示…」を選びます。空いている場所の「クエストをリンク…」や、コピー後の「リンクとして貼り付け」も使えます。",
+      "リンクを開いても今のページから移動しません。位置、大きさ、形はリンクごとに設定でき、元のクエストが見えるまで隠すこともできます。"
+    ],
+    "ko_KR": [
+      "새 기능 '링크된 퀘스트': 한 퀘스트를 같은 시리즈의 여러 페이지에 표시할 수 있습니다. 진행도는 공유되고 보상은 한 번만 받을 수 있습니다.",
+      "퀘스트를 우클릭하거나 길게 눌러 '다른 페이지에도 표시…'를 선택하세요. 빈 곳에서 '퀘스트 링크…'를 고르거나, 복사한 뒤 '링크로 붙여넣기'를 써도 됩니다.",
+      "링크를 열어도 현재 페이지에 머무릅니다. 위치, 크기, 모양은 링크마다 정할 수 있고, 원래 퀘스트가 보일 때까지 숨길 수도 있습니다."
+    ],
+    "vi_VN": [
+      "Mới: nhiệm vụ liên kết. Hiện một nhiệm vụ trên nhiều trang của cùng một chuỗi. Tiến độ dùng chung và phần thưởng chỉ nhận được một lần.",
+      "Nhấp chuột phải hoặc nhấn giữ một nhiệm vụ rồi chọn \"Hiện thêm ở trang khác…\". Bạn cũng có thể chọn \"Liên kết nhiệm vụ…\" ở chỗ trống, hoặc sao chép rồi \"Dán thành liên kết\".",
+      "Mở liên kết thì người chơi vẫn ở trang hiện tại. Mỗi liên kết có vị trí, kích thước và hình dạng riêng, và có thể ẩn cho đến khi thấy được nhiệm vụ gốc."
+    ],
+    "ru_RU": [
+      "Новое: связанные задания. Одно задание можно показать на нескольких страницах одной серии. Прогресс общий, а награду можно получить только один раз.",
+      "Нажмите на задание правой кнопкой или удерживайте его и выберите «Показать и на другой странице…». Можно также выбрать «Связать задание…» на пустом месте или скопировать задания и «Вставить как ссылки».",
+      "Открыв ссылку, игрок остаётся на той же странице. Положение, размер и форма у каждой ссылки свои, и её можно скрывать, пока не видно само задание."
+    ],
+    "fr_FR": [
+      "Nouveau : les quêtes liées. Affichez une même quête sur plusieurs pages d'une série. La progression est partagée et les récompenses ne se récupèrent qu'une fois.",
+      "Faites un clic droit ou un appui long sur une quête, puis « Afficher aussi sur… ». Vous pouvez aussi choisir « Lier une quête… » sur un emplacement vide, ou copier des quêtes puis « Coller comme liens ».",
+      "Ouvrir un lien laisse le joueur sur la page actuelle. Chaque lien a sa position, sa taille et sa forme, et peut rester masqué tant que la quête d'origine n'est pas visible."
+    ],
+    "pt_BR": [
+      "Novo: missões vinculadas. Mostre a mesma missão em várias páginas da mesma série. O progresso é compartilhado e as recompensas só podem ser resgatadas uma vez.",
+      "Clique com o botão direito ou toque e segure uma missão e escolha \"Mostrar também em…\". Você também pode escolher \"Vincular missão…\" em um espaço vazio, ou copiar missões e \"Colar como vínculos\".",
+      "Ao abrir um vínculo, o jogador continua na página atual. Cada vínculo tem posição, tamanho e forma próprios, e pode ficar oculto até a missão original aparecer."
+    ]
+  }
+}
