@@ -77,7 +77,7 @@ export function bountyActions(offer: Bounty) {
 const Fields = ({ fields }: { fields: DataField[] }) => <>{fields.map(field => <Fragment key={field.id}>{field.editor}</Fragment>)}</>;
 
 /** The properties panel: the whole board, one pool or one bounty, following the book and the bounty list. */
-export function BountyEditor() {
+export function BountyEditor({ phone }: { phone: boolean }) {
   const state = useEditor();
   const board = useBoard();
   const selection = useBountySelection(board);
@@ -88,7 +88,7 @@ export function BountyEditor() {
   if (offer || pool) return <section className="bounty-editor">
     <button type="button" className="ghost bounty-back" onClick={() => selectBounty()}>
       ‹ {resolveProjectText(state.lang, state.locale, board.titleKey).value || uiText("ui.bountyBoard")}</button>
-    {offer ? <OfferEditor key={offer.id} board={board} offer={offer} /> : pool && <><h2>{poolName(board, pool)}</h2><PoolEditor board={board} pool={pool} /></>}
+    {offer ? <OfferEditor key={offer.id} board={board} offer={offer} phone={phone} /> : pool && <><h2>{poolName(board, pool)}</h2><PoolEditor board={board} pool={pool} /></>}
   </section>;
   const reputation = board.reputation;
   return <section className="bounty-editor">
@@ -128,24 +128,26 @@ function PoolEditor({ board, pool }: { board: BountyBoard; pool: BountyPool }) {
   </>;
 }
 
-function OfferEditor({ board, offer }: { board: BountyBoard; offer: Bounty }) {
+function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bounty; phone: boolean }) {
   const state = useEditor();
   const journal = state.skinId === "journal";
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
   const { change, entries, conditionText, namespace } = bountyActions(offer);
   const [icon, ...fields] = offerFields(board, offer, change);
+  // Texts, goals and rewards are edited on the bounty itself. Phones keep them here too: the book is small there.
+  const inPlace = !journal && !phone && state.display === "graph";
   const only = board.pools.some(pool => pool.bounties.length < 2 && pool.bounties[0].id === offer.id);
   return <div data-bounty-offer={offer.id}>
     <h2>{localized(state.lang, state.locale, offer.titleKey)}</h2>
     {!journal && <Sign offer={offer} hanging={false} />}
     <div className="bounty-fields">
       {icon.editor}
-      <Field label={uiText("ui.title")} {...projectField(state.lang, state.locale, offer.titleKey)} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
+      {!inPlace && <><Field label={uiText("ui.title")} {...projectField(state.lang, state.locale, offer.titleKey)} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
       <label className="field">{uiText("ui.description")}<textarea value={description.value} placeholder={description.placeholder}
         onChange={event => state.setLang(state.locale, offer.descriptionKey, event.target.value)} />
         {description.fallbackLabel && <small className="field-hint">{description.fallbackLabel}</small>}
-      </label>
+      </label></>}
       <Fields fields={fields} />
       {/* Signs and their exclamation mark exist only in the graph styles; the saved values are kept. */}
       {!journal && <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => change({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
@@ -153,10 +155,12 @@ function OfferEditor({ board, offer }: { board: BountyBoard; offer: Bounty }) {
       </MiddleSelect></label>}
       {!journal && <label><input type="checkbox" checked={!!offer.wanted} onChange={e => change({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>}
     </div>
+    {inPlace ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("tzgq:edit-bounty", { detail: offer.id }))}>{uiText("ui.openDetails")}</button> : <>
     <h3>{uiText("ui.conditions")}</h3>
     <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} />
     <h3>{uiText("ui.rewards")}</h3>
     <Rewards quest={quest} advanced onChange={entries} namespace={namespace} />
+    </>}
     {!only && <button type="button" className="danger" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}
   </div>;
 }

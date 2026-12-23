@@ -50,6 +50,8 @@ export type DetailTarget = {
   title: (value: string) => void;
   conditionText: (id: string, value: string) => void;
   namespace: string;
+  /** Replaces the quest switches in the detail's settings menu. */
+  settings?: ReactNode;
 };
 
 export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, target }: { target?: DetailTarget; journal?: (fields: JournalFields) => ReactNode; phone: boolean; quest: Quest; coveredByModal: boolean; onClose: () => void }) {
@@ -163,6 +165,8 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const { value: description, placeholder: descriptionHint, fallbackLabel: descriptionSource } = projectField(lang, locale, quest.descriptionKey);
   const { headingMargin, headingWidth } = detailHeading(quest);
   const at = (x: number, y: number, width: number, height: number) => ({ left: x, top: y, width, height });
+  // A bounty's heading starts after its sign.
+  const heading = target ? at(64, 5, 238, 14) : at(headingMargin, 4, headingWidth, 13);
   const row = (group: Group, center: number, only?: number | "add") => {
     const list = quest[group];
     const shown = list.slice(0, DETAIL_LIMIT);
@@ -192,6 +196,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
 
   const popoverBody = (): ReactNode => {
     if (!popover) return null;
+    if (popover.kind === "props" && target) return <div className="bounty-fields">{target.settings}</div>;
     if (popover.kind === "props") return <>
       <div className="quick-props"><QuestQuickProps quest={quest} onChange={onChange} /></div>
       <button type="button" className="ghost" onClick={() => {
@@ -210,7 +215,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
 
   const titleField = editing === "title"
         ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
-          style={journal ? undefined : at(headingMargin, 4, headingWidth, 13)}
+          style={journal ? undefined : heading}
           onBlur={event => {
             const value = event.currentTarget.value;
             setEditing(undefined);
@@ -223,7 +228,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
             if (event.key === "Escape") { event.currentTarget.value = title; event.currentTarget.blur(); }
           }} />
         : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editTitle")} title={uiText("ui.editTitle")}
-          style={journal ? undefined : at(headingMargin, 4, headingWidth, 13)} onClick={() => setEditing("title")} />;
+          style={journal ? undefined : heading} onClick={() => setEditing("title")} />;
   const descriptionField = editing === "description"
         ? <textarea className="detail-inline detail-inline-description" autoFocus aria-label={uiText("ui.description")} key={locale} defaultValue={description} placeholder={descriptionHint} title={descriptionSource}
           style={journal ? undefined : at(DESCRIPTION.x, DESCRIPTION.y, DESCRIPTION.width, DESCRIPTION.height)}
@@ -251,7 +256,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
     </div> : createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
       <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("ui.edit")} aria-haspopup="dialog"
-        aria-expanded={popover?.kind === "props"} style={at(6, 4, 20, 14)}
+        aria-expanded={popover?.kind === "props"} style={at(target ? 40 : 6, target ? 5 : 4, 20, 14)}
         onClick={event => {
           const anchor = event.currentTarget.getBoundingClientRect();
           setPopover(current => current?.kind === "props" ? undefined : { kind: "props", anchor });
@@ -266,7 +271,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
       {row("rewards", 259)}
     </div>, document.body)}
     {popover && content && createPortal(<Popover phone={phone} close={() => setPopover(undefined)} anchor={popover.anchor} refObject={popoverRef}
-      label={uiText(popover.kind === "props" ? "ui.questProperties" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
+      label={uiText(popover.kind === "props" ? target ? "ui.bounty.settings" : "ui.questProperties" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
       {content}
     </Popover>, document.body)}
     {actions.dialogs}

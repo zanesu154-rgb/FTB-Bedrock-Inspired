@@ -102,7 +102,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     { refill: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { caption: plateText("tzgq.ui.bounty_refilling") },
       { clock: image("textures/ui/timer", text.x, text.aboutY + 1, 8, 8, 5) },
-      { time: bound(status, NORMALIZED_HOVER, { ...box(text.x + 11, text.aboutY, text.width - 11, 10), ...inks.dark, text_alignment: "left" }) },
+      { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(text.x + 11, text.aboutY, text.width - 11, 10), ...inks.dark, text_alignment: "left" }) },
     ] }), "|slot_empty|") },
     ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { caption: plateText("tzgq.ui.locked") },

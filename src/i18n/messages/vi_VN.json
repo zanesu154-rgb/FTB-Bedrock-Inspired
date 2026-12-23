@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "Nộp được",
   "tzgq.ui.bounty_claim_now": "Nhận thưởng",
   "tzgq.ui.bounty_timed_out": "Hết giờ",
-  "tzgq.ui.bounty_lost": "Thất bại"
+  "tzgq.ui.bounty_lost": "Thất bại",
+  "ui.addBounty": "Thêm nhiệm vụ thưởng",
+  "ui.bounty.moveTo": "Chuyển sang “{name}”",
+  "validation.bountyNameWidth": "Tên nhiệm vụ thưởng này không vừa một dòng trên biển. Trong game sẽ hiện dấu ba chấm."
 }

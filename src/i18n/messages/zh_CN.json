@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "待提交",
   "tzgq.ui.bounty_claim_now": "待领取",
   "tzgq.ui.bounty_timed_out": "已超时",
-  "tzgq.ui.bounty_lost": "已失败"
+  "tzgq.ui.bounty_lost": "已失败",
+  "ui.addBounty": "添加悬赏",
+  "ui.bounty.moveTo": "移到「{name}」",
+  "validation.bountyNameWidth": "这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。"
 }

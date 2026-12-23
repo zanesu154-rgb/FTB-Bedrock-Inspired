@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "Hand in",
   "tzgq.ui.bounty_claim_now": "Claim",
   "tzgq.ui.bounty_timed_out": "Timed out",
-  "tzgq.ui.bounty_lost": "Failed"
+  "tzgq.ui.bounty_lost": "Failed",
+  "ui.addBounty": "Add bounty",
+  "ui.bounty.moveTo": "Move to “{name}”",
+  "validation.bountyNameWidth": "This bounty name does not fit on one line of its sign. The game shows it with an ellipsis."
 }

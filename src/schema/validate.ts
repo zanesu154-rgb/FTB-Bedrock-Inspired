@@ -22,12 +22,14 @@ import { namedPageKey } from "../export/pageTitles";
 import { JOURNAL_FLOW } from "../export/journal";
 import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
-import { projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
+import { signBoard, signLayout } from "../export/bountySigns";
+import { textWidth } from "../export/tooltipText";
+import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
 import { inPageSafeArea } from "../editor/safeArea";
-import { boxesOverlap, pageContentBounds } from "../editor/geometry";
+import { boxesOverlap, CANVAS_Y, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
@@ -1021,6 +1023,13 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         quests: entries.map((entry, i) => ({ ...bountyQuest(entry), x: 32 + i % 8 * 57, y: 32 + Math.floor(i / 8) * 57 })),
       }],
     }, { ...ctx, bookTarget: { kind: "desktop" }, progressModeLocked: false }, true);
+    if (signBoard(ctx.skin.id)) {
+      const book = projectBook(config.campaigns, ctx.bookTarget, ctx.skin.id);
+      const { text } = signLayout(book.width, bookSize(book).height - CANVAS_Y - 7, 8);
+      for (const entry of entries) if (Object.values(ctx.lang).some(strings => textWidth((strings?.[entry.titleKey] ?? "").replace(/§./g, "")) > text.width)) {
+        push({ severity: "info", code: "bounty.name_width", loc: { questId: entry.id }, message: message(site, "validation.bountyNameWidth") });
+      }
+    }
     for (const issue of questIssues) {
       if (issue.loc?.questId || issue.code.startsWith("lang.")) push({ ...issue, code: `bounty.${issue.code}` });
     }

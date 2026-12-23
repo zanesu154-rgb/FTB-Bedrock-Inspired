@@ -2145,3 +2145,6 @@
 "tzgq.ui.bounty_claim_now","tzgq","Claim","Забрать","pending","","","","","待领取","sha256:34b2c46f2a6615c7f7e5bc648a2e43f76f97acb415327291cc74f3e29e9d747f"
 "tzgq.ui.bounty_timed_out","tzgq","Timed out","Время вышло","pending","","","","","已超时","sha256:772dc2cd7d994aefc427c782a5c3eb11c3d28269c1e5d94d0947136a20bdd135"
 "tzgq.ui.bounty_lost","tzgq","Failed","Провалено","pending","","","","","已失败","sha256:e9c4dcaf13a2af49a6a12867eb3994dc5d240b51a78389fb5af1d3196fff92df"
+"ui.addBounty","ui","Add bounty","Добавить контракт","pending","","","","","添加悬赏","sha256:59a466a74a6edc51d2050935e657634272395f7713353f4242e083df01899efe"
+"ui.bounty.moveTo","ui","Move to “{name}”","Переместить в «{name}»","pending","","","","","移到「{name}」","sha256:648ec4532e1eea65f89056bfe55bbd4bc278097d5a98a7e0ae71b148ad6b23e5"
+"validation.bountyNameWidth","validation","This bounty name does not fit on one line of its sign. The game shows it with an ellipsis.","Название контракта не помещается в одну строку на табличке. В игре оно будет сокращено многоточием.","pending","","","","","这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。","sha256:253aa82ac0a88b4fcd06e69f8f1a98c31bba5def4d43390b0bc0507353b464dd"

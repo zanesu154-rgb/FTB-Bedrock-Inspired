@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "Entregar",
   "tzgq.ui.bounty_claim_now": "Resgatar",
   "tzgq.ui.bounty_timed_out": "Tempo esgotado",
-  "tzgq.ui.bounty_lost": "Falhou"
+  "tzgq.ui.bounty_lost": "Falhou",
+  "ui.addBounty": "Adicionar contrato",
+  "ui.bounty.moveTo": "Mover para “{name}”",
+  "validation.bountyNameWidth": "O nome deste contrato não cabe em uma linha da placa. O jogo mostra reticências."
 }

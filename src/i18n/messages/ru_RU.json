@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "Можно сдать",
   "tzgq.ui.bounty_claim_now": "Забрать",
   "tzgq.ui.bounty_timed_out": "Время вышло",
-  "tzgq.ui.bounty_lost": "Провалено"
+  "tzgq.ui.bounty_lost": "Провалено",
+  "ui.addBounty": "Добавить контракт",
+  "ui.bounty.moveTo": "Переместить в «{name}»",
+  "validation.bountyNameWidth": "Название контракта не помещается в одну строку на табличке. В игре оно будет сокращено многоточием."
 }

@@ -5,6 +5,7 @@ import type { UiControl } from "../../src/export/jsonUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { bountyWoods } from "../../src/schema/quest";
 import { loadSampleConfig } from "../../src/schema/sample";
+import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
 import { loadPublicFrame, loadTemplate, withLang } from "../helpers";
 
@@ -84,4 +85,17 @@ it.each([[380, 270], [280, 190], [250, 160]])("keeps signs and their text inside
 it("lists thresholds lowest first and knows the ink for every wood", () => {
   expect(slotThresholds(board)).toEqual([50, 200, 200]);
   expect(bountyWoods.filter(wood => signInk(wood) === "dark").length).toBeGreaterThan(2);
+});
+
+it("points out a name that is too long for its sign, only where signs are used", () => {
+  const config = loadSampleConfig();
+  config.bounties = [structuredClone(board)] as never;
+  const { lang, skin } = withLang(config);
+  const found = (id: "adrift" | "btb", title: string) => {
+    Object.assign(lang.en_US, { "hunt.title": title });
+    return validate(config, { lang, skin: { ...skin, id } }).filter(issue => issue.code === "bounty.name_width").length;
+  };
+  expect(found("adrift", "Hunt")).toBe(0);
+  expect(found("adrift", "A very long bounty name that cannot fit on one line")).toBe(1);
+  expect(found("btb", "A very long bounty name that cannot fit on one line")).toBe(0);
 });

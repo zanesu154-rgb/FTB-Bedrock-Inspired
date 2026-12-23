@@ -1152,7 +1152,7 @@ function pollJournalBoard(view, board) {
 function signStatus(view, board, slot, offer) {
   if (slot.state === "failed") return { status: "failed", text: slot.deadline !== undefined ? "tzgq.ui.bounty_timed_out" : "tzgq.ui.bounty_lost" };
   if (slot.state === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
-  if (slot.state === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000) } : {};
+  if (slot.state === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "") } : {};
   const { conditions } = offer.quest;
   const record = slot.record ?? { conditions: {} };
   // The inventory is only counted again after it changed.

@@ -1,5 +1,5 @@
 import "./journalRewardDialog.css";
-import { signBoard, signInk, signKey } from "../export/bountySigns";
+import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { pageArt } from "./tour/art";
@@ -51,7 +51,7 @@ import type { Bounty, BountyBoard, Quest } from "../schema/quest";
 import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText, EntryPlus } from "./EntryVisuals";
-import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
+import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase, rarityCode } from "../export/lottery";
 import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, entrySlot, claimIndex, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
 import { effectiveLockedProgress } from "../schema/lockedProgress";
@@ -72,6 +72,7 @@ import { BOUNTY_CAMPAIGN, BOUNTY_SLOT_LIMIT, boardControl, boardRarities, boardS
 import { bountyMetadataStart } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 import { bountyActions } from "./BountyEditor";
+import { BoardList, BoardPopover, boardPartLabel, openPool, useBoardPopover, type BoardPart } from "./BoardEditor";
 import {
   addBounty, addPool, addThreshold, bountiesFull, boardFields, offerFields, POOL_LIMIT, poolFields, poolName, removeBounty, removePool,
   reputationFields, useAddBounty,
@@ -369,7 +370,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const loadPack = !liveOnly || !editing;
   const [bounds, setBounds] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
-  const widthFit = state.skinId !== "journal" && editing && tools.touch && !!detail;
+  /** The default skin's and BTB's boards are edited in place; the journal has its own pages for this. */
+  const boardEditing = bountyOpen && state.display === "graph" && state.skinId !== "journal";
+  const widthFit = state.skinId !== "journal" && !!detail && (editing && tools.touch || boardEditing && !!phone);
   useLayoutEffect(() => {
     const node = viewport.current;
     if (!node) return;
@@ -384,6 +387,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const openBoard = useBoard();
   const boardSelection = useBountySelection(openBoard);
   const newOffer = useAddBounty(openBoard);
+  const boardPopover = useBoardPopover();
   const boardWasOpen = useRef(bountyOpen);
   const [boardActive, setBoardActive] = useState(false);
   const [boardRarity, setBoardRarity] = useState<string>();
@@ -448,6 +452,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     setBountyAbandon(false);
     setClosed(false);
   }, [editing, bountyOpen, bountyOpen && openBoard?.id, state.projectId, resetSimulation]);
+  // An open bounty follows the bounty list, and closes when something other than a bounty is chosen there.
+  const chosenBounty = boardSelection.kind === "bounty" ? boardSelection.id : undefined;
+  useEffect(() => {
+    if (boardEditing) setDetail(current => current && (chosenBounty ?? null));
+    boardPopover.close();
+  }, [boardEditing, chosenBounty]);
+  useEffect(() => {
+    if (!boardEditing) return;
+    const open = (event: Event) => setDetail((event as CustomEvent<string>).detail);
+    window.addEventListener("tzgq:edit-bounty", open);
+    return () => window.removeEventListener("tzgq:edit-bounty", open);
+  }, [boardEditing]);
   // The open journal book follows the sidebar. An empty page has nothing to open, so it shows its flowchart.
   useEffect(() => {
     if (editing && state.skinId === "journal") setDetail(current => current && bookQuest(useEditor.getState(), current));
@@ -538,7 +554,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const bounty = useBountyPreview(board, bountyOpen && !closed, id => config.campaigns.some(target => completed(target, id)));
   const bountyIndex = bountyOpen && detail ? bounty.slots.findIndex(slot => slot && "instance" in slot && String(slot.instance) === detail) : -1;
   const bountySlot = bounty.slots[bountyIndex];
-  const bountyDetail = bountySlot && "offer" in bountySlot ? bountySlot : undefined;
+  const editedBounty = boardEditing && detail ? openBoard?.pools.flatMap(pool => pool.bounties).find(offer => offer.id === detail) : undefined;
+  // A bounty added a moment ago has no detail page until the preview is generated again; the board stays until then.
+  const editedPage = editedBounty && `tzgq_bounty_detail_${bountyDetailId(editedBounty.id)}`;
+  const editedLayer = editedPage && artifact?.pageControl(editedPage, boardIndex)?.controls?.find(group => group[editedPage])?.[editedPage];
+  const editedDetail = editedLayer ? editedBounty : undefined;
+  const bountyDetail: { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; instance: number; deadline?: number } | undefined =
+    editedDetail ? { offer: editedDetail, status: "offered", instance: -1 } : bountySlot && "offer" in bountySlot ? bountySlot : undefined;
   const bountyRemaining = bountyDetail?.status === "active" && bountyDetail.deadline !== undefined ? Math.max(0, bountyDetail.deadline - bounty.now) : 0;
   const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
     editing || chapterAvailable(target, entry, id => completed(target, id), undefined, closedIn(target));
@@ -662,6 +684,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       // A quest or bounty added a moment ago is not in the generated pack yet.
       (resolveProjectText(lang, state.locale, key).value || undefined)) ?? key;
     const text = (key: string) => {
+      const sign = boardEditing && /^tzgq\.bounty\.sign\.(.+)\.(name|about|rarity)$/.exec(key);
+      const live = sign && openBoard?.pools.flatMap(pool => pool.bounties).find(offer => offer.id === sign[1]);
+      // While editing, a sign follows the project at once instead of waiting for the next generated preview.
+      if (live && sign[2] === "rarity") return (rarityCode(live.rarity) ?? "§f") + localized("tzgq.ui.bounty_rarity_" + (live.rarity ?? "common"));
+      if (live) return resolveProjectText(lang, state.locale, sign[2] === "name" ? live.titleKey : live.descriptionKey).value.replace(/§./g, "").replace(/\s+/g, " ").trim() || localized(key);
       const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
       return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);
     };
@@ -902,6 +929,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
       }
       addData(m + 15, cells);
+    } else if (boardEditing && openBoard) {
+      slots.length = 0;
+      addData(17, "0");
+      addData(18, uiText("ui.bounty.minutes").replace("{n}", String(openBoard.refreshMinutes)));
+      addData(20, "", text("tzgq.ui.switch_campaign"));
+      addData(29, "", text("tzgq.ui.close"));
+      const cost = openBoard.reroll?.cost;
+      const price = cost && `|price:${cost.type === "item" ? cost.count : cost.amount}|`;
+      const signs = signBoard(skinId);
+      if (price) addData(19, "|enabled|" + (signs ? price : ""));
+      if (signs) addData(30, "", text("tzgq.ui.back"));
+      else if (price) addData(30, price);
     } else if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d, page.detailSlots);
@@ -1012,7 +1051,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         if (bountyDetail) {
           const state = bountyRemaining > 0 ? "time" : bountyDetail.status;
           const action = { offered: "accept", active: "abandon", ready: "claim", failed: "cancel_failed" }[bountyDetail.status];
-          const limit = bountyDetail.status === "offered" && (!bounty.canAccept || bountyIndex >= bounty.capacity);
+          const limit = !editedDetail && bountyDetail.status === "offered" && (!bounty.canAccept || bountyIndex >= bounty.capacity);
           addData(d + 4, `|${visual}||bty_status_${state}|${bountyAbandon ? "|confirm||abandon|" : limit ? "|bty_limit|" : ""}`);
           if (paperBoard && !bountyAbandon) {
             const stamp = { offered: "locked", active: "active", ready: "claimable", failed: "complete" }[bountyDetail.status];
@@ -1071,6 +1110,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           }
         });
       }
+    }
+    if (editedDetail && detailEntry && openBoard) {
+      detailEditor = <DetailEditor key={editedDetail.id} phone={!!phone} quest={bountyQuest(editedDetail)} coveredByModal={Boolean(activeModal)}
+        target={{ ...bountyActions(editedDetail),
+          settings: offerFields(openBoard, editedDetail, bountyActions(editedDetail).change).map(field => <Fragment key={field.id}>{field.editor}</Fragment>) }}
+        onClose={() => setDetail(null)} />;
     }
     if (!journal && editing && detailEntry && activeDetail) {
       detailEditor = <DetailEditor phone={!!phone} quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
@@ -1214,6 +1259,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             setModal(null);
           }
         }
+        return;
+      }
+      // While a board is edited its buttons only show where they are; × goes back to the quests.
+      if (boardEditing && !detailEntry) {
+        if (slot.index === 28) onBounty(false);
         return;
       }
       if (paperBoard && board && slot.index + 1 < d) {
@@ -1389,7 +1439,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         ? Math.floor(fit * gui.scale * pixelRatio + 1e-6) / pixelRatio / gui.scale : fit;
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       // Only the detail body should occupy the preview width, independent of book chrome.
-      const layer = detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
+      const layer = editedLayer || detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
       const body = layer && layer.controls?.find(group => group.body)?.body;
       const crop = widthFit && body && layer ? controlRect(controlRect(rect, layer), body)
         : undefined;
@@ -1413,6 +1463,43 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         )])),
         drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
       };
+      if (boardEditing && openBoard) {
+        const signs = signBoard(skinId);
+        const inner = findControl(control, "inner");
+        const card = inner && findControl(inner, "bounty_slot_1");
+        const [width, height] = (inner?.size ?? []) as number[];
+        if (card) {
+          const pool = openPool(openBoard, boardSelection.kind === "info" ? undefined : boardSelection.id);
+          const layout = signLayout(width, height, 0);
+          const [cardWidth, cardHeight] = signs ? [layout.width, layout.height] : card.size as number[];
+          const columns = signs ? 2 : Math.max(1, Math.min(4, Math.floor((width - 6) / (cardWidth + 12))));
+          const step = (width - 6) / columns, row = cardHeight + 6;
+          const at = signs ? layout.at : (index: number) => ({ x: index % columns * step + (step - cardWidth) / 2, y: 3 + Math.floor(index / columns) * row });
+          const m = bountyMetadataStart(d, page.detailSlots);
+          sceneBase.boardEditor = <BoardList board={openBoard} pool={pool} selected={boardSelection.kind === "bounty" ? boardSelection.id : undefined}
+            width={width} height={height} card={{ width: cardWidth, height: cardHeight }} columns={columns} at={at}
+            contentHeight={count => signs ? signLayout(width, height, count).contentHeight : 6 + Math.ceil(count / columns) * row}
+            caption={signs ? undefined : cardHeight - 12} open={id => { selectBounty({ kind: "bounty", id }); setDetail(id); }} add={() => { const id = addBounty(pool.id); if (id) setDetail(id); }}
+            draw={(offer, activate) => {
+              const wood = bountyWood(offer), sign = signStatus({ offer, status: "offered" }, 0);
+              const own: Slot[] = [];
+              const put = (index: number, data: string, label = "") => { own[index - 1] = { index: index - 1, data, label }; };
+              put(1, `|bty:offered||wood:${wood}||urg:${bountyUrgency(offer)}||ink:${signInk(wood)}|${sign.status ? `|badged||st:${sign.status}|` : "|plain|"}`, text(offer.titleKey));
+              put(9, artifact?.bountyIcons.get(offer.id) ?? "");
+              put(21, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
+              if (sign.text) put(m, sign.text);
+              put(m + BOUNTY_SLOT_LIMIT, `|offer:${offer.id}|`);
+              return drawControl("bounty_sign_card", { ...card, offset: [0, 0], size: [cardWidth, cardHeight] }, { x: 0, y: 0, width: cardWidth, height: cardHeight },
+                { ...sceneBase, slots: own, act: activate });
+            }} />;
+        }
+        const spot = (part: BoardPart, extra: Partial<Hotspot> = {}): Hotspot => ({ label: uiText(boardPartLabel[part]),
+          open: element => boardPopover.toggle(part, element), expanded: boardPopover.state?.part === part, ...extra });
+        const missing = spot("cost", { place: signs ? "below" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
+        sceneBase.hotspots = { heading: spot("title"), ...(signs
+          ? { side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_cost: spot("cost"), ...(openBoard.reroll ? {} : { return: missing }) }
+          : { reputation_label: spot("reputation", { width: 105 }), refresh_label: spot("refresh", { until: "refresh_time" }), reroll: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }) };
+      }
       // Keep the list's original page and scroll position behind a cross-page detail.
       const otherPage = detailEntry && detailPage && detailPage.layoutId !== page.layoutId
         ? artifact?.pageControl(`tzgq_page_${detailPage.layoutId}`) : undefined;
@@ -1661,6 +1748,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     {newOffer.dialog}
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}
+    {boardEditing && openBoard && boardPopover.state && createPortal(<BoardPopover key={boardPopover.state.part} board={openBoard} part={boardPopover.state.part}
+      anchor={boardPopover.state.anchor} phone={!!phone} close={boardPopover.close} />, document.body)}
     {editing && activeDetail && !detailEditor && (skinId === "journal" ? !artifact || error : !fresh) && (
       <div className="detail-preparing" role={error ? "alert" : "status"}>
         {error || uiText("ui.preparing") + "…"}
@@ -1690,7 +1779,17 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   </div>;
 }
 
+/** A place on a board that opens one of its settings while editing. */
+type Hotspot = {
+  label: string; open: (element: Element) => void; expanded: boolean; caption?: string;
+  /** Beside or under the control instead of on it. */
+  place?: "below" | "right"; width?: number; until?: string;
+};
+
 type Scene = {
+  /** Replaces the signs of a bounty board while it is edited. */
+  boardEditor?: ReactNode;
+  hotspots?: Record<string, Hotspot>;
   /** Accumulated layer inside the journal's bookmark group. */
   ribbonLayer?: number;
   flowSlots?: FlowView["slots"];
@@ -1963,6 +2062,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
   const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
+  const boardList = name === "inner" ? scene.boardEditor : undefined;
+  if (boardList) control = { ...control, controls: control.controls?.filter(group => !Object.keys(group).some(key => key === "signs_port" || key.startsWith("bounty_slot_"))) };
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const about = name === "sign_about";
@@ -2019,9 +2120,21 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       })}
       {drawChildren(moving, rect, scene, slot)}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    {boardList}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
   </div>;
+  const hotspot = scene.hotspots?.[name];
+  if (hotspot) {
+    const { place, caption, until } = hotspot;
+    const width = hotspot.width ?? (until ? rect.width + 47 : rect.width);
+    return <Fragment key={key}>
+      {element()}
+      <button type="button" className={"detail-hotspot board-hotspot" + (caption ? " board-missing" : "")} aria-label={hotspot.label} title={hotspot.label}
+        data-place={place} aria-haspopup="dialog" aria-expanded={hotspot.expanded} onClick={event => hotspot.open(event.currentTarget)}
+        style={{ position: "absolute", zIndex: 30, left: place === "right" ? rect.x + rect.width : rect.x, top: place === "below" ? rect.y + rect.height + 3 : rect.y, width, height: rect.height }}>{caption}</button>
+    </Fragment>;
+  }
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
     horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
@@ -2068,7 +2181,7 @@ function signText(control: UiControl, data: string, text: (key: string) => strin
 function signStatus({ offer, status, deadline }: { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; deadline?: number }, now: number): { status?: string; text?: string } {
   if (status === "failed") return { status: "failed", text: "tzgq.ui.bounty_timed_out" };
   if (status === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
-  if (status === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000) } : {};
+  if (status === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "") } : {};
   if (deadline !== undefined) return { status: "time", text: formatCooldown(deadline - now) };
   const [only] = offer.conditions;
   return { text: `0/${offer.conditions.length > 1 ? offer.conditions.length : "count" in only ? only.count ?? 1 : 1}` };

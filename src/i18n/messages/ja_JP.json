@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "納品可能",
   "tzgq.ui.bounty_claim_now": "受取可能",
   "tzgq.ui.bounty_timed_out": "時間切れ",
-  "tzgq.ui.bounty_lost": "失敗"
+  "tzgq.ui.bounty_lost": "失敗",
+  "ui.addBounty": "懸賞を追加",
+  "ui.bounty.moveTo": "「{name}」へ移動",
+  "validation.bountyNameWidth": "この懸賞名は看板の1行に収まらず、ゲーム内では末尾が省略されます。"
 }

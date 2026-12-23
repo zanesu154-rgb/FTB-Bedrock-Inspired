@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "À remettre",
   "tzgq.ui.bounty_claim_now": "À récupérer",
   "tzgq.ui.bounty_timed_out": "Temps écoulé",
-  "tzgq.ui.bounty_lost": "Échouée"
+  "tzgq.ui.bounty_lost": "Échouée",
+  "ui.addBounty": "Ajouter une prime",
+  "ui.bounty.moveTo": "Déplacer vers « {name} »",
+  "validation.bountyNameWidth": "Le nom de cette prime ne tient pas sur une ligne du panneau. Le jeu l’affiche avec des points de suspension."
 }

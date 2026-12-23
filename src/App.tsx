@@ -1453,7 +1453,7 @@ function Aside({ phone, bountyOpen, tab, setTab, advanced, issues, onIssue }: { 
         <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.appearance")}</MiddleText></button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
-        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} /> : <Inspector phone={phone} advanced={advanced} issues={issues} />)}
+        {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} phone={phone} /> : <Inspector phone={phone} advanced={advanced} issues={issues} />)}
         {tab === "issues" && <Issues issues={issues} onIssue={onIssue} />}
         {tab === "lang" && <LangEditor />}
         {tab === "skin" && <SkinPanel />}

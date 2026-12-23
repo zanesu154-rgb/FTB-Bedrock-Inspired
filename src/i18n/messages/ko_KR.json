@@ -2144,5 +2144,8 @@
   "tzgq.ui.bounty_hand_in": "제출 가능",
   "tzgq.ui.bounty_claim_now": "수령 가능",
   "tzgq.ui.bounty_timed_out": "시간 초과",
-  "tzgq.ui.bounty_lost": "실패"
+  "tzgq.ui.bounty_lost": "실패",
+  "ui.addBounty": "현상금 의뢰 추가",
+  "ui.bounty.moveTo": "“{name}”(으)로 이동",
+  "validation.bountyNameWidth": "이 현상금 의뢰 이름은 표지판 한 줄에 들어가지 않아 게임에서 말줄임표로 표시됩니다."
 }
