@@ -6,7 +6,7 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.9.0**. In-game editing is planned for v2.0.0.
+Current version: **v1.9.1**. In-game editing is planned for v2.0.0.
 
 ## Features
 

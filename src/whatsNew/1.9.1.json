@@ -1,0 +1,62 @@
+{
+  "version": "1.9.1",
+  "date": "2026-12-23",
+  "items": {
+    "zh_CN": [
+      "默认皮肤的悬赏榜换成告示牌版面：名称、描述、稀有度和进度直接写在牌子上，手机不用悬停也能看清。物品带齐时会提示「待提交」。",
+      "悬赏榜可以在画面上直接编辑：点一条悬赏改标题、目标、奖励和描述，点声望、刷新时间和花费改设置。默认皮肤和 BTB 极简都支持。",
+      "默认皮肤打开任务书更快，章节越多越明显。",
+      "几条连线共用一段路时，已完成的连线会完整显示，不再被其他线盖住。",
+      "修复手机上默认皮肤按钮位置不对、BTB 极简详情被截断等问题。重新导出后生效。"
+    ],
+    "en_US": [
+      "The Default skin's bounty board now uses signs that show each bounty's name, description, rarity and progress, so phone players can read them without hovering. Signs also say when you're ready to hand in items.",
+      "Edit bounty boards right on the board: tap a bounty to change its title, goals, rewards and description, or tap reputation, refresh time and cost to change settings. Works in the Default and BTB Minimal skins.",
+      "Quest books in the Default skin open faster, especially with many chapters.",
+      "When connection lines share a stretch, a completed line now shows in full instead of being covered by the others.",
+      "Fixed misplaced Default skin buttons and cut-off BTB Minimal details on phones. Export your pack again to get these changes."
+    ],
+    "ja_JP": [
+      "デフォルトスキンの懸賞掲示板が看板形式になりました。名前、説明、レア度、進行状況が看板に表示され、スマホでもそのまま読めます。アイテムが揃うと「納品可能」と表示されます。",
+      "懸賞掲示板を画面上で直接編集できます。懸賞をタップしてタイトル、目標、報酬、説明を、評判や更新時間、費用をタップして設定を変更できます。デフォルトと BTB ミニマルに対応。",
+      "デフォルトスキンのクエストブックが速く開くようになりました。章が多いほど効果があります。",
+      "複数の線が同じ道を通るとき、達成済みの線が他の線に隠れず最後まで表示されます。",
+      "スマホでデフォルトスキンのボタン位置がずれる問題と、BTB ミニマルの詳細が途切れる問題を修正しました。再エクスポートすると反映されます。"
+    ],
+    "ko_KR": [
+      "기본 스킨의 의뢰 게시판이 표지판 형태로 바뀌었습니다. 이름, 설명, 희귀도, 진행도가 표지판에 바로 표시되어 휴대폰에서도 읽기 쉽습니다. 아이템을 모두 모으면 '제출 가능'이 표시됩니다.",
+      "의뢰 게시판을 화면에서 바로 편집할 수 있습니다. 의뢰를 눌러 제목, 목표, 보상, 설명을 바꾸고, 평판, 갱신 시간, 비용을 눌러 설정을 바꿉니다. 기본 스킨과 BTB 미니멀에서 지원합니다.",
+      "기본 스킨의 퀘스트 북이 더 빨리 열립니다. 챕터가 많을수록 차이가 큽니다.",
+      "여러 연결선이 같은 구간을 지날 때 완료된 선이 다른 선에 가려지지 않고 끝까지 표시됩니다.",
+      "휴대폰에서 기본 스킨 버튼 위치가 어긋나는 문제와 BTB 미니멀 상세 화면이 잘리는 문제를 고쳤습니다. 다시 내보내면 적용됩니다."
+    ],
+    "vi_VN": [
+      "Bảng nhiệm vụ thưởng của giao diện Mặc định nay dùng biển gỗ, ghi sẵn tên, mô tả, độ hiếm và tiến độ, nên đọc được ngay trên điện thoại. Biển cũng báo khi bạn đã đủ vật phẩm để nộp.",
+      "Chỉnh sửa bảng nhiệm vụ thưởng ngay trên màn hình: chạm vào một nhiệm vụ để đổi tiêu đề, mục tiêu, phần thưởng và mô tả; chạm vào danh tiếng, thời gian làm mới và phí để đổi cài đặt. Hỗ trợ giao diện Mặc định và BTB tối giản.",
+      "Sách nhiệm vụ ở giao diện Mặc định mở nhanh hơn, càng nhiều chương càng rõ.",
+      "Khi nhiều đường nối đi chung một đoạn, đường đã hoàn thành được hiển thị trọn vẹn, không còn bị đường khác che.",
+      "Đã sửa vị trí nút của giao diện Mặc định và phần chi tiết bị cắt của BTB tối giản trên điện thoại. Hãy xuất lại gói để áp dụng."
+    ],
+    "ru_RU": [
+      "Доска контрактов в стандартном оформлении теперь состоит из табличек с названием, описанием, редкостью и прогрессом, поэтому на телефоне всё видно сразу. Табличка также подскажет, когда предметы можно сдать.",
+      "Доску контрактов можно править прямо на экране: нажмите на контракт, чтобы изменить название, цели, награды и описание, или на репутацию, время обновления и цену, чтобы изменить настройки. Работает в стандартном оформлении и BTB Минимализм.",
+      "Книга заданий в стандартном оформлении открывается быстрее, особенно если глав много.",
+      "Если линии идут по одному участку, выполненная линия теперь видна целиком и не перекрывается другими.",
+      "Исправлены смещённые кнопки стандартного оформления и обрезанные подробности BTB Минимализм на телефоне. Экспортируйте набор заново, чтобы изменения вступили в силу."
+    ],
+    "fr_FR": [
+      "Le tableau des primes du style par défaut utilise désormais des panneaux qui affichent le nom, la description, la rareté et la progression : tout se lit directement sur téléphone. Ils signalent aussi quand les objets sont prêts à être remis.",
+      "Modifiez le tableau des primes directement à l'écran : touchez une prime pour changer son titre, ses objectifs, ses récompenses et sa description, ou la réputation, le délai et le coût pour changer les réglages. Disponible avec le style par défaut et BTB minimaliste.",
+      "Le livre de quêtes du style par défaut s'ouvre plus vite, surtout avec beaucoup de chapitres.",
+      "Quand plusieurs liaisons partagent un même tronçon, la liaison terminée s'affiche en entier au lieu d'être cachée par les autres.",
+      "Correction des boutons mal placés du style par défaut et des détails coupés de BTB minimaliste sur téléphone. Exportez à nouveau votre pack pour en profiter."
+    ],
+    "pt_BR": [
+      "O quadro de contratos do visual Padrão agora usa placas com nome, descrição, raridade e progresso, fáceis de ler no celular. Elas também avisam quando os itens já podem ser entregues.",
+      "Edite o quadro de contratos direto na tela: toque em um contrato para mudar título, objetivos, recompensas e descrição, ou na reputação, no tempo e no custo para mudar os ajustes. Funciona nos visuais Padrão e BTB minimalista.",
+      "O livro de missões do visual Padrão abre mais rápido, principalmente com muitos capítulos.",
+      "Quando várias linhas passam pelo mesmo trecho, a linha concluída aparece inteira, sem ser coberta pelas outras.",
+      "Corrigidos os botões fora do lugar no visual Padrão e os detalhes cortados do BTB minimalista no celular. Exporte o pacote de novo para aplicar."
+    ]
+  }
+}

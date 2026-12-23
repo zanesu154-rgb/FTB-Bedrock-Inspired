@@ -1,6 +1,6 @@
 # 记分板奖励
 
-状态：待审核，计划 v1.9.0。来源：DC ¿Blatant，2026-12-22。奖励的通用规则见 [rewards-v2.md](rewards-v2.md)。
+状态：已实现，v1.9.0。来源：DC ¿Blatant，2026-12-22。奖励的通用规则见 [rewards-v2.md](rewards-v2.md)。
 
 ## 1. 目标
 

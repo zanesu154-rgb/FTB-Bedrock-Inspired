@@ -1,6 +1,6 @@
 # 多个悬赏榜
 
-状态：待审核，计划 v1.9.0。单个悬赏榜的规则见 [bounty.md](bounty.md)，日志版式的界面见 [journal-layout.md](journal-layout.md) §6.5、§7.2。本文只写多榜带来的变化。
+状态：已实现，v1.9.0。单个悬赏榜的规则见 [bounty.md](bounty.md)，日志版式的界面见 [journal-layout.md](journal-layout.md) §6.5、§7.2。本文只写多榜带来的变化。
 
 ## 1. 目标
 
