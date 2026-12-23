@@ -1,6 +1,6 @@
 # 链接任务
 
-状态：规格待确认。来源：DC ¿Blatant，2026-12-22。前置与章节规则见 [deps-chapters.md](deps-chapters.md)，连线见 [hidden-edges.md](hidden-edges.md)。
+状态：规格已确认，待实现。来源：DC ¿Blatant，2026-12-22。前置与章节规则见 [deps-chapters.md](deps-chapters.md)，连线见 [hidden-edges.md](hidden-edges.md)。
 
 ## 1. 目标
 
@@ -146,7 +146,7 @@ links?: {
 3. 日志版式：列表和流程图都能打开链接。
 4. 「征服基岩」加 10 个链接，对比开书时间。
 
-## 9. 请站长确认
+## 9. 站长已确认（2026-12-24）
 
 1. 章节进度只计在原任务的章节（§6）。
 2. 连线到链接就是改原任务的前置；只表示顺序用装饰连线（§5）。
