@@ -1,0 +1,62 @@
+{
+  "version": "1.9.0",
+  "date": "2026-12-23",
+  "items": {
+    "zh_CN": [
+      "分支任务：把几个任务设为「只能选一个」，玩家先完成哪个就走哪条路线，其他的永久关闭。右键或长按任务，选「添加二选一分支」即可创建。",
+      "可以做多个悬赏榜，最多 8 个，每个榜有自己的悬赏、刷新和声望。",
+      "每个任务最多 12 个条件和 12 项奖励，超过 6 项时分两行显示。",
+      "新奖励「记分板」：领取时给玩家加分或扣分。",
+      "日志版式开书更快。手机上可双击空白处新建任务，添加条件和奖励时会打开带说明的类型列表。"
+    ],
+    "en_US": [
+      "Branching quests: set several quests to \"Choose only one\". The first one a player completes decides the route, and the others close for good. Right-click or long-press a quest and choose \"Add either/or branch\".",
+      "Projects can now have up to 8 bounty boards, each with its own bounties, refresh timer and reputation.",
+      "Quests can now have up to 12 conditions and 12 rewards. More than 6 are shown in two rows.",
+      "New scoreboard reward: add or subtract points when a player claims it.",
+      "The Journal style opens faster. On phones, double-tap an empty spot to create a quest, and adding a condition or reward opens a list that explains each type."
+    ],
+    "ja_JP": [
+      "分岐クエスト：複数のクエストを「1つだけ選択」に設定できます。最初に完了したクエストでルートが決まり、残りは二度と完了できなくなります。クエストを右クリックまたは長押しして「二者択一の分岐を追加」を選んでください。",
+      "懸賞掲示板を最大 8 つまで作れます。懸賞、更新、評判は掲示板ごとに独立しています。",
+      "1 つのクエストに条件 12 件、報酬 12 件まで設定できます。6 件を超えると 2 行で表示されます。",
+      "新しい「スコアボード」報酬：受け取ったプレイヤーのスコアを増減します。",
+      "日誌スタイルの本がより速く開きます。スマホでは空白をダブルタップしてクエストを作成でき、条件や報酬の追加時に説明付きの種類一覧が開きます。"
+    ],
+    "ko_KR": [
+      "분기 퀘스트: 여러 퀘스트를 \"하나만 선택\"으로 설정할 수 있습니다. 플레이어가 먼저 완료한 퀘스트로 경로가 정해지고 나머지는 영구히 닫힙니다. 퀘스트를 우클릭하거나 길게 눌러 \"양자택일 분기 추가\"를 선택하세요.",
+      "현상금 의뢰 게시판을 최대 8개까지 만들 수 있으며, 게시판마다 의뢰, 갱신, 평판이 따로 있습니다.",
+      "퀘스트 하나에 조건 12개, 보상 12개까지 넣을 수 있습니다. 6개를 넘으면 두 줄로 표시됩니다.",
+      "새 \"스코어보드\" 보상: 수령하면 플레이어의 점수를 더하거나 뺍니다.",
+      "일지 스타일의 책이 더 빨리 열립니다. 휴대폰에서는 빈 곳을 두 번 탭해 퀘스트를 만들 수 있고, 조건이나 보상을 추가할 때 설명이 있는 종류 목록이 열립니다."
+    ],
+    "vi_VN": [
+      "Nhiệm vụ rẽ nhánh: đặt nhiều nhiệm vụ thành \"Chỉ chọn một\". Nhiệm vụ hoàn thành đầu tiên quyết định hướng đi, các nhiệm vụ còn lại đóng vĩnh viễn. Nhấp chuột phải hoặc nhấn giữ một nhiệm vụ rồi chọn \"Thêm nhánh chọn một trong hai\".",
+      "Có thể tạo tối đa 8 bảng nhiệm vụ thưởng, mỗi bảng có nhiệm vụ, thời gian làm mới và danh vọng riêng.",
+      "Mỗi nhiệm vụ có tối đa 12 điều kiện và 12 phần thưởng. Nếu nhiều hơn 6, chúng được xếp thành hai hàng.",
+      "Phần thưởng bảng điểm mới: cộng hoặc trừ điểm khi người chơi nhận thưởng.",
+      "Kiểu Nhật ký mở sách nhanh hơn. Trên điện thoại, chạm hai lần vào chỗ trống để tạo nhiệm vụ; khi thêm điều kiện hoặc phần thưởng sẽ có danh sách giải thích từng loại."
+    ],
+    "ru_RU": [
+      "Развилки: задайте нескольким заданиям «Только одно на выбор». Первое выполненное задание определяет путь, остальные закрываются навсегда. Нажмите на задание правой кнопкой или удерживайте его и выберите «Добавить развилку «одно из двух»».",
+      "В проекте может быть до 8 досок контрактов, у каждой свои контракты, обновление и репутация.",
+      "В задании может быть до 12 условий и до 12 наград. Если их больше 6, они показываются в два ряда.",
+      "Новая награда «табло»: при получении добавляет или отнимает очки игрока.",
+      "Книга в стиле «Журнал» открывается быстрее. На телефоне двойное касание пустого места создаёт задание, а при добавлении условия или награды открывается список типов с пояснениями."
+    ],
+    "fr_FR": [
+      "Quêtes à embranchements : réglez plusieurs quêtes sur « Un seul choix ». La première terminée décide de la voie, les autres se ferment définitivement. Faites un clic droit ou un appui long sur une quête, puis « Ajouter un choix entre deux quêtes ».",
+      "Un projet peut avoir jusqu’à 8 tableaux de primes, chacun avec ses primes, son renouvellement et sa réputation.",
+      "Une quête peut avoir jusqu’à 12 conditions et 12 récompenses. Au-delà de 6, elles s’affichent sur deux lignes.",
+      "Nouvelle récompense de tableau de scores : ajoute ou retire des points au joueur qui la récupère.",
+      "Le livre en style Journal s’ouvre plus vite. Sur téléphone, touchez deux fois un espace vide pour créer une quête ; l’ajout d’une condition ou d’une récompense ouvre une liste qui explique chaque type."
+    ],
+    "pt_BR": [
+      "Missões com ramificação: defina várias missões como \"Só uma escolha\". A primeira concluída decide o caminho e as outras se fecham para sempre. Clique com o botão direito ou toque e segure uma missão e escolha \"Adicionar escolha entre duas missões\".",
+      "Um projeto pode ter até 8 quadros de contratos, cada um com seus contratos, atualização e reputação.",
+      "Uma missão pode ter até 12 condições e 12 recompensas. Acima de 6, elas aparecem em duas linhas.",
+      "Nova recompensa de placar: soma ou subtrai pontos do jogador que a resgata.",
+      "O estilo Diário abre mais rápido. No celular, toque duas vezes em um espaço vazio para criar uma missão; ao adicionar uma condição ou recompensa, abre-se uma lista que explica cada tipo."
+    ]
+  }
+}
