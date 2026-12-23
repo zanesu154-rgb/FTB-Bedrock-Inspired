@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "Текст на языке {p0} для {p1} не может содержать переносов строк.",
   "validation.iconSequenceP0HasP1FramesTheLimit": "В последовательности значков {p0} кадров: {p1}. Лимит: {p2}. Будут экспортированы только первые {p2} кадров.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "Лимит активных контрактов не может превышать начальное число ячеек.",
-  "validation.theBoardCanHaveUpTo8Slots": "После открытия улучшений на доске может быть до 8 ячеек.",
+  "validation.theBoardCanHaveUpTo8Slots": "Доска показывает не больше {max} ячеек одновременно. Начальные ячейки вместе с открываемыми за репутацию дают {n}, лишние не появятся. Общее число контрактов это не ограничивает.",
   "validation.theBoardCanHaveUpTo64Bounties": "На всех досках вместе может быть до 64 контрактов.",
   "validation.addAtLeastOneBountyPool": "Добавьте хотя бы один пул контрактов.",
   "validation.duplicateBountyPoolIDP0": "Повторяющийся ID пула контрактов: {p0}",

@@ -44,7 +44,7 @@ export function withCell(recipe: Recipe, slot: CellSlot, cell: RecipeCell | null
 }
 
 export function blankRecipe(id: string, station: RecipeStation = "crafting"): Recipe {
-  return { id, station, inputs: stationLayouts[station].inputs.map(() => null), output: null };
+  return { id, station, inputs: withFuel(station, stationLayouts[station].inputs.map(() => null)), output: null };
 }
 
 type Inputs = Recipe["inputs"];
@@ -59,6 +59,10 @@ export function withWays(recipe: Recipe, [inputs, ...ways]: Inputs[]): Recipe {
 /** One way as a recipe of its own, for editing and for listing its materials. */
 export const singleWay = (recipe: Recipe, way: number): Recipe => withWays(recipe, [recipeWays(recipe)[way] ?? recipe.inputs]);
 
+/** Fuel is rarely the point of a recipe, so an empty fuel slot starts with coal. Authors can change or clear it. */
+export const withFuel = (station: RecipeStation, inputs: Inputs): Inputs =>
+  station === "furnace" && !inputs[1] ? [inputs[0] ?? null, { items: [{ itemId: "minecraft:coal" }] }] : inputs;
+
 /** Changes the station and keeps what still has a place: cells stay put unless the 3×3 grid is involved. */
 export function withStation(recipe: Recipe, station: RecipeStation): Recipe {
   if (recipe.station === station) return recipe;
@@ -66,7 +70,7 @@ export function withStation(recipe: Recipe, station: RecipeStation): Recipe {
   const { shapeless: _shapeless, ...rest } = recipe;
   return withWays({ ...rest, station }, recipeWays(recipe).map(inputs => {
     const cells = recipe.station === "crafting" ? inputs.filter(Boolean) : inputs;
-    return Array.from({ length: places }, (_, i) => cells[i] ?? null);
+    return withFuel(station, Array.from({ length: places }, (_, i) => cells[i] ?? null));
   }));
 }
 

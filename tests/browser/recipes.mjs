@@ -123,6 +123,11 @@ try {
       await list.locator("[data-recipe-search]").fill("铁粒");
       await list.locator("[data-recipe-source]").first().waitFor();
       assert.equal(await list.locator("[data-recipe-source]").count(), 1);
+      assert.doesNotMatch(await list.innerText(), /validation\.|ui\./);
+      await list.locator("[data-recipe-search]").fill("钻石");
+      await list.getByText(/工作台、熔炉|熔炉、工作台/).first().waitFor();
+      assert.doesNotMatch(await list.innerText(), /validation\.|ui\./);
+      await list.locator("[data-recipe-search]").fill("铁粒");
       await press(list.locator("[data-recipe-source]"));
       const choices = page.locator("[data-recipe-ways]");
       await shot(page, "ways-phone");
@@ -142,7 +147,7 @@ try {
       await shot(page, "way-edit-phone");
       await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
       await body.locator('[data-ui-control="recipe_1"]').waitFor();
-      assert.match(await body.locator('[data-ui-control="recipe_1"] [data-ui-control="materials"]').innerText(), /等 ×1$/);
+      assert.match(await body.locator('[data-ui-control="recipe_1"] [data-ui-control="materials"]').innerText(), /等 ×1、煤炭 ×1$/);
       await shot(page, "two-phone");
     } else {
       await page.keyboard.press("Control+z");

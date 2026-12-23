@@ -1013,7 +1013,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       for (const issue of parsed.error.issues) error("schema", `${issue.path.join(".") || "bounty"} · ${issue.message}`);
     }
     if (board.maxActive > board.slots) error("active", message(site, "validation.theActiveBountyLimitCannotExceedTheInitial"));
-    if (boardSlots(board) > BOUNTY_SLOT_LIMIT) error("slots", message(site, "validation.theBoardCanHaveUpTo8Slots"));
+    if (boardSlots(board) > BOUNTY_SLOT_LIMIT) warn("slots", message(site, "validation.theBoardCanHaveUpTo8Slots", { n: boardSlots(board), max: BOUNTY_SLOT_LIMIT }));
     if (!board.pools.length) error("pools", message(site, "validation.addAtLeastOneBountyPool"));
     for (const id of dupes(board.pools.map(pool => pool.id))) error("pool_id", message(site, "validation.duplicateBountyPoolIDP0", { p0: id }));
     if (board.unlock && ("questId" in board.unlock ? !ids.has(board.unlock.questId) : !chapters.has(board.unlock.chapterId))) {

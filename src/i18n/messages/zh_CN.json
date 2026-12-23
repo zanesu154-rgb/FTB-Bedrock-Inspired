@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "{p0} 文案 {p1} 不允许包含换行",
   "validation.iconSequenceP0HasP1FramesTheLimit": "图标序列 {p0} 共有 {p1} 帧，超过 {p2} 帧上限，导出时仅保留前 {p2} 帧",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "悬赏接取上限不能大于初始槽位数",
-  "validation.theBoardCanHaveUpTo8Slots": "解锁后的悬赏槽位不能超过 8",
+  "validation.theBoardCanHaveUpTo8Slots": "悬赏榜最多同时显示 {max} 个槽位，初始槽位加声望解锁共 {n} 个，多出的不会显示。这与悬赏总数无关。",
   "validation.theBoardCanHaveUpTo64Bounties": "悬赏总数不能超过 64，所有悬赏榜合计",
   "validation.addAtLeastOneBountyPool": "至少需要一个悬赏池",
   "validation.duplicateBountyPoolIDP0": "悬赏池 ID 重复：{p0}",

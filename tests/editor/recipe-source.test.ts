@@ -59,6 +59,8 @@ it("keeps every vanilla recipe complete, with a name and a picture for every pot
 
 it("puts several ways to make one thing into one recipe", () => {
   const nuggets = vanilla.recipes.filter(line => /^furnace;.*;iron_nugget$/.test(line)).map(line => unpackRecipe(line)!);
+  // Fuel is not part of the game's recipes, so coal is put in.
+  expect(recipeWays(fromSources(nuggets, "r")).every(way => way[1]?.items[0].itemId === "minecraft:coal")).toBe(true);
   expect(nuggets.length).toBeGreaterThan(5);
   expect(new Set(nuggets.map(wayGroup)).size).toBe(1);
   expect(recipeWays(fromSources(nuggets, "r"))).toHaveLength(nuggets.length);

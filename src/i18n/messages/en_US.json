@@ -1030,7 +1030,7 @@
   "validation.theP0TextForP1CannotContainLine": "The {p0} text for {p1} cannot contain line breaks.",
   "validation.iconSequenceP0HasP1FramesTheLimit": "Icon sequence {p0} has {p1} frames. The limit is {p2}. Only the first {p2} frames will be exported.",
   "validation.theActiveBountyLimitCannotExceedTheInitial": "The active bounty limit cannot exceed the initial slot count.",
-  "validation.theBoardCanHaveUpTo8Slots": "The board can have up to 8 slots after unlocking upgrades.",
+  "validation.theBoardCanHaveUpTo8Slots": "The board shows at most {max} slots at once. Starting slots plus reputation unlocks add up to {n}, so the extra ones will not appear. This does not limit how many bounties you can make.",
   "validation.theBoardCanHaveUpTo64Bounties": "All bounty boards together can have up to 64 bounties.",
   "validation.addAtLeastOneBountyPool": "Add at least one bounty pool.",
   "validation.duplicateBountyPoolIDP0": "Duplicate bounty pool ID: {p0}",

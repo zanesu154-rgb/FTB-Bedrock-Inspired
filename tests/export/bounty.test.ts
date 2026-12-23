@@ -44,6 +44,16 @@ it("defaults and validates a board alongside normal quests", () => {
   expect(bountyBoardSchema.safeParse({ ...board, pools: [] }).success).toBe(false);
 });
 
+it("caps the slots on show instead of refusing the board", async () => {
+  const { config, lang, skin, board } = fixture();
+  board.slots = 8;
+  const issue = validate(config, { lang, skin, siteLocale: "en_US" }).find(entry => entry.code === "bounty.slots")!;
+  expect(issue.severity).toBe("warning");
+  expect(issue.message).toMatch(/at most 8 slots.*add up to \d+/);
+  board.reputation!.unlocks = [];
+  expect(validate(config, { lang, skin }).some(entry => entry.code === "bounty.slots")).toBe(false);
+});
+
 it.each([
   { width: 506, height: 318, inset: 7, innerX: 19, innerWidth: 480, top: 23, footer: 18, footerY: 293 },
   { width: 380, height: 209, inset: 4, innerX: 16, innerWidth: 360, top: 17, footer: 18, footerY: 187 },
