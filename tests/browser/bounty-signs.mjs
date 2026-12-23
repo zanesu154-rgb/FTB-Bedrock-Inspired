@@ -25,6 +25,7 @@ try {
     await page.getByRole("button", { name: "启用悬赏榜" }).click();
 
     const list = page.locator(".board-list");
+    if (skin === "adrift") await page.locator('[data-ui-control="close"] [data-ui-control="icon"][data-texture="textures/tzgq/start_close"]').waitFor();
     const cards = list.locator(".board-card");
     const editor = page.locator("[data-detail-editor]");
     await cards.first().waitFor();
@@ -80,7 +81,7 @@ try {
     await spot("刷新时间").click();
     const refresh = page.getByRole("dialog", { name: "刷新时间" });
     await refresh.getByRole("spinbutton", { name: "刷新（游戏分钟）" }).fill("12");
-    await page.locator('[data-ui-control="refresh_time"]', { hasText: "12 分钟" }).waitFor();
+    await page.locator('[data-ui-control="refresh_time"]', { hasText: "12m" }).waitFor();
     await page.keyboard.press("Escape");
     await refresh.waitFor({ state: "detached" });
     await spot("刷新悬赏花费").click();

@@ -33,12 +33,12 @@ try {
     probe.remove();
     return family;
   });
-  assert.match(await font(".package-shell"), /^Unifont/);
+  assert.match(await font(".package-shell"), /^"mac's Minecraft", Unifont/);
   assert.equal(await font(".package-shell"), await gameFont());
   await uiFont.selectOption("pixel");
   assert.equal(await font(".package-shell"), await gameFont());
   assert.match(await font(".properties-mode button"), /^"mac's Minecraft"/);
-  assert.match(await font(".package-shell"), /^Unifont/);
+  assert.match(await font(".package-shell"), /^"mac's Minecraft", Unifont/);
   await page.locator(".view-menu summary").click();
   await page.locator('[data-quest="ready"] svg').first().click();
   const toolbar = page.locator(".entry-toolbar");

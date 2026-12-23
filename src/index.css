@@ -36,10 +36,6 @@
   --game-label-shadow: #101827;
 }
 
-.json-ui-scene[lang="zh_CN"] {
-  --game-font: var(--fallback-font);
-}
-
 html,
 body,
 #root {

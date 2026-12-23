@@ -932,7 +932,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     } else if (boardEditing && openBoard) {
       slots.length = 0;
       addData(17, "0");
-      addData(18, uiText("ui.bounty.minutes").replace("{n}", String(openBoard.refreshMinutes)));
+      addData(18, signTime(openBoard.refreshMinutes * 60000).replace(/ 0s$/, ""));
       addData(20, "", text("tzgq.ui.switch_campaign"));
       addData(29, "", text("tzgq.ui.close"));
       const cost = openBoard.reroll?.cost;
@@ -953,7 +953,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const wood = bountyWood(offer);
           const urgency = status === "failed" ? "none" : bountyUrgency(offer);
           const sign = signs && signStatus(entry, bounty.now);
-          addData(1 + index, sign ? `|bty:${status}||urg:${urgency}||ink:${signInk(wood)}|${sign.status ? `|badged||st:${sign.status}|` : "|plain|"}`
+          addData(1 + index, sign ? `|bty:${status}||urg:${urgency}||ink:${signInk(wood)}|${signMarks(sign)}`
             : `|bty:${status}||wood:${wood}||urg:${urgency}|`, text(offer.titleKey));
           addData(9 + index, artifact?.bountyIcons.get(offer.id) ?? "");
           addData(21 + index, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
@@ -967,7 +967,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
       }
       addData(17, String(bounty.reputation));
-      addData(18, formatCooldown(bounty.nextRefresh - bounty.now));
+      addData(18, (signs ? signTime : formatCooldown)(bounty.nextRefresh - bounty.now));
       addData(20, "", text("tzgq.ui.switch_campaign"));
       addData(29, "", text("tzgq.ui.close"));
       if (bounty.price !== undefined) {
@@ -1484,7 +1484,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               const wood = bountyWood(offer), sign = signStatus({ offer, status: "offered" }, 0);
               const own: Slot[] = [];
               const put = (index: number, data: string, label = "") => { own[index - 1] = { index: index - 1, data, label }; };
-              put(1, `|bty:offered||wood:${wood}||urg:${bountyUrgency(offer)}||ink:${signInk(wood)}|${sign.status ? `|badged||st:${sign.status}|` : "|plain|"}`, text(offer.titleKey));
+              put(1, `|bty:offered||wood:${wood}||urg:${bountyUrgency(offer)}||ink:${signInk(wood)}|${signMarks(sign)}`, text(offer.titleKey));
               put(9, artifact?.bountyIcons.get(offer.id) ?? "");
               put(21, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
               if (sign.text) put(m, sign.text);
@@ -1495,9 +1495,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
         const spot = (part: BoardPart, extra: Partial<Hotspot> = {}): Hotspot => ({ label: uiText(boardPartLabel[part]),
           open: element => boardPopover.toggle(part, element), expanded: boardPopover.state?.part === part, ...extra });
-        const missing = spot("cost", { place: signs ? "below" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
+        const missing = spot("cost", { place: signs ? "above" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
         sceneBase.hotspots = { heading: spot("title"), ...(signs
-          ? { side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_cost: spot("cost"), ...(openBoard.reroll ? {} : { return: missing }) }
+          ? { side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_cost: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }
           : { reputation_label: spot("reputation", { width: 105 }), refresh_label: spot("refresh", { until: "refresh_time" }), reroll: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }) };
       }
       // Keep the list's original page and scroll position behind a cross-page detail.
@@ -1521,7 +1521,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const editingScene = { ...sceneBase, slots: layerSlots, editor: true, editingLayer: true };
       const pageRect = { x: 0, y: 0, width: page.width, height: page.height };
       const exportedLayer: ExportedLayer | undefined = pageLayer && previewCampaign ? {
-        edges: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^edge_\d+$/.test(name))) }, pageRect, editingScene),
+        edges: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^edge_(?:active_|complete_)?\d+$/.test(name))) }, pageRect, editingScene),
         nodes: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^action_\d+$/.test(name))) }, pageRect, editingScene),
         width: page.width, height: page.height,
         quests: new Map(previewCampaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId)
@@ -1782,8 +1782,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
 /** A place on a board that opens one of its settings while editing. */
 type Hotspot = {
   label: string; open: (element: Element) => void; expanded: boolean; caption?: string;
-  /** Beside or under the control instead of on it. */
-  place?: "below" | "right"; width?: number; until?: string;
+  /** Beside or above the control instead of on it. */
+  place?: "above" | "right"; width?: number; until?: string;
 };
 
 type Scene = {
@@ -2016,6 +2016,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const highlight = control.controls?.find(group => group.highlight)?.highlight;
     const defaultControl = control.default_control;
     const normal = typeof defaultControl === "string" ? control.controls?.find(group => group[defaultControl])?.[defaultControl] : undefined;
+    const icon = control.controls?.find(group => group.icon)?.icon;
     const hover = highlight?.texture && scene.textures.get(highlight.texture);
     const pressedKey = control.controls?.find(group => group.pressed)?.pressed.texture;
     const pressed = pressedKey && scene.textures.get(pressedKey);
@@ -2036,6 +2037,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       } : undefined}
       aria-label={stripFormatting((action?.kind === "chapter" ? slot?.label : caption || tooltipKey ? scene.text((caption ?? tooltipKey)!) : slot?.label) ?? "")} onClick={slot && control.button_mappings ? () => scene.act(slot) : undefined}>
       {normal && <span className="json-ui-button-normal">{drawChildren(normal, rect, scene, slot)}</span>}
+      {/* A picture that is neither a normal nor a hover state always shows, like the × of a board. */}
+      {!normal && icon && drawControl("icon", icon, rect, scene, slot)}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel ?? hoverChildren}
       </span>}
@@ -2067,6 +2070,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const horizontal = canScroll && !scene.phoneTarget;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const about = name === "sign_about";
+  // Signs grow their text with the planks, so their lines follow the font.
+  const signLine = /^(?:sign_|refill_timer$|need$)/.test(name) || name === "status";
   const wraps = about || scene.paperBoard && control.text === "#text" || name === "description" ||
     // Journal condition names have one line and end in "...".
     name === "name" && !(scene.paperBoard && rect.height <= 12) || name === "modal_message" || control.allow_clipping === false;
@@ -2092,7 +2097,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       ...(name === "page_layer" ? { zIndex: "auto" } : {}),
       pointerEvents: name.startsWith("custom_bg") ? "none" : canScroll || descScroll || control.type === "input_panel" ? "auto" : undefined,
       overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
-      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: about ? "8px" : fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
+      ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: signLine ? `${10 * fontScale}px` : fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
     {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
       flip={flipBook(control)} /> :
@@ -2102,7 +2107,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflowWrap: wraps ? "anywhere" : undefined,
       overflow: !wraps && control.allow_clipping !== false ? "hidden" : undefined,
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
-      ...(about ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.floor(rect.height / 8), overflow: "hidden" } : {}),
+      ...(about ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.floor(rect.height / (10 * fontScale) + 0.01), overflow: "hidden" } : {}),
     }}>{label && <McText text={label} />}</div>}
     {canScroll ? <div className="preview-scroll-extent" style={{
       position: "relative", height: scene.pageSize.height, pointerEvents: "none",
@@ -2132,7 +2137,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {element()}
       <button type="button" className={"detail-hotspot board-hotspot" + (caption ? " board-missing" : "")} aria-label={hotspot.label} title={hotspot.label}
         data-place={place} aria-haspopup="dialog" aria-expanded={hotspot.expanded} onClick={event => hotspot.open(event.currentTarget)}
-        style={{ position: "absolute", zIndex: 30, left: place === "right" ? rect.x + rect.width : rect.x, top: place === "below" ? rect.y + rect.height + 3 : rect.y, width, height: rect.height }}>{caption}</button>
+        style={{ position: "absolute", zIndex: 30, left: place === "right" ? rect.x + rect.width : rect.x, top: place === "above" ? rect.y - rect.height - 3 : rect.y, width, height: rect.height }}>{caption}</button>
     </Fragment>;
   }
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
@@ -2177,12 +2182,17 @@ function signText(control: UiControl, data: string, text: (key: string) => strin
   return data.startsWith("tzgq.") ? text(data) : undefined;
 }
 
+/** Mirrors signTime and timed in the behavior pack's chest.js. */
+const signTime = (ms: number) => formatCooldown(ms).replace(/(h \d+m) \d+s$/, "$1");
+const timed = (text: string) => ({ status: "time", clock: `|clock:${[...text].reduce((width, char) => width + (char === " " ? 4 : 6), 0)}|`, text });
+const signMarks = ({ status, clock }: { status?: string; clock?: string }) => (clock ?? (status ? `|badged||st:${status}|` : "")) + (clock || !status ? "|plain|" : "");
+
 /** What the script writes in the corner of a sign. The simulation has no progress of its own, so an accepted bounty shows none. */
-function signStatus({ offer, status, deadline }: { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; deadline?: number }, now: number): { status?: string; text?: string } {
+function signStatus({ offer, status, deadline }: { offer: Bounty; status: "offered" | "active" | "ready" | "failed"; deadline?: number }, now: number): { status?: string; clock?: string; text?: string } {
   if (status === "failed") return { status: "failed", text: "tzgq.ui.bounty_timed_out" };
   if (status === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
-  if (status === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "") } : {};
-  if (deadline !== undefined) return { status: "time", text: formatCooldown(deadline - now) };
+  if (status === "offered") return offer.timeLimitMinutes ? timed(signTime(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "")) : {};
+  if (deadline !== undefined) return timed(signTime(deadline - now));
   const [only] = offer.conditions;
   return { text: `0/${offer.conditions.length > 1 ? offer.conditions.length : "count" in only ? only.count ?? 1 : 1}` };
 }

@@ -25,13 +25,13 @@ function setup(slot: Record<string, unknown>, conditions: object[], held = 0, of
 }
 
 it.each([
-  ["a timed offer", { state: "offered" }, [kill], 0, { timeLimitMinutes: 20 }, "|st:time|", "1200s"],
+  ["a timed offer", { state: "offered" }, [kill], 0, { timeLimitMinutes: 20 }, "|clock:30|", "1200s"],
   ["an ordinary offer", { state: "offered" }, [kill], 0, {}, "|plain|", undefined],
   ["kill progress", { state: "active", record: { conditions: { b: { count: 3 } } } }, [kill], 0, {}, "|plain|", "3/10"],
   ["items carried", { state: "active", record: { conditions: {} } }, [collect], 5, {}, "|plain|", "5/8"],
   ["several goals", { state: "active", record: { conditions: { b: { done: true } } } }, [collect, kill], 1, {}, "|plain|", "1/2"],
   ["everything carried", { state: "active", record: { conditions: {} } }, [collect], 9, {}, "|st:submit|", "tzgq.ui.bounty_hand_in"],
-  ["time left", { state: "active", deadline: 200, record: { conditions: {} } }, [collect], 1, {}, "|st:time|", "10s"],
+  ["time left", { state: "active", deadline: 200, record: { conditions: {} } }, [collect], 1, {}, "|clock:18|", "10s"],
   ["a finished bounty", { state: "ready", record: { conditions: {} } }, [kill], 0, {}, "|st:ready|", "tzgq.ui.bounty_claim_now"],
   ["time that ran out", { state: "failed", deadline: 0, record: { conditions: {} } }, [kill], 0, {}, "|st:failed|", "tzgq.ui.bounty_timed_out"],
   ["a death", { state: "failed", record: { conditions: {} } }, [kill], 0, {}, "|st:failed|", "tzgq.ui.bounty_lost"],
