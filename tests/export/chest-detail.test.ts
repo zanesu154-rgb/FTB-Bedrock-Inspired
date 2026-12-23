@@ -34,7 +34,7 @@ it("reports oversized details and unresolved names", () => {
   }));
   const issues = validate(config, ctx);
   expect(issues).toEqual(expect.arrayContaining([
-    expect.objectContaining({ code: "detail.limit", severity: "error" }),
+    expect.objectContaining({ code: "detail.limit", severity: "error", loc: expect.objectContaining({ field: "conditions.6" }), message: expect.stringMatching(/7/) }),
     expect.objectContaining({ code: "detail.description", severity: "error" }),
     expect.objectContaining({ code: "detail.name", severity: "warning" }),
   ]));

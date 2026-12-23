@@ -1,5 +1,5 @@
 import { EntryPlus, conditionProgressText } from "../EntryVisuals";
-import { rewardCountText } from "../../export/detailUi";
+import { DETAIL_LIMIT, rewardCountText } from "../../export/detailUi";
 import { catalogLocale } from "../../i18n/registry";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { useReleaseArt } from "../releaseArt";
@@ -60,11 +60,12 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
         {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}
       </button>;
     })}
-    <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
+    {quest[group].length >= DETAIL_LIMIT ? <small className="entry-toolbar-full">{quest[group].length}/{DETAIL_LIMIT}</small>
+      : <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
       onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         actions.openAddMenu(group, rect.left, rect.bottom + 2);
-      }}><EntryPlus /></button></div>
+      }}><EntryPlus /></button>}</div>
   </div>;
   return <div className="entry-toolbar">
     {row("conditions", "ui.conditions")}{row("rewards", "ui.rewards")}

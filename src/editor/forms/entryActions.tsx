@@ -1,3 +1,4 @@
+import { DETAIL_LIMIT } from "../../export/detailUi";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useSiteNotice } from "../../ui/useSiteNotice";
 import { StructureDialog, structureMenu } from "./StructureFields";
@@ -109,7 +110,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
       { label: uiText("ui.useAsQuestIcon"), disabled: !iconTarget, run: () => { if (iconTarget) onChange({ icon: iconTarget }); } },
       { label: uiText("ui.moveUp"), disabled: index === 0, run: () => moveTo(index - 1) },
       { label: uiText("ui.moveDown"), disabled: index === list.length - 1, run: () => moveTo(index + 1) },
-      { label: uiText("ui.copy"), run: () => {
+      { label: uiText("ui.copy"), disabled: list.length >= DETAIL_LIMIT, run: () => {
         const id = nextId(group);
         if (condition) append({ group: "conditions", entry: { ...condition, id } });
         else if (reward) append({ group: "rewards", entry: { ...reward, id } });

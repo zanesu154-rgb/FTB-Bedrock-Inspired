@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "Задание {p0} зависит от самого себя.",
   "validation.missingPrerequisiteP0": "Нет предварительного задания: {p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "Число предварительных заданий должно быть от 1 до {p0}.",
-  "validation.questP0CanHaveUpToP1Conditions": "У задания {p0} может быть до {p1} условий и столько же наград.",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "Описание задания {p0} на языке {p1} превышает {p2} символов.",
   "validation.questP0HasNoDisplayNameForP1": "В задании {p0} нет отображаемого имени для {p1}. В сведениях будет показан ID.",
   "validation.questP0HasNoConditions": "У задания {p0} нет условий.",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "Удалить эту доску и контракты на ней ({n})? Прогресс игроков на этой доске станет недоступен.",
   "validation.boardLimit": "В проекте может быть не более {n} досок контрактов.",
   "validation.duplicateBoard": "Повторяющийся ID доски контрактов: {id}",
-  "validation.sharedReputation": "Несколько досок используют общий счётчик репутации {id}: репутация с одной доски учитывается и на другой."
+  "validation.sharedReputation": "Несколько досок используют общий счётчик репутации {id}: репутация с одной доски учитывается и на другой.",
+  "validation.tooManyConditions": "Условий у задания {id}: {count}, а можно не больше {max}. Удалите лишние или разделите задание на два.",
+  "validation.tooManyRewards": "Наград у задания {id}: {count}, а можно не больше {max}. Удалите лишние или объедините предметы в одну награду «Набор предметов»."
 }

@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "A missão {p0} depende de si mesma.",
   "validation.missingPrerequisiteP0": "Pré-requisito ausente: {p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "O número de pré-requisitos deve estar entre 1 e {p0}.",
-  "validation.questP0CanHaveUpToP1Conditions": "A missão {p0} pode ter até {p1} condições e o mesmo número de recompensas.",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "A descrição da missão {p0} em {p1} ultrapassa {p2} caracteres.",
   "validation.questP0HasNoDisplayNameForP1": "A missão {p0} não tem nome de exibição para {p1}. Os detalhes mostrarão o ID.",
   "validation.questP0HasNoConditions": "A missão {p0} não tem condições.",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "Excluir este quadro e seus {n} contratos? O progresso dos jogadores nele deixará de estar disponível.",
   "validation.boardLimit": "Um projeto pode ter até {n} quadros de contratos.",
   "validation.duplicateBoard": "ID de quadro de contratos duplicado: {id}",
-  "validation.sharedReputation": "Há quadros que compartilham o placar de reputação {id}: a reputação ganha em um também vale no outro."
+  "validation.sharedReputation": "Há quadros que compartilham o placar de reputação {id}: a reputação ganha em um também vale no outro.",
+  "validation.tooManyConditions": "A missão {id} tem {count} condições, mas o limite é {max}. Remova algumas ou divida-a em duas missões.",
+  "validation.tooManyRewards": "A missão {id} tem {count} recompensas, mas o limite é {max}. Remova algumas ou junte vários itens em uma recompensa \"Conjunto de itens\"."
 }
