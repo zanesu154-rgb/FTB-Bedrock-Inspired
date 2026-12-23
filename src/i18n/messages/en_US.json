@@ -2136,5 +2136,6 @@
   "tzgq.ui.route_pick": "Choose only one: %1",
   "tzgq.ui.route_more": "%1 more",
   "tzgq.ui.route_closed": "Another route was chosen",
-  "tzgq.ui.route_chosen": "You chose \"%1\". The other routes are now closed."
+  "tzgq.ui.route_chosen": "You chose \"%1\". The other routes are now closed.",
+  "validation.wideDetailSlots": " A quest in this book has more than 6 conditions or rewards, which takes {slots} extra slots."
 }

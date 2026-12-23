@@ -2,7 +2,7 @@ import { EntryPlus } from "./EntryVisuals";
 import { demoFrame } from "./tour/demo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DETAIL_LIMIT, detailHeading, iconX } from "../export/detailUi";
+import { DETAIL_LIMIT, detailHeading, entryPosition } from "../export/detailUi";
 import type { Quest } from "../schema/quest";
 import { validate } from "../schema/validate";
 import { skinView } from "../skin/vanilla-icons";
@@ -22,9 +22,12 @@ const POPOVER_WIDTH = 300;
 
 /** The "+" after a row takes an icon's place, so the row and the "+" are centred together while editing. */
 const rowCount = (count: number) => count < DETAIL_LIMIT ? count + 1 : count;
-const editorIconX = (center: number, index: number, count: number) => iconX(center, index, rowCount(count));
-/** How far the preview moves a row's exported icons to match the editor's centring. */
-export const editorRowShift = (count: number) => count ? editorIconX(0, 0, count) - iconX(0, 0, count) : 0;
+const editorPosition = (center: number, index: number, count: number) => entryPosition(center, index, rowCount(count));
+/** How far the preview moves an exported icon to match the editor's layout. */
+export function editorEntryShift(index: number, count: number) {
+  const from = entryPosition(0, index, count), to = editorPosition(0, index, count);
+  return { x: to.x - from.x, y: to.y - from.y };
+}
 
 type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { kind: "props"; anchor: DOMRect };
 
@@ -163,21 +166,23 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const row = (group: Group, center: number, only?: number | "add") => {
     const list = quest[group];
     const shown = list.slice(0, DETAIL_LIMIT);
+    const plus = editorPosition(center, list.length, list.length);
     return <>
       {shown.map((entry, i) => {
         if (only !== undefined && only !== i) return null;
         const { summary, hasError, handlers } = actions.entry(group, i);
+        const { x, y } = editorPosition(center, i, list.length);
         return <button key={entry.id} type="button" className="detail-hotspot detail-entry" aria-label={summary}
           data-tour={!demoFrame ? undefined : group === "conditions" ? "detail-stone" : entry.type === "choice" ? "detail-options" : "detail-diamond"}
           data-detail-entry={`${group}/${entry.id}`} data-entry-error={hasError || undefined}
           aria-expanded={popover?.kind === "entry" && popover.id === entry.id && popover.group === group}
-          style={journal ? undefined : at(editorIconX(center, i, list.length) - 1, 64, 22, 22)} {...handlers}>
+          style={journal ? undefined : at(x - 1, y - 1, 22, 22)} {...handlers}>
           {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}
         </button>;
       })}
       {typeof only !== "number" && list.length < DETAIL_LIMIT && <button type="button" className="detail-add" data-tour={group === "conditions" ? "detail-add-condition" : "detail-add-reward"} data-detail-add={group}
         aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
-        style={journal ? undefined : at(editorIconX(center, list.length, list.length) + 2, 67, 16, 16)}
+        style={journal ? undefined : at(plus.x + 2, plus.y + 2, 16, 16)}
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           actions.openAddMenu(group, rect.left, rect.bottom + 2);

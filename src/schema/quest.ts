@@ -427,7 +427,7 @@ const bountyCostSchema = z.discriminatedUnion("type", [
 const bountySchema = z.object({
   id: configId, titleKey: langKey, descriptionKey: langKey, icon: z.string().min(1),
   rarity: rarity.optional(), sign: z.enum(bountyWoods).optional(),
-  weight: positiveInt, conditions: z.array(conditionV2).min(1).max(6), rewards: z.array(rewardV2).min(1).max(6),
+  weight: positiveInt, conditions: z.array(conditionV2).min(1).max(12), rewards: z.array(rewardV2).min(1).max(12),
   reputation: nonNegativeInt.default(1),
   failReputation: nonNegativeInt.optional(), abandonReputation: nonNegativeInt.optional(),
   timeLimitMinutes: bountyMinutes.optional(), noDeath: z.boolean().optional(), wanted: z.boolean().optional(),

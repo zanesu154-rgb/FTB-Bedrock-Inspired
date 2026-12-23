@@ -2136,5 +2136,6 @@
   "tzgq.ui.route_pick": "하나만 선택: %1",
   "tzgq.ui.route_more": "외 %1개",
   "tzgq.ui.route_closed": "다른 경로를 선택함",
-  "tzgq.ui.route_chosen": "\"%1\"을(를) 선택했습니다. 다른 경로는 닫혔습니다."
+  "tzgq.ui.route_chosen": "\"%1\"을(를) 선택했습니다. 다른 경로는 닫혔습니다.",
+  "validation.wideDetailSlots": " 조건이나 보상이 6개를 넘는 퀘스트가 있어 슬롯 {slots}개를 더 사용합니다."
 }

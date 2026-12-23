@@ -29,12 +29,12 @@ it("reports oversized details and unresolved names", () => {
   ctx.lang.zh_CN[quest.descriptionKey] = "字".repeat(999);
   expect(validate(config, ctx).filter(issue => issue.code === "detail.description")).toEqual([]);
   ctx.lang.zh_CN[quest.descriptionKey] = "字".repeat(1001);
-  quest.conditions = Array.from({ length: 7 }, (_, i) => ({
+  quest.conditions = Array.from({ length: 13 }, (_, i) => ({
     id: `collect_${i}`, type: "collect", itemId: "custom:unknown", count: 10,
   }));
   const issues = validate(config, ctx);
   expect(issues).toEqual(expect.arrayContaining([
-    expect.objectContaining({ code: "detail.limit", severity: "error", loc: expect.objectContaining({ field: "conditions.6" }), message: expect.stringMatching(/7/) }),
+    expect.objectContaining({ code: "detail.limit", severity: "error", loc: expect.objectContaining({ field: "conditions.12" }), message: expect.stringMatching(/13/) }),
     expect.objectContaining({ code: "detail.description", severity: "error" }),
     expect.objectContaining({ code: "detail.name", severity: "warning" }),
   ]));

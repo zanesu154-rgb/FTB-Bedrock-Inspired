@@ -23,9 +23,13 @@ export function formatCooldown(ms) {
   return parts.join(" ");
 }
 
+// Entries 7-12 use slots after the pin slot; the first six keep theirs. Mirrors entrySlot in src/export/detailUi.ts.
+const ENTRY_RANGES = [5, 11, 17, 23, 31];
+const entrySlot = (base, index) => index < 6 ? base + index : 39 + ENTRY_RANGES.indexOf(base) * 6 + index - 6;
+
 // Slot data and action selection are derived from the authoritative quest record.
 export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin/*@journal*/, journal = false/*@end*//*@exclusive*/, route = ""/*@end*/) {
-  const slots = Array.from({ length: 39 }, () => undefined);
+  const slots = Array.from({ length: quest.conditions.length > 6 || quest.rewards.length > 6 ? 69 : 39 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
     slots[index] = { text: "|enabled|", action: { kind, entry, ...extra } };
@@ -70,42 +74,42 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     const count = entry.type === "collect" && !saved.done && !saved.intent ? Math.min(target, itemCount(entry.itemId, entry)) : saved.count;
     const ready = state === "active" && !saved.done && !saved.intent &&
       (entry.type === "checkmark" || consumes && count >= target);
-    data(5 + i, saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : "|incomplete|");
+    data(entrySlot(5, i), saved.intent ? "|pending|" : saved.done ? "|done|" : ready ? "|ready|" : "|incomplete|");
     if (entry.type === "scoreboard") {
       const score = scoreOf(entry.objective);
-      data(31 + i, `${typeof score === "number" && Number.isFinite(score) ? compactCount(score) : "—"}/${compactCount(entry.min)}`);
+      data(entrySlot(31, i), `${typeof score === "number" && Number.isFinite(score) ? compactCount(score) : "—"}/${compactCount(entry.min)}`);
     } else {
-      data(31 + i, `${compactCount(count)}/${compactCount(target)}`);
+      data(entrySlot(31, i), `${compactCount(count)}/${compactCount(target)}`);
     }
 // @journal-begin
     if (journal) {
       const fraction = entry.type === "scoreboard" ? (scoreOf(entry.objective) ?? 0) / entry.min : count / target;
       const level = saved.done ? 60 : fraction > 0 ? fraction < 1 ? Math.min(57, Math.max(3, 3 * Math.round(20 * fraction))) : 60 : 0;
-      slots[5 + i].text += `|bar:${level}|`;
+      slots[entrySlot(5, i)].text += `|bar:${level}|`;
       // Item names render as white italic (§f§o); §r resets the count to the label's ink.
-      slots[31 + i].text = "§r" + slots[31 + i].text;
-      if (saved.done) slots[5 + i].text += "|show_done|";
+      slots[entrySlot(31, i)].text = "§r" + slots[entrySlot(31, i)].text;
+      if (saved.done) slots[entrySlot(5, i)].text += "|show_done|";
       else {
-        slots[5 + i].text += "|show_bar||show_count||show_qty|";
-        if (!pending && !inChoice && !inLottery && ready) slots[5 + i].text += "|show_action|";
+        slots[entrySlot(5, i)].text += "|show_bar||show_count||show_qty|";
+        if (!pending && !inChoice && !inLottery && ready) slots[entrySlot(5, i)].text += "|show_action|";
       }
     }
 // @journal-end
-    if (!pending && !inChoice && !inLottery && ready) button(17 + i, entry.type === "checkmark" ? "checkmark" : "consume", entry);
+    if (!pending && !inChoice && !inLottery && ready) button(entrySlot(17, i), entry.type === "checkmark" ? "checkmark" : "consume", entry);
   });
   quest.rewards.forEach((entry, i) => {
     const saved = Object.hasOwn(record.rewards, entry.id) ? record.rewards[entry.id] : undefined;
     const status = rewardStatus(record, state, entry);
-    data(11 + i, `|${status}|`);
+    data(entrySlot(11, i), `|${status}|`);
 // @journal-begin
-    if (journal) slots[11 + i].text += status === "available" ? "|show_claimable|" : status === "claimed" ? "|show_claimed|" : "|show_qty|";
+    if (journal) slots[entrySlot(11, i)].text += status === "available" ? "|show_claimable|" : status === "claimed" ? "|show_claimed|" : "|show_qty|";
 // @journal-end
     if (pending || inChoice || inLottery) return;
     // The lottery panel opens in any state; only an available reward can be spun.
-    if (entry.type === "random" && entry.animation !== false) button(23 + i, "lottery_open", entry, { rewardIndex: i });
+    if (entry.type === "random" && entry.animation !== false) button(entrySlot(23, i), "lottery_open", entry, { rewardIndex: i });
     else if (status !== "available") return;
-    else if (entry.type === "choice") button(23 + i, "choice_open", entry, { rewardIndex: i });
-    else button(23 + i, "claim", entry);
+    else if (entry.type === "choice") button(entrySlot(23, i), "choice_open", entry, { rewardIndex: i });
+    else button(entrySlot(23, i), "claim", entry);
   });
   if (inLottery) {
     if (lottery.phase === "idle") {
@@ -158,7 +162,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     // lotteries), preserving the original revision checks and confirmations.
     if (state === "claimable" && slots[1]?.action?.kind === "inspect") {
       const index = quest.rewards.findIndex(entry => !Object.hasOwn(record.rewards, entry.id));
-      const action = index >= 0 && slots[23 + index]?.action;
+      const action = index >= 0 && slots[entrySlot(23, index)]?.action;
       if (action) slots[1] = { text: "|enabled|claim|", action };
       else slots[1] = undefined;
     } else if (slots[1]?.action?.kind === "inspect" &&
@@ -167,8 +171,8 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
       slots[1] = undefined;
     }
     quest.rewards.forEach((_, i) => {
-      const slot = slots[23 + i];
-      if (!slot?.text?.includes("|enabled|")) slots[23 + i] = { ...slot, text: `${slot?.text ?? ""}|show_hint|` };
+      const slot = slots[entrySlot(23, i)];
+      if (!slot?.text?.includes("|enabled|")) slots[entrySlot(23, i)] = { ...slot, text: `${slot?.text ?? ""}|show_hint|` };
     });
   }
 // @journal-end

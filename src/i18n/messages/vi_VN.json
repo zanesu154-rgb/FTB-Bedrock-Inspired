@@ -2136,5 +2136,6 @@
   "tzgq.ui.route_pick": "Chỉ chọn một: %1",
   "tzgq.ui.route_more": "%1 khác",
   "tzgq.ui.route_closed": "Đã chọn hướng khác",
-  "tzgq.ui.route_chosen": "Đã chọn \"%1\". Các hướng khác đã đóng."
+  "tzgq.ui.route_chosen": "Đã chọn \"%1\". Các hướng khác đã đóng.",
+  "validation.wideDetailSlots": " Có nhiệm vụ với hơn 6 điều kiện hoặc phần thưởng nên tốn thêm {slots} ô."
 }

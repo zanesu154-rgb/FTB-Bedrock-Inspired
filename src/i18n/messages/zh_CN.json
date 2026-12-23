@@ -2136,5 +2136,6 @@
   "tzgq.ui.route_pick": "只能选一个：%1",
   "tzgq.ui.route_more": "另 %1 个",
   "tzgq.ui.route_closed": "已选择其他路线",
-  "tzgq.ui.route_chosen": "已选择「%1」，其他路线已关闭。"
+  "tzgq.ui.route_chosen": "已选择「%1」，其他路线已关闭。",
+  "validation.wideDetailSlots": "。书中有任务的条件或奖励超过 6 项，因此多占了 {slots} 个槽位"
 }

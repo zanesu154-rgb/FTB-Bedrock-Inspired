@@ -36,7 +36,25 @@ export const DETAIL_NEXT_SLOT = 37;
 export const DETAIL_PROGRESS_START = 31;
 /** Side border of start_canvas.png (nine-slice left/right). */
 const START_CANVAS_SIDE = 8;
-export const DETAIL_LIMIT = 6;
+export const DETAIL_LIMIT = 12;
+/** Entries per row, and the most a book can have before its details take the wider slot range. */
+export const DETAIL_ROW = 6;
+/** Entries 7-12 use slots of their own after the pin slot, so the first six keep theirs (docs/spec/twelve-entries.md §5). */
+export const DETAIL_WIDE_SLOTS = DETAIL_SLOTS + 5 * DETAIL_ROW;
+export const ENTRY_SLOTS = { condition: 5, reward: 11, submit: 17, claim: 23, progress: DETAIL_PROGRESS_START } as const;
+const entryRanges = Object.values(ENTRY_SLOTS);
+/** Offset of one entry from the start of the detail. Mirrors entrySlot in ui/chestDetail.js. */
+export const entrySlot = (kind: keyof typeof ENTRY_SLOTS, index: number) => index < DETAIL_ROW ? ENTRY_SLOTS[kind] + index :
+  DETAIL_SLOTS + entryRanges.indexOf(ENTRY_SLOTS[kind]) * DETAIL_ROW + index - DETAIL_ROW;
+/** Which reward a claim slot belongs to, or -1. */
+export const claimIndex = (offset: number) => Array.from({ length: DETAIL_LIMIT }, (_, i) => entrySlot("claim", i)).indexOf(offset);
+
+type Entries = Pick<Quest, "conditions" | "rewards">;
+const wideEntries = (entry: Entries) => entry.conditions.length > DETAIL_ROW || entry.rewards.length > DETAIL_ROW;
+/** Slots every detail of this book gets: all pages share one range. */
+export const detailSlotCount = (config: { campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Entries[] }[] }[] }) =>
+  config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
+  config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(wideEntries))) ? DETAIL_WIDE_SLOTS : DETAIL_SLOTS;
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
 export const DETAIL_PANEL_MARKER = "|panel:01|";
@@ -327,6 +345,13 @@ function titleClose(slot: number): UiControl {
 }
 
 export const iconX = (center: number, index: number, count: number) => center - (count * 24 - 4) / 2 + index * 24;
+
+/** Top-left of an entry icon. More than six take two rows, both between the headings and the line above the description. */
+export function entryPosition(center: number, index: number, count: number): { x: number; y: number } {
+  if (count <= DETAIL_ROW) return { x: iconX(center, index, count), y: 65 };
+  return index < DETAIL_ROW ? { x: iconX(center, index, DETAIL_ROW), y: 57 }
+    : { x: iconX(center, index - DETAIL_ROW, count - DETAIL_ROW), y: 80 };
+}
 
 /** Dialog buttons: 8px side padding, 6px gap. A lone button stays 84 wide and centred.
  * The 210-wide graph dialog keeps its previous coordinates, which already sit within 1 of this layout for a single button. */
@@ -879,9 +904,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       }],
     } },
     ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
-      const x = iconX(91, i, quest.conditions.length);
-      const y = 65;
-      const slot = d + 5 + i;
+      const { x, y } = entryPosition(91, i, quest.conditions.length);
+      const slot = d + entrySlot("condition", i);
       const target = resolveIconControl(conditionArt(condition, releaseTextures), box(x, y, 20, 20), iconStrips, usedAnims, { layer: 2 });
       const badge = { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 3 };
       const isCheckmark = condition.type === "checkmark";
@@ -923,7 +947,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               text_alignment: "right",
               font_scale_factor: 0.5,
               allow_clipping: false,
-              collection_index: d + DETAIL_PROGRESS_START + i,
+              collection_index: d + entrySlot("progress", i),
               bindings: [{
                 binding_name: "#hover_text",
                 binding_type: "collection",
@@ -933,13 +957,12 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
             },
           }],
         } }] : []),
-        { [`condition_target_${i}`]: tooltipButton(d + 17 + i, x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + DETAIL_PROGRESS_START + i, viewport) },
+        { [`condition_target_${i}`]: tooltipButton(d + entrySlot("submit", i), x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + entrySlot("progress", i), viewport) },
       ];
     }),
     ...quest.rewards.slice(0, DETAIL_LIMIT).flatMap((reward, i) => {
-      const x = iconX(259, i, quest.rewards.length);
-      const y = 65;
-      const slot = d + 11 + i;
+      const { x, y } = entryPosition(259, i, quest.rewards.length);
+      const slot = d + entrySlot("reward", i);
       const texture = rewardArt(reward, releaseTextures);
       const countText = rewardCountText(reward);
       return [
@@ -950,7 +973,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
         }) })),
         ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
-        { [`reward_target_${i}`]: tooltipButton(d + 23 + i, x, y, `${prefix}.reward.${i}`,
+        { [`reward_target_${i}`]: tooltipButton(d + entrySlot("claim", i), x, y, `${prefix}.reward.${i}`,
           reward.type === "choice" ? "tzgq.ui.detail_click_choose" : lotteryAnimated(reward) ? "tzgq.ui.detail_click_lottery" : "tzgq.ui.detail_click_claim",
           language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },
       ];

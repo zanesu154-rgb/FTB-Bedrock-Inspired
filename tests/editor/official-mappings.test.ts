@@ -3,7 +3,7 @@ import { formattedRuns, stripFormatting } from "../../src/editor/mcText";
 import { lootTableGroup, lootTableName, OFFICIAL_LOOT_TABLES } from "../../src/editor/lootTables";
 import { ENTITY_FAMILY_ART, OFFICIAL_ENTITY_FAMILIES } from "../../src/skin/itemFamilies";
 import { canvasViewport, projectBook } from "../../src/editor/canvasFit";
-import { editorRowShift } from "../../src/editor/DetailEditor";
+import { editorEntryShift } from "../../src/editor/DetailEditor";
 
 describe("official mappings", () => {
   it("names every vanilla loot table", () => {
@@ -40,8 +40,10 @@ describe("official mappings", () => {
   });
 
   it("centres the icons together with the add button while editing", () => {
-    expect(editorRowShift(0)).toBe(0);
-    expect(editorRowShift(2)).toBe(-12);
-    expect(editorRowShift(6)).toBe(0);
+    expect(editorEntryShift(0, 2)).toEqual({ x: -12, y: 0 });
+    // The "+" after six icons starts the second row, so the first moves up.
+    expect(editorEntryShift(0, 6)).toEqual({ x: 0, y: -8 });
+    expect(editorEntryShift(7, 8)).toEqual({ x: -12, y: 0 });
+    expect(editorEntryShift(11, 12)).toEqual({ x: 0, y: 0 });
   });
 });

@@ -16,7 +16,7 @@ const VANILLA_CONTROLS = new Set([
 const TYPES = new Set(["panel", "collection_panel", "label", "image", "button"]);
 const VANILLA_TEXTURES = new Set([...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA)]);
 
-export type LayoutIndex = Record<string, Record<string, Record<string, { token: string; actions: unknown[]; edges: unknown[]; detailStart?: number; details?: Record<string, string> }>>>;
+export type LayoutIndex = Record<string, Record<string, Record<string, { token: string; actions: unknown[]; edges: unknown[]; detailStart?: number; detailSlots?: number; details?: Record<string, string> }>>>;
 
 export function checkJsonUi(files: Map<string, Uint8Array>, layouts: LayoutIndex | undefined): string[] {
   const errors: string[] = [];
