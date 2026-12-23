@@ -85,6 +85,7 @@ export function btbFullscreen() {
 
 const DRAWER_RAIL_WIDTH = 12;
 const FOOTER_HEIGHT = 21;
+const DETAIL_BODY_HEIGHT = 224;
 
 const DRAWER_OPEN_CONTROL = "btb_drawer_toggle";
 const DRAWER_CLOSE_CONTROL = "btb_drawer_toggle_close";
@@ -123,6 +124,12 @@ function btbChromeDimensions(book: ReturnType<typeof projectBook>) {
   return book.target.kind === "phone"
     ? { inset: 4, top: 17, bottom: 4, footer: 18 }
     : { inset: 7, top: CANVAS_Y, bottom: BOOK_EXTRA_HEIGHT - CANVAS_Y - FOOTER_HEIGHT, footer: FOOTER_HEIGHT };
+}
+
+/** What a phone preview has to show: the compact BTB book is lower than the quest detail that opens over it. */
+export function btbPhoneFit(book: ReturnType<typeof projectBook>) {
+  const frame = btbFrame(book);
+  return { width: frame.width, height: Math.max(frame.height, DETAIL_BODY_HEIGHT + 4) };
 }
 
 export function btbFrame(book: ReturnType<typeof projectBook>) {
@@ -332,7 +339,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
   const detailSlots = pages[0]?.detailSlots ?? DETAIL_SLOTS;
   const usedAnims: UsedFlipAnimations = new Map();
-  const frame = skin === "btb" ? btbFrame(book) : bookSize(book, book.chapterCount);
+  const frame = skin === "btb" ? btbFrame(book) : bookSize(book);
   const outerWidth = Math.max(623, frame.width);
   const outerHeight = Math.max(332, frame.height);
   const detailViewport = {
@@ -460,7 +467,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
   const minimal = skin === "btb";
-  const frame = minimal ? btbFrame(book) : bookSize(book, book.chapterCount);
+  const frame = minimal ? btbFrame(book) : bookSize(book);
   const canvas = canvasViewport(book, skin);
   const inset = pageInset(canvas, page);
   const compact = minimal && book.target.kind === "phone";

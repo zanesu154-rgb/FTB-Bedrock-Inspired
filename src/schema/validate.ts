@@ -265,7 +265,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const wideNote = (slots: number) => detailSlots > DETAIL_SLOTS && slots - (detailSlots - DETAIL_SLOTS) <= CONTAINER_SLOTS
     ? message(site, "validation.wideDetailSlots", { slots: detailSlots - DETAIL_SLOTS }) : "";
   // A manually forced zoom can crop a valid project; report that in the simulator.
-  const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
+  const overflows = canvasOverflows(book).filter(({ scale }) => scale === 1);
   if (ctx.skin.id !== "journal" && overflows.length) push({ severity: "warning", code: "layout.canvasfit",
     message: (message(site, "validation.theQuestBookP0P1ExceedsTheAvailable", { p0: book.width, p1: book.height })) +
       overflows.map(({ width, height, scale, canvas }) =>

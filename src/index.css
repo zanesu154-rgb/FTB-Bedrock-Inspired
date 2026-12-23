@@ -2538,6 +2538,8 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone="landscape"] .canvas-tail:has(.simulation-controls) .canvas-actionbar { position: static; }
 .shell[data-phone] .bottom-panel .prop { font-size: 14px; overscroll-behavior: contain; }
 .shell[data-phone] .package-viewport { padding: 0; }
+/* A detail being edited fills the width; 350×224 of it needs this much height to show whole. */
+.shell[data-phone="portrait"] .canvas-content:has(.package-viewport[data-fit-detail]) { min-height: min(64.5vw, 55vh); }
 .shell[data-phone] .phone-graph { background: var(--canvas); }
 .shell[data-phone] .canvas-actionbar { display: flex; flex-wrap: nowrap; height: 32px; padding: 0 6px; }
 .shell[data-phone="landscape"] .canvas-actionbar { position: absolute; bottom: 0; left: 0; z-index: 2; }
