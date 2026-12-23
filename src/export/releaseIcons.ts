@@ -5,6 +5,7 @@ import type { LeafReward, QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
 import { isPng } from "../skin/uploads";
 import { carouselMembers, type AnyOfKind } from "../schema/anyOf";
+import { cellCarousel, questCells } from "../schema/recipe";
 
 export const entityReleaseKey = (id: string) => "entity:" + id;
 
@@ -59,6 +60,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (condition.type === "scoreboard") add("minecraft:oak_sign");
         if (condition.type === "script_event") add("minecraft:command_block");
       }
+      for (const cell of questCells(quest)) add(cell.items[0].itemId);
       const addLeafRewardIcons = (reward: { type: string; itemId?: string; icon?: string }) => {
         if (reward.type === "item" && reward.itemId) add(reward.itemId);
         else if (reward.type === "command") reward.icon ? addNode(reward.icon) : add("minecraft:command_block");
@@ -102,8 +104,7 @@ export function carouselReleaseIds(config: QuestConfig) {
         const release = nodeReleaseKey(icon);
         if (release) ids.add(release);
       }
-      for (const condition of quest.conditions) {
-        const members = carouselMembers(condition);
+      for (const members of [...quest.conditions.map(carouselMembers), ...questCells(quest).map(cellCarousel)]) {
         if (!members) continue;
         for (const id of members.ids) for (const release of memberReleaseIds(members.kind, id)) ids.add(release);
       }

@@ -28,6 +28,7 @@ export function bountyQuest(bounty: Bounty): Quest {
     id: bounty.id, chapterId: BOUNTY_CHAPTER, pageId: BOUNTY_CHAPTER, x: 40, y: 40,
     titleKey: bounty.titleKey, descriptionKey: bounty.descriptionKey, icon: bounty.icon,
     shape: "square", deps: [], conditions: bounty.conditions, rewards: bounty.rewards,
+    ...(bounty.recipes ? { recipes: bounty.recipes } : {}),
   };
 }
 

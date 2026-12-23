@@ -2,7 +2,8 @@ import { Fragment } from "react";
 import { message } from "../i18n/messages";
 import { publicUrl } from "../publicUrl";
 import { bountyQuest, bountyUrgency, bountyWood, rarityRibbon } from "../schema/bounty";
-import { bountyWoods, type Bounty, type BountyBoard, type BountyPool, type Quest } from "../schema/quest";
+import type { LangPack } from "../schema/lang";
+import { bountyWoods, type Bounty, type BountyBoard, type BountyPool, type Quest, type Recipe } from "../schema/quest";
 import { resolveProjectText } from "../schema/projectText";
 import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
@@ -15,6 +16,7 @@ import { currentBoard, selectBounty, useBoard, useBountySelection } from "./boun
 import { useCarouselIcon } from "./entityArtMotion";
 import { Conditions, Rewards } from "./forms/EntryCards";
 import { Field, projectField } from "./forms/Field";
+import { RecipeList } from "./RecipeDialog";
 import { localized } from "./preview";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 
@@ -50,17 +52,18 @@ function OfferRow({ offer }: { offer: Bounty }) {
 /** Edits one bounty, from the properties dialog or directly in the journal book. */
 export function bountyActions(offer: Bounty) {
   const state = useEditor.getState();
-  const change = (patch: Partial<Bounty>) => {
+  const change = (patch: Partial<Bounty>, strings?: LangPack) => {
     // Read the board again: a text edit and an entry edit can follow each other in one event.
     const board = currentBoard();
     if (board) changeBoard({ pools: board.pools.map(pool => ({ ...pool,
-      bounties: pool.bounties.map(entry => entry.id === offer.id ? { ...entry, ...patch } : entry) })) });
+      bounties: pool.bounties.map(entry => entry.id === offer.id ? { ...entry, ...patch } : entry) })) }, strings);
   };
   return {
     change,
     entries: ({ icon, conditions, rewards }: Partial<Quest>) => change({
       ...(icon && { icon }), ...(conditions && { conditions }), ...(rewards && { rewards }),
     }),
+    recipes: (recipes: Recipe[], strings: LangPack) => change({ recipes: recipes.length ? recipes : undefined }, strings),
     title: (value: string) => state.setLang(state.locale, offer.titleKey, value),
     conditionText: (id: string, value: string) => {
       const current = offer.conditions.find(condition => condition.id === id)!;
@@ -133,7 +136,7 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
   const journal = state.skinId === "journal";
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
-  const { change, entries, conditionText, namespace } = bountyActions(offer);
+  const { change, entries, conditionText, namespace, recipes } = bountyActions(offer);
   const [icon, ...fields] = offerFields(board, offer, change);
   // Texts, goals and rewards are edited on the bounty itself. Phones keep them here too: the book is small there.
   const inPlace = !journal && !phone && state.display === "graph";
@@ -160,6 +163,8 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
     <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} />
     <h3>{uiText("ui.rewards")}</h3>
     <Rewards quest={quest} advanced onChange={entries} namespace={namespace} />
+    <h3>{uiText("ui.recipes")}</h3>
+    <RecipeList owner={{ quest, namespace, save: recipes }} />
     </>}
     {!only && <button type="button" className="danger" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}
   </div>;

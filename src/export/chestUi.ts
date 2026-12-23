@@ -1,3 +1,4 @@
+import { recipeContentName, recipeDetailContent } from "./recipeUi";
 import { journalDetails } from "./journalDetailUi";
 import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
@@ -392,6 +393,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...paperBoards.flatMap(board => board.rows.controls ?? []), ...paperBoards.map(board => board.definitions), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
   ]) : {};
   const scrollContents: Record<string, UiControl> = {};
+  if (!journal) {
+    const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer) }));
+    for (const { id, quest } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes) {
+      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { textures: releaseTextures, strips: iconStrips, animations: usedAnims });
+    }
+  }
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
   const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));

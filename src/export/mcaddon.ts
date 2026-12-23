@@ -44,6 +44,7 @@ import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./icon
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { signAssets, signBoard } from "./bountySigns";
+import { cellCarousel, questCells, stationLayouts, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
@@ -146,8 +147,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     resource.kind === "structure" && resource.placement ? [[resource.id, resource.placement] as const] : []));
   const hasStructures = Object.keys(structures).length > 0;
   const itemNames = hasStructures ? { ...input.itemNames, ...Object.fromEntries([...imported].filter(([, row]) => row.kind === "structure").map(([key, row]) => [key, row.names])) } : input.itemNames;
-  const dependencies = artConfig.bookItem
-    ? usedImportedResources(artConfig, input.importedResources, uploadedIconIds) : imported;
+  const needed = withoutRecipes(artConfig);
+  const dependencies = artConfig.bookItem || needed !== artConfig
+    ? usedImportedResources(needed, input.importedResources, uploadedIconIds) : imported;
   const packDependencies = requiredMainPacks(dependencies.values());
   const mandatory = requiresAllAddons(input.config, input.includeMainPackDependencies);
   // Each bounty is independent, so give it its own group in the same probe pass.
@@ -438,7 +440,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     for (const campaign of artConfig.campaigns) {
       for (const quest of campaign.quests) {
         const explicit = quest.iconIds?.length ? questCarousel(quest) : undefined;
-        const carousels = [explicit, ...quest.conditions.map(carouselMembers)];
+        const carousels = [explicit, ...quest.conditions.map(carouselMembers), ...questCells(quest).map(cellCarousel)];
         for (const members of carousels) {
           if (!members || members.ids.length < 2) continue;
           const key = carouselKey(members.kind, members.ids);
@@ -526,6 +528,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const reelTextures = reelFrames.size ? new Map([...releaseTextures, ...reelFrames]) : releaseTextures;
   putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, reelTextures));
+  for (const file of new Set(artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.recipes ?? [])).map(recipe => stationLayouts[recipe.station].art))) {
+    copyTexture(input, put, `recipe/${file}.png`);
+  }
   if (bounty) {
     const icon = (id: string) => {
       if (uploadedIconIds.has(id)) return resolveForeground(id, true).texture;

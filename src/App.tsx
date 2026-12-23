@@ -32,6 +32,7 @@ import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages,
 import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { addonLabels, chapterRequirements } from "./export/chapterRequirements";
+import { withoutRecipes } from "./schema/recipe";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
@@ -51,6 +52,7 @@ import { ExclusiveGroup } from "./editor/forms/ExclusiveGroup";
 import { Appearance, IconGrid, IconUpload, missingIconWarning, shapeLabels, singleIconError } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
+import { RecipeList, useQuestRecipes } from "./editor/RecipeDialog";
 import { BookItemPanel } from "./editor/BookItemPanel";
 import { ProjectSounds, SoundPicker } from "./editor/SoundPicker";
 import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
@@ -1657,6 +1659,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
 
 function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar: ReactNode; quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
+  const recipeOwner = useQuestRecipes(quest);
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
   const locale = useEditor((state) => state.locale);
@@ -1705,6 +1708,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /><ExclusiveGroup quest={quest} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="ui.recipes" value={quest.recipes?.length ? String(quest.recipes.length) : uiText("ui.none")} /><RecipeList owner={recipeOwner} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("ui.frameSize")}
@@ -2003,7 +2007,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const addonDependencyMode = state.config.addonDependencyMode ?? "optional";
   const requirements = useChapterRequirements();
-  const usedResources = usedImportedResources(bountyArtConfig(state.config), state.importedResources, state.uploadedIconIds);
+  const usedResources = usedImportedResources(withoutRecipes(bountyArtConfig(state.config)), state.importedResources, state.uploadedIconIds);
   const mainPacks = requiredMainPacks(usedResources.values());
   const missingMetadata = dependencyWarning(mainPacks, state.siteLocale);
   const [confirmOver, setConfirmOver] = useState(false);

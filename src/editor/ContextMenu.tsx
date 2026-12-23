@@ -63,7 +63,7 @@ export function ContextMenu() {
     if (!menu) return;
     // A scroll event queued before the menu opened may arrive after it mounts.
     const positions = new Map<Element, [number, number]>();
-    for (const node of document.querySelectorAll(".canvas-col, .canvas-col .package-viewport, .canvas-col .graph-embedded")) {
+    for (const node of document.querySelectorAll(".canvas-col, .canvas-col .package-viewport, .canvas-col .graph-embedded, .canvas-col .journal-scroll")) {
       positions.set(node, [node.scrollLeft, node.scrollTop]);
     }
     const outside = (event: Event) => {
