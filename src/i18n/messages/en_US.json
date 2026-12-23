@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "Quest {p0} depends on itself.",
   "validation.missingPrerequisiteP0": "Missing prerequisite: {p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "The prerequisite count must be between 1 and {p0}.",
-  "validation.questP0CanHaveUpToP1Conditions": "Quest {p0} can have up to {p1} conditions and as many rewards.",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "The {p0} quest description in {p1} exceeds {p2} characters.",
   "validation.questP0HasNoDisplayNameForP1": "Quest {p0} has no display name for {p1}. The details will show the ID.",
   "validation.questP0HasNoConditions": "Quest {p0} has no conditions.",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "Delete this bounty board and its {n} bounties? Players' progress on it will no longer be available.",
   "validation.boardLimit": "A project can have up to {n} bounty boards.",
   "validation.duplicateBoard": "Duplicate bounty board ID: {id}",
-  "validation.sharedReputation": "Some bounty boards share the reputation scoreboard {id}: reputation earned on one also counts on the other."
+  "validation.sharedReputation": "Some bounty boards share the reputation scoreboard {id}: reputation earned on one also counts on the other.",
+  "validation.tooManyConditions": "Quest {id} has {count} conditions, but the limit is {max}. Remove some, or split it into two quests.",
+  "validation.tooManyRewards": "Quest {id} has {count} rewards, but the limit is {max}. Remove some, or put several items into one \"Item bundle\" reward."
 }

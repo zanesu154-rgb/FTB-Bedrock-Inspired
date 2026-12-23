@@ -54,6 +54,16 @@ try {
     assert.ok(expectedCount >= 1, "expected sample quest to start with at least 1 condition");
 
     for (const label of ALL_TYPES) {
+      if (expectedCount === 6) {
+        // A quest holds six conditions: a full row shows the count in place of "+".
+        assert.equal(await condRow.locator(".entry-toolbar-add").count(), 0);
+        assert.equal(await condRow.locator(".entry-toolbar-full").innerText(), "6/6");
+        await condRow.locator(".entry-toolbar-icons > button").first().click({ button: "right" });
+        assert.ok(await page.getByRole("menuitem", { name: "复制", exact: true }).isDisabled());
+        await page.getByRole("menuitem", { name: "删除", exact: true }).click();
+        await condRow.locator(".entry-toolbar-add").waitFor();
+        expectedCount -= 1;
+      }
       await toolbar.getByRole("button", { name: "添加条件" }).click();
       await page.getByRole("menuitem", { name: label, exact: true }).click();
       if (TARGET_TYPES.includes(label)) {

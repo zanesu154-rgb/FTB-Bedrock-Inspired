@@ -1,3 +1,4 @@
+import { DETAIL_LIMIT } from "../../export/detailUi";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { MiddleText } from "../../ui/MiddleText";
 import { MAX_POOL_WEIGHT } from "../../schema/numeric";
@@ -357,7 +358,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
       </EntryCard>;
     })}
     {issue.feedback}
-    {!onlyId && <button data-tour="add-condition" type="button" disabled={limit !== undefined && entries.length >= limit} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("ui.addCondition")}</button>}
+    {!onlyId && <button data-tour="add-condition" type="button" disabled={entries.length >= (limit ?? DETAIL_LIMIT)} {...issue.attributes} className="ghost" onClick={() => change([...entries, blankCondition(nextEntryId(entries, "cond"), "checkmark")])}>+ {uiText("ui.addCondition")}</button>}
   </div>;
 }
 
@@ -571,7 +572,7 @@ export function Rewards({ quest, advanced, onChange, onlyId, namespace, limit }:
         }}
       </RewardDraft>;
     })}
-    {!onlyId && <button data-tour="add-reward" type="button" disabled={limit !== undefined && entries.length >= limit} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("ui.addReward")}</button>}
+    {!onlyId && <button data-tour="add-reward" type="button" disabled={entries.length >= (limit ?? DETAIL_LIMIT)} className="ghost" onClick={() => change([...entries, blankReward(nextEntryId(entries, "reward"), "item")])}>+ {uiText("ui.addReward")}</button>}
   </div>;
 }
 

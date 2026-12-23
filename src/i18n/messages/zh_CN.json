@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "任务 {p0} 依赖自己",
   "validation.missingPrerequisiteP0": "依赖不存在：{p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "前置数量必须介于 1 和 {p0} 之间",
-  "validation.questP0CanHaveUpToP1Conditions": "任务 {p0} 的条件和奖励各最多 {p1} 项",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "任务 {p0} 的 {p1} 描述超过 {p2} 字符",
   "validation.questP0HasNoDisplayNameForP1": "任务 {p0} 缺少 {p1} 的名称映射，详情将显示 ID",
   "validation.questP0HasNoConditions": "任务 {p0} 没有条件",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "删除这个悬赏榜和其中的 {n} 条悬赏？玩家在这个榜的进度将不再可用。",
   "validation.boardLimit": "最多可以有 {n} 个悬赏榜",
   "validation.duplicateBoard": "悬赏榜 ID 重复：{id}",
-  "validation.sharedReputation": "有悬赏榜共用声望记分板 {id}：在一个榜获得的声望，在另一个榜也有效"
+  "validation.sharedReputation": "有悬赏榜共用声望记分板 {id}：在一个榜获得的声望，在另一个榜也有效",
+  "validation.tooManyConditions": "任务 {id} 有 {count} 个条件，最多 {max} 个。请删掉一些，或拆成两个任务。",
+  "validation.tooManyRewards": "任务 {id} 有 {count} 项奖励，最多 {max} 项。请删掉一些，或把多种物品合成一个「物品组」奖励。"
 }

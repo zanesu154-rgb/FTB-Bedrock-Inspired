@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "クエスト{p0}が自身に依存しています。",
   "validation.missingPrerequisiteP0": "前提クエストが見つかりません：{p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "前提クエストの必要数は1～{p0}の範囲で指定してください。",
-  "validation.questP0CanHaveUpToP1Conditions": "クエスト{p0}の条件と報酬はそれぞれ最大{p1}件です。",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "クエスト{p0}の説明（{p1}）が{p2}文字を超えています。",
   "validation.questP0HasNoDisplayNameForP1": "クエスト{p0}に{p1}の表示名がありません。詳細にはIDが表示されます。",
   "validation.questP0HasNoConditions": "クエスト{p0}に条件がありません。",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "この懸賞掲示板と {n} 件の懸賞を削除しますか？この掲示板でのプレイヤーの進行状況は使えなくなります。",
   "validation.boardLimit": "懸賞掲示板は最大 {n} 個までです。",
   "validation.duplicateBoard": "懸賞掲示板の ID が重複しています：{id}",
-  "validation.sharedReputation": "評判スコアボード {id} を複数の掲示板が共有しています。一方で得た評判は、もう一方でも有効です。"
+  "validation.sharedReputation": "評判スコアボード {id} を複数の掲示板が共有しています。一方で得た評判は、もう一方でも有効です。",
+  "validation.tooManyConditions": "クエスト {id} の条件は {count} 件ありますが、上限は {max} 件です。減らすか、2 つのクエストに分けてください。",
+  "validation.tooManyRewards": "クエスト {id} の報酬は {count} 件ありますが、上限は {max} 件です。減らすか、複数のアイテムを 1 つの「アイテムセット」報酬にまとめてください。"
 }

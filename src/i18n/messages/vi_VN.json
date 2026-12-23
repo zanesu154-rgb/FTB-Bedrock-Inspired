@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "Nhiệm vụ {p0} phụ thuộc vào chính nó.",
   "validation.missingPrerequisiteP0": "Thiếu nhiệm vụ tiên quyết: {p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "Số nhiệm vụ tiên quyết phải từ 1 đến {p0}.",
-  "validation.questP0CanHaveUpToP1Conditions": "Nhiệm vụ {p0} có thể có tối đa {p1} điều kiện và số phần thưởng tối đa cũng bằng đó.",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "Mô tả nhiệm vụ {p0} bằng {p1} vượt quá {p2} ký tự.",
   "validation.questP0HasNoDisplayNameForP1": "Nhiệm vụ {p0} thiếu tên hiển thị cho {p1}. Phần chi tiết sẽ hiển thị ID.",
   "validation.questP0HasNoConditions": "Nhiệm vụ {p0} không có điều kiện.",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "Xóa bảng này cùng {n} nhiệm vụ thưởng? Tiến độ của người chơi trên bảng này sẽ không còn dùng được.",
   "validation.boardLimit": "Một dự án có tối đa {n} bảng nhiệm vụ thưởng.",
   "validation.duplicateBoard": "ID bảng nhiệm vụ thưởng bị trùng: {id}",
-  "validation.sharedReputation": "Có các bảng dùng chung bảng điểm danh tiếng {id}: danh tiếng nhận ở bảng này cũng tính cho bảng kia."
+  "validation.sharedReputation": "Có các bảng dùng chung bảng điểm danh tiếng {id}: danh tiếng nhận ở bảng này cũng tính cho bảng kia.",
+  "validation.tooManyConditions": "Nhiệm vụ {id} có {count} điều kiện, tối đa là {max}. Hãy xóa bớt hoặc tách thành hai nhiệm vụ.",
+  "validation.tooManyRewards": "Nhiệm vụ {id} có {count} phần thưởng, tối đa là {max}. Hãy xóa bớt hoặc gộp nhiều vật phẩm vào một phần thưởng \"Bộ vật phẩm\"."
 }

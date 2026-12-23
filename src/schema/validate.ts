@@ -399,8 +399,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         push({ severity: "error", code: "dep.count", message: message(site, "validation.thePrerequisiteCountMustBeBetween1And", { p0: new Set(quest.deps).size }),
           loc: { ...qloc, field: "depCount" } });
       }
-      if (quest.conditions.length > DETAIL_LIMIT || quest.rewards.length > DETAIL_LIMIT) {
-        push({ severity: "error", code: "detail.limit", message: message(site, "validation.questP0CanHaveUpToP1Conditions", { p0: quest.id, p1: DETAIL_LIMIT }), loc: qloc });
+      for (const [group, key] of [["conditions", "validation.tooManyConditions"], ["rewards", "validation.tooManyRewards"]] as const) {
+        const count = quest[group].length;
+        if (count > DETAIL_LIMIT) push({ severity: "error", code: "detail.limit",
+          message: message(site, key, { id: quest.id, count, max: DETAIL_LIMIT }), loc: { ...qloc, field: `${group}.${DETAIL_LIMIT}` } });
       }
       for (const [locale, strings] of Object.entries(ctx.lang)) {
         if ([...(strings[quest.descriptionKey] ?? "")].length > DESCRIPTION_LIMIT) {

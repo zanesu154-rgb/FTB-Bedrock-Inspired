@@ -955,7 +955,6 @@
   "validation.questP0DependsOnItself": "La quête {p0} dépend d’elle-même.",
   "validation.missingPrerequisiteP0": "Prérequis manquant : {p0}",
   "validation.thePrerequisiteCountMustBeBetween1And": "Le nombre de prérequis doit être compris entre 1 et {p0}.",
-  "validation.questP0CanHaveUpToP1Conditions": "La quête {p0} peut avoir jusqu’à {p1} conditions et autant de récompenses.",
   "validation.theP0QuestDescriptionInP1ExceedsP2": "La description de la quête {p0} en {p1} dépasse {p2} caractères.",
   "validation.questP0HasNoDisplayNameForP1": "La quête {p0} n’a pas de nom à afficher pour {p1}. Les détails indiqueront l’ID.",
   "validation.questP0HasNoConditions": "La quête {p0} n’a aucune condition.",
@@ -2115,5 +2114,7 @@
   "ui.bounty.removeBoardConfirm": "Supprimer ce tableau et ses {n} primes ? La progression des joueurs sur ce tableau ne sera plus disponible.",
   "validation.boardLimit": "Un projet peut contenir jusqu’à {n} tableaux des primes.",
   "validation.duplicateBoard": "ID de tableau des primes en double : {id}",
-  "validation.sharedReputation": "Des tableaux partagent l’objectif de réputation {id} : la réputation gagnée sur l’un compte aussi sur l’autre."
+  "validation.sharedReputation": "Des tableaux partagent l’objectif de réputation {id} : la réputation gagnée sur l’un compte aussi sur l’autre.",
+  "validation.tooManyConditions": "La quête {id} a {count} conditions, mais la limite est de {max}. Retirez-en ou séparez-la en deux quêtes.",
+  "validation.tooManyRewards": "La quête {id} a {count} récompenses, mais la limite est de {max}. Retirez-en ou regroupez plusieurs objets dans une récompense « Lot d’objets »."
 }
