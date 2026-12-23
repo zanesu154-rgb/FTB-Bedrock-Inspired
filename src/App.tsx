@@ -18,7 +18,7 @@ import { ClaimExclusion } from "./editor/forms/ClaimExclusion";
 import { createPortal } from "react-dom";
 import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
 import { projectBook, bookFitSize } from "./editor/canvasFit";
-import { btbFrame } from "./export/chestUi";
+import { btbPhoneFit } from "./export/chestUi";
 import { TouchGraph, useTouchTools } from "./editor/TouchGraph";
 import { repairProject, type NumberChange } from "./store/repairProject";
 import { packRemovalReferences } from "./editor/packReferences";
@@ -862,7 +862,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
   const bookFrame = useMemo(() => {
     if (!phone) return;
     const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
-    return state.skinId === "btb" ? btbFrame(book) : bookFitSize(book, book.chapterCount);
+    return state.skinId === "btb" ? btbPhoneFit(book) : bookFitSize(book);
   }, [phone, state.config.campaigns, state.bookTarget, state.skinId]);
   const canvasFrame = pageView && !bookFit ? page : bookFrame;
   const frame = useMemo(() => {
@@ -872,7 +872,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
     const shell = bookFrame;
     const screen = overlay?.enabled ? overlay : simulation.resolution;
     const scale = overlay?.enabled ? overlay.scale : simulation.guiScale;
-    const fit = state.skinId === "btb" && state.bookTarget.kind === "phone" ? shell : bookFitSize(book, book.chapterCount);
+    const fit = state.skinId === "btb" && state.bookTarget.kind === "phone" ? shell : bookFitSize(book);
     const gui = computeGuiLayout(screen, scale, fit);
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);

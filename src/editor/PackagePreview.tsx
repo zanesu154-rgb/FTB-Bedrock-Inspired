@@ -28,7 +28,7 @@ import { JournalFlowShell } from "./JournalCanvas";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveLayers, toPageBackground } from "../export/background";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbFrame, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, btbPhoneFit, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
 import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
@@ -1363,8 +1363,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
       const journalBook = paperBoard || journal && (!editing || !!activeDetail);
-      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : skinId === "btb" && bookTarget.kind === "phone" ? btbFrame(book) : undefined;
-      const { gui } = simulationMetrics(space, screen, scale, book, book.chapterCount, fitFrame);
+      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : skinId === "btb" && bookTarget.kind === "phone" ? btbPhoneFit(book) : undefined;
+      const { gui } = simulationMetrics(space, screen, scale, book, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
       // Without proof tools the journal fills the canvas instead of simulating a whole game screen.
       const journalFit = (journalBook || journal) && !proofOpen && !overlay?.enabled;

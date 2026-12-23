@@ -62,20 +62,18 @@ export function projectBook(campaigns: readonly {
   };
 }
 
-/** The book grows for at most this many sidebar rows (12 units each); longer lists scroll. */
-export const SIDEBAR_MAX_ROWS = 20;
-
-export function bookSize(page: { width: number; height: number }, chapterCount = 0) {
-  return { width: page.width + BOOK_EXTRA_WIDTH, height: Math.max(page.height + BOOK_EXTRA_HEIGHT, 52 + Math.min(chapterCount, SIDEBAR_MAX_ROWS) * 12) };
+/** Frame of the default skin. A long chapter list scrolls instead of stretching it past the footer. */
+export function bookSize(page: { width: number; height: number }) {
+  return { width: page.width + BOOK_EXTRA_WIDTH, height: page.height + BOOK_EXTRA_HEIGHT };
 }
 
-export function bookFitSize(page: { width: number; height: number }, chapterCount = 0) {
-  const book = bookSize(page, chapterCount);
+export function bookFitSize(page: { width: number; height: number }) {
+  const book = bookSize(page);
   return { width: book.width + SCREEN_PADDING, height: book.height + SCREEN_PADDING };
 }
 
-export function canvasOverflows(page: { width: number; height: number }, chapterCount = 0) {
-  const fit = bookFitSize(page, chapterCount);
+export function canvasOverflows(page: { width: number; height: number }) {
+  const fit = bookFitSize(page);
   return SCREEN_PRESETS.flatMap(({ width, height }) => GUI_SCALES.flatMap(scale => {
     const canvas = {
       width: Math.max(0, width / scale - SCREEN_PADDING - BOOK_EXTRA_WIDTH),

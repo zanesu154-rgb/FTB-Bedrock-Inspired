@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import type { UiControl } from "../../src/export/jsonUi";
-import { bookSize, SIDEBAR_MAX_ROWS } from "../../src/editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, PHONE_CANVAS } from "../../src/editor/canvasFit";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { loadPublicFrame, loadSampleConfig, loadTemplate, withLang } from "../helpers";
 
@@ -40,9 +40,18 @@ async function chestUi(skin: "btb" | "adrift", extra: number) {
 }
 
 describe("scrolling chapter list", () => {
-  it("stops growing the book after SIDEBAR_MAX_ROWS chapters", () => {
-    const page = { width: 120, height: 80 };
-    expect(bookSize(page, SIDEBAR_MAX_ROWS + 5).height).toBe(bookSize(page, SIDEBAR_MAX_ROWS).height);
+  it("keeps the phone frame closed under the footer however many chapters there are", async () => {
+    const { config, lang } = withChapters(16);
+    const { chestUi } = await buildPackFiles({ config, lang, skin: skinView("adrift"), identity, bookTarget: { kind: "phone" },
+      loadFrame: loadPublicFrame, template: loadTemplate() }, true);
+    const ui = expandChestTemplates(JSON.parse(JSON.stringify(chestUi)));
+    const pages = JSON.stringify(ui).match(/"tzgq_page_[0-9a-f]+"/g)!;
+    const page = find(ui, pages[0].slice(1, -1))[0];
+    const footer = find(page, "footer")[0];
+    const height = PHONE_CANVAS.height + BOOK_EXTRA_HEIGHT;
+    expect(page.size?.[1]).toBe(height);
+    expect(height - Number(footer.offset?.[1]) - Number(footer.size?.[1])).toBeLessThan(12);
+    expect(find(ui, "chapter_port").length).toBeGreaterThan(0);
   });
 
   for (const skin of ["btb", "adrift"] as const) {
