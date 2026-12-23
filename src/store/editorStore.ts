@@ -33,7 +33,8 @@ import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { canRecord, readHistory } from "./repairProject";
 import { legacyLayers, loadOrKeep } from "../schema/migrate";
-import { pageEdges } from "../schema/edges";
+import { samePageDepEdges, pageEdges } from "../schema/edges";
+import { isAt, linkAt, nodeAt, pageNodes, placeNode, pruneLinks, withLinks, type PageNode } from "../schema/links";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig, type Recipe, type RecipeCell } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
@@ -54,7 +55,7 @@ import {
 
 type HistoryEntry = SessionRow["history"][number];
 export type Selection = { kind: "quest"; id: string } | { kind: "edge"; index: number } | { kind: "quests"; ids: string[] } | { kind: "campaign" | "chapter" | "page" } | null;
-type Clipboard = { nodes: Quest[]; edges: Edge[]; lang: LangPack };
+type Clipboard = { nodes: Quest[]; edges: Edge[]; lang: LangPack; source: { projectId: string | null; campaignId: string } };
 
 export type DragPreview = { pointer: Point } & (
   { kind: "nodes"; positions: Record<string, Point>; delta: Point } |
@@ -122,6 +123,12 @@ type EditorState = {
   generateChain: (count: number, axis?: "x" | "y", after?: string, at?: { x: number; y: number }, step?: number) => boolean;
   copyNodes: () => void;
   pasteNodes: (withDependencies?: boolean) => boolean;
+  /** Copied quests that this page can link to: still in the series, and not shown here yet. */
+  linkable: () => Quest[];
+  pasteLinks: () => boolean;
+  /** Shows quests on another page as well (docs/spec/linked-quests.md) and goes there. */
+  addLinks: (quests: Pick<Quest, "id" | "x" | "y" | "shape" | "frameSize">[], target?: { chapterId: string; pageId: string }, at?: Point) => boolean;
+  updateLink: (id: string, patch: { hideUntilOriginal?: true }) => void;
   arrangeNodes: (axis: "x" | "y", distribute: boolean) => boolean;
   dropTree: (source: TreeItem, target: TreeItem, position: TreePosition) => boolean;
   reorder: (kind: "campaign" | "chapter" | "page", from: string, to: string, position?: "before" | "after") => void;
@@ -405,8 +412,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const ids = selectedIds(state.selection);
       if (!ids.length) return;
-      commit(mapQuests(state.config, state.campaignId, quest =>
-        ids.includes(quest.id) ? { ...quest, shape, frameSize } : quest), state.lang);
+      commit(placeNodes(state.config, state, node => ids.includes(node.id) ? { shape, frameSize } : undefined), state.lang);
     },
     guide: false,
     corrupt: null,
@@ -553,7 +559,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const nodes = pageQuests(state).filter((quest) => ids.includes(quest.id));
       if (!nodes.length) return;
       const edges = currentEdges(state).filter((edge) => ids.includes(edge.from) && ids.includes(edge.to));
-      set({ clipboard: structuredClone({ nodes, edges, lang: state.lang }) });
+      // A pasted quest is a new one, shown only where it was pasted.
+      set({ clipboard: structuredClone({ nodes: nodes.map(({ link: _, links: __, ...node }) => node), edges, lang: state.lang,
+        source: { projectId: state.projectId, campaignId: state.campaignId } }) });
     },
     pasteNodes(withDependencies = true) {
       const state = get();
@@ -630,6 +638,69 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(appendNodes(state, nodes, edges), lang, { selection });
       return true;
     },
+    linkable() {
+      const { clipboard, projectId, campaignId, ...state } = get();
+      if (!clipboard || clipboard.source.projectId !== projectId || clipboard.source.campaignId !== campaignId) return [];
+      const quests = new Map(currentQuests(state.config, campaignId).map(quest => [quest.id, quest]));
+      return clipboard.nodes.filter(({ id }) => { const quest = quests.get(id); return quest && !nodeAt(quest, state.chapterId, state.pageId); });
+    },
+    pasteLinks() {
+      const state = get();
+      return state.addLinks(state.linkable());
+    },
+    addLinks(nodes, target, at) {
+      const state = get();
+      const place = { campaignId: state.campaignId, chapterId: target?.chapterId ?? state.chapterId, pageId: target?.pageId ?? state.pageId };
+      const page = currentPage(state.config, place.campaignId, place.chapterId, place.pageId);
+      const quests = currentQuests(state.config, place.campaignId);
+      const fresh = nodes.filter(({ id }) => { const quest = quests.find(entry => entry.id === id); return quest && !nodeAt(quest, place.chapterId, place.pageId); });
+      if (!page || !fresh.length) return false;
+      const occupied = pageQuests({ ...state, ...place });
+      let config = state.config;
+      let points: { x: number; y: number }[] | undefined;
+      if (at && fresh.length === 1) {
+        const fit = placementInBook({ ...state, ...place }, page, { ...fresh[0], ...at });
+        if (!fit || occupied.some(node => boxesOverlap(node, { ...fresh[0], ...at }))) return false;
+        config = fit.config;
+        points = [fit];
+      } else points = pastePoints(fresh as Quest[], occupied, page);
+      if (!points) {
+        // A full page grows down, as it does when a node is dragged past its edge.
+        const tops = fresh.map(({ y }) => y);
+        const height = Math.min(4096, page.height + Math.max(...tops) - Math.min(...tops) + NODE_SIZE * 3);
+        points = pastePoints(fresh as Quest[], occupied, { width: page.width, height });
+        if (!points) return false;
+        const bottom = Math.ceil(pageContentBounds(points as Quest[])!.bottom + 8);
+        config = mapPages(config, place.campaignId, place.chapterId, entry => entry.id === place.pageId ? { ...entry, height: Math.max(entry.height, Math.min(height, bottom)) } : entry);
+      }
+      const spots = points;
+      config = mapQuests(config, place.campaignId, quest => {
+        const index = fresh.findIndex(({ id }) => id === quest.id);
+        if (index < 0) return quest;
+        const { shape, frameSize } = fresh[index];
+        return withLinks(quest, [...quest.links ?? [], { chapterId: place.chapterId, pageId: place.pageId, x: Math.round(spots[index].x), y: Math.round(spots[index].y),
+          // Only what differs from the quest is kept, so later changes to its shape carry over.
+          ...(shape !== quest.shape && shape ? { shape } : {}), ...(frameSize !== quest.frameSize && frameSize ? { frameSize } : {}) }]);
+      });
+      // Prerequisites that now have both ends on the page get their line.
+      const known = page.edges && new Set(page.edges.map(edge => `${edge.from}>${edge.to}`));
+      if (known) config = writeEdges(config, place.campaignId, place.chapterId, place.pageId, [
+        ...currentPage(config, place.campaignId, place.chapterId, place.pageId)!.edges!,
+        ...samePageDepEdges(config, place.campaignId, place.chapterId, place.pageId).filter(edge => !known.has(`${edge.from}>${edge.to}`))]);
+      const ids = fresh.map(({ id }) => id);
+      commit(config, state.lang, { ...(place.pageId !== state.pageId || place.chapterId !== state.chapterId ? resetCamera : {}), chapterId: place.chapterId, pageId: place.pageId,
+        selection: ids.length === 1 ? { kind: "quest", id: ids[0] } : { kind: "quests", ids } });
+      return true;
+    },
+    updateLink(id, patch) {
+      const state = get();
+      commit(mapQuests(state.config, state.campaignId, quest => {
+        const link = quest.id === id ? linkAt(quest, state.chapterId, state.pageId) : undefined;
+        if (!link) return quest;
+        const { hideUntilOriginal: _, ...rest } = link;
+        return withLinks(quest, quest.links!.map(entry => entry === link ? { ...rest, ...(patch.hideUntilOriginal ? { hideUntilOriginal: true as const } : {}) } : entry));
+      }), state.lang);
+    },
     arrangeNodes(axis, distribute) {
       const state = get();
       const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
@@ -638,7 +709,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const nodes = arrangePoints(quests.filter(({ id }) => ids.includes(id)), axis, distribute);
       if (!page || nodes.length < (distribute ? 3 : 2) || !canPlace(nodes, quests.filter(({ id }) => !ids.includes(id)), page)) return false;
       const byId = new Map(nodes.map((node) => [node.id, node]));
-      commit(mapQuests(state.config, state.campaignId, (quest) => byId.get(quest.id) ?? quest), state.lang);
+      commit(placeNodes(state.config, state, ({ id }) => { const node = byId.get(id); return node && { x: node.x, y: node.y }; }), state.lang);
       return true;
     },
     dropTree(source, target, position) {
@@ -970,12 +1041,12 @@ export const useEditor = create<EditorState>((set, get) => {
       const resized = width === page.width && height === page.height && !shift.x && !shift.y ? config :
         resizePageConfig(state, width, height, shift);
       const byId = new Map(shifted.map(quest => [quest.id, quest]));
-      commit(mapQuests(resized, campaignId, quest => byId.get(quest.id) ?? quest), state.lang);
+      commit(placeNodes(resized, state, ({ id }) => { const node = byId.get(id); return node && { x: node.x, y: node.y }; }), state.lang);
       return shift;
     },
     moveQuest(id, x, y) {
       const { config, campaignId, chapterId, pageId } = get();
-      const quests = currentQuests(config, campaignId).filter((quest) => quest.pageId === pageId && quest.chapterId === chapterId);
+      const quests = pageQuests(get());
       const page = currentPage(config, campaignId, chapterId, pageId);
       if (!page) return false;
       const nx = Math.round(x);
@@ -989,7 +1060,7 @@ export const useEditor = create<EditorState>((set, get) => {
         get().notifyPlacement();
         return false;
       }
-      commit(mapQuests(fit.config, campaignId, (quest) => quest.id === id ? { ...quest, x: fit.x, y: fit.y } : quest), get().lang);
+      commit(placeNodes(fit.config, get(), node => node.id === id ? { x: fit.x, y: fit.y } : undefined), get().lang);
       return true;
     },
     nudge(dx, dy) {
@@ -1041,7 +1112,9 @@ export const useEditor = create<EditorState>((set, get) => {
     addDep(fromId, toId) {
       const state = get();
       const next = updateDependency(state, fromId, toId, true);
-      if (next !== state.config) commit(next, state.lang);
+      if (next === state.config) return;
+      const linked = pageQuests(state).some(node => node.id === toId && node.link);
+      commit(next, state.lang, linked ? { placementMessage: message(state.siteLocale, "ui.link.depends") } : {});
     },
     removeDep(fromId, toId) {
       const state = get();
@@ -1071,7 +1144,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const nextChapter = chapters.find(entry => entry.id === chapterId) ?? chapters[0];
       const config = mapCampaign(state.config, campaignId, entry => ({
         ...entry, chapters, quests: entry.quests.filter(quest => !removed.has(quest.id))
-          .map(quest => remapGroups(quest, dep => removed.has(dep) ? undefined : dep)),
+          .map(quest => pruneLinks({ chapters }, remapGroups(quest, dep => removed.has(dep) ? undefined : dep))),
       }));
       const lang = removeUnusedText(state, config);
       commit(config, lang, { chapterId: nextChapter.id, pageId: nextChapter.pages[0].id, selection: null });
@@ -1109,8 +1182,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const edges = pageEdges(config, campaignId, chapterId, pageId);
       const edge = edges[edgeIndex];
       if (!edge) return;
-      const quests = config.campaigns.find(({ id }) => id === campaignId)?.quests
-        .filter(quest => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
+      const quests = pageQuests(state);
       const waypointIndices: number[] = [];
       const points = edgePolyline(quests, edge, state.skinId, edges, waypointIndices, state.edgeWidth);
       if (points.length < 2) return;
@@ -1149,8 +1221,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const ids = [...selectedIds(state.selection)].sort();
       if (!ids.length || !Number.isInteger(steps) || !steps) return false;
-      const onPage = (quest: Quest) => quest.chapterId === state.chapterId && quest.pageId === state.pageId && ids.includes(quest.id);
-      const selected = currentQuests(state.config, state.campaignId).filter(onPage);
+      const selected = pageQuests(state).filter(({ id }) => ids.includes(id));
       if (!selected.length) return false;
       const key = JSON.stringify([state.projectId, state.campaignId, state.chapterId, state.pageId, ids]);
       const merge = resizeGesture?.key === key && resizeGesture.history === state.history &&
@@ -1159,8 +1230,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const changes = new Map(selected.flatMap((quest, index) =>
         sizes[index] === frameSize(quest) ? [] : [[quest.id, sizes[index]] as const]));
       if (changes.size) {
-        const config = mapQuests(state.config, state.campaignId, quest => changes.has(quest.id) ?
-          { ...quest, frameSize: changes.get(quest.id) } : quest);
+        const config = placeNodes(state.config, state, ({ id }) => changes.has(id) ? { frameSize: changes.get(id) } : undefined);
         commit(config, state.lang, {}, undefined, merge);
       }
       if (changes.size || merge) resizeGesture = { time: now, key, history: get().history };
@@ -1171,6 +1241,13 @@ export const useEditor = create<EditorState>((set, get) => {
       const { campaignId } = state;
       const quest = currentQuests(state.config, campaignId).find(entry => entry.id === id);
       if (!quest) return;
+      // On a page that links to the quest, position, shape and size belong to the link.
+      const placement = linkAt(quest, state.chapterId, state.pageId) &&
+        Object.entries(patch).filter(([field]) => field === "x" || field === "y" || field === "shape" || field === "frameSize");
+      if (placement?.length) {
+        const { x: _x, y: _y, shape: _shape, frameSize: _frameSize, ...rest } = patch;
+        patch = { ...rest, links: placeNode(quest, state.chapterId, state.pageId, Object.fromEntries(placement)).links };
+      }
       const key = `${campaignId}/${id}`;
       const naming = state.questNaming[key];
       const nextNaming = naming && patch.icon !== undefined ? { ...naming, iconEdited: true } : naming;
@@ -1243,9 +1320,15 @@ export const useEditor = create<EditorState>((set, get) => {
         commit(config, state.lang, { selection: null });
         return;
       }
-      const ids = selectedIds(selection);
-      if (!ids.length) return;
-      const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
+      const chosen = selectedIds(selection);
+      if (!chosen.length) return;
+      // Deleting a link leaves the quest, its prerequisites and its other links alone.
+      const links = new Set(pageQuests(state).filter(node => node.link && chosen.includes(node.id)).map(node => node.id));
+      const ids = chosen.filter(id => !links.has(id));
+      const base = !links.size ? state.config : mapPages(mapQuests(state.config, state.campaignId, quest => !links.has(quest.id) ? quest :
+        withLinks(quest, quest.links!.filter(link => !isAt(link, state.chapterId, state.pageId)))), state.campaignId, state.chapterId,
+        page => page.id === state.pageId && page.edges ? { ...page, edges: page.edges.filter(edge => !links.has(edge.from) && !links.has(edge.to)) } : page);
+      const config = mapCampaign(base, state.campaignId, (campaign) => ({
         ...campaign,
         quests: campaign.quests
           .filter((quest) => !ids.includes(quest.id))
@@ -1255,7 +1338,9 @@ export const useEditor = create<EditorState>((set, get) => {
           pages: chapter.pages.map((page) => page.edges ? { ...page, edges: page.edges.filter((edge) => !ids.includes(edge.from) && !ids.includes(edge.to)) } : page),
         })),
       }));
-      commit(config, removeUnusedText(state, config), { selection: null });
+      const count = currentQuests(base, state.campaignId).reduce((sum, quest) => sum + (ids.includes(quest.id) ? quest.links?.length ?? 0 : 0), 0);
+      commit(config, removeUnusedText(state, config), { selection: null,
+        ...(count ? { placementMessage: message(state.siteLocale, "ui.link.deleted", { count }) } : {}) });
     },
     setBounties(boards, strings) {
       const state = get();
@@ -1655,7 +1740,8 @@ export const useEditor = create<EditorState>((set, get) => {
         const chapter = currentChapter(state.config, state.campaignId, state.chapterId);
         if (!chapter || chapter.pages.some((page) => page.id === next)) return;
         const config = mapPages(state.config, state.campaignId, chapter.id, (page) => page.id === id ? { ...page, id: next } : page);
-        commit(mapQuests(config, state.campaignId, (quest) => quest.chapterId === chapter.id && quest.pageId === id ? { ...quest, pageId: next } : quest),
+        const move = <T extends { chapterId: string; pageId: string }>(place: T): T => isAt(place, chapter.id, id) ? { ...place, pageId: next } : place;
+        commit(mapQuests(config, state.campaignId, quest => quest.links ? { ...move(quest), links: quest.links.map(move) } : move(quest)),
           state.lang, { pageId: state.pageId === id ? next : state.pageId });
       }
       if (kind === "condition") {
@@ -2089,8 +2175,7 @@ function placementInBook(state: EditorState, page: { width: number; height: numb
       ...edge, waypoints: edge.waypoints.map(point => ({ x: point.x + offset.x, y: point.y + offset.y })),
     } : edge),
   } : current);
-  return { x, y, config: mapQuests(expanded, campaignId, quest => quest.chapterId === chapterId && quest.pageId === pageId ?
-    { ...quest, x: quest.x + offset.x, y: quest.y + offset.y } : quest) };
+  return { x, y, config: translateNodes(expanded, state, offset.x, offset.y) };
 }
 
 function mapQuests(config: QuestConfig, campaignId: string, map: (quest: Quest) => Quest): QuestConfig {
@@ -2123,7 +2208,7 @@ function resizePageConfig(state: EditorState, width: number, height: number, shi
     ...page, width, height,
     ...(moved && page.edges ? { edges: page.edges.map(edge => edge.waypoints ? { ...edge, waypoints: edge.waypoints.map(translate) } : edge) } : {}),
   });
-  return moved ? mapQuests(resized, campaignId, quest => quest.chapterId === chapterId && quest.pageId === pageId ? translate(quest) : quest) : resized;
+  return moved ? translateNodes(resized, state, shift.x, shift.y) : resized;
 }
 
 function currentQuestIdLimit(state: EditorState) {
@@ -2177,8 +2262,19 @@ export function currentEdges(state: Pick<EditorState, "config" | "campaignId" | 
 }
 
 function pageQuests(state: Pick<EditorState, "config" | "campaignId" | "chapterId" | "pageId">) {
-  return currentQuests(state.config, state.campaignId).filter((quest) => quest.chapterId === state.chapterId && quest.pageId === state.pageId);
+  return pageNodes(state.config.campaigns.find(campaign => campaign.id === state.campaignId), state.chapterId, state.pageId);
 }
+
+/** Places the nodes of one page. Linked quests move their link, not the quest. */
+function placeNodes(config: QuestConfig, place: Pick<EditorState, "campaignId" | "chapterId" | "pageId">, patch: (node: PageNode) => Parameters<typeof placeNode>[3] | undefined) {
+  return mapQuests(config, place.campaignId, quest => {
+    const node = nodeAt(quest, place.chapterId, place.pageId);
+    const change = node && patch(node);
+    return change ? placeNode(quest, place.chapterId, place.pageId, change) : quest;
+  });
+}
+const translateNodes = (config: QuestConfig, place: Pick<EditorState, "campaignId" | "chapterId" | "pageId">, dx: number, dy: number) =>
+  placeNodes(config, place, ({ x, y }) => ({ x: x + dx, y: y + dy }));
 
 export function selectedIds(selection: Selection): string[] {
   if (selection?.kind === "quest") return [selection.id];
@@ -2224,22 +2320,30 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
     const campaign = next.campaigns.find(entry => entry.id === campaignId)!;
     if (deadlockPath(campaign, toId)) return config;
   }
-  if (from?.chapterId !== to.chapterId || from.pageId !== to.pageId) return next;
-  const page = currentPage(next, campaignId, to.chapterId, to.pageId);
-  if (!page?.edges) return next;
+  // Every page that shows both quests draws the line: their own page, and pages with links.
   const matches = (edge: Edge) => edge.from === fromId && edge.to === toId;
-  if (page.edges.some(edge => matches(edge) && edge.decorative)) {
-    if (!add) return next;
-    return writeEdges(next, campaignId, to.chapterId, to.pageId, page.edges.map(edge => {
-      if (!matches(edge)) return edge;
-      const copy = { ...edge };
-      delete copy.decorative;
-      return copy;
-    }));
+  const lines = (edges: Edge[]) => {
+    if (edges.some(edge => matches(edge) && edge.decorative)) {
+      if (!add) return edges;
+      return edges.map(edge => {
+        if (!matches(edge)) return edge;
+        const copy = { ...edge };
+        delete copy.decorative;
+        return copy;
+      });
+    }
+    if (edges.some(matches) === add) return edges;
+    return add ? [...edges, { from: fromId, to: toId }] : edges.filter(edge => !matches(edge));
+  };
+  if (!from) return next;
+  let result = next;
+  for (const { chapterId, pageId } of [to, ...to.links ?? []]) {
+    const page = nodeAt(from, chapterId, pageId) && currentPage(result, campaignId, chapterId, pageId);
+    if (!page?.edges) continue;
+    const edges = lines(page.edges);
+    if (edges !== page.edges) result = writeEdges(result, campaignId, chapterId, pageId, edges);
   }
-  if (page.edges.some(matches) === add) return next;
-  const edges = add ? [...page.edges, { from: fromId, to: toId }] : page.edges.filter(edge => !matches(edge));
-  return writeEdges(next, campaignId, to.chapterId, to.pageId, edges);
+  return result;
 }
 
 function followNewQuests(state: EditorState, ids: string[]) {

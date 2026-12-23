@@ -421,7 +421,18 @@ const chapterGroup = z.object({
   collapsed: z.boolean().optional(),
 }).strict();
 export type ChapterGroup = z.infer<typeof chapterGroup>;
+const questLink = z.object({
+  chapterId: configId, pageId: configId, x: z.number(), y: z.number(),
+  /** Unset follows the quest itself. */
+  shape: z.enum(storedShapes).optional(),
+  frameSize: z.number().int().min(16).max(96).optional(),
+  /** Shown only once players can see the quest on its own page. */
+  hideUntilOriginal: z.literal(true).optional(),
+}).strict();
+export type QuestLink = z.infer<typeof questLink>;
 const questV2 = quest.extend({
+  /** Other pages that show this quest (docs/spec/linked-quests.md). */
+  links: z.array(questLink).min(1).optional(),
   hideIncomingEdges: z.literal(true).optional(),
   completionSound: soundRef.optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),

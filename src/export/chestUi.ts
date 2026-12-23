@@ -745,7 +745,9 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
     controls.push({ caption: label(`tzgq.ui.${labelKind}`, [2, 4], ["100% - 4px", 13], true) });
   }
   if (interactive) {
-    const questVisibilityById = new Map(page.details?.map(({ quest }) => [quest.id, quest.visibility]) ?? []);
+    const questVisibilityById = new Map([...(page.details ?? []).map(({ quest }) => [quest.id, quest.visibility] as const),
+      // A line to a link that is still hidden would give it away.
+      ...(page.links ?? []).map(({ id, visibility, link }) => [id, link!.hideUntilOriginal ? "hidden" as const : visibility] as const)]);
     const hoverEdges: Record<string, UiControl>[] = kind === "quest" && action.id && page.visibilityMode !== "lookahead"
       ? page.edges.flatMap((edge, edgeIndex) => {
         const rect = edge.rect;

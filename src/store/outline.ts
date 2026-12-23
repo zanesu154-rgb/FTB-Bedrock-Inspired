@@ -1,6 +1,7 @@
 import { deadlockPath } from "../schema/dependencies";
 import { questIdLimit } from "../schema/propertyKeys";
-import type { QuestConfig } from "../schema/quest";
+import { pageNodes, withLinks } from "../schema/links";
+import type { QuestConfig, QuestLink } from "../schema/quest";
 
 export type TreeItem = { kind: "campaign" | "group" | "chapter" | "page"; parent: string; id: string };
 export type TreePosition = "before" | "after" | "inside";
@@ -39,6 +40,14 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
   const to = config.campaigns.find(c => c.id === toId);
   if (!from || !to) return;
   const moved = new Set<string>();
+  // Links travel with the page they are on.
+  const movedLinks = new Set<QuestLink>();
+  const relink = (matches: (link: QuestLink) => boolean, place: Partial<QuestLink>) => {
+    for (const link of from.quests.flatMap(quest => quest.links ?? [])) if (!movedLinks.has(link) && matches(link)) {
+      movedLinks.add(link);
+      Object.assign(link, place);
+    }
+  };
   if (source.kind === "page") {
     const origin = from.chapters.find(c => c.id === fromChapter);
     const dest = to.chapters.find(c => c.id === (target.kind === "chapter" ? target.id : toChapter));
@@ -56,6 +65,7 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
       quest.chapterId = dest.id;
       quest.pageId = page.id;
     }
+    relink(link => link.chapterId === origin.id && link.pageId === source.id, { chapterId: dest.id, pageId: page.id });
     if (dest.requires && "quests" in dest.requires && dest.requires.quests.some(id => moved.has(id))) return;
   } else {
     const group = source.kind === "group";
@@ -89,6 +99,7 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
         moved.add(q.id);
         q.chapterId = chapter.id;
       }
+      relink(link => link.chapterId === old, { chapterId: chapter.id });
       if (group) to.chapters.push(chapter);
       else insert(to.chapters, [chapter]);
     }
@@ -99,9 +110,15 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
     for (const id of moved) {
       if (taken.has(id) || id.length > questIdLimit(to) || frozen.includes(from.id + "/" + id) || frozen.includes(to.id + "/" + id)) return;
     }
+    // Progress is kept per series, so a link and its quest cannot end up in different ones.
+    from.quests = from.quests.map(q => q.links ? withLinks(q, q.links.filter(link => movedLinks.has(link) === moved.has(q.id))) : q);
     to.quests.push(...from.quests.filter(q => moved.has(q.id)));
     from.quests = from.quests.filter(q => !moved.has(q.id));
     for (const campaign of [from, to]) {
+      for (const chapter of campaign.chapters) for (const page of chapter.pages) if (movedLinks.size || moved.size) {
+        const here = new Set(pageNodes(campaign, chapter.id, page.id).map(q => q.id));
+        if (page.edges) page.edges = page.edges.filter(edge => here.has(edge.from) && here.has(edge.to));
+      }
       const ids = new Set(campaign.quests.map(q => q.id));
       if (campaign.quests.some(q => q.deps.some(id => !ids.has(id)) || q.reveal?.quests.some(id => !ids.has(id))) ||
           campaign.chapters.some(c => c.requires && "quests" in c.requires && c.requires.quests.some(id => !ids.has(id)))) return;

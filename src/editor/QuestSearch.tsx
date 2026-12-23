@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Quest } from "../schema/quest";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
@@ -6,18 +7,20 @@ import { editorArtwork, useReleaseArt } from "./releaseArt";
 import { localized } from "./preview";
 import { jumpToQuest, searchQuests } from "./questSearch";
 
-export function QuestSearch({ close }: { close: () => void }) {
+export function QuestSearch({ close, title = uiText("ui.findQuests"), accepts, choose: pick }: {
+  close: () => void; title?: string; accepts?: (quest: Quest) => boolean; choose?: (quest: Quest) => void;
+}) {
   const { config, campaignId, lang, locale, itemNames, iconUrls, uploadedIconIds } = useEditor();
   const release = useReleaseArt();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
-  const results = campaign ? searchQuests(campaign, query, { locale, lang, itemNames }) : [];
+  const results = campaign ? searchQuests(campaign, query, { locale, lang, itemNames }).filter(quest => !accepts || accepts(quest)) : [];
   const choose = (index: number) => {
     const quest = results[index];
-    if (quest) { close(); jumpToQuest(campaignId, quest); }
+    if (quest) { close(); (pick ?? (quest => jumpToQuest(campaignId, quest)))(quest); }
   };
-  return <Modal title={uiText("ui.findQuests")} onClose={close} onSubmit={() => choose(active)} footer={null}>
+  return <Modal title={title} onClose={close} onSubmit={() => choose(active)} footer={null}>
     <label className="field">{uiText("ui.searchTitlesIDsItemsOrEntities")}
       <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
         onKeyDown={event => {

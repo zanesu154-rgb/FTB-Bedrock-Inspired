@@ -44,6 +44,8 @@ import { editorArtwork, getReleaseArt, loadPackReleaseIcons, releaseItemIconIds,
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
+import { QuestLinks } from "./editor/QuestLinks";
+import { nodeAt, pageNodes, type PageNode } from "./schema/links";
 import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
@@ -1077,7 +1079,7 @@ function ListPreview() {
           {chapter.pages.map((page) => (
             <div key={page.id} className="mb-2 rounded border border-stone-700">
               <button className="w-full px-3 py-1 text-left text-[var(--muted)]" onClick={() => openPage(campaign.id, chapter.id, page.id)}>{uiText("ui.pages")} <MiddleText>{pageName(lang, locale, page)}</MiddleText></button>
-              {campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id).map((quest) => (
+              {pageNodes(campaign, chapter.id, page.id).map((quest) => (
                 <button key={quest.id} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-[var(--panel-2)]" onClick={() => { openPage(campaign.id, chapter.id, page.id); select({ kind: "quest", id: quest.id }); }}>
                   <span className="w-12 text-xs text-[var(--muted)]">{nodeVisual(preview, quest.deps)}</span>
                   <span>{localized(lang, locale, quest.titleKey)}<small className="block text-[var(--muted)]">{localized(lang, locale, quest.descriptionKey)}</small></span>
@@ -1318,8 +1320,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
   };
   const chapters = state.config.campaigns.flatMap(campaign => campaign.chapters);
   const quests = state.config.campaigns.flatMap(campaign => campaign.quests);
-  const current = state.config.campaigns.find(campaign => campaign.id === state.campaignId)?.quests.filter(
-    quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? [];
+  const current = pageNodes(state.config.campaigns.find(campaign => campaign.id === state.campaignId), state.chapterId, state.pageId);
   return <aside ref={aside} data-tour="tree" className="pack-col editor-tree">
     {iconPicker && <IconGrid value={iconPicker.value} close={() => setIconPicker(undefined)} choose={icon => {
       iconPicker.choose(icon);
@@ -1362,7 +1363,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
                 () => go(campaign.id, chapter.id, page.id, "page"), title => state.setPageTitle(campaign.id, chapter.id, page.id, title),
                 state.campaignId === campaign.id && state.chapterId === chapter.id && state.pageId === page.id,
                 undefined,
-                campaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.id).length,
+                pageNodes(campaign, chapter.id, page.id).length,
                 issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.chapterId === chapter.id && loc.pageId === page.id))}
             </div>)}</div>
           </div>;
@@ -1524,6 +1525,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
   const state = useEditor();
   const release = useReleaseArt();
   const [unlocking, setUnlocking] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [message, setMessage] = useTransientError();
   const campaign = state.config.campaigns.find(({ id }) => id === state.campaignId);
   const chapter = campaign?.chapters.find(({ id }) => id === state.chapterId);
@@ -1531,7 +1533,8 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
   if (!campaign || !chapter || !page) return null;
   const text = (key: string) => localized(state.lang, state.locale, key);
   const selection = state.selection;
-  const quest = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
+  const original = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
+  const quest: PageNode | undefined = original && (nodeAt(original, chapter.id, page.id) ?? original);
   const toolbar = quest && <EntryToolbar key={quest.id} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
     <div className="quest-overview">
@@ -1542,6 +1545,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       </div>
       {!phone && toolbar}
     </div>
+    <QuestLinks campaign={campaign} node={quest} />
     <QuestForm toolbar={phone && toolbar} key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
@@ -1684,7 +1688,11 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       <button className="ghost" onClick={() => state.resizePage(WIDE_PAGE.width, WIDE_PAGE.height)}>{uiText("ui.widePage512200")}</button>
     </div>
     </details>}
+    <button className="ghost" data-link-quest="" disabled={pageNodes(campaign, chapter.id, page.id).length === campaign.quests.length} onClick={() => setLinking(true)}>{uiText("ui.link.here")}</button>
+    {linking && <QuestSearch title={uiText("ui.link.here")} close={() => setLinking(false)} accepts={quest => !nodeAt(quest, chapter.id, page.id)}
+      choose={quest => { if (!state.addLinks([quest])) state.notifyPlacement(); }} />}
     {state.clipboard && <button className="ghost" onClick={() => { if (!state.pasteNodes()) state.notifyPlacement(); }}>{uiText("ui.pasteNodes")}</button>}
+    {state.linkable().length > 0 && <button className="ghost" onClick={() => { if (!state.pasteLinks()) state.notifyPlacement(); }}>{uiText("ui.link.paste")}</button>}
   </>;
 }
 

@@ -28,6 +28,7 @@ import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, visi
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
+import { isAt, linkedNode, pageNodes } from "./links";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, CANVAS_Y, pageContentBounds } from "../editor/geometry";
 import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
@@ -791,6 +792,26 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       } else if (ctx.skin.id !== "journal" && page && !inPageSafeArea(quest, page)) {
         push({ severity: "error", code: "layout.margin", message: message(site, "validation.theFrameOfQuestP0ExtendsBeyondThe", { p0: quest.id, p1: page.width, p2: page.height }), loc: qloc });
       }
+      for (const [index, link] of (quest.links ?? []).entries()) {
+        const target = campaign.chapters.find(entry => entry.id === link.chapterId);
+        const targetPage = target?.pages.find(entry => entry.id === link.pageId);
+        const at = { ...loc, chapterId: link.chapterId, pageId: link.pageId, questId: quest.id };
+        if (!target || !targetPage) {
+          push({ severity: "error", code: "link.orphan", message: message(site, "validation.link.orphan", { id: quest.id, page: `${link.chapterId}/${link.pageId}` }), loc: qloc });
+          continue;
+        }
+        if (isAt(quest, link.chapterId, link.pageId) || quest.links!.findIndex(other => isAt(other, link.chapterId, link.pageId)) !== index) {
+          push({ severity: "error", code: "link.duplicate", message: message(site, "validation.link.duplicate", { id: quest.id, page: `${link.chapterId}/${link.pageId}` }), loc: at });
+        }
+        if (!Number.isInteger(link.x) || !Number.isInteger(link.y)) {
+          push({ severity: "error", code: "layout.bounds", message: message(site, "validation.questP0MustUseIntegerCoordinates", { p0: quest.id }), loc: at });
+        } else if (ctx.skin.id !== "journal" && !inPageSafeArea(linkedNode(quest, link), targetPage)) {
+          push({ severity: "error", code: "layout.margin", message: message(site, "validation.theFrameOfQuestP0ExtendsBeyondThe", { p0: quest.id, p1: targetPage.width, p2: targetPage.height }), loc: at });
+        }
+        if (link.hideUntilOriginal && target.requires && "quests" in target.requires && requiredQuests(campaign).chapters.get(target.id)?.has(quest.id)) {
+          push({ severity: "info", code: "link.alwaysDone", message: message(site, "validation.link.alwaysDone", { id: quest.id }), loc: at });
+        }
+      }
       if (QUEST_STATES.some((state) => !resolveFrame(ctx.skin.id, questShape(quest), state))) {
         push({ severity: "error", code: "texture.unknown", message: message(site, "validation.theCurrentSkinHasNoFrameForShape", { p0: questShape(quest) }), loc: qloc });
       }
@@ -833,7 +854,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     for (const chapter of campaign.chapters) {
       for (const [pageIndex, page] of chapter.pages.entries()) {
         const ploc = { campaignId: campaign.id, chapterId: chapter.id, pageId: page.id };
-        const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        const onPage = pageNodes(campaign, chapter.id, page.id);
         const edges = pageEdges(config, campaign.id, chapter.id, page.id);
         const title = namedPageKey(page, ctx.lang);
         if (title && FONT_FALLBACK_MARKS.test(ctx.lang.en_US?.[title] ?? "")) {
@@ -849,7 +870,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             break;
           }
         }
-        if (page.skipWhenEmpty && page.visibilityMode !== "lookahead" && !onPage.some(q => q.visibility === "hidden")) {
+        if (page.skipWhenEmpty && page.visibilityMode !== "lookahead" && !onPage.some(q => q.visibility === "hidden" || q.link?.hideUntilOriginal)) {
           push({ severity: "info", code: "page.skipUnused", message: message(site, "ui.page.skipUnused"),
             loc: { ...ploc, field: "skipWhenEmpty" } });
         }

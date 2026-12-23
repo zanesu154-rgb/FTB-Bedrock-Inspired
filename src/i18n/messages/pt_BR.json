@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "Falta um ingrediente obrigatório na receita {n} da missão {id}.",
   "validation.recipe.output": "A receita {n} da missão {id} não tem resultado.",
   "validation.recipe.items": "Um espaço da receita {n} da missão {id} tem {count} itens. O limite é {max}.",
-  "validation.recipe.duplicate": "ID de receita duplicado: {id}"
+  "validation.recipe.duplicate": "ID de receita duplicado: {id}",
+  "ui.link.addTo": "Mostrar também em…",
+  "ui.link.here": "Vincular missão…",
+  "ui.link.paste": "Colar como vínculos",
+  "ui.link.badge": "Missão vinculada",
+  "ui.link.place": "A missão original está em “{place}”",
+  "ui.link.shared": "Posição, tamanho e forma pertencem só a este vínculo. Qualquer outra mudança também altera a missão original.",
+  "ui.link.open": "Ir para a missão original",
+  "ui.link.hide": "Ocultar até a missão original ficar visível",
+  "ui.link.hideHint": "Este vínculo aparece quando o capítulo da missão original é desbloqueado e ela fica visível lá.",
+  "ui.link.list": "Também aparece em",
+  "ui.link.depends": "Adicionada como pré-requisito da missão original, valendo em todas as páginas.",
+  "ui.link.deleted": "{count} vínculos também foram excluídos. Você pode desfazer.",
+  "validation.link.orphan": "A missão {id} tem um vínculo com a página {page}, que não existe.",
+  "validation.link.duplicate": "A missão {id} aparece duas vezes na página {page}. Exclua o vínculo extra.",
+  "validation.link.alwaysDone": "O vínculo de {id} já aparecerá concluído, pois este capítulo só abre depois dessa missão."
 }

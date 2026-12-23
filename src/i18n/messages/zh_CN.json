@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "任务 {id} 的第 {n} 个配方缺少必需的材料。",
   "validation.recipe.output": "任务 {id} 的第 {n} 个配方没有产物。",
   "validation.recipe.items": "任务 {id} 的第 {n} 个配方有一格放了 {count} 种物品，最多 {max} 种。",
-  "validation.recipe.duplicate": "配方 ID 重复：{id}"
+  "validation.recipe.duplicate": "配方 ID 重复：{id}",
+  "ui.link.addTo": "添加链接到…",
+  "ui.link.here": "链接任务…",
+  "ui.link.paste": "粘贴为链接",
+  "ui.link.badge": "链接任务",
+  "ui.link.place": "原任务在「{place}」",
+  "ui.link.shared": "位置、大小和形状只属于这个链接，其余修改会同时作用于原任务。",
+  "ui.link.open": "前往原任务",
+  "ui.link.hide": "先隐藏，等原任务可见后再显示",
+  "ui.link.hideHint": "原任务所在的章节解锁，并且任务在原页面上能看到之后，这个链接才出现。",
+  "ui.link.list": "也显示在",
+  "ui.link.depends": "已设为原任务的前置，在其他页面同样生效。",
+  "ui.link.deleted": "同时删除了 {count} 个链接。可以撤销。",
+  "validation.link.orphan": "任务 {id} 的链接指向不存在的页面 {page}。",
+  "validation.link.duplicate": "任务 {id} 在页面 {page} 上出现了两次。删除多余的链接。",
+  "validation.link.alwaysDone": "链接 {id} 出现时已经是完成状态，因为这一章要先完成它才能解锁。"
 }

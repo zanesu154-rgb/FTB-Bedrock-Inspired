@@ -213,7 +213,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       if (!("journal" in page && page.journal) || page.detailStart !== detailStart || page.actions.length || page.edges.length) {
         fail(uiText("error.checkChestUi.27", { p0: page.token }));
       }
-      for (const id of Object.values(page.details ?? {})) {
+      for (const [quest, id] of Object.entries(page.details ?? {})) {
+        if (page.links?.[quest]) continue; // Uses the details of its own page.
         const name = "tzgq_detail_" + id;
         if (expectedDetails.has(name) || !journalDetails.has(name) ||
             !markers.some(marker => marker.name === "tzgq_journal/right/" + name && marker.text === detailMarker(id))) {
@@ -314,7 +315,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (questIds.length !== Object.keys(page.details).length || questIds.some(id => !Object.hasOwn(page.details!, id))) {
       fail(uiText("error.checkChestUi.30", { p0: name }));
     }
-    for (const id of Object.values(page.details)) {
+    for (const [quest, id] of Object.entries(page.details)) {
+      if (page.links?.[quest]) continue;
       const detailName = `tzgq_detail_${id}`;
       const detail = controls.get(detailName);
       if (expectedDetails.has(detailName) || !detail || !markers.some(marker => marker.name === detailName && marker.text === detailMarker(id))) {

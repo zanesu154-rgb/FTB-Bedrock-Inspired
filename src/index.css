@@ -1126,6 +1126,7 @@ dialog.modal-root[open] {
 }
 .inspector-heading strong { display: block; font-size: 17px; }
 .inspector-heading small, .icon-assets p { color: var(--muted); font-size: 12px; }
+.quest-links { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
 .quest-options-title, .icon-assets h3 { font-weight: 600; margin-top: 10px; }
 .icon-assets { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .icon-assets h3 { margin: 0; }
