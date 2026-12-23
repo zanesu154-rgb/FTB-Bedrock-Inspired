@@ -1705,16 +1705,17 @@ export const useEditor = create<EditorState>((set, get) => {
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
       if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error("ui.selectOnlyOneMainPack");
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const { catalog: imported, usedArchives, catalogs, references, structures, lootTables } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives, catalogs, references, structures, lootTables, recipes } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
       const count = Object.keys(imported).length + [...structures.values()].reduce((sum, group) => sum + Object.keys(group).length, 0)
-        || [...lootTables.values()].reduce((sum, group) => sum + Object.keys(group).length, 0);
+        || [...lootTables.values()].reduce((sum, group) => sum + Object.keys(group).length, 0)
+        || [...recipes.values()].reduce((sum, lines) => sum + lines.length, 0);
       if (!count || !names.length) throw new Error("ui.noItemBlockOrEntityDefinitionsFoundImport");
       const current = get().packCatalog;
       if (append && !current.packs.length) throw new Error("ui.importTheMainPackFirst");
-      const added = (singleFolder ? [{ name: folder, resources: imported, lootTables: Object.assign(Object.create(null), ...lootTables.values()), structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
-        usedArchives.has(index) ? [{ name: file.name, lootTables: lootTables.get(index), structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
+      const added = (singleFolder ? [{ name: folder, resources: imported, lootTables: Object.assign(Object.create(null), ...lootTables.values()), recipes: [...recipes.values()].flat(), structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
+        usedArchives.has(index) ? [{ name: file.name, lootTables: lootTables.get(index), recipes: recipes.get(index) ?? [], structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
           ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon",
         }));
       if (projectId !== get().projectId) return count;

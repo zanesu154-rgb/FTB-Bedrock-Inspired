@@ -12,6 +12,7 @@
     "test": "vitest run",
     "assets": "tsx scripts/build-asset-manifest.ts",
     "vanilla-icons": "tsx scripts/build-vanilla-icons.ts",
+    "vanilla-recipes": "tsx scripts/vanilla-recipes.ts",
     "test:browser": "node tests/browser/responsive.mjs"
   },
   "dependencies": {

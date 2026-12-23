@@ -4,10 +4,14 @@ import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import { recipeStations, type Quest, type Recipe, type RecipeCell, type RecipeStation } from "../schema/quest";
 import { blankRecipe, cellAt, cellItems, RECIPE_CELL_LIMIT, RECIPE_LIMIT, recipeCells, stationLayouts, withCell, withStation, type CellSlot } from "../schema/recipe";
+import { message } from "../i18n/messages";
+import type { SiteLocale } from "../i18n/registry";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { CellArt, RecipePicture, useCellName, useItemDescription } from "./RecipePicture";
+import { fromSource, potionName, type PotionNames, type SourceRecipe } from "./recipeSource";
+import { RecipeSourceDialog } from "./RecipeSourceDialog";
 import { ResourceArt, ResourcePicker } from "./ResourcePicker";
 
 export type SaveRecipes = (recipes: Recipe[], strings: LangPack) => void;
@@ -41,6 +45,9 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   /** The item that goes into the next empty slots. */
   const [brush, setBrush] = useState<RecipeCell>();
   const [names, setNames] = useState<Record<string, string>>({});
+  const [listed, setListed] = useState(false);
+  /** Potion names of listed recipes in the project's other languages. */
+  const [translations, setTranslations] = useState<Record<string, Record<string, string>>>({});
   /** The 3×3 grids left behind by a station change, so that trying other stations loses nothing. */
   const [grids, setGrids] = useState<Record<string, Recipe["inputs"]>>({});
   const recipe = recipes[index];
@@ -71,20 +78,38 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     if (brush && slot !== "output") return change(withCell(recipe, slot, brush));
     pick(slot);
   };
+  const newKey = () => `${namespace}.recipe.${crypto.randomUUID().slice(0, 8)}`;
   const rename = (value: string) => {
     if (!cell || selected === undefined) return;
-    const textKey = cell.textKey ?? `${namespace}.recipe.${crypto.randomUUID().slice(0, 8)}`;
+    const textKey = cell.textKey ?? newKey();
     setNames({ ...names, [textKey]: value });
     if (!cell.textKey) change(withCell(recipe, selected, { ...cell, textKey }));
   };
+  const fill = (source: SourceRecipe, potions: PotionNames) => {
+    const own: Record<string, string> = {}, others: typeof translations = {};
+    change(fromSource(source, recipe.id, type => {
+      const text = (id: string) => potionName(type, potions, id, potion => message(id as SiteLocale, "ui.recipe.longPotion", { potion }));
+      if (!text(locale)) return;
+      const key = newKey();
+      own[key] = text(locale)!;
+      others[key] = Object.fromEntries([...new Set(["en_US", "zh_CN", ...Object.keys(lang)])].map(id => [id, text(id)!]));
+      return key;
+    }));
+    setNames({ ...names, ...own });
+    setTranslations({ ...translations, ...others });
+    setGrids(({ [recipe.id]: _old, ...rest }) => rest);
+    select(undefined);
+    setBrush(undefined);
+  };
   const submit = () => {
-    const strings: LangPack = {};
+    const strings: Record<string, Record<string, string>> = {};
     const settle = (entry: RecipeCell | null) => {
       if (!entry?.textKey) return entry;
       const { textKey, ...rest } = entry;
       const value = names[textKey];
       const elsewhere = Object.entries(lang).some(([id, table]) => (value === undefined || id !== locale) && !blankText(table[textKey]));
       if (blankText(value) && !elsewhere) return rest;
+      for (const [id, text] of Object.entries(translations[textKey] ?? {})) (strings[id] ??= {})[textKey] = text;
       if (value !== undefined) (strings[locale] ??= {})[textKey] = value.trim();
       return entry;
     };
@@ -109,6 +134,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
           <button type="button" className="ghost" data-recipe-delete onClick={remove}>{uiText("ui.delete")}</button>
         </span>
       </div>
+      <button type="button" className="recipe-from-list" data-recipe-list onClick={() => setListed(true)}>{uiText("ui.recipe.fromList")}</button>
       <div className="recipe-stations" role="group" aria-label={uiText("ui.recipe.station")}>
         {recipeStations.map(station => <button key={station} type="button" data-station={station} aria-pressed={recipe.station === station}
           onClick={() => { changeStation(station); select(undefined); }}>
@@ -148,6 +174,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
         }} />{uiText("ui.recipe.shapeless")}</label>}
     </div>
   </Modal>
+  {listed && <RecipeSourceDialog quest={quest} onClose={() => setListed(false)} onPick={fill} />}
   {picking !== undefined && <ResourcePicker onClose={() => pick(undefined)}
     target={{ kind: "item", id: targetItems[0] ?? "", alternatives: targetItems.slice(1), selectionLimit: RECIPE_CELL_LIMIT, count: target?.count ?? 1 }}
     onCommit={(id, amount, alternatives) => {

@@ -24,6 +24,13 @@
 .recipe-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .recipe-cell .field { flex: 1 1 100%; }
 
+.recipe-from-list { border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); padding: 8px 10px; }
+.recipe-sources { display: grid; gap: 4px; max-height: min(56vh, 520px); overflow: auto; }
+.recipe-sources h3 { margin: 8px 0 2px; font-size: .85em; color: var(--muted); }
+.recipe-sources > div { min-width: 0; }
+.recipe-sources .recipe-open { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.recipe-sources .recipe-open:is(:hover, :focus-visible) { border-color: var(--accent); }
+
 .recipe-list { display: grid; gap: 6px; }
 .recipe-row { display: flex; align-items: center; gap: 2px; }
 .recipe-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; }

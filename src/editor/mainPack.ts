@@ -2,6 +2,7 @@ import { loadModule } from "../ui/loadModule";
 import { hasUseComponent } from "../schema/useOnBlock";
 import { parseStructures, type Structures, type Placement } from "./structureCatalog";
 import { isTechnicalEntity } from "./officialCatalog";
+import { packRecipe, readRecipes } from "./recipeSource";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
 import { blockGeometryIcon, defaultBlockVisual, faceMaterial } from "./blockGeometry";
@@ -43,7 +44,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|loot_tables|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|loot_tables|recipes|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -179,6 +180,8 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   const catalog: ImportedResources = {};
   const structures = new Map<number, Structures>();
   const lootTables = new Map<number, LootIndex>();
+  const recipeFiles = new Map<number, unknown[]>();
+  const itemTags: Record<string, string[]> = {};
   const catalogs = new Map<number, ImportedResources>();
   for (const behavior of bundles) {
     // Explicit UUID dependencies win, then resources in the same add-on.
@@ -243,6 +246,12 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
         lootTables.set(behavior.archive, index);
         continue;
       }
+      if (/^recipes\/.+\.json$/i.test(path)) {
+        const list = recipeFiles.get(behavior.archive) ?? [];
+        list.push(await readJson(behavior, path));
+        recipeFiles.set(behavior.archive, list);
+        continue;
+      }
       if (!definitionPath.test(path)) continue;
       const data = await readJson(behavior, path);
       if (/^biomes\//i.test(path)) {
@@ -257,6 +266,9 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
       const id = description.identifier;
       if (typeof id !== "string" || !isItemIdentifier(id)) continue;
       const components = fields(definition.components);
+      // Item tags, so that recipes asking for one can list its items.
+      const declaredTags = kind === "item" ? fields(components["minecraft:tags"]).tags : undefined;
+      if (Array.isArray(declaredTags)) for (const tag of declaredTags) if (typeof tag === "string") (itemTags[tag] ??= []).push(id);
       const placer = fields(components["minecraft:block_placer"]).block;
       const placesBlock = typeof placer === "string" ? placer : fields(placer).name;
       const name = components["minecraft:display_name"];
@@ -373,10 +385,17 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
   for (const group of structures.values()) for (const entry of Object.values(group)) used.add(entry.packs[0]);
   const usedArchives = new Set(bundles.filter(pack => used.has(pack.reference)).map(pack => pack.archive));
   for (const archive of lootTables.keys()) usedArchives.add(archive);
+  const recipes = new Map<number, string[]>();
+  for (const [archive, files] of recipeFiles) {
+    const lines = [...new Set(files.flatMap(file => readRecipes(file, itemTags)).map(packRecipe))];
+    if (!lines.length) continue;
+    recipes.set(archive, lines);
+    usedArchives.add(archive);
+  }
   const references = new Map<number, PackReference[]>();
   for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
   for (const own of catalogs.values()) resolveCompanions(own);
-  return { catalog: linkLootTables(resolveCompanions(catalog), lootTables.values()), usedArchives, catalogs, references, structures, lootTables };
+  return { catalog: linkLootTables(resolveCompanions(catalog), lootTables.values()), usedArchives, catalogs, references, structures, lootTables, recipes };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -401,6 +420,8 @@ export type ImportedPack = {
   resources: ImportedResources;
   structures: Structures;
   lootTables?: LootIndex;
+  /** Recipes of the pack, one line each (recipeSource.ts). Missing from packs imported before 1.10. */
+  recipes?: string[];
   references?: PackReference[];
 };
 export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; removedIds: string[] };
