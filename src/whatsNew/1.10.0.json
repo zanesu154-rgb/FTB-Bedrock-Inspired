@@ -1,0 +1,54 @@
+{
+  "version": "1.10.0",
+  "date": "2026-12-23",
+  "items": {
+    "zh_CN": [
+      "任务和悬赏可以展示合成配方：在任务详情里点「+ 配方」，支持工作台、熔炉、锻造台、铁砧、砂轮和酿造台。配方只用来展示，不会让物品变得可以合成。",
+      "配方可以直接从原版或导入的附属包里搜索，选中后自动填好。同一物品有多种合成方式时，最多 16 种轮流显示。以前导入的附属包需要重新导入一次才能读到配方。",
+      "任务操作栏新增搜索按钮，手机也能按标题、ID、物品或实体查找任务。",
+      "手机上在「章节总览」里点悬赏只切换画布，双击即可编辑。"
+    ],
+    "en_US": [
+      "Quests and bounties can show recipes: tap \"+ Recipes\" in the quest details. Works for the crafting table, furnace, smithing table, anvil, grindstone and brewing stand. Recipes are only shown; they don't make anything craftable.",
+      "Search recipes from vanilla or your imported addons, and they fill in by themselves. If an item can be made in several ways, up to 16 are shown in turn. Addons you imported before need to be imported again so their recipes can be read.",
+      "A new search button next to the quest actions finds quests by title, ID, item or entity, on phones too.",
+      "On phones, tapping a bounty in the chapter overview now only changes the canvas. Tap it twice to edit."
+    ],
+    "ja_JP": [
+      "クエストと懸賞にレシピを表示できます。クエスト詳細の「+ レシピ」から追加します。作業台、かまど、鍛冶台、金床、砥石、醸造台に対応。表示専用で、実際のレシピは追加されません。",
+      "バニラやインポートしたアドオンのレシピを検索して、選ぶだけで自動入力できます。作り方が複数ある場合は最大 16 通りを順番に表示します。以前インポートしたアドオンは、再インポートするとレシピを読み込めます。",
+      "クエスト操作バーに検索ボタンを追加しました。スマホでもタイトル、ID、アイテム、エンティティでクエストを探せます。",
+      "スマホの章一覧で懸賞をタップすると、キャンバスだけが切り替わります。2 回タップで編集できます。"
+    ],
+    "ko_KR": [
+      "퀘스트와 의뢰에 제작법을 표시할 수 있습니다. 퀘스트 상세 화면에서 '+ 제작법'을 누르세요. 제작대, 화로, 대장장이 작업대, 모루, 숫돌, 양조기를 지원합니다. 표시만 되며 실제 제작법은 추가되지 않습니다.",
+      "바닐라나 가져온 애드온의 제작법을 검색해 고르면 자동으로 채워집니다. 제작 방식이 여러 개면 최대 16개까지 번갈아 표시됩니다. 예전에 가져온 애드온은 다시 가져와야 제작법을 읽을 수 있습니다.",
+      "퀘스트 작업 줄에 검색 버튼이 생겼습니다. 휴대폰에서도 제목, ID, 아이템, 엔티티로 퀘스트를 찾을 수 있습니다.",
+      "휴대폰의 장 개요에서 의뢰를 누르면 캔버스만 바뀝니다. 두 번 누르면 편집할 수 있습니다."
+    ],
+    "vi_VN": [
+      "Nhiệm vụ và nhiệm vụ thưởng có thể hiển thị công thức: chạm \"+ Công thức\" trong chi tiết nhiệm vụ. Hỗ trợ bàn chế tạo, lò nung, bàn rèn, cái đe, đá mài và giàn pha thuốc. Công thức chỉ để xem, không thêm công thức thật vào game.",
+      "Tìm công thức từ bản gốc hoặc addon đã nhập, chọn là tự điền. Nếu có nhiều cách chế tạo, tối đa 16 cách sẽ hiện lần lượt. Addon đã nhập trước đây cần nhập lại để đọc được công thức.",
+      "Nút tìm kiếm mới cạnh các thao tác nhiệm vụ giúp tìm theo tiêu đề, ID, vật phẩm hoặc thực thể, dùng được cả trên điện thoại.",
+      "Trên điện thoại, chạm vào nhiệm vụ thưởng trong phần tổng quan chương chỉ đổi khung vẽ. Chạm hai lần để chỉnh sửa."
+    ],
+    "ru_RU": [
+      "В заданиях и контрактах можно показывать рецепты: нажмите «+ Рецепты» в подробностях задания. Поддерживаются верстак, печка, кузнечный стол, наковальня, точило и варочная стойка. Рецепты только показываются и не добавляются в игру.",
+      "Рецепты можно искать среди ванильных и импортированных аддонов: выбранный заполнится сам. Если способов несколько, до 16 из них показываются по очереди. Аддоны, импортированные раньше, нужно импортировать снова, чтобы прочитать их рецепты.",
+      "Новая кнопка поиска рядом с действиями находит задания по названию, ID, предмету или сущности, в том числе на телефоне.",
+      "На телефоне нажатие на контракт в обзоре глав меняет только холст. Нажмите дважды, чтобы редактировать."
+    ],
+    "fr_FR": [
+      "Les quêtes et les primes peuvent afficher des recettes : touchez « + Recettes » dans les détails de la quête. Établi, fourneau, table de forgeron, enclume, meule et alambic sont pris en charge. Les recettes sont seulement affichées, elles n'ajoutent rien au jeu.",
+      "Cherchez une recette parmi celles de vanilla ou de vos add-ons importés : elle se remplit toute seule. S'il y a plusieurs façons de faire, jusqu'à 16 s'affichent à tour de rôle. Les add-ons déjà importés doivent l'être à nouveau pour lire leurs recettes.",
+      "Un nouveau bouton de recherche à côté des actions trouve les quêtes par titre, ID, objet ou entité, aussi sur téléphone.",
+      "Sur téléphone, toucher une prime dans la vue des chapitres ne change que le canevas. Touchez deux fois pour la modifier."
+    ],
+    "pt_BR": [
+      "Missões e contratos podem mostrar receitas: toque em \"+ Receitas\" nos detalhes da missão. Funciona com bancada de trabalho, fornalha, bancada de ferraria, bigorna, rebolo e suporte de poções. As receitas são só exibidas e não adicionam nada ao jogo.",
+      "Busque receitas do vanilla ou dos add-ons importados e elas são preenchidas sozinhas. Se houver vários modos de fazer, até 16 aparecem em rodízio. Add-ons importados antes precisam ser importados de novo para ler as receitas.",
+      "Um novo botão de busca ao lado das ações encontra missões por título, ID, item ou entidade, também no celular.",
+      "No celular, tocar em um contrato na visão dos capítulos só muda a tela de edição. Toque duas vezes para editar."
+    ]
+  }
+}

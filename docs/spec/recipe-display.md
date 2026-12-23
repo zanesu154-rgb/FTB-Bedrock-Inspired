@@ -1,6 +1,6 @@
 # 任务内展示合成配方
 
-状态：已实现，待游戏内验收，计划 v1.10.0。来源：DC Iraqimustafa（2026-12-22）。底图由站长提供，见 [recipe-display/](recipe-display/README.md)。
+状态：已发布于 v1.10.0。来源：DC Iraqimustafa（2026-12-22）。底图由站长提供，见 [recipe-display/](recipe-display/README.md)。
 
 ![示意图](assets/recipe-display.png)
 
