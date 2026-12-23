@@ -90,7 +90,25 @@ try {
     await press(dialog.locator("[data-recipe-delete]"));
     await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
     await body.locator('[data-ui-control="recipe_0"]').waitFor({ state: "hidden" });
-    if (!phone) {
+    if (phone) {
+      // Recipes of the game fill themselves in, with the potion's own name.
+      await press(panel.locator("[data-recipe-new]"));
+      await press(dialog.locator("[data-recipe-list]"));
+      const list = page.getByRole("dialog", { name: "从原版或附属包选择" });
+      await list.locator("[data-recipe-source]").first().waitFor();
+      await shot(page, "list-phone");
+      await list.locator("[data-recipe-search]").fill("迅捷药水");
+      assert.equal(await list.locator("[data-recipe-source]").count(), 3);
+      await press(list.locator("[data-recipe-source]").first());
+      await list.waitFor({ state: "hidden" });
+      assert.equal(await dialog.locator('[data-station="brewing"]').getAttribute("aria-pressed"), "true");
+      assert.match(await slot(1).getAttribute("aria-label"), /粗制药水/);
+      await shot(page, "brewing-phone");
+      await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+      await body.locator('[data-ui-control="recipe_0"]').waitFor();
+      assert.match(await body.locator('[data-ui-control="station"]').innerText(), /^酿造台：迅捷药水/);
+      assert.match(await body.locator('[data-ui-control="materials"]').innerText(), /^糖 ×1、粗制药水 ×1、烈焰粉 ×1$/);
+    } else {
       await page.keyboard.press("Control+z");
       await body.locator('[data-ui-control="recipe_0"]').waitFor();
       assert.equal(await body.locator('[data-ui-control="station"]').innerText(), "工作台（无序）：特制铁块");
