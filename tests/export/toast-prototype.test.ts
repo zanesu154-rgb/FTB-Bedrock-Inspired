@@ -8,7 +8,7 @@ import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../hel
 import { loadRuntime } from "../runtime/chest-harness";
 
 describe("HUD completion toast adapter (§3)", () => {
-  it("exports 6-control CUSTOMHUD title hiding, visibility_changed latch, 5 slots, toastStyle setting, lang keys, and addon metadata", async () => {
+  it("exports 6-control CUSTOMHUD title hiding, 5 slots, toastStyle setting, lang keys, and addon metadata", async () => {
     const config = loadSampleConfig();
     const input = {
       config,
@@ -59,42 +59,30 @@ describe("HUD completion toast adapter (§3)", () => {
       expect(key.startsWith("tzgq_")).toBe(true);
     }
 
-    // Latch uses global binding_name_override + visibility_changed into dedicated #tzgq_toast_title property.
     expect(BTB_TOAST_PREFIX).toBe("CUSTOMHUD:tzgq_toast:");
     expect(BTB_SHOW_PREFIX).toBe("CUSTOMHUD:tzgq_toast:[s]");
     expect(BTB_HIDE_PAYLOAD).toBe("CUSTOMHUD:tzgq_toast:[h]");
-    expect(hud.tzgq_toast_latch.property_bag).toEqual({ "#tzgq_toast_title": "" });
-    expect(hud.tzgq_toast_latch.bindings).toEqual([
-      { binding_name: "#hud_title_text_string" },
-      {
-        binding_name: "#hud_title_text_string",
-        binding_name_override: "#tzgq_toast_title",
-        binding_condition: "visibility_changed",
-      },
-      {
-        binding_type: "view",
-        source_property_name: "((('%.21s' * #hud_title_text_string) = 'CUSTOMHUD:tzgq_toast:') and (not (#hud_title_text_string = #tzgq_toast_title)))",
-        target_property_name: "#visible",
-      },
-    ]);
+    // No property may feed back into the #visible it is taken from: the game reports that as a binding loop.
+    expect(hud.tzgq_toast_latch).toBeUndefined();
+    expect(JSON.stringify(hud)).not.toContain("visibility_changed");
 
-    // BA-style factory: hud_title_text_factory re-instantiates tzgq_toast_stack per title; stack reads the latch by name
-    // (no resolve_sibling_scope), parses the 5 slots itself; slots are its children and read from the stack.
+    // BA-style factory: hud_title_text_factory re-instantiates tzgq_toast_stack per title; stack reads that title
+    // and parses the 5 slots itself; slots are its children and read from the stack.
     expect(hud.tzgq_toast_factory.factory).toEqual({
       name: "hud_title_text_factory",
       control_ids: { hud_title_text: "tzgq_toast_stack@hud.tzgq_toast_stack" },
     });
     expect(JSON.stringify(hud.tzgq_toast_root.controls)).toContain("tzgq_toast_factory");
     const stackBindings = hud.tzgq_toast_stack.bindings;
-    expect(stackBindings[0]).toEqual({ binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" });
-    expect(JSON.stringify(hud.tzgq_toast_stack)).not.toContain("#hud_title_text_string");
+    expect(stackBindings.slice(0, 2)).toEqual([{ binding_name: "#hud_title_text_string" },
+      { binding_type: "view", source_property_name: "#hud_title_text_string", target_property_name: "#tzgq_title" }]);
     expect(hud.tzgq_toast_stack.clips_children).toBe(true);
     expect(hud.tzgq_toast_stack.controls.length).toBe(5);
     // BA step-wise parsing on stack and on every slot.
     for (const bindings of [stackBindings, ...[0, 1, 2, 3, 4].map((i) => hud[`tzgq_toast_slot_${i}`].bindings)]) {
       expect(bindings).toEqual(
         expect.arrayContaining([
-          { binding_type: "view", source_property_name: "(#tzgq_latched - 'CUSTOMHUD:tzgq_toast:')", target_property_name: "#tzgq_stateful" },
+          { binding_type: "view", source_property_name: "(#tzgq_title - 'CUSTOMHUD:tzgq_toast:')", target_property_name: "#tzgq_stateful" },
           { binding_type: "view", source_property_name: "('%.3s' * #tzgq_stateful)", target_property_name: "#tzgq_state" },
           { binding_type: "view", source_property_name: "(#tzgq_stateful - #tzgq_state)", target_property_name: "#tzgq_body" },
           { binding_type: "view", source_property_name: "(#tzgq_state = '[s]')", target_property_name: "#tzgq_show" },
@@ -107,7 +95,7 @@ describe("HUD completion toast adapter (§3)", () => {
       expect(JSON.stringify(slot)).not.toContain("#hud_title_text_string");
       expect(slot.bindings).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", resolve_sibling_scope: true }),
+          expect.objectContaining({ source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_title", resolve_sibling_scope: true }),
           expect.objectContaining({ target_property_name: "#visible", source_property_name: "(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))" }),
         ]),
       );
@@ -337,7 +325,7 @@ describe("HUD completion toast adapter (§3)", () => {
     expect(baFirst).toBe(
       `CUSTOMHUD:ba_toast:[i]tzgq_quest${"$".repeat(10)}t.q1${"$".repeat(196)}textures/items/diamond${"$".repeat(178)}`,
     );
-    // Foreign titles (BA or normal /title) never match BTB's latch prefix CUSTOMHUD:tzgq_toast:
+    // Foreign titles (BA or normal /title) never match BTB's prefix CUSTOMHUD:tzgq_toast:
     expect(baFirst.slice(0, BTB_TOAST_PREFIX.length)).not.toBe(BTB_TOAST_PREFIX);
     expect("Hello World".slice(0, BTB_TOAST_PREFIX.length)).not.toBe(BTB_TOAST_PREFIX);
 

@@ -268,8 +268,8 @@ export type IconSequence = {
 
 1. **原版标题隐藏（6 个控件 `modifications` `insert_back`）**：
    - 在 `hud_title_text/title_frame`、`hud_title_text/title_frame/title`、`hud_title_text/title_frame/title_background`、`hud_title_text/subtitle_frame`、`hud_title_text/subtitle_frame/subtitle`、`hud_title_text/subtitle_frame/subtitle_background` 上追加 `{ binding_name: "#hud_title_text_string", binding_type: "global" }` 与 `#visible = (not (('%.10s' * #hud_title_text_string) = 'CUSTOMHUD:'))`，与 `CUSTOMHUD:` 共享约定逐字一致。
-2. **锁存与最多 5 个槽位（`root_panel` `modifications` `insert_front` 挂载 `tzgq_toast_root`）**：
-   - `tzgq_toast_latch`（0×0，`property_bag: { "#tzgq_toast_title": "" }`）：`#visible` 仅在标题以 `CUSTOMHUD:tzgq_toast:` 开头且不等于已锁存 `#tzgq_toast_title` 时短暂为真，触发全局 `binding_name_override` + `binding_condition: "visibility_changed"` 将新标题复制到 `#tzgq_toast_title`；其他包的 `/title` 不会改变已锁存内容。
+2. **最多 5 个槽位（`root_panel` `modifications` `insert_front` 挂载 `tzgq_toast_root`）**：
+   - `hud_title_text_factory` 为每个标题新建一份 `tzgq_toast_stack`，它直接读取这个标题。旧版中间有一个锁存控件 `tzgq_toast_latch`，用自己的 `#visible` 触发保存标题，`#visible` 又取决于保存的标题；游戏会报「binding loop detected」，因此移除。代价：弹窗显示期间，其他包的 `/title` 会让弹窗提前消失，到下一次更新时恢复。
    - `tzgq_toast_stack` 按导出的同时显示数（1～5，默认 5）生成 `tzgq_toast_slot_0`…，`size: [160, 32]`，`layer: 120`，纵向间距 34。每个槽位自行解析 71 字符（标记字母 + 状态字母 + `q0001` + 64 字符图标），标题行用 `('tzgq.toast.' + #tzgq_id)` 且 `localize: true`。显示条件为 `(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))`，空槽不出现。状态字母通过 `offset: "$slot_offset"` 选择 0.5 秒位移动画：默认值是该槽静止坐标，`i` 从右侧滑入、`o` 滑出后停在屏外、`u` 从下一格上移、`h` 保持默认坐标。不使用 `anims` 数组，也不引用 `wait` 动画。三种适配器播放 `random.orb`。全部结束后脚本发送 `CUSTOMHUD:tzgq_toast:[h]`。
 
 ### 3.6 谁会收到通知
@@ -280,13 +280,13 @@ export type IconSequence = {
 
 ### 3.7 测试与实机验收项
 - **单元测试**：
-  - 断言 `hud_screen.json` 仅使用 `modifications`（`root_panel` + `hud_title_text`），不含 `chat_grid_item`、不导出 `chat_screen.json`、不含 `" or "`，且包含 `CUSTOMHUD:` 逐字隐藏表达式与按配置生成的 1～5 槽锁存绑定。
+  - 断言 `hud_screen.json` 仅使用 `modifications`（`root_panel` + `hud_title_text`），不含 `chat_grid_item`、不导出 `chat_screen.json`、不含 `" or "`，且包含 `CUSTOMHUD:` 逐字隐藏表达式与按配置生成的 1～5 槽绑定。
   - 断言 `zh_CN.lang` / `en_US.lang` 同时包含 `tzgq.ui.toast_complete`、`ba.toast.tzgq_quest` 与任务键 `tzgq.toast.q0001`。
   - 运行时单测：验证自动检测优先级（WUPO > BA > BTB）、缓存、强制样式覆盖、失败回退 BTB、WUPO 载荷、BA `[i]/[o]/[h]` 队列与节奏、BTB 每槽 71 字符（标记字母 + `i`/`h`/`o`/`u` + `q0001` + 64 字符图标）、最多 5 槽、超出排队、`playerInventoryItemChange` 同 tick 合并与 20 tick 轮询兜底。
   - 章节 `off` 不通知；跟随书本时随书本开关；章节 `on` 在书本关闭时仍通知。组队时在线队员各收到一次，队外玩家收不到，同一完成不重复。隐藏任务完成后仍不可见时不通知；保密任务完成后用真实图标和 `q0001` 编号通知。
   - 书本关闭且某章为 `on` 时导出包含 `hud_screen.json`；书本关闭且没有章节开启时不包含该文件，脚本不发送任何通知。组队去重超过 512 条时丢掉最早的一半，被丢掉的完成可以再次通知，留下的不重复。
 - **实机验收清单**：
-  - [ ] 只装 BTB：自带弹窗即时出现、最多同时 5 个，滑入/滑出/上移正常，超出的依次排队；聊天栏与聊天历史无多余消息；普通 `/title` 正常且不冲掉弹窗。
+  - [ ] 只装 BTB：自带弹窗即时出现、最多同时 5 个，滑入/滑出/上移正常，超出的依次排队；聊天栏与聊天历史无多余消息；普通 `/title` 正常显示；内容日志没有 binding loop。
   - [ ] BTB + WUPO：自动选用 WUPO 弹窗，与 WUPO 自身弹窗一起叠放上移。
   - [ ] BTB + BedrockAdvancements：自动选用 BA 弹窗，第一行显示「任务完成」。
   - [ ] 三包同装：按优先级选用 WUPO 弹窗，且不影响另外两个包自身功能。

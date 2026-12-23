@@ -29,7 +29,6 @@ export const CUSTOMHUD_TITLE_CONTROLS = [
   "hud_title_text/subtitle_frame/subtitle_background",
 ] as const;
 
-const PREFIX_LEN = BTB_TOAST_PREFIX.length; // 21
 const TAGSTATE_LEN = BTB_SLOT_TAG_LEN + BTB_SLOT_STATE_LEN; // 2
 const HEAD_LEN = TAGSTATE_LEN + BTB_SLOT_ID_LEN; // 7
 export const TOAST_SLOT_STEP = 34;
@@ -42,7 +41,7 @@ const v = (src: string, tgt: string) => ({ binding_type: "view", source_property
 // BA-proven step-by-step parsing (no bracket literals inside subtraction).
 function buildParseBindings(slotCount: number) {
   const bindings: Record<string, unknown>[] = [
-    v(`(#tzgq_latched - '${BTB_TOAST_PREFIX}')`, "#tzgq_stateful"),
+    v(`(#tzgq_title - '${BTB_TOAST_PREFIX}')`, "#tzgq_stateful"),
     v("('%.3s' * #tzgq_stateful)", "#tzgq_state"),
     v("(#tzgq_stateful - #tzgq_state)", "#tzgq_body"),
     v("(#tzgq_state = '[s]')", "#tzgq_show"),
@@ -68,18 +67,20 @@ function buildParseBindings(slotCount: number) {
 }
 
 function buildStackBindings(maxSlots: number) {
-  // BA-proven: read the latch by name WITHOUT resolve_sibling_scope; stack is re-instantiated per title.
+  // The factory makes a new stack for every title, so the stack reads its title directly. A separate control that kept
+  // the last title used to sit in between; its #visible depended on the very title it stored, and the game reports that as a binding loop.
   return [
-    { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#tzgq_latched" },
+    { binding_name: "#hud_title_text_string" },
+    v("#hud_title_text_string", "#tzgq_title"),
     ...buildParseBindings(maxSlots),
   ];
 }
 
-// Slot reads only the stack's #tzgq_latched (proven readable via the STACK debug line, BA toast_header style:
+// Slot reads only the stack's #tzgq_title (proven readable via the STACK debug line, BA toast_header style:
 // source_control_name = generated control + resolve_sibling_scope), then re-derives everything on itself.
 function buildSlotBindings(index: number, bounty: boolean) {
   return [
-    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_latched", target_property_name: "#tzgq_latched", resolve_sibling_scope: true },
+    { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_title", target_property_name: "#tzgq_title", resolve_sibling_scope: true },
     ...buildParseBindings(index + 1),
     v(`#tzgq_s${index}_id`, "#tzgq_id"),
     v(`#tzgq_s${index}_icon`, "#tzgq_icon"),
@@ -208,7 +209,7 @@ function buildToastSlot(index: number, bounty: boolean) {
 
 // Debug lines live INSIDE tzgq_toast_stack (driven by the stack's own properties; same read pattern as the working STACK line).
 const STACK_DEBUG_LINES: [string, string, string, number][] = [
-  ["tzgq_debug_stack_line", "STACK", "#tzgq_latched", 40],
+  ["tzgq_debug_stack_line", "STACK", "#tzgq_title", 40],
   ["tzgq_debug_stateful_line", "STATEFUL", "#tzgq_stateful", 40],
   ["tzgq_debug_state_line", "STATE", "#tzgq_state", 8],
   ["tzgq_debug_body_line", "BODY", "#tzgq_body", 40],
@@ -292,13 +293,10 @@ function buildDebugControls() {
       bindings: [
         { binding_name: "#hud_title_text_string" },
         { binding_type: "view", source_property_name: "('RAW: ' + ('%.60s' * #hud_title_text_string))", target_property_name: "#dbg_raw" },
-        { binding_type: "view", source_control_name: "tzgq_toast_latch", source_property_name: "#tzgq_toast_title", target_property_name: "#dbg_latch_src", resolve_sibling_scope: true },
-        { binding_type: "view", source_property_name: "('LATCH: ' + ('%.60s' * #dbg_latch_src))", target_property_name: "#dbg_latch" },
         { binding_type: "view", source_property_name: "('T400:' + ('%.18s' * (#hud_title_text_string - ('%.400s' * #hud_title_text_string))) + ' | T500:' + ('%.18s' * (#hud_title_text_string - ('%.500s' * #hud_title_text_string))))", target_property_name: "#dbg_tail" },
       ],
       controls: [
         debugLabel("dbg_line_raw", "#dbg_raw", 4),
-        debugLabel("dbg_line_latch", "#dbg_latch", 18),
         debugLabel("dbg_line_tail", "#dbg_tail", 32),
       ],
     },
@@ -342,7 +340,6 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = 
   }
 
   const rootControls: Record<string, unknown>[] = [
-    { "tzgq_toast_latch@hud.tzgq_toast_latch": {} },
     { "tzgq_toast_factory@hud.tzgq_toast_factory": {} },
   ];
   if (debugOverlay) {
@@ -354,27 +351,6 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = 
 
   return {
     namespace: "hud",
-    tzgq_toast_latch: {
-      type: "panel",
-      size: [0, 0],
-      property_bag: {
-        "#tzgq_toast_title": "",
-      },
-      bindings: [
-        { binding_name: "#hud_title_text_string" },
-        {
-          binding_name: "#hud_title_text_string",
-          binding_name_override: "#tzgq_toast_title",
-          binding_condition: "visibility_changed",
-        },
-        {
-          binding_type: "view",
-          // Briefly visible only when a new CUSTOMHUD:tzgq_toast: title arrives that differs from the latched value.
-          source_property_name: `((('%.${PREFIX_LEN}s' * #hud_title_text_string) = '${BTB_TOAST_PREFIX}') and (not (#hud_title_text_string = #tzgq_toast_title)))`,
-          target_property_name: "#visible",
-        },
-      ],
-    },
     ...buildSlotAnims(slotCount),
     ...slotDefs,
     tzgq_toast_stack: {
