@@ -179,7 +179,7 @@ try {
   await multi.tap();
   await tap(await center(node));
   await tap(await center(hunter));
-  assert.equal(await buttons.count(),2);
+  assert.equal(await buttons.count(),3);
   await send("touchStart", blank);
   await send("touchMove", {x:blank.x+60,y:blank.y+40});
   assert.equal(await stage.locator("[data-marquee]").count(),1);
