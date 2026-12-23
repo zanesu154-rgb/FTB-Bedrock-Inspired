@@ -10,6 +10,7 @@ import { multilineKeys, resolveProjectText } from "./projectText";
 import { type SiteLocale } from "../i18n/registry";
 import { itemFamily } from "../skin/itemFamilies";
 import { deadlockPath } from "./dependencies";
+import { EXCLUSIVE_LIMIT, exclusiveConflict, exclusiveGroups, requiredQuests } from "./exclusive";
 import { questKeyBudget } from "./propertyKeys";
 export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
@@ -31,7 +32,7 @@ import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
 import { toolWarnings } from "./useOnBlock";
-import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type QuestConfig } from "./quest";
+import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -228,6 +229,9 @@ function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: Cha
   return issues;
 }
 
+/** Conditions a player may already meet at the moment a quest unlocks. */
+const INSTANT_CONDITIONS = new Set<string>(["collect", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "enter_structure"]);
+
 function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {
   const issues: Issue[] = [];
   const site = ctx.siteLocale ?? "zh_CN";
@@ -351,6 +355,49 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         push({ severity: "error", code: "id.syntax", message: message(site, "validation.theChapterTitleKeyMustStartWithThe"), loc: { ...loc, chapterId: chapter.id } });
       }
       considerIcon(site, chapter.icon, ctx, { ...loc, chapterId: chapter.id }, push);
+    }
+
+    const exclusive = exclusiveGroups(campaign, true);
+    if (exclusive.size) {
+      const name = (quest: Quest) => resolveProjectText(ctx.lang, site, quest.titleKey).value || quest.id;
+      const at = (quest: Quest, field = "exclusiveGroup") => ({ ...loc, chapterId: quest.chapterId, pageId: quest.pageId, questId: quest.id, field });
+      for (const members of exclusive.values()) {
+        if (members.length < 2) {
+          push({ severity: "warning", code: "exclusive.single", message: message(site, "validation.exclusiveSingle", { quest: name(members[0]) }), loc: at(members[0]) });
+          continue;
+        }
+        if (members.length > EXCLUSIVE_LIMIT) push({ severity: "error", code: "exclusive.limit",
+          message: message(site, "validation.exclusiveLimit", { count: members.length, max: EXCLUSIVE_LIMIT }), loc: at(members[EXCLUSIVE_LIMIT]) });
+        for (const quest of members) {
+          if (quest.repeatable) push({ severity: "error", code: "exclusive.repeatable", message: message(site, "validation.exclusiveRepeatable", { quest: name(quest) }), loc: at(quest) });
+          if (quest.conditions.length && quest.conditions.every(entry => INSTANT_CONDITIONS.has(entry.type) && !("consume" in entry && entry.consume))) {
+            push({ severity: "info", code: "exclusive.instant", message: message(site, "validation.exclusiveInstant", { quest: name(quest) }), loc: at(quest) });
+          }
+        }
+      }
+      const needs = requiredQuests(campaign);
+      const stuck = new Set<string>();
+      for (const quest of campaign.quests) {
+        const own = needs.quests.get(quest.id) ?? new Set<string>();
+        const pair = exclusiveConflict(campaign, new Set([...own, quest.id]), quest);
+        if (pair) stuck.add(quest.id);
+      }
+      for (const quest of campaign.quests) {
+        const own = needs.quests.get(quest.id) ?? new Set<string>();
+        // Report where a dead end starts, not everything behind it.
+        if (!stuck.has(quest.id) || [...own].some(id => id !== quest.id && stuck.has(id))) continue;
+        const pair = exclusiveConflict(campaign, new Set([...own, quest.id]), quest)!;
+        push({ severity: "error", code: "exclusive.impossible",
+          message: message(site, "validation.exclusiveImpossible", { quest: name(quest), a: name(pair[0]), b: name(pair[1]) }), loc: at(quest, "deps") });
+      }
+      for (const chapter of campaign.chapters) {
+        if (!chapter.requires || !("quests" in chapter.requires)) continue;
+        const own = needs.chapters.get(chapter.id) ?? new Set<string>();
+        const pair = exclusiveConflict(campaign, own);
+        if (pair && ![...own].some(id => stuck.has(id))) push({ severity: "error", code: "exclusive.chapter",
+          message: message(site, "validation.exclusiveChapter", { chapter: resolveProjectText(ctx.lang, site, chapter.titleKey).value || chapter.id, a: name(pair[0]), b: name(pair[1]) }),
+          loc: { ...loc, chapterId: chapter.id, field: "requires" } });
+      }
     }
 
     for (const quest of campaign.quests) {

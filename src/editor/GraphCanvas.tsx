@@ -25,7 +25,7 @@ import { useExportedLayer } from "./exportedLayer";
 import { CanvasStatusBar } from "./CanvasStatusBar";
 import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
-import { pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
+import { NODE_STEP, pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
 import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
@@ -221,6 +221,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
   const quests = campaign?.quests.filter((quest) => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
+  // Selecting a "choose only one" quest also marks the quests it competes with.
+  const rivals = new Set(quests.flatMap(quest => quest.exclusiveGroup && selectedIds(selection).includes(quest.id) ? [quest.exclusiveGroup] : []));
   const edges = currentEdges({ config, campaignId, chapterId, pageId });
   const drawn = visibleEdges(edges, quests);
   const edgeOptions = (edge: typeof edges[number], index: number) => [
@@ -510,8 +512,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           } },
           { label: uiText("ui.addSuccessor"), run: () => chain(id, "x") },
           { label: uiText("ui.addBranch"), run: () => chain(id, "y") },
+          { label: uiText("ui.addFork"), run: () => {
+            if (!store.addFork(id, journal ? JOURNAL_COLUMN_STEP : NODE_STEP, journal ? JOURNAL_ROW_STEP : NODE_STEP)) store.notifyPlacement();
+          } },
           { tour: "link", label: uiText("ui.clickToConnectTasks"), run: () => setLinkFrom(id) },
         ],
+        ...multi ? [{ label: uiText("ui.makeExclusive"), run: () => store.setExclusive(selectedIds(useEditor.getState().selection)) }] : [],
         { label: uiText("ui.copy"), run: store.copyNodes },
         { label: uiText("ui.delete"), run: store.deleteSelection },
       ]);
@@ -928,6 +934,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
             const sequence = carouselFrames(quest, iconUrls, release, uploadedIconIds);
             const selected = selectedIds(selection).includes(quest.id);
+            const rival = !selected && Boolean(quest.exclusiveGroup && rivals.has(quest.exclusiveGroup));
             // Only width is limited: pages scroll vertically.
             const metrics = journal ? journalMetrics(quest.frameSize) : undefined;
             const frame = metrics?.frame ?? frameSize(quest);
@@ -939,7 +946,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               <g
                 key={quest.id}
                 data-tour={quest.id === campaign?.quests[0]?.id ? "link-source" : quest.id === campaign?.quests[1]?.id ? "link-target" : undefined} data-quest={quest.id}
-                data-dependency-highlight={highlighted === quest.id || undefined}
+                data-dependency-highlight={highlighted === quest.id || rival || undefined}
                 transform={`translate(${placed.x - nodeSize / 2} ${placed.y - nodeSize / 2}) scale(${journal ? 1 : frame / NODE_SIZE})`}
                 onPointerEnter={() => setHoveredQuest(quest.id)}
                 onPointerLeave={() => setHoveredQuest(current => current === quest.id ? null : current)}
@@ -983,13 +990,18 @@ export function GraphCanvas({ pageOnly = false } = {}) {
               >
                 {overflow > 0 && <title>{uiText("ui.nGUIUnitsPastTheVisibleCanvas").replace("{n}", String(overflow))}</title>}
                 {journal
-                  ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} overflow={overflow > 0}
+                  ? <JournalNodeArtwork frameSize={frame} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id || rival} overflow={overflow > 0}
                     hover={hoveredQuest === quest.id} pressed={dragPreview?.kind === "nodes" && !!dragPreview.positions[quest.id]} />
-                  : <NodeArtwork exported={Boolean(textures.ready?.has(quest.id) && exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
+                  : <NodeArtwork exported={Boolean(textures.ready?.has(quest.id) && exported && exported.quests.get(quest.id) === quest && !(dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]))} overflow={overflow > 0} skin={skinId} shape={questShape(quest)} state={state} icon={icon} entityId={quest.icon} sequence={sequence} selected={selected || highlighted === quest.id || rival} showLock={display !== "graph"} optional={quest.optional} visibility={quest.visibility} showVisibilityBadge={display === "graph"} />}
                 {selected && (resizing || dragPreview?.kind === "nodes" && dragPreview.positions[quest.id]) &&
                   <text className="canvas-id-label" x={artHalf} y={artSize + 9}>
                     {placed.x}, {placed.y}{resizing && ` · ${frame}×${frame}`}
                   </text>}
+                {display === "graph" && quest.exclusiveGroup && <g data-exclusive-mark="" className="quest-exclusive-mark" pointerEvents="none"
+                  transform={`translate(${artSize - 5} ${artSize - 5})`}>
+                  <circle r="5" fill="var(--panel)" stroke="var(--accent)" />
+                  <path d="M0 3V.5M0 .5C0-1-2.3-.7-2.3-2.7M0 .5C0-1 2.3-.7 2.3-2.7" fill="none" stroke="var(--accent)" strokeWidth="1.3" strokeLinecap="round" />
+                </g>}
                 {showIds && <text className="canvas-id-label" x={artHalf} y={artSize + 9}>{quest.id}</text>}
                 {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill={ink}><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
                 {selected && !touch && <g data-successor="true" className="quest-successor" onClick={() => {

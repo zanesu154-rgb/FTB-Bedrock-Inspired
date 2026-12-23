@@ -343,8 +343,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const journal = skin === "journal";
   const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground) : undefined;
   const layout = paper && journalUi(pages, modalStart - DETAIL_SLOTS, paper.controls, undefined, 0, 0, journalLines);
-  const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons),
+  const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest, rivals, closable }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
   const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);

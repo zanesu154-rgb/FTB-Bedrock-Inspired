@@ -545,6 +545,7 @@
   }
 }
 .journal-bounty-note { color: rgb(179, 31, 26); }
+.journal-route-note { color: rgb(168, 106, 0); }
 /* The exported bounty book uses the same text size as the quest book. */
 .canvas-content .package-shell.paper-board[lang] { --game-font: "Journal Latin", "Journal CJK", var(--fallback-font); }
 .journal-series {

@@ -407,6 +407,8 @@ const questV2 = quest.extend({
   autoClaim: z.boolean().optional(),
   excludeFromClaimAll: z.literal(true).optional(),
   lockedProgress,
+  /** Quests of a campaign sharing this id: only one of them can be completed (docs/spec/exclusive-quests.md). */
+  exclusiveGroup: configId.optional(),
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {

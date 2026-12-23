@@ -135,3 +135,7 @@ tzgq.ui.unpin=Desafixar
 tzgq.ui.pinned=Missões fixadas
 tzgq.ui.pin_limit=Você pode fixar até 3 missões. Desafixe uma primeiro.
 tzgq.ui.pin_ready=Pronto para resgatar:
+tzgq.ui.route_pick=Só uma escolha: %1
+tzgq.ui.route_more=mais %1
+tzgq.ui.route_closed=Outro caminho foi escolhido
+tzgq.ui.route_chosen=Você escolheu "%1". Os outros caminhos foram fechados.

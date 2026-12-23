@@ -1881,6 +1881,8 @@ dialog.modal-root[open] {
 .tree-entry[data-insertion="before"]::after { top: 0; }
 .tree-entry[data-insertion="after"]::after { bottom: 0; }
 .dependency-tag button.dependency-location { width: auto; padding: 0 4px; text-decoration: underline; }
+.exclusive-group { margin-top: 12px; }
+.exclusive-group .dependency-tag button.dependency-location { font-size: inherit; overflow-wrap: anywhere; text-align: start; }
 
 .resource-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: min(42vh, 360px); overflow: auto; }
 .resource-options button, .resource-trigger { display: flex; align-items: center; gap: 8px; padding: 5px; border: 1px solid var(--border); border-radius: 5px; text-align: left; }

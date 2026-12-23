@@ -4,6 +4,8 @@ import type { ChapterRequirements } from "./chapterRequirements";
 import { conditionItemTag, conditionTargets, isAnyOf } from "../schema/anyOf";
 import { exportedEdges } from "../schema/edges";
 import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Condition, type EventWhen, type LeafReward, type Quest, type QuestConfig, type Reward } from "../schema/quest";
+import { exclusiveLockedProgress, exclusivePeers } from "../schema/exclusive";
+import { chosenLockedProgress } from "../schema/lockedProgress";
 import { whenIsActive } from "./whenText";
 
 export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string], lang?: LangPack): string {
@@ -52,12 +54,19 @@ export function canonicalize(config: QuestConfig, requirements?: ChapterRequirem
             })),
           })),
         })),
-      quests: campaign.quests.map(canonQuest),
+      quests: campaign.quests.map((quest): unknown => {
+        const limited = exclusiveLockedProgress(campaign, quest, chosenLockedProgress(campaign, quest));
+        return {
+          ...canonQuest(quest),
+          ...(limited ? { lockedProgress: limited } : {}),
+          ...(exclusivePeers(campaign, quest).length ? { exclusiveGroup: quest.exclusiveGroup } : {}),
+        };
+      }),
     })),
   };
 }
 
-export function canonQuest(quest: Quest): unknown {
+export function canonQuest(quest: Quest): Record<string, unknown> {
   return {
     id: quest.id,
     ...(quest.completionSound ? { completionSound: quest.completionSound } : {}),

@@ -135,3 +135,7 @@ tzgq.ui.unpin=Détacher
 tzgq.ui.pinned=Quêtes épinglées
 tzgq.ui.pin_limit=Vous pouvez épingler 3 quêtes au maximum. Détachez-en une d’abord.
 tzgq.ui.pin_ready=À récupérer :
+tzgq.ui.route_pick=Un seul choix : %1
+tzgq.ui.route_more=%1 de plus
+tzgq.ui.route_closed=Une autre voie a été choisie
+tzgq.ui.route_chosen=Vous avez choisi « %1 ». Les autres voies sont fermées.

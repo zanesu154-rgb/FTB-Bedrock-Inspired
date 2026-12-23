@@ -75,11 +75,54 @@ export function recordFor(scope, quest) {
 
 export const requiredQuest = quest => !quest?.optional;
 
-export function chapterProgress(campaign, chapterId, complete) {
-  const quests = campaign.quests.filter(quest => quest.chapterId === chapterId && requiredQuest(quest));
+export function chapterProgress(campaign, chapterId, complete/*@exclusive*/, closed = closedRoutes(campaign, complete)/*@end*/) {
+  const quests = campaign.quests.filter(quest => quest.chapterId === chapterId && requiredQuest(quest)/*@exclusive*/ && !closed.quests.has(quest.id)/*@end*/);
   return { done: quests.filter(quest => complete(quest.id)).length, total: quests.length };
 }
 
+// @exclusive-begin
+// Quests of one exclusiveGroup shut each other out. The first completed member closes the rest, then
+// everything that can only be reached through a closed quest. Derived from the completion records, never
+// saved. Mirrors src/schema/exclusive.ts closedRoutes.
+const nothingClosed = { quests: new Set(), chapters: new Set() };
+
+function closedRoutes(campaign, complete) {
+  const groups = new Map();
+  for (const quest of campaign.quests) {
+    if (!quest.exclusiveGroup) continue;
+    if (!groups.has(quest.exclusiveGroup)) groups.set(quest.exclusiveGroup, []);
+    groups.get(quest.exclusiveGroup).push(quest);
+  }
+  const closed = { quests: new Set(), chapters: new Set() };
+  const queue = [];
+  const close = quest => {
+    if (closed.quests.has(quest.id) || complete(quest.id)) return;
+    closed.quests.add(quest.id);
+    queue.push(quest.id);
+  };
+  for (const members of groups.values()) {
+    if (members.some(quest => complete(quest.id))) members.forEach(close);
+  }
+  if (!queue.length) return nothingClosed;
+  const usable = prerequisiteCheck(campaign, complete); // @addons
+  const reachable = id => {
+    if (usable(id)) return true; // @addons
+    return !closed.quests.has(id);
+  };
+  for (const id of queue) {
+    for (const quest of campaign.quests) {
+      if (quest.deps.includes(id) && !meets(quest.deps, quest.depMode, quest.depCount, reachable)) close(quest);
+    }
+    for (const chapter of campaign.chapters ?? []) {
+      const rule = chapter.requires;
+      if (!rule?.quests?.includes(id) || closed.chapters.has(chapter.id) || meets(rule.quests, rule.mode, undefined, reachable)) continue;
+      closed.chapters.add(chapter.id);
+      campaign.quests.filter(quest => quest.chapterId === chapter.id).forEach(close);
+    }
+  }
+  return closed;
+}
+// @exclusive-end
 function meets(ids, mode, count, complete) {
   const unique = [...new Set(ids)];
   const target = mode === "count" ? count : mode === "any" ? Math.min(unique.length, 1) : unique.length;
@@ -120,7 +163,7 @@ function prerequisiteCheck(campaign, complete) {
     ? campaign.missingChapterPolicy !== "blocked" : complete(id);
 }
 // @addons-end
-function chapterAccess(campaign, complete, progress) {
+function chapterAccess(campaign, complete, progress/*@exclusive*/, closed = closedRoutes(campaign, complete)/*@end*/) {
   complete = prerequisiteCheck(campaign, complete); // @addons
   const results = new Map();
   let previous;
@@ -135,6 +178,7 @@ function chapterAccess(campaign, complete, progress) {
         const { done, total } = progress(previous.id);
         allowed = done === total;
       }
+      if (!previous && results.size) allowed = true; // @exclusive
     }
     // @addons-begin
     if (requirement?.previousChapter && unavailable(campaign, previous?.id)) {
@@ -143,6 +187,7 @@ function chapterAccess(campaign, complete, progress) {
     if (unavailable(campaign, chapter.id)) allowed = false;
     // @addons-end
     results.set(chapter.id, allowed);
+    if (closed.chapters.has(chapter.id)) continue; // @exclusive
     previous = chapter;
   }
   return results;
@@ -172,8 +217,9 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
   const totals = new Map();
   const rolled = new Set();
   let access;
+  let routes; // @exclusive
   let revision = progressRevision(scope);
-  const clearDerived = () => { totals.clear(); access = undefined; };
+  const clearDerived = () => { totals.clear(); access = undefined;/*@exclusive*/ routes = undefined;/*@end*/ };
   const sync = () => {
     const current = progressRevision(scope);
     if (revision === current) return;
@@ -190,20 +236,27 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
   };
   const complete = id => hasEverCompleted(record(id));
   const prerequisite = prerequisiteCheck(campaign, complete); // @addons
+// @exclusive-begin
+  const closed = () => {
+    sync();
+    return routes ??= closedRoutes(campaign, complete);
+  };
+// @exclusive-end
   const progress = id => {
     sync();
-    if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete));
+    if (!totals.has(id)) totals.set(id, chapterProgress(campaign, id, complete/*@exclusive*/, closed()/*@end*/));
     return totals.get(id);
   };
   const chapter = id => {
     sync();
-    access ??= chapterAccess(campaign, complete, progress);
+    access ??= chapterAccess(campaign, complete, progress/*@exclusive*/, closed()/*@end*/);
     return access.get(id) ?? false;
   };
   const isUnlocked = id => {
     sync();
     const quest = campaign.questsById?.get(id);
     if (!quest) return false;
+    if (closed().quests.has(id)) return false; // @exclusive
     if (unavailable(campaign, quest.chapterId)) return false; // @addons
     const owner = campaign.chapters?.find(entry => entry.id === quest.chapterId);
     if (owner?.requires && !chapter(owner.id)) return false;
@@ -218,6 +271,7 @@ export function createProgressSnapshot(scope, campaign, readRecord = recordFor) 
     progress,
     chapter,
     prerequisite, // @addons
+    closed: id => closed().quests.has(id), // @exclusive
     unlocked: isUnlocked,
     saved(id, value) {
       if (progressRevision(scope) !== revision + 1) records.clear();
@@ -289,6 +343,7 @@ export function chapterForScope(scope, campaign, chapter, snapshot = createProgr
 }
 
 export function unlocked(scope, campaign, quest, snapshot = createProgressSnapshot(scope, campaign)) {
+  if (snapshot.closed?.(quest.id)) return false; // @exclusive
   if (unavailable(campaign, quest.chapterId)) return false; // @addons
   const chapter = campaign.chapters?.find(entry => entry.id === quest.chapterId);
   if (chapter?.requires && !chapterForScope(scope, campaign, chapter, snapshot)) return false;

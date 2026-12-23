@@ -1,3 +1,4 @@
+import { closableQuests, exclusivePeers } from "../schema/exclusive";
 import { journalRelated } from "./journalLinks";
 import { JOURNAL_FIRST_ROW } from "./journal";
 import { namedPageKey, pageHints } from "./pageTitles";
@@ -50,7 +51,8 @@ export type BuiltPage = {
   flow?: { nodes: Quest[]; page: Page; texture?: string };
   related?: Record<string, string[]>;
   detailStart?: number;
-  details?: { id: string; quest: Quest }[];
+  /** `rivals` and `closable` exist only for "choose only one" quests and what follows them. */
+  details?: { id: string; quest: Quest; rivals?: Quest[]; closable?: boolean }[];
   campaignId: string;
   campaignTitleKey: string;
   chapterId: string;
@@ -163,10 +165,15 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   const modals = createBookModals(config, journal);
   if (containerSlots(detailStart - 1, !!config.bounties?.length) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
-    const quests = config.campaigns.find(campaign => campaign.id === page.campaignId)!.quests;
+    const campaign = config.campaigns.find(campaign => campaign.id === page.campaignId)!;
+    const closable = closableQuests(campaign);
     page.detailStart = detailStart;
-    page.details = page.actions.flatMap((action, index) => action.kind === "quest" ?
-      [{ id: `${page.layoutId}-${index}`, quest: quests.find(quest => quest.id === action.id)! }] : []);
+    page.details = page.actions.flatMap((action, index) => {
+      if (action.kind !== "quest") return [];
+      const quest = campaign.quests.find(quest => quest.id === action.id)!;
+      const rivals = exclusivePeers(campaign, quest);
+      return [{ id: `${page.layoutId}-${index}`, quest, ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
+    });
     if (journal) {
       page.actions = [];
       page.placed = [];

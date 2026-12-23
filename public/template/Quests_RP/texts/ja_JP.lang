@@ -135,3 +135,7 @@ tzgq.ui.unpin=固定解除
 tzgq.ui.pinned=固定中
 tzgq.ui.pin_limit=固定できるクエストは3件までです。先に1件の固定を解除してください。
 tzgq.ui.pin_ready=受取可能：
+tzgq.ui.route_pick=1つだけ選択：%1
+tzgq.ui.route_more=ほか %1 件
+tzgq.ui.route_closed=別のルートを選択済み
+tzgq.ui.route_chosen=「%1」を選択しました。ほかのルートは閉じられました。

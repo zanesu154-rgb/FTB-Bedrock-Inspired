@@ -749,6 +749,13 @@ function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
   return true;
 }
 
+// @exclusive-begin
+/** "Choose only one" until a route is taken, "another route was chosen" on what that closed. */
+function routeTag(quest, record, snapshot) {
+  if (snapshot.closed?.(quest.id)) return "|closed|";
+  return quest.exclusiveGroup && !record.complete ? "|pick|" : "";
+}
+// @exclusive-end
 function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   const { detail, container, scope, campaign } = view;
   const record = snapshot.record(detail.quest.id);
@@ -784,7 +791,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   detail.slots = detailSlots(
     detail.quest, record, state, detail.pending,
     (id, entry) => entry ? collectCount(counts, entry) : counts.get(id) ?? 0, cooldownMs, id => scores.get(id),
-    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery, undefined, pinStatus(view, detail.quest, snapshot),/*@journal*/ Boolean(view.journal),/*@end*/
+    detail.choice, navTargets(view, detail.quest, snapshot), detail.lottery, undefined, pinStatus(view, detail.quest, snapshot),/*@journal*/ Boolean(view.journal),/*@end*//*@exclusive*/ routeTag(detail.quest, record, snapshot),/*@end*/
   );
 // @journal-begin
   if (view.journal) {

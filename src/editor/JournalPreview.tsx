@@ -74,6 +74,8 @@ type Props = {
   questFrames: (quest: Quest) => readonly string[] | undefined;
   visibility: (quest: Quest) => QuestVisibility;
   status: (quest: Quest) => QuestState;
+  /** Set on "choose only one" quests, and on whatever a simulated choice closed. */
+  route?: (quest: Quest) => "pick" | "closed" | undefined;
   unlocked: (chapter: Chapter) => boolean;
   pinned: Quest[];
   togglePin: (quest: Quest) => void;
@@ -505,12 +507,16 @@ function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string;
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, conditionIcon, questFrames, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board }:
+function JournalDetail({ campaign, text, details, icon, conditionIcon, questFrames, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board, route }:
   Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
   const detailId = details.find(entry => entry.quest.id === quest.id)?.id;
   const entryName = (key: string) => stripFormatting(text("tzgq.detail." + detailId + "." + key));
+  const routeState = route?.(quest);
+  const routeKey = routeState === "closed" ? "tzgq.ui.route_closed" : `tzgq.detail.${detailId}.route`;
+  // A group made a moment ago has no generated text yet.
+  const routeText = routeState && text(routeKey) !== routeKey ? text(routeKey) : "";
   const image = (path: string) => textures.get(path)?.url ?? vanillaTextureUrl(path);
   const pin = activePin ? "unpin" : "pin";
   const chapter = campaign.chapters.find(c => c.id === quest.chapterId);
@@ -528,6 +534,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
     <div className="journal-scroll">
       <div className="journal-description"><span><McText text={text(quest.descriptionKey)} /></span>{fields?.description}</div>
       {board?.note(quest.id) && <div className="journal-bounty-note">{text(board.note(quest.id)!)}</div>}
+      {routeText && <div className={routeState === "closed" ? "journal-bounty-note" : "journal-route-note"} data-journal-route={routeState}>{routeText}</div>}
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}
       <div className="journal-count">{label("tasks")}<i /><b>{finished}/{quest.conditions.length}</b></div>
       {quest.conditions.map((entry, index) => {

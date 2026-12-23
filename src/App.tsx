@@ -46,6 +46,8 @@ import { QuestSearch } from "./editor/QuestSearch";
 import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
+import { exclusivePeers } from "./schema/exclusive";
+import { ExclusiveGroup } from "./editor/forms/ExclusiveGroup";
 import { Appearance, IconGrid, IconUpload, missingIconWarning, shapeLabels, singleIconError } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
@@ -55,7 +57,7 @@ import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from ".
 import { Caption, Field, projectField } from "./editor/forms/Field";
 import { publicUrl } from "./publicUrl";
 import { uiText as dictionaryText } from "./i18n/messages";
-import { effectiveLockedProgress, lockedProgressSource } from "./schema/lockedProgress";
+import { chosenLockedProgress, effectiveLockedProgress, lockedProgressSource } from "./schema/lockedProgress";
 import type { BountyBoard, LockedProgress } from "./schema/quest";
 import { uiText } from "./ui/siteLanguage";
 import { useSiteNotice, useTransientError } from "./ui/useSiteNotice";
@@ -1700,7 +1702,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       </QuestSwitches>
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
-      <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /></details>
+      <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /><ExclusiveGroup quest={quest} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
@@ -1760,6 +1762,8 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
   const published = useEditor(state => state.progressModeLocked);
   const [warn, setWarn] = useState(false);
   const effective = effectiveLockedProgress(campaign, quest, chapter);
+  // Branches override the choice: their quests only count once unlocked, and what follows cannot finish early.
+  const limited = effective !== chosenLockedProgress(campaign, quest, chapter) || Boolean(quest && exclusivePeers(campaign, quest).length);
   const source = lockedProgressSource(campaign, quest, chapter);
   const apply = (next: string) => {
     if (published) setWarn(true);
@@ -1783,13 +1787,15 @@ function LockedProgressField({ level, value, campaign, chapter, quest }: {
     window.dispatchEvent(new Event("tzgq:edit-locked-progress"));
   };
   return <label className="field" data-locked-progress={level === "campaign" ? "" : undefined}>{uiText("ui.lockedProgress")}
-    <MiddleSelect aria-label={uiText("ui.lockedProgress")} value={value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
+    <MiddleSelect aria-label={uiText("ui.lockedProgress")} disabled={limited && effective === "afterUnlock"}
+      value={limited ? effective : value ?? (level === "campaign" ? "complete" : "")} onChange={event => apply(event.target.value)}>
       {level !== "campaign" && <option value="">{uiText("ui.inheritSetting")}</option>}
       <option value="complete">{uiText("ui.lockedProgressComplete")}</option>
       <option value="remember">{uiText("ui.lockedProgressRemember")}</option>
       <option value="afterUnlock">{uiText("ui.lockedProgressAfterUnlock")}</option>
     </MiddleSelect>
-    {sourceText && <small className="field-hint">{sourceText} <button type="button" className="ghost" onClick={event => { event.preventDefault(); editCampaign(); }}>{uiText("ui.lockedProgressEditCampaign")}</button></small>}
+    {limited ? <small className="field-hint">{uiText(effective === "afterUnlock" ? "ui.exclusiveProgress" : "ui.exclusiveFollower")}</small>
+      : sourceText && <small className="field-hint">{sourceText} <button type="button" className="ghost" onClick={event => { event.preventDefault(); editCampaign(); }}>{uiText("ui.lockedProgressEditCampaign")}</button></small>}
     {warn && <small className="field-hint">{uiText("ui.lockedProgressPublished")}</small>}
   </label>;
 }
@@ -1814,7 +1820,10 @@ function SectionSummary({ label, value }: { label: string; value: string }) {
 function PhoneNodeActions({ ids }: { ids: string[] }) {
   const single = ids.length === 1;
   return <>
-    {ids.length > 1 ? <button className="ghost" onClick={useEditor.getState().copyNodes}>{uiText("ui.copy")}</button> : <>
+    {ids.length > 1 ? <>
+      <button className="ghost" onClick={useEditor.getState().copyNodes}>{uiText("ui.copy")}</button>
+      <button className="ghost" onClick={() => useEditor.getState().setExclusive(ids)}>{uiText("ui.exclusive")}</button>
+    </> : <>
       <button className="ghost" disabled={!single} onClick={() => window.dispatchEvent(new Event("tzgq:connect-node"))}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
           <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />

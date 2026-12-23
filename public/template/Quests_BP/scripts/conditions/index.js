@@ -1,5 +1,5 @@
 import { world } from "@minecraft/server";
-import { createProgressSnapshot, conditionState, markCondition, rollRepeatable, transact, unlocked } from "../progress/store.js";
+import { createProgressSnapshot, conditionState, markCondition, rollRepeatable,/*@exclusive*/ scopeFor,/*@end*/ transact, unlocked } from "../progress/store.js";
 import { autoClaim } from "../rewards/index.js";
 import { enqueueQuestToast, playQuestSound } from "../ui/toast.js";
 
@@ -149,6 +149,7 @@ function lockedMode(campaign, quest, indexed) {
 
 function progressGate(scope, campaign, quest, snapshot, indexed) {
   if (campaign.missingAddons?.(quest.chapterId)?.length) return "skip"; // @addons
+  if (snapshot.closed?.(quest.id)) return "skip"; // @exclusive
   const record = snapshot.record(quest.id);
   const open = unlocked(scope, campaign, quest, snapshot);
   if (scope.bountyRecord) return open ? "finish" : "skip";
@@ -179,7 +180,7 @@ function chaptersOpenedBy(campaign, quest, snapshot) {
     if (!requirement) continue;
     if ("quests" in requirement) {
       if (requirement.quests.includes(quest.id)) opened.push(chapter.id);
-    } else if (index > 0 && quest.chapterId === chapters[index - 1].id && snapshot.chapter(chapter.id)) opened.push(chapter.id);
+    } else if (index > 0 && /*@exclusive*/(true || /*@end*/quest.chapterId === chapters[index - 1].id/*@exclusive*/)/*@end*/ && snapshot.chapter(chapter.id)) opened.push(chapter.id);
   }
   return opened;
 }
@@ -217,8 +218,21 @@ function releaseHeld(scope, campaign, snapshot, batch) {
   }
 }
 
+// @exclusive-begin
+/** Tells everyone sharing this progress which route was taken, once another route has closed. */
+function announceRoute(player, campaign, scope, quest, snapshot) {
+  if (!quest.exclusiveGroup || !campaign.quests.some(other =>
+    other.exclusiveGroup === quest.exclusiveGroup && snapshot.closed(other.id))) return;
+  const team = campaign.progressMode === "team" ? world.getAllPlayers().filter(other => {
+    try { return scopeFor(other, campaign)?.id === scope.id; } catch { return false; }
+  }) : [player];
+  const text = { translate: "tzgq.ui.route_chosen", with: { rawtext: [{ translate: quest.titleKey }] } };
+  for (const member of team) member?.sendMessage?.(text);
+}
+// @exclusive-end
 function announceBatch(player, campaign, scope, quests, snapshot) {
   if (!quests.length) return;
+  for (const quest of quests) announceRoute(player, campaign, scope, quest, snapshot); // @exclusive
   const soundedChapters = new Set();
   let questSounded = false;
   quests.forEach((quest, index) => {
