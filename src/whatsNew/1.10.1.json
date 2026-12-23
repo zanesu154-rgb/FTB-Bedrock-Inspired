@@ -1,0 +1,46 @@
+{
+  "version": "1.10.1",
+  "date": "2026-12-24",
+  "items": {
+    "zh_CN": [
+      "配方图下面的文字可以自己写，最多两行；留空时照旧自动列出材料。熔炉的燃料默认放好煤炭。",
+      "章节图标可以点「选择」从物品里挑，也可以直接上传图片。",
+      "修复悬赏榜木板之间的细缝、切换章节时箭头消失，以及配方物品偏离格子的问题。重新导出后，木板细缝在游戏里也会消失。"
+    ],
+    "en_US": [
+      "You can now write your own text under a recipe picture, up to two lines. Leave it empty and the materials are listed as before. Furnace recipes now start with coal as fuel.",
+      "Chapter icons can now be picked from the item list, or uploaded as an image.",
+      "Fixed thin gaps between the bounty board planks, arrows disappearing when you switch chapters, and recipe items sitting off their slots. Export again to fix the gaps in game."
+    ],
+    "ja_JP": [
+      "レシピの図の下に、自分で文字を書けるようになりました（最大 2 行）。空欄なら、これまでどおり材料を自動で表示します。かまどの燃料には最初から石炭が入ります。",
+      "章のアイコンをアイテム一覧から選んだり、画像をアップロードしたりできます。",
+      "懸賞掲示板の板のすき間、章を切り替えたときに矢印が消える問題、レシピのアイテムが枠からずれる問題を修正しました。ゲーム内の板のすき間は、再エクスポートすると直ります。"
+    ],
+    "ko_KR": [
+      "제작법 그림 아래에 원하는 글을 최대 두 줄까지 쓸 수 있습니다. 비워 두면 예전처럼 재료가 자동으로 표시됩니다. 화로 연료에는 처음부터 석탄이 들어갑니다.",
+      "챕터 아이콘을 아이템 목록에서 고르거나 이미지로 올릴 수 있습니다.",
+      "의뢰 게시판 판자 사이의 틈, 챕터를 바꿀 때 화살표가 사라지는 문제, 제작법 아이템이 칸에서 벗어나는 문제를 고쳤습니다. 게임 속 판자 틈은 다시 내보내면 사라집니다."
+    ],
+    "vi_VN": [
+      "Bạn có thể tự viết chữ dưới hình công thức, tối đa hai dòng. Để trống thì nguyên liệu vẫn tự liệt kê như trước. Lò nung giờ có sẵn than làm nhiên liệu.",
+      "Biểu tượng chương có thể chọn từ danh sách vật phẩm hoặc tải ảnh lên.",
+      "Đã sửa khe hở giữa các tấm ván của bảng nhiệm vụ thưởng, mũi tên biến mất khi đổi chương và vật phẩm trong công thức bị lệch khỏi ô. Hãy xuất lại để hết khe hở trong game."
+    ],
+    "ru_RU": [
+      "Под картинкой рецепта можно написать свой текст, до двух строк. Если оставить поле пустым, материалы перечислятся сами, как раньше. В печке теперь сразу лежит уголь.",
+      "Значок главы можно выбрать из списка предметов или загрузить картинкой.",
+      "Исправлены щели между досками на доске контрактов, исчезающие стрелки при смене главы и предметы рецепта, смещённые относительно ячеек. Чтобы щели пропали в игре, экспортируйте набор заново."
+    ],
+    "fr_FR": [
+      "Vous pouvez écrire votre propre texte sous l'image d'une recette, sur deux lignes au plus. Laissez vide pour lister les matériaux comme avant. Le fourneau contient désormais du charbon par défaut.",
+      "L'icône d'un chapitre peut être choisie dans la liste des objets ou importée en image.",
+      "Correction des fentes entre les planches du tableau des primes, des flèches qui disparaissaient en changeant de chapitre et des objets de recette décalés de leur case. Exportez à nouveau pour corriger les fentes en jeu."
+    ],
+    "pt_BR": [
+      "Agora você pode escrever seu próprio texto sob a imagem da receita, com até duas linhas. Deixe vazio para listar os materiais como antes. A fornalha já vem com carvão como combustível.",
+      "O ícone do capítulo pode ser escolhido na lista de itens ou enviado como imagem.",
+      "Corrigidas as frestas entre as tábuas do quadro de contratos, as setas que sumiam ao trocar de capítulo e os itens da receita fora do lugar. Exporte de novo para corrigir as frestas no jogo."
+    ]
+  }
+}
