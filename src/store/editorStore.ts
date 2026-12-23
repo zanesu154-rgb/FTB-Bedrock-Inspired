@@ -16,6 +16,7 @@ import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { deadlockPath } from "../schema/dependencies";
+import { newExclusiveGroup, tidyExclusiveGroups } from "../schema/exclusive";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import { mergePackResources, type PackCatalog, ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readPackImport, readStoredCatalog, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
 import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
@@ -171,6 +172,10 @@ type EditorState = {
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
   clearWaypoints: (index: number) => void;
   deleteTreeEntry: (kind: "chapter" | "page") => void;
+  /** Two successors of which the player can finish only one. */
+  addFork: (after: string, columnStep: number, rowStep: number) => boolean;
+  /** Puts quests in a "choose only one" group: a new one by default, or none with null. */
+  setExclusive: (ids: string[], group?: string | null) => void;
   setDepRow: (fromId: string, toId: string, unlock: boolean, display: boolean) => void;
   addDep: (fromId: string, toId: string) => void;
   removeDep: (fromId: string, toId: string) => void;
@@ -312,6 +317,7 @@ export const useEditor = create<EditorState>((set, get) => {
   };
   const commit = (config: QuestConfig, lang: LangPack, extra: Partial<EditorState> = {}, rename?: HistoryEntry["questRename"], replaceLast = false, transfer?: HistoryEntry["transfer"]) => {
     const previous = get();
+    config = tidyExclusiveGroups(config);
     if (!canRecord(config)) return;
     const history = replaceLast
       ? { history: [...previous.history.slice(0, previous.historyIndex), { config, lang }], historyIndex: previous.historyIndex }
@@ -327,6 +333,37 @@ export const useEditor = create<EditorState>((set, get) => {
     set({ config, lang, ...history, placementMessage: firstStructure ? message(previous.siteLocale, "ui.structure.engine") : "", ...extra });
     void persistSession(get());
     scheduleProject();
+  };
+
+  /** New quests at the given points: one after another, or all following the same parent. */
+  const addNodes = (state: EditorState, points: Point[], parent: string | undefined, chained: boolean, exclusiveGroup?: string) => {
+    const used = reservedQuestIds(state);
+    const lang = cloneLang(state.lang);
+    let previous = parent;
+    const edges: Edge[] = [];
+    const nodes = points.map(({ x, y }) => {
+      const id = newQuestId(state, used);
+      used.add(id);
+      const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
+      const descriptionKey = `${titleKey}_desc`;
+      for (const locale of defaultLocales(state.siteLocale)) {
+        const bucket = lang[locale] ??= {};
+        bucket[titleKey] = defaultText("quest", locale, { n: id.split("_").at(-1) });
+        bucket[descriptionKey] = defaultText("description", locale);
+      }
+      const node: Quest = {
+        id, chapterId: state.chapterId, pageId: state.pageId, x, y, titleKey, descriptionKey,
+        icon: "book", shape: "circle", deps: previous ? [previous] : [], depMode: "all",
+        conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
+        ...(exclusiveGroup ? { exclusiveGroup } : {}),
+      };
+      if (previous) edges.push({ from: previous, to: id });
+      if (chained) previous = id;
+      return node;
+    });
+    commit(appendNodes(state, nodes, edges), lang, { selection: { kind: "quest", id: nodes[nodes.length - 1].id },
+      automaticQuestIds: followNewQuests(state, nodes.map(node => node.id)),
+      questNaming: { ...state.questNaming, ...Object.fromEntries(nodes.map(node => [`${state.campaignId}/${node.id}`, {}])) } });
   };
 
   return {
@@ -469,33 +506,44 @@ export const useEditor = create<EditorState>((set, get) => {
       const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step)
         .map(point => state.skinId === "journal" ? { ...point, y: Math.max(22, point.y) } : point);
       if (!canPlace(points, occupied, page)) return false;
-      const used = reservedQuestIds(state);
-      const lang = cloneLang(state.lang);
-      let previous = parent?.id;
-      const edges: Edge[] = [];
-      const nodes = points.map(({ x, y }) => {
-        const id = newQuestId(state, used);
-        used.add(id);
-        const titleKey = `tzgq.campaign.${state.campaignId}.${id}`;
-        const descriptionKey = `${titleKey}_desc`;
-        for (const locale of defaultLocales(state.siteLocale)) {
-          const bucket = lang[locale] ??= {};
-          bucket[titleKey] = defaultText("quest", locale, { n: id.split("_").at(-1) });
-          bucket[descriptionKey] = defaultText("description", locale);
-        }
-        const node: Quest = {
-          id, chapterId: state.chapterId, pageId: state.pageId, x, y, titleKey, descriptionKey,
-          icon: "book", shape: "circle", deps: previous ? [previous] : [], depMode: "all",
-          conditions: [{ id: "confirm", type: "checkmark" }], rewards: [],
-        };
-        if (previous) edges.push({ from: previous, to: id });
-        previous = id;
-        return node;
-      });
-      commit(appendNodes(state, nodes, edges), lang, { selection: { kind: "quest", id: nodes[nodes.length - 1].id },
-        automaticQuestIds: followNewQuests(state, nodes.map(node => node.id)),
-        questNaming: { ...state.questNaming, ...Object.fromEntries(nodes.map(node => [`${state.campaignId}/${node.id}`, {}])) } });
+      addNodes(state, points, parent?.id, true);
       return true;
+    },
+    addFork(after, columnStep, rowStep) {
+      const state = get();
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      const occupied = pageQuests(state);
+      const parent = occupied.find(quest => quest.id === after);
+      const campaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+      if (!page || !parent || !campaign) return false;
+      const x = parent.x + columnStep;
+      const minY = state.skinId === "journal" ? 22 : 0;
+      // Above and below the parent when there is room, else the nearest free pair of rows. A full page grows
+      // to the right and down, as it does when a node is dragged past its edge.
+      const rows = [[-1, 1], [0, 1], [-1, 0], [1, 2], [-2, -1], [2, 3], [-3, -2]];
+      for (const grow of [false, true]) for (const pair of rows) {
+        const points = pair.map(row => ({ x, y: parent.y + row * rowStep }));
+        const size = grow ? { width: Math.max(page.width, x + NODE_SIZE), height: Math.max(page.height, points[1].y + NODE_SIZE) } : page;
+        if (points[0].y < minY || size.width > 4096 || size.height > 4096 || !canPlace(points, occupied, size)) continue;
+        const config = grow ? mapPages(state.config, state.campaignId, state.chapterId, entry =>
+          entry.id === state.pageId ? { ...entry, width: size.width, height: size.height } : entry) : state.config;
+        addNodes({ ...state, config }, points, parent.id, false, newExclusiveGroup(campaign));
+        return true;
+      }
+      return false;
+    },
+    setExclusive(ids, group) {
+      const state = get();
+      const campaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+      if (!campaign || !ids.length) return;
+      const target = group === null ? undefined : group ?? newExclusiveGroup(campaign);
+      commit(mapQuests(state.config, state.campaignId, quest => {
+        if (!ids.includes(quest.id)) return quest;
+        const next = { ...quest };
+        if (target) next.exclusiveGroup = target;
+        else delete next.exclusiveGroup;
+        return next;
+      }), state.lang);
     },
     copyNodes() {
       const state = get();
@@ -556,6 +604,16 @@ export const useEditor = create<EditorState>((set, get) => {
       });
       const dx = points[0].x - clip.nodes[0].x;
       const dy = points[0].y - clip.nodes[0].y;
+      // Copies of quests that shared a group form a group of their own; a lone copy joins none.
+      const target = state.config.campaigns.find(entry => entry.id === state.campaignId);
+      const groups = new Map<string, string>();
+      for (const node of nodes) {
+        const group = node.exclusiveGroup;
+        if (!group) continue;
+        if (!target || nodes.filter(other => other === node || other.exclusiveGroup === group).length < 2) { delete node.exclusiveGroup; continue; }
+        if (!groups.has(group)) groups.set(group, newExclusiveGroup(target, groups.values()));
+      }
+      for (const node of nodes) if (node.exclusiveGroup) node.exclusiveGroup = groups.get(node.exclusiveGroup);
       const edges = clip.edges.filter(edge => withDependencies || edge.decorative).map(edge => ({
         ...edge,
         from: ids.get(edge.from)!, to: ids.get(edge.to)!,

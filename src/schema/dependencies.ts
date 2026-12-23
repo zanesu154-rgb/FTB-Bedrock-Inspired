@@ -29,15 +29,17 @@ export function thresholdMet(ids: readonly string[], mode: "all" | "any" | "coun
   return unique.filter(done).length >= needed;
 }
 
-export function chapterAvailable(campaign: Campaign, chapter: Chapter, done: (id: string) => boolean, seen = new Set<string>()): boolean {
+export function chapterAvailable(campaign: Campaign, chapter: Chapter, done: (id: string) => boolean, seen = new Set<string>(), closed?: { quests: ReadonlySet<string>; chapters: ReadonlySet<string> }): boolean {
   if (!chapter.requires) return true;
   if ("quests" in chapter.requires) return thresholdMet(chapter.requires.quests, chapter.requires.mode, undefined, done);
   if (seen.has(chapter.id)) return false;
   seen.add(chapter.id);
   const ordered = [...campaign.chapters].sort((a, b) => a.order - b.order);
-  const previous = ordered[ordered.findIndex(value => value.id === chapter.id) - 1];
-  return Boolean(previous && chapterAvailable(campaign, previous, done, seen) &&
-    campaign.quests.filter(quest => quest.chapterId === previous.id && !quest.optional).every(quest => done(quest.id)));
+  const before = ordered.slice(0, ordered.findIndex(value => value.id === chapter.id));
+  const previous = before.filter(value => !closed?.chapters.has(value.id)).at(-1);
+  if (!previous) return before.length > 0;
+  return Boolean(chapterAvailable(campaign, previous, done, seen, closed) &&
+    campaign.quests.filter(quest => quest.chapterId === previous.id && !quest.optional && !closed?.quests.has(quest.id)).every(quest => done(quest.id)));
 }
 
 export function deadlockPath(campaign: Campaign, startingQuest?: string): string[] | undefined {

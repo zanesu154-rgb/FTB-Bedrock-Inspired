@@ -135,3 +135,7 @@ tzgq.ui.unpin=Открепить
 tzgq.ui.pinned=Закреплённые задания
 tzgq.ui.pin_limit=Можно закрепить не более 3 заданий. Сначала открепите одно из них.
 tzgq.ui.pin_ready=Можно получить:
+tzgq.ui.route_pick=Только одно: %1
+tzgq.ui.route_more=ещё %1
+tzgq.ui.route_closed=Выбран другой путь
+tzgq.ui.route_chosen=Выбран путь «%1». Остальные пути закрыты.

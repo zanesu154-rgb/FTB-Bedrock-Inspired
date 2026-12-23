@@ -44,7 +44,7 @@ try {
   await warning.waitFor();
   await unlock("ready").check();
   await warning.waitFor({ state: "detached" });
-  await form.getByPlaceholder("搜索标题或 ID").fill("supplies");
+  await form.getByPlaceholder("搜索标题或 ID").first().fill("supplies");
   await form.locator(".dependency-options button").first().click();
   assert.ok(await unlock("supplies").isChecked() && await reveal("supplies").isChecked());
   const mode = form.locator('select[aria-label="显示模式"]');

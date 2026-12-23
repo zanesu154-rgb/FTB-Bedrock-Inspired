@@ -135,3 +135,7 @@ tzgq.ui.unpin=Bỏ ghim
 tzgq.ui.pinned=Đã ghim
 tzgq.ui.pin_limit=Chỉ có thể ghim tối đa 3 nhiệm vụ. Hãy bỏ ghim một nhiệm vụ trước.
 tzgq.ui.pin_ready=Có thể nhận:
+tzgq.ui.route_pick=Chỉ chọn một: %1
+tzgq.ui.route_more=%1 khác
+tzgq.ui.route_closed=Đã chọn hướng khác
+tzgq.ui.route_chosen=Đã chọn "%1". Các hướng khác đã đóng.

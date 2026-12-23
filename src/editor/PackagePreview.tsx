@@ -11,6 +11,7 @@ import { resolveProjectText } from "../schema/projectText";
 import { unzipSync } from "fflate";
 import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
+import { closedRoutes, exclusivePeers, type ClosedRoutes } from "../schema/exclusive";
 import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
 import { frameSize } from "./geometry";
@@ -518,9 +519,16 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const visual = overrides[`${target.id}/${id}`] ?? state.preview;
     return visual === "complete" || visual === "claimable" || visual === "cooldown";
   };
+  // What the simulated choices have shut, per campaign (docs/spec/exclusive-quests.md §4).
+  const closedCache = new Map<string, ClosedRoutes>();
+  const closedIn = (target: NonNullable<typeof campaign>) => {
+    let routes = closedCache.get(target.id);
+    if (!routes) closedCache.set(target.id, routes = closedRoutes(target, id => !editing && completed(target, id)));
+    return routes;
+  };
   const bountyAvailable = (bountyUnlock: BountyBoard["unlock"]) => !bountyUnlock || config.campaigns.some(target => {
     if ("questId" in bountyUnlock) return completed(target, bountyUnlock.questId);
-    const required = target.quests.filter(quest => quest.chapterId === bountyUnlock.chapterId && !quest.optional);
+    const required = target.quests.filter(quest => quest.chapterId === bountyUnlock.chapterId && !quest.optional && !closedIn(target).quests.has(quest.id));
     return required.length > 0 && required.every(quest => completed(target, quest.id));
   });
   const boardIndex = Math.max(0, previewConfig?.bounties?.findIndex(entry => entry.id === openBoard?.id) ?? 0);
@@ -532,7 +540,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const bountyDetail = bountySlot && "offer" in bountySlot ? bountySlot : undefined;
   const bountyRemaining = bountyDetail?.status === "active" && bountyDetail.deadline !== undefined ? Math.max(0, bountyDetail.deadline - bounty.now) : 0;
   const chapterOpen = (target: NonNullable<typeof campaign>, entry: NonNullable<typeof chapter>) =>
-    editing || chapterAvailable(target, entry, id => completed(target, id));
+    editing || chapterAvailable(target, entry, id => completed(target, id), undefined, closedIn(target));
   const chapterLocked = Boolean(campaign && chapter && !chapterOpen(campaign, chapter));
   const fallbackChapter = chapterLocked && campaign
     ? [...campaign.chapters].sort((a, b) => a.order - b.order).find(entry => chapterOpen(campaign, entry)) : undefined;
@@ -659,6 +667,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const quests = new Map(campaign.quests.map((quest) => [quest.id, quest]));
     const status = (quest: Quest) => {
       if (editing) return questStatus(quest);
+      if (closedIn(campaign).quests.has(quest.id)) return "locked";
       const owner = campaign.chapters.find(value => value.id === quest.chapterId);
       if (owner && !chapterOpen(campaign, owner)) return "locked";
       if (!overrides[`${campaign.id}/${quest.id}`] && state.preview === "derived") {
@@ -666,6 +675,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       }
       return questStatus(quest);
     };
+    /** Mirrors routeTag in ui/chest.js. */
+    const routeState = (quest: Quest) => closedIn(campaign).quests.has(quest.id) ? "closed" as const :
+      exclusivePeers(campaign, quest).length && (editing || !completed(campaign, quest.id)) ? "pick" as const : undefined;
     const visibilitySnapshot = {
       complete: (id: string) => completed(campaign, id),
       unlocked: (id: string) => {
@@ -759,7 +771,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       if (action.kind === "chapter" && chapter) {
         const claimable = campaign.quests.some(quest => quest.chapterId === chapter.id &&
           !quest.optional && questVis(quest) === "visible" && status(quest) === "claimable");
-        const required = campaign.quests.filter(quest => quest.chapterId === chapter.id && !quest.optional);
+        const required = campaign.quests.filter(quest => quest.chapterId === chapter.id && !quest.optional && !closedIn(campaign).quests.has(quest.id));
         const progress = required.length ? `${required.filter(quest => completed(campaign, quest.id)).length}/${required.length}` : "|chapter_empty|";
         const row = sidebarRow.get(index);
         const current = chapter.id === state.chapterId ? "|cur|" : "";
@@ -1012,7 +1024,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           addData(d + 4, `|cooldown|${navTags}`);
           addData(d + 2, formatCooldown(quest.repeatable.cooldownSec * 1000));
         } else {
-          addData(d + 4, `|${visual}|${navTags}`);
+          addData(d + 4, `|${visual}|${navTags}${routeState(quest) ? `|${routeState(quest)}|` : ""}`);
         }
         if (confirmBatch && !bountyDetail) {
           addData(d + 4, "|confirm|claim_all_quest|");
@@ -1481,7 +1493,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   }}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
-                  {...journalArt} visibility={questVis} status={status}
+                  {...journalArt} visibility={questVis} status={status} route={routeState}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
                   checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => activeModal ? setModal(null) : editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {

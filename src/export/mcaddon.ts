@@ -43,6 +43,7 @@ import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
+import { exclusiveGroups } from "../schema/exclusive";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
 import { buildLayouts } from "./layout";
@@ -210,6 +211,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const scores = artConfig.campaigns.some(c => c.quests.some(q => q.rewards.some(reward =>
     (reward.type === "choice" ? reward.options : reward.type === "random" ? reward.pool.map(entry => entry.reward) : [reward])
       .some(leaf => leaf.type === "scoreboard"))));
+  const exclusive = input.config.campaigns.some(c => exclusiveGroups(c).size > 0);
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
@@ -252,6 +254,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
           output = output.replace(/^\/\/ @score-begin\n([\s\S]*?)^\/\/ @score-end\n/gm, scores ? "$1" : "")
             .replace(/\/\*@score\*\/(.*?)\/\*@end\*\//g, scores ? "$1" : "");
         }
+        if (output.includes("@exclusive")) output = exclusiveScript(output, exclusive);
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
@@ -966,6 +969,13 @@ export function tameScript(source: string, tame: boolean, breed = false) {
   return source.replace(/^\/\/ @breed-begin\n([\s\S]*?)^\/\/ @breed-end\n/gm, breed ? "$1" : "")
     .replace(/^\/\/ @tame-begin\n([\s\S]*?)^\/\/ @tame-end\n/gm, tame ? "$1" : "")
     .replace(/\/\*@tame\*\/(.*?)\/\*@end\*\//g, tame ? "$1" : "");
+}
+
+// "Choose only one" quests: books without them keep their scripts byte-identical.
+export function exclusiveScript(source: string, exclusive: boolean) {
+  return source.replace(/^\/\/ @exclusive-begin\n([\s\S]*?)^\/\/ @exclusive-end\n/gm, exclusive ? "$1" : "")
+    .replace(/\/\*@exclusive\*\/(.*?)\/\*@end\*\//g, exclusive ? "$1" : "")
+    .replace(/^(.*) \/\/ @exclusive\n/gm, exclusive ? "$1\n" : "");
 }
 
 // Remove optional tool arguments and handlers completely for legacy exports.

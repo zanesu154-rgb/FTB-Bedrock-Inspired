@@ -808,7 +808,7 @@ export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipVie
   };
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean }): UiControl {
   const prefix = `tzgq.detail.${id}`;
   const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
   const headerTags: Record<string, UiControl>[] = [];
@@ -828,10 +828,14 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   if (quest.repeatable) pushTag("tag_repeatable", "textures/ui/refresh_hover", 12, 9, `${prefix}.repeatable`);
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const { headingMargin, headingWidth } = detailHeading(quest);
+  // Right end of the status row: "choose only one" until a route is taken, then why this one is shut.
+  const route = (text: string): UiControl => ({ ...label(text, 334 - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
     { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
     ...headerTags,
+    ...(routes?.rivals ? [{ route_pick: gate("|pick|", d + 4, { ...route(`${prefix}.route`), color: [1, 0.83, 0.35] }) }] : []),
+    ...(routes?.closable ? [{ route_closed: gate("|closed|", d + 4, route("tzgq.ui.route_closed")) }] : []),
     ...(quest.repeatable ? [
       { state_cooldown_icon: gate("|cooldown|", d + 4, { ...box(16, 29, 10, 10), type: "image", texture: "textures/ui/timer", layer: 3 }) },
       { state_cooldown_time: gate("|cooldown|", d + 4, {
@@ -1127,7 +1131,24 @@ function bundleTooltip(title: string, lines: string[], locale: SiteLocale): stri
   return title.slice(0, limit - suffix.length - 3).replace(/[§\uD800-\uDBFF]$/, "") + "...§r" + suffix;
 }
 
-export function detailLanguage(quests: { id: string; quest: Quest }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {
+export const ROUTE_WIDTH = 236;
+
+/** Up to three names on one line. Quests that may still be concealed are only counted. */
+function routeNames(rivals: Quest[], quest: Quest, title: (key: string) => string, more: (count: number) => string, separator: string, lead: string) {
+  const open = rivals.filter(entry => (entry.visibility ?? "visible") === "visible" &&
+    (!entry.deps.length || entry.deps.some(dep => quest.deps.includes(dep))))
+    .map(entry => title(entry.titleKey).replace(/§./g, "").replace(/\s+/g, " ").trim());
+  for (let shown = Math.min(3, open.length); shown > 0; shown--) {
+    const names = [...open.slice(0, shown), ...(shown < rivals.length ? [more(rivals.length - shown)] : [])].join(separator);
+    if (textWidth(lead + names) <= ROUTE_WIDTH) return names;
+  }
+  if (!open.length || rivals.length > 1) return more(rivals.length);
+  let name = open[0];
+  while (name && textWidth(`${lead}${name}...`) > ROUTE_WIDTH) name = [...name].slice(0, -1).join("");
+  return `${name}...`;
+}
+
+export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Quest[] }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     if (target && index !== 0) continue;
@@ -1135,8 +1156,11 @@ export function detailLanguage(quests: { id: string; quest: Quest }[], lang: Lan
     function format(key: string, args: string[]) {
       return (strings[key] ?? result.en_US[key] ?? key).replace(/%(\d+)/g, (match, n) => args[Number(n) - 1] ?? match);
     }
-    for (const { id, quest } of quests) {
+    for (const { id, quest, rivals } of quests) {
       const prefix = `tzgq.detail.${id}`;
+      if (rivals?.length) strings[`${prefix}.route`] = format("tzgq.ui.route_pick", [routeNames(rivals, quest,
+        key => strings[key] ?? result.en_US[key] ?? key, count => format("tzgq.ui.route_more", [String(count)]),
+        message(target ?? locale, "validation.separator"), format("tzgq.ui.route_pick", [""]))]);
       if (quest.repeatable) {
         const duration = formatCooldown(quest.repeatable.cooldownSec * 1000);
         strings[`${prefix}.repeatable`] = locale === "zh_CN"

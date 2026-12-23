@@ -1,6 +1,13 @@
+import { exclusiveLockedProgress } from "./exclusive";
 import type { Campaign, Chapter, LockedProgress, Quest } from "./quest";
 
 export function effectiveLockedProgress(campaign: Campaign, quest?: Quest, chapter?: Chapter): LockedProgress {
+  const chosen = chosenLockedProgress(campaign, quest, chapter);
+  return quest && exclusiveLockedProgress(campaign, quest, chosen) || chosen;
+}
+
+/** What the author picked, before branches limit it. */
+export function chosenLockedProgress(campaign: Campaign, quest?: Quest, chapter?: Chapter): LockedProgress {
   if (quest?.lockedProgress) return quest.lockedProgress;
   const owner = chapter ?? campaign.chapters.find(entry => entry.id === quest?.chapterId);
   if (owner?.lockedProgress) return owner.lockedProgress;

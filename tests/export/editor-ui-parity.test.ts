@@ -92,8 +92,9 @@ it("matches the current quest book export byte for byte", async () => {
   // Refreshing bounties also fills cooling slots and restarts the passive period: only bounty/board.js and bounty/index.js change.
   // Pin rows are collection panels so their progress label may carry collection_index (content log); only chest_screen.json changes.
   // Scoreboard rewards share addScore: only bounty/index.js changes (reverting it restores both previous hashes).
+  // "Choose only one" quests: scripts and UI of a book without them are byte-identical; only the .lang files gain four texts.
   // Several bounty boards: only bounty/index.js, config/index.js, conditions/pollCore.js, main.js and ui/chest.js change in both packs.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"3de890f62c21d2e79bc5642f9ed7b8e27b378370e4e89edb0dab056463f41937"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"ca14d3ce4205eba779f4ed5278683d41a15157482798004bc0e69caf18fd8d10"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -127,7 +128,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Neither fixture has page names, so their config and existing language entries stay identical.
   // The same sidebar truncation change updates the English sidebar lines in this fixture too.
   // Per-bounty prerequisites: with bounty/board.js and bounty/index.js reverted, both exports match the previous hashes.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"7d53e3117a39584a9883a47c1868d549d2495d0ca4c0d26b28bf21d13258eaf4"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"9a537184db3ab7dbff0ef9783378a26d0dfc1c6b3d7b1b02dca22fbee7e0d65b"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

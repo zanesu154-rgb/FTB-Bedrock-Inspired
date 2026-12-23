@@ -24,7 +24,7 @@ export function formatCooldown(ms) {
 }
 
 // Slot data and action selection are derived from the authoritative quest record.
-export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin/*@journal*/, journal = false/*@end*/) {
+export function detailSlots(quest, record, state, pending, itemCount = () => 0, cooldownMs = 0, scoreOf = () => undefined, choiceIndex, nav, lottery, bounty, pin/*@journal*/, journal = false/*@end*//*@exclusive*/, route = ""/*@end*/) {
   const slots = Array.from({ length: 39 }, () => undefined);
   const data = (index, text) => { slots[index] = { text }; };
   const button = (index, kind, entry, extra) => {
@@ -54,7 +54,7 @@ export function detailSlots(quest, record, state, pending, itemCount = () => 0, 
     data(4, `|cooldown|${navTags}`);
     data(2, formatCooldown(cooldownMs));
   } else {
-    data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : navTags}`);
+    data(4, `|${state}|${pending ? `confirm|${pending.kind}|` : navTags}`/*@exclusive*/ + route/*@end*/);
   }
   if (showPrev) {
     slots[3] = { text: "|enabled|", action: { kind: "nav_prev", targets: nav.prev.targets } };

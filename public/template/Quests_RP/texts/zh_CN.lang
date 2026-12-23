@@ -157,3 +157,7 @@ tzgq.ui.unpin=取消置顶
 tzgq.ui.pinned=已置顶
 tzgq.ui.pin_limit=最多置顶 3 个，先取消一个
 tzgq.ui.pin_ready=可以领取：
+tzgq.ui.route_pick=只能选一个：%1
+tzgq.ui.route_more=另 %1 个
+tzgq.ui.route_closed=已选择其他路线
+tzgq.ui.route_chosen=已选择「%1」，其他路线已关闭。

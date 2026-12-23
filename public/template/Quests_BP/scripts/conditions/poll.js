@@ -8,6 +8,7 @@ export function clearPollState(playerId) { clearCore(playerId); }
 // (including remembered progress) stays in completeCondition.
 export function pollEligibility(scope, campaign, quest, snapshot) {
   if (campaign.missingAddons?.(quest.chapterId)?.length) return "skip"; // @addons
+  if (snapshot.closed?.(quest.id)) return "skip"; // @exclusive
   const mode = quest.lockedProgress
     ?? campaign.chapters?.find(chapter => chapter.id === quest.chapterId)?.lockedProgress
     ?? campaign.lockedProgress;

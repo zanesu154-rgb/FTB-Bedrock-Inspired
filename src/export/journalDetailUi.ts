@@ -294,7 +294,7 @@ export function journalDetails(
   if (d === undefined) return { controls, definitions };
   const icon = (texture: string, position: UiControl) => resolveIconControl(texture, position, strips, animations, { layer: 2 });
   const viewport = { minX: -120, maxX: 184, minY: -56, maxY: 40 };
-  for (const page of pages) for (const { quest, id } of page.details ?? []) {
+  for (const page of pages) for (const { quest, id, rivals, closable } of page.details ?? []) {
     const offer = board?.pools.flatMap(p => p.bounties).find(b => b.id === quest.id);
     const prefix = "tzgq.detail." + id;
     const body = "journal_body_" + id.replaceAll("-", "_");
@@ -330,6 +330,13 @@ export function journalDetails(
           ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
           color: [0.7, 0.12, 0.1] as [number, number, number],
         }         }] : []),
+        // Gates need a collection panel as their direct parent, so each line sits in a panel of its own.
+        ...(rivals ? [{ route_pick: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
+          { text: gate("|pick|", d + 4, { ...label(prefix + ".route", box(0, 0, full, "default")), color: [168 / 255, 106 / 255, 0] as [number, number, number] }) },
+        ] } }] : []),
+        ...(closable ? [{ route_closed: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
+          { text: gate("|closed|", d + 4, { ...label("tzgq.ui.route_closed", box(0, 0, full, "default")), color: [0.7, 0.12, 0.1] as [number, number, number] }) },
+        ] } }] : []),
         ...(page.related?.[quest.id] ? [{ related: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
           // The gate needs a collection panel as its direct parent; the stack is not one.
           { button: gate("|related|", d + 3, action(d + 3, "journal_related", box(0, 0, "50%", 14))) },
